@@ -115,7 +115,6 @@ export function initBike() {
     if (G.bikeCockpitDashScreen) G.bikeCockpitDashScreen.visible = true;
     if (G.roundDashBezelGroup) G.roundDashBezelGroup.visible = hudStyle === 'round';
   }
-  G.applyBikeVariant = applyBikeVariant;
 
   function applyVisualTuningToModel() {
     applyBikeVariant();

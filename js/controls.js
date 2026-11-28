@@ -100,7 +100,6 @@ export function initControls() {
   G.tiltCalibrationSamples = [];
   G.tiltCalibrationActive = false;
   G.tiltCalibrationAutoStop = false;
-  G.tiltHintHidden = false;
   G.tiltHandler = null;
   G.controlModeNotice = '';
   G.swipeActive = false;
@@ -249,7 +248,6 @@ export function initControls() {
   }
 
   function resetTiltHints() {
-    G.tiltHintHidden = false;
     zoneGas.classList.remove('hint-hidden');
     zoneBrake.classList.remove('hint-hidden');
     if (hintTimer) clearTimeout(hintTimer);
@@ -257,7 +255,6 @@ export function initControls() {
   }
 
   function hideTiltHints() {
-    G.tiltHintHidden = true;
     zoneGas.classList.add('hint-hidden');
     zoneBrake.classList.add('hint-hidden');
     if (hintTimer) {
@@ -564,11 +561,9 @@ export function initControls() {
   }
 
   G.tiltHandler = null;
-  G.startTilt = startTilt;
   G.stopTilt = stopTilt;
   G.startTiltSession = startTiltSession;
   G.setControlMode = setControlMode;
-  G.requestTiltPermission = requestTiltPermission;
   G.probeTiltSensors = probeTiltSensors;
   G.calibrateTilt = calibrateTilt;
   G.setTiltSensitivity = setTiltSensitivity;

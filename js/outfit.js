@@ -88,15 +88,6 @@ export function applyOutfit(outfit) {
   return o;
 }
 
-export function setOutfitPart(part, hex) {
-  if (!Object.prototype.hasOwnProperty.call(OUTFIT_DEFAULT, part)) return G.outfit || { ...OUTFIT_DEFAULT };
-  const safeHex = sanitizeHex(hex, OUTFIT_DEFAULT[part]);
-  if (!isOutfitColorUnlocked(part, safeHex)) return G.outfit || { ...OUTFIT_DEFAULT };
-  const next = { ...(G.outfit || loadOutfit()), [part]: safeHex };
-  saveOutfit(next);
-  return applyOutfit(next);
-}
-
 export function resetOutfit() {
   const next = { ...OUTFIT_DEFAULT };
   saveOutfit(next);
@@ -105,13 +96,6 @@ export function resetOutfit() {
 
 export function initOutfit() {
   G.outfit = clampOutfitToAchievements(loadOutfit());
-  G.applyOutfit = applyOutfit;
-  G.setOutfitPart = setOutfitPart;
-  G.resetOutfit = resetOutfit;
-  G.OUTFIT_COLORS = OUTFIT_COLORS;
-  G.OUTFIT_DEFAULT = OUTFIT_DEFAULT;
-  G.isOutfitColorUnlocked = isOutfitColorUnlocked;
-  G.clampOutfitToAchievements = clampOutfitToAchievements;
   // Apply if rider materials already exist (usually called after initBike).
   applyOutfit(G.outfit);
 }

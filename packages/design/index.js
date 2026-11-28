@@ -24,7 +24,7 @@ function dataAttrs(data) {
   return Object.entries(data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
 }
 
-/** @param {{ id?: string, variant?: 'primary'|'ghost'|'choice'|'compact', icon?: string, label: string, trail?: string, trailOn?: boolean, pressed?: boolean, disabled?: boolean, title?: string, data?: Record<string, string|number|boolean> }} options */
+/** @param {{ id?: string, variant?: 'primary'|'ghost'|'choice'|'compact'|'danger', icon?: string, label: string, trail?: string, trailOn?: boolean, pressed?: boolean, disabled?: boolean, title?: string, data?: Record<string, string|number|boolean> }} options */
 export function button(options) {
   const variant = options.variant || 'ghost';
   const solid = options.pressed || variant === 'primary';
@@ -72,11 +72,6 @@ export function tabs(items, active, body = '') {
     return `<sl-tab-panel name="${esc(id)}"${on}>${inner}</sl-tab-panel>`;
   }).join('');
   return `<sl-tab-group class="ds-tabs">${nav}${panels}</sl-tab-group>`;
-}
-
-/** @param {string} inner */
-export function tabBody(inner) {
-  return `<div class="ds-tab-body">${inner}</div>`;
 }
 
 /**

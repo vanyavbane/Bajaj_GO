@@ -8,7 +8,7 @@ import { G } from './state.js';
  * БИОМЫ: ДЕКОР, НЕБО, БАННЕРЫ
  * -------------------------------------------------------------------------
  * Где какой биом, решает дорога: у каждой дороги сети свой биом
- * (js/engine/road.ts), маршрут склеивает их по одометру (js/roads.js).
+ * (js/engine/road.ts), маршрут склеивает их по одометру (js/roads/).
  * Здесь только то, что из этого следует на экране: веса для неба и травы,
  * баннер локации и баннер развилки, меню. Слоты поля и МКАД — biomeScenery.js,
  * лес, горы и набережная — свои модули.
@@ -113,12 +113,16 @@ function updateBiomeChip(biomeIndexValue) {
   chip.style.setProperty('--chip-accent', hexColor(biome.accent));
 }
 
-/** @returns {{root: HTMLElement, head: HTMLElement|null, hint: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null} */
+/** @type {{root: HTMLElement, head: HTMLElement|null, hint: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null|undefined} */
+let splitDom;
+
+/** Элементы баннера «прямо / съезд». Разметка статична, поэтому ищем один раз. */
 function splitEls() {
+  if (splitDom !== undefined) return splitDom;
   const root = document.getElementById('split-banner');
-  if (!root) return null;
+  if (!root) return (splitDom = null);
   const q = (sel) => /** @type {HTMLElement|null} */ (root.querySelector(sel));
-  return {
+  splitDom = {
     root,
     head: q('.split-head'),
     hint: q('.split-hint'),
@@ -129,50 +133,48 @@ function splitEls() {
     rightIco: q('.split-opt.right .split-ico'),
     rightName: q('.split-opt.right .split-name')
   };
+  return splitDom;
 }
 
-function hideSplitBanner() {
-  const els = splitEls();
-  if (els) els.root.hidden = true;
-  lastSplitKey = '';
-}
-
+/**
+ * Баннер развязки: слева «прямо», справа «съезд». Подсвечен путь, по которому
+ * байк сейчас едет; после клина выбор зафиксирован.
+ * @param {{straight: number, exit: number, exiting: boolean, decided: boolean} | null} info
+ */
 function updateSplitBanner(info) {
   const els = splitEls();
   if (!els) return;
-  if (!info || !info.show) {
+  if (!info) {
     if (!els.root.hidden) els.root.hidden = true;
     lastSplitKey = '';
     return;
   }
-  const side = info.chosen ? info.chosenSide : info.previewSide;
-  const key = `${info.left}|${info.right}|${side}|${info.chosen ? 1 : 0}`;
+  const key = `${info.straight}|${info.exit}|${info.exiting ? 1 : 0}|${info.decided ? 1 : 0}`;
   if (key === lastSplitKey) return;
   lastSplitKey = key;
 
-  const leftBiome = BIOMES[info.left];
-  const rightBiome = BIOMES[info.right];
-  if (els.leftIco) els.leftIco.setAttribute('name', leftBiome.icon);
-  if (els.leftName) els.leftName.textContent = leftBiome.short;
-  if (els.rightIco) els.rightIco.setAttribute('name', rightBiome.icon);
-  if (els.rightName) els.rightName.textContent = rightBiome.short;
+  const straightBiome = BIOMES[info.straight];
+  const exitBiome = BIOMES[info.exit];
+  if (els.leftIco) els.leftIco.setAttribute('name', straightBiome.icon);
+  if (els.leftName) els.leftName.textContent = straightBiome.short;
+  if (els.rightIco) els.rightIco.setAttribute('name', exitBiome.icon);
+  if (els.rightName) els.rightName.textContent = exitBiome.short;
   if (els.left) {
-    els.left.style.setProperty('--opt-accent', hexColor(leftBiome.accent));
-    els.left.classList.toggle('active', side === 0);
+    els.left.style.setProperty('--opt-accent', hexColor(straightBiome.accent));
+    els.left.classList.toggle('active', !info.exiting);
   }
   if (els.right) {
-    els.right.style.setProperty('--opt-accent', hexColor(rightBiome.accent));
-    els.right.classList.toggle('active', side === 1);
+    els.right.style.setProperty('--opt-accent', hexColor(exitBiome.accent));
+    els.right.classList.toggle('active', info.exiting);
   }
-  if (els.head) els.head.textContent = info.chosen ? 'ПУТЬ ВЫБРАН' : 'ВЫБОР ПУТИ';
+  if (els.head) els.head.textContent = info.decided ? 'ПУТЬ ВЫБРАН' : 'ВЫБОР ПУТИ';
   if (els.hint) {
-    const picked = side === 1 ? rightBiome : leftBiome;
-    els.hint.textContent = info.chosen
-      ? (side === 1 ? `Съезд · ${picked.short}` : `Прямо · ${picked.short}`)
+    els.hint.textContent = info.decided
+      ? (info.exiting ? `Съезд · ${exitBiome.short}` : `Прямо · ${straightBiome.short}`)
       : 'Правая полоса — съезд. Остаёшься в своей — едешь прямо.';
   }
   els.root.hidden = false;
-  els.root.classList.toggle('decided', !!info.chosen);
+  els.root.classList.toggle('decided', info.decided);
 }
 
 function updateTerrainTint(weights) {
@@ -190,14 +192,12 @@ function updateTerrainTint(weights) {
 
 /* ---------- Кадр ---------- */
 
-/** Баннер развилки: пара биомов ближайшей развязки и куда байк сейчас едет. */
+/** Ближайшая развязка для баннера, пока до клина меньше SPLIT_BANNER_AHEAD. */
 function splitInfo() {
   const ix = G.roads.interchange();
   if (!ix || !(G.started && !G.ended) || G.roads.onBridge(G.playerS)) return null;
   if (ix.goreIn > SPLIT_BANNER_AHEAD) return null;
-  const decided = ix.goreIn < 0;
-  const side = ix.exiting ? 1 : 0;
-  return { show: true, left: ix.straight, right: ix.exit, previewSide: side, chosenSide: side, chosen: decided };
+  return { straight: ix.straight, exit: ix.exit, exiting: !!ix.exiting, decided: ix.goreIn < 0 };
 }
 
 function updateBiome(dt) {
@@ -225,7 +225,7 @@ function updateBiome(dt) {
 
   // У развязки туман реже: с подъезда и с моста видно шоссе B.
   const ix = G.roads.interchange();
-  G.forkView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
+  G.junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
 
   updateBanner(dt);
   updateBiomeChip(G.currentBiome);
@@ -250,6 +250,11 @@ function resetBiomeRun() {
   if (G.resetForest) G.resetForest();
   if (G.resetMountain) G.resetMountain();
   if (G.resetEmbankment) G.resetEmbankment();
+  // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
+  // и декор остался бы на прошлых местах.
+  if (G.resetCableBridge) G.resetCableBridge();
+  if (G.resetRoadside) G.resetRoadside();
+  if (G.resetMegaStructures) G.resetMegaStructures();
 }
 
 /* ---------- Меню и пауза ---------- */
@@ -288,7 +293,7 @@ export function initBiome() {
   G.shoulder = SHOULDER;
   G.groundOffset = groundOffset;
   G.biomeState = null;
-  G.forkView = 0;
+  G.junctionView = 0;
   G.biomeTransition = { active: false, from: 0, to: 0, t: 0 };
   G.laneAssistTarget = null;
   G.updateBiome = updateBiome;
@@ -301,6 +306,7 @@ export function initBiome() {
   // Дорога сама говорит, когда байк въехал в другой биом.
   G.onBiomeEntered = (biome) => {
     updateBiomeChip(biome);
+    if (G.trackBiomeVisitByIndex) G.trackBiomeVisitByIndex(biome);
     if (G.started && !G.ended) showBiomeBanner(BIOMES[biome]);
   };
   G.BIOMES = BIOMES;

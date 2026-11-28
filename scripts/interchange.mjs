@@ -64,7 +64,7 @@ const DRIVE = `async (mode) => {
       if (!shots.gore && aux && aux.aux === 'decel' && G.roads.ride.s > G.roads.net.planOf(road.id)?.divergeS + 175) { shots.gore = B.frame(); }
       if (road.kind === 'highway' && mergedAt != null && G.playerS - mergedAt > 40 && !shots.merged) { shots.merged = B.frame(); }
     } else {
-      const cross = G.roads.net.junctions.find((j) => j.kind === 'crossing' && j.over === road);
+      const cross = road.crossings().find((c) => c.over === road);
       if (cross && !shots.approach && cross.overS - G.roads.ride.s < 140 && cross.overS - G.roads.ride.s > 100) shots.approach = B.frame();
       if (cross && Math.abs(G.roads.ride.s - cross.overS) < 3 && bridgeClearance == null) {
         bridgeClearance = p.y - cross.under.path.y(cross.underS);
@@ -79,7 +79,8 @@ const DRIVE = `async (mode) => {
   B.setKeys({ gas: false, left: false, right: false });
   const roads = [...new Set(trace.map((t) => t.road + ':' + t.kind))];
   return {
-    mode, ix, roads, maxJump: +maxJump.toFixed(2),
+    // Только данные: в ix лежат живые дороги, а они ссылаются друг на друга через узлы.
+    mode, ix: { straight: ix.straight, exit: ix.exit, divergeIn: ix.divergeIn, goreIn: ix.goreIn }, roads, maxJump: +maxJump.toFixed(2),
     turned: +(G.roads.embed(G.playerS, 0).heading - startHeading).toFixed(3),
     finalKind: G.roads.net.get(G.roads.ride.roadId).kind,
     finalBiome: G.currentBiome,

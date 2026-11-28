@@ -1,0 +1,135 @@
+/* =========================================================================
+ * ЭКОНОМИКА: ЗАКАЗЫ НА ДОСТАВКУ
+ * -------------------------------------------------------------------------
+ * Заказ берут в ресторане: 150–760 м, 30–120 с, база 300–1000 ₽.
+ * Награда зачисляется сразу при доставке. Просрочка — штраф 25% базы
+ * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
+ * ========================================================================= */
+import * as THREE from 'three';
+import { latePenalty, rubles } from '../engine/money.js';
+import { placeIfMoved } from '../engine/stream.js';
+import { G } from '../state.js';
+import { ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
+import { showEcoToast } from './overlay.js';
+import { eco, saveEco } from './store.js';
+import { stopLane } from './stops.js';
+
+const deliveryMarker = new THREE.Group();
+/** Ключ постановки маркера: s и смещение полосы, плюс версия маршрута. */
+let deliveryParkS = /** @type {number | string} */ (NaN);
+
+/** Флажок «ЗАКАЗ» с кольцом на асфальте. */
+export function buildDeliveryMarker() {
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.7, metalness: 0.45 });
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.6, 0.18), poleMat);
+  pole.position.y = 2.3;
+  deliveryMarker.add(pole);
+
+  const flagTex = G.createCanvasTexture(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#16304a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c8a05a';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#ffe0a8';
+    ctx.font = '900 40px system-ui,Segoe UI,Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ЗАКАЗ', w / 2, h / 2 + 2);
+  });
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 1.2),
+    new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide })
+  );
+  flag.position.set(1.3, 4.0, 0);
+  deliveryMarker.add(flag);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.5, 2.1, 24),
+    new THREE.MeshBasicMaterial({ color: 0xc8a05a, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.12;
+  deliveryMarker.add(ring);
+
+  deliveryMarker.visible = false;
+  G.scene.add(deliveryMarker);
+}
+
+export function updateDeliveryMarker() {
+  const order = eco.order;
+  if (order && order.targetS != null) {
+    deliveryMarker.visible = true;
+    const lat = stopLane(order.targetS, 1);
+    deliveryParkS = placeIfMoved(deliveryParkS, order.targetS, (s) => {
+      G.placeOnRoad(deliveryMarker, s, lat, 0);
+    }, Math.round(lat * 50) + G.roads.version * 1e5);
+  } else {
+    deliveryMarker.visible = false;
+    deliveryParkS = NaN;
+  }
+}
+
+export function createOrder(restaurantName) {
+  const dist = Math.round(ORDER_MIN_M + Math.random() * (ORDER_MAX_M - ORDER_MIN_M));
+  const ratio = (dist - ORDER_MIN_M) / (ORDER_MAX_M - ORDER_MIN_M);
+  const timeLimit = Math.round(ORDER_MIN_TIME + ratio * (ORDER_MAX_TIME - ORDER_MIN_TIME));
+  const baseReward = Math.round(300 + ratio * 700);
+  eco.order = {
+    restaurant: restaurantName,
+    targetS: G.playerS + dist,
+    remainingM: dist,
+    timeLimit,
+    timeLeft: timeLimit,
+    baseReward,
+    penaltyApplied: false
+  };
+  if (G.audio) G.audio.playSfx('order_pickup');
+  saveEco();
+}
+
+/** Таймер и расстояние заказа. На месте — доставка, по истечении времени — штраф. */
+export function tickOrder(dt) {
+  const order = eco.order;
+  if (!order) return;
+  if (order.targetS == null) order.targetS = G.playerS + order.remainingM;
+
+  order.timeLeft -= dt;
+  if (order.timeLeft <= 0 && !order.penaltyApplied) {
+    const penalty = latePenalty(G.bankPoints, order.baseReward);
+    G.bankPoints -= penalty;
+    order.penaltyApplied = true;
+    if (G.audio) G.audio.playSfx('order_fail');
+    G.saveGarage();
+    saveEco();
+    showEcoToast(`⏱ ПРОСРОЧКА! Штраф −${rubles(penalty)} · заказ всё равно нужно доставить`, true);
+  }
+
+  order.remainingM = Math.max(0, order.targetS - G.playerS);
+  if (order.remainingM <= 0) deliverOrder();
+}
+
+function deliverOrder() {
+  const order = eco.order;
+  if (!order) return;
+  const reward = orderPayout(order);
+  const name = order.restaurant;
+  G.score += reward;
+  // Награда сразу зачисляется на баланс: её можно потратить на этом же заезде.
+  // bankedOrderRun не даёт зачислить её повторно в конце заезда.
+  G.bankPoints += reward;
+  G.bankedOrderRun += reward;
+  if (G.trackSuccessfulDelivery) G.trackSuccessfulDelivery();
+  eco.order = null;
+  deliveryMarker.visible = false;
+  if (G.audio) G.audio.playSfx('order_deliver');
+  G.saveGarage();
+  saveEco();
+  showEcoToast(`Заказ «${name}» доставлен · +${rubles(reward)} на баланс`);
+}
+
+/** Новый заезд: точка заказа встаёт впереди на оставшееся расстояние. */
+export function placeOrderForRun() {
+  if (eco.order) eco.order.targetS = G.playerS + Math.max(60, eco.order.remainingM || 60);
+  deliveryMarker.visible = !!eco.order;
+}

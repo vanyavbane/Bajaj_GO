@@ -127,7 +127,7 @@ export function initDebug() {
       repair: repairSnapshot(),
       repairEvent: repairSnapshot(),
       audio: G.audio ? G.audio.snapshot() : null,
-      interchange: G.roads.interchange(),
+      interchange: interchangeState(),
       render: info ? {
         calls: info.render.calls,
         triangles: info.render.triangles,
@@ -214,6 +214,14 @@ export function initDebug() {
   }
 
   /** Где байк на сети дорог: дорога, s на ней, lat, кромки сечения. */
+  /** Развязка впереди как данные: дороги — по id, а не живыми объектами (они ссылаются друг на друга через узлы). */
+  function interchangeState() {
+    const ix = G.roads.interchange();
+    if (!ix) return null;
+    const { host, ramp, ...rest } = ix;
+    return { ...rest, host: host.id, ramp: ramp ? ramp.id : null };
+  }
+
   function roadState() {
     const ride = G.roads.ride;
     const road = ride ? G.roads.net.get(ride.roadId) : null;
@@ -354,6 +362,8 @@ export function initDebug() {
     snapshot, ride, setKeys, frame, errors, feed, placeAtExit, exitHint,
     replayAfterMenu, teleport, probe, forceWeather, view, startAt,
     forceRepair, repairApproach, repairSnapshot,
+    /** Дороги: где байк, маршрут, развязка и вся сеть. console.log(__bajaj.roads().text) */
+    roads: () => G.roads.snapshot(),
     restoreStats: () => (G.debugRestoreStats ? G.debugRestoreStats() : null),
     // Только в режиме `?debug`: живое состояние. В обычном собранном файле
     // объекта нет, поэтому на игру это не влияет.

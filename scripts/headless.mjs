@@ -86,15 +86,25 @@ export function connect(url) {
   return { ws, opened, send, evaluate, errors };
 }
 
+/** BAJAJ_BUILT=1: открыть собранную игру из dist/ через `vite preview`, а не dev-сервер. */
+const BUILT = process.env.BAJAJ_BUILT === '1';
+
 /**
  * Поднимает Vite и безголовый Chrome, открывает игру с ?debug=1 и ждёт window.__bajaj.
  * Возвращает канал CDP и stop(). Кадры в безголовом Chrome идут в реальном времени.
+ *
+ * На dev-сервере правка любого файла игры перезагружает страницу посреди прогона.
+ * С BAJAJ_BUILT=1 открывается dist/bajaj-go.html (npm run build заранее): правки
+ * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
  */
 export async function openGame() {
   const port = await freePort(5221);
   const debugPort = await freePort(9335);
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
-  const vite = spawn('npx', ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
+  const viteArgs = BUILT
+    ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
+    : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'];
+  const vite = spawn('npx', viteArgs, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -127,7 +137,8 @@ export async function openGame() {
     await cdp.opened;
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/?debug=1` });
+    const page0 = BUILT ? 'bajaj-go.html' : '';
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${page0}?debug=1` });
 
     const started = Date.now();
     let ready = false;

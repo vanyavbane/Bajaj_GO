@@ -1,5 +1,7 @@
 interface ImportMeta {
   env?: { DEV?: boolean };
+  /** Vite: импорт набора файлов по маске во время сборки. */
+  glob<T = unknown>(pattern: string | string[], options?: { eager?: boolean; query?: string; import?: string }): Record<string, T>;
 }
 
 interface Window {
@@ -19,6 +21,10 @@ interface Window {
     forceWeather: (on?: boolean) => unknown;
     view: (mode?: string) => unknown;
     startAt: (meters: number, viewMode?: string) => unknown;
+    forceRepair: (...args: unknown[]) => unknown;
+    repairApproach: (offset?: number, lane?: number) => unknown;
+    repairSnapshot: () => unknown;
+    roads: () => { text: string; [key: string]: unknown };
     restoreStats: () => unknown;
     G?: unknown;
   };

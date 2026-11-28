@@ -1,0 +1,58 @@
+/* =========================================================================
+ * ЦИКЛ: ДЫМ ДРИФТА
+ * -------------------------------------------------------------------------
+ * Пул из 18 шариков за задним колесом. Создаётся при первом дрифте.
+ * ========================================================================= */
+import * as THREE from 'three';
+import { G } from '../state.js';
+
+function ensureDriftSmoke() {
+  if (G.driftSmoke.length) return;
+  const geo = new THREE.SphereGeometry(0.28, 7, 6);
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xdedede, transparent: true, opacity: 0, depthWrite: false }));
+    m.visible = false;
+    m.userData.life = 0;
+    m.userData.vx = 0; m.userData.vy = 0; m.userData.vz = 0;
+    G.scene.add(m);
+    G.driftSmoke.push(m);
+  }
+}
+
+function spawnDriftSmoke() {
+  ensureDriftSmoke();
+  const p = G.driftSmoke.find(x => x.userData.life <= 0);
+  if (!p) return;
+  const back = G.bikeRoot.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.1);
+  const base = G.bikeRoot.position.clone().add(back);
+  base.y = Math.max(G.roadY(G.playerS) + 0.15, base.y - 0.45);
+  p.position.copy(base);
+  p.position.x += (Math.random() - 0.5) * 0.5;
+  p.position.z += (Math.random() - 0.5) * 0.5;
+  p.scale.setScalar(0.4 + Math.random() * 0.4);
+  p.material.opacity = 0.35;
+  p.visible = true;
+  p.userData.life = 0.7 + Math.random() * 0.5;
+  p.userData.vy = 0.6 + Math.random() * 0.6;
+  p.userData.vx = (Math.random() - 0.5) * 0.8;
+  p.userData.vz = (Math.random() - 0.5) * 0.8;
+}
+
+export function resetDriftSmoke() {
+  for (const p of G.driftSmoke) { p.visible = false; p.userData.life = 0; if (p.material) p.material.opacity = 0; }
+}
+
+export function updateDriftSmoke(dt, active) {
+  if (!G.driftSmoke.length) { if (active) ensureDriftSmoke(); return; }
+  if (active && Math.random() < dt * 18) spawnDriftSmoke();
+  for (const p of G.driftSmoke) {
+    if (p.userData.life <= 0) { p.visible = false; continue; }
+    p.userData.life -= dt;
+    p.position.x += p.userData.vx * dt;
+    p.position.y += p.userData.vy * dt;
+    p.position.z += p.userData.vz * dt;
+    p.scale.multiplyScalar(1 + dt * 1.2);
+    p.material.opacity = Math.max(0, p.userData.life * 0.35);
+    if (p.userData.life <= 0) { p.visible = false; p.material.opacity = 0; }
+  }
+}

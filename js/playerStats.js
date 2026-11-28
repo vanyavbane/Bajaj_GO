@@ -58,7 +58,9 @@ function normalizeStats(raw) {
     successfulDeliveries: toNonNegativeInt(src.successfulDeliveries, 0),
     biomeDistanceM,
     biomesVisited,
-    forkLeftChoices: toNonNegativeInt(src.forkLeftChoices, 0),
+    // Съезды на развязке. До графа дорог это был «левый поворот на развилке»:
+    // старый счётчик переносится, чтобы прогресс достижения не пропал.
+    rampChoices: toNonNegativeInt(src.rampChoices ?? src.forkLeftChoices, 0),
   };
 }
 
@@ -85,8 +87,7 @@ export function initPlayerStats() {
       totalBiomeDistanceM: BIOME_IDS.reduce((sum, id) => sum + (stats.biomeDistanceM[id] || 0), 0),
       allBiomesVisited: BIOME_IDS.every((id) => !!stats.biomesVisited[id]),
     };
-    base.achievements = evaluateAchievements(base);
-    return base;
+    return { ...base, achievements: evaluateAchievements(base) };
   }
 
   function saveStats(force = false) {
@@ -167,7 +168,7 @@ export function initPlayerStats() {
   function trackFuelTowRefusal() { stats.fuelTowRefusals += 1; markDirty(); }
   function trackBikeBought() { stats.bikesBought += 1; markDirty(); }
   function trackSuccessfulDelivery() { stats.successfulDeliveries += 1; markDirty(); }
-  function trackForkLeftChoice() { stats.forkLeftChoices += 1; markDirty(); }
+  function trackRampChoice() { stats.rampChoices += 1; markDirty(); }
 
   function trackBiomeVisitByIndex(index) {
     const biome = BIOMES[index];
@@ -225,9 +226,11 @@ export function initPlayerStats() {
   G.trackFuelTowRefusal = trackFuelTowRefusal;
   G.trackBikeBought = trackBikeBought;
   G.trackSuccessfulDelivery = trackSuccessfulDelivery;
-  G.trackForkLeftChoice = trackForkLeftChoice;
   G.trackBiomeVisitByIndex = trackBiomeVisitByIndex;
-  G.trackAllBiomeVisitsFromCounts = trackAllBiomeVisitsFromCounts;
+  // Байк ушёл с шоссе на съезд развязки.
+  G.onRoadHandoff = (event) => {
+    if (event.kind === 'diverge') trackRampChoice();
+  };
   G.creditRunBiomeDistance = creditRunBiomeDistance;
   G.resetRunPlayerStats = resetRunPlayerStats;
   G.tickPlayerStats = tickPlayerStats;

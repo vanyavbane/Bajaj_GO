@@ -13,6 +13,7 @@ import { lanesOf } from './lanes.ts';
 import type { Lane } from './lanes.ts';
 import { smoothstep } from './path.ts';
 import type { PathPoint, PathPose, RoadPath } from './path.ts';
+import type { AnyJunction, Crossing, Diverge, Merge } from './junction.ts';
 
 export type RoadKind = 'highway' | 'ramp';
 
@@ -62,11 +63,27 @@ export interface AuxLane {
 export const RAMP_LANE_WIDTH = 4.75;
 export const RAMP_SPEED = 60;
 
+/** Зазор клина между основным ходом и полосой торможения, если он уже открылся. */
+export function goreOf(sec: Section): { from: number; to: number } | null {
+  const aux = sec.lanes.find((lane) => lane.aux === 'decel');
+  if (!aux) return null;
+  const inner = aux.offset - RAMP_LANE_WIDTH / 2;
+  return inner - sec.coreRight > 0.25 ? { from: sec.coreRight, to: inner } : null;
+}
+
+/** Отрезок дороги [from, to], метры s. */
+export interface Span {
+  from: number;
+  to: number;
+}
+
 export abstract class Road {
   readonly id: string;
   readonly kind: RoadKind;
   readonly path: RoadPath;
   private readonly auxLanes: AuxLane[] = [];
+  /** Узлы, в которых участвует дорога. Их сюда кладёт сам узел (Junction.attach). */
+  private readonly links: AnyJunction[] = [];
 
   protected constructor(id: string, kind: RoadKind, path: RoadPath) {
     this.id = id;
@@ -82,6 +99,68 @@ export abstract class Road {
   protected abstract core(s: number): { lanes: Lane[]; half: number };
 
   abstract biome(s: number): BiomeMix;
+
+  /* ---------- Узлы ---------- */
+
+  attach(junction: AnyJunction): void {
+    if (!this.links.includes(junction)) this.links.push(junction);
+  }
+
+  detach(junction: AnyJunction): void {
+    const i = this.links.indexOf(junction);
+    if (i >= 0) this.links.splice(i, 1);
+  }
+
+  get junctions(): readonly AnyJunction[] {
+    return this.links;
+  }
+
+  /** Отход съезда с этого шоссе, если развязка уже положена. */
+  divergeHere(): Diverge | null {
+    for (const j of this.links) if (j.kind === 'diverge' && j.host === this) return j;
+    return null;
+  }
+
+  /** Въезд съезда на эту дорогу (разгонная полоса), если есть. */
+  mergeHere(): Merge | null {
+    for (const j of this.links) if (j.kind === 'merge' && j.host === this) return j;
+    return null;
+  }
+
+  /** Пересечения, в которых участвует дорога, сверху или снизу. */
+  crossings(): Crossing[] {
+    const out: Crossing[] = [];
+    for (const j of this.links) if (j.kind === 'crossing') out.push(j);
+    return out;
+  }
+
+  /** Точка s — на пролёте над другой дорогой (под ней ни откосов, ни насыпи). */
+  overpassAt(s: number, margin = 0): Crossing | null {
+    for (const j of this.links) if (j.kind === 'crossing' && j.over === this && j.covers(this, s, margin)) return j;
+    return null;
+  }
+
+  /** Точка s у пересечения с другой дорогой, сверху или снизу. */
+  crossingAt(s: number, margin = 0): Crossing | null {
+    for (const j of this.links) if (j.kind === 'crossing' && j.covers(this, s, margin)) return j;
+    return null;
+  }
+
+  /**
+   * Отрезок, на котором дорога — сама себе полотно. Шоссе — целиком;
+   * съезд переопределяет: до клина он полоса торможения A, после — разгонная полоса B.
+   */
+  drivable(): Span {
+    return { from: 0, to: this.length };
+  }
+
+  /** Строка для отладки. */
+  describe(): string {
+    const links = this.links.map((j) => j.kind).join(', ') || 'без узлов';
+    return `${this.id} ${this.kind} ${this.length.toFixed(0)} м · ${links}`;
+  }
+
+  /* ---------- Сечение ---------- */
 
   addAux(aux: AuxLane): void {
     if (!(aux.to > aux.from)) throw new Error(`Дорога ${this.id}: пустая вспомогательная полоса`);
@@ -148,10 +227,6 @@ function layoutOf(biome: number): LaneLayout {
   return layout;
 }
 
-/**
- * Шоссе: полосы биома, двустороннее движение.
- * Смена биома идёт BIOME_FADE_M метров: ширина плавно, набор полос — у того, кого больше.
- */
 /** Пролёт вантового моста на шоссе: от и до, метры s этого шоссе. */
 export interface BridgeSpan {
   from: number;
@@ -161,6 +236,11 @@ export interface BridgeSpan {
 /** Въезд на мост и съезд с него, метры: вес моста растёт и гаснет на них. */
 export const BRIDGE_FADE_M = 50;
 
+/**
+ * Шоссе: полосы биома, двустороннее движение.
+ * Смена биома идёт BIOME_FADE_M метров: ширина плавно, набор полос — у того, кого больше.
+ * Может нести вантовый мост (bridge) — это не узел, а участок самого шоссе над водой.
+ */
 export class Highway extends Road {
   readonly stretches: readonly BiomeStretch[];
   /** Вантовый мост на этом шоссе, если оно в биоме моста. */
@@ -224,6 +304,13 @@ export class Ramp extends Road {
 
   biome(s: number): BiomeMix {
     return this.blend(s);
+  }
+
+  /** От носа клина до начала разгонной полосы: остальное рисует и везёт шоссе. */
+  override drivable(): Span {
+    const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
+    const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
+    return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
   }
 
   protected core(): { lanes: Lane[]; half: number } {

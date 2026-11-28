@@ -144,7 +144,11 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const dropped = net.prune(keep, run.ride.roadId, here.x, here.z, 700);
   assert(dropped.length > 0 && net.all().length === before - dropped.length, 'дальние дороги выбрасываются');
   for (const id of keep) assert(net.has(id), 'дорога маршрута остаётся');
-  assert(net.junctions.every((j) => (j.kind === 'crossing' ? net.has(j.over.id) && net.has(j.under.id) : net.has(j.host.id) && net.has(j.ramp.id))), 'узлы без дорог уходят');
+  assert(net.junctions.every((j) => j.roads().every((road) => net.has(road.id))), 'узлы без дорог уходят');
+  // Оставшиеся дороги не держат отцепленных узлов.
+  for (const road of net.all()) {
+    assert(road.junctions.every((j) => net.junctions.includes(j)), `${road.id} держит выброшенный узел`);
+  }
 }
 
 /* ---------- Чистка не теряет дорогу впереди ---------- */
@@ -170,8 +174,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
       net.prune(trip.roadIds(), ride.roadId, p.x, p.z, 1400);
       assert(net.has(ride.roadId), `чистка выбросила дорогу байка ${ride.roadId}`);
       for (const j of net.junctions) {
-        const ends = j.kind === 'crossing' ? [j.over, j.under] : [j.host, j.ramp];
-        assert(ends.every((road) => net.has(road.id)), 'узел ссылается на выброшенную дорогу');
+        assert(j.roads().every((road) => net.has(road.id)), 'узел ссылается на выброшенную дорогу');
       }
     }
   }
@@ -185,8 +188,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const host = net.firstRoad();
   net.layInterchange(host.id);
   const ramp = net.all().find((road) => road.kind === 'ramp')!;
-  const merge = net.junctions.find((j) => j.kind === 'merge' && j.ramp === ramp)!;
-  const b = merge.kind === 'merge' ? merge.host : host;
+  const b = ramp.junctions.find((j) => j.kind === 'merge')?.roads()[0] ?? host;
   // Развязку шоссе B положили заранее (машины или предсказание), байк ещё на первом съезде.
   const known = new Set(net.all().map((road) => road.id));
   net.layInterchange(b.id);
@@ -227,3 +229,35 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 }
 
 log?.('network ok');
+
+/* ---------- Узлы живут в своих дорогах ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  const found = host.divergeHere();
+  assert(found != null, 'шоссе знает свой отход');
+  const diverge = found!;
+  const ramp = diverge.ramp;
+  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
+  assert(merge != null && merge.kind === 'merge' && merge.host.mergeHere() === merge, 'шоссе B знает свой въезд');
+  if (merge.kind !== 'merge') throw new Error('unreachable');
+  // Съезд — отдельное полотно только между клином и разгонной полосой.
+  const span = ramp.drivable();
+  assert(Math.abs(span.from - diverge.rampFrom) < 1e-9 && Math.abs(span.to - merge.rampEnd) < 1e-9, 'полотно съезда: от клина до разгонной');
+  assert(host.drivable().from === 0 && host.drivable().to === host.length, 'шоссе — полотно целиком');
+  // Пролёт: верхняя дорога видит его над точкой пересечения, нижняя — под ним.
+  const crossing = host.crossings()[0];
+  assert(crossing != null && host.overpassAt(crossing.overS) === crossing, 'пролёт над нижним шоссе');
+  assert(host.overpassAt(crossing.overS + 300) == null, 'вдали от моста пролёта нет');
+  assert(crossing.under.crossingAt(crossing.underS) === crossing && crossing.under.overpassAt(crossing.underS) == null, 'нижнее шоссе под мостом, а не на пролёте');
+  // Продолжение прямо — тоже узел, и на конце шоссе ride переходит через него.
+  const onward = host.junctions.find((j) => j.kind === 'continue')!;
+  assert(onward != null, 'продолжение прямо — узел');
+  const plan = net.planOf(host.id)!;
+  const moved = net.advance({ roadId: host.id, s: plan.endS - 1, lat: 0 }, 2);
+  assert(moved.events[0]?.kind === 'continue' && moved.ride.roadId === onward.roads()[1]?.id, 'конец шоссе ведёт на продолжение');
+  // Снимок для отладки перечисляет все дороги и узлы.
+  const dump = net.describe();
+  assert(net.all().every((road) => dump.includes(road.id)) && dump.includes('diverge') && dump.includes('crossing'), 'describe() видит всю сеть');
+}

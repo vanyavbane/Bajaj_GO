@@ -1282,6 +1282,4 @@ export function initLocationEditor() {
   load(); loadOverrides(); rebuild();
   G.applyLocationEditorOverrides = applyOverrides;
   G.openLocationEditor = () => openEditor();
-  G.closeLocationEditor = () => closeEditor();
-  G.getLocationEditorItems = () => items.map(i => ({ ...i }));
 }

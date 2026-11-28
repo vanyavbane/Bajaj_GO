@@ -1,0 +1,166 @@
+/* =========================================================================
+ * 16. ЭКОНОМИКА: ОСТАНОВКИ, ТОПЛИВО, ИЗНОС, ЗАКАЗЫ, ДТП И ПАУЗА
+ * -------------------------------------------------------------------------
+ * Сборка частей и всё, что видят остальные модули через G:
+ *   catalog.js  — цены, рестораны, типы остановок
+ *   store.js    — топливо, износ, заказ и их сохранение
+ *   overlay.js  — модальное окно и сообщения в HUD
+ *   stops.js    — остановки на трассе и въезд в их зону
+ *   menus.js    — меню остановок и пустой бак
+ *   orders.js   — заказы на доставку и маркер заказчика
+ *   accident.js — ДТП и лекарства
+ *   pause.js    — пауза
+ * ========================================================================= */
+import { rubles, meters } from '../engine/money.js';
+import { G } from '../state.js';
+import { LIMP_MAX_SPEED, formatClock, orderPayout } from './catalog.js';
+import { clearAccident, handleAccident } from './accident.js';
+import { openFuelEmpty, openStopMenu } from './menus.js';
+import { buildDeliveryMarker, createOrder, placeOrderForRun, tickOrder, updateDeliveryMarker } from './orders.js';
+import { closeOverlayToGame, hideEcoToast, showEcoToast } from './overlay.js';
+import { renderPauseMenu, resumeGame, togglePause } from './pause.js';
+import {
+  buildStopTextures, ensureStopPool, exitPool, onStopEntered, placeAtStop, resetStops,
+  spawnEmergencyFuelStop, syncStopTrack, updateStops
+} from './stops.js';
+import { applyWearToStats, eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
+
+const $ = G.$;
+
+export function initEconomy() {
+  G.LIMP_MAX_SPEED = LIMP_MAX_SPEED;
+  G.paused = false;
+  G.uiModal = false;
+  G.modalKind = '';
+  G.accidentCooldown = 0;
+  G.bankedOrderRun = 0;
+  loadEco();
+
+  buildStopTextures();
+  buildDeliveryMarker();
+  onStopEntered(openStopMenu);
+
+  let ecoSaveTimer = 0;
+  let lastEcoHudDraw = 0;
+
+  /** Новый заезд: остановки впереди, заказ перенесён, окна закрыты. */
+  function prepareRunEconomy() {
+    G.paused = false;
+    G.uiModal = false;
+    G.modalKind = '';
+    G.accidentCooldown = 0;
+    clearAccident();
+    ecoSaveTimer = 0;
+    G.bankedOrderRun = 0;
+    hideEcoToast();
+
+    ensureStopPool();
+    resetStops();
+    // Если заезд начинается с пустым баком, ближайшая АЗС должна быть рядом
+    if (G.fuelM <= 0) spawnEmergencyFuelStop();
+
+    placeOrderForRun();
+    syncStopTrack();
+    updateEcoHud(performance.now());
+    saveEco();
+  }
+
+  /** Метры заезда тратят топливо и детали. Пустой бак без «своего хода» — окно эвакуатора. */
+  function tickEconomy(dt, traveled) {
+    spendDistance(traveled);
+    ecoSaveTimer += dt;
+    if (ecoSaveTimer >= 3) {
+      ecoSaveTimer = 0;
+      saveEco();
+    }
+    if (G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
+      G.speed = 0;
+      G.keys.gas = false;
+      openFuelEmpty();
+    }
+  }
+
+  function updateEcoHud(now) {
+    if (now - lastEcoHudDraw < 100) return;
+    lastEcoHudDraw = now;
+    if (!$('eco-fuel-val')) return;
+
+    const fuelPct = fuelPercent();
+    $('eco-fuel-val').textContent = Math.round(fuelPct) + '%';
+    const fuelBar = $('eco-fuel-bar');
+    fuelBar.style.width = fuelPct.toFixed(1) + '%';
+    fuelBar.className = fuelPct < 12 ? 'low' : (fuelPct < 32 ? 'mid' : '');
+    const fuelMeter = fuelBar.parentElement;
+    if (fuelMeter) fuelMeter.setAttribute('aria-valuenow', String(Math.round(fuelPct)));
+
+    for (const p of ['pads', 'oil', 'plugs']) {
+      const left = wearLeftPct(p);
+      const val = $('wear-' + p + '-val');
+      const bar = $('wear-' + p + '-bar');
+      if (val) val.textContent = `${Math.round(left)}%`;
+      if (bar) {
+        bar.style.width = Math.max(2, left).toFixed(0) + '%';
+        bar.className = left < 20 ? 'low' : (left < 45 ? 'mid' : '');
+        const meter = bar.parentElement;
+        if (meter) meter.setAttribute('aria-valuenow', String(Math.round(left)));
+      }
+    }
+
+    $('eco-bank').textContent = rubles(G.bankPoints);
+
+    const orderHud = $('order-hud');
+    const order = eco.order;
+    if (order) {
+      orderHud.hidden = false;
+      orderHud.classList.toggle('late', order.timeLeft <= 0);
+      $('order-title').textContent = `ЗАКАЗ · ${order.restaurant}`;
+      $('order-time').textContent = order.timeLeft >= 0
+        ? formatClock(order.timeLeft)
+        : '−' + formatClock(-order.timeLeft);
+      $('order-dist').textContent = meters(Math.max(0, order.remainingM));
+      $('order-reward').textContent = '~' + rubles(orderPayout(order));
+    } else {
+      orderHud.hidden = true;
+    }
+  }
+
+  /** Полный бак и новые детали. Для проверок из блока отладки. */
+  function restoreStats() {
+    restoreAll();
+    lastEcoHudDraw = 0;
+    updateEcoHud(performance.now());
+    if (G.uiModal && G.modalKind === 'critical') closeOverlayToGame();
+    showEcoToast('Бак полный, колодки, масло и свечи как новые');
+    return {
+      fuel: Math.round(fuelPercent()),
+      pads: Math.round(wearLeftPct('pads')),
+      oil: Math.round(wearLeftPct('oil')),
+      plugs: Math.round(wearLeftPct('plugs')),
+      limp: G.limpMode
+    };
+  }
+
+  G.exitPool = exitPool;
+  G.applyWearToStats = applyWearToStats;
+  G.updateExitWorld = updateStops;
+  G.updateDeliveryMarker = updateDeliveryMarker;
+  G.tickOrder = tickOrder;
+  G.tickEconomy = tickEconomy;
+  G.updateEcoHud = updateEcoHud;
+  G.prepareRunEconomy = prepareRunEconomy;
+  G.handleAccident = handleAccident;
+  G.closeOverlayToGame = closeOverlayToGame;
+  G.renderPauseMenu = renderPauseMenu;
+  G.togglePause = togglePause;
+  G.resumeGame = resumeGame;
+  G.debugStampExitTrack = syncStopTrack;
+  G.debugPlaceAtExit = (inside) => placeAtStop(inside, closeOverlayToGame);
+  G.debugRestoreStats = restoreStats;
+  /** Активный заказ для проверок: с ним ДТП открывает окно лекарств, а не кончает заезд. */
+  G.debugCreateOrder = (name = 'Проверка') => createOrder(name);
+
+  $('btn-pause').addEventListener('click', e => {
+    e.preventDefault();
+    if (G.started && !G.ended && !G.uiModal) togglePause();
+  });
+}

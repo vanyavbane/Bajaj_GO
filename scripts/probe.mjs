@@ -1,0 +1,288 @@
+// Сценарии, которые редко встречаются в обычной езде: отказ от съезда, авария
+// на съезде, новый заезд посреди съезда, эвакуатор у развязки, вантовый мост,
+// горы, демо-проезд в меню. Сторож раз в 100 мс проверяет, что байк на асфальте
+// своей дороги, а поза и камера — числа. Запуск: npm run probe.
+import { openGame } from './headless.mjs';
+
+/** Общие помощники внутри страницы. */
+const PRELUDE = `
+  const B = window.__bajaj, G = B.G;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const issues = [];
+  let watching = true;
+  let worstOff = 0;
+  const watch = async () => {
+    while (watching) {
+      const sec = G.roads.section(G.playerS);
+      const off = Math.max(0, sec.left - G.laneOffset, G.laneOffset - sec.right);
+      worstOff = Math.max(worstOff, off);
+      const p = G.bikeRoot.position;
+      const c = G.camera.position;
+      if (![p.x, p.y, p.z, c.x, c.y, c.z, G.laneOffset, G.playerS].every(Number.isFinite)) {
+        issues.push('NaN в позе байка или камеры на s=' + G.playerS);
+        break;
+      }
+      await sleep(100);
+    }
+  };
+  const done = (extra) => {
+    watching = false;
+    if (worstOff > 0.6) issues.push('байк вне асфальта на ' + worstOff.toFixed(2) + ' м');
+    if (B.errors.length) issues.push('ошибки страницы: ' + B.errors.slice(0, 3).join(' | '));
+    return { issues, ...extra };
+  };
+  const steerTo = (want) => B.setKeys({ right: G.laneOffset < want - 0.35, left: G.laneOffset > want + 0.35 });
+  const coreWith = () => G.roads.section(G.playerS).lanes.filter((l) => l.direction === 'with' && !l.aux);
+  const auxLane = () => G.roads.section(G.playerS).lanes.find((l) => l.aux === 'decel');
+  const freshRun = async () => {
+    B.view('third');
+    G.startGame();
+    await sleep(300);
+    G.accidentCooldown = 5;
+  };
+  const toDiverge = async (before) => {
+    const ix = G.roads.interchange();
+    B.teleport(G.playerS + ix.divergeIn - before, coreWith().at(-1).offset);
+    G.speed = 90;
+    B.setKeys({ gas: true, brake: false, left: false, right: false });
+    await sleep(250);
+    return ix;
+  };
+`;
+
+const SCENARIOS = {
+  /** Заехал в полосу торможения и вернулся до клина: остаётся на шоссе. */
+  abort: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    await toDiverge(120);
+    const host = G.roads.ride.roadId;
+    let phase = 'in';
+    let versionFlips = 0;
+    let lastVersion = G.roads.version;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 25000) {
+      G.accidentCooldown = 5;
+      const ix = G.roads.interchange();
+      const aux = auxLane();
+      if (phase === 'in') {
+        steerTo(aux ? aux.offset : coreWith().at(-1).offset);
+        if (aux && Math.abs(G.laneOffset - aux.offset) < 0.5) phase = 'out';
+      } else {
+        steerTo(coreWith().at(-1).offset);
+      }
+      if (G.roads.version !== lastVersion) { versionFlips++; lastVersion = G.roads.version; }
+      if (ix && ix.goreIn < -150) break;
+      await sleep(60);
+    }
+    B.setKeys({ left: false, right: false });
+    const road = G.roads.net.get(G.roads.ride.roadId);
+    if (phase !== 'out') issues.push('не успел заехать в полосу торможения');
+    if (road.kind !== 'highway' || G.roads.ride.roadId !== host) issues.push('после отказа байк не на шоссе A: ' + road.id + '/' + road.kind);
+    return done({ phase, versionFlips, road: road.id });
+  }`,
+
+  /** Рванул вправо в последний момент: полоса торможения кончилась, байк на шоссе. */
+  late: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    const ix0 = await toDiverge(60);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 20000) {
+      G.accidentCooldown = 5;
+      const ix = G.roads.interchange();
+      if (ix && ix.goreIn > 4) steerTo(coreWith().at(-1).offset);
+      else B.setKeys({ right: true, left: false });
+      if (ix && ix.goreIn < -120) break;
+      await sleep(60);
+    }
+    B.setKeys({ left: false, right: false });
+    const road = G.roads.net.get(G.roads.ride.roadId);
+    return done({ road: road.id, kind: road.kind, lat: +G.laneOffset.toFixed(2), right: +G.roads.section(G.playerS).right.toFixed(2), ix0: ix0.goreIn });
+  }`,
+
+  /** Авария на съезде, лекарства — и дальше по съезду. */
+  crashOnRamp: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    await toDiverge(120);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 20000) {
+      G.accidentCooldown = 5;
+      const road = G.roads.net.get(G.roads.ride.roadId);
+      const aux = auxLane();
+      if (road.kind === 'ramp') break;
+      steerTo(aux ? aux.offset : coreWith().at(-1).offset);
+      await sleep(60);
+    }
+    B.setKeys({ left: false, right: false });
+    await sleep(800);
+    const before = G.roads.ride.roadId;
+    // Без заказа ДТП по правилам кончает заезд: окно лекарств только с активным заказом.
+    G.debugCreateOrder();
+    G.bankPoints = 100000;
+    G.accidentCooldown = 0;
+    G.handleAccident(null);
+    await sleep(300);
+    const med = document.getElementById('acc-med');
+    const modal = !!G.uiModal;
+    if (med) med.click();
+    await sleep(800);
+    const after = G.roads.net.has(G.roads.ride.roadId) ? G.roads.net.get(G.roads.ride.roadId).kind : 'нет дороги';
+    if (!modal) issues.push('окно аварии не открылось');
+    if (!med) issues.push('нет кнопки лекарств');
+    if (G.uiModal) issues.push('окно аварии не закрылось');
+    if (G.ended) issues.push('заезд кончился после лекарств');
+    return done({ before, after, modal });
+  }`,
+
+  /** Новый заезд, пока байк на съезде: сеть с нуля, байк на первом шоссе. */
+  restartOnRamp: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    await toDiverge(120);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 20000) {
+      const road = G.roads.net.get(G.roads.ride.roadId);
+      if (road.kind === 'ramp') break;
+      const aux = auxLane();
+      steerTo(aux ? aux.offset : coreWith().at(-1).offset);
+      await sleep(60);
+    }
+    B.setKeys({ left: false, right: false });
+    await sleep(500);
+    G.startGame();
+    await sleep(800);
+    const road = G.roads.net.get(G.roads.ride.roadId);
+    const pos = G.bikeRoot.position;
+    if (road.kind !== 'highway') issues.push('новый заезд начался не на шоссе');
+    if (Math.hypot(pos.x, pos.z) > 400) issues.push('байк нового заезда далеко от начала: ' + Math.round(pos.x) + ',' + Math.round(pos.z));
+    if (G.trafficPool.some((c) => c.active && !G.roads.net.has(c.roadId))) issues.push('машины остались на дорогах старой сети');
+    return done({ road: road.id, s: +G.roads.ride.s.toFixed(1), playerS: G.playerS });
+  }`,
+
+  /** Эвакуатор, пока байк в полосе торможения. */
+  towNearGore: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    await toDiverge(40);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 8000) {
+      const aux = auxLane();
+      if (aux && Math.abs(G.laneOffset - aux.offset) < 0.5) break;
+      steerTo(aux ? aux.offset : coreWith().at(-1).offset);
+      await sleep(60);
+    }
+    B.setKeys({ left: false, right: false });
+    // Бак кончается сам: экономика открывает окно, когда топливо дошло до нуля.
+    G.fuelM = 0.5;
+    G.bankPoints = 100000;
+    const tf = performance.now();
+    while (!document.getElementById('fuel-tow') && performance.now() - tf < 4000) await sleep(100);
+    B.setKeys({ gas: false });
+    const tow = document.getElementById('fuel-tow');
+    if (tow) tow.click();
+    await sleep(800);
+    return done({ tow: !!tow, road: G.roads.ride.roadId, kind: G.roads.net.get(G.roads.ride.roadId).kind, lat: +G.laneOffset.toFixed(2) });
+  }`,
+
+  /** Заезд в биоме вантового моста: пролёт есть, байк по нему проезжает. */
+  bridge: `async () => {${PRELUDE}
+    localStorage.setItem('bajajGO_roadPlan', JSON.stringify({ v: 2, biome: 'cable_bridge', visits: { cable_bridge: 1 }, odometer: 0 }));
+    return 'reload';
+  }`,
+  bridgeDrive: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    G.speed = 110;
+    B.setKeys({ gas: true });
+    let sawBridge = false;
+    let maxW = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 30000) {
+      G.accidentCooldown = 5;
+      steerTo(coreWith()[0].offset);
+      const w = G.roads.bridgeWeight(G.playerS);
+      maxW = Math.max(maxW, w);
+      if (w >= 1) sawBridge = true;
+      if (sawBridge && w === 0) break;
+      await sleep(80);
+    }
+    B.setKeys({ gas: false, left: false, right: false });
+    const first = G.roads.net.firstRoad();
+    if (!first.bridge) issues.push('у первого шоссе моста нет: биом ' + G.BIOMES[G.currentBiome].id);
+    if (!sawBridge) issues.push('байк не проехал пролёт (макс. вес ' + maxW.toFixed(2) + ')');
+    localStorage.removeItem('bajajGO_roadPlan');
+    return done({ biome: G.BIOMES[G.currentBiome].id, sawBridge, maxW });
+  }`,
+
+  /** Горы: волны высоты большие, развязка должна стоять на ровном. */
+  mountains: `async () => {${PRELUDE}
+    localStorage.setItem('bajajGO_roadPlan', JSON.stringify({ v: 2, biome: 'mountain', visits: { mountain: 1 }, odometer: 0 }));
+    return 'reload';
+  }`,
+  mountainDrive: `async () => {${PRELUDE}
+    await freshRun(); watch();
+    const host = G.roads.net.firstRoad();
+    const plan = G.roads.net.planOf(host.id);
+    let maxGrade = 0;
+    for (let s = 1; s < host.length - 1; s += 2) maxGrade = Math.max(maxGrade, Math.abs(host.path.y(s + 1) - host.path.y(s - 1)) / 2);
+    const yAtDiverge = host.path.y(plan.divergeS);
+    await toDiverge(150);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 25000) {
+      G.accidentCooldown = 5;
+      const road = G.roads.net.get(G.roads.ride.roadId);
+      const aux = auxLane();
+      steerTo(road.kind === 'ramp' ? 0 : (aux ? aux.offset : coreWith().at(-1).offset));
+      if (road.kind === 'highway' && road !== host) break;
+      await sleep(60);
+    }
+    B.setKeys({ gas: false, left: false, right: false });
+    localStorage.removeItem('bajajGO_roadPlan');
+    if (maxGrade > 0.16) issues.push('уклон шоссе в горах ' + (maxGrade * 100).toFixed(0) + '%');
+    return done({ biome: G.BIOMES[G.currentBiome].id, maxGradePct: +(maxGrade * 100).toFixed(1), yAtDiverge: +yAtDiverge.toFixed(2), road: G.roads.ride.roadId });
+  }`,
+
+  /** Демо в меню: байк сам едет через развязку и не съезжает с асфальта. */
+  menu: `async () => {${PRELUDE}
+    G.started = false;
+    G.ended = false;
+    if (G.renderMainMenu) G.renderMainMenu();
+    watch();
+    const start = G.playerS;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 70000) {
+      if (G.playerS - start > 1500) break;
+      await sleep(200);
+    }
+    const travelled = Math.round(G.playerS - start);
+    if (travelled < 300) issues.push('демо в меню стоит: проехало ' + travelled + ' м за ' + Math.round((performance.now() - t0) / 1000) + ' с');
+    return done({ travelled, road: G.roads.ride.roadId });
+  }`,
+};
+
+const ORDER = ['abort', 'late', 'crashOnRamp', 'restartOnRamp', 'towNearGore', 'bridge', 'bridgeDrive', 'mountains', 'mountainDrive', 'menu'];
+/** Сценарию с перезагрузкой нужен его подготовительный шаг. */
+const SETUP = { bridgeDrive: 'bridge', mountainDrive: 'mountains' };
+const picked = process.argv[2] ? process.argv[2].split(',') : null;
+const only = picked ? new Set(picked.flatMap((name) => (SETUP[name] ? [SETUP[name], name] : [name]))) : null;
+
+const { cdp, stop } = await openGame();
+let failed = 0;
+try {
+  for (const name of ORDER) {
+    if (only && !only.has(name)) continue;
+    const out = await cdp.evaluate(`(${SCENARIOS[name]})()`, 120000);
+    if (out === 'reload') {
+      await cdp.send('Page.reload');
+      const t0 = Date.now();
+      while (Date.now() - t0 < 12000) {
+        if (await cdp.evaluate(`!!window.__bajaj && !!document.querySelector('#mm-start')`).catch(() => false)) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      continue;
+    }
+    const bad = out.issues.length > 0;
+    if (bad) failed++;
+    console.log(`${bad ? 'ПРОБЛЕМА' : 'ok'} ${name}: ${JSON.stringify(out)}`);
+  }
+} finally {
+  cdp.ws.close();
+  await stop();
+}
+process.exit(failed ? 1 : 0);
