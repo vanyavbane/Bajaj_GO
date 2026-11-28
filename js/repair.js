@@ -178,14 +178,14 @@ export function initRepair() {
     G.scene.add(group);
     return {
       group, far, near, workers, digger,
-      active: false, s: 0, laneIdx: 0, lateralOffset: 0, length: 8
+      active: false, s: 0, lateralOffset: 0, length: 8
     };
   }
 
   for (let i = 0; i < POOL; i++) G.repairPool.push(buildSlot());
 
   function emptyEvent() {
-    return { active: false, s: 0, laneIdx: 0, length: 0, laneOffset: 0, biome: '' };
+    return { active: false, s: 0, length: 0, laneOffset: 0, biome: '' };
   }
 
   function nextMark() {
@@ -199,7 +199,7 @@ export function initRepair() {
   }
 
   function biomeIdAt(s) {
-    const biome = G.BIOMES[G.dominantBiomeAtS(s)];
+    const biome = G.BIOMES[G.roads.dominant(s)];
     return biome ? biome.id : '';
   }
 
@@ -212,8 +212,7 @@ export function initRepair() {
   }
 
   function siteBlocked(s) {
-    const split = G.splitAmountAtS;
-    if (split && (split(s) > 0.05 || split(s - 100) > 0.05 || split(s + 100) > 0.05)) return true;
+    if (G.roads.nearJunction(s, 100)) return true;
     if (!allowedAt(s)) return true;
     for (const ms of G.megaStructures || []) {
       if (ms.visible && Math.abs(ms.userData.s - s) < 80) return true;
@@ -236,22 +235,19 @@ export function initRepair() {
     let s = G.playerS + 200;
     for (let attempt = 0; attempt < 6 && siteBlocked(s); attempt++) s += 90;
     if (siteBlocked(s)) return false;
-    const cfg = G.drivenLanesAt(s);
-    const laneIdx = G.randomRunLane(s);
+    const lat = G.roads.randomWithLane(s);
     const length = 6 + Math.random() * 4;
     const slot = G.repairPool.find((item) => !item.active);
     if (!slot) return false;
     slot.active = true;
     slot.s = s;
-    slot.laneIdx = laneIdx;
-    slot.lateralOffset = cfg.offsets[laneIdx];
+    slot.lateralOffset = lat;
     slot.length = length;
     slot.group.visible = true;
     slot.group.scale.set(1, 1, length / 8);
     G.repairEvent = {
       active: true,
       s,
-      laneIdx,
       length,
       laneOffset: slot.lateralOffset,
       biome: biomeIdAt(s)
@@ -265,7 +261,7 @@ export function initRepair() {
 function checkRepairCollision(playerS, playerWorldLat, halfW = 1.7) {
   const ev = G.repairEvent;
   if (!ev.active) return false;
-  const siteLat = G.drivenLaneAt(ev.s, G.holdDrivenLane(ev.s, ev.laneOffset));
+  const siteLat = G.roads.nearestLane(ev.s, ev.laneOffset);
   const along = Math.abs(playerS - ev.s) < ev.length * 0.5 + 1;
   return along && Math.abs(playerWorldLat - siteLat) < halfW;
 }
@@ -293,8 +289,10 @@ function checkRepairCollision(playerS, playerWorldLat, halfW = 1.7) {
       return;
     }
 
-    const worldLat = G.drivenLaneAt(slot.s, G.holdDrivenLane(slot.s, slot.lateralOffset));
-    G.placeOnRoad(slot.group, slot.s, worldLat, 0);
+    // Если маршрут впереди сменил дорогу, ремонт садится на ближайшую попутную.
+    slot.lateralOffset = G.roads.nearestLane(slot.s, slot.lateralOffset);
+    ev.laneOffset = slot.lateralOffset;
+    G.placeOnRoad(slot.group, slot.s, slot.lateralOffset, 0);
     const dist = Math.abs(slot.s - G.playerS);
     slot.near.visible = dist < 150;
     const wave = Math.sin(now * 0.001);
@@ -306,7 +304,7 @@ function checkRepairCollision(playerS, playerWorldLat, halfW = 1.7) {
 
     if (!G.started || G.ended || (G.jumpState && G.jumpState.airborne)) return;
     if (G.speed <= 8 || G.accidentCooldown > 0 || G.uiModal) return;
-    const bikeLat = G.riderLatAt(G.playerS);
+    const bikeLat = G.laneOffset;
     const half = playerHalfWidth(!!(G.frameStats && G.frameStats.isQute));
     if (!checkRepairCollision(G.playerS, bikeLat, 1.7 + half)) return;
     G.accidentCooldown = 2.5;

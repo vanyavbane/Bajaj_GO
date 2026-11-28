@@ -155,7 +155,7 @@ export function initStructures() {
     let s = candidateS;
     for (let attempt = 0; attempt < 6; attempt++) {
       let conflict = false;
-      if (G.splitAmountAtS(s) > 0.05) {
+      if (G.roads.nearJunction(s, 40)) {
         conflict = true;
         s += 140;
       }
@@ -175,7 +175,6 @@ export function initStructures() {
   for (let i = 0; i < 3; i++) {
     const r = createVoxelRampMesh();
     const safeS = findSafeRampS(155 + i * 285);
-    const laneIdx = G.randomRunLane(safeS);
     G.scene.add(r.group);
     G.rampsPool.push({
       mesh: r.group,
@@ -183,8 +182,7 @@ export function initStructures() {
       length: r.length,
       height: r.height,
       s: safeS,
-      laneIdx,
-      lateralOffset: G.drivenLanesAt(safeS).offsets[laneIdx],
+      lateralOffset: G.roads.randomWithLane(safeS),
       triggeredThisPass: false
     });
   }
@@ -196,15 +194,12 @@ export function initStructures() {
         for (const other of G.rampsPool) if (other.s > maxRampS) maxRampS = other.s;
         const nextInterval = 240 + Math.random() * 200;
         ramp.s = findSafeRampS(maxRampS + nextInterval);
-        if (G.splitAmountAtS(ramp.s) > 0.05) ramp.s += 140;
-        const cfg = G.drivenLanesAt(ramp.s);
-        ramp.laneIdx = G.randomRunLane(ramp.s);
-        ramp.lateralOffset = cfg.offsets[ramp.laneIdx];
+        ramp.lateralOffset = G.roads.randomWithLane(ramp.s);
         ramp.triggeredThisPass = false;
       }
-      // Своя полоса сохраняется. Чужая рисуется на ближайшей попутной дороги байка.
-      const lat = G.drivenLaneAt(ramp.s, G.holdDrivenLane(ramp.s, ramp.lateralOffset));
-      G.placeOnRoad(ramp.mesh, ramp.s, lat, 0);
+      // Если маршрут впереди сменил дорогу, трамплин садится на ближайшую попутную.
+      ramp.lateralOffset = G.roads.nearestLane(ramp.s, ramp.lateralOffset);
+      G.placeOnRoad(ramp.mesh, ramp.s, ramp.lateralOffset, 0);
     }
   }
   G.recycleRamps = recycleRamps;
@@ -213,22 +208,24 @@ export function initStructures() {
     const span = G.megaStructures.length * 320;
     for (const ms of G.megaStructures) {
       ms.userData.s = keepInWindow(ms.userData.s, G.playerS, 65, Infinity, span);
-      const cover = G.drivenSpanAt(ms.userData.s);
+      const sec = G.roads.section(ms.userData.s);
+      const mid = (sec.left + sec.right) * 0.5;
+      const width = sec.right - sec.left;
       ms.userData.placedS = placeIfMoved(ms.userData.placedS, ms.userData.s, () => {
-        G.placeOnRoad(ms, ms.userData.s, cover.mid, 0);
-        ms.userData.baseWidth = cover.width;
-      }, Math.round(cover.mid * 20) * 1000 + Math.round(cover.width * 50));
+        G.placeOnRoad(ms, ms.userData.s, mid, 0);
+        ms.userData.baseWidth = width;
+      }, Math.round(mid * 20) * 1000 + Math.round(width * 50) + G.roads.version * 1e7);
       // Мосты, эстакады и тоннели — только город и МКАД. В поле, лесу и
       // горах их нет; масштаб плавно гаснет на стыке зон.
-      const cw = G.cityWeightAtS(ms.userData.s);
-      const mw = G.mkadWeightAtS(ms.userData.s);
+      const cw = G.roads.cityWeight(ms.userData.s);
+      const mw = G.roads.mkadWeight(ms.userData.s);
       const infra = Math.max(cw, mw);
       let fade = Math.max(0, Math.min(1, (infra - 0.05) / 0.45));
       fade = fade * fade * (3 - 2 * fade);
       ms.visible = fade > 0.02;
       if (!ms.visible) continue;
       const full = ms.userData.baseWidth;
-      const widthFactor = Math.max(1, full / G.nominalRoadWidth);
+      const widthFactor = Math.max(1, full / G.roads.nominalWidth);
       ms.scale.set(widthFactor * (0.05 + 0.95 * fade), 0.05 + 0.95 * fade, 0.05 + 0.95 * fade);
       if (ms.userData.decoCars) {
         for (const dc of ms.userData.decoCars) {

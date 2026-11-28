@@ -1,4 +1,3 @@
-import { lanesOf } from './engine/lanes.js';
 import { highbeamYieldLane } from './engine/motion.js';
 import { G } from './state.js';
 
@@ -14,29 +13,22 @@ export function initHighbeam() {
     G.highBeamCooldown = 0.85;
     $('badge-beam').hidden = false;
 
-    const riderLat = G.riderLatAt(G.playerS);
-    const bikeOnExit = G.drivenIsExitAt(G.playerS);
     for (const car of G.trafficPool) {
-      const roads = G.roadsAt(car.s);
-      const onExit = !!(car.onExit && roads.exit);
-      const road = onExit ? roads.exit : roads.main;
-      const carLat = G.trafficLatAt(car.s, car.lateralOffset, onExit);
-      if (Math.abs(carLat - riderLat) >= road.lanes.laneWidth) continue;
-      // На одной дороге номер полосы общий. На другой ленте место байка
-      // переводится в её кадр: номера шоссе и съезда сами по себе не совпадают.
-      const sameRoad = onExit === bikeOnExit;
-      const scale = road.scale || 1;
-      const playerLane = sameRoad ? G.laneOffset : (riderLat - road.axis) / scale;
-      const lanes = lanesOf(road.lanes).map((lane) => (
-        onExit ? { ...lane, direction: 'with' } : lane
-      ));
+      // Уступают только машины на маршруте байка: на соседнем шоссе дальний свет не виден.
+      if (!car.active || car.s == null) continue;
+      const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;
+      const here = lanes[car.laneIdx];
+      const next = lanes.find((lane) => lane !== here && lane.direction === 'with');
+      const laneWidth = here && next ? Math.abs(next.offset - here.offset) : 4.75;
+      // Место байка в кадре дороги машины.
+      const playerLane = G.roads.carry(G.laneOffset, car.s);
       const lane = highbeamYieldLane(
-        car, G.playerS, playerLane, lanes, road.lanes.laneWidth
+        { ...car, s: car.s }, G.playerS, playerLane, lanes.filter((item) => item.aux == null), laneWidth
       );
       if (lane == null) continue;
       car.changingLane = true;
       car.targetLaneIdx = lane;
-      car.speedKmh = road.lanes.speeds[lane];
+      car.speedKmh = lanes[lane].speed;
       car.flashReactTimer = 1.6;
       car.model.alertSprite.visible = true;
     }

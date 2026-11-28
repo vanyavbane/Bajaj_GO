@@ -8,7 +8,6 @@ import { initControls } from './controls.js';
 import { initDebug } from './debug.js';
 import { initEconomy } from './economy.js';
 import { initEffects } from './effects.js';
-import { initForkPark } from './forkPark.js';
 import { initForest } from './forest.js';
 import { initMountain } from './mountain.js';
 import { initEmbankment } from './embankment.js';
@@ -22,6 +21,7 @@ import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx.js';
 import { initRepair } from './repair.js';
 import { initRoad } from './road.js';
+import { initRoads } from './roads.js';
 import { initRoadside } from './roadside.js';
 import { initRoadSurface } from './roadSurface.js';
 import { initScene } from './scene.js';
@@ -36,7 +36,8 @@ initGraphics();
 initCatalog();
 initMileage();
 
-// Биом задаёт профиль дороги до того, как его прочитают road/roadSurface.
+// Сеть дорог первой: биом, полотно и декор читают маршрут.
+initRoads();
 initBiome();
 initScene();
 initRoad();
@@ -48,7 +49,6 @@ initSky();
 initWeather();
 initRoadSurface();
 // Парк стоит на островке развилки: ему нужны и полотно, и материалы сцены.
-initForkPark();
 // Реклама стартует до roadside: модуль уже существует, а файлы догружаются
 // асинхронно и в любой момент увеличивают version — слоты перевыберут баннер.
 initAdManager();

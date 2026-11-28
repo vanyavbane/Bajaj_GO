@@ -1,27 +1,34 @@
 import * as THREE from 'three';
 import { G } from './state.js';
-import { EXIT_DIVERGE, EXIT_RUN, asphaltShell, followAsphalt, innerTrackEdge, outerRibbon, outwardFrom, pinchAsphalt, pinchShell, shoulderLats } from './engine/fork.js';
-import { stripSeam } from './engine/roadside.js';
+import { shoulderLats, stripSeam } from './engine/shoulder.js';
 
 export function initRoadSurface() {
 
   /* =========================================================================
-   * 5. ДОРОЖНОЕ ПОЛОТНО, РАЗМЕТКА, РАЗВИЛКА, ТРОТУАРЫ И ОТКОСЫ
+   * 5. ДОРОЖНОЕ ПОЛОТНО, РАЗМЕТКА, ТРОТУАРЫ, ОТБОЙНИКИ, ОТКОСЫ И РАЗВЯЗКИ
    * -------------------------------------------------------------------------
-   * Ширина полотна — ширина одной ветки. Разъезд в неё не входит:
-   * две ленты и трава между ними считаются в js/engine/fork.js.
+   * Два слоя.
+   * Маршрут: ленты по рядам одометра вокруг байка. Каждый ряд — сечение
+   *   дороги маршрута в этой точке (G.roads.section): полосы, кромки,
+   *   вспомогательная полоса у развязки. На стыке дорог маршрута ряд
+   *   меняет дорогу; линии и откосы на стыке схлопываются, а не тянутся.
+   * Сеть: дороги вне маршрута (шоссе B с моста, продолжение A после съезда),
+   *   земля развязки и мост. Статичные меши, пересобираются, когда маршрут
+   *   сменился или байк проехал очередной кусок.
    * ========================================================================= */
   const RIBBON_LEN = 350;
   const RIBBON_SEGS = 112;
   const RIBBON_BEHIND = 28;
   const ROW = RIBBON_SEGS + 1;
-  const ISLAND_ROWS = 49;
 
   const sampleS = new Float32Array(ROW);
   const sampleY = new Float32Array(ROW);
   const sampleCity = new Float32Array(ROW);
-  const solidLat = [new Float32Array(ROW), new Float32Array(ROW)];
-  const ribbonLat = [new Float32Array(ROW), new Float32Array(ROW)];
+  /** Дорога маршрута в ряду: смена — стык, линии на нём рвутся. */
+  const sampleRoad = new Array(ROW).fill(null);
+  /** Ряд под пролётом моста: откосов нет, под ним видна нижняя дорога. */
+  const sampleBridge = new Uint8Array(ROW);
+  let sections = new Array(ROW).fill(null);
 
   const _laneDir = new THREE.Vector3();
   const _laneRight = new THREE.Vector3();
@@ -30,17 +37,12 @@ export function initRoadSurface() {
   const _laneBasis = new THREE.Matrix4();
   const _laneQuat = new THREE.Quaternion();
 
-  function roadCenter(s) {
-    return G.roadOriginAt(s);
+  /** Ряд начинает новую дорогу маршрута. */
+  function seamAt(r) {
+    return r > 0 && sampleRoad[r] !== sampleRoad[r - 1];
   }
 
-  let roadShells = [];
-
-  function shellAt(row) {
-    return roadShells[row] ?? null;
-  }
-
-  /** Предыдущий ряд схлопывается в точку, текущий пишется без ширины. Клин не затягивается. */
+  /** Предыдущий ряд схлопывается в точку: лента на стыке не тянется через чужой асфальт. */
   function pinchRow(pos, row, verts) {
     if (row < 1) return;
     const base = (row - 1) * verts;
@@ -58,55 +60,10 @@ export function initRoadSurface() {
     for (let i = 0; i < verts; i++) pos.setXYZ(base + i, x, y, z);
   }
 
-  function shellWide(shell) {
-    return !!shell && shell.right - shell.left >= 0.5;
-  }
-
-  /** Кромка дороги байка. Тротуар и отбойник стоят у неё, не у дальней ленты. */
-  function drivenEdge(row, side) {
-    const span = G.drivenSpanAt(sampleS[row]);
-    if (!span || span.width < 0.5) return null;
-    return side < 0 ? span.left : span.right;
-  }
-
-  function shellMid(row) {
-    const shell = shellAt(row);
-    if (!shell) return roadCenter(sampleS[row]);
-    return (shell.left + shell.right) * 0.5;
-  }
-
-  function ribbonAt(row, side) {
-    return outerRibbon(G.roadEdgesAt(sampleS[row]), side);
-  }
-
-  /**
-   * Откос принадлежит дороге байка.
-   * Если другая живая лента торчит дальше, откос остаётся снаружи неё.
-   */
-  function slopeRibbon(row, side) {
-    const outer = ribbonAt(row, side);
-    const edge = drivenEdge(row, side);
-    const span = G.drivenSpanAt(sampleS[row]);
-    if (edge == null || !span) return outer;
-    const driven = { edge, center: span.mid, half: span.width * 0.5 };
-    if (!outer) return driven;
-    const further = side < 0 ? outer.edge < driven.edge - 0.5 : outer.edge > driven.edge + 0.5;
-    return further ? outer : driven;
-  }
-
-  /** Точка откоса снаружи своей ленты, не от середины обеих. */
-  function slopeLat(row, side, fromCenter) {
-    const ribbon = slopeRibbon(row, side);
-    if (!ribbon) return shellMid(row);
-    return outwardFrom(ribbon.edge, ribbon.center, Math.max(0, fromCenter - ribbon.half));
-  }
-
-  /* Кладёт плоский объект вдоль курса в точке s.
-   * Направление берётся из заголовка этой полосы: на съезде это вектор ветки,
-   * а не ось шоссе, поэтому штрих не встаёт поперёк ленты. */
-  function placeAlongLane(obj, s, latA, latB, yOffset) {
-    const pose = G.embedRoad(s, (latA + latB) * 0.5);
-    const dy = G.roadDY(s);
+  /* Кладёт плоский объект вдоль курса в точке s. */
+  function placeAlongLane(obj, s, lat, yOffset) {
+    const pose = G.roads.embed(s, lat);
+    const dy = G.roads.slope(s);
     _laneDir.set(pose.fx, dy, pose.fz);
     if (_laneDir.lengthSq() < 1e-8) _laneDir.set(0, 0, -1);
     else _laneDir.normalize();
@@ -121,39 +78,29 @@ export function initRoadSurface() {
     obj.position.set(pose.x, pose.y + yOffset, pose.z);
   }
 
+  /** Пролёт моста на дороге маршрута: ряды, под которыми проходит нижняя дорога. */
+  function underBridge(s) {
+    const at = G.roads.locate(s);
+    for (const j of G.roads.net.junctions) {
+      if (j.kind !== 'crossing' || j.over !== at.road) continue;
+      const half = j.under.section(j.underS).right + 8;
+      if (Math.abs(at.s - j.overS) < half) return true;
+    }
+    return false;
+  }
+
   function sampleCenterline(playerS) {
     for (let r = 0; r < ROW; r++) {
       const frac = r / RIBBON_SEGS;
       const s = playerS - RIBBON_BEHIND + (1 - frac) * RIBBON_LEN;
       sampleS[r] = s;
-      sampleY[r] = G.roadY(s);
-      sampleCity[r] = G.cityWeightAtS(s);
-    }
-    if (G.rememberRibbonHeadings) G.rememberRibbonHeadings(sampleS);
-  }
-
-  function sampleMarkLats() {
-    for (let r = 0; r < ROW; r++) {
-      const s = sampleS[r];
-      const marks = G.solidMarksAtS(s);
-      solidLat[0][r] = marks[0] ? marks[0].lat : NaN;
-      solidLat[1][r] = marks[1] ? marks[1].lat : NaN;
-      const ribbon = G.ribbonSolidMarksAtS(s);
-      ribbonLat[0][r] = ribbon[0] ? ribbon[0].lat : NaN;
-      ribbonLat[1][r] = ribbon[1] ? ribbon[1].lat : NaN;
+      sampleY[r] = G.roads.y(s);
+      sampleCity[r] = G.roads.cityWeight(s);
+      sampleRoad[r] = G.roads.locate(s).road;
+      sampleBridge[r] = underBridge(s) ? 1 : 0;
+      sections[r] = G.roads.section(s);
     }
   }
-
-  function storedLat(buf) {
-    return (r) => {
-      const lat = buf[r];
-      return Number.isNaN(lat) ? null : lat;
-    };
-  }
-  const solidAt0 = storedLat(solidLat[0]);
-  const solidAt1 = storedLat(solidLat[1]);
-  const ribbonAt0 = storedLat(ribbonLat[0]);
-  const ribbonAt1 = storedLat(ribbonLat[1]);
 
   /* ---------------- Геометрия лент ---------------- */
   function shadeStrip(geo) {
@@ -193,47 +140,21 @@ export function initRoadSurface() {
   }
 
   const roadMesh = makeRibbon(1, G.M.road);
-  const roadRightMat = G.M.road.clone();
-  roadRightMat.polygonOffset = true;
-  roadRightMat.polygonOffsetFactor = 1;
-  roadRightMat.polygonOffsetUnits = 1;
-  const roadRightMesh = makeRibbon(1, roadRightMat);
-  // Обе ленты асфальта — основная и правая половина на развилке — мокнут
-  // вместе: погода красит весь список через js/weather.js.
-  G.roadWetMats = [G.M.road, roadRightMat];
-  const gapMat = G.M.grass.clone();
-  gapMat.polygonOffset = true;
-  gapMat.polygonOffsetFactor = 1;
-  gapMat.polygonOffsetUnits = 1;
-  const forkGapMesh = makeRibbon(1, gapMat);
-  forkGapMesh.receiveShadow = true;
+  // Асфальт дорог вне маршрута лежит под асфальтом маршрута: на стыке маршрут главнее.
+  const sideRoadMat = G.M.road.clone();
+  sideRoadMat.polygonOffset = true;
+  sideRoadMat.polygonOffsetFactor = 1;
+  sideRoadMat.polygonOffsetUnits = 1;
+  // Все асфальты мокнут вместе: погода красит весь список через js/weather.js.
+  G.roadWetMats = [G.M.road, sideRoadMat];
   const sidewalkLeftMesh = makeRibbon(3.2, G.M.sidewalk);
   const sidewalkRightMesh = makeRibbon(3.2, G.M.sidewalk);
   const curbLeftMesh = makeRibbon(0.35, G.M.curbWhite);
   const curbRightMesh = makeRibbon(0.35, G.M.curbWhite);
   const centerDoubleLine1 = makeRibbon(0.13, G.M.lineYellow);
   const centerDoubleLine2 = makeRibbon(0.13, G.M.lineYellow);
-  const ribbonDoubleLine1 = makeRibbon(0.13, G.M.lineYellow);
-  const ribbonDoubleLine2 = makeRibbon(0.13, G.M.lineYellow);
   const edgeLineLeft = makeRibbon(0.16, G.M.lineWhite);
   const edgeLineRight = makeRibbon(0.16, G.M.lineWhite);
-  const edgeLineLeftB = makeRibbon(0.16, G.M.lineWhite);
-  const edgeLineRightB = makeRibbon(0.16, G.M.lineWhite);
-
-  const accentLineMatL = new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.9 });
-  const accentLineMatR = new THREE.MeshBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.9 });
-
-  function makeIslandRibbon(mat) {
-    const geo = makeIslandGeometryBase();
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = false;
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    G.scene.add(mesh);
-    return mesh;
-  }
-  const accentLineL = makeIslandRibbon(accentLineMatL);
-  const accentLineR = makeIslandRibbon(accentLineMatR);
 
   for (const mesh of [sidewalkLeftMesh, sidewalkRightMesh, curbLeftMesh, curbRightMesh]) {
     mesh.receiveShadow = false;
@@ -254,13 +175,7 @@ export function initRoadSurface() {
   slopeRightMesh.frustumCulled = false;
   G.scene.add(slopeRightMesh);
 
-/** Удаление живой кромки от середины оболочки. Откос начинается отсюда. */
-  function farAsphalt(row, side) {
-    const ribbon = slopeRibbon(row, side);
-    return ribbon ? ribbon.half : 0;
-  }
-
-  /** Нормаль откоса берётся из уже поставленных вершин, по курсу съезда, а не по сплайну. */
+  /** Нормаль откоса берётся из уже поставленных вершин. */
   function shadeSlope(geo) {
     const pos = geo.attributes.position.array;
     const norm = geo.attributes.normal.array;
@@ -301,7 +216,7 @@ export function initRoadSurface() {
   G.scene.add(dashMesh);
 
   /* Бетонный отбойник по оси МКАД. Сплошной участок 90 м, проезд 10 м.
-     Сетка привязана к абсолютным метрам, поэтому проезд не съезжает. */
+     Сетка привязана к общему пробегу, поэтому проезд не съезжает. */
   const BARRIER_PERIOD = 100;
   const BARRIER_GAP = 10;
   const BARRIER_HALF_W = 0.31;
@@ -315,66 +230,63 @@ export function initRoadSurface() {
 
   const dummy = new THREE.Object3D();
 
-  function updateDashes(playerS, dense) {
+  function updateDashes(playerS) {
     const spacing = 11;
     const startDashS = Math.floor((playerS - 20) / spacing) * spacing;
     let used = 0;
-    const paint = (s, back, ahead, w) => {
-      if (used >= MAX_DASHES) return;
-      dummy.scale.set(1, 1, w);
-      placeAlongLane(dummy, s, back, ahead, 0.03);
-      dummy.updateMatrix();
-      dashMesh.setMatrixAt(used++, dummy.matrix);
-    };
-    for (let k = 0; k < 32 && dense; k++) {
+    for (let k = 0; k < 32; k++) {
       const s = startDashS + k * spacing;
       if (s < playerS - RIBBON_BEHIND + 2) continue;
-      // Штрих стоит на оси той проезжей части, чьи полосы его породили.
-      for (const mark of G.laneMarksAtS(s)) paint(s, mark.lat, mark.lat, mark.w);
-      for (const mark of G.ribbonMarksAtS(s)) paint(s, mark.lat, mark.lat, mark.w);
+      for (const lat of G.roads.marks(s).dashes) {
+        if (used >= MAX_DASHES) break;
+        dummy.scale.set(1, 1, 1);
+        placeAlongLane(dummy, s, lat, 0.03);
+        dummy.updateMatrix();
+        dashMesh.setMatrixAt(used++, dummy.matrix);
+      }
     }
     dashMesh.count = used;
     if (used > 0) dashMesh.instanceMatrix.needsUpdate = true;
   }
 
   function barrierGapAt(s) {
-    const meters = (Number.isFinite(G.biomeOffsetM) ? G.biomeOffsetM : 0) + s;
+    const meters = G.roads.odometer + s;
     const local = ((meters % BARRIER_PERIOD) + BARRIER_PERIOD) % BARRIER_PERIOD;
     return local >= BARRIER_PERIOD - BARRIER_GAP;
   }
 
-  /** Бетон стоит на границе хода дороги МКАД. Чужая пришедшая дорога его не получает. */
+  /** Бетон стоит на границе направлений дороги МКАД. */
   function barrierLats(s) {
-    const lats = G.medianLatsAt(s);
-    return Array.isArray(lats) ? lats : [];
+    if (G.roads.mkadWeight(s) < 0.08) return [];
+    return G.roads.marks(s).solids;
   }
 
-  G.medianBlocksBike = (s, worldLat, halfPlayer) => {
-    const weight = G.mkadWeightAtS(s);
+  G.medianBlocksBike = (s, lat, halfPlayer) => {
+    const weight = G.roads.mkadWeight(s);
     if (weight < 0.55 || barrierGapAt(s)) return null;
     const reach = BARRIER_HALF_W + halfPlayer;
     let nearest = null;
     let best = Infinity;
-    for (const lat of barrierLats(s)) {
-      const gap = Math.abs(worldLat - lat);
+    for (const at of barrierLats(s)) {
+      const gap = Math.abs(lat - at);
       if (gap < reach && gap < best) {
         best = gap;
-        nearest = lat;
+        nearest = at;
       }
     }
     if (nearest == null) return null;
     return { lat: nearest, clear: reach + 0.12 };
   };
 
-  function updateBarrier(playerS, dense) {
+  function updateBarrier(playerS) {
     const spacing = 4.2;
     const startS = Math.floor((playerS - 20) / spacing) * spacing;
     let used = 0;
     for (let k = 0; k < 80; k++) {
-      if (used >= MAX_BLOCKS || !dense) break;
+      if (used >= MAX_BLOCKS) break;
       const s = startS + k * spacing;
       if (s < playerS - RIBBON_BEHIND + 2) continue;
-      const weight = G.mkadWeightAtS(s);
+      const weight = G.roads.mkadWeight(s);
       const vis = weight > 0.08 && !barrierGapAt(s) ? weight : 0;
       if (vis <= 0.02) continue;
       for (const lat of barrierLats(s)) {
@@ -390,10 +302,9 @@ export function initRoadSurface() {
   }
 
   /* ---------------- Отбойники вдоль кромки асфальта ----------------
-     Балка тянется по фактической кромке полосы (включая разъезд развилки),
-     поэтому силуэт дороги повторяется без изломов. Прямые 20-метровые секции
-     слотов давали ступеньки на поворотах и на разъезде. Отбойник живёт только
-     в городе и на МКАД: толщина и высота гаснут вместе с весом биома. */
+     Балка тянется по фактической кромке, вместе с полосой торможения,
+     поэтому силуэт дороги повторяется без изломов. Живёт только в городе
+     и на МКАД: толщина и высота гаснут вместе с весом биома. */
   const GUARD_OFFSET = 0.55;
   const GUARD_HALF = 0.09;
   const GUARD_MID = 0.52;
@@ -427,6 +338,20 @@ export function initRoadSurface() {
   const guardLeftMesh = makeGuardRibbon();
   const guardRightMesh = makeGuardRibbon();
 
+  function metroWeight(s) {
+    return Math.max(G.roads.cityWeight(s), G.roads.mkadWeight(s));
+  }
+
+  function metroAhead() {
+    for (let r = 0; r < ROW; r += 4) if (metroWeight(sampleS[r]) > 0.02) return true;
+    return false;
+  }
+
+  function rowEdge(r, side) {
+    const sec = sections[r];
+    return side < 0 ? sec.left : sec.right;
+  }
+
   function updateGuardRibbon(mesh, side) {
     if (!metroAhead()) {
       mesh.visible = false;
@@ -438,20 +363,19 @@ export function initRoadSurface() {
     let prevEdge = null;
     for (let r = 0; r < ROW; r++) {
       const s = sampleS[r];
-      const weight = Math.max(G.cityWeightAtS(s), G.mkadWeightAtS(s));
+      const weight = metroWeight(s);
       if (weight > maxWeight) maxWeight = weight;
-      const edge = ribbonAt(r, side)?.edge ?? null;
-      const jumped = stripSeam(prevEdge, edge);
-      if (edge != null) prevEdge = edge;
-      const vis = jumped ? 0 : (weight > 0.02 && edge != null ? weight : 0);
-      const lat = edge == null ? shellMid(r) : edge + (side < 0 ? -GUARD_OFFSET : GUARD_OFFSET);
+      const edge = rowEdge(r, side);
+      const jumped = seamAt(r) || stripSeam(prevEdge, edge);
+      prevEdge = edge;
+      const vis = jumped ? 0 : (weight > 0.02 ? weight : 0);
+      const lat = edge + (side < 0 ? -GUARD_OFFSET : GUARD_OFFSET);
       const half = GUARD_HALF * vis;
       const low = GUARD_MID + (GUARD_LOW - GUARD_MID) * vis;
       const high = GUARD_MID + (GUARD_HIGH - GUARD_MID) * vis;
       const cy = sampleY[r];
-      const course = edge == null ? lat : edge;
-      const left = G.embedBeside(s, course, lat - half);
-      const right = G.embedBeside(s, course, lat + half);
+      const left = G.roads.embed(s, lat - half);
+      const right = G.roads.embed(s, lat + half);
       const o = r * 12;
       const put = (slot, point, h) => {
         const p = o + slot * 3;
@@ -470,13 +394,6 @@ export function initRoadSurface() {
     mesh.visible = maxWeight > 0.02;
   }
 
-  function metroAhead() {
-    for (let r = 0; r < ROW; r++) {
-      if (sampleCity[r] > 0.02 || G.mkadWeightAtS(sampleS[r]) > 0.02) return true;
-    }
-    return false;
-  }
-
   const GUARD_POST_STEP = 8;
   const MAX_GUARD_POSTS = 128;
   const guardPostMesh = new THREE.InstancedMesh(
@@ -492,16 +409,13 @@ export function initRoadSurface() {
     const end = playerS - RIBBON_BEHIND + RIBBON_LEN;
     let used = 0;
     for (let s = start; s <= end && used + 2 <= MAX_GUARD_POSTS; s += GUARD_POST_STEP) {
-      const weight = Math.max(G.cityWeightAtS(s), G.mkadWeightAtS(s));
+      const weight = metroWeight(s);
       if (weight <= 0.02) continue;
-      const row = rowNear(s);
       for (const side of [-1, 1]) {
         if (used >= MAX_GUARD_POSTS) break;
-        const edge = ribbonAt(row, side)?.edge ?? null;
-        if (edge == null) continue;
-        const lat = edge + (side < 0 ? -GUARD_OFFSET : GUARD_OFFSET);
+        const lat = G.roads.edge(s, side) + (side < 0 ? -GUARD_OFFSET : GUARD_OFFSET);
         dummy.scale.set(weight, weight, weight);
-        G.placeBeside(dummy, s, edge, lat, 0.31 * weight);
+        G.placeBeside(dummy, s, lat, 0.31 * weight);
         dummy.updateMatrix();
         guardPostMesh.setMatrixAt(used++, dummy.matrix);
       }
@@ -511,396 +425,443 @@ export function initRoadSurface() {
     if (used > 0) guardPostMesh.instanceMatrix.needsUpdate = true;
   }
 
-  /* ---------------- Ленты с переменной шириной ----------------
-     Лента держится за свой асфальт. Старая дорога сходит своей лентой,
-     въезд продолжается своей и становится новой дорогой. */
-  let roadTracks = [[], []];
-
-  function paintSpan(pos, row, s, y, span) {
-    const a = G.embedRoad(s, span.left);
-    const b = G.embedRoad(s, span.right);
-    const idx = row * 2;
-    pos.setXYZ(idx, a.x, y, a.z);
-    pos.setXYZ(idx + 1, b.x, y, b.z);
-  }
-
-  function gapBetween(a, b) {
-    const aw = a.right - a.left;
-    const bw = b.right - b.left;
-    if (aw < 0.05 || bw < 0.05) return null;
-    const aMid = (a.left + a.right) * 0.5;
-    const bMid = (b.left + b.right) * 0.5;
-    const lo = aMid <= bMid ? a : b;
-    const hi = aMid <= bMid ? b : a;
-    if (hi.left - lo.right < 0.35) return null;
-    return { left: lo.right, right: hi.left };
-  }
+  /* ---------------- Полотно и линии маршрута ---------------- */
 
   function updateRoadRibbon() {
-    gapMat.color.copy(G.M.grass.color);
-    const raw = [];
-    let prev = [null, null];
-    for (let r = 0; r < ROW; r++) {
-      prev = followAsphalt(prev, G.roadEdgesAt(sampleS[r]));
-      raw.push(prev);
-    }
-    roadTracks = pinchAsphalt(raw);
-    roadShells = pinchShell(roadTracks[0].map((span, row) => asphaltShell([span, roadTracks[1][row]])));
-    const posL = roadMesh.geometry.attributes.position;
-    const posR = roadRightMesh.geometry.attributes.position;
-    const posG = forkGapMesh.geometry.attributes.position;
-    let opened = 0;
+    const pos = roadMesh.geometry.attributes.position;
     for (let r = 0; r < ROW; r++) {
       const s = sampleS[r];
       const y = sampleY[r];
-      paintSpan(posL, r, s, y, roadTracks[0][r]);
-      paintSpan(posR, r, s, y, roadTracks[1][r]);
-      const gap = gapBetween(roadTracks[0][r], roadTracks[1][r]);
-      if (gap) opened = Math.max(opened, gap.right - gap.left);
-      const fill = gap ?? { left: roadTracks[0][r].left, right: roadTracks[0][r].left };
-      paintSpan(posG, r, s, y, fill);
+      const sec = sections[r];
+      const a = G.roads.embed(s, sec.left);
+      const b = G.roads.embed(s, sec.right);
+      pos.setXYZ(r * 2, a.x, y, a.z);
+      pos.setXYZ(r * 2 + 1, b.x, y, b.z);
     }
-    posL.needsUpdate = true;
-    posR.needsUpdate = true;
-    posG.needsUpdate = true;
-    forkGapMesh.visible = opened > 0.35;
+    pos.needsUpdate = true;
+    shadeStrip(roadMesh.geometry);
   }
 
-  /** Белая кромка своей ленты. У схлопнутой ленты линии нет. */
-  function trackEdge(track, row, side) {
-    const span = roadTracks[track][row];
-    if (!span) return null;
-    const width = span.right - span.left;
-    if (width < 0.7) return null;
-    const inset = Math.min(0.32, width * 0.25);
-    return side < 0 ? span.left + inset : span.right - inset;
-  }
-
-  /** Лента, у которой центр и ширина в мировых метрах зависят от точки s. */
+  /** Лента по рядам: центр и ширина — функции ряда. Null — линии здесь нет. На стыке рвётся. */
   function updateLateralStrip(mesh, latAt, width, yOffset) {
     const pos = mesh.geometry.attributes.position;
     const halfW = width * 0.5;
-    let hold = null;
+    let prev = null;
     for (let r = 0; r < ROW; r++) {
       const lat = latAt(r);
       const s = sampleS[r];
       const y = sampleY[r] + yOffset;
+      const idx = r * 2;
       if (lat == null) {
-        const idx = r * 2;
-        if (hold) {
-          pos.setXYZ(idx, hold.x, y, hold.z);
-          pos.setXYZ(idx + 1, hold.x, y, hold.z);
-        } else {
-          const c = G.embedRoad(s, roadCenter(s));
-          pos.setXYZ(idx, c.x, y, c.z);
-          pos.setXYZ(idx + 1, c.x, y, c.z);
-          hold = c;
-        }
+        const c = prev ?? G.roads.embed(s, 0);
+        pos.setXYZ(idx, c.x, y, c.z);
+        pos.setXYZ(idx + 1, c.x, y, c.z);
+        prev = c;
         continue;
       }
-      const a = G.embedRoad(s, lat - halfW);
-      const b = G.embedRoad(s, lat + halfW);
-      const idx = r * 2;
+      const a = G.roads.embed(s, lat - halfW);
+      const b = G.roads.embed(s, lat + halfW);
       pos.setXYZ(idx, a.x, y, a.z);
       pos.setXYZ(idx + 1, b.x, y, b.z);
-      hold = { x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 };
+      if (seamAt(r)) pinchRow(pos, r, 2);
+      prev = { x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 };
     }
     pos.needsUpdate = true;
   }
 
-  function rowNear(s) {
-    let best = 0;
-    let bestD = Infinity;
-    for (let r = 0; r < ROW; r++) {
-      const distance = Math.abs(sampleS[r] - s);
-      if (distance < bestD) {
-        bestD = distance;
-        best = r;
-      }
-    }
-    return best;
+  function solidAt(r, k) {
+    const solids = G.roads.marks(sampleS[r]).solids;
+    if (!solids.length) return null;
+    return solids[0] + (k === 0 ? -0.2 : 0.2);
   }
 
-  /** Тротуар и бордюр города: снаружи дороги байка. */
+  function edgeAt(r, side) {
+    const sec = sections[r];
+    const width = sec.right - sec.left;
+    if (width < 0.7) return null;
+    const inset = Math.min(0.32, width * 0.25);
+    return side < 0 ? sec.left + inset : sec.right - inset;
+  }
+
+  /** Тротуар и бордюр города: снаружи кромки. */
   function updateCityStrip(mesh, side, baseWidth, width, yOffset) {
     let maxWeight = 0;
     for (let r = 0; r < ROW; r++) if (sampleCity[r] > maxWeight) maxWeight = sampleCity[r];
     mesh.visible = maxWeight > 0.02;
     if (!mesh.visible) return;
     const pos = mesh.geometry.attributes.position;
-    maxWeight = 0;
     let prevEdge = null;
     for (let r = 0; r < ROW; r++) {
       const cw = sampleCity[r];
-      if (cw > maxWeight) maxWeight = cw;
       const s = sampleS[r];
-      const edge = ribbonAt(r, side)?.edge ?? null;
-      const jumped = stripSeam(prevEdge, edge);
-      if (edge != null) prevEdge = edge;
+      const edge = rowEdge(r, side);
+      const jumped = seamAt(r) || stripSeam(prevEdge, edge);
+      prevEdge = edge;
       const outward = side < 0 ? -1 : 1;
-      const halfW = edge == null || jumped ? 0 : width * 0.5 * cw;
-      const center = (edge == null ? shellMid(r) : edge) + outward * (baseWidth * cw + halfW);
+      const halfW = jumped ? 0 : width * 0.5 * cw;
+      const center = edge + outward * (baseWidth * cw + halfW);
       const y = sampleY[r] + yOffset;
-      const course = edge == null ? center : edge;
-      const a = G.embedBeside(s, course, center - halfW);
-      const b = G.embedBeside(s, course, center + halfW);
-      const idx = r * 2;
-      pos.setXYZ(idx, a.x, y, a.z);
-      pos.setXYZ(idx + 1, b.x, y, b.z);
+      const a = G.roads.embed(s, center - halfW);
+      const b = G.roads.embed(s, center + halfW);
+      pos.setXYZ(r * 2, a.x, y, a.z);
+      pos.setXYZ(r * 2 + 1, b.x, y, b.z);
       if (jumped) pinchRow(pos, r, 2);
     }
     pos.needsUpdate = true;
-    mesh.visible = maxWeight > 0.02;
   }
 
+  /**
+   * Откосы маршрута. Профиль тот же, что у декора (G.shoulder).
+   * У развязки откос обрезается у чужого асфальта и опускается к земле развязки,
+   * под пролётом моста его нет совсем.
+   */
   function updateSlopeRibbons() {
     const posL = slopeLeftMesh.geometry.attributes.position;
     const posR = slopeRightMesh.geometry.attributes.position;
-    let prevLeft = null;
-    let prevRight = null;
+    const sh = G.shoulder;
     for (let r = 0; r < ROW; r++) {
       const s = sampleS[r];
       const cy = sampleY[r];
-      const cityOuter = G.shoulder.cityEdge * sampleCity[r];
-      const sh = G.shoulder;
-      const left = shoulderLats(farAsphalt(r, -1), cityOuter, sh);
-      const right = shoulderLats(farAsphalt(r, 1), cityOuter, sh);
-      // Набережная: справа плоская пешеходная зона и спуск к воде.
-      const embW = Math.max(0, Math.min(1, G.embankmentWeightAtS(s)));
-      const eL = (a, b) => a + (b - a) * embW;
-      const rLip = eL(right.lip, farAsphalt(r, 1));
-      const rBerm = eL(right.berm, 17);
-      const rFar = eL(right.far, 30);
-      const rLipY = eL(sh.lipY, 0.08);
-      const rBermY = eL(sh.bermY, 0.08);
-      const rFarY = eL(sh.farY, -6);
-      const at = (side, fromCenter, height) => {
-        const wide = shellWide(shellAt(r));
-        const lat = wide ? slopeLat(r, side, fromCenter) : shellMid(r);
-        const lip = wide ? slopeRibbon(r, side) : null;
-        const p = lip ? G.embedBeside(s, lip.edge, lat) : G.embedRoad(s, lat);
-        return [p.x, cy + height, p.z];
-      };
+      const sec = sections[r];
+      const cityOuter = sh.cityEdge * sampleCity[r];
+      const junction = G.roads.nearJunction(s, 200);
+      const embW = Math.max(0, Math.min(1, G.roads.embankmentWeight(s)));
+      const mix = (a, b) => a + (b - a) * embW;
       const idx = r * 3;
-      const lipEdge = (side) => {
-        if (!shellWide(shellAt(r))) return null;
-        const lip = slopeRibbon(r, side);
-        return lip ? lip.edge : null;
-      };
-      const leftEdge = lipEdge(-1);
-      const rightEdge = lipEdge(1);
-      const leftJump = stripSeam(prevLeft, leftEdge);
-      const rightJump = stripSeam(prevRight, rightEdge);
-      if (leftEdge != null) prevLeft = leftEdge;
-      if (rightEdge != null) prevRight = rightEdge;
-      posL.setXYZ(idx,     ...at(-1, left.far, sh.farY));
-      posL.setXYZ(idx + 1, ...at(-1, left.berm, sh.bermY));
-      posL.setXYZ(idx + 2, ...at(-1, left.lip, sh.lipY));
-      posR.setXYZ(idx,     ...at(1, rLip, rLipY));
-      posR.setXYZ(idx + 1, ...at(1, rBerm, rBermY));
-      posR.setXYZ(idx + 2, ...at(1, rFar, rFarY));
-      if (leftJump) {
-        const x = posL.getX(idx + 2);
-        const y = posL.getY(idx + 2);
-        const z = posL.getZ(idx + 2);
-        posL.setXYZ(idx, x, y, z);
-        posL.setXYZ(idx + 1, x, y, z);
-        pinchRow(posL, r, 3);
-      }
-      if (rightJump) {
-        const x = posR.getX(idx);
-        const y = posR.getY(idx);
-        const z = posR.getZ(idx);
-        posR.setXYZ(idx + 1, x, y, z);
-        posR.setXYZ(idx + 2, x, y, z);
-        pinchRow(posR, r, 3);
+      for (const side of [-1, 1]) {
+        const pos = side < 0 ? posL : posR;
+        const edge = side < 0 ? sec.left : sec.right;
+        const half = Math.abs(edge);
+        const lats = shoulderLats(half, cityOuter, sh);
+        let lip = lats.lip;
+        let berm = lats.berm;
+        let far = lats.far;
+        let lipY = sh.lipY;
+        let bermY = sh.bermY;
+        let farY = sh.farY;
+        if (side > 0 && embW > 0) {
+          lip = mix(lip, half);
+          berm = mix(berm, 17);
+          far = mix(far, 30);
+          lipY = mix(lipY, 0.08);
+          bermY = mix(bermY, 0.08);
+          farY = mix(farY, -6);
+        }
+        if (junction) {
+          // У развязки земля ровная: откос спускается к нулю, а не поднимается бермой.
+          bermY = Math.min(bermY, -cy + 0.02);
+          farY = -cy - 0.05;
+          const free = G.roads.freeSide(s, side);
+          const limit = half + Math.max(0, free);
+          lip = Math.min(lip, limit);
+          berm = Math.min(berm, limit);
+          far = Math.min(far, limit);
+        }
+        const dead = sampleBridge[r] === 1 || seamAt(r);
+        const at = (fromCenter, height) => {
+          const p = G.roads.embed(s, side * fromCenter);
+          return [p.x, cy + height, p.z];
+        };
+        const pts = side < 0
+          ? [at(far, farY), at(berm, bermY), at(lip, lipY)]
+          : [at(lip, lipY), at(berm, bermY), at(far, farY)];
+        if (dead) {
+          const edgeP = side < 0 ? pts[2] : pts[0];
+          for (let k = 0; k < 3; k++) pos.setXYZ(idx + k, ...edgeP);
+          pinchRow(pos, r, 3);
+        } else {
+          for (let k = 0; k < 3; k++) pos.setXYZ(idx + k, ...pts[k]);
+        }
       }
     }
     posL.needsUpdate = true;
     posR.needsUpdate = true;
   }
 
-  /* ---------------- Островок развилки ---------------- */
-  function makeIslandGeometryBase() {
-    const geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(ISLAND_ROWS * 2 * 3);
-    const uv = new Float32Array(ISLAND_ROWS * 2 * 2);
-    const idx = [];
-    for (let r = 0; r < ISLAND_ROWS; r++) {
-      uv[(r * 2) * 2] = 0;
-      uv[(r * 2) * 2 + 1] = r / (ISLAND_ROWS - 1);
-      uv[(r * 2 + 1) * 2] = 1;
-      uv[(r * 2 + 1) * 2 + 1] = r / (ISLAND_ROWS - 1);
-      if (r < ISLAND_ROWS - 1) {
-        const a = r * 2;
-        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
+  /* ---------------- Клин развязки ----------------
+     Пока полоса торможения прилегает к ходу, между ними штрих. Когда открылся зазор,
+     клин обведён двумя сплошными и заштрихован косыми полосами. На носу — указатель. */
+  const goreEdgeA = makeRibbon(0.18, G.M.lineWhite);
+  const goreEdgeB = makeRibbon(0.18, G.M.lineWhite);
+  const MAX_CHEVRONS = 48;
+  const chevronMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.035, 1), G.M.lineWhite, MAX_CHEVRONS);
+  chevronMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  chevronMesh.frustumCulled = false;
+  G.scene.add(chevronMesh);
+
+  function goreLat(r, side) {
+    const gore = G.roads.marks(sampleS[r]).gore;
+    if (!gore) return null;
+    return side < 0 ? gore.from + 0.1 : gore.to - 0.1;
+  }
+
+  function updateChevrons(playerS) {
+    const step = 6;
+    const start = Math.floor((playerS - 20) / step) * step;
+    let used = 0;
+    for (let s = start; s < playerS + RIBBON_LEN && used < MAX_CHEVRONS; s += step) {
+      const gore = G.roads.marks(s).gore;
+      if (!gore) continue;
+      const width = gore.to - gore.from;
+      if (width < 0.9) continue;
+      // Косая полоса поперёк клина, под углом к ходу.
+      placeAlongLane(dummy, s, (gore.from + gore.to) * 0.5, 0.032);
+      dummy.rotateY(0.75);
+      dummy.scale.set(1, 1, Math.min(width * 1.25, 4.6));
+      dummy.updateMatrix();
+      chevronMesh.setMatrixAt(used++, dummy.matrix);
     }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    return geo;
+    chevronMesh.count = used;
+    if (used > 0) chevronMesh.instanceMatrix.needsUpdate = true;
   }
 
-  /* Красный знак «∧» из центра развилки убран: там лесопарковая зона
-   * (js/forkPark.js). Стрелки и цветные линии остались на асфальте. */
-
-  function arrowTexture() {
-    return G.createCanvasTexture(128, 256, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 26;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const y0 of [0.62, 0.86]) {
-        ctx.beginPath();
-        ctx.moveTo(w * 0.22, h * y0);
-        ctx.lineTo(w * 0.5, h * (y0 - 0.26));
-        ctx.lineTo(w * 0.78, h * y0);
-        ctx.stroke();
-      }
-    });
-  }
-
-  function makeArrow(mat) {
-    const tex = arrowTexture();
-    const geo = new THREE.PlaneGeometry(2.4, 4.8);
-    geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: mat })
-    );
-    m.receiveShadow = false;
-    m.visible = false;
-    m.frustumCulled = false;
-    G.scene.add(m);
-    return m;
-  }
-
-  const arrowLeftA = makeArrow(0x4fc3f7);
-  const arrowLeftB = makeArrow(0x4fc3f7);
-  const arrowRightA = makeArrow(0xff7043);
-  const arrowRightB = makeArrow(0xff7043);
-
-  /** Центр ленты в этой точке. Узкая лента центра не даёт. */
-  function branchCenter(s, track) {
-    const span = followAsphalt([null, null], G.roadEdgesAt(s))[track];
-    if (!span || span.right - span.left < 2) return null;
-    return (span.left + span.right) * 0.5;
-  }
-
-  /** Цветная линия на внутренней кромке своей ленты. На центр другой ленты она не съезжает. */
-  function updateIslandStrip(mesh, side) {
-    const splitS = G.splitCenterS(G.playerS);
-    const from = splitS;
-    const span = EXIT_DIVERGE + EXIT_RUN;
-    const raw = [];
-    let prev = [null, null];
-    const samples = [];
-    for (let r = 0; r < ISLAND_ROWS; r++) {
-      const s = from + span * (r / (ISLAND_ROWS - 1));
-      samples.push(s);
-      prev = followAsphalt(prev, G.roadEdgesAt(s));
-      raw.push(prev);
+  /** Указатель на носу клина: стрелка прямо и биом прямого хода, стрелка направо и биом съезда. */
+  const signTexCanvas = document.createElement('canvas');
+  signTexCanvas.width = 512;
+  signTexCanvas.height = 256;
+  const signTex = new THREE.CanvasTexture(signTexCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const goreSign = new THREE.Group();
+  {
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+    // Локальная +Z смотрит назад по ходу дороги — на подъезжающий байк.
+    board.position.y = 3.3;
+    goreSign.add(board);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.2, 0.08), G.M.concrete);
+    back.position.set(0, 3.3, -0.06);
+    goreSign.add(back);
+    for (const x of [-1.6, 1.6]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), G.M.chrome);
+      post.position.set(x, 1.15, -0.1);
+      goreSign.add(post);
     }
-    const tracks = pinchAsphalt(raw);
-    const track = side < 0 ? 0 : 1;
-    const halfW = 0.13;
-    const pos = mesh.geometry.attributes.position;
-    for (let r = 0; r < ISLAND_ROWS; r++) {
-      const here = tracks[track][r];
-      const lat = innerTrackEdge(here, side < 0 ? -1 : 1, 0.2);
-      const half = lat == null ? 0 : halfW;
-      const at = lat == null ? (here ? (here.left + here.right) * 0.5 : 0) : lat;
-      const s = samples[r];
-      const a = G.embedRoad(s, at - half);
-      const b = G.embedRoad(s, at + half);
-      const idx = r * 2;
-      pos.setXYZ(idx, a.x, a.y + 0.09, a.z);
-      pos.setXYZ(idx + 1, b.x, b.y + 0.09, b.z);
-    }
-    pos.needsUpdate = true;
+  }
+  goreSign.visible = false;
+  G.scene.add(goreSign);
+  let signKey = '';
+
+  function drawSign(straight, exit) {
+    const ctx = signTexCanvas.getContext('2d');
+    const w = signTexCanvas.width;
+    const h = signTexCanvas.height;
+    ctx.fillStyle = '#1f5a34';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    const half = (x0, arrow, biome) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 84px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(arrow, x0 + w / 4, 100);
+      ctx.font = '54px sans-serif';
+      ctx.fillText(biome.icon, x0 + w / 4 - 56, 196);
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(biome.short.toUpperCase(), x0 + w / 4 - 24, 190);
+    };
+    half(0, '↑', G.BIOMES[straight]);
+    half(w / 2, '↗', G.BIOMES[exit]);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(w / 2 - 3, 24, 6, h - 48);
+    signTex.needsUpdate = true;
   }
 
-  let islandOn = false;
-
-  function updateIsland(playerS) {
-    const splitS = G.splitCenterS(playerS);
-    const amount = G.splitAmountAtS(splitS + EXIT_DIVERGE);
-    const active = amount > 0.2;
-    if (!active) {
-      if (!islandOn) return;
-      islandOn = false;
-      accentLineL.visible = false;
-      accentLineR.visible = false;
-      arrowLeftA.visible = false;
-      arrowLeftB.visible = false;
-      arrowRightA.visible = false;
-      arrowRightB.visible = false;
+  function updateGoreSign() {
+    const ix = G.roads.interchange();
+    if (!ix || ix.goreIn > 600 || ix.goreIn < -60) {
+      goreSign.visible = false;
       return;
     }
-    islandOn = true;
-
-    const choices = G.splitState && G.splitState.choices ? G.splitState.choices : null;
-    const leftBiome = choices ? G.BIOMES[choices[0]] : null;
-    const rightBiome = choices ? G.BIOMES[choices[1]] : null;
-    if (leftBiome) accentLineMatL.color.setHex(leftBiome.accent);
-    if (rightBiome) accentLineMatR.color.setHex(rightBiome.accent);
-    arrowLeftA.material.color.setHex(leftBiome ? leftBiome.accent : 0x4fc3f7);
-    arrowLeftB.material.color.copy(arrowLeftA.material.color);
-    arrowRightA.material.color.setHex(rightBiome ? rightBiome.accent : 0xff7043);
-    arrowRightB.material.color.copy(arrowRightA.material.color);
-
-    // Цветные линии вдоль внутренней кромки каждой ветки, на асфальте.
-    accentLineL.visible = active;
-    accentLineR.visible = active;
-    if (active) {
-      updateIslandStrip(accentLineL, -1);
-      updateIslandStrip(accentLineR, 1);
+    const key = `${ix.host.id}|${ix.straight}|${ix.exit}`;
+    if (key !== signKey) {
+      signKey = key;
+      drawSign(ix.straight, ix.exit);
+      // Нос клина: середина зазора между ходом шоссе и съездом, чуть дальше конца асфальта.
+      const s = ix.goreS + 3;
+      const sec = ix.host.section(ix.goreS - 1);
+      const aux = sec.lanes.find((lane) => lane.aux === 'decel');
+      const lat = aux ? (sec.coreRight + aux.offset - 2.375) * 0.5 : sec.coreRight + 1.7;
+      G.placeOnNetwork(goreSign, ix.host, s, lat, 0, 0);
     }
+    goreSign.visible = true;
+  }
 
-    // Стрелки стоят на участке выбора, где обе ленты уже полной ширины.
-    // Прямые — по центру дороги, съезд — по центру его ленты.
-    const decided = !!(G.splitState && G.splitState.chosen);
-    const tookExit = decided && G.splitState.chosenSide === 1;
-    const stayed = decided && G.splitState.chosenSide === 0;
-    accentLineMatL.opacity = !decided || stayed ? 0.9 : 0.22;
-    accentLineMatR.opacity = !decided || tookExit ? 0.9 : 0.22;
-    const markS = [
-      splitS + EXIT_DIVERGE + 36,
-      splitS + EXIT_DIVERGE + EXIT_RUN * 0.62
-    ];
-    const forward = [
-      { mesh: arrowLeftA, s: markS[0] },
-      { mesh: arrowLeftB, s: markS[1] }
-    ];
-    for (const a of forward) {
-      a.mesh.visible = active && !tookExit;
-      if (!a.mesh.visible) continue;
-      const lat = branchCenter(a.s, 0);
-      if (lat == null) {
-        a.mesh.visible = false;
+  /* ---------------- Сеть: дороги вне маршрута, земля развязки, мост ---------------- */
+
+  const networkGroup = new THREE.Group();
+  G.scene.add(networkGroup);
+  /** Дальше этого от байка куски дорог вне маршрута не рисуются. */
+  const NETWORK_VIEW_M = 650;
+  const NETWORK_ROW = 2;
+  let networkKey = '';
+
+  function ribbonMesh(rows, material, group, receive = true) {
+    if (rows.length < 2) return;
+    const pos = new Float32Array(rows.length * 6);
+    const idx = [];
+    rows.forEach(([l, r], i) => {
+      pos.set([l.x, l.y, l.z, r.x, r.y, r.z], i * 6);
+      if (i > 0) {
+        const a = (i - 1) * 2;
+        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.receiveShadow = receive;
+    group.add(mesh);
+  }
+
+  /** Кусок дороги вне маршрута: асфальт, кромки, двойная сплошная, штрихи, насыпь под горбом. */
+  function drawRoadPiece(road, from, to, here) {
+    const asphalt = [];
+    const lines = new Map();
+    let slopes = [[], []];
+    const flushSlopes = () => {
+      ribbonMesh(slopes[0], G.M.grass, networkGroup);
+      ribbonMesh(slopes[1], G.M.grass, networkGroup);
+      slopes = [[], []];
+    };
+    const crossings = /** @type {import('./engine/junction.js').Crossing[]} */ (
+      G.roads.net.junctions.filter((j) => j.kind === 'crossing' && j.over === road)
+    );
+    const bridged = (s) => crossings.some((c) => Math.abs(s - c.overS) < c.under.section(c.underS).right + 8);
+    const lift = (p, dy) => ({ x: p.x, y: p.y + dy, z: p.z });
+    for (let s = from; s <= to + 1e-6; s += NETWORK_ROW) {
+      const p = road.pose(s);
+      if (Math.hypot(p.x - here.x, p.z - here.z) > NETWORK_VIEW_M) {
+        flushSlopes();
+        if (asphalt.length) { ribbonMesh(asphalt.splice(0), sideRoadMat, networkGroup); }
+        for (const run of lines.values()) run.rows.push(null);
         continue;
       }
-      placeAlongLane(a.mesh, a.s, lat, lat, 0.055);
+      const sec = road.section(s);
+      asphalt.push([road.embed(s, sec.left), road.embed(s, sec.right)]);
+      const marks = [
+        { key: 'edgeL', lat: sec.left + 0.3, mat: G.M.lineWhite, dash: false },
+        { key: 'edgeR', lat: sec.right - 0.3, mat: G.M.lineWhite, dash: false },
+      ];
+      const core = sec.lanes.filter((lane) => lane.aux == null);
+      for (let i = 1; i < core.length; i++) {
+        const a = core[i - 1];
+        const b = core[i];
+        const mid = (a.offset + b.offset) * 0.5;
+        if (a.direction !== b.direction) {
+          marks.push({ key: 'axisL', lat: mid - 0.2, mat: G.M.lineYellow, dash: false });
+          marks.push({ key: 'axisR', lat: mid + 0.2, mat: G.M.lineYellow, dash: false });
+        } else {
+          marks.push({ key: `sep${i}`, lat: mid, mat: G.M.lineWhite, dash: true });
+        }
+      }
+      if (sec.lanes.some((lane) => lane.aux != null)) marks.push({ key: 'aux', lat: sec.coreRight, mat: G.M.lineWhite, dash: true });
+      for (const m of marks) {
+        let run = lines.get(m.key);
+        if (!run) lines.set(m.key, (run = { mat: m.mat, rows: [], lastS: s }));
+        if (s - run.lastS > NETWORK_ROW + 1e-6) run.rows.push(null);
+        run.lastS = s;
+        const on = !m.dash || (s % 12) < 4;
+        run.rows.push(on ? [lift(road.embed(s, m.lat - 0.08), 0.03), lift(road.embed(s, m.lat + 0.08), 0.03)] : null);
+      }
+      // Насыпь под горбом моста; под пролётом её нет.
+      const y = p.y;
+      if (y > 0.3 && !bridged(s)) {
+        const lFoot = road.embed(s, sec.left - y * 1.6 - 0.5);
+        const rFoot = road.embed(s, sec.right + y * 1.6 + 0.5);
+        slopes[0].push([{ x: lFoot.x, y: -0.05, z: lFoot.z }, road.embed(s, sec.left)]);
+        slopes[1].push([road.embed(s, sec.right), { x: rFoot.x, y: -0.05, z: rFoot.z }]);
+      } else {
+        flushSlopes();
+      }
     }
-    const exiting = [
-      { mesh: arrowRightA, s: markS[0] },
-      { mesh: arrowRightB, s: markS[1] }
-    ];
-    for (const a of exiting) {
-      const lat = active && !stayed ? branchCenter(a.s, 1) : null;
-      a.mesh.visible = lat != null;
-      if (lat == null) continue;
-      placeAlongLane(a.mesh, a.s, lat, lat, 0.055);
+    ribbonMesh(asphalt, sideRoadMat, networkGroup);
+    flushSlopes();
+    for (const run of lines.values()) {
+      let piece = [];
+      for (const row of run.rows) {
+        if (row) piece.push(row);
+        else {
+          ribbonMesh(piece, run.mat, networkGroup, false);
+          piece = [];
+        }
+      }
+      ribbonMesh(piece, run.mat, networkGroup, false);
+    }
+  }
+
+  /** Мост: настил, парапеты и опоры по обочинам нижней дороги. */
+  function drawCrossing(c) {
+    const over = c.over;
+    const under = c.under;
+    const half = under.section(c.underS).right + 6;
+    const deck = [];
+    const railGeo = new THREE.BoxGeometry(0.4, 1.1, 1.05);
+    for (let s = c.overS - half - 4; s <= c.overS + half + 4; s += 1) {
+      const sec = over.section(s);
+      const l = over.embed(s, sec.left - 0.6);
+      const r = over.embed(s, sec.right + 0.6);
+      deck.push([{ x: l.x, y: l.y - 0.9, z: l.z }, { x: r.x, y: r.y - 0.9, z: r.z }]);
+      for (const lat of [sec.left - 0.4, sec.right + 0.4]) {
+        const p = over.embed(s, lat);
+        const rail = new THREE.Mesh(railGeo, G.M.concrete);
+        rail.position.set(p.x, p.y + 0.55, p.z);
+        rail.rotation.y = -over.pose(s).heading;
+        networkGroup.add(rail);
+      }
+    }
+    ribbonMesh(deck, G.M.concrete, networkGroup);
+    const sec = over.section(c.overS);
+    for (const side of [-1, 1]) {
+      const foot = under.embed(c.underS, side * (under.section(c.underS).right + 2.5));
+      const onOver = over.path.project(foot.x, foot.z, c.overS, 40);
+      for (const lat of [sec.left + 2, sec.left / 2, 0, sec.right / 2, sec.right - 2]) {
+        const top = over.embed(onOver.s, lat);
+        const h = Math.max(0.5, top.y - 0.9);
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, 1.2), G.M.concrete);
+        pier.position.set(top.x, h / 2, top.z);
+        pier.castShadow = true;
+        networkGroup.add(pier);
+      }
+    }
+  }
+
+  /** Земля развязки: ровная трава вокруг пересечения. Все дороги здесь на нуле. */
+  function drawJunctionGround(c) {
+    const p = c.over.pose(c.overS);
+    const geo = new THREE.PlaneGeometry(1800, 1800);
+    geo.rotateX(-Math.PI / 2);
+    const ground = new THREE.Mesh(geo, G.M.grass);
+    ground.position.set(p.x, -0.12, p.z);
+    ground.rotation.y = -p.heading;
+    ground.receiveShadow = true;
+    networkGroup.add(ground);
+  }
+
+  function updateNetwork(playerS) {
+    const pieces = G.roads.offRoute();
+    const key = `${G.roads.version}|${G.roads.net.all().map((r) => r.id).join(',')}|${Math.floor(playerS / 60)}`;
+    if (key === networkKey) return;
+    networkKey = key;
+    for (const child of [...networkGroup.children]) {
+      networkGroup.remove(child);
+      child.geometry?.dispose();
+    }
+    const here = G.roads.embed(playerS, G.laneOffset);
+    for (const piece of pieces) drawRoadPiece(piece.road, piece.from, piece.to, here);
+    for (const j of G.roads.net.junctions) {
+      if (j.kind !== 'crossing') continue;
+      const p = j.over.pose(j.overS);
+      if (Math.hypot(p.x - here.x, p.z - here.z) > 1500) continue;
+      drawCrossing(j);
+      drawJunctionGround(j);
     }
   }
 
   /* ---------------- Главный апдейт ---------------- */
-  function shareRoadNormals() {
-    shadeStrip(roadMesh.geometry);
-    shadeStrip(roadRightMesh.geometry);
-  }
+  let lastSlopeShadeS = NaN;
 
   function updateRoadSurface(playerS) {
     sampleCenterline(playerS);
@@ -912,19 +873,11 @@ export function initRoadSurface() {
     updateCityStrip(sidewalkLeftMesh, -1, 0.35, 3.2, 0.11);
     updateCityStrip(sidewalkRightMesh, 1, 0.35, 3.2, 0.11);
 
-    // Двойная сплошная — граница хода этой дороги, не клин развилки.
-    // Обе линии делят один запрос на точку, а не спрашивают разметку заново.
-    sampleMarkLats();
-    updateLateralStrip(centerDoubleLine1, solidAt0, 0.13, 0.08);
-    updateLateralStrip(centerDoubleLine2, solidAt1, 0.13, 0.08);
-    updateLateralStrip(ribbonDoubleLine1, ribbonAt0, 0.13, 0.08);
-    updateLateralStrip(ribbonDoubleLine2, ribbonAt1, 0.13, 0.08);
-    updateLateralStrip(edgeLineLeft, (r) => trackEdge(0, r, -1), 0.16, 0.025);
-    updateLateralStrip(edgeLineRight, (r) => trackEdge(0, r, 1), 0.16, 0.025);
-    updateLateralStrip(edgeLineLeftB, (r) => trackEdge(1, r, -1), 0.16, 0.025);
-    updateLateralStrip(edgeLineRightB, (r) => trackEdge(1, r, 1), 0.16, 0.025);
+    updateLateralStrip(centerDoubleLine1, (r) => solidAt(r, 0), 0.13, 0.08);
+    updateLateralStrip(centerDoubleLine2, (r) => solidAt(r, 1), 0.13, 0.08);
+    updateLateralStrip(edgeLineLeft, (r) => edgeAt(r, -1), 0.16, 0.025);
+    updateLateralStrip(edgeLineRight, (r) => edgeAt(r, 1), 0.16, 0.025);
 
-    shareRoadNormals();
     updateSlopeRibbons();
     if (Number.isNaN(lastSlopeShadeS) || Math.abs(playerS - lastSlopeShadeS) >= 4) {
       lastSlopeShadeS = playerS;
@@ -932,13 +885,16 @@ export function initRoadSurface() {
       shadeSlope(slopeRightMesh.geometry);
     }
 
-    updateIsland(playerS);
-    updateDashes(playerS, true);
-    updateBarrier(playerS, true);
+    updateLateralStrip(goreEdgeA, (r) => goreLat(r, -1), 0.18, 0.03);
+    updateLateralStrip(goreEdgeB, (r) => goreLat(r, 1), 0.18, 0.03);
+    updateChevrons(playerS);
+    updateGoreSign();
+    updateDashes(playerS);
+    updateBarrier(playerS);
     updateGuardRibbon(guardLeftMesh, -1);
     updateGuardRibbon(guardRightMesh, 1);
     updateGuardPosts(playerS);
+    updateNetwork(playerS);
   }
-  let lastSlopeShadeS = NaN;
   G.updateRoadSurface = updateRoadSurface;
 }

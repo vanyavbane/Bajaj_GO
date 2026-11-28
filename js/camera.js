@@ -424,11 +424,11 @@ export function initCamera() {
     }
     let targetRoll = 0;
     if (driving) {
-      const wts = G.biomeWeightsAtS(G.playerS);
+      const wts = G.roads.weights(G.playerS);
       const mountainIndex = G.BIOMES.findIndex((b) => b.id === 'mountain');
       const mountainWeight = mountainIndex >= 0 ? wts[mountainIndex] : 0;
       const speedFactor = clamp(G.speed / 55, 0.3, 1.25);
-      targetRoll = clamp(-G.roadCurvature(G.playerS) * 5.5, -0.055, 0.055)
+      targetRoll = clamp(-G.roads.embed(G.playerS, G.laneOffset).curvature * 5.5, -0.055, 0.055)
         * speedFactor * (1 + 0.9 * mountainWeight);
     }
     camBiomeRoll += (targetRoll - camBiomeRoll) * Math.min(1, dt * 6);
@@ -467,8 +467,9 @@ export function initCamera() {
 
       const camS = G.playerS - distBehind;
       const camLatLogical = isMenuView ? (G.laneOffset - 1.4) : (G.laneOffset * 0.92);
-      const camLat = G.riderLatAt(camS, camLatLogical);
-      const camPose = G.embedRoad(camS, camLat);
+      // lat байка — в кадре его дороги; позади после съезда может лежать другая дорога.
+      const camLat = G.roads.carry(camLatLogical, camS);
+      const camPose = G.roads.embed(camS, camLat);
       const minSafeY = G.roadY(camS) + 1.85;
       const targetCamX = camPose.x;
       const targetCamZ = camPose.z;
@@ -485,8 +486,8 @@ export function initCamera() {
 
       const lookAheadS = G.playerS + (isMenuView ? 42 : 46);
       const lookLatLogical = isMenuView ? 0.5 : (G.laneOffset * 0.55);
-      const lookLat = G.riderLatAt(lookAheadS, lookLatLogical);
-      const lookPose = G.embedRoad(lookAheadS, lookLat);
+      const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
+      const lookPose = G.roads.embed(lookAheadS, lookLat);
       const targetLookX = lookPose.x;
       const targetLookZ = lookPose.z;
       const targetLookY = G.roadY(lookAheadS) + 1.25 + G.jumpState.height * 0.25;

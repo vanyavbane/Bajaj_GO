@@ -1,10 +1,11 @@
 import type * as THREE from 'three';
 import type { BiomeDef, TrafficModel } from './engine/biomes.js';
-import type { DriveRoads, LiveCarriage } from './engine/carriage.js';
-import type { CarriageLayout } from './engine/lanes.js';
-import type { RoadEmbed } from './engine/branch.js';
-import type { AsphaltEdges, BranchPick, PlacedBlock, ShoulderProfile, SplitPick } from './engine/fork.js';
-import type { BesideAsset, RoadsideFrame, RoadsidePose } from './engine/roadside.js';
+import type { LaneDirection } from './engine/lanes.js';
+import type { HandoffEvent, Ride, RoadNetwork } from './engine/network.js';
+import type { BiomeMix, Road, RoadLane, Section } from './engine/road.js';
+import type { RouteView } from './engine/route.js';
+import type { ShoulderProfile } from './engine/shoulder.js';
+import type { Trip } from './engine/trip.js';
 
 export interface ColorSwatch {
   name: string;
@@ -101,18 +102,20 @@ export interface TrafficCar {
     halfLength: number;
     roofHeight: number;
   };
+  /** Дорога сети, по которой машина едет, и s на ней. */
+  roadId: string;
+  roadS: number;
+  /** Одометр маршрута байка, если дорога машины на маршруте в этой точке. Иначе null. */
+  s: number | null;
+  /** Индекс полосы в сечении дороги машины. */
   laneIdx: number;
   targetLaneIdx: number;
+  /** Метры от оси дороги машины. */
   lateralOffset: number;
-  s: number;
   speedKmh: number;
   changingLane: boolean;
-  /** Машина уехала на ленту съезда и остаётся на ней, пока лента есть. */
-  onExit: boolean;
-  /** Едет к ленте съезда и ещё не встала на её асфальт. */
-  joiningExit: boolean;
-  /** Прошлый мир поперёк дороги. NaN, пока машину не поставили. */
-  heldLat: number;
+  /** Из крайней правой попутной уйдёт в полосу торможения, если она появится. */
+  wantsExit: boolean;
   /** Куда смотрит кузов: 0 по ходу, π навстречу. Доворачивается, а не прыгает. */
   heading: number;
   flashReactTimer: number;
@@ -215,8 +218,6 @@ export interface AdManagerApi {
 
 /** Состояние биомной системы: где игрок и какие локации смешиваются. */
 export interface BiomeState {
-  meters: number;
-  zone: number;
   current: number;
   next: number;
   t: number;
@@ -228,18 +229,6 @@ export interface BiomeState {
 }
 
 /** Состояние развилки: выбор ветки в реальном времени. */
-export interface SplitState {
-  active: boolean;
-  zone: number;
-  s: number;
-  d: number;
-  /** Слот баннера: 0 левый, 1 правый. Не сторона оси. */
-  side: BranchPick;
-  chosen: boolean;
-  /** -1 пока развилка не зафиксирована, иначе слот 0 или 1. */
-  chosenSide: SplitPick;
-  choices: number[];
-}
 
 export interface BiomeTransition {
   active: boolean;
@@ -294,7 +283,6 @@ export interface GameState {
   placeBeside: (
     obj: THREE.Object3D,
     s: number,
-    edge: number,
     lat: number,
     heightOffset?: number,
     extraYaw?: number,
@@ -302,52 +290,18 @@ export interface GameState {
     extraRoll?: number,
   ) => void;
   ROAD_EDGE: number;
-  LANE_OFFSETS: number[];
   START_LANE: number;
   frameStats: EffectiveStats | null;
-  /** Кадр кромок в точке s и постановка декора относительно них. */
-  roadsideFrameAt: (s: number) => RoadsideFrame;
-  besidePose: (frame: RoadsideFrame, asset: BesideAsset) => RoadsidePose;
-  biomeRoadX: (s: number) => number;
-  biomeRoadDX: (s: number) => number;
-  biomeRoadDDX: (s: number) => number;
-  biomeRoadY: (s: number) => number;
-  biomeRoadDY: (s: number) => number;
-  nominalRoadWidth: number;
-  forkSpreadAtS: (s: number) => number;
-  /** Мировой центр дороги. Съезд его не переносит. */
-  roadOriginAt: (s: number) => number;
-  /** Точка дороги в мире. На съезде это его собственный вектор, не параллель сплайна. */
-  embedRoad: (s: number, lat: number) => RoadEmbed;
-  /** Курс кромки и шаг до lat. Точка в клине хорду не берёт. */
-  embedBeside: (s: number, edge: number, lat: number) => RoadEmbed;
-  roadCurvature: (s: number) => number;
-  /** Блок рецепта съезда в точке s. null — здесь обычная дорога без съезда. */
-  roadBlockAt: (s: number) => PlacedBlock | null;
-  /** Полоса байка или камеры в метрах от оси, уже со съездом. */
-  riderLatAt: (s: number, laneOffset?: number) => number;
-  forkCloseAtS: (s: number) => number;
-  roadEdgesAt: (s: number) => AsphaltEdges;
-  asphaltSpan: (s: number) => { left: number; right: number; mid: number; width: number };
-  /** Проезжая часть байка: одна лента, не оболочка обеих. */
-  drivenSpanAt: (s: number) => { left: number; right: number; mid: number; width: number };
-  /** Дорога байка в этой точке — лента съезда. */
-  drivenIsExitAt: (s: number) => boolean;
-  drivenFrameAt: (s: number) => { edges: AsphaltEdges; origin: number };
-  /** Полосы проезжей части байка. На въезде это полосы новой дороги. */
-  drivenLanesAt: (s?: number) => CarriageLayout;
-  /** Полоса этой проезжей части в мировых метрах. */
-  drivenLaneAt: (s: number, offset: number) => number;
-  /** Попутная полоса дороги байка: прежнее смещение или ближайшая полоса. */
-  holdDrivenLane: (s: number, offset: number) => number;
-  /** Точка сбоку от дороги байка. null — она попала бы на чужой асфальт. */
-  flankAt: (s: number, side: -1 | 1, depth: number) => { edge: number; lat: number } | null;
-  roadBiomeAtS: (s: number) => number;
-  splitCenterS: (playerS: number) => number;
   shoulder: ShoulderProfile;
   groundOffset: (lat: number, s: number) => number;
-  /** 1, пока развилка в окне камеры. */
+  /** 1 у развязки: туман реже, чтобы с подъезда и с моста было видно шоссе B. */
   forkView: 0 | 1;
+  /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads.js. */
+  roads: RoadsApi;
+  placeOnNetwork: (obj: THREE.Object3D, road: Road, s: number, lat?: number, heightOffset?: number, extraYaw?: number) => void;
+  onRoadHandoff?: (event: HandoffEvent) => void;
+  onBiomeEntered?: (biome: number) => void;
+  medianBlocksBike: (s: number, lat: number, halfPlayer: number) => { lat: number; clear: number } | null;
   roadEdgeMin: number;
   roadEdgeMax: number;
   biomeScenery: ScenerySlot[];
@@ -358,41 +312,10 @@ export interface GameState {
 
   biomeState: BiomeState | null;
   biomeDominant: number;
-  biomeStoredMeters: number;
-  biomeOffsetM: number;
-  biomeWeightsAtS: (s: number) => number[];
-  cityWeightAtS: (s: number) => number;
-  mkadWeightAtS: (s: number) => number;
-  roadWidthAtS: (s: number) => number;
-  splitAmountAtS: (s: number) => number;
-  laneWorldOffsetAtS: (s: number, lateralOffset: number) => number;
-  laneDisplayScaleAtS: (s: number) => number;
-  roadsAt: (s: number) => DriveRoads;
-  sideRibbonAt: (s: number) => LiveCarriage | null;
-  trafficLatAt: (s: number, offset: number, onExit: boolean) => number;
-  laneMarksAtS: (s: number) => { lat: number; w: number }[];
-  ribbonMarksAtS: (s: number) => { lat: number; w: number }[];
-  solidMarksAtS: (s: number) => { lat: number; w: number }[];
-  ribbonSolidMarksAtS: (s: number) => { lat: number; w: number }[];
-  /** Оси бетонного отбойника. Пусто, если в точке нет дороги МКАД. */
-  medianLatsAt: (s: number) => number[];
-  /** Полосы дороги, на которой сидит байк. */
-  riderLanesAt: (s?: number) => CarriageLayout;
-  riderLaneScaleAt: (s?: number) => number;
-  dominantBiomeAtS: (s: number) => number;
-  randomRunLane: (s?: number) => number;
-  /** Полосы дороги в точке: биом плюс односторонний или двусторонний проезд. */
-  lanesAtS: (s?: number) => CarriageLayout;
-  remapTrafficLanes: (cfg?: CarriageLayout | null) => void;
   currentBiome: number;
   visitCounts: number[];
-  pendingBiome: number | null;
   biomeTransition: BiomeTransition | null;
-  splitState: SplitState | null;
   BIOMES: readonly BiomeDef[];
-  laneCount: number;
-  oncomingCount: number;
-  LANE_SPEEDS: number[];
   laneAssistTarget: number | null;
   updateBiome: (dt: number) => void;
   resetBiomeRun: () => void;
@@ -490,3 +413,72 @@ export interface GameState {
 
   [key: string]: any;
 }
+
+/** Ближайшая развязка впереди на маршруте. */
+export interface InterchangeAhead {
+  straight: number;
+  exit: number;
+  divergeIn: number;
+  goreIn: number;
+  /** Впереди на маршруте уже съезд: байк в полосе торможения или на съезде. */
+  exiting: boolean;
+  host: Road;
+  goreS: number;
+}
+
+/** Точка маршрута с позой: s — одометр, lat — метры от оси дороги маршрута. */
+export interface RouteEmbed {
+  x: number;
+  y: number;
+  z: number;
+  fx: number;
+  fz: number;
+  rx: number;
+  rz: number;
+  heading: number;
+  curvature: number;
+}
+
+export interface RoadsApi {
+  reset: () => void;
+  step: (dt?: number) => void;
+  creditRun: () => void;
+  persist: () => void;
+  embed: (s: number, lat: number) => RouteEmbed;
+  carry: (lat: number, s: number, from?: number) => number;
+  locate: (odo: number) => { road: Road; s: number };
+  odoOf: (roadId: string, roadS: number) => number | null;
+  directionAt: (s: number, lat: number) => LaneDirection;
+  y: (s: number) => number;
+  slope: (s: number) => number;
+  section: (s: number) => Section;
+  edge: (s: number, side: number) => number;
+  marks: (s: number) => { dashes: number[]; solids: number[]; left: number; right: number; gore: { from: number; to: number } | null };
+  withLanes: (s: number) => RoadLane[];
+  randomWithLane: (s: number, roll?: number) => number;
+  nearestLane: (s: number, lat: number, direction?: LaneDirection) => number;
+  weights: (s: number) => number[];
+  weight: (s: number, biome: number) => number;
+  dominant: (s: number) => number;
+  cityWeight: (s: number) => number;
+  mkadWeight: (s: number) => number;
+  embankmentWeight: (s: number) => number;
+  interchange: () => InterchangeAhead | null;
+  nearJunction: (s: number, margin?: number) => boolean;
+  nearCrossing: (s: number, margin?: number) => boolean;
+  clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
+  flank: (s: number, side: number, depth: number) => { edge: number; lat: number } | null;
+  freeSide: (s: number, side: number, max?: number) => number;
+  offRoute: () => { road: Road; from: number; to: number }[];
+  nominalWidth: number;
+  readonly version: number;
+  readonly odometer: number;
+  readonly net: RoadNetwork;
+  readonly route: RouteView;
+  readonly ride: Ride;
+  readonly trip: Trip;
+  /** Последние чистки сети: что выброшено и откуда. Для отладки. */
+  pruneLog: { odo: number; current: string; kept: string[]; dropped: string[] }[];
+}
+
+export type { BiomeMix };

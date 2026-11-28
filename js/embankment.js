@@ -229,15 +229,15 @@ export function initEmbankment() {
 
   /** Плоскость, лежащая вдоль дороги: позиция от кромки, поворот по курсу. */
   function placeFlat(obj, s, lat, y) {
-    const pose = G.embedRoad(s, lat);
+    const pose = G.roads.embed(s, lat);
     obj.position.set(pose.x, y, pose.z);
     obj.rotation.order = 'YXZ';
     obj.rotation.set(-Math.PI / 2, Math.atan2(-pose.fx, -pose.fz), 0);
   }
 
-  function put(pool, s, edge, lat, yOff, sx, sy, sz, yaw, counter) {
+  function put(pool, s, lat, yOff, sx, sy, sz, yaw, counter) {
     if (counter.value >= pool.instanceMatrix.count) return;
-    G.placeBeside(dummy, s, edge, lat, yOff);
+    G.placeBeside(dummy, s, lat, yOff);
     dummy.rotation.set(0, yaw, 0);
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
@@ -246,7 +246,7 @@ export function initEmbankment() {
 
   function embK(s) {
     if (EMBANKMENT_INDEX < 0) return 0;
-    const w = G.biomeWeightsAtS(s);
+    const w = G.roads.weights(s);
     return smooth01(((w[EMBANKMENT_INDEX] || 0) - 0.02) / 0.4);
   }
 
@@ -266,9 +266,9 @@ export function initEmbankment() {
       const yaw = (rng() - 0.5) * 0.03;
       const roll = rng();
       const pool = roll < 0.4 ? pools.turq : roll < 0.75 ? pools.beige : pools.yellow;
-      const flank = G.flankAt(s, -1, CFG.FACADE_DEPTH);
+      const flank = G.roads.flank(s, -1, CFG.FACADE_DEPTH);
       if (flank) {
-        put(pool, s, flank.edge, flank.lat, h * 0.5, w, h, dep, yaw, counters[pool === pools.turq ? 'turq' : pool === pools.beige ? 'beige' : 'yellow']);
+        put(pool, s, flank.lat, h * 0.5, w, h, dep, yaw, counters[pool === pools.turq ? 'turq' : pool === pools.beige ? 'beige' : 'yellow']);
       }
     }
 
@@ -277,19 +277,19 @@ export function initEmbankment() {
       const s = startS + d;
       const k = embK(s);
       if (k < 0.03) continue;
-      const flank = G.flankAt(s, 1, CFG.PARAPET_DEPTH);
+      const flank = G.roads.flank(s, 1, CFG.PARAPET_DEPTH);
       if (!flank) continue;
-      put(pools.parapet, s, flank.edge, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k, 0, counters.parapet);
+      put(pools.parapet, s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k, 0, counters.parapet);
     }
     for (let d = 0; d < CFG.CHUNK_M; d += 16) {
       const s = startS + d + 8;
       const k = embK(s);
       if (k < 0.03) continue;
       for (let step = 0; step < 5; step++) {
-        const flank = G.flankAt(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
+        const flank = G.roads.flank(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
         if (!flank) continue;
         const y = -0.4 - step * 1.1;
-        put(pools.ramp, s, flank.edge, flank.lat, y * k, 4, 0.5, 1.6, 0, counters.ramp);
+        put(pools.ramp, s, flank.lat, y * k, 4, 0.5, 1.6, 0, counters.ramp);
       }
     }
 
@@ -299,20 +299,20 @@ export function initEmbankment() {
       const k = embK(s);
       if (k < 0.03) continue;
       const h = 5.2 * k;
-      const right = G.flankAt(s, 1, 16.1 * k);
+      const right = G.roads.flank(s, 1, 16.1 * k);
       if (right) {
         const pole = right.edge + 15.5 * k;
-        put(pools.lampPole, s, right.edge, pole, h * 0.5, k, h, k, 0, counters.lampPole);
-        put(pools.lampArm, s, right.edge, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k, 0, counters.lampArm);
-        put(pools.lampHead, s, right.edge, right.lat, h - 0.15, k, k, k, 0, counters.lampHead);
+        put(pools.lampPole, s, pole, h * 0.5, k, h, k, 0, counters.lampPole);
+        put(pools.lampArm, s, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k, 0, counters.lampArm);
+        put(pools.lampHead, s, right.lat, h - 0.15, k, k, k, 0, counters.lampHead);
       }
       if (rng() < 0.5) {
-        const left = G.flankAt(s + 7, -1, 13.1 * k);
+        const left = G.roads.flank(s + 7, -1, 13.1 * k);
         if (left) {
           const pole = left.edge - 12.5 * k;
-          put(pools.lampPole, s + 7, left.edge, pole, h * 0.5, k, h, k, 0, counters.lampPole);
-          put(pools.lampArm, s + 7, left.edge, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k, 0, counters.lampArm);
-          put(pools.lampHead, s + 7, left.edge, left.lat, h - 0.15, k, k, k, 0, counters.lampHead);
+          put(pools.lampPole, s + 7, pole, h * 0.5, k, h, k, 0, counters.lampPole);
+          put(pools.lampArm, s + 7, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k, 0, counters.lampArm);
+          put(pools.lampHead, s + 7, left.lat, h - 0.15, k, k, k, 0, counters.lampHead);
         }
       }
     }
@@ -322,10 +322,10 @@ export function initEmbankment() {
       const s = startS + d;
       const k = embK(s);
       if (k < 0.03) continue;
-      const flank = G.flankAt(s, 1, 13 * k);
+      const flank = G.roads.flank(s, 1, 13 * k);
       if (!flank) continue;
-      put(pools.signPole, s, flank.edge, flank.lat, 1.4 * k, k, 2.8 * k, k, 0, counters.signPole);
-      put(pools.signBoard, s, flank.edge, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k, 0, counters.signBoard);
+      put(pools.signPole, s, flank.lat, 1.4 * k, k, 2.8 * k, k, 0, counters.signPole);
+      put(pools.signBoard, s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k, 0, counters.signBoard);
     }
 
     // Силуэты противоположного берега.
@@ -336,8 +336,8 @@ export function initEmbankment() {
       const depth = CFG.BANK_LAT + rng() * 50;
       const h = (12 + rng() * 22) * k;
       const w = 16 + rng() * 14;
-      const flank = G.flankAt(s, 1, depth);
-      if (flank) put(pools.bank, s, flank.edge, flank.lat, h * 0.5 - 2, w, h, 14, 0, counters.bank);
+      const flank = G.roads.flank(s, 1, depth);
+      if (flank) put(pools.bank, s, flank.lat, h * 0.5 - 2, w, h, 14, 0, counters.bank);
     }
   }
 
@@ -353,10 +353,10 @@ export function initEmbankment() {
       const depth = (11 + rng() * 3.5) * k;
       const h = (1.7 + rng() * 0.25) * k;
       const yaw = rng() * Math.PI * 2;
-      const flank = G.flankAt(s, left ? -1 : 1, depth);
+      const flank = G.roads.flank(s, left ? -1 : 1, depth);
       if (!flank) continue;
-      put(pools.pedTorso, s, flank.edge, flank.lat, h * 0.62, 0.46 * k, 0.72 * k, 0.28 * k, yaw, counters.pedTorso);
-      put(pools.pedHead, s, flank.edge, flank.lat, h * 1.08, 0.3 * k, 0.3 * k, 0.3 * k, yaw, counters.pedHead);
+      put(pools.pedTorso, s, flank.lat, h * 0.62, 0.46 * k, 0.72 * k, 0.28 * k, yaw, counters.pedTorso);
+      put(pools.pedHead, s, flank.lat, h * 1.08, 0.3 * k, 0.3 * k, 0.3 * k, yaw, counters.pedHead);
     }
     for (let d = 0; d < CFG.CHUNK_M; d += 250) {
       if (rng() < 0.5) continue;
@@ -365,10 +365,10 @@ export function initEmbankment() {
       if (k < 0.05) continue;
       const depth = (40 + rng() * 25) * k;
       const yaw = rng() * Math.PI * 2;
-      const flank = G.flankAt(s, 1, depth);
+      const flank = G.roads.flank(s, 1, depth);
       if (!flank) continue;
-      put(pools.boatHull, s, flank.edge, flank.lat, CFG.WATER_Y + 0.5 * k, 7 * k, 1.2 * k, 2.6 * k, yaw, counters.boatHull);
-      put(pools.boatCabin, s, flank.edge, flank.lat, CFG.WATER_Y + 1.4 * k, 3.4 * k, 1.1 * k, 2.0 * k, yaw, counters.boatCabin);
+      put(pools.boatHull, s, flank.lat, CFG.WATER_Y + 0.5 * k, 7 * k, 1.2 * k, 2.6 * k, yaw, counters.boatHull);
+      put(pools.boatCabin, s, flank.lat, CFG.WATER_Y + 1.4 * k, 3.4 * k, 1.1 * k, 2.0 * k, yaw, counters.boatCabin);
     }
   }
 
@@ -395,14 +395,15 @@ export function initEmbankment() {
   let lastBridgeS = NaN;
   function updateEmbankment(dt) {
     const pc = Math.floor(G.playerS / CFG.CHUNK_M);
-    const span = G.drivenSpanAt(G.playerS);
-    const road = span ? Math.round(span.left * 2) + Math.round(span.right * 2) * 100000 : 0;
+    // Перестроить, если сменилась дорога маршрута или её ширина под байком.
+    const sec = G.roads.section(G.playerS);
+    const road = G.roads.version * 1e9 + Math.round(sec.left * 2) + Math.round(sec.right * 2) * 100000;
     if (pc !== lastChunk || road !== lastRoad) {
       lastChunk = pc;
       lastRoad = road;
       rebuild();
     }
-    const w = EMBANKMENT_INDEX >= 0 ? (G.biomeWeightsAtS(G.playerS)[EMBANKMENT_INDEX] || 0) : 0;
+    const w = EMBANKMENT_INDEX >= 0 ? (G.roads.weights(G.playerS)[EMBANKMENT_INDEX] || 0) : 0;
     const op = smooth01((w - 0.02) / 0.4);
     for (const m of fadeMats) m.opacity = op;
     const visible = op > 0.02;

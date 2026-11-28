@@ -163,7 +163,7 @@ export function initForest() {
   function makePlacement(s, depth, side, type, scale, yaw, tiltX, tiltZ) {
     let k = 1;
     if (FOREST_INDEX >= 0) {
-      const w = G.biomeWeightsAtS(s);
+      const w = G.roads.weights(s);
       k = smooth01(((w[FOREST_INDEX] || 0) - 0.03) / 0.45);
       if (k < 0.02) return null;
     }
@@ -190,9 +190,9 @@ export function initForest() {
   }
 
   function fillTree(p, counters) {
-    const flank = G.flankAt(p.s, p.side, p.depth);
+    const flank = G.roads.flank(p.s, p.side, p.depth);
     if (!flank) return;
-    G.placeBeside(dummy, p.s, flank.edge, flank.lat, G.groundOffset(flank.lat, p.s));
+    G.placeBeside(dummy, p.s, flank.lat, G.groundOffset(flank.lat, p.s));
     base.copy(dummy.position);
     qYaw.setFromAxisAngle(UP, p.yaw);
     eul.set(p.tiltX, 0, p.tiltZ);
@@ -297,8 +297,9 @@ export function initForest() {
   let lastRoad = 0;
   function updateForest() {
     const pc = Math.floor(G.playerS / CFG.CHUNK_M);
-    const span = G.drivenSpanAt(G.playerS);
-    const road = span ? Math.round(span.left * 2) + Math.round(span.right * 2) * 100000 : 0;
+    // Перестроить, если сменилась дорога маршрута или её ширина под байком.
+    const sec = G.roads.section(G.playerS);
+    const road = G.roads.version * 1e9 + Math.round(sec.left * 2) + Math.round(sec.right * 2) * 100000;
     if (pc !== lastChunk || road !== lastRoad) {
       lastChunk = pc;
       lastRoad = road;

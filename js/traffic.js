@@ -1,6 +1,4 @@
-import { approachExit, arrivalMove, birthLane, canStartExitJoin, carFollowsRibbon, carriageHolds, carriageLat, repairQueue, ribbonDirection } from './engine/carriage.js';
-import { clampLaneIndex, nearestLaneIndex, sameLaneOffset } from './engine/lanes.js';
-import { besideWithLane, lanesOf, offsetDirection, outerLane } from './engine/lanes.js';
+import { besideWithLane, sameLaneOffset } from './engine/lanes.js';
 import { classifyCarContact, menuTrafficNudge, playerHalfWidth, stepTrafficCar, trafficRecycle } from './engine/motion.js';
 import { COMBO_WINDOW, nearMissPoints } from './engine/rules.js';
 import { createVehicleModel } from './models/vehicles.js';
@@ -14,8 +12,26 @@ export function initTraffic() {
    * Размер пула — максимум из BIOMES[].traffic.count, типы по кругу.
    * Тяжёлые машины гарантированно есть в каждом биоме, даже если
    * предпочтения биома заняли все слоты.
+   *
+   * Машина едет по своей дороге сети: {roadId, roadS, lateralOffset}.
+   * Стыки дорог она проходит так же, как байк, через сеть: из полосы
+   * торможения — на съезд, в конце съезда — в разгонную полосу B, в конце
+   * шоссе — на продолжение. Если маршрут байка впереди сменился, машина
+   * не исчезает: она едет дальше по своей дороге, пока её видно.
+   * car.s — одометр маршрута, если дорога машины на маршруте, иначе null.
    * ========================================================================= */
   const QUTE_TRAFFIC_SPEED = 50;
+  /** Доля машин крайней правой попутной, которые уходят на съезд. */
+  const EXIT_SHARE = 0.18;
+  /** Дальше этого от байка машина вне маршрута пропадает и рождается впереди. */
+  const OFF_ROUTE_KEEP_M = 420;
+  /** Доля новых машин на видимом шоссе вне маршрута: шоссе B под мостом не пустое. */
+  const OFF_ROUTE_SHARE = 0.25;
+  /** Машину вне маршрута ставят не дальше этого от байка. */
+  const OFF_ROUTE_SPAWN_M = 420;
+  /** Сколько машин держать на видимых шоссе вне маршрута. */
+  const OFF_ROUTE_CARS = 6;
+  let offRouteTimer = 0;
   const HEAVY_TYPES = new Set(['kamaz', 'truck', 'bus']);
   G.trafficPool = [];
   const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
@@ -33,45 +49,13 @@ export function initTraffic() {
   ];
   const POOL_SIZE = Math.max(...G.BIOMES.map((biome) => biome.traffic.count));
 
-  /** Новая машина рождается на дороге байка. На ленте съезда — только когда байк уже на ней. */
-  function spawnRoad(s) {
-    const roads = G.roadsAt(s);
-    if (G.drivenIsExitAt(s) && roads.exit) {
-      return { lanes: roads.exit.lanes, onExit: true };
-    }
-    return { lanes: roads.main.lanes, onExit: false };
-  }
-
-  /** Полосы той дороги, по которой машина уже едет. Смена полос байка её не пересаживает. */
-  function carLanes(car) {
-    const roads = G.roadsAt(car.s);
-    return car.onExit && roads.exit ? roads.exit.lanes : roads.main.lanes;
-  }
-
-  function quteLane(cfg) {
-    const forward = lanesOf(cfg).filter((lane) => lane.direction === 'with');
-    if (forward.length === 0) return 0;
-    const pick = forward.length >= 2 ? forward[forward.length - 2] : forward[0];
-    return pick ? pick.index : 0;
-  }
-
-  function pickLane(cfg, model, forcedLane, onRibbon) {
-    if (model.type === 'qute_traffic') return quteLane(cfg);
-    if (onRibbon) {
-      const roll = forcedLane == null ? Math.random() * cfg.count : forcedLane;
-      return birthLane(lanesOf(cfg), true, roll);
-    }
-    if (forcedLane == null) return Math.floor(Math.random() * cfg.count);
-    return clampLaneIndex(forcedLane, cfg.count);
-  }
-
   for (let i = 0; i < POOL_SIZE; i++) {
     const vType = vehicleTypes[i % vehicleTypes.length];
     const model = createVehicleModel(vType, vehicleColors[i % vehicleColors.length], i);
     G.scene.add(model.root);
 
     const s0 = 35 + i * 26;
-    G.trafficPool.push(parkedTraffic(model, s0, i));
+    G.trafficPool.push(parkedTraffic(model, s0));
   }
 
   const heavyIndices = [];
@@ -109,23 +93,43 @@ export function initTraffic() {
     activeMask.push(mask);
   }
 
-  function parkedTraffic(model, s, forcedLane = null) {
-    const road = spawnRoad(s);
-    const cfg = road.lanes;
-    const idx = pickLane(cfg, model, forcedLane, road.onExit);
-    const facing = lanesOf(cfg)[idx];
+
+  /** Полосы дороги машины в её точке. */
+  function lanesOf(car) {
+    return G.roads.net.get(car.roadId).section(car.roadS).lanes;
+  }
+
+  function quteLane(lanes) {
+    const forward = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+    const pick = forward.length >= 2 ? forward[forward.length - 2] : forward[0];
+    return pick ? pick.index : 0;
+  }
+
+  function pickLane(lanes, model) {
+    if (model.type === 'qute_traffic') return quteLane(lanes);
+    const core = lanes.filter((lane) => lane.aux == null);
+    const lane = core[Math.floor(Math.random() * core.length)];
+    return lane ? lane.index : 0;
+  }
+
+  /** Новая машина на маршруте в точке одометра `s`. */
+  function parkedTraffic(model, s) {
+    const at = G.roads.locate(s);
+    const lanes = at.road.section(at.s).lanes;
+    const idx = pickLane(lanes, model);
+    const lane = lanes[idx];
     return {
       model,
+      roadId: at.road.id,
+      roadS: at.s,
+      s,
       laneIdx: idx,
       targetLaneIdx: idx,
-      lateralOffset: cfg.offsets[idx],
-      s,
-      speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : cfg.speeds[idx],
+      lateralOffset: lane ? lane.offset : 0,
+      speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : 60),
       changingLane: false,
-      onExit: road.onExit,
-      joiningExit: false,
-      heldLat: NaN,
-      heading: ribbonDirection(road.onExit, facing?.direction) === 'against' ? Math.PI : 0,
+      wantsExit: Math.random() < EXIT_SHARE,
+      heading: lane && lane.direction === 'against' ? Math.PI : 0,
       flashReactTimer: 0,
       steerAngle: 0,
       nearMissAwarded: false,
@@ -135,8 +139,71 @@ export function initTraffic() {
     };
   }
 
-  function resetTrafficVehicle(car, newS, forcedLane = null) {
-    Object.assign(car, parkedTraffic(car.model, newS, forcedLane));
+  /**
+   * Место на шоссе вне маршрута рядом с байком: кусок дороги, который видно, и s на нём.
+   * Null, если такого шоссе сейчас нет.
+   */
+  function offRouteSpot() {
+    if (!G.roads || !G.roads.net) return null;
+    const here = G.roads.embed(G.playerS, G.laneOffset);
+    const spots = [];
+    for (const piece of G.roads.offRoute()) {
+      if (piece.road.kind !== 'highway') continue;
+      const hit = piece.road.path.project(here.x, here.z);
+      if (hit.dist > OFF_ROUTE_SPAWN_M) continue;
+      // У дальнего края круга: машина въезжает в вид издалека, туман прячет её рождение.
+      const reach = Math.sqrt(OFF_ROUTE_SPAWN_M ** 2 - hit.dist ** 2) * (0.85 + Math.random() * 0.15);
+      const s = hit.s + (Math.random() < 0.5 ? -reach : reach);
+      if (s < piece.from || s > piece.to) continue;
+      spots.push({ road: piece.road, s });
+    }
+    return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
+  }
+
+  /** Новая машина на дороге сети, которой нет на маршруте. */
+  function parkedOnRoad(model, road, roadS) {
+    const lanes = road.section(roadS).lanes;
+    const idx = pickLane(lanes, model);
+    const lane = lanes[idx];
+    return {
+      ...parkedTraffic(model, G.playerS + 300),
+      roadId: road.id,
+      roadS,
+      s: null,
+      laneIdx: idx,
+      targetLaneIdx: idx,
+      lateralOffset: lane ? lane.offset : 0,
+      speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : 60),
+      heading: lane && lane.direction === 'against' ? Math.PI : 0,
+    };
+  }
+
+  /**
+   * Раз в секунду: если на видимых шоссе вне маршрута машин меньше OFF_ROUTE_CARS,
+   * самая дальняя машина маршрута переезжает туда. Так шоссе B заселено к подъезду к мосту.
+   */
+  function seedOffRoute(dt) {
+    offRouteTimer += dt;
+    if (offRouteTimer < 1 || !G.started || G.ended) return;
+    offRouteTimer = 0;
+    const off = G.trafficPool.filter((car) => car.active && car.s == null).length;
+    if (off >= OFF_ROUTE_CARS) return;
+    let far = null;
+    for (const car of G.trafficPool) {
+      if (!car.active || car.s == null) continue;
+      const d = Math.abs(car.s - G.playerS);
+      if (d > 200 && (!far || d > Math.abs(far.s - G.playerS))) far = car;
+    }
+    const spot = far ? offRouteSpot() : null;
+    if (!far || !spot) return;
+    Object.assign(far, parkedOnRoad(far.model, spot.road, spot.s));
+    far.model.alertSprite.visible = false;
+    far.model.root.visible = true;
+  }
+
+  function resetTrafficVehicle(car, newS) {
+    const spot = G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
+    Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
     car.model.alertSprite.visible = false;
     if (car.model.blinkers) {
       for (const blinker of car.model.blinkers) blinker.visible = false;
@@ -145,57 +212,77 @@ export function initTraffic() {
   }
   G.resetTrafficVehicle = resetTrafficVehicle;
 
-  /** Полоса машины — ближайший центр в биоме её точки, не старый номер. */
-  function settleCarLane(car, cfg) {
-    if (car.joiningExit) return;
-    const idx = nearestLaneIndex(cfg.offsets, car.lateralOffset);
-    const target = cfg.offsets[idx];
-    const jump = Math.abs((car.lateralOffset || 0) - target);
-    if (idx === car.laneIdx && jump < 0.05) {
-      car.targetLaneIdx = idx;
-      if (!car.changingLane) car.lateralOffset = target;
-      return;
-    }
-    car.laneIdx = idx;
-    car.targetLaneIdx = idx;
-    // Конфигурация полос изменилась (биом/съезд): машина остаётся в своей полосе,
-    // смещение к новой координате полосы делается плавно, без телепорта.
-    if (car.changingLane || jump > 0.35) {
-      car.changingLane = true;
-    } else {
-      car.lateralOffset = target;
-      car.steerAngle = 0;
-    }
-    if (car.model.type !== 'qute_traffic') {
-      car.speedKmh = cfg.speeds[clampLaneIndex(idx, cfg.count)];
-    }
+  function hide(car) {
+    car.active = false;
+    car.retiring = false;
+    car.model.root.visible = false;
   }
 
-  G.remapTrafficLanes = () => {
-    for (const car of G.trafficPool) {
-      const cfg = carLanes(car);
-      if (car.model.type === 'qute_traffic') {
-        const q = quteLane(cfg);
-        const target = cfg.offsets[q];
-        const jump = Math.abs((car.lateralOffset || 0) - target);
-        car.laneIdx = q;
-        car.targetLaneIdx = q;
-        car.changingLane = jump > 0.35;
-        if (!car.changingLane) car.lateralOffset = target;
-        car.speedKmh = QUTE_TRAFFIC_SPEED;
-      }
-      settleCarLane(car, cfg);
+  /**
+   * Полоса машины в этой точке дороги — ближайшая по смещению: набор полос
+   * меняется на смене биома и у развязки. Пропавшая полоса (кончилась разгонная)
+   * — перестроение в ближайшую своего направления.
+   */
+  function settleCarLane(car, lanes) {
+    const here = lanes[car.laneIdx];
+    const dir = here ? here.direction : (car.heading > Math.PI / 2 ? 'against' : 'with');
+    let best = null;
+    for (const lane of lanes) {
+      if (lane.direction !== dir) continue;
+      if (!best || Math.abs(lane.offset - car.lateralOffset) < Math.abs(best.offset - car.lateralOffset)) best = lane;
     }
-  };
-
-  /** 1 — по ходу дороги, -1 — навстречу. На ленте въезда все едут вперёд. */
-  function travelFlow(car, road, onRibbon) {
-    const lanes = lanesOf(road);
+    if (!best) return;
+    if (!car.changingLane || !lanes[car.targetLaneIdx]) {
+      car.laneIdx = best.index;
+      car.targetLaneIdx = best.index;
+    } else {
+      car.laneIdx = best.index;
+    }
     const target = lanes[car.targetLaneIdx];
-    const current = lanes[car.laneIdx];
-    const sense = (lane) => ribbonDirection(onRibbon, lane && lane.direction);
-    if (car.changingLane && sense(target) === 'with') return 1;
-    return sense(current) === 'against' ? -1 : 1;
+    if (target && Math.abs(target.offset - car.lateralOffset) > 0.06) car.changingLane = true;
+  }
+
+  /** Попутная в крайней правой видит полосу торможения — часть машин уходит на съезд. */
+  function considerExit(car, lanes) {
+    if (!car.wantsExit || car.changingLane) return;
+    const aux = lanes.find((lane) => lane.aux === 'decel');
+    if (!aux) return;
+    const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+    const outer = core[core.length - 1];
+    if (!outer || car.laneIdx !== outer.index) return;
+    car.targetLaneIdx = aux.index;
+    car.changingLane = true;
+  }
+
+  /** Ремонт: машины его полосы встают в очередь перед щитами и после проезда байка объезжают. */
+  function holdForRepair(car, oncoming, lanes) {
+    const ev = G.repairEvent;
+    if (!ev || !ev.active || oncoming || car.changingLane || car.s == null) return;
+    const lat = G.roads.carry(car.lateralOffset, ev.s, car.s);
+    if (!sameLaneOffset(lat, ev.laneOffset)) return;
+    if (car.s > ev.s + 2 || car.s < ev.s - 80) return;
+    let rank = 0;
+    for (const other of G.trafficPool) {
+      if (other === car || !other.active || other.s == null) continue;
+      const otherLat = G.roads.carry(other.lateralOffset, ev.s, other.s);
+      if (sameLaneOffset(otherLat, ev.laneOffset) && other.s > car.s && other.s < ev.s) rank++;
+    }
+    const stop = ev.s - ev.length * 0.5 - 4 - rank * 8;
+    if (car.s > stop) {
+      car.roadS -= car.s - stop;
+      car.s = stop;
+      car.speedKmh = 0;
+    } else if (car.s > stop - 14) {
+      car.speedKmh = Math.min(car.speedKmh, 14);
+    }
+    if (G.playerS > ev.s + ev.length && car.speedKmh < 2) {
+      const alt = besideWithLane(lanes.filter((lane) => lane.aux == null), car.laneIdx);
+      if (alt && alt.index !== car.laneIdx) {
+        car.changingLane = true;
+        car.targetLaneIdx = alt.index;
+        car.speedKmh = 22;
+      }
+    }
   }
 
   function faceTraffic(car, flow, dt) {
@@ -207,127 +294,45 @@ export function initTraffic() {
     car.heading += turn * Math.min(1, dt * 2.4);
   }
 
-  /** Крайняя попутная начинает переезд, только пока съезд ещё прижат к шоссе. */
-  function beginExitJoin(car, roads) {
-    const ribbon = roads.exit;
-    if (!ribbon || car.onExit) return false;
-    const gate = outerLane(lanesOf(roads.main.lanes), 'right', 'with');
-    if (!gate) return false;
-    return canStartExitJoin({
-      changingLane: !!car.changingLane,
-      lane: car.laneIdx,
-      lastLane: gate.index,
-      roadRight: roads.main.axis + roads.main.half,
-      ribbonLeft: ribbon.axis - ribbon.half,
-    });
-  }
-
-  /** Доезд до асфальта съезда. Пока его нет, машина остаётся в мире шоссе. */
-  function slideOntoExit(car, dt) {
-    const roads = G.roadsAt(car.s);
-    const ribbon = roads.exit;
-    if (!ribbon) {
-      car.joiningExit = false;
-      return;
-    }
-    const world = G.trafficLatAt(car.s, car.lateralOffset, false);
-    const moved = approachExit(world, ribbon.axis - ribbon.half, ribbon.axis + ribbon.half, dt);
-    if (!moved.arrived) {
-      const scale = roads.main.scale || 1;
-      car.lateralOffset = (moved.lat - roads.main.axis) / scale;
-      return;
-    }
-    const scale = ribbon.scale || 1;
-    const logical = (moved.lat - ribbon.axis) / scale;
-    const idx = nearestLaneIndex(ribbon.lanes.offsets, logical);
-    car.onExit = true;
-    car.joiningExit = false;
-    car.laneIdx = idx;
-    car.targetLaneIdx = idx;
-    car.lateralOffset = logical;
-    car.changingLane = Math.abs(ribbon.lanes.offsets[idx] - logical) > 0.06;
-    if (!car.changingLane) car.lateralOffset = ribbon.lanes.offsets[idx];
-  }
-
-  function holdForRepair(car, oncoming) {
-    const ev = G.repairEvent;
-    if (!ev || !ev.active || oncoming || car.changingLane) return;
-    const holeOnExit = G.drivenIsExitAt(ev.s);
-    const carOnExit = !!(car.onExit && G.roadsAt(car.s).exit);
-    if (!repairQueue(carOnExit, holeOnExit)) return;
-    const hole = G.holdDrivenLane(ev.s, ev.laneOffset);
-    if (!sameLaneOffset(car.lateralOffset, hole)) return;
-    if (car.s > ev.s + 2 || car.s < ev.s - 80) return;
-    let rank = 0;
-    for (const other of G.trafficPool) {
-      const otherOnExit = !!(other.onExit && G.roadsAt(other.s).exit);
-      if (other !== car && other.active && repairQueue(otherOnExit, holeOnExit) && sameLaneOffset(other.lateralOffset, hole) && other.s > car.s && other.s < ev.s) rank++;
-    }
-    const stop = ev.s - ev.length * 0.5 - 4 - rank * 8;
-    if (car.s > stop) {
-      car.s = stop;
-      car.speedKmh = 0;
-    } else if (car.s > stop - 14) {
-      car.speedKmh = Math.min(car.speedKmh, 14);
-    }
-    if (G.playerS > ev.s + ev.length && car.speedKmh < 2) {
-      const alt = besideWithLane(lanesOf(carLanes(car)), car.laneIdx);
-      if (alt && alt.index !== car.laneIdx) {
-        car.changingLane = true;
-        car.targetLaneIdx = alt.index;
-        car.speedKmh = 22;
+  /** Сдвиг машины по её дороге. Попутные проходят стыки через сеть, встречные кончаются в начале дороги. */
+  function moveAlongNetwork(car, ds) {
+    const net = G.roads.net;
+    if (ds >= 0) {
+      const moved = net.advance({ roadId: car.roadId, s: car.roadS, lat: car.lateralOffset }, ds);
+      if (moved.events.length) {
+        // Номера полос на новой дороге свои: машина садится в ближайшую.
+        car.laneIdx = -1;
+        car.targetLaneIdx = -1;
+        car.changingLane = false;
       }
+      car.roadId = moved.ride.roadId;
+      car.roadS = moved.ride.s;
+      car.lateralOffset = moved.ride.lat;
+      return true;
     }
-  }
-
-  /** Одна дорога машины на этот кадр: остаётся, переезжает или садится на новую. */
-  function assignCarRoad(car) {
-    const roads = G.roadsAt(car.s);
-    const highway = roads.main.lanes;
-    const ribbon = roads.exit;
-    const wasOnExit = !!car.onExit;
-    car.onExit = carFollowsRibbon({ hasExit: ribbon != null, following: wasOnExit });
-    if (!car.onExit && !wasOnExit && beginExitJoin(car, roads)) car.joiningExit = true;
-    if (car.onExit || !ribbon) car.joiningExit = false;
-    let departed = false;
-    if (wasOnExit && !car.onExit) {
-      const from = G.sideRibbonAt(car.s);
-      const world = from
-        ? carriageLat(from.axis, from.scale, car.lateralOffset)
-        : G.trafficLatAt(car.s, car.lateralOffset, false);
-      const axis = roads.main.axis;
-      const scale = roads.main.scale || 1;
-      if (!carriageHolds(world, axis, roads.main.half)) {
-        departed = true;
-      } else {
-        const moved = arrivalMove(lanesOf(highway), (world - axis) / scale);
-        const here = nearestLaneIndex(highway.offsets, moved.offset);
-        const dest = nearestLaneIndex(highway.offsets, moved.target);
-        car.laneIdx = moved.changing ? here : dest;
-        car.targetLaneIdx = dest;
-        car.lateralOffset = moved.offset;
-        car.changingLane = moved.changing;
-      }
-    }
-    const onRibbon = !!(car.onExit && ribbon);
-    return { lanes: onRibbon ? ribbon.lanes : highway, onRibbon, departed };
+    car.roadS += ds;
+    return car.roadS > 0;
   }
 
   function updateTraffic(dt, now, isQute) {
     const playerHalfW = playerHalfWidth(isQute);
     const menuDemo = !G.started && !G.ended;
-    const dominant = G.roadBiomeAtS(G.playerS + 240);
-    const mask = activeMask[dominant] || activeMask[0];
-    // Окно разъезда: новые машины не спавним и не рециклим —
-    // уже ехавшие доезжают по своим траекториям.
-    const choosing = !!(G.splitState && G.splitState.active);
+    const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];
+    const net = G.roads.net;
+    const here = G.roads.embed(G.playerS, G.laneOffset);
+    seedOffRoute(dt);
     for (let i = 0; i < G.trafficPool.length; i++) {
       const car = G.trafficPool[i];
-      const where = car.active ? car.s : G.playerS + 240;
-      const wantActive = (activeMask[G.roadBiomeAtS(where)] || mask)[i] === 1;
+      if (car.active && !net.has(car.roadId)) hide(car);
+      const biomeHere = car.active
+        ? net.get(car.roadId).biome(car.roadS)
+        : null;
+      const wantActive = (biomeHere
+        ? activeMask[biomeHere.t < 0.5 ? biomeHere.from : biomeHere.to] || mask
+        : mask)[i] === 1;
 
       if (!car.active) {
-        if (!wantActive || choosing) continue;
+        if (!wantActive) continue;
         // Машина возвращается в биом далеко впереди, вне видимости игрока.
         car.active = true;
         car.retiring = false;
@@ -336,31 +341,30 @@ export function initTraffic() {
         car.retiring = true;
       }
 
-      const seat = assignCarRoad(car);
-      if (seat.departed) {
-        car.active = false;
-        car.retiring = false;
-        car.model.root.visible = false;
-        continue;
-      }
-      const road = seat.lanes;
-      const onRibbon = seat.onRibbon;
-      settleCarLane(car, road);
-      const targetSpeed = car.model.type === 'qute_traffic'
-        ? QUTE_TRAFFIC_SPEED
-        : road.speeds[clampLaneIndex(car.laneIdx, road.count)];
+      let lanes = lanesOf(car);
+      settleCarLane(car, lanes);
+      considerExit(car, lanes);
+      const lane = lanes[car.laneIdx];
+      const targetSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : car.speedKmh);
       car.speedKmh += (targetSpeed - car.speedKmh) * Math.min(1, dt * 1.6);
 
       const wasFlashing = car.flashReactTimer > 0;
-      const flow = travelFlow(car, road, onRibbon);
-      const step = stepTrafficCar(car, dt, lanesOf(road), flow);
+      const target = lanes[car.targetLaneIdx];
+      const flow = (car.changingLane && target ? target.direction : lane?.direction) === 'against' ? -1 : 1;
+      const step = stepTrafficCar({ ...car, s: car.roadS }, dt, lanes, flow);
       faceTraffic(car, flow, dt);
-      car.s = step.s;
       car.lateralOffset = step.lateralOffset;
       car.steerAngle = step.steerAngle;
       car.laneIdx = step.laneIdx;
       car.changingLane = step.changingLane;
       car.flashReactTimer = step.flashReactTimer;
+      if (!moveAlongNetwork(car, step.s - car.roadS)) {
+        hide(car);
+        continue;
+      }
+      lanes = lanesOf(car);
+      if (car.laneIdx < 0) settleCarLane(car, lanes);
+      car.s = G.roads.odoOf(car.roadId, car.roadS);
 
       if (wasFlashing) {
         const blinkOn = Math.floor(now / 120) % 2 === 0;
@@ -376,51 +380,60 @@ export function initTraffic() {
         }
       }
 
-      const recycle = trafficRecycle(car.s, G.playerS);
-      if (recycle && !choosing) resetTrafficVehicle(car, recycle.base + Math.random() * recycle.spread);
-
-      if (car.joiningExit) slideOntoExit(car, dt);
+      // На маршруте — привычное окно вокруг байка. Вне маршрута — пока машину видно.
+      const road = net.get(car.roadId);
+      if (car.s != null) {
+        const recycle = trafficRecycle(car.s, G.playerS);
+        if (recycle) {
+          resetTrafficVehicle(car, recycle.base + Math.random() * recycle.spread);
+          continue;
+        }
+      } else {
+        const p = road.pose(car.roadS);
+        if (Math.hypot(p.x - here.x, p.z - here.z) > OFF_ROUTE_KEEP_M) {
+          resetTrafficVehicle(car, G.playerS + 230 + Math.random() * 130);
+          continue;
+        }
+      }
 
       const oncoming = flow < 0;
-      holdForRepair(car, oncoming);
+      holdForRepair(car, oncoming, lanes);
 
-      const carWorldLat = G.trafficLatAt(car.s, car.lateralOffset, car.onExit);
-      // Старая дорога ушла из-под машины. На новую её не переносит.
-      if (!car.onExit && Number.isFinite(car.heldLat) && Math.abs(carWorldLat - car.heldLat) > 6) {
-        car.active = false;
-        car.retiring = false;
-        car.model.root.visible = false;
-        continue;
+      // Lat машины в кадре дороги байка: только так их можно сравнить.
+      const odo = car.s;
+      const carLat = odo == null ? NaN : G.roads.carry(car.lateralOffset, G.playerS, odo);
+      if (odo != null) {
+        const nudge = menuTrafficNudge(odo, carLat, G.playerS, G.laneOffset, menuDemo);
+        if (nudge != null) {
+          car.roadS += nudge - odo;
+          car.s = nudge;
+        }
       }
-      car.heldLat = carWorldLat;
-      const playerWorldLat = G.riderLatAt(G.playerS);
-
-      const nudge = menuTrafficNudge(car.s, carWorldLat, G.playerS, playerWorldLat, menuDemo);
-      if (nudge != null) car.s = nudge;
 
       const vehicleYaw = car.heading - car.steerAngle * 0.45;
-      G.placeOnRoad(car.model.root, car.s, carWorldLat, 0, vehicleYaw);
+      G.placeOnNetwork(car.model.root, road, car.roadS, car.lateralOffset, 0, vehicleYaw);
       car.model.root.visible = true;
 
+      const p = car.model.root.position;
+      const distToPlayer = Math.hypot(p.x - here.x, p.z - here.z);
       // Машины, выбывшие из биома, доезжают и скрываются вдали.
-      if (car.retiring && Math.abs(car.s - G.playerS) > 150) {
-        car.active = false;
-        car.retiring = false;
-        car.model.root.visible = false;
+      if (car.retiring && distToPlayer > 150) {
+        hide(car);
         continue;
       }
 
-      const distToPlayer = Math.abs(car.s - G.playerS);
       const useLod = distToPlayer > 145;
       car.model.hiDetail.visible = !useLod;
       car.model.loDetail.visible = useLod;
 
       if (!useLod) {
-        const wheelSpin = (recycle ? 0 : step.move) * 1.6;
+        const wheelSpin = step.move * 1.6;
         for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
         for (const fp of car.model.frontPivots) fp.rotation.y = -car.steerAngle;
       }
 
+      // Столкновения — только с машинами на маршруте байка: под мостом и на соседнем шоссе их нет.
+      if (odo == null) continue;
       if (menuDemo || G.ended) continue;
       const kind = classifyCarContact({
         airborne: G.jumpState.airborne,
@@ -428,8 +441,8 @@ export function initTraffic() {
         roofHeight: car.model.roofHeight,
         oncoming,
         alreadyJumped: car.jumpedInCurrentJump,
-        dS: Math.abs(car.s - G.playerS),
-        dLat: Math.abs(carWorldLat - playerWorldLat),
+        dS: Math.abs(odo - G.playerS),
+        dLat: Math.abs(carLat - G.laneOffset),
         halfLength: car.model.halfLength,
         halfWidth: car.model.halfWidth,
         playerHalfW,
@@ -441,7 +454,7 @@ export function initTraffic() {
         car.jumpedInCurrentJump = true;
         G.jumpState.carsJumped++;
         const cCount = G.jumpState.carsJumped;
-        const side = carWorldLat < playerWorldLat ? 'left' : 'right';
+        const side = carLat < G.laneOffset ? 'left' : 'right';
         G.spawnOverflyParticles(car.model.root.position);
         G.pushFeed(`ПЕРЕЛЁТ ×${cCount}`, 'overfly', cCount, side);
         if (cCount >= 3) G.triggerSlowMo();
@@ -453,10 +466,10 @@ export function initTraffic() {
         G.comboTimer = COMBO_WINDOW;
         const pts = nearMissPoints(
           G.comboCount,
-          ribbonDirection(G.drivenIsExitAt(G.playerS), offsetDirection(lanesOf(G.riderLanesAt(G.playerS)), G.laneOffset))
+          G.roads.directionAt(G.playerS, G.laneOffset)
         );
         G.score += pts;
-        const side = carWorldLat < playerWorldLat ? 'left' : 'right';
+        const side = carLat < G.laneOffset ? 'left' : 'right';
         G.pushFeed(`КОМБО ×${G.comboCount} · +${pts} ₽`, 'combo', G.comboCount, side);
       }
     }

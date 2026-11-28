@@ -1,0 +1,298 @@
+/**
+ * Путь дороги в мире.
+ * Ломаная с параметром длины дуги: s — метры вдоль пути, не координата Z.
+ * Любая дорога — шоссе, съезд, перпендикулярная трасса — это RoadPath.
+ * Отличается только сечение, которое на него надето (road.ts).
+ *
+ * Курс θ: 0 — вдоль −Z, плюс — поворот вправо.
+ * Вперёд f = (sin θ, −cos θ), вправо r = (cos θ, sin θ).
+ * Смещение lat вправо положительное, как у полос.
+ */
+
+export interface PathStart {
+  x: number;
+  z: number;
+  /** Курс в радианах, 0 — вдоль −Z. */
+  heading: number;
+}
+
+export interface PathPose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  fx: number;
+  fz: number;
+  rx: number;
+  rz: number;
+  /** 1/м, плюс — поворот вправо. */
+  curvature: number;
+}
+
+export interface PathPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface PathHit {
+  s: number;
+  lat: number;
+  /** Расстояние от оси в плане, метры. */
+  dist: number;
+}
+
+/**
+ * Всё, что дорога знает о своей оси. Реализации: Path (ломаная) и любые
+ * обёртки над старыми функциями профиля, пока они ещё живут.
+ */
+export interface RoadPath {
+  readonly length: number;
+  pose(s: number): PathPose;
+  embed(s: number, lat: number): PathPoint;
+  y(s: number): number;
+  project(x: number, z: number, near?: number, window?: number): PathHit;
+}
+
+/**
+ * Кусок пути. `turn(t)` — насколько курс уже повернул от начала куска, t от 0 до 1.
+ * Куски склеиваются по курсу, поэтому стык без излома, если turn(0) = 0.
+ */
+export interface PathPiece {
+  length: number;
+  turn: (t: number) => number;
+}
+
+/** Шаг выборки, метры. Мельче не нужно: изгибы дорог от 90 м радиуса. */
+export const PATH_STEP = 1;
+
+export function smoothstep(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+function smoothstepDeriv(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return 6 * u * (1 - u);
+}
+
+/** Прямая. */
+export function straight(length: number): PathPiece {
+  return { length, turn: () => 0 };
+}
+
+/**
+ * Поворот на угол со стартом и финишем без рывка руля.
+ * Кривизна растёт от нуля и спадает к нулю: κ = angle · 6t(1−t) / length.
+ */
+export function bend(angle: number, length: number): PathPiece {
+  return { length, turn: (t) => angle * smoothstep(t) };
+}
+
+/**
+ * Перестроение вбок на `shift` метров, курс в конце тот же, что в начале.
+ * Плюс — вправо. Длина по дуге чуть больше `length` вдоль хода, на пологом сдвиге это сантиметры.
+ */
+export function sidestep(shift: number, length: number): PathPiece {
+  return { length, turn: (t) => Math.atan((shift / length) * smoothstepDeriv(t)) };
+}
+
+function lerpAt(arr: Float64Array, f: number): number {
+  const last = arr.length - 1;
+  const g = Math.min(last, Math.max(0, f));
+  const i = Math.min(last - 1, Math.floor(g));
+  if (i < 0) return arr[0] ?? 0;
+  const t = g - i;
+  return (arr[i] ?? 0) * (1 - t) + (arr[i + 1] ?? 0) * t;
+}
+
+export class Path implements RoadPath {
+  readonly length: number;
+  private readonly xs: Float64Array;
+  private readonly zs: Float64Array;
+  private readonly ys: Float64Array;
+  private readonly hs: Float64Array;
+  private readonly ks: Float64Array;
+
+  private constructor(xs: Float64Array, zs: Float64Array, ys: Float64Array, hs: Float64Array) {
+    const count = xs.length;
+    if (count < 2) throw new Error('Path: нужно хотя бы две точки');
+    this.xs = xs;
+    this.zs = zs;
+    this.ys = ys;
+    this.hs = hs;
+    const ks = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      const lo = Math.max(0, i - 1);
+      const hi = Math.min(count - 1, i + 1);
+      ks[i] = hi > lo ? headingDelta(hs[lo] ?? 0, hs[hi] ?? 0) / ((hi - lo) * PATH_STEP) : 0;
+    }
+    this.ks = ks;
+    this.length = (count - 1) * PATH_STEP;
+  }
+
+  /** Собирает путь из кусков. Высота — функция длины дуги этого пути. */
+  static build(start: PathStart, pieces: readonly PathPiece[], y: (s: number) => number = () => 0): Path {
+    const headings: number[] = [start.heading];
+    let base = start.heading;
+    for (const piece of pieces) {
+      if (!(piece.length > 0)) throw new Error('Path: длина куска должна быть больше нуля');
+      const n = Math.max(1, Math.round(piece.length / PATH_STEP));
+      for (let i = 1; i <= n; i++) headings.push(base + piece.turn(i / n));
+      base += piece.turn(1);
+    }
+    const count = headings.length;
+    const xs = new Float64Array(count);
+    const zs = new Float64Array(count);
+    const ys = new Float64Array(count);
+    const hs = new Float64Array(count);
+    xs[0] = start.x;
+    zs[0] = start.z;
+    for (let i = 0; i < count; i++) {
+      hs[i] = headings[i] ?? 0;
+      ys[i] = y(i * PATH_STEP);
+    }
+    for (let i = 1; i < count; i++) {
+      // Средний курс шага: точка не уползает вбок на повороте.
+      const mid = ((hs[i - 1] ?? 0) + (hs[i] ?? 0)) * 0.5;
+      xs[i] = (xs[i - 1] ?? 0) + Math.sin(mid) * PATH_STEP;
+      zs[i] = (zs[i - 1] ?? 0) - Math.cos(mid) * PATH_STEP;
+    }
+    return new Path(xs, zs, ys, hs);
+  }
+
+  /**
+   * Путь через точки в мире. Точки переразбиваются по длине дуги с шагом PATH_STEP,
+   * поэтому s остаётся метрами вдоль дороги, даже если точки стояли неравномерно.
+   */
+  static fromPoints(points: readonly PathPoint[]): Path {
+    if (points.length < 2) throw new Error('Path: нужно хотя бы две точки');
+    const cum = [0];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1] as PathPoint;
+      const b = points[i] as PathPoint;
+      cum.push((cum[i - 1] ?? 0) + Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    const total = cum[cum.length - 1] ?? 0;
+    const count = Math.max(2, Math.floor(total / PATH_STEP) + 1);
+    const xs = new Float64Array(count);
+    const zs = new Float64Array(count);
+    const ys = new Float64Array(count);
+    let seg = 1;
+    for (let i = 0; i < count; i++) {
+      const s = Math.min(total, i * PATH_STEP);
+      while (seg < points.length - 1 && (cum[seg] ?? 0) < s) seg++;
+      const s0 = cum[seg - 1] ?? 0;
+      const s1 = cum[seg] ?? 0;
+      const t = s1 > s0 ? (s - s0) / (s1 - s0) : 0;
+      const a = points[seg - 1] as PathPoint;
+      const b = points[seg] as PathPoint;
+      xs[i] = a.x + (b.x - a.x) * t;
+      zs[i] = a.z + (b.z - a.z) * t;
+      ys[i] = a.y + (b.y - a.y) * t;
+    }
+    const hs = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      const lo = Math.max(0, i - 1);
+      const hi = Math.min(count - 1, i + 1);
+      hs[i] = Math.atan2((xs[hi] ?? 0) - (xs[lo] ?? 0), -((zs[hi] ?? 0) - (zs[lo] ?? 0)));
+    }
+    // Курс без скачков через ±π: дальше его интерполируют линейно.
+    for (let i = 1; i < count; i++) hs[i] = (hs[i - 1] ?? 0) + headingDelta(hs[i - 1] ?? 0, hs[i] ?? 0);
+    return new Path(xs, zs, ys, hs);
+  }
+
+  /** Поза на оси. За концами путь продолжается прямой по курсу конца, на высоте конца. */
+  pose(s: number): PathPose {
+    const clamped = Math.min(this.length, Math.max(0, s));
+    const over = s - clamped;
+    const f = clamped / PATH_STEP;
+    const heading = lerpAt(this.hs, f);
+    const fx = Math.sin(heading);
+    const fz = -Math.cos(heading);
+    return {
+      x: lerpAt(this.xs, f) + fx * over,
+      y: lerpAt(this.ys, f),
+      z: lerpAt(this.zs, f) + fz * over,
+      heading,
+      fx,
+      fz,
+      rx: -fz,
+      rz: fx,
+      curvature: over === 0 ? lerpAt(this.ks, f) : 0,
+    };
+  }
+
+  y(s: number): number {
+    return lerpAt(this.ys, Math.min(this.length, Math.max(0, s)) / PATH_STEP);
+  }
+
+  /** Точка в `lat` метрах вправо от оси. Полотно без крена. */
+  embed(s: number, lat: number): PathPoint {
+    const p = this.pose(s);
+    return { x: p.x + p.rx * lat, y: p.y, z: p.z + p.rz * lat };
+  }
+
+  /**
+   * Ближайшая точка оси к (x, z). `near` и `window` сужают поиск,
+   * когда известно, где примерно точка, например s прошлого кадра.
+   */
+  project(x: number, z: number, near?: number, window = 80): PathHit {
+    const last = this.xs.length - 1;
+    let i0 = 0;
+    let i1 = last;
+    if (near != null && Number.isFinite(near)) {
+      i0 = Math.max(0, Math.floor((near - window) / PATH_STEP));
+      i1 = Math.min(last, Math.ceil((near + window) / PATH_STEP));
+    }
+    let bestS = 0;
+    let bestD2 = Infinity;
+    for (let i = i0; i < i1; i++) {
+      const ax = this.xs[i] ?? 0;
+      const az = this.zs[i] ?? 0;
+      const dx = (this.xs[i + 1] ?? 0) - ax;
+      const dz = (this.zs[i + 1] ?? 0) - az;
+      const len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
+      const px = ax + dx * t - x;
+      const pz = az + dz * t - z;
+      const d2 = px * px + pz * pz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestS = (i + t) * PATH_STEP;
+      }
+    }
+    const p = this.pose(bestS);
+    const lat = (x - p.x) * p.rx + (z - p.z) * p.rz;
+    return { s: bestS, lat, dist: Math.sqrt(bestD2) };
+  }
+}
+
+/**
+ * Шоссе с волнами: прямая от `start` по курсу, ось смещена вбок на lateral(u),
+ * высота — height(u), где u — метры вдоль прямой. Путь переразбит по длине дуги.
+ * Так волны биома (profile.ts) надеваются на шоссе любого курса.
+ */
+export function wavyPath(
+  start: PathStart,
+  length: number,
+  lateral: (u: number) => number,
+  height: (u: number) => number,
+): Path {
+  const fx = Math.sin(start.heading);
+  const fz = -Math.cos(start.heading);
+  const points: PathPoint[] = [];
+  for (let u = 0; u <= length + 1e-6; u += PATH_STEP) {
+    const lat = lateral(u);
+    points.push({ x: start.x + fx * u - fz * lat, y: height(u), z: start.z + fz * u + fx * lat });
+  }
+  return Path.fromPoints(points);
+}
+
+/** Угол от курса a к курсу b в (−π, π]. */
+export function headingDelta(a: number, b: number): number {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+}

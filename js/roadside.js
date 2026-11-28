@@ -338,16 +338,9 @@ export function initRoadside() {
     G.roadsideSlots.push(slot);
   }
 
-  /* Доминирующий биом в точке s. Нужен только индекс, не сам массив весов. */
+  /* Доминирующий биом в точке s. */
   function dominantBiomeAt(s) {
-    if (G.dominantBiomeAtS) return G.dominantBiomeAtS(s);
-    const w = G.biomeWeightsAtS(s);
-    let dom = 0;
-    let best = -1;
-    for (let b = 0; b < G.BIOMES.length; b++) {
-      if (w[b] > best) { best = w[b]; dom = b; }
-    }
-    return dom;
+    return G.roads.dominant(s);
   }
 
   const lampWorld = new THREE.Vector3();
@@ -358,44 +351,44 @@ export function initRoadside() {
 
     for (const slot of G.roadsideSlots) {
       slot.s = keepInWindow(slot.s, G.playerS, 35, Infinity, recycleSpan);
-      const decorAt = (at, side, gap) => {
-        // Полный каркас дороги: декор не должен попадать на вторую ленту развилки.
-        const fullEdges = G.roadEdgesAt(at);
-        const origin = G.drivenFrameAt(at).origin;
-        const pose = G.besidePose({ edges: fullEdges, origin }, { side, gap, inset: 0 });
-        const edge = side < 0 ? fullEdges.leftOuter : fullEdges.rightOuter;
-        return { lat: pose.lateral, edge };
-      };
-      const city = G.cityWeightAtS(slot.s);
+      const decorAt = (at, side, gap) => ({ lat: G.roads.edge(at, side) + side * gap });
+      const city = G.roads.cityWeight(slot.s);
       const dom = dominantBiomeAt(slot.s);
       slot.lastDom = dom;
       const leftLamp = decorAt(slot.s, -1, 0.8);
       const rightLamp = decorAt(slot.s, 1, 0.8);
       const leftProp = decorAt(slot.s, -1, 12);
       const rightProp = decorAt(slot.s, 1, 12);
+      // У развязки рядом чужая дорога: дом, фонарь или щит прячутся, если им не хватает места.
+      const freeL = G.roads.freeSide(slot.s, -1);
+      const freeR = G.roads.freeSide(slot.s, 1);
+      // У моста дома и щиты не ставятся: с моста должно быть видно нижнее шоссе.
+      const bridge = G.roads.nearCrossing(slot.s, 30);
+      const room = { lampL: freeL > 2, lampR: freeR > 2, propL: freeL > 30 && !bridge, propR: freeR > 30 && !bridge };
+      const nearJunction = G.roads.nearJunction(slot.s, 30);
       slot.placedS = placeIfMoved(slot.placedS, slot.s, () => {
-        G.placeBeside(slot.leftLamp, slot.s, leftLamp.edge, leftLamp.lat, 0);
-        G.placeBeside(slot.rightLamp, slot.s, rightLamp.edge, rightLamp.lat, 0);
-        G.placeBeside(slot.leftProp, slot.s, leftProp.edge, leftProp.lat, G.groundOffset(leftProp.lat, slot.s));
-        G.placeBeside(slot.rightProp, slot.s, rightProp.edge, rightProp.lat, G.groundOffset(rightProp.lat, slot.s));
+        G.placeBeside(slot.leftLamp, slot.s, leftLamp.lat, 0);
+        G.placeBeside(slot.rightLamp, slot.s, rightLamp.lat, 0);
+        G.placeBeside(slot.leftProp, slot.s, leftProp.lat, G.groundOffset(leftProp.lat, slot.s));
+        G.placeBeside(slot.rightProp, slot.s, rightProp.lat, G.groundOffset(rightProp.lat, slot.s));
         if (slot.billboard) {
           const bb = slot.billboard;
           const boardS = slot.s + 6;
           const board = decorAt(boardS, bb.side < 0 ? -1 : 1, 4.8);
-          G.placeBeside(bb.group, boardS, board.edge, board.lat, G.groundOffset(board.lat, boardS), (bb.side < 0 ? -1 : 1) * -0.18);
+          G.placeBeside(bb.group, boardS, board.lat, G.groundOffset(board.lat, boardS), (bb.side < 0 ? -1 : 1) * -0.18);
         }
         if (slot.portal) {
-          const cover = G.drivenSpanAt(slot.s);
-          G.placeOnRoad(slot.portal.group, slot.s, cover.mid, 0);
-          const wf = Math.max(1, cover.width / G.nominalRoadWidth);
+          const sec = G.roads.section(slot.s);
+          G.placeOnRoad(slot.portal.group, slot.s, (sec.left + sec.right) * 0.5, 0);
+          const wf = Math.max(1, (sec.right - sec.left) / G.roads.nominalWidth);
           slot.portal.group.scale.set(wf, 1, 1);
         }
-      }, Math.round((leftLamp.lat + rightLamp.lat) * 50) + Math.round(city * 20) * 100000);
+      }, Math.round((leftLamp.lat + rightLamp.lat) * 50) + Math.round(city * 20) * 100000 + G.roads.version * 1e8);
 
       // Инфраструктура (отбойники, фонари, здания, порталы) есть только в
       // городе и на МКАД. В поле, лесу и горах она сжимается до нуля.
-      const cw = G.cityWeightAtS(slot.s);
-      const mw = G.mkadWeightAtS(slot.s);
+      const cw = G.roads.cityWeight(slot.s);
+      const mw = G.roads.mkadWeight(slot.s);
       const infra = Math.max(cw, mw);
       const infraVisible = infra > 0.02;
       const infraScale = infraVisible ? infra : 0;
@@ -403,9 +396,10 @@ export function initRoadside() {
       const inMkad = mw > 0.5;
       const inMetro = inCity || inMkad;
 
-      for (const grp of [slot.leftLamp, slot.rightLamp, slot.leftProp, slot.rightProp]) {
-        grp.visible = infraVisible;
-      }
+      slot.leftLamp.visible = infraVisible && room.lampL;
+      slot.rightLamp.visible = infraVisible && room.lampR;
+      slot.leftProp.visible = infraVisible && room.propL;
+      slot.rightProp.visible = infraVisible && room.propR;
       if (infraVisible) {
         // На МКАД мачты выше и с двумя головами.
         const lampScale = infraScale * (1 + 0.18 * mw);
@@ -421,11 +415,12 @@ export function initRoadside() {
 
       // Билборды разрешены везде. В городе и на МКАД — раз в 200 м (высокая
       // плотность), в остальных биомах — один на круг, текст по биому.
-      const roadM = G.biomeOffsetM + slot.s;
+      const roadM = G.roads.odometer + slot.s;
       const adVersion = G.AdManager ? G.AdManager.version : 0;
       if (slot.billboard) {
         const bb = slot.billboard;
-        const show = inMetro ? slot.idx % 10 === 5 : slot.idx === 7;
+        const boardFree = G.roads.freeSide(slot.s + 6, bb.side < 0 ? -1 : 1) > 8 && !bridge;
+        const show = (inMetro ? slot.idx % 10 === 5 : slot.idx === 7) && boardFree;
         bb.group.visible = show;
         if (show) {
           const list = billboardIndexByBiome[dom] || billboardIndexByBiome[0];
@@ -456,7 +451,7 @@ export function initRoadside() {
 
       if (slot.portal) {
         const po = slot.portal;
-        const show = inMetro ? slot.idx % 6 === 0 : slot.idx === 7;
+        const show = (inMetro ? slot.idx % 6 === 0 : slot.idx === 7) && !nearJunction;
         po.group.visible = show;
         if (show) {
           const list = biomeSignTextures[dom] || biomeSignTextures[0];
@@ -505,7 +500,7 @@ export function initRoadside() {
       ? G.activeLampBudget
       : (G.graphics ? G.graphics.lamps : G.lampLights.length);
     // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
-    const mwNow = G.mkadWeightAtS(G.playerS);
+    const mwNow = G.roads.mkadWeight(G.playerS);
     const cap = mwNow > 0.5 ? 6 : 4;
     const lampBudget = Math.min(G.MAX_ACTIVE_LAMPS || 6, setting, cap);
     const wetGlow = 1 + 0.55 * (G.weather ? G.weather.wet : 0);
