@@ -93,9 +93,9 @@ export function initMountain() {
   const qYaw = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
 
-  function put(pool, s, edge, lat, yOff, sx, sy, sz, yaw, k, counter) {
+  function put(pool, s, lat, yOff, sx, sy, sz, yaw, k, counter) {
     if (counter.value >= pool.instanceMatrix.count) return;
-    G.placeBeside(dummy, s, edge, lat, G.groundOffset(lat, s) + yOff * k);
+    G.placeBeside(dummy, s, lat, G.groundOffset(lat, s) + yOff * k);
     base.copy(dummy.position);
     qYaw.setFromAxisAngle(UP, yaw);
     q.copy(dummy.quaternion).multiply(qYaw);
@@ -108,7 +108,7 @@ export function initMountain() {
 
   function mountainK(s) {
     if (MOUNTAIN_INDEX < 0) return 0;
-    const w = G.biomeWeightsAtS(s);
+    const w = G.roads.weights(s);
     return smooth01(((w[MOUNTAIN_INDEX] || 0) - 0.03) / 0.45);
   }
 
@@ -120,7 +120,7 @@ export function initMountain() {
       const s = startS + d;
       const k = mountainK(s);
       if (k < 0.03) continue;
-      const curv = G.roadCurvature(s);
+      const curv = G.roads.embed(s, 0).curvature;
       const inside = curv > 0.0006 ? 1 : curv < -0.0006 ? -1 : 0;
       for (const side of SIDES) {
         const isInside = inside !== 0 && side === inside;
@@ -134,26 +134,26 @@ export function initMountain() {
           const yaw = rng() * Math.PI;
           const reach = Math.hypot(w * 0.5, dep * 0.5) + 0.4;
           const depth = Math.max(CFG.ROAD_MARGIN + 1.2 + rng() * 3.5, reach);
-          const flank = G.flankAt(s, side, depth);
+          const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
-          put(pools.rock, s, flank.edge, flank.lat, h * 0.5, w, h, dep, yaw, 1, counters.rock);
-          const further = G.flankAt(s + 2.5, side, depth + 1.5);
+          put(pools.rock, s, flank.lat, h * 0.5, w, h, dep, yaw, 1, counters.rock);
+          const further = G.roads.flank(s + 2.5, side, depth + 1.5);
           if (rng() < 0.6 && further) {
             const h2 = h * (0.4 + rng() * 0.4);
-            put(pools.rockDark, s + 2.5, further.edge, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4, 1, counters.rockDark);
+            put(pools.rockDark, s + 2.5, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4, 1, counters.rockDark);
           }
         } else {
           // Внешняя сторона: массивная подпорная стена и обрыв за ней.
           const depth = CFG.ROAD_MARGIN + 0.4 + rng() * 1.2;
-          const flank = G.flankAt(s, side, depth);
+          const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
           const h = CFG.WALL_H * (0.8 + rng() * 0.5) * k;
           const w = CFG.WALL_STEP * (0.9 + rng() * 0.3);
-          put(pools.wall, s, flank.edge, flank.lat, h * 0.5, w, h, 1.6, 0, 1, counters.wall);
-          const drop = G.flankAt(s + 3, side, depth + 6);
+          put(pools.wall, s, flank.lat, h * 0.5, w, h, 1.6, 0, 1, counters.wall);
+          const drop = G.roads.flank(s + 3, side, depth + 6);
           if (rng() < 0.35 && drop) {
             const h2 = h * 1.6;
-            put(pools.rockDark, s + 3, drop.edge, drop.lat, h2 * 0.5, 6 * k, h2, 5 * k, rng() * Math.PI, 1, counters.rockDark);
+            put(pools.rockDark, s + 3, drop.lat, h2 * 0.5, 6 * k, h2, 5 * k, rng() * Math.PI, 1, counters.rockDark);
           }
         }
       }
@@ -175,23 +175,23 @@ export function initMountain() {
           const k = mountainK(s);
           if (k < 0.04) continue;
           const depth = CFG.ROAD_MARGIN + 2 + (j + 0.5) * CFG.VEG_CELL + (rng() - 0.5) * 2.5;
-          const flank = G.flankAt(s, side, depth);
+          const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
           const roll = rng();
           if (roll < 0.38) {
             const h = (7 + rng() * 7) * k;
-            put(pools.pineTrunk, s, flank.edge, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, 1, counters.pineTrunk);
+            put(pools.pineTrunk, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, 1, counters.pineTrunk);
             const cr = (2.4 + rng() * 1.4) * k;
-            put(pools.pineCrown, s, flank.edge, flank.lat, h * 0.86, cr, h * 0.5, cr, rng() * Math.PI, 1, counters.pineCrown);
+            put(pools.pineCrown, s, flank.lat, h * 0.86, cr, h * 0.5, cr, rng() * Math.PI, 1, counters.pineCrown);
             if (rng() < 0.5) {
-              put(pools.pineCrown, s, flank.edge, flank.lat, h * 1.02, cr * 0.7, h * 0.35, cr * 0.7, rng() * Math.PI, 1, counters.pineCrown);
+              put(pools.pineCrown, s, flank.lat, h * 1.02, cr * 0.7, h * 0.35, cr * 0.7, rng() * Math.PI, 1, counters.pineCrown);
             }
           } else if (roll < 0.68) {
             const sc = (0.8 + rng() * 1.2) * k;
-            put(pools.bush, s, flank.edge, flank.lat, sc * 0.5, sc * 1.4, sc, sc * 1.4, rng() * Math.PI, 1, counters.bush);
+            put(pools.bush, s, flank.lat, sc * 0.5, sc * 1.4, sc, sc * 1.4, rng() * Math.PI, 1, counters.bush);
           } else {
             const sc = (1.4 + rng() * 2.2) * k;
-            put(pools.grass, s, flank.edge, flank.lat, sc * 0.25, sc * 2.4, sc * 0.4, sc * 2.4, rng() * Math.PI, 1, counters.grass);
+            put(pools.grass, s, flank.lat, sc * 0.25, sc * 2.4, sc * 0.4, sc * 2.4, rng() * Math.PI, 1, counters.grass);
           }
         }
       }
@@ -208,12 +208,12 @@ export function initMountain() {
       const k = mountainK(s);
       if (k < 0.05) continue;
       const side = /** @type {-1 | 1} */ (rng() < 0.5 ? -1 : 1);
-      const flank = G.flankAt(s, side, CFG.ROAD_MARGIN + 1.6 + rng() * 2.5);
+      const flank = G.roads.flank(s, side, CFG.ROAD_MARGIN + 1.6 + rng() * 2.5);
       if (!flank) continue;
       const sc = 0.75 * k;
       const yaw = (rng() - 0.5) * 0.6 + (side > 0 ? 0 : Math.PI);
-      put(pools.carPaint, s, flank.edge, flank.lat, 0.45 * sc, 3.6 * sc, 0.7 * sc, 1.7 * sc, yaw, 1, counters.carPaint);
-      put(pools.carGlass, s, flank.edge, flank.lat, 1.05 * sc, 2.0 * sc, 0.55 * sc, 1.5 * sc, yaw, 1, counters.carGlass);
+      put(pools.carPaint, s, flank.lat, 0.45 * sc, 3.6 * sc, 0.7 * sc, 1.7 * sc, yaw, 1, counters.carPaint);
+      put(pools.carGlass, s, flank.lat, 1.05 * sc, 2.0 * sc, 0.55 * sc, 1.5 * sc, yaw, 1, counters.carGlass);
     }
   }
 
@@ -241,13 +241,15 @@ export function initMountain() {
   }
 
   let lastChunk = NaN;
-  let lastShell = '';
+  let lastRoad = 0;
   function updateMountain() {
     const pc = Math.floor(G.playerS / CFG.CHUNK_M);
-    const shell = G.roadShellKeyAt ? G.roadShellKeyAt(G.playerS) : '';
-    if (pc !== lastChunk || shell !== lastShell) {
+    // Перестроить, если сменилась дорога маршрута или её ширина под байком.
+    const sec = G.roads.section(G.playerS);
+    const road = G.roads.version * 1e9 + Math.round(sec.left * 2) + Math.round(sec.right * 2) * 100000;
+    if (pc !== lastChunk || road !== lastRoad) {
       lastChunk = pc;
-      lastShell = shell;
+      lastRoad = road;
       rebuild();
     }
   }
@@ -256,7 +258,7 @@ export function initMountain() {
   G.updateMountain = updateMountain;
   G.resetMountain = () => {
     lastChunk = NaN;
-    lastShell = '';
+    lastRoad = 0;
     rebuild();
   };
 }

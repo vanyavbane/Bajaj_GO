@@ -1,6 +1,4 @@
-import { ribbonDirection } from './engine/carriage.js';
-import { exitEntryPull } from './engine/fork.js';
-import { defaultRunOffset, offsetDirection } from './engine/lanes.js';
+import { defaultRunOffset } from './engine/lanes.js';
 import { jumpLaunchVy, playerHalfWidth, rampUnderBike, stepGroundedPose, stepJump, stepSpeed, stepSteer, worldMeters } from './engine/motion.js';
 import { stepGearbox } from './engine/gearbox.ts';
 import { meters, rubles } from './engine/money.js';
@@ -25,14 +23,6 @@ export function initLoop() {
   let bikeBaseQuat = null;
   let bikePoseS = NaN;
 
-  /** Байк держится правой ленты, пока съезд ещё его дорога. */
-  function onExitApproach() {
-    const fork = G.splitState;
-    if (!fork || fork.d < -2) return false;
-    if (G.onExitLane && G.onExitLane()) return true;
-    if (fork.chosen || !fork.active) return false;
-    return !!G.riderLatAt && G.riderLatAt(G.playerS) > 0;
-  }
   G.stunt = G.stunt || blankStuntState();
   G.driftSmoke = G.driftSmoke || [];
 
@@ -159,7 +149,7 @@ export function initLoop() {
 
     // В меню ряд фиксирован: на трамплине и после него байк не перестраивается.
     if (!G.jumpState.airborne) {
-      const demoTarget = defaultRunOffset(G.lanesAtS(G.playerS));
+      const demoTarget = defaultRunOffset(G.roads.section(G.playerS).lanes.filter((lane) => lane.aux == null));
       G.laneOffset = lerp(G.laneOffset, demoTarget, dt * 2.5);
     }
     G.steerVisual = Math.sin(now * 0.0012) * 0.08;
@@ -180,12 +170,12 @@ export function initLoop() {
       return;
     }
 
-    const bikeLat = G.riderLatAt(G.playerS);
     let deckHeight = 0;
     for (const ramp of G.rampsPool) {
       // Флаг мог остаться с прошлого заезда: пока трамплин впереди, сбрасываем.
       if (G.playerS < ramp.s - ramp.length * 0.5) ramp.triggeredThisPass = false;
-      const rampLat = G.drivenLaneAt(ramp.s, G.holdDrivenLane(ramp.s, ramp.lateralOffset));
+      const rampLat = ramp.lateralOffset;
+      const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
       const contact = rampUnderBike(G.playerS, prevS, bikeLat, {
         s: ramp.s,
         length: ramp.length,
@@ -266,21 +256,11 @@ export function initLoop() {
     const stuntDamp = 1 - clamp(Math.abs(G.stunt.pitch) / 0.5, 0, 0.85);
     G.accelPitchOffset = lerp(G.accelPitchOffset, clamp((stepped.speed - prevSpeed) / Math.max(dt, 0.001) * 0.0008, -0.04, 0.05) * stuntDamp, dt * 6);
 
-    // Lane-assist: после развилки мягко возвращает байк в попутную полосу.
-    // Пока выбор открыт и пока взятый въезд ещё не кончился, он не тянет на старую дорогу.
-    const fork = G.splitState;
-    const forkOpen = fork && fork.active && !fork.chosen;
-    const forkTaken = fork && fork.active && fork.chosenSide === 1;
-    // Тяга появляется сразу с носом ленты, когда сиденье ещё числится дорожным,
-    // и держится до перехода в новый биом. Поэтому гасим кривизну на всём подходе.
-    const onExit = !!(G.onExitLane && G.onExitLane()) || onExitApproach();
-    if (G.laneAssistTarget != null && !G.jumpState.airborne && !forkOpen && !forkTaken) {
+    // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
+    if (G.laneAssistTarget != null && !G.jumpState.airborne) {
       const assist = G.laneAssistTarget - G.laneOffset;
       G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
     }
-    const wantsRight = G.keys.right
-      || (G.controlMode === 'tilt' && !G.swipeActive && G.tiltSmoothed > 0.2)
-      || (G.controlMode === 'stick' && G.stickHeld && G.stickSteer > 0.2);
 
     let steerInput = G.controlMode === 'tilt' && !G.swipeActive
       ? G.tiltSmoothed
@@ -306,9 +286,7 @@ export function initLoop() {
       brake: G.keys.brake,
       speed: G.speed,
       airborne: G.jumpState.airborne,
-      // Пока байк на своей +1 полосе, дорога сама задаёт курс; искусственная
-      // центробежная тяга здесь только мешает и уводит байк влево.
-      curvature: onExit ? 0 : G.roadCurvature(G.playerS),
+      curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
       isYura: effStats.isYura,
       wideTires: effStats.wideTires,
       upgradedBrakes: effStats.upgradedBrakes,
@@ -318,20 +296,6 @@ export function initLoop() {
     });
     G.laneOffset = steered.laneOffset;
     G.lateralVelocity = steered.lateralVelocity;
-    // Рулевой расчёт сглаживает скорость к обычной. В клине удержание вправо
-    // остаётся довозом до ленты и не гасится этим сглаживанием.
-    // У кромки довоз спадает, и запас скорости на ленту не переносится.
-    if (wantsRight && fork && fork.active && fork.chosenSide !== 0 && G.roadEdgesAt && G.riderLatAt) {
-      const pull = exitEntryPull(G.riderLatAt(G.playerS), G.roadEdgesAt(G.playerS));
-      if (pull > G.lateralVelocity) {
-        const room = G.roadEdgeMax - G.laneOffset;
-        const extra = Math.min(Math.max(0, room), (pull - G.lateralVelocity) * dt);
-        G.laneOffset += extra;
-        G.lateralVelocity = pull;
-      } else if (pull > 0 && G.lateralVelocity > pull) {
-        G.lateralVelocity = pull;
-      }
-    }
     G.steerVisual = steered.steerVisual;
     G.slipDriftVel = steered.slipDriftVel;
     if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
@@ -360,8 +324,8 @@ export function initLoop() {
     // 4. ФИЗИКА ТРАМПЛИНОВ И ПРЫЖКОВ
     let surfaceRampHeight = 0;
     for (const ramp of G.rampsPool) {
-      const bikeLat = G.riderLatAt(G.playerS);
-      const rampLat = G.drivenLaneAt(ramp.s, G.holdDrivenLane(ramp.s, ramp.lateralOffset));
+      const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
+      const rampLat = ramp.lateralOffset;
       const contact = !G.jumpState.airborne && rampUnderBike(G.playerS, prevS, bikeLat, {
         s: ramp.s,
         length: ramp.length,
@@ -435,25 +399,19 @@ export function initLoop() {
     spinOwnWheels(forwardMeters);
   }
 
+  /** Байк по ходу своей полосы или на встречной: встречная даёт двойные очки. */
   function riderDirection() {
-    return ribbonDirection(
-      G.drivenIsExitAt(G.playerS),
-      offsetDirection(G.lanesAtS(G.playerS), G.laneOffset)
-    );
+    return G.roads.directionAt(G.playerS, G.laneOffset);
   }
 
   function stopAtMedian(prevS, halfPlayer) {
     if (!G.medianBlocksBike || G.jumpState.airborne || medianCooldown > 0) return;
-    // На подходах и стыке съезда медиана не должна ронять байк в ноль:
-    // дорога ещё перестраивается, а игрок едет по своей ленте.
-    if (G.onExitLane && G.onExitLane()) return;
-    const fork = G.splitState;
-    if (fork && fork.active) return;
+    // Пока дорога перестраивается под новый биом, медиана не роняет байк в ноль.
     if (G.biomeTransition && G.biomeTransition.active) return;
     let hit = null;
     for (let i = 0; i <= 4; i++) {
       const s = prevS + (G.playerS - prevS) * (i / 4);
-      const found = G.medianBlocksBike(s, G.riderLatAt(s), halfPlayer);
+      const found = G.medianBlocksBike(s, G.roads.carry(G.laneOffset, s), halfPlayer);
       if (found) {
         hit = found;
         break;
@@ -463,12 +421,8 @@ export function initLoop() {
     medianCooldown = 1.2;
     G.speed = Math.max(G.speed * 0.55, Math.min(45, G.speed));
     G.lateralVelocity = 0;
-    const world = G.riderLatAt(G.playerS);
-    const sign = world <= hit.lat ? -1 : 1;
-    const axis = G.riderLatAt(G.playerS, 0);
-    const scale = G.laneSpanAt(G.playerS);
-    const span = Math.abs(scale) < 0.2 ? 1 : scale;
-    G.laneOffset = (hit.lat + sign * hit.clear - axis) / span;
+    const sign = G.laneOffset <= hit.lat ? -1 : 1;
+    G.laneOffset = hit.lat + sign * hit.clear;
   }
 
   function placePlayer(isQute, dt = 0) {
@@ -477,9 +431,8 @@ export function initLoop() {
     const stuntPitch = G.stunt ? G.stunt.pitch : 0;
     const driftYaw = (G.stunt && G.stunt.mode === 'drift') ? G.stunt.slip * 0.45 * (G.steerVisual !== 0 ? Math.sign(G.steerVisual) : 1) : 0;
     const jump = Number.isFinite(G.jumpState.height) ? G.jumpState.height : 0;
-    const worldLat = G.riderLatAt(G.playerS);
     // База едет по дороге; прыжок и руль накладываются уже после сглаживания.
-    G.placeOnRoad(_poseTarget, G.playerS, worldLat, jump, 0, 0, 0);
+    G.placeOnRoad(_poseTarget, G.playerS, G.laneOffset, jump, 0, 0, 0);
     const targetY = _poseTarget.position.y - jump;
     const teleported = !Number.isFinite(bikeBaseY) || !bikeBaseQuat
       || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
@@ -583,7 +536,6 @@ export function initLoop() {
     if (G.updateWeather) G.updateWeather(dt);
     G.updateFollowCamera(dt, isQute);
     G.updateRoadSurface(G.playerS);
-    if (G.updateGround) G.updateGround(G.playerS);
     G.updateAtmosphereAndTimeOfDay(dt, G.playerS);
     if (G.updateFrameLighting) G.updateFrameLighting();
     G.recycleRamps();
@@ -595,7 +547,6 @@ export function initLoop() {
     G.updateExitWorld(dt);
     G.updateDeliveryMarker();
     G.updatePedestrians(dt, now);
-    if (G.updateForkPark) G.updateForkPark(dt, now);
     G.updateTraffic(dt, now, isQute);
     if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
     updateHud(now);

@@ -171,6 +171,7 @@ export function initUi() {
       data: { gfx: key, value }
     });
 
+    /** @type {[string, string][]} */
     const tabItems = [
       ['graphics', 'Графика'],
       ['lighting', 'Освещение'],
@@ -1366,9 +1367,7 @@ export function initUi() {
       const r = G.rampsPool[i];
       // Попутная полоса берётся в точке рампы, а не у байка.
       r.s = G.findSafeRampS(150 + i * 280);
-      const laneIdx = G.randomRunLane(r.s);
-      r.laneIdx = laneIdx;
-      r.lateralOffset = G.lanesAtS(r.s).offsets[laneIdx];
+      r.lateralOffset = G.roads.randomWithLane(r.s);
       r.triggeredThisPass = false;
     }
     for (let i = 0; i < G.pedestrians.length; i++) {

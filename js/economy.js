@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { balance, button, callout, card, heading, iconPaths, listItem, panel, rows, stats, tag } from '@bajajgo/design';
-import { accidentArrival, vehicleLat } from './engine/carriage.js';
-import { nearestLaneIndex, outerLane } from './engine/lanes.js';
+import { outerLane } from './engine/lanes.js';
 import { creditRun, latePenalty, meters, rubles, runDistance, shortfall } from './engine/money.js';
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, EXIT_ZONE_WIDTH, crossedExitBox, exitBoxCenter } from './engine/rules.js';
 import { G } from './state.js';
@@ -623,13 +622,13 @@ function exitSideAt(_s) {
   return 1;
 }
 
-/** Попутная полоса у обочины дороги байка. Справа крайняя правая, слева крайняя левая попутная. */
+/** Попутная полоса у обочины дороги маршрута. Справа крайняя правая, слева крайняя левая попутная. */
 function exitLane(s, side) {
-  const road = G.lanesAtS(s);
-  if (side >= 0) return outerLane(road, 'right', 'with')?.offset ?? 0;
-  const left = outerLane(road, 'left', 'with');
+  const lanes = G.roads.section(s).lanes.filter((lane) => lane.aux == null);
+  if (side >= 0) return outerLane(lanes, 'right', 'with')?.offset ?? 0;
+  const left = outerLane(lanes, 'left', 'with');
   if (left) return left.offset;
-  const forward = road.lanes.find((lane) => lane.direction === 'with');
+  const forward = lanes.find((lane) => lane.direction === 'with');
   return forward ? forward.offset : 0;
 }
 
@@ -649,6 +648,8 @@ function exitLane(s, side) {
     for (const e of exitPool) {
       if (e.s < G.playerS - 50) {
         maxS += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
+        // Остановка не встаёт в развязку: там полоса торможения и съезд.
+        while (G.roads.nearJunction(maxS, 80)) maxS += 120;
         e.s = maxS;
         e.side = exitSideAt(e.s);
         e.type = chooseExitType();
@@ -658,21 +659,13 @@ function exitLane(s, side) {
         updateExitSign(e);
       }
       const zoneS = e.s - EXIT_ZONE_OFFSET;
-      const fullEdges = G.roadEdgesAt(e.s);
-      const fullOrigin = G.drivenFrameAt(e.s).origin;
-      const poiPose = G.besidePose({ edges: fullEdges, origin: fullOrigin }, {
-        side: e.side < 0 ? -1 : 1,
-        gap: 3.1,
-        inset: 0
-      });
-      const poiLat = poiPose.lateral;
-      const markerLogical = exitLane(zoneS, e.side);
-      const markerLat = G.drivenLaneAt(zoneS, markerLogical);
-      const poiEdge = e.side < 0 ? fullEdges.leftOuter : fullEdges.rightOuter;
+      const sideSign = e.side < 0 ? -1 : 1;
+      const poiLat = G.roads.edge(e.s, sideSign) + sideSign * 3.1;
+      const markerLat = exitLane(zoneS, e.side);
       e.placedS = placeIfMoved(e.placedS, e.s, () => {
-        G.placeBeside(e.group, e.s, poiEdge, poiLat, 0);
+        G.placeBeside(e.group, e.s, poiLat, 0);
         G.placeOnRoad(e.marker, zoneS, markerLat, 0.07);
-      }, Math.round(poiLat * 50) * 10000 + Math.round(markerLat * 50));
+      }, Math.round(poiLat * 50) * 10000 + Math.round(markerLat * 50) + G.roads.version * 1e8);
 
       // Маркерная зона в полосе съезда: пульсирует, к ночи светится ярче
       const dist = zoneS - G.playerS;
@@ -697,7 +690,7 @@ function exitLane(s, side) {
 
       if (G.started && !G.ended && !G.uiModal && !G.paused && !e.used
         && G.speed < EXIT_ENTER_SPEED
-        && crossedExitBox(fromS, G.playerS, G.riderLatAt(zoneS), e.s, markerLat)) {
+        && crossedExitBox(fromS, G.playerS, G.roads.carry(G.laneOffset, zoneS), e.s, markerLat)) {
         openExitFromBox(e);
         break;
       }
@@ -728,11 +721,12 @@ function exitLane(s, side) {
     G.speed = 0;
     const where = inside === 'before' ? 'before' : (inside ? 'inside' : 'beside');
     G.playerS = exitBoxCenter(best.s) - (where === 'before' ? 30 : 0);
+    G.roads.step(0);
     G.laneOffset = where === 'beside' ? 0 : exitLane(best.s, best.side);
     G.lateralVelocity = 0;
     G.slipDriftVel = 0;
     for (const car of G.trafficPool || []) {
-      if (Math.abs(car.s - G.playerS) < 45) car.s = G.playerS + 70;
+      if (car.s != null && Math.abs(car.s - G.playerS) < 45) G.resetTrafficVehicle(car, G.playerS + 70);
     }
     syncExitTrack();
     return { type: best.type, side: best.side, s: best.s, inside: where === 'inside', where };
@@ -781,10 +775,10 @@ function exitLane(s, side) {
   function updateDeliveryMarker() {
     if (activeOrder && activeOrder.targetS != null) {
       deliveryMarker.visible = true;
-      const lat = G.drivenLaneAt(activeOrder.targetS, exitLane(activeOrder.targetS, 1));
+      const lat = exitLane(activeOrder.targetS, 1);
       deliveryParkS = placeIfMoved(deliveryParkS, activeOrder.targetS, (s) => {
         G.placeOnRoad(deliveryMarker, s, lat, 0);
-      }, Math.round(lat * 50));
+      }, Math.round(lat * 50) + G.roads.version * 1e5);
     } else {
       deliveryMarker.visible = false;
       deliveryParkS = NaN;
@@ -1022,6 +1016,8 @@ function exitLane(s, side) {
       G.saveGarage();
       if (G.trackFuelTowCall) G.trackFuelTowCall();
       G.playerS += 120;
+      // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
+      G.roads.step(0);
       G.laneOffset = exitLane(G.playerS, 1);
       G.lateralVelocity = 0;
       syncExitTrack();
@@ -1200,40 +1196,13 @@ function exitLane(s, side) {
       if (G.bankPoints < MEDKIT_PRICE) return;
       G.bankPoints -= MEDKIT_PRICE;
       G.saveGarage();
-      if (pendingAccidentCar) {
-        pendingAccidentCar.s = G.playerS + 120;
-        // Та же дорога, по которой машина ехала. Если въезд уже стал дорогой,
-        // это её продолжение, не полосы оставшейся прямой.
-        const road = G.roadsAt(pendingAccidentCar.s);
-        const wasOnExit = !!pendingAccidentCar.onExit;
-        const lanes = road.lanes;
-        const stay = !!(wasOnExit && lanes.lanes.some((lane) => lane.exit));
-        const ribbon = road.spot && road.spot.ribbon;
-        const own = !!(stay && ribbon && !ribbon.joined);
-        if (own) {
-          const exitLane = lanes.lanes.find((lane) => lane.exit);
-          pendingAccidentCar.onExit = true;
-          pendingAccidentCar.laneIdx = exitLane ? exitLane.index : pendingAccidentCar.laneIdx;
-          pendingAccidentCar.targetLaneIdx = pendingAccidentCar.laneIdx;
-          pendingAccidentCar.changingLane = false;
-          pendingAccidentCar.heldLat = vehicleLat(road, pendingAccidentCar.lateralOffset, true);
-          pendingAccidentCar.surface = road.ribbonCenter;
-        } else {
-          const seat = accidentArrival(wasOnExit, stay, lanes, pendingAccidentCar.lateralOffset);
-          const idx = nearestLaneIndex(lanes.offsets, seat);
-          pendingAccidentCar.onExit = stay;
-          pendingAccidentCar.laneIdx = idx;
-          pendingAccidentCar.targetLaneIdx = idx;
-          pendingAccidentCar.lateralOffset = lanes.offsets[idx];
-          pendingAccidentCar.changingLane = false;
-          pendingAccidentCar.heldLat = NaN;
-        }
-      }
-      const playerLat = G.riderLatAt(G.playerS);
+      // Виновник и все, кто стоит вплотную к байку, рождаются заново впереди.
+      if (pendingAccidentCar) G.resetTrafficVehicle(pendingAccidentCar, G.playerS + 120);
       for (const c of G.trafficPool) {
-        const carLat = vehicleLat(G.roadsAt(c.s), c.lateralOffset, !!c.onExit);
-        if (Math.abs(c.s - G.playerS) < 32 && Math.abs(carLat - playerLat) < 6) {
-          c.s = G.playerS + 130 + Math.random() * 40;
+        if (c.s == null || c === pendingAccidentCar) continue;
+        const carLat = G.roads.carry(c.lateralOffset, G.playerS, c.s);
+        if (Math.abs(c.s - G.playerS) < 32 && Math.abs(carLat - G.laneOffset) < 6) {
+          G.resetTrafficVehicle(c, G.playerS + 130 + Math.random() * 40);
         }
       }
       pendingAccidentCar = null;

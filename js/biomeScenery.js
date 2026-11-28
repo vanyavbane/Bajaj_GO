@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
 import { BIOMES } from './engine/biomes.js';
 import { keepInWindow } from './engine/stream.js';
-import { besidePose } from './engine/roadside.js';
 import { G } from './state.js';
 
 /* =========================================================================
@@ -238,7 +237,7 @@ export function initBiomeWorld() {
     for (const sp of spinners) sp.mesh.rotation.z += sp.speed * step;
     for (const slot of G.biomeScenery) {
       slot.s = keepInWindow(slot.s, G.playerS, 90, Infinity, SCENERY_SPAN);
-      const w = G.biomeWeightsAtS(slot.s);
+      const w = G.roads.weights(slot.s);
       for (const side of [-1, 1]) {
         const list = side < 0 ? slot.left : slot.right;
         for (const entry of list) {
@@ -250,25 +249,19 @@ export function initBiomeWorld() {
           const sceneryScale = BIOMES[entry.biome].sceneryScale || 1;
           entry.group.scale.setScalar(sceneryScale);
           const sideSign = side < 0 ? -1 : 1;
-          const fullEdges = G.roadEdgesAt(s);
-          const origin = G.roadOriginAt(s);
-          const fullEdge = sideSign < 0 ? fullEdges.leftOuter : fullEdges.rightOuter;
-          const fullMid = (fullEdges.leftOuter + fullEdges.rightOuter) * 0.5;
-          const gap = Math.max(8, entry.lat - Math.abs(fullEdge - fullMid));
-          const pose = besidePose({ edges: fullEdges, origin }, { side: sideSign, gap, inset: 0 });
+          const edge = G.roads.edge(s, sideSign);
+          const lat = edge + sideSign * Math.max(8, entry.lat - Math.abs(edge));
+          // У развязки сбоку бывает чужая дорога, у моста — коридор нижнего шоссе.
+          if (G.roads.freeSide(s, sideSign) < Math.abs(lat - edge) + 12 || G.roads.nearCrossing(s, 40)) {
+            entry.group.visible = false;
+            continue;
+          }
           const far = Math.abs(s - G.playerS) > 165;
           if (far !== entry.lodFar) {
             entry.lodFar = far;
             for (let k = 2; k < entry.meshes.length; k++) entry.meshes[k].visible = !far;
           }
-          G.placeBeside(
-            entry.group,
-            s,
-            fullEdge,
-            pose.lateral,
-            G.groundOffset(pose.lateral, s),
-            entry.yaw
-          );
+          G.placeBeside(entry.group, s, lat, G.groundOffset(lat, s), entry.yaw);
         }
       }
     }

@@ -47,7 +47,7 @@ export function initPedestrians() {
   function updatePedestrians(dt, now) {
     for (const ped of G.pedestrians) {
       ped.s = keepInWindow(ped.s + ped.walkSpeed * dt, G.playerS, 30, 390, pedSpan);
-      const cw = G.cityWeightAtS(ped.s);
+      const cw = G.roads.cityWeight(ped.s);
       const visible = cw > 0.05;
       ped.group.visible = visible;
       if (!visible) continue;
@@ -57,14 +57,14 @@ export function initPedestrians() {
       // Ширина полотна у города своя, поэтому позиция считается от кромки.
       const jitter = Math.max(0, Math.abs(ped.lateralOffset) - 10.7);
       const side = ped.side < 0 ? -1 : 1;
-      // Полный каркас обеих лент. При открытом клине старая внутренняя кромка
-      // уходит вглубь съезда, поэтому пешеход встаёт снаружи внешней кромки.
-      const frame = G.roadsideFrameAt(ped.s);
-      const fullEdges = frame.edges;
-      const roadEdge = side < 0 ? fullEdges.leftOuter : fullEdges.rightOuter;
-      const pose = G.besidePose(frame, { side, gap: 1.15 + jitter * cw, inset: 0 });
+      const gap = 1.15 + jitter * cw;
+      if (G.roads.freeSide(ped.s, side) < gap + 2) {
+        ped.group.visible = false;
+        continue;
+      }
+      const lat = G.roads.edge(ped.s, side) + side * gap;
       const facingYaw = ped.walkSpeed >= 0 ? 0 : Math.PI;
-      G.placeBeside(ped.group, ped.s, roadEdge, pose.lateral, 0.11, facingYaw);
+      G.placeBeside(ped.group, ped.s, lat, 0.11, facingYaw);
       ped.group.scale.set(cw, ped.baseScaleY * cw, cw);
       if (ped.walkSpeed !== 0) {
         const swing = Math.sin(now * 0.008 + ped.phase) * 0.45;

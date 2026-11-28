@@ -85,7 +85,7 @@ export function initAtmosphere() {
   let _biomeField = 0;
 
   function blendBiomeAtmosphere(playerS) {
-    const w = G.biomeWeightsAtS(playerS);
+    const w = G.roads.weights(playerS);
     const fieldIndex = (G.BIOMES || []).findIndex((b) => b.id === 'field');
     const w1 = fieldIndex >= 0 ? (w[fieldIndex] || 0) : 0;
     const mix = (target, key) => {
@@ -133,6 +133,10 @@ export function initAtmosphere() {
     return t * t * (3 - 2 * t);
   }
   G.smoothstep = smoothstep;
+
+  /** Скорость, с которой поле облаков доворачивается за курсом маршрута, 1/с. */
+  const CLOUD_FOLLOW = 0.15;
+  let cloudHeading = 0;
 
   function updateAtmosphereAndTimeOfDay(dt, playerS) {
     // Отладочная страница держит сутки на месте: цикл и меню их не сдвигают.
@@ -228,6 +232,17 @@ export function initAtmosphere() {
 
     const px = G.bikeRoot.position.x, pz = G.bikeRoot.position.z;
     G.skyDome.position.set(px, 0, pz);
+    // Облака лежат впереди по курсу маршрута. После поворота на съезде поле облаков
+    // медленно доворачивается за дорогой, а не крутится вместе с камерой.
+    const routeHeading = G.roads ? G.roads.embed(G.playerS, 0).heading : 0;
+    let turn = routeHeading - cloudHeading;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    // Разница больше радиана бывает только после нового заезда: тогда сразу на место.
+    cloudHeading += Math.abs(turn) > 1 ? turn : turn * Math.min(1, dt * CLOUD_FOLLOW);
+    const cfx = Math.sin(cloudHeading);
+    const cfz = -Math.cos(cloudHeading);
+    // ox — вправо от курса, oz — вдоль: отрицательный oz впереди, как на прямой вдоль −Z.
+    const cloudAt = (ox, oz) => [px + -cfz * ox - cfx * oz, pz + cfx * ox - cfz * oz];
 
     if (!G.started && !G.ended) {
       G.sunBody.position.set(px + 28, 36, pz - 275);
@@ -247,7 +262,9 @@ export function initAtmosphere() {
       if (c.userData.ox > 230) c.userData.ox = -230;
       // В поле облака реже: половина слоёв скрывается.
       c.visible = _biomeField < 0.55 || ci % 2 === 0;
-      c.position.set(px + c.userData.ox, c.userData.oy - 12 * wc + _biomeCloudY, pz + c.userData.oz);
+      const [cx, cz] = cloudAt(c.userData.ox, c.userData.oz);
+      c.position.set(cx, c.userData.oy - 12 * wc + _biomeCloudY, cz);
+      c.rotation.y = -cloudHeading;
       c.scale.setScalar((1 + 0.16 * wc) * _biomeCloudScale);
     }
 
@@ -259,7 +276,9 @@ export function initAtmosphere() {
         for (const c of G.stormClouds) {
           c.userData.ox += c.userData.driftSpeed * dt;
           if (c.userData.ox > 260) c.userData.ox = -260;
-          c.position.set(px + c.userData.ox, c.userData.oy - 15 * wc, pz + c.userData.oz);
+          const [cx, cz] = cloudAt(c.userData.ox, c.userData.oz);
+          c.position.set(cx, c.userData.oy - 15 * wc, cz);
+          c.rotation.y = -cloudHeading;
         }
       }
     }

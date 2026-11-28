@@ -124,14 +124,14 @@ export function initCableBridge() {
    * полотно уже позади.
    */
   function presenceAt(s) {
-    if (BRIDGE_INDEX < 0 || typeof G.biomeWeightsAtS !== 'function') return 0;
-    const w = G.biomeWeightsAtS(s)[BRIDGE_INDEX] || 0;
+    if (BRIDGE_INDEX < 0 || !G.roads) return 0;
+    const w = G.roads.weights(s)[BRIDGE_INDEX] || 0;
     return w >= 0.4 ? w : 0;
   }
 
-  /** Вес моста в точке трассы: только внутри одноимённой зоны. */
+  /** Вес моста в точке трассы: пролёт лежит на шоссе биома моста (js/engine/road.ts). */
   function weightAt(s) {
-    return presenceAt(s) > 0 && typeof G.bridgeWeightAtS === 'function' ? G.bridgeWeightAtS(s) : 0;
+    return presenceAt(s) > 0 ? G.roads.bridgeWeight(s) : 0;
   }
 
   /** Ближайший чанк моста впереди. По нему плавно проявляется весь пролёт. */
@@ -179,7 +179,7 @@ export function initCableBridge() {
   }
 
   function point(s, lat, h) {
-    const p = G.embedRoad(s, lat);
+    const p = G.roads.embed(s, lat);
     return new THREE.Vector3(p.x, (G.roadY ? G.roadY(s) : p.y) + h, p.z);
   }
 
@@ -304,13 +304,14 @@ export function initCableBridge() {
     mats.lamp.emissiveIntensity = 0.25 + 0.9 * night;
 
     if (anyVisible) {
-      const pose = G.embedRoad(playerS, 0);
+      const pose = G.roads.embed(playerS, 0);
       water.position.set(pose.x, WATER_Y, pose.z);
       water.rotation.set(-Math.PI / 2, Math.atan2(-pose.fx, -pose.fz), 0);
     }
 
     const chunk = Math.floor(playerS / CHUNK_M);
-    const shell = G.roadShellKeyAt ? G.roadShellKeyAt(playerS) : '';
+    // Маршрут впереди сменился (съезд) — пролёт перестраивается.
+    const shell = String(G.roads.version);
     if (chunk !== lastChunk || shell !== lastShell) {
       lastChunk = chunk;
       lastShell = shell;

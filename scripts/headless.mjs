@@ -1,0 +1,145 @@
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const chromeBin = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+export const root = fileURLToPath(new URL('..', import.meta.url));
+
+export function freePort(start) {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once('error', () => resolve(freePort(start + 1)));
+    server.listen(start, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : start;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+export function waitFor(stream, pattern, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let text = '';
+    const timer = setTimeout(() => reject(new Error(`нет строки «${pattern}»`)), timeoutMs);
+    const onData = (chunk) => {
+      text += chunk.toString();
+      if (text.includes(pattern)) {
+        clearTimeout(timer);
+        stream.off('data', onData);
+        resolve(text);
+      }
+    };
+    stream.on('data', onData);
+  });
+}
+
+export function connect(url) {
+  const ws = new WebSocket(url);
+  let seq = 0;
+  const pending = new Map();
+  const errors = [];
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const detail = msg.params.exceptionDetails;
+      errors.push(detail.exception?.description || detail.text);
+    }
+    if (msg.id && pending.has(msg.id)) {
+      pending.get(msg.id)(msg);
+      pending.delete(msg.id);
+    }
+  });
+  const opened = new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve);
+    ws.addEventListener('error', reject);
+  });
+  function send(method, params = {}, timeout = 8000) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`timeout ${method}`));
+      }, timeout);
+      pending.set(id, (msg) => {
+        clearTimeout(timer);
+        if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression, timeout = 8000) {
+    const result = await send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    }, timeout);
+    if (result.exceptionDetails) {
+      const detail = result.exceptionDetails;
+      throw new Error(detail.text + ' ' + (detail.exception?.description || ''));
+    }
+    return result.result.value;
+  }
+  return { ws, opened, send, evaluate, errors };
+}
+
+/**
+ * Поднимает Vite и безголовый Chrome, открывает игру с ?debug=1 и ждёт window.__bajaj.
+ * Возвращает канал CDP и stop(). Кадры в безголовом Chrome идут в реальном времени.
+ */
+export async function openGame() {
+  const port = await freePort(5221);
+  const debugPort = await freePort(9335);
+  const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
+  const vite = spawn('npx', ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  const chrome = spawn(chromeBin, [
+    '--headless=new',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${profile}`,
+    '--window-size=1280,800',
+    '--no-first-run',
+    '--disable-sync',
+    'about:blank'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  async function stop() {
+    vite.kill('SIGTERM');
+    chrome.kill('SIGTERM');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await rm(profile, { recursive: true, force: true }).catch(() => {});
+  }
+
+  try {
+    await Promise.all([
+      waitFor(vite.stdout, 'Local:', 20000),
+      waitFor(chrome.stderr, 'DevTools listening', 20000)
+    ]);
+    const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
+    const page = targets.find((item) => item.type === 'page');
+    if (!page) throw new Error('Chrome не открыл вкладку');
+    const cdp = connect(page.webSocketDebuggerUrl);
+    await cdp.opened;
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/?debug=1` });
+
+    const started = Date.now();
+    let ready = false;
+    while (Date.now() - started < 12000) {
+      ready = await cdp.evaluate(`!!window.__bajaj && !!document.querySelector('#mm-start')`);
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    if (!ready) throw new Error('окно __bajaj не появилось');
+    return { cdp, port, stop };
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+}

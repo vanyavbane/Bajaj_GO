@@ -572,8 +572,8 @@ export function initLocationEditor() {
     if (idx < 0) return G.playerS || 0;
     const start = Math.max(0, (G.playerS || 0) - 200);
     for (let s = start; s < start + 12000; s += 40) {
-      if (G.biomeWeightsAtS) {
-        const w = G.biomeWeightsAtS(s); let dom = 0, best = -1;
+      if (G.roads) {
+        const w = G.roads.weights(s); let dom = 0, best = -1;
         for (let i = 0; i < w.length; i++) if (w[i] > best) { best = w[i]; dom = i; }
         if (dom === idx && best > 0.55) return s;
       }
@@ -581,7 +581,7 @@ export function initLocationEditor() {
     return G.playerS || 0;
   }
 
-  function teleportToS(s) { const pose = G.embedRoad ? G.embedRoad(s, 0) : null; camTarget.set(pose ? pose.x : 0, 0, pose ? pose.z : s); }
+  function teleportToS(s) { const pose = G.roads ? G.roads.embed(s, 0) : null; camTarget.set(pose ? pose.x : 0, 0, pose ? pose.z : s); }
   function teleportToBiome(id) { teleportToS(findBiomeS(id)); renderUI(); }
   function teleportToPlayer() { if (G.bikeRoot) camTarget.set(G.bikeRoot.position.x, 0, G.bikeRoot.position.z); else teleportToS(G.playerS || 0); renderUI(); }
 
@@ -816,8 +816,8 @@ export function initLocationEditor() {
   let editorS = G.playerS || 0;
   function nearestSForPoint(x, z) {
     let bestS = editorS, bestD = Infinity;
-    for (let s = editorS - 1200; s <= editorS + 1200; s += 80) { const p = G.embedRoad ? G.embedRoad(s, 0) : null; if (!p) continue; const d = (p.x-x)*(p.x-x)+(p.z-z)*(p.z-z); if (d < bestD) { bestD=d; bestS=s; } }
-    for (let s = bestS - 120; s <= bestS + 120; s += 10) { const p = G.embedRoad ? G.embedRoad(s, 0) : null; if (!p) continue; const d = (p.x-x)*(p.x-x)+(p.z-z)*(p.z-z); if (d < bestD) { bestD=d; bestS=s; } }
+    for (let s = editorS - 1200; s <= editorS + 1200; s += 80) { const p = G.roads ? G.roads.embed(s, 0) : null; if (!p) continue; const d = (p.x-x)*(p.x-x)+(p.z-z)*(p.z-z); if (d < bestD) { bestD=d; bestS=s; } }
+    for (let s = bestS - 120; s <= bestS + 120; s += 10) { const p = G.roads ? G.roads.embed(s, 0) : null; if (!p) continue; const d = (p.x-x)*(p.x-x)+(p.z-z)*(p.z-z); if (d < bestD) { bestD=d; bestS=s; } }
     return bestS;
   }
 
@@ -840,7 +840,6 @@ export function initLocationEditor() {
     const savedS = G.playerS; G.playerS = editorS;
     if (G.updateBiome) G.updateBiome(0);
     if (G.updateRoadSurface) G.updateRoadSurface(editorS);
-    if (G.updateGround) G.updateGround(editorS);
     if (G.updateAtmosphereAndTimeOfDay) G.updateAtmosphereAndTimeOfDay(0, editorS);
     if (G.updateRoadside) G.updateRoadside();
     if (G.updateMegaStructures) G.updateMegaStructures(0);

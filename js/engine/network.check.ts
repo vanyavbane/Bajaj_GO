@@ -1,0 +1,229 @@
+import { BIOMES, biomeIndexOf } from './biomes.ts';
+import { RoadNetwork, ZONE_M } from './network.ts';
+import type { Ride } from './network.ts';
+import { headingDelta } from './path.ts';
+import { Trip } from './trip.ts';
+import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
+
+function assert(cond: boolean, message: string): void {
+  if (!cond) throw new Error(message);
+}
+
+const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
+const zeros = (): number[] => BIOMES.map(() => 0);
+const MKAD = biomeIndexOf('mkad');
+
+/** Куда руль ведёт байка: в полосу торможения/разгонную, если она есть, иначе в правую попутную. */
+function targetLat(net: RoadNetwork, ride: Ride, wantExit: boolean): number {
+  const sec = net.get(ride.roadId).section(ride.s);
+  const aux = sec.lanes.find((lane) => lane.aux != null);
+  if (aux && (wantExit || aux.aux === 'accel')) return aux.offset;
+  const withLanes = sec.lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+  return wantExit ? (withLanes[withLanes.length - 1]?.offset ?? 0) : (withLanes[0]?.offset ?? 0);
+}
+
+interface Drive {
+  roads: string[];
+  kinds: string[];
+  biomes: (number | null)[];
+  maxJump: number;
+  turned: number;
+  ride: Ride;
+  trip: Trip;
+}
+
+/** Ведёт байка `meters` метров шагом 2 м. Руль догоняет цель за пару метров, как lane assist. */
+function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
+  const first = net.firstRoad();
+  let ride: Ride = { roadId: first.id, s: 10, lat: targetLat(net, { roadId: first.id, s: 10, lat: 0 }, wantExit) };
+  const trip = new Trip(net, ride);
+  const startHeading = net.poseOf(ride).heading;
+  const roads = [ride.roadId];
+  const kinds: string[] = [];
+  const biomes: (number | null)[] = [];
+  let maxJump = 0;
+  let prev = net.poseOf(ride);
+  const step = 2;
+  for (let d = 0; d < meters; d += step) {
+    const goal = targetLat(net, ride, wantExit);
+    ride = { ...ride, lat: ride.lat + Math.max(-0.35, Math.min(0.35, goal - ride.lat)) };
+    const moved = net.advance(ride, step);
+    for (const event of moved.events) {
+      trip.record(event);
+      roads.push(event.to);
+      kinds.push(event.kind);
+      biomes.push(event.biome);
+    }
+    ride = moved.ride;
+    const pose = net.poseOf(ride);
+    // Шаг по дороге 2 м плюс руль 0.35 м: всё больше — скачок на стыке.
+    const jump = Math.hypot(pose.x - prev.x, pose.z - prev.z);
+    maxJump = Math.max(maxJump, Math.abs(jump - step));
+    prev = pose;
+  }
+  return { roads, kinds, biomes, maxJump, turned: headingDelta(startHeading, prev.heading), ride, trip };
+}
+
+/* ---------- Прямо через несколько развязок ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
+  const plan0 = net.planOf(net.firstRoad().id);
+  assert(plan0 != null, 'у первого шоссе есть план развязки');
+  const run = drive(net, ZONE_M * 3.2, false);
+  assert(run.kinds.length >= 2 && run.kinds.every((k) => k === 'continue'), `прямо — только продолжения шоссе (${run.kinds.join(',')})`);
+  assert(run.maxJump < 0.4, `прямо: байк не прыгает на стыках шоссе (${run.maxJump.toFixed(3)})`);
+  // Волны гаснут к стыкам, поэтому каждое новое шоссе начинается тем же курсом.
+  const startOfLast = net.get(run.ride.roadId).pose(0).heading;
+  assert(Math.abs(headingDelta(0, startOfLast)) < 1e-3, 'прямо: волны не копят поворот от шоссе к шоссе');
+  assert(run.biomes[0] === plan0!.choice.straight, 'прямо: следующий биом — левый слот развилки');
+  assert(net.get(run.ride.roadId).kind === 'highway', 'прямо: в конце байк на шоссе');
+}
+
+/* ---------- По съезду ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 40, z: -200, heading: 0.3 }, biome: MKAD, visits: zeros() });
+  const host = net.firstRoad();
+  const plan0 = net.planOf(host.id)!;
+  // Только до въезда в B и ещё немного по нему.
+  const run = drive(net, plan0.divergeS + plan0.ix.ramp.length + 200, true);
+  assert(run.kinds[0] === 'diverge' && run.kinds[1] === 'merge', `съезд: сначала отход, потом въезд (${run.kinds.join(',')})`);
+  assert(run.maxJump < 0.4, `съезд: байк не прыгает на клине и на въезде (${run.maxJump.toFixed(3)})`);
+  assert(Math.abs(run.turned - Math.PI / 2) < 0.06, `съезд: курс повернул направо на 90° (${run.turned.toFixed(3)})`);
+  assert(run.biomes[1] === plan0.choice.exit, 'съезд: B в биоме правого слота');
+  const b = net.get(run.ride.roadId);
+  assert(b.kind === 'highway' && b.biome(run.ride.s).to === plan0.choice.exit, 'съезд: байк на шоссе B');
+  const lanes = b.section(run.ride.s).lanes;
+  const right = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null).pop();
+  assert(right != null && Math.abs(run.ride.lat - right.offset) < 0.5, 'съезд: после разгонной байк в правой попутной B');
+
+  // Камера позади видит шоссе A, пока байк в начале съезда.
+  const net2 = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
+  const plan2 = net2.planOf(net2.firstRoad().id)!;
+  const partial = drive(net2, plan2.ix.rampGoreS + plan2.divergeS + 20, true);
+  assert(net2.get(partial.ride.roadId).kind === 'ramp', 'байк уже на съезде');
+  const back = partial.trip.behind(partial.ride, 45);
+  const onHost = net2.get(net2.firstRoad().id).path.project(back.x, back.z);
+  const sec = net2.get(net2.firstRoad().id).section(onHost.s);
+  assert(
+    onHost.dist < sec.right + 1 && onHost.s < plan2.divergeS + plan2.ix.rampGoreS,
+    `позади байка — полоса торможения шоссе A (s=${onHost.s.toFixed(1)}, lat=${onHost.lat.toFixed(2)}, кромка ${sec.right.toFixed(2)}, ride ${partial.ride.roadId}@${partial.ride.s.toFixed(1)})`,
+  );
+  const ahead = partial.trip.ahead(partial.ride, 60);
+  const onRamp = net2.get(partial.ride.roadId).path.project(ahead.x, ahead.z);
+  assert(onRamp.dist < 1, 'впереди — сам съезд');
+}
+
+/* ---------- Сечение у развязки ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  const plan = net.planOf(host.id)!;
+  const before = host.section(plan.divergeS - 5);
+  assert(before.lanes.every((lane) => lane.aux == null) && before.right === before.coreRight, 'до отхода полосы торможения нет');
+  const decel = host.section(plan.divergeS + plan.ix.shape.taper + 20);
+  const aux = decel.lanes.find((lane) => lane.aux === 'decel');
+  assert(aux != null && Math.abs(decel.right - (decel.coreRight + 4.75)) < 0.05, 'полоса торможения на всю ширину вдоль A');
+  const after = host.section(plan.divergeS + plan.ix.rampGoreS + 5);
+  assert(after.lanes.every((lane) => lane.aux == null), 'после клина полосы торможения нет');
+  let prevRight = host.section(plan.divergeS).right;
+  for (let s = plan.divergeS; s < plan.divergeS + plan.ix.rampGoreS; s += 1) {
+    const r = host.section(s).right;
+    assert(Math.abs(r - prevRight) < 0.3, `кромка A с полосой торможения непрерывна на s=${s}`);
+    prevRight = r;
+  }
+}
+
+/* ---------- Выброс дальних дорог ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
+  const run = drive(net, ZONE_M * 2.5, false);
+  const keep = run.trip.roadIds();
+  const here = net.poseOf(run.ride);
+  const before = net.all().length;
+  const dropped = net.prune(keep, run.ride.roadId, here.x, here.z, 700);
+  assert(dropped.length > 0 && net.all().length === before - dropped.length, 'дальние дороги выбрасываются');
+  for (const id of keep) assert(net.has(id), 'дорога маршрута остаётся');
+  assert(net.junctions.every((j) => (j.kind === 'crossing' ? net.has(j.over.id) && net.has(j.under.id) : net.has(j.host.id) && net.has(j.ramp.id))), 'узлы без дорог уходят');
+}
+
+/* ---------- Чистка не теряет дорогу впереди ---------- */
+{
+  // Развязка кладётся заранее: её шоссе B может лежать дальше радиуса чистки.
+  // Четыре съезда подряд с чисткой каждые 50 м: дорога байка и дороги впереди не пропадают.
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
+  let ride: Ride = { roadId: net.firstRoad().id, s: 0, lat: 0 };
+  ride.lat = targetLat(net, ride, true);
+  const trip = new Trip(net, ride);
+  let exits = 0;
+  for (let i = 0; i < 4000 && exits < 4; i++) {
+    const goal = net.get(ride.roadId).kind === 'ramp' ? 0 : targetLat(net, ride, true);
+    ride = { ...ride, lat: ride.lat + Math.max(-0.4, Math.min(0.4, goal - ride.lat)) };
+    const moved = net.advance(ride, 2);
+    for (const event of moved.events) {
+      trip.record(event);
+      if (event.kind === 'merge') exits++;
+    }
+    ride = moved.ride;
+    if (i % 25 === 0) {
+      const p = net.poseOf(ride);
+      net.prune(trip.roadIds(), ride.roadId, p.x, p.z, 1400);
+      assert(net.has(ride.roadId), `чистка выбросила дорогу байка ${ride.roadId}`);
+      for (const j of net.junctions) {
+        const ends = j.kind === 'crossing' ? [j.over, j.under] : [j.host, j.ramp];
+        assert(ends.every((road) => net.has(road.id)), 'узел ссылается на выброшенную дорогу');
+      }
+    }
+  }
+  assert(exits === 4, `четыре съезда подряд пройдены (${exits})`);
+  assert(net.all().length <= 10, `сеть не копит дороги (${net.all().length})`);
+}
+
+/* ---------- Чистка смотрит вперёд сквозь дороги, которые уже оставлены ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  const ramp = net.all().find((road) => road.kind === 'ramp')!;
+  const merge = net.junctions.find((j) => j.kind === 'merge' && j.ramp === ramp)!;
+  const b = merge.kind === 'merge' ? merge.host : host;
+  // Развязку шоссе B положили заранее (машины или предсказание), байк ещё на первом съезде.
+  const known = new Set(net.all().map((road) => road.id));
+  net.layInterchange(b.id);
+  const laidAhead = net.all().map((road) => road.id).filter((id) => !known.has(id));
+  assert(laidAhead.length === 3, 'развязка B: съезд, шоссе и продолжение');
+  const p = ramp.pose(300);
+  // B уже в списке «оставить» — обход всё равно должен пройти сквозь него к его развязке.
+  const dropped = net.prune(new Set([host.id, ramp.id, b.id]), ramp.id, p.x, p.z, 1400);
+  assert(laidAhead.every((id) => net.has(id)), `развязка впереди не выброшена (выброшено ${dropped.join(',')})`);
+}
+
+/* ---------- Вантовый мост ---------- */
+{
+  const BRIDGE = biomeIndexOf('cable_bridge');
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: BRIDGE, visits: zeros() });
+  const road = net.firstRoad();
+  const plan = net.planOf(road.id)!;
+  assert(road.bridge != null && road.bridge.to - road.bridge.from === 600, 'у шоссе моста пролёт 600 м');
+  assert(plan.divergeS > road.bridge!.to + 200, 'развязка стоит после моста');
+  assert(road.bridgeWeight(road.bridge!.from + 100) === 1 && road.bridgeWeight(road.bridge!.from - 60) === 0, 'на пролёте вес 1, на берегу 0');
+  assert(Math.abs(road.bridgeWeight(road.bridge!.from - 25) - 0.5) < 1e-9, 'въезд на мост плавный');
+  const city = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: biomeIndexOf('city'), visits: zeros() });
+  assert(city.firstRoad().bridge == null, 'у обычного шоссе моста нет');
+}
+
+/* ---------- План ---------- */
+{
+  const pair = biomeChoices(MKAD, zeros());
+  assert(pair.straight !== pair.exit && pair.straight !== MKAD && pair.exit !== MKAD, 'пара развилки — два других биома');
+  const tired = visitAfter(visitAfter(zeros(), pair.straight), pair.straight);
+  const other = biomeChoices(MKAD, tired);
+  assert(other.straight !== pair.straight, 'биом с двумя визитами уходит из левого слота');
+  const stored = storePlan({ biome: MKAD, visits: visitAfter(zeros(), MKAD), odometer: 4200 });
+  const back = readPlan({ roadPlan: JSON.parse(JSON.stringify(stored)) });
+  assert(back.biome === MKAD && back.odometer === 4200 && back.visits[MKAD] === 1, 'новый план читается обратно');
+  const legacy = readPlan({ currentBiome: 'forest', visitCounts: { forest: 2 }, biomeKm: 3.5 });
+  assert(legacy.biome === biomeIndexOf('forest') && legacy.odometer === 3500 && legacy.visits[biomeIndexOf('forest')] === 2, 'старое сохранение даёт биом, визиты и километраж');
+}
+
+log?.('network ok');

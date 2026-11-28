@@ -5,7 +5,7 @@
  * в конец, не в середину.
  */
 
-import { roadFrom, type LanePiece, type Road } from './lanes.ts';
+import { roadFrom, type LanePiece, type LaneSet } from './lanes.ts';
 import { cos, sin, type Wave } from './profile.ts';
 
 export const TRAFFIC_MODELS = [
@@ -94,7 +94,7 @@ export interface BiomeDef {
 }
 
 /** Дорога биома. Полосы — то, из чего она собрана. Остальное повторяет их. */
-export interface LaneLayout extends Road {
+export interface LaneLayout extends LaneSet {
   id: BiomeId;
 }
 

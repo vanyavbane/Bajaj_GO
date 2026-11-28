@@ -210,7 +210,7 @@ export function initRepair() {
   }
 
   function biomeIdAt(s) {
-    const biome = G.BIOMES[G.dominantBiomeAtS(s)];
+    const biome = G.BIOMES[G.roads.dominant(s)];
     return biome ? biome.id : '';
   }
 
@@ -224,7 +224,8 @@ export function initRepair() {
 
   function siteBlocked(s) {
     return !repairSiteClear(s, {
-      splitAt: G.splitAmountAtS || (() => 0),
+      // Развязка вместо развилки: на съезде, полосе торможения, разгонной и у моста ремонта нет.
+      splitAt: (at) => (G.roads.nearJunction(at, 0) ? 1 : 0),
       allowedAt,
       structures: (G.megaStructures || []).map((ms) => ({
         s: ms.userData ? ms.userData.s : NaN,
@@ -253,20 +254,11 @@ export function initRepair() {
     for (let i = 0; i < used; i++) {
       const car = candidates[i];
       const target = targets[i];
-      G.resetTrafficVehicle(car, target.s, target.laneIdx);
+      G.resetTrafficVehicle(car, target.s, laneOffset);
       car.repairQueued = true;
-      car.lateralOffset = laneOffset;
-      car.laneIdx = target.laneIdx;
-      car.targetLaneIdx = target.laneIdx;
       car.speedKmh = 0;
       car.changingLane = false;
-      const road = G.roadsAt(s);
-      const lane = road.lanes.lanes[laneIdx];
-      car.onExit = !!(lane && lane.exit);
-      car.joiningExit = false;
       car.heading = 0;
-      car.heldLat = NaN;
-      car.surface = NaN;
       car.nearMissAwarded = false;
       car.jumpedInCurrentJump = false;
       car.retiring = false;
@@ -296,16 +288,16 @@ export function initRepair() {
     }
     if (!allowedAt(s)) return false;
 
-    const cfg = G.lanesAtS(s);
-    let laneIdx = G.randomRunLane(s);
+    // Полосы дороги маршрута в точке ремонта: только попутные основного хода.
+    const withLanes = G.roads.withLanes(s);
+    if (!withLanes.length) return false;
+    let laneIdx = withLanes[Math.floor(Math.random() * withLanes.length)].index;
     const forcedLane = opts.laneIdx == null ? NaN : Number(opts.laneIdx);
     if (Number.isInteger(forcedLane)) {
-      const lane = cfg.lanes.find((item) => item.index === forcedLane && item.direction === 'with');
+      const lane = withLanes.find((item) => item.index === forcedLane);
       if (lane) laneIdx = lane.index;
     }
-    const laneOffset = Number.isFinite(cfg.offsets[laneIdx])
-      ? cfg.offsets[laneIdx]
-      : G.holdDrivenLane(s, 0);
+    const laneOffset = (withLanes.find((lane) => lane.index === laneIdx) || withLanes[0]).offset;
 
     const forcedLength = opts.length == null ? NaN : Number(opts.length);
     const length = Number.isFinite(forcedLength)
@@ -339,7 +331,7 @@ export function initRepair() {
   function checkRepairCollision(playerS, playerWorldLat, halfW = 1.7) {
     const ev = G.repairEvent;
     if (!ev || !ev.active) return false;
-    const siteLat = G.drivenLaneAt(ev.s, G.holdDrivenLane(ev.s, ev.laneOffset));
+    const siteLat = G.roads.nearestLane(ev.s, ev.laneOffset);
     return repairCollision(playerS, playerWorldLat, ev.s, siteLat, ev.length, halfW);
   }
   G.checkRepairCollision = checkRepairCollision;
@@ -368,8 +360,10 @@ export function initRepair() {
       return;
     }
 
-    const worldLat = G.drivenLaneAt(slot.s, G.holdDrivenLane(slot.s, slot.lateralOffset));
-    G.placeOnRoad(slot.group, slot.s, worldLat, 0);
+    // Если маршрут впереди сменил дорогу, ремонт садится на ближайшую попутную.
+    slot.lateralOffset = G.roads.nearestLane(slot.s, slot.lateralOffset);
+    ev.laneOffset = slot.lateralOffset;
+    G.placeOnRoad(slot.group, slot.s, slot.lateralOffset, 0);
     const dist = Math.abs(slot.s - G.playerS);
     slot.near.visible = dist < 150;
     const wave = Math.sin(now * 0.001);
@@ -381,7 +375,7 @@ export function initRepair() {
 
     if (!G.started || G.ended || (G.jumpState && G.jumpState.airborne)) return;
     if (G.accidentCooldown > 0 || G.uiModal) return;
-    const bikeLat = G.riderLatAt(G.playerS);
+    const bikeLat = G.laneOffset;
     const half = playerHalfWidth(!!(G.frameStats && G.frameStats.isQute));
     if (!checkRepairCollision(G.playerS, bikeLat, 1.7 + half)) return;
     G.accidentCooldown = 2.5;

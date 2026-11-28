@@ -19,6 +19,7 @@ interface Window {
     forceWeather: (on?: boolean) => unknown;
     view: (mode?: string) => unknown;
     startAt: (meters: number, viewMode?: string) => unknown;
+    restoreStats: () => unknown;
     G?: unknown;
   };
 }

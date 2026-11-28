@@ -120,26 +120,14 @@ export function initDebug() {
       biome: {
         current: G.currentBiome,
         dominant: G.biomeDominant,
-        zone: G.biomeState ? G.biomeState.zone : null,
-        meters: round(G.biomeState ? G.biomeState.meters : null),
-        roadWidth: round(G.roadWidthAtS ? G.roadWidthAtS(G.playerS) : null),
         transition: G.biomeTransition || null,
-        visits: Array.isArray(G.visitCounts) ? G.visitCounts.slice() : null,
-        pending: G.pendingBiome
+        visits: Array.isArray(G.visitCounts) ? G.visitCounts.slice() : null
       },
+      road: roadState(),
       repair: repairSnapshot(),
       repairEvent: repairSnapshot(),
       audio: G.audio ? G.audio.snapshot() : null,
-      split: G.splitState ? {
-        active: !!G.splitState.active,
-        zone: G.splitState.zone,
-        s: round(G.splitState.s, 1),
-        d: round(G.splitState.d, 1),
-        side: G.splitState.side,
-        chosen: !!G.splitState.chosen,
-        chosenSide: G.splitState.chosenSide,
-        choices: Array.isArray(G.splitState.choices) ? G.splitState.choices.slice() : null
-      } : null,
+      interchange: G.roads.interchange(),
       render: info ? {
         calls: info.render.calls,
         triangles: info.render.triangles,
@@ -225,10 +213,29 @@ export function initDebug() {
     };
   }
 
+  /** Где байк на сети дорог: дорога, s на ней, lat, кромки сечения. */
+  function roadState() {
+    const ride = G.roads.ride;
+    const road = ride ? G.roads.net.get(ride.roadId) : null;
+    const sec = G.roads.section(G.playerS);
+    return road ? {
+      id: road.id,
+      kind: road.kind,
+      s: round(ride.s, 1),
+      lat: round(G.laneOffset, 2),
+      left: round(sec.left, 2),
+      right: round(sec.right, 2),
+      lanes: sec.lanes.map((lane) => ({ offset: round(lane.offset, 2), direction: lane.direction, aux: lane.aux })),
+      heading: round(G.roads.embed(G.playerS, 0).heading, 4)
+    } : null;
+  }
+
   /** Ставит байк в точку маршрута, не перезапуская заезд. Только для проверок. */
   function teleport(s, lane) {
     const to = Math.max(0, Number(s));
     if (Number.isFinite(to)) G.playerS = to;
+    // Сеть доезжает до новой точки раньше, чем ставится полоса: полоса — в кадре этой дороги.
+    G.roads.step(0);
     if (lane != null && Number.isFinite(Number(lane))) G.laneOffset = Number(lane);
     G.lateralVelocity = 0;
     G.slipDriftVel = 0;
@@ -236,7 +243,8 @@ export function initDebug() {
     return {
       playerS: round(G.playerS, 1),
       lane: round(G.laneOffset, 2),
-      split: G.splitState ? round(G.splitState.s - G.playerS, 1) : null
+      road: roadState(),
+      interchange: G.roads.interchange()
     };
   }
 
@@ -256,16 +264,13 @@ export function initDebug() {
           cam: [round(cam.x, 3), round(cam.y, 3), round(cam.z, 3)],
           bike: [round(bike.x, 3), round(bike.y, 3), round(bike.z, 3)],
           camRot: [round(G.camera.rotation.x, 4), round(G.camera.rotation.y, 4), round(G.camera.rotation.z, 4)],
-          block: G.roadBlockAt ? (G.roadBlockAt(G.playerS)?.id ?? null) : null,
-          spread: round(G.forkSpreadAtS ? G.forkSpreadAtS(G.playerS) : 0, 2),
-          shift: round(G.roadOriginAt ? G.roadOriginAt(G.playerS) : 0, 2),
-          close: round(G.forkCloseAtS ? G.forkCloseAtS(G.playerS) : 0, 3),
-          split: G.splitState ? {
-            active: !!G.splitState.active,
-            d: round(G.splitState.d, 1),
-            chosen: !!G.splitState.chosen,
-            chosenSide: G.splitState.chosenSide
-          } : null
+          road: G.roads.ride ? G.roads.ride.roadId : null,
+          roadS: G.roads.ride ? round(G.roads.ride.s, 2) : null,
+          heading: round(G.roads.embed(G.playerS, 0).heading, 4),
+          edges: (() => {
+            const sec = G.roads.section(G.playerS);
+            return [round(sec.left, 2), round(sec.right, 2)];
+          })()
         });
         if (performance.now() - startedAt < ms) requestAnimationFrame(tick);
         else resolve(frames);
@@ -274,17 +279,14 @@ export function initDebug() {
     });
   }
 
-  /** Начать заезд с указанного километра — так же, как после сохранения пробега. */
-  function startAt(meters, viewMode) {
-    G.biomeStoredMeters = Math.max(0, Number(meters) || 0);
+  /** Начать заезд заново: новая сеть дорог в текущем биоме. */
+  function startAt(_meters, viewMode) {
     if (viewMode) view(viewMode);
     if (G.startGame) G.startGame();
-    const split = G.biomeState ? G.splitState : null;
     return {
       playerS: round(G.playerS, 1),
-      meters: round((G.biomeOffsetM || 0) + G.playerS, 1),
-      zone: G.biomeState ? G.biomeState.zone : null,
-      splitAhead: split ? round(split.s - G.playerS, 1) : null
+      road: roadState(),
+      interchange: G.roads.interchange()
     };
   }
 
