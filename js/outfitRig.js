@@ -300,7 +300,7 @@ export function buildDetailedRider(mode = 'stand') {
   applyPose(curPoseNow);
   const update = (dt) => {
     t += dt; local += dt;
-    const target = anims[cur].pose(local, t);
+    const target = anims[cur].pose(local);
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.7); curPoseNow = blendPose(fromPose, target, ease(blend)); }
     else curPoseNow = target;
     applyPose(curPoseNow);

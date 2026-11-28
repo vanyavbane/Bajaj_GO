@@ -61,32 +61,7 @@ export function cos(amp: number, freq: number): Wave {
   return { kind: 'cos', amp, freq };
 }
 
-/** Линейная склейка двух значений. */
-export function mixValue(a: number, b: number, t: number): number {
-  return a + t * (b - a);
-}
-
-/** Первая производная склейки: вес ещё меняется вдоль дороги. */
-export function mixDeriv(a: number, b: number, da: number, db: number, t: number, t1: number): number {
-  return da + t1 * (b - a) + t * (db - da);
-}
-
-/** Вторая производная склейки. */
-export function mixSecond(
-  a: number,
-  b: number,
-  da: number,
-  db: number,
-  dda: number,
-  ddb: number,
-  t: number,
-  t1: number,
-  t2: number,
-): number {
-  return dda + t2 * (b - a) + 2 * t1 * (db - da) + t * (ddb - dda);
-}
-
-/** Гладкий шаг 0..1. Им пользуются и съезд, и рельеф. */
+/** Гладкий шаг 0..1: переходы рельефа, леса, гор и моста. */
 export function smooth01(v: number): number {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);

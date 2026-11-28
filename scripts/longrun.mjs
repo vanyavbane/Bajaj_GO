@@ -1,9 +1,11 @@
 // Длинный заезд: пять развязок подряд в настоящей игре.
 // Проверяет, что сеть не копит дороги, сцена не копит геометрии, а кадр не проседает.
-// Запуск: npm run longrun.
+// Запуск: npm run longrun. LONGRUN_SHORT=1 — три развязки вместо пяти (для e2e).
 import { openGame } from './headless.mjs';
 
-const PLAN = ['exit', 'exit', 'straight', 'exit', 'straight'];
+const PLAN = process.env.LONGRUN_SHORT === '1'
+  ? ['exit', 'straight', 'exit']
+  : ['exit', 'exit', 'straight', 'exit', 'straight'];
 
 /** Один проезд развязки: подъезд за 150 м, руль клавишами, до 250 м после выхода. */
 const PASS = `async (mode) => {

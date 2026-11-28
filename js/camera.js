@@ -46,7 +46,6 @@ export function initCamera() {
       height: clamp(Number.isFinite(height) ? height : defaultHeight, CAM_HEIGHT_MIN, CAM_HEIGHT_MAX)
     };
   }
-  G.getCamProfile = getCamProfile;
 
   function saveCamProfiles() {
     try {
@@ -55,7 +54,6 @@ export function initCamera() {
       // Хранилище может быть недоступно (приватный режим) — профиль живёт до перезагрузки
     }
   }
-  G.saveCamProfiles = saveCamProfiles;
 
   function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false) {
     const b = G.selectedBike();
@@ -539,7 +537,6 @@ export function initCamera() {
     G.camera.aspect = innerWidth / innerHeight;
     G.camera.updateProjectionMatrix();
   }
-  G.applyCamProfileToCamera = applyCamProfileToCamera;
 
   /* ---------- Экран настроек камеры от первого лица + живой предпросмотр ---------- */
   let camPreviewRenderer = null;

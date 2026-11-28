@@ -384,8 +384,8 @@ export interface GameState {
   shoulder: ShoulderProfile;
   groundOffset: (lat: number, s: number) => number;
   /** 1 у развязки: туман реже, чтобы с подъезда и с моста было видно шоссе B. */
-  forkView: 0 | 1;
-  /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads.js. */
+  junctionView: 0 | 1;
+  /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads/. */
   roads: RoadsApi;
   placeOnNetwork: (obj: THREE.Object3D, road: Road, s: number, lat?: number, heightOffset?: number, extraYaw?: number) => void;
   onRoadHandoff?: (event: HandoffEvent) => void;
@@ -397,7 +397,6 @@ export interface GameState {
   resetBiomeScenery: () => void;
   updateBiomeScenery: (dt?: number) => void;
   roadY: (s: number) => number;
-  roadDY: (s: number) => number;
 
   biomeState: BiomeState | null;
   biomeDominant: number;
@@ -476,11 +475,9 @@ export interface GameState {
   tiltStartedAt: number;
   /** Идёт ли свайп-руление на #view (перебивает наклон). */
   swipeActive: boolean;
-  startTilt: () => boolean;
   stopTilt: () => void;
   startTiltSession: () => void;
   setControlMode: (mode: 'buttons' | 'stick' | 'tilt') => Promise<{ ok: boolean; message?: string }>;
-  requestTiltPermission: () => Promise<boolean>;
   probeTiltSensors: (timeout?: number) => Promise<boolean>;
   calibrateTilt: () => boolean;
   setTiltSensitivity: (value: number) => void;
@@ -492,9 +489,6 @@ export interface GameState {
   accidentCooldown: number;
   handleAccident: (car: TrafficCar | null) => void;
   resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
-  REPAIR_MIN_DIST: number;
-  REPAIR_SPREAD: number;
-  REPAIR_ALLOWED_BIOMES: string[];
   repairEvent: RepairEvent;
   repairPool: RepairSlot[];
   repairProgress: number;
@@ -506,7 +500,6 @@ export interface GameState {
     force?: boolean;
   }) => boolean;
   updateRepair: (dt: number, now: number) => void;
-  checkRepairCollision: (s: number, lateralOffset: number, halfW?: number) => boolean;
   resetRepair: () => void;
   weather: WeatherState;
   updateWeather: (dt: number) => void;
@@ -597,6 +590,8 @@ export interface RoadsApi {
   readonly trip: Trip;
   /** Последние чистки сети: что выброшено и откуда. Для отладки. */
   pruneLog: { odo: number; current: string; kept: string[]; dropped: string[] }[];
+  /** Снимок для отладки: поездка, маршрут, сечение, развязка, сеть; `text` — то же строками. */
+  snapshot: () => { text: string; [key: string]: unknown };
 }
 
 export type { BiomeMix };

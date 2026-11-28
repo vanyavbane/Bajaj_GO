@@ -70,7 +70,6 @@ export function initCableBridge() {
     water: new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2b5c84, transparent: true, opacity: 0, depthWrite: false }),
     bank: mat(0x37464b, 0.9),
   };
-  G.cableBridgeLampMat = mats.lamp;
 
   const unitBox = box(1, 1, 1);
   const unitCyl = cylinder(1, 1, 1, 6);

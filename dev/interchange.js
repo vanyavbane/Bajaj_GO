@@ -91,13 +91,12 @@ const GAP = 9;
 
 /** Одна дорога целиком: полотно, разметка, насыпь под горбом. */
 function drawRoad(net, road) {
-  const span = net.spanOf(road.id);
+  const span = road.drivable();
   const asphalt = [];
   const lines = new Map();
   let slopesL = [];
   let slopesR = [];
-  const crossings = net.junctions.filter((j) => j.kind === 'crossing' && j.over === road);
-  const underBridge = (s) => crossings.some((c) => Math.abs(s - c.overS) < c.under.section(c.underS).right + 6);
+  const underBridge = (s) => road.overpassAt(s, 6) != null;
   for (let s = span.from; s <= span.to + 1e-6; s += ROW) {
     const sec = road.section(s);
     asphalt.push([road.embed(s, sec.left), road.embed(s, sec.right)]);
@@ -190,7 +189,7 @@ function drawNetwork(net) {
     child.geometry?.dispose();
   }
   for (const road of net.all()) drawRoad(net, road);
-  for (const j of net.junctions) if (j.kind === 'crossing') drawCrossing(j);
+  for (const c of net.crossings()) drawCrossing(c);
 }
 
 /* ---------- Машины на соседних шоссе ---------- */

@@ -21,9 +21,6 @@ import { G } from './state.js';
  */
 export function initRepair() {
   const POOL = 2;
-  G.REPAIR_MIN_DIST = REPAIR_MIN_DIST;
-  G.REPAIR_SPREAD = REPAIR_SPREAD;
-  G.REPAIR_ALLOWED_BIOMES = [...REPAIR_ALLOWED_BIOMES];
   G.repairProgress = 0;
   G.repairNextS = nextMark();
   G.repairEvent = emptyEvent();
@@ -334,7 +331,6 @@ export function initRepair() {
     const siteLat = G.roads.nearestLane(ev.s, ev.laneOffset);
     return repairCollision(playerS, playerWorldLat, ev.s, siteLat, ev.length, halfW);
   }
-  G.checkRepairCollision = checkRepairCollision;
 
   function updateRepair(dt, now) {
     if (G.started && !G.ended && allowedHere()) {

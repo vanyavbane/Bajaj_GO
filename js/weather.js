@@ -151,7 +151,7 @@ export function initWeather() {
   let envPaint = NaN;
 
   function applyRoadWetness() {
-    // Мочим всё покрытие: основную ленту и правую половину на развилке.
+    // Мочим всё покрытие: материалы асфальта всех видимых дорог.
     const mats = (G.roadWetMats && G.roadWetMats.length)
       ? G.roadWetMats
       : (G.M && G.M.road ? [G.M.road] : []);

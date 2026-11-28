@@ -7,15 +7,18 @@
  * Съезд, шоссе B и продолжение прямо (A') кладутся, когда игрок подъезжает.
  * Дорога, которую не выбрали, остаётся в мире, пока её видно, и потом выбрасывается.
  *
- * Игрок — запись Ride {roadId, s, lat}. advance() двигает её и сам переводит
- * на другую дорогу: на конце шоссе в A', на клине в съезд, в конце съезда в B.
+ * Игрок — запись Ride {roadId, s, lat}. advance() двигает её, а переводит
+ * на другую дорогу узел текущей дороги (junction.ts): Continue — на конце шоссе
+ * в A', Diverge — на клине в съезд, Merge — в конце съезда в B.
+ *
+ * Отладка: describe() — текстовый снимок сети, дорог и узлов.
  */
 
 import { BIOMES } from './biomes.ts';
 import { layInterchange, rampBlend } from './interchange.ts';
 import type { Interchange } from './interchange.ts';
-import { Crossing, Diverge, Merge } from './junction.ts';
-import type { Handoff, Junction } from './junction.ts';
+import { Continue, Crossing, Diverge, Merge } from './junction.ts';
+import type { AnyJunction, Handoff, JunctionKind } from './junction.ts';
 import { PATH_STEP, wavyPath } from './path.ts';
 import type { PathPose, PathStart } from './path.ts';
 import { makeProfile } from './profile.ts';
@@ -44,7 +47,7 @@ export interface Ride {
 }
 
 export interface HandoffEvent extends Handoff {
-  kind: 'continue' | 'diverge' | 'merge';
+  kind: Exclude<JunctionKind, 'crossing'>;
   from: string;
   to: string;
   /** Биом новой дороги, если она шоссе. */
@@ -63,7 +66,7 @@ interface HighwayPlan {
   /** s на шоссе, где оно кончается и начинается продолжение прямо. */
   endS: number;
   ix: Interchange;
-  laid: { ramp: Ramp; b: Highway; next: Highway; diverge: Diverge; merge: Merge; crossing: Crossing } | null;
+  laid: { ramp: Ramp; b: Highway; next: Highway; diverge: Diverge; merge: Merge; crossing: Crossing; onward: Continue } | null;
 }
 
 const PROFILES = BIOMES.map((biome) => makeProfile(biome.road.x, biome.road.y));
@@ -98,8 +101,7 @@ export interface NetworkStart {
 export class RoadNetwork {
   private readonly roads = new Map<string, Road>();
   private readonly plans = new Map<string, HighwayPlan>();
-  private readonly links = new Map<string, { diverge?: Diverge; merge?: Merge; next?: Highway }>();
-  readonly junctions: Junction[] = [];
+  readonly junctions: AnyJunction[] = [];
   private serial = 0;
 
   constructor(opts: NetworkStart) {
@@ -127,20 +129,25 @@ export class RoadNetwork {
     return this.plans.get(id) ?? null;
   }
 
-  /**
-   * Отрезок, на котором дорога — сама себе полотно. У съезда это от клина до разгонной:
-   * до клина он полоса торможения шоссе A, после — разгонная полоса B.
-   */
-  spanOf(id: string): { from: number; to: number } {
-    const road = this.get(id);
-    if (road.kind !== 'ramp') return { from: 0, to: road.length };
-    let from = 0;
-    let to = road.length;
-    for (const j of this.junctions) {
-      if (j.kind === 'diverge' && j.ramp === road) from = j.handoff().toS;
-      if (j.kind === 'merge' && j.ramp === road) to = j.rampEnd;
+  /** Все пересечения сети: мосты одной дороги над другой. */
+  crossings(): Crossing[] {
+    const out: Crossing[] = [];
+    for (const j of this.junctions) if (j.kind === 'crossing') out.push(j);
+    return out;
+  }
+
+  /** Текстовый снимок сети для отладки: дороги, их узлы и планы развязок. */
+  describe(): string {
+    const lines: string[] = [];
+    for (const road of this.roads.values()) {
+      const plan = this.plans.get(road.id);
+      const ix = plan
+        ? ` · зона ${plan.zone}, ${BIOMES[plan.biome]?.id} → прямо ${BIOMES[plan.choice.straight]?.id} / съезд ${BIOMES[plan.choice.exit]?.id}, отход @${plan.divergeS.toFixed(0)}${plan.laid ? '' : ' (не положена)'}`
+        : '';
+      lines.push(road.describe() + ix);
     }
-    return { from, to };
+    for (const j of this.junctions) lines.push('  ' + j.describe());
+    return lines.join('\n');
   }
 
   /** Первое шоссе, с которого начинается заезд. */
@@ -256,10 +263,9 @@ export class RoadNetwork {
     const diverge = new Diverge(host, ramp, sDiv, sDiv + ix.rampGoreS, ix.shape.taper, -sDiv);
     const merge = new Merge(b, ramp, rampEndS, bEntryS, ix.bMergeS);
     const crossing = new Crossing(host, sDiv + ix.aCrossS, b, ix.bCrossS);
-    this.junctions.push(diverge, merge, crossing);
-    this.links.set(host.id, { diverge, next });
-    this.links.set(ramp.id, { merge });
-    plan.laid = { ramp, b, next, diverge, merge, crossing };
+    const onward = new Continue(host, plan.endS, next);
+    this.junctions.push(diverge, merge, crossing, onward);
+    plan.laid = { ramp, b, next, diverge, merge, crossing, onward };
   }
 
   /** Кладёт развязку, если дорога игрока к ней подъехала. */
@@ -282,11 +288,10 @@ export class RoadNetwork {
     const queue = [current];
     ahead.add(current);
     while (queue.length) {
-      const id = queue.pop() as string;
-      const link = this.links.get(id);
-      if (!link) continue;
-      for (const next of [link.diverge?.ramp, link.merge?.host, link.next]) {
-        if (!next || seen.has(next.id)) continue;
+      const road = this.roads.get(queue.pop() as string);
+      if (!road) continue;
+      for (const next of this.exitsOf(road)) {
+        if (seen.has(next.id)) continue;
         seen.add(next.id);
         ahead.add(next.id);
         queue.push(next.id);
@@ -305,12 +310,12 @@ export class RoadNetwork {
     for (const id of dropped) {
       this.roads.delete(id);
       this.plans.delete(id);
-      this.links.delete(id);
     }
     for (let i = this.junctions.length - 1; i >= 0; i--) {
-      const j = this.junctions[i] as Junction;
-      const ends = j.kind === 'crossing' ? [j.over.id, j.under.id] : [j.host.id, j.ramp.id];
-      if (ends.some((id) => !this.roads.has(id))) this.junctions.splice(i, 1);
+      const j = this.junctions[i] as AnyJunction;
+      if (j.roads().every((road) => this.roads.has(road.id))) continue;
+      j.detach();
+      this.junctions.splice(i, 1);
     }
     return dropped;
   }
@@ -326,32 +331,34 @@ export class RoadNetwork {
     let cur: Ride = { ...ride, s: ride.s + ds };
     for (let guard = 0; guard < 4; guard++) {
       this.ensureAhead(cur);
-      const link = this.links.get(cur.roadId);
-      if (!link) break;
+      const road = this.roads.get(cur.roadId);
+      if (!road) break;
       const prevS = cur.s - (guard === 0 ? ds : 0);
-      if (link.diverge && prevS < link.diverge.goreS && cur.s >= link.diverge.goreS && link.diverge.takesRamp(cur.lat)) {
-        const h = link.diverge.handoff();
-        events.push({ ...h, kind: 'diverge', from: cur.roadId, to: link.diverge.ramp.id, biome: null });
-        cur = this.hand(cur, h, link.diverge.ramp.id);
-        continue;
+      let moved = false;
+      for (const j of road.junctions) {
+        if (j.kind === 'crossing') continue;
+        const pass = j.pass(road, prevS, cur.s, cur.lat);
+        if (!pass) continue;
+        const biome = pass.to.kind === 'highway' ? (this.plans.get(pass.to.id)?.biome ?? null) : null;
+        events.push({ fromS: pass.fromS, toS: pass.toS, shift: pass.shift, kind: j.kind, from: road.id, to: pass.to.id, biome });
+        cur = this.hand(cur, pass, pass.to.id);
+        moved = true;
+        break;
       }
-      if (link.merge && cur.s >= link.merge.rampEnd) {
-        const host = link.merge.host;
-        const h = link.merge.handoff();
-        events.push({ ...h, kind: 'merge', from: cur.roadId, to: host.id, biome: this.plans.get(host.id)?.biome ?? null });
-        cur = this.hand(cur, h, host.id);
-        continue;
-      }
-      const plan = this.plans.get(cur.roadId);
-      if (link.next && plan && cur.s >= plan.endS) {
-        const h: Handoff = { fromS: plan.endS, toS: 0, shift: 0 };
-        events.push({ ...h, kind: 'continue', from: cur.roadId, to: link.next.id, biome: this.plans.get(link.next.id)?.biome ?? null });
-        cur = this.hand(cur, h, link.next.id);
-        continue;
-      }
-      break;
+      if (!moved) break;
     }
     return { ride: cur, events };
+  }
+
+  /** Куда можно уехать с дороги вперёд: съезд, шоссе после въезда, продолжение прямо. */
+  private exitsOf(road: Road): Road[] {
+    const out: Road[] = [];
+    for (const j of road.junctions) {
+      if (j.kind === 'continue' && j.from === road) out.push(j.to);
+      if (j.kind === 'diverge' && j.host === road) out.push(j.ramp);
+      if (j.kind === 'merge' && j.ramp === road) out.push(j.host);
+    }
+    return out;
   }
 
   private hand(ride: Ride, h: Handoff, to: string): Ride {
