@@ -56,13 +56,13 @@ export class RouteView {
       legs.unshift({ road: net.get(leg.roadId), odoFrom: odoFrom - length, odoTo: odoFrom, sFrom: leg.entryS, shiftIn: 0 });
       odoFrom -= length;
     }
-    // Впереди: что сделает сеть, если ехать с тем же lat.
+    // Впереди — куда ведёт сеть. hold — стык для lat до увода полосы.
     const next = net.advance(ride, ahead);
     let last = legs[legs.length - 1] as RouteLeg;
     for (const event of next.events) {
       const odoAt = last.odoFrom + (event.fromS - last.sFrom);
       last.odoTo = odoAt;
-      last = { road: net.get(event.to), odoFrom: odoAt, odoTo: Infinity, sFrom: event.toS, shiftIn: event.shift };
+      last = { road: net.get(event.to), odoFrom: odoAt, odoTo: Infinity, sFrom: event.hold.toS, shiftIn: event.hold.shift };
       legs.push(last);
     }
     this.legs = legs;

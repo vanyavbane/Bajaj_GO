@@ -5,7 +5,7 @@
 готовую разметку. `css/game.css` держит HUD и карточки содержимого, не второй набор кнопок.
 Цвета и метрики интерфейса заданы токенами `--bf-*` в `packages/design/design.css`;
 `--ds-*` оставлены алиасами на них, чтобы не ломать старую разметку.
-`#hud.third-person` (класс ставит `js/camera.js`) переставляет левую колонку:
+`#hud.third-person` (класс ставит `js/camera/follow.js`) переставляет левую колонку:
 в третьем лице `#eco-hud` стоит над `#tp-hud`, в кокпите спидометр скрыт, а
 состояние мотоцикла остаётся внизу.
 Логика — ES-модули в `js/`.
@@ -31,9 +31,9 @@
 | 3 | `js/road.js` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
 |   | `js/engine/` | чистые модули без Three.js: дорожный граф (`path`, `road`, `junction`, `interchange`, `network`, `route`, `trip`, `plan`, `shoulder`), а также `rules`, `motion`, `stream`, `vehicle`, `money`, `lanes`, `biomes`, `profile` |
 | 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
-| 5 | `js/roadSurface/` | `rows.js` (ряды маршрута, общая геометрия лент), `route.js` (асфальт, тротуары и бордюры по весу города, линии, откосы), `marks.js` (штрихи, отбойник МКАД, `G.medianBlocksBike`), `guards.js` (отбойники по кромке), `gore.js` (клин, указатель, зебра через съезд), `network.js` (дороги вне маршрута, земля развязки, мост) |
+| 5 | `js/roadSurface/` | `rows.js` (ряды маршрута, общая геометрия лент), `route.js` (асфальт, тротуары и бордюры по весу города, линии, откосы), `marks.js` (штрихи, отбойник МКАД, `G.medianBlocksBike`), `guards.js` (отбойники по кромке), `gore.js` (клин, указатель, кусты за носом, зебра через съезд), `network.js` (дороги вне маршрута, земля развязки, мост) |
 | 6 | `js/roadside.js` | процедурные текстуры билбордов и биомных указателей, `createBillboardMesh`, `createBuildingGroup`, эстакады; плотность и тексты зависят от биома. Текстуру щита/портала выбирает `G.AdManager.pickBannerForSlot`, без баннера остаётся процедурная |
-|   | `js/adManager.js` | реклама из папки `AdManager/` рядом с игрой: `manifest.json` → автолистинг каталога → процедурный fallback, `sessionStorage`-кэш `bajajGO_adManagerDiscovery`, загрузка JPG/PNG/WebP и MP4/WebM без звука, постеры, лимит двух активных видео, доля показов и API для будущего Google Play |
+|   | `js/ads/` | реклама из папки `AdManager/`: `discover.js` ищет файлы, `media.js` грузит картинки и видео, `slots.js` выбирает щит, `playback.js` крутит ближайшие ролики, `providers.js` — внешний поставщик. `store.js` держит общее состояние, `index.js` вешает `G.AdManager` |
 | 7 | `js/structures.js` | `createOverpassStructure`, `createShortTunnelStructure`, `createVoxelRampMesh`, `findSafeRampS`; мосты/тоннели реже вне города |
 |   | `js/audio.js` | `AudioManager`: шесть шин, ленивый `AudioContext`, кэш MP3 и fallback, двигатель по `selectedBikeId`, город/ветер, дождь и гром, SFX, `G.audio` и глобальные клики |
 |   | `js/effects.js` | частицы прыжка, фид комбо и улучшений со стороной события (слева/справа/центр), звуки прыжка, фида и маркерной зоны, slow-mo (`triggerSlowMo` / `updateSlowMo` / `endSlowMo`, виньетка и бейдж) |
@@ -42,19 +42,20 @@
 |   | `js/models/vehicles.js` | `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex` |
 |   | `js/geom.js` | общий кэш `BoxGeometry` / `CylinderGeometry` / `PlaneGeometry` |
 | 10 | `js/bike.js` | сборка байка: материалы, фары, `applyBikeVariant` (Pulsar / Boxer / Avenger), `applyVisualTuningToModel` |
-|   | `js/models/motorcycle.js` | меш мотоцикла, варианты Boxer и чоппер Avenger, райдер, детали тюнинга |
+|   | `js/models/motorcycle/` | `specs.js` — пропорции 12 версий, `parts.js` — рама и обвес, `kit.js` — примитивы, `index.js` — сборка, колёса, тюнинг и райдер |
 |   | `js/models/qute.js` | Bajaj Qute и обвес Юры. Пропорции не менять |
 |   | `js/models/cockpit.js` | кокпит мотоцикла (Pulsar / Boxer / Avenger) и Qute от первого лица; кокпит — дочерний к `G.riderPivot`, а не к камере |
-| 11 | `js/camera.js` | переключение кокпита/третьего лица, приборная панель `updateCockpitDashboard` (цифровая и круглая `drawRoundDashboard`, тахометр и передача из `G.gearbox`), профили кокпита `getCamProfile` / `saveCamProfiles` (FOV и высота камеры), экран `renderCameraSettings` с живым предпросмотром |
+| 11 | `js/camera/` | `profile.js` — FOV и высота кокпита на каждый мотоцикл; `follow.js` — видимость модели и `updateFollowCamera`; `dashboard.js` — цифровая и круглая приборки и плашки третьего лица; `settings.js` — экран и живой предпросмотр. `index.js` вешает всё на `G`, секции по-прежнему не импортируют друг друга |
 | 12 | `js/atmosphere.js` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `G.weather` |
 |   | `js/weather.js` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `G.updateWeather` / `G.resetWeather`, состояние `G.weather`; звук через `G.audio.setRain` / `G.playThunder` |
 | 13 | `js/highbeam.js` | `triggerHighBeam` (клавиша F), реакция трафика |
-| 14 | `js/ui/` | `index.js` (`initUi`), `mainMenu.js` (`renderMainMenu`: полоска биома, кнопка звука), `run.js` (`startGame`, `crashGame`), `shop.js` (`renderShop`), `outfitScreen.js`, `achievementsScreen.js`, `achievementToast.js`, `settings.js` (экран «Настройки» с вкладками, включая «Управление», «Звук» с шестью ползунками и модалки Motion Blur / God Rays). Остальные экраны возвращаются в меню через `G.renderMainMenu`. Тюнинг только на съезде |
-| 15 | `js/input.js` | `handleKey`, экранные кнопки, свайп-руление (`G.swipeActive` перебивает наклон), джойстик `#stick` |
+| 14 | `js/ui/` | `index.js` (`initUi`), `mainMenu.js` (`renderMainMenu`: полоска биома, кнопка звука), `run.js` (`startGame`, `crashGame`), `shop.js` (`renderShop`), `outfitScreen.js`, `achievementsScreen.js`, `achievementToast.js`, `settings/` (`index.js` собирает вкладки, `tabs.js` — разметка, `effects.js` — Motion Blur и God Rays, `chrome.js` — «Назад»). Остальные экраны возвращаются в меню через `G.renderMainMenu`. Тюнинг только на съезде |
+| 15 | `js/input.js` | `handleKey`, экранные кнопки, свайп-руление (`G.swipeActive` перебивает наклон), джойстик `#stick`. Таблица клавиш заезда — `js/shortcuts.js` |
+|   | `js/locationEditor/` | редактор локаций. `index.js` держит состояние и вешает `G.openLocationEditor`. `sceneKeys.js` — ключ объекта карты, `overrides.js` — сдвиг и скрытие, `selection.js` — рамка, `store.js` — свои объекты, `view.js` — камера, `pointer.js` — мышь, `ui.js` — панель. Фигуры — `catalog.js`, `mesh.js`, `patch.js`. Клавиши — `keys.js` |
 | 15b | `js/controls.js` | режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `G.tiltSmoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.js` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.js` (цены, рестораны, типы остановок), `store.js` (топливо, износ, заказ и их сохранение), `stops.js` (`exitPool`, остановки на трассе, маркерные зоны, въезд через `onStopEntered`), `menus.js` (меню ресторана, АЗС, сервиса; пустой бак), `orders.js` (заказы, маркер заказчика), `accident.js` (`handleAccident`), `pause.js` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.js` (модалка и сообщения HUD) |
 | 17 | `js/loop/` | `index.js` (`animate(now)`: `realDt`, slow-mo `dt = realDt × G.slowMoFactor`, `updateBiome`, трафик, HUD, `G.renderFrame`), `ride.js` (`simulateRun`: скорость, трюки, руль, медиана, очки), `jumps.js` (трамплины, полёт, `finishJumpLanding`), `menuDemo.js`, `pose.js` (`placePlayer`), `driftSmoke.js` |
-| 18 | `js/postfx.js` | `EffectComposer`: `RenderPass` → `GodRaysPass` → `MotionBlurPass` → `OutputPass`; слой 1 (байк) поверх composer; настройки `G.visual`, авто-качество по FPS, `G.renderFrame` |
+| 18 | `js/postfx/` | `index.js` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `visual.js` хранит `G.visual`. Авто-качество по FPS и `G.renderFrame` остаются в `index.js` |
 |   | `js/debug.js` | снимок сцены `window.__bajaj` в разработке и по `?debug`. На экран не выводится |
 
 ## Ключевые переменные
@@ -158,11 +159,12 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   номер в сохранении, новую локацию добавляют в конец. Сейчас семь записей:
   `city`, `field`, `forest`, `mountain`, `mkad`, `embankment`,
   `cable_bridge`. Все семь записей стоят на маршруте: мост предлагается на
-  развилке набережной. Зона — `ZONE_M` = 1500 м. Полосы: город, поля, лес и набережная — 4 (2 встречные,
+  развилке набережной. `ZONE_M` = 1500 м — шаг, от которого ставится следующий отход.
+  Шоссе вместе с горбом развязки и хвостом биома длиннее: проезд одной зоны около 2000 м.
+  Полосы: город, поля, лес и набережная — 4 (2 встречные,
   шаг 4.75 м), горы — 2 (1 встречная, шаг 4.6 м), МКАД — 8 (4 встречные,
   шаг 4.3 м). Вантовый мост на пролёте держит те же 4 полосы:
-  2 встречные и 2 попутные на одном полотне шириной 38 м.
-  `G.LANE_OFFSETS` заполняется из этого конфига.
+  2 встречные и 2 попутные, палуба 19 м.
 - **Маршрут выбирает игрок.** `BIOME_NEXT` даёт два имени: город → горы/МКАД,
   поля → город/лес, лес → поля/горы, горы → набережная/лес, МКАД → город/набережная,
   набережная → город/вантовый мост, мост → набережная/поля.
@@ -206,7 +208,12 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   совпадают по построению. Перебирать `net.junctions` с проверкой `kind` в игре не нужно.
 - **Выбор делает геометрия.** На носу клина `Diverge.takesRamp(lat)`: байк или машина
   в полосе торможения уходят на съезд, иначе едут прямо, а полоса кончается.
-  Отдельного «коммита» выбора нет. Баннер `#split-banner` за 420 м до клина только
+  На отводе полоса сама уходит вбок. Кто в ней стоит, сохраняет долю от её левого
+  края (`Road.followLane`): прямой руль остаётся в той же части полосы. Кто на ходу
+  шоссе — остаётся на шоссе. Зазор клина забирает ближняя сторона. Стык для
+  сегодняшнего смещения лежит на событии перехода (`hold`) и считается в том же
+  `advance`, что везёт байка. Отдельного «коммита» выбора нет.
+  Баннер `#split-banner` за 420 м до клина только
   подсказывает: «ПРЯМО → X / НАПРАВО → Y» и подсвечивает, куда байк едет сейчас.
   Пока полоса торможения прилегает к ходу, между ними штрих; когда открылся зазор,
   клин обведён двумя сплошными и заштрихован (`marks(s).gore`), на носу — указатель
@@ -221,10 +228,12 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   байком, пределы руля, ближайшая развязка, маршрут по участкам, вся сеть с узлами
   (`RoadNetwork.describe()`) и последние чистки. `.text` — то же строками.
 - **Сеть живёт вокруг байка.** Шоссе строится сразу со своей будущей развязкой;
-  съезд, B и продолжение прямо кладутся за 900 м до отхода. Дороги дальше 1400 м и не
-  на маршруте выбрасываются, кроме тех, куда можно доехать вперёд от дороги байка.
-  Каждый заезд начинается новой сетью от начала координат. Четыре съезда подряд
-  замыкают квадрат: старые дороги к этому времени уже выброшены.
+  первая развязка заезда кладётся при сборке сети, следующие — за 900 м до отхода.
+  Дороги дальше 1400 м и не на маршруте выбрасываются, кроме тех, куда можно доехать
+  вперёд, и кроме старта, пока меню его держит. Новый заезд садится на ту же сеть,
+  если биом, визиты и зона пробега не изменились. Иначе сеть строится заново от
+  начала координат. Четыре съезда подряд замыкают квадрат: старые дороги к этому
+  времени уже выброшены.
 - **Смена биома.** На шоссе прямо биом меняется после моста за `BIOME_FADE_M` = 350 м.
   На съезде смесь A → B идёт по доле пройденного съезда. Текущий биом — ведущий биом
   дороги маршрута под байком; въезд в новый биом засчитывает визит и показывает баннер.
@@ -248,25 +257,17 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   и масштаб задаются весом биома. Высота ног стоит на той же бровке, что
   и слой земли: у шоссе кромка плюс бордюр с тротуаром, у съезда сама кромка. Дальше
   165 м у слотов включается LOD. У гор `sceneryScale` 2.15.
-- **Вантовый мост.** Пролёт занимает локальные 350–950 м зоны (600 м),
-  по 50 м на въезд и съезд. `bridgeWeightAtS`/`onBridgeAtS` в `js/biome.js`
-  включают мост только в одноимённой зоне; внутри пролёта дорога заменяется
-  одним полотном шириной 38 м с четырьмя полосами (2 встречные, 2 попутные),
-  развилки и рампы подавлены. Кромки приходят из `bridgeEdges()` в `fork.ts`:
-  правой ленты съезда нет, иначе `readExit` принял бы правую половину за съезд
-  и сдвинул ось сиденья на 9.55 м. `js/cableBridge.js` рисует полотно, швы, балки,
-  рёбра, бордюры, перила, H-пилоны, ванты, фонари, воду и берега пулами
-  InstancedMesh; геометрия общая, чанки по 50 м пересобираются только при
-  смене чанка, LOD гасит мелкие детали дальше 300 м. Видимость идёт от веса
-  биома в точке впереди: первый чанк строится за 900 м, пролёт проявляется
-  за 300 м до него и не вскакивает перед байком на въезде.
+- **Вантовый мост, рисунок.** `js/cableBridge.js` рисует полотно по проезжей
+  части биома: четыре полосы по 4.75 м, палуба 19 м. Швы, балки, пилоны, ванты,
+  фонари, вода и берега — пулы InstancedMesh на общей геометрии. Чанки по 50 м,
+  первый строится за 900 м, мелкие детали гаснут дальше 300 м.
 - **Инфраструктура.** Фонари, отбойники, тротуары и пешеходы живут по весу
   города и МКАД (`G.roads.cityWeight`, `G.roads.mkadWeight`) и стоят снаружи кромки дороги маршрута.
   Двойные очки за встречную — левее границы
   между встречными и попутными полосами текущего биома. Билборды и мосты
   разрешены везде, но реже вне города и МКАД. Указатели МКАД —
   «САДОВОД», «ТРК VEGAS», «КРОКУС СИТИ», «ЛОСИНЫЙ ОСТРОВ», «ЩЁЛКОВСКОЕ Ш.»,
-  «ХИМКИ». Тексты указателей и набор щитов — поля `signs` и `boards` записи каталога. У города и МКАД один список съездов. У остальных биомов — зелёные таблички локации.
+  «ХИМКИ». Тексты указателей и набор щитов — поля `signs` и `boards` записи каталога. У города и МКАД один список остановок у обочины. У остальных биомов — зелёные таблички локации.
 - **Трафик.** Пул — 36 слотов тех же 11 типов. Лимит берётся из
   `BIOMES[i].traffic.count`: город 18, поля 12, лес 9, горы 10, МКАД 36, набережная 18, мост 24.
   Если предпочтения не выбрали тяжёлую машину, одна добавляется в маску.
@@ -365,10 +366,13 @@ overheads показывают постер. Загрузка асинхронн
 Нормали бордюра и тротуара копируются с полотна. Нормали откосов
 пересчитываются, когда игрок проехал около 3 м.
 
-## Экономика и съезды
+## Экономика и остановки
 
-- `exitPool` — 5 объектов-съездов, которые переиспользуются (пулинг): когда съезд
-  уходит за игрока, он переносится вперёд на `EXIT_MIN_GAP…EXIT_MAX_GAP` (300–800 м).
+Остановка у обочины — не дорога графа. Съезд графа (`Ramp`) уходит на шоссе B.
+Здесь площадка АЗС, сервиса или ресторана: пул `exitPool`, меню ниже 50 км/ч.
+
+- `exitPool` — 5 площадок, которые переиспользуются: когда площадка
+  уходит за игрока, она переносится вперёд на `EXIT_MIN_GAP…EXIT_MAX_GAP` (300–800 м).
 - Типы съездов: `fuel`, `sto`, `tuning` и семь отдельных ресторанов
   `rest_0…rest_6`. Общего типа `restaurant` больше нет: каждый ресторан из
   `RESTAURANTS` — своя остановка со своим щитом, иконкой, подписью и меню.
@@ -469,28 +473,28 @@ overheads показывают постер. Загрузка асинхронн
 
 ## Камера от первого лица
 
-- Профиль кокпита хранится отдельно для каждого байка: `camProfiles` в
+- Профиль кокпита хранится отдельно для каждого байка: объект в
   `localStorage` под ключом `bajajGO_camprofiles`, вид `{ bikeId: { fov, height } }`.
-  `getCamProfile(id)` подставляет значения по умолчанию, если записи нет или
-  она битая.
-- Диапазоны: FOV 60–110° (по умолчанию 75°), высота −1.5…+1.5 м
-  (по умолчанию 0). Заводские дефолты отдельных моделей — `CAM_PROFILE_DEFAULTS`
-  (Avenger 220: 78° / +0.15 м). База кокпита — 1.56 м у мотоцикла, 1.33 м
-  у Qute/Юры. Высота профиля применяется только к `G.camera.position.y`
+  Читает и пишет его `js/camera/profile.js`. `getCamProfile` подставляет
+  значения по умолчанию, если записи нет или она битая.
+- Диапазоны: FOV 60–160° (по умолчанию 100°), высота −1.5…+1.5 м
+  (по умолчанию 0.35 м, у Qute −0.02 м). База кокпита — 1.56 м у мотоцикла,
+  1.33 м у Qute/Юры. Высота профиля применяется только к `G.camera.position.y`
   внутри `G.riderPivot`: камера поднимается или опускается, а мотоцикл,
   кокпит и приборка остаются на месте.
-- Профиль применяется только в кокпите (`updateFollowCamera` и
-  `applyCamProfileToCamera`). Третье лицо фиксированное: FOV 75°, профиль
-  на него не влияет.
-- Экран «КАМЕРА · ПЕРВОЕ ЛИЦО» (`renderCameraSettings`) открывается из главного
-  меню кнопкой ⚙ и из паузы: «Настройки» → «Кокпит: FOV / высота» → «Настроить».
-  Слева ползунки FOV и высоты, справа живой предпросмотр.
+- Профиль применяется только в кокпите (`updateFollowCamera` в
+  `js/camera/follow.js` и `applyCamProfileToCamera`). Третье лицо
+  фиксированное: FOV 75°, профиль на него не влияет.
+- Экран «КАМЕРА · ПЕРВОЕ ЛИЦО» (`renderCameraSettings` в `js/camera/settings.js`)
+  открывается из главного меню и из паузы. Слева ползунки FOV и высоты,
+  справа живой предпросмотр.
 - Предпросмотр — второй маленький `WebGLRenderer` с ограничением ~30 fps,
   без теней. Он рендерит основную сцену: камера временно ставится в
   `riderPivot` выбранного байка на высоту профиля, кузов скрывается, после
   кадра состояние восстанавливается.
 - «Применить» сохраняет профиль и сразу обновляет активную камеру,
-  «Сбросить по умолчанию» удаляет запись байка (75° / 0 м). Esc и «Назад»
+  «Сбросить по умолчанию» удаляет запись байка (100° / 0.35 м, у Qute высота
+  −0.02 м). Esc и «Назад»
   возвращают на предыдущий экран: в главное меню или в настройки паузы.
 
 ## Мотоциклы, варианты и приборка
@@ -536,10 +540,9 @@ overheads показывают постер. Загрузка асинхронн
   подпись «ОБЩИЙ ПРОБЕГ»). Баланс и множитель встречки — внизу панели.
 - В карточке магазина выводится бейдж «Круглая приборка» или
   «Цифровая приборка».
-- Заводские дефолты камеры для отдельных моделей лежат в
-  `CAM_PROFILE_DEFAULTS` (`js/camera.js`): у Avenger FOV 78° и высота +0.15 м,
-  остальные — 75° / 0. Пользовательский профиль из `bajajGO_camprofiles`
-  по-прежнему важнее дефолта.
+- Заводской профиль кокпита — в `js/camera/profile.js`: FOV 100°, высота 0.35 м,
+  у Qute высота −0.02 м, чтобы глаз не упирался в крышу. Сохранённый
+  `bajajGO_camprofiles` важнее этих чисел. Отдельной таблицы на модель нет.
 
 ## Динамическая погода
 
@@ -592,7 +595,7 @@ overheads показывают постер. Загрузка асинхронн
 - **Обороты.** Внутри передачи `rpmFrac` идёт от 0.26 сразу после включения
   до 1.0 у верхней границы; на нейтрали — 0.13. Одно и то же значение читают
   полоски тахометра и `AudioManager`, поэтому стрелка и звук падают вместе.
-- **Приборка.** В `js/camera.js` цифровая шкала из 22 сегментов и круглый
+- **Приборка.** В `js/camera/dashboard.js` цифровая шкала из 22 сегментов и круглый
   дашборд Boxer/Avenger берут `rpmFrac` и передачу из `G.gearbox`. В третьем
   лице `tp-gear` показывает `N` или `G1…G6`. Красная зона — последние 4
   сегмента (с 18-го). Порог перерисовки учитывает обороты, чтобы сброс был
@@ -641,7 +644,7 @@ overheads показывают постер. Загрузка асинхронн
 
 ## Пост-эффекты: Motion Blur и God Rays
 
-Оба эффекта живут в `js/postfx.js` и включаются в экране «Настройки» на вкладке
+Оба эффекта живут в `js/postfx/` и включаются в экране «Настройки» на вкладке
 «Освещение» (в главном меню — кнопка «⚙ Настройки»; в паузе — блок «Настройки»).
 Старый экран «Графика» стал вкладкой этого экрана, отражения перенесены во
 вкладку «Освещение». Состояние — `G.visual`, ключи localStorage перечислены выше.
@@ -693,16 +696,16 @@ overheads показывают постер. Загрузка асинхронн
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
 | Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles.js` + `vehicleTypes` в `js/traffic.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
 | Общая геометрия кузовов | `box` / `cylinder` / `plane` в `js/geom.js`. Геометрию после выдачи не крутить |
-| Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalog.js` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle.js` + `applyBikeVariant` в `js/bike.js` |
+| Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalog.js` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle/` (`specs.js` и `parts.js`) + `applyBikeVariant` в `js/bike.js` |
 | Добавить улучшение тюнинга | `tuningCatalog` в `js/catalog.js` |
 | Цвета неба, тумана, света | `todPalettes` + `updateAtmosphereAndTimeOfDay` в `js/atmosphere.js` |
-| Рекламные баннеры | Процедурные текстуры — `buildBillboardTextures`, `createBillboardMesh` в `js/roadside.js`; свои файлы — папка `AdManager/`, выбор — `pickBannerForSlot` в `js/adManager.js` |
-| Лимиты и доля показов рекламы | `AD_*` в `js/adManager.js`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
-| Будущая реклама Google Play | `registerExternalProvider` / `unregisterExternalProvider` в `js/adManager.js`; провайдер получает приоритет над папкой, показ и клик репортятся через `reportImpression` / `reportClick` |
+| Рекламные баннеры | Процедурные текстуры — `buildBillboardTextures`, `createBillboardMesh` в `js/roadside.js`; свои файлы — папка `AdManager/`, выбор — `pickBannerForSlot` в `js/ads/slots.js` |
+| Лимиты и доля показов рекламы | `AD_*` в `js/ads/store.js`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
+| Будущая реклама Google Play | `registerExternalProvider` / `unregisterExternalProvider` в `js/ads/providers.js`; провайдер получает приоритет над папкой, показ и клик репортятся через `reportImpression` / `reportClick` |
 | Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.js`; сами звуки/тоны через `G.audio` |
 | Звук, шины и замена файлов | `js/audio.js`, `js/engine/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
-| Передачи, обороты и тахометр | `js/engine/gearbox.ts`, `G.gearbox` в `js/state.js`, шаг в `js/loop/index.js`, шкалы в `js/camera.js`; обороты в `G.audio.update({ rpmFrac, gear })` |
-| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings.js`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
+| Передачи, обороты и тахометр | `js/engine/gearbox.ts`, `G.gearbox` в `js/state.js`, шаг в `js/loop/index.js`, шкалы в `js/camera/dashboard.js`; обороты в `G.audio.update({ rpmFrac, gear })` |
+| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `G.pushFeed` из `js/traffic.js`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.js` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/state.js`, `rideRamps`, `stepAirOrGround`, `finishJumpLanding` в `js/loop/jumps.js` |
@@ -716,9 +719,9 @@ overheads показывают постер. Загрузка асинхронн
 | Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.js`; вызов в `overfly` (`js/traffic.js`); `dt` в `js/loop/index.js`; тон через `G.audio.setPitch` |
 | Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.js`, `thunderDelay()` в `js/engine/audio.ts`, шина `weather` в `js/audio.js` |
 | Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.js`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/sky.js` |
-| Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles`, `renderCameraSettings` в `js/camera.js` |
-| Motion Blur и God Rays | `MOTION_BLUR_FRAGMENT`, `GOD_RAYS_FRAGMENT`, `MotionBlurPass`, `GodRaysPass`, `initPostFx`, `G.renderFrame` в `js/postfx.js` |
-| Экран настроек с вкладками | `renderSettings`, `renderMotionBlurSettings`, `renderGodRaysSettings` в `js/ui/settings.js`; стили `.ds-tab*`, `.fx-check` в `css/game.css` |
+| Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles` в `js/camera/profile.js`, экран в `js/camera/settings.js` |
+| Motion Blur и God Rays | `MotionBlurPass` и `GodRaysPass` в `js/postfx/`, `initPostFx` и `G.renderFrame` в `js/postfx/index.js`, сохранение в `js/postfx/visual.js` |
+| Экран настроек с вкладками | `renderSettings` в `js/ui/settings/index.js`, вкладки в `tabs.js`, подэкраны в `effects.js`; стили `.ds-tab*`, `.fx-check` в `css/game.css` |
 | Цвета и компоненты интерфейса | Токены `--bf-*` и `.ds-*` в `packages/design/design.css`; старые `--ds-*` — алиасы; HUD, оверлеи и адаптив — `css/game.css` |
 
 ## Технические ограничения

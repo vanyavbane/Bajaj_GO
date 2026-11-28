@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decorLamp, decorLat } from './decorPlace.js';
 import { BIOMES, PROCEDURAL_BOARDS } from './engine/biomes.js';
 import { keepInWindow, placeIfMoved } from './engine/stream.js';
 import { G } from './state.js';
@@ -195,7 +196,8 @@ export function initRoadside() {
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 2.6), trimMat);
     canopy.position.set(w / 2 + 0.4, 2.95, -d * 0.18);
     g.add(canopy);
-    return g;
+    // Козырёк торчит за фасад: габарит к дороге — половина ширины плюс этот выступ.
+    return { group: g, reach: w / 2 + 1 };
   }
 
   /**
@@ -277,8 +279,12 @@ export function initRoadside() {
       G.scene.add(lgrp);
     }
 
-    slot.leftProp.add(createBuildingGroup(i * 3 + 1));
-    slot.rightProp.add(createBuildingGroup(i * 3 + 2));
+    const leftHouse = createBuildingGroup(i * 3 + 1);
+    const rightHouse = createBuildingGroup(i * 3 + 2);
+    slot.leftProp.add(leftHouse.group);
+    slot.leftProp.userData.reach = leftHouse.reach;
+    slot.rightProp.add(rightHouse.group);
+    slot.rightProp.userData.reach = rightHouse.reach;
 
     if (i % 2 === 0) {
       const treeGrp = new THREE.Group();
@@ -395,25 +401,23 @@ export function initRoadside() {
       slot.lastDom = dom;
       const leftLamp = decorAt(slot.s, -1, 0.8);
       const rightLamp = decorAt(slot.s, 1, 0.8);
-      const leftProp = decorAt(slot.s, -1, 12);
-      const rightProp = decorAt(slot.s, 1, 12);
-      // У развязки рядом чужая дорога: дом, фонарь или щит прячутся, если им не хватает места.
-      const freeL = G.roads.freeSide(slot.s, -1);
-      const freeR = G.roads.freeSide(slot.s, 1);
-      // У моста дома и щиты не ставятся: с моста должно быть видно нижнее шоссе.
-      const bridge = G.roads.nearCrossing(slot.s, 30);
-      const room = { lampL: freeL > 2, lampR: freeR > 2, propL: freeL > 30 && !bridge, propR: freeR > 30 && !bridge };
+      const lampL = decorLamp(slot.s, -1);
+      const lampR = decorLamp(slot.s, 1);
+      // Дом и щит занимают своё место по габариту: узкий зазор их прячет, широкий — нет.
+      const leftHouse = decorLat(slot.s, -1, 12, slot.leftProp.userData.reach || 6);
+      const rightHouse = decorLat(slot.s, 1, 12, slot.rightProp.userData.reach || 6);
+      const boardSide = slot.billboard ? (slot.billboard.side < 0 ? -1 : 1) : 1;
+      const boardS = slot.s + 6;
+      const boardLat = slot.billboard ? decorLat(boardS, boardSide, 4.8, 4.7) : null;
       const nearJunction = G.roads.nearJunction(slot.s, 30);
       slot.placedS = placeIfMoved(slot.placedS, slot.s, () => {
-        G.placeBeside(slot.leftLamp, slot.s, leftLamp.lat, 0);
-        G.placeBeside(slot.rightLamp, slot.s, rightLamp.lat, 0);
-        G.placeBeside(slot.leftProp, slot.s, leftProp.lat, G.groundOffset(leftProp.lat, slot.s));
-        G.placeBeside(slot.rightProp, slot.s, rightProp.lat, G.groundOffset(rightProp.lat, slot.s));
-        if (slot.billboard) {
+        if (lampL) G.placeBeside(slot.leftLamp, slot.s, leftLamp.lat, 0);
+        if (lampR) G.placeBeside(slot.rightLamp, slot.s, rightLamp.lat, 0);
+        if (leftHouse != null) G.placeBeside(slot.leftProp, slot.s, leftHouse, G.groundOffset(leftHouse, slot.s));
+        if (rightHouse != null) G.placeBeside(slot.rightProp, slot.s, rightHouse, G.groundOffset(rightHouse, slot.s));
+        if (slot.billboard && boardLat != null) {
           const bb = slot.billboard;
-          const boardS = slot.s + 6;
-          const board = decorAt(boardS, bb.side < 0 ? -1 : 1, 4.8);
-          G.placeBeside(bb.group, boardS, board.lat, G.groundOffset(board.lat, boardS), (bb.side < 0 ? -1 : 1) * -0.18);
+          G.placeBeside(bb.group, boardS, boardLat, G.groundOffset(boardLat, boardS), (bb.side < 0 ? -1 : 1) * -0.18);
         }
         if (slot.portal) {
           const sec = G.roads.section(slot.s);
@@ -421,11 +425,11 @@ export function initRoadside() {
           const wf = Math.max(1, (sec.right - sec.left) / G.roads.nominalWidth);
           slot.portal.group.scale.set(wf, 1, 1);
         }
-      }, Math.round((leftLamp.lat + rightLamp.lat) * 50) + Math.round(city * 20) * 100000 + G.roads.version * 1e8);
+      }, `${leftHouse == null ? '' : Math.round(leftHouse)}:${rightHouse == null ? '' : Math.round(rightHouse)}:${boardLat == null ? '' : Math.round(boardLat)}:${Math.round(city * 20)}:${G.roads.version}`);
 
       // Инфраструктура (отбойники, фонари, здания, порталы) есть только в
       // городе и на МКАД. В поле, лесу и горах она сжимается до нуля.
-      const cw = G.roads.cityWeight(slot.s);
+      const cw = city;
       const mw = G.roads.mkadWeight(slot.s);
       const infra = Math.max(cw, mw);
       const infraVisible = infra > 0.02;
@@ -434,10 +438,10 @@ export function initRoadside() {
       const inMkad = mw > 0.5;
       const inMetro = inCity || inMkad;
 
-      slot.leftLamp.visible = infraVisible && room.lampL;
-      slot.rightLamp.visible = infraVisible && room.lampR;
-      slot.leftProp.visible = infraVisible && room.propL;
-      slot.rightProp.visible = infraVisible && room.propR;
+      slot.leftLamp.visible = infraVisible && lampL;
+      slot.rightLamp.visible = infraVisible && lampR;
+      slot.leftProp.visible = infraVisible && leftHouse != null;
+      slot.rightProp.visible = infraVisible && rightHouse != null;
       if (infraVisible) {
         // На МКАД мачты выше и с двумя головами.
         const lampScale = infraScale * (1 + 0.18 * mw);
@@ -457,8 +461,7 @@ export function initRoadside() {
       const adVersion = G.AdManager ? G.AdManager.version : 0;
       if (slot.billboard) {
         const bb = slot.billboard;
-        const boardFree = G.roads.freeSide(slot.s + 6, bb.side < 0 ? -1 : 1) > 8 && !bridge;
-        const show = (inMetro ? slot.idx % 10 === 5 : slot.idx === 7) && boardFree;
+        const show = (inMetro ? slot.idx % 10 === 5 : slot.idx === 7) && boardLat != null;
         bb.group.visible = show;
         if (show) {
           const dom = stableBiomeAt(bb, slot.s);
@@ -522,7 +525,10 @@ export function initRoadside() {
       if (infra > 0.35 && Math.abs(slot.s - G.playerS) < 95) {
         const lampScale = infraScale * (1 + 0.18 * mw);
         const headY = 6.05 * lampScale;
-        for (const lg of [slot.leftLamp, slot.rightLamp]) {
+        const lamps = [];
+        if (slot.leftLamp.visible) lamps.push(slot.leftLamp);
+        if (slot.rightLamp.visible) lamps.push(slot.rightLamp);
+        for (const lg of lamps) {
           const headMesh = lg.userData.lightHead;
           if (headMesh) headMesh.getWorldPosition(lampWorld);
           else lampWorld.set(lg.position.x, lg.position.y + headY, lg.position.z);

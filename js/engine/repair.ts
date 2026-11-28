@@ -7,11 +7,14 @@ export const REPAIR_ALLOWED_BIOMES = ['city', 'mkad'] as const;
 export type RepairBiome = (typeof REPAIR_ALLOWED_BIOMES)[number];
 
 export interface RepairSiteInput {
-  splitAt: (s: number) => number;
+  /** Точка внутри развязки: съезд, полоса торможения, разгонная или мост. */
+  junctionAt: (s: number) => boolean;
   allowedAt: (s: number) => boolean;
   structures: Array<{ s: number; visible?: boolean }>;
+  /** Трамплины. */
   ramps: Array<{ s: number }>;
-  exits: Array<{ s: number }>;
+  /** Остановки (АЗС, СТО, ресторан), не съезды графа. */
+  stops: Array<{ s: number }>;
   repairs: Array<{ s: number; active?: boolean }>;
 }
 
@@ -32,12 +35,12 @@ export function repairAllowed(biome: string): boolean {
 }
 
 /**
- * Площадка свободна, если рядом нет развилки, можно подъехать за 180 м,
- * и вперёд ещё нет моста, трамплина, съезда или другого ремонта.
+ * Площадка свободна, если рядом нет развязки, можно подъехать за 180 м,
+ * и вперёд ещё нет моста, трамплина, остановки или другого ремонта.
  */
 export function repairSiteClear(s: number, input: RepairSiteInput): boolean {
   if (!Number.isFinite(s)) return false;
-  if (input.splitAt(s) > 0.05 || input.splitAt(s - 100) > 0.05 || input.splitAt(s + 100) > 0.05) return false;
+  if (input.junctionAt(s) || input.junctionAt(s - 100) || input.junctionAt(s + 100)) return false;
   if (!input.allowedAt(s)) return false;
   for (const structure of input.structures) {
     if ((structure.visible ?? true) && structure.s > s - 180 && structure.s < s + 80) return false;
@@ -45,8 +48,8 @@ export function repairSiteClear(s: number, input: RepairSiteInput): boolean {
   for (const ramp of input.ramps) {
     if (Math.abs(ramp.s - s) < 45) return false;
   }
-  for (const exit of input.exits) {
-    if (Math.abs(exit.s - s) < 55) return false;
+  for (const stop of input.stops) {
+    if (Math.abs(stop.s - s) < 55) return false;
   }
   for (const other of input.repairs) {
     if ((other.active ?? true) && Math.abs(other.s - s) < 120) return false;

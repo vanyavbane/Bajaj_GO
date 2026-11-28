@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
+import { decorWild } from './decorPlace.js';
 import { G } from './state.js';
 import { smooth01 } from './engine/profile.js';
 
@@ -108,8 +109,7 @@ export function initMountain() {
 
   function mountainK(s) {
     if (MOUNTAIN_INDEX < 0) return 0;
-    const w = G.roads.weights(s);
-    return smooth01(((w[MOUNTAIN_INDEX] || 0) - 0.03) / 0.45);
+    return smooth01(((G.roads.weight(s, MOUNTAIN_INDEX) || 0) - 0.03) / 0.45);
   }
 
   /** Скала/стена вдоль дороги. inside — сторона, куда поворачивает дорога. */
@@ -134,26 +134,32 @@ export function initMountain() {
           const yaw = rng() * Math.PI;
           const reach = Math.hypot(w * 0.5, dep * 0.5) + 0.4;
           const depth = Math.max(CFG.ROAD_MARGIN + 1.2 + rng() * 3.5, reach);
+          if (!decorWild(s, side, depth)) continue;
           const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
           put(pools.rock, s, flank.lat, h * 0.5, w, h, dep, yaw, 1, counters.rock);
-          const further = G.roads.flank(s + 2.5, side, depth + 1.5);
-          if (rng() < 0.6 && further) {
-            const h2 = h * (0.4 + rng() * 0.4);
-            put(pools.rockDark, s + 2.5, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4, 1, counters.rockDark);
+          if (rng() < 0.6 && decorWild(s + 2.5, side, depth + 1.5)) {
+            const further = G.roads.flank(s + 2.5, side, depth + 1.5);
+            if (further) {
+              const h2 = h * (0.4 + rng() * 0.4);
+              put(pools.rockDark, s + 2.5, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4, 1, counters.rockDark);
+            }
           }
         } else {
           // Внешняя сторона: массивная подпорная стена и обрыв за ней.
           const depth = CFG.ROAD_MARGIN + 0.4 + rng() * 1.2;
+          if (!decorWild(s, side, depth)) continue;
           const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
           const h = CFG.WALL_H * (0.8 + rng() * 0.5) * k;
           const w = CFG.WALL_STEP * (0.9 + rng() * 0.3);
           put(pools.wall, s, flank.lat, h * 0.5, w, h, 1.6, 0, 1, counters.wall);
-          const drop = G.roads.flank(s + 3, side, depth + 6);
-          if (rng() < 0.35 && drop) {
-            const h2 = h * 1.6;
-            put(pools.rockDark, s + 3, drop.lat, h2 * 0.5, 6 * k, h2, 5 * k, rng() * Math.PI, 1, counters.rockDark);
+          if (rng() < 0.35 && decorWild(s + 3, side, depth + 6)) {
+            const drop = G.roads.flank(s + 3, side, depth + 6);
+            if (drop) {
+              const h2 = h * 1.6;
+              put(pools.rockDark, s + 3, drop.lat, h2 * 0.5, 6 * k, h2, 5 * k, rng() * Math.PI, 1, counters.rockDark);
+            }
           }
         }
       }
@@ -175,6 +181,7 @@ export function initMountain() {
           const k = mountainK(s);
           if (k < 0.04) continue;
           const depth = CFG.ROAD_MARGIN + 2 + (j + 0.5) * CFG.VEG_CELL + (rng() - 0.5) * 2.5;
+          if (!decorWild(s, side, depth)) continue;
           const flank = G.roads.flank(s, side, depth);
           if (!flank) continue;
           const roll = rng();
@@ -208,7 +215,9 @@ export function initMountain() {
       const k = mountainK(s);
       if (k < 0.05) continue;
       const side = /** @type {-1 | 1} */ (rng() < 0.5 ? -1 : 1);
-      const flank = G.roads.flank(s, side, CFG.ROAD_MARGIN + 1.6 + rng() * 2.5);
+      const depth = CFG.ROAD_MARGIN + 1.6 + rng() * 2.5;
+      if (!decorWild(s, side, depth)) continue;
+      const flank = G.roads.flank(s, side, depth);
       if (!flank) continue;
       const sc = 0.75 * k;
       const yaw = (rng() - 0.5) * 0.6 + (side > 0 ? 0 : Math.PI);

@@ -177,13 +177,15 @@ export class Diverge extends RampLink {
   }
 
   /**
-   * Решение на клине. Байк или машина в полосе торможения уходит на съезд.
-   * Граница — середина между кромкой хода и осью полосы.
+   * Решение на клине. В полосе торможения — на съезд, включая её левый край,
+   * когда полоса уже отошла. Пока она приклеена к ходу, линия разметки остаётся у шоссе.
+   * Зазор между кромкой хода и полосой — не полоса.
    */
   takesRamp(latOnHost: number): boolean {
     const edge = this.host.section(this.goreS - 1e-6).coreRight;
-    const center = this.lane.center(this.goreS);
-    return latOnHost > (edge + center) * 0.5;
+    const inner = this.lane.center(this.goreS) - RAMP_LANE_WIDTH / 2;
+    if (inner > edge + 0.05) return latOnHost >= inner;
+    return latOnHost > edge;
   }
 
   /** Переход на оси полосы торможения. */

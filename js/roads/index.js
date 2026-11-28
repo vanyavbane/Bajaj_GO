@@ -15,7 +15,7 @@
  *   space.js     — свободное место у чужого асфальта, дороги вне маршрута
  *   debug.js     — снимок для отладки (__bajaj.roads())
  * ========================================================================= */
-import { RoadNetwork } from '../engine/network.js';
+import { RoadNetwork, ZONE_M } from '../engine/network.js';
 import { readPlan, ROAD_PLAN_KEY, storePlan, visitAfter } from '../engine/plan.js';
 import { Trip } from '../engine/trip.js';
 import { G } from '../state.js';
@@ -76,6 +76,8 @@ export function initRoads() {
   let saveTimer = 0;
   let pruneTimer = 0;
   let routeKey = '';
+  let originId = '';
+  let builtKey = '';
 
   function persist() {
     try {
@@ -103,16 +105,13 @@ export function initRoads() {
     G.ROAD_EDGE = Math.max(Math.abs(G.roadEdgeMin), G.roadEdgeMax);
   }
 
-  /** Новая сеть от начала координат: заезд начинается на шоссе текущего биома. */
-  function reset() {
-    world.net = new RoadNetwork({
-      start: { x: 0, z: 0, heading: 0 },
-      biome: plan.biome,
-      visits: plan.visits,
-      zone: Math.floor(plan.odometer / 1500),
-      firstDiverge: FIRST_DIVERGE_M,
-    });
-    const first = world.net.firstRoad();
+  function planKey() {
+    return `${plan.biome}|${plan.visits.join(',')}|${Math.floor(plan.odometer / ZONE_M)}`;
+  }
+
+  /** Байк снова на нуле той же сети. Развязку заново не кладём. */
+  function seatAtOrigin() {
+    const first = world.net.get(originId);
     world.ride = { roadId: first.id, s: 0, lat: 0 };
     world.trip = new Trip(world.net, world.ride);
     lastOdo = 0;
@@ -121,6 +120,34 @@ export function initRoads() {
     G.START_LANE = rightmostWith(first.section(0)).offset;
     rebuildRoute();
     applyLimits();
+  }
+
+  /**
+   * Новая сеть от начала координат: заезд начинается на шоссе текущего биома.
+   * Пока биом, визиты и зона те же и старт не выброшен, сеть меню остаётся:
+   * клик «Старт» не строит развязку второй раз.
+   */
+  function reset() {
+    const key = planKey();
+    if (world.net && originId && key === builtKey && world.net.has(originId)) {
+      world.net.unpinAll();
+      seatAtOrigin();
+      return;
+    }
+    world.net = new RoadNetwork({
+      start: { x: 0, z: 0, heading: 0 },
+      biome: plan.biome,
+      visits: plan.visits,
+      zone: Math.floor(plan.odometer / ZONE_M),
+      firstDiverge: FIRST_DIVERGE_M,
+    });
+    const first = world.net.firstRoad();
+    originId = first.id;
+    builtKey = key;
+    // Развязка кладётся на загрузке и при смене плана, не в первом кадре заезда.
+    world.net.layInterchange(originId);
+    world.net.pinStart(originId);
+    seatAtOrigin();
   }
 
   /** Байк въехал в другой биом: план запоминает визит, остальные модули узнают через хук. */
@@ -155,11 +182,12 @@ export function initRoads() {
     const moved = world.net.advance({ ...world.ride, lat: G.laneOffset }, ds);
     for (const event of moved.events) {
       world.trip.record(event);
-      G.laneOffset += event.shift;
+      // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.
       if (G.laneAssistTarget != null) G.laneAssistTarget += event.shift;
       if (G.onRoadHandoff) G.onRoadHandoff(event);
     }
-    world.ride = { ...moved.ride, lat: G.laneOffset };
+    G.laneOffset = moved.ride.lat;
+    world.ride = moved.ride;
     rebuildRoute();
     applyLimits();
     noteBiome();

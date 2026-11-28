@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cylinder } from './geom.js';
+import { decorWild } from './decorPlace.js';
 import { G } from './state.js';
 import { smooth01 } from './engine/profile.js';
 
@@ -159,8 +160,7 @@ export function initForest() {
   function makePlacement(s, depth, side, type, scale, yaw, tiltX, tiltZ) {
     let k = 1;
     if (FOREST_INDEX >= 0) {
-      const w = G.roads.weights(s);
-      k = smooth01(((w[FOREST_INDEX] || 0) - 0.03) / 0.45);
+      k = smooth01(((G.roads.weight(s, FOREST_INDEX) || 0) - 0.03) / 0.45);
       if (k < 0.02) return null;
     }
     return { s, depth, side, type, scale: scale * k, yaw, tiltX, tiltZ };
@@ -186,6 +186,7 @@ export function initForest() {
   }
 
   function fillTree(p, counters) {
+    if (!decorWild(p.s, p.side, p.depth)) return;
     const flank = G.roads.flank(p.s, p.side, p.depth);
     if (!flank) return;
     G.placeBeside(dummy, p.s, flank.lat, G.groundOffset(flank.lat, p.s));

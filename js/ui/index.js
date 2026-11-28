@@ -8,14 +8,15 @@
  *   outfitScreen.js       — экипировка и 3D-предпросмотр гонщика
  *   achievementsScreen.js — сетка достижений
  *   achievementToast.js   — всплывающий тост нового достижения
- *   settings.js           — настройки с вкладками и подэкраны эффектов
+ *   settings/             — вкладки, подэкраны эффектов и возврат назад
  * ========================================================================= */
 import { resetRun } from '../engine/rules.js';
 import { G } from '../state.js';
 import { onAchievementUnlock } from './achievementToast.js';
 import { builtAt, renderMainMenu } from './mainMenu.js';
 import { crashGame, startGame } from './run.js';
-import { leaveSettings, renderSettings } from './settings.js';
+import { leaveSettings } from './settings/chrome.js';
+import { renderSettings } from './settings/index.js';
 
 export function initUi() {
   const buildBadge = G.$('badge-build');

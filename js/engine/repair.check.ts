@@ -30,30 +30,30 @@ for (const biome of ['field', 'forest', 'mountain', 'embankment']) {
 assert(REPAIR_ALLOWED_BIOMES.length === 2, 'разрешены ровно два биома');
 
 const clear: RepairSiteInput = {
-  splitAt: () => 0,
+  junctionAt: () => false,
   allowedAt: () => true,
   structures: [],
   ramps: [],
-  exits: [],
+  stops: [],
   repairs: [],
 };
-const at = (s: number) => repairSiteClear(1000, { ...clear, splitAt: (x) => (Math.abs(x - s) < 1 ? 1 : 0) });
+const at = (s: number) => repairSiteClear(1000, { ...clear, junctionAt: (x) => Math.abs(x - s) < 1 });
 
 assert(repairSiteClear(1000, clear), 'свободная площадка проходит');
 assert(!repairSiteClear(NaN, clear), 'нечисловая координата не проходит');
 assert(!repairSiteClear(1000, { ...clear, allowedAt: () => false }), 'запрещённый биом не проходит');
-assert(!at(1000), 'развилка на площадке не проходит');
-assert(!at(900), 'развилка за 100 м до площадки не проходит');
-assert(!at(1100), 'развилка через 100 м после площадки не проходит');
-assert(at(880), 'развилка дальше 100 м не мешает');
+assert(!at(1000), 'развязка на площадке не проходит');
+assert(!at(900), 'развязка за 100 м до площадки не проходит');
+assert(!at(1100), 'развязка через 100 м после площадки не проходит');
+assert(at(880), 'развязка дальше 100 м не мешает');
 
 assert(!repairSiteClear(1000, { ...clear, structures: [{ s: 1000, visible: true }] }), 'мост над площадкой не проходит');
 assert(!repairSiteClear(1000, { ...clear, structures: [{ s: 900, visible: true }] }), 'мост в окне подъезда не проходит');
 assert(repairSiteClear(1000, { ...clear, structures: [{ s: 900, visible: false }] }), 'невидимый мост не мешает');
 assert(!repairSiteClear(1000, { ...clear, ramps: [{ s: 1040 }] }), 'трамплин рядом не проходит');
 assert(repairSiteClear(1000, { ...clear, ramps: [{ s: 1060 }] }), 'далёкий трамплин не мешает');
-assert(!repairSiteClear(1000, { ...clear, exits: [{ s: 960 }] }), 'съезд рядом не проходит');
-assert(repairSiteClear(1000, { ...clear, exits: [{ s: 940 }] }), 'далёкий съезд не мешает');
+assert(!repairSiteClear(1000, { ...clear, stops: [{ s: 960 }] }), 'остановка рядом не проходит');
+assert(repairSiteClear(1000, { ...clear, stops: [{ s: 940 }] }), 'далёкая остановка не мешает');
 assert(!repairSiteClear(1000, { ...clear, repairs: [{ s: 1100, active: true }] }), 'второй ремонт рядом не проходит');
 assert(repairSiteClear(1000, { ...clear, repairs: [{ s: 1100, active: false }] }), 'неактивный ремонт не мешает');
 

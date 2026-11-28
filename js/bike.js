@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from './state.js';
-import { buildMotorcycle } from './models/motorcycle.js';
+import { buildMotorcycle } from './models/motorcycle/index.js';
 import { buildQuteExterior } from './models/qute.js';
 import { buildCockpits } from './models/cockpit.js';
 
@@ -111,7 +111,7 @@ export function initBike() {
     if (G.avengerCockpitTankGroup) G.avengerCockpitTankGroup.visible = isAvenger;
     if (G.dominarCockpitTankGroup) G.dominarCockpitTankGroup.visible = isDominar;
     // Приборка общая: и цифровая, и аналоговая рисуются в один G.dashTex,
-    // поэтому экран не скрываем — переключается только стиль отрисовки в camera.js.
+    // поэтому экран не скрываем — переключается только стиль отрисовки в camera/dashboard.js.
     if (G.bikeCockpitDashScreen) G.bikeCockpitDashScreen.visible = true;
     if (G.roundDashBezelGroup) G.roundDashBezelGroup.visible = hudStyle === 'round';
   }

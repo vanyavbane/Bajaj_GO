@@ -10,7 +10,7 @@ import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
-import { renderSettings } from './settings.js';
+import { renderSettings } from './settings/index.js';
 import { renderShop } from './shop.js';
 
 const $ = G.$;

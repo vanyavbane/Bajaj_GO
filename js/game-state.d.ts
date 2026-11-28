@@ -338,7 +338,10 @@ export interface SceneryEntry {
   meshes: THREE.Object3D[];
   lodFar: boolean;
   yaw: number;
-  lat: number;
+  /** Габарит в локальных осях группы, до поворота и масштаба. */
+  box: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Лишний отступ вглубь обочины, если место есть. */
+  extra: number;
   ds: number;
   spin: ScenerySpin | null;
 }

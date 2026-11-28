@@ -48,6 +48,12 @@ export function clear(x, z, margin = 1, except = null) {
   return true;
 }
 
+/**
+ * Дальше этого зазора чужой асфальт не ищется.
+ * Вернувшиеся 95 м значат «препятствия нет», а не стену на 95-м метре.
+ */
+export const FREE_OPEN = 95;
+
 /** Кэш свободного места сбоку: по сетке 2 м одометра, сбрасывается со сменой маршрута. */
 const freeCache = new Map();
 let freeVersion = -1;
@@ -55,8 +61,9 @@ let freeVersion = -1;
 /**
  * Сколько метров за кромкой дороги маршрута свободно до чужого асфальта, не больше `max`.
  * Откос и декор не ложатся на соседнюю дорогу: у съезда рядом шоссе A, у въезда — B.
+ * Значение FREE_OPEN — поиск остановился, дороги в этом окне нет.
  */
-export function freeSide(s, side, max = 95) {
+export function freeSide(s, side, max = FREE_OPEN) {
   if (freeVersion !== world.version) {
     freeCache.clear();
     freeVersion = world.version;
@@ -66,11 +73,11 @@ export function freeSide(s, side, max = 95) {
   const key = grid * 2 + (sign > 0 ? 1 : 0);
   const hit = freeCache.get(key);
   if (hit != null) return Math.min(hit, max);
-  let free = 95;
+  let free = FREE_OPEN;
   if (nearJunction(grid, 260)) {
     const at = world.route.at(grid);
     const e = edge(grid, sign);
-    for (let d = 1; d <= 95; d += 3) {
+    for (let d = 1; d <= FREE_OPEN; d += 3) {
       const p = at.road.embed(at.s, e + sign * d);
       if (!clear(p.x, p.z, 0.5, at.road)) {
         free = Math.max(0, d - 2);

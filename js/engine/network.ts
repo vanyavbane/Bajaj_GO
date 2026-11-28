@@ -52,6 +52,11 @@ export interface HandoffEvent extends Handoff {
   to: string;
   /** Биом новой дороги, если она шоссе. */
   biome: number | null;
+  /**
+   * Стык для lat до увода полосы на этом отрезке.
+   * `shift` — для lat, который уже доехал до носа. Маршрут переносит сегодняшнее смещение через `hold`.
+   */
+  hold: Handoff;
 }
 
 /** Что шоссе знает о своей развязке ещё до того, как она построена. */
@@ -101,6 +106,8 @@ export interface NetworkStart {
 export class RoadNetwork {
   private readonly roads = new Map<string, Road>();
   private readonly plans = new Map<string, HighwayPlan>();
+  /** Старт заезда и его развязка: меню может уехать далеко, а новый заезд начинается здесь. */
+  private readonly pinned = new Set<string>();
   readonly junctions: AnyJunction[] = [];
   private serial = 0;
 
@@ -268,6 +275,23 @@ export class RoadNetwork {
     plan.laid = { ramp, b, next, diverge, merge, crossing, onward };
   }
 
+  /**
+   * Оставляет шоссе и уже положенную развязку при чистке.
+   * Снимается, когда заезд начался и эти дороги снова можно выбросить позади.
+   */
+  pinStart(id: string): void {
+    this.pinned.add(id);
+    const laid = this.plans.get(id)?.laid;
+    if (!laid) return;
+    this.pinned.add(laid.ramp.id);
+    this.pinned.add(laid.b.id);
+    this.pinned.add(laid.next.id);
+  }
+
+  unpinAll(): void {
+    this.pinned.clear();
+  }
+
   /** Кладёт развязку, если дорога игрока к ней подъехала. */
   ensureAhead(ride: Ride): void {
     const plan = this.plans.get(ride.roadId);
@@ -299,7 +323,7 @@ export class RoadNetwork {
     }
     const dropped: string[] = [];
     for (const road of this.roads.values()) {
-      if (ahead.has(road.id)) continue;
+      if (ahead.has(road.id) || this.pinned.has(road.id)) continue;
       let near = false;
       for (let s = 0; s <= road.length && !near; s += 25) {
         const p = road.pose(s);
@@ -329,18 +353,28 @@ export class RoadNetwork {
   advance(ride: Ride, ds: number): { ride: Ride; events: HandoffEvent[] } {
     const events: HandoffEvent[] = [];
     let cur: Ride = { ...ride, s: ride.s + ds };
+    // До первого перехода это s до шага. После перехода — точка входа на новую
+    // дорогу, ещё без хвоста шага: иначе клин, который хвост уже пересёк, пропущен.
+    let prevS = ride.s;
+    // Lat маршрута: увод полосы его не двигает, только сам стык.
+    let holdLat = ride.lat;
     for (let guard = 0; guard < 4; guard++) {
       this.ensureAhead(cur);
       const road = this.roads.get(cur.roadId);
       if (!road) break;
-      const prevS = cur.s - (guard === 0 ? ds : 0);
+      cur = { ...cur, lat: road.followLane(prevS, cur.s, cur.lat) };
       let moved = false;
       for (const j of road.junctions) {
         if (j.kind === 'crossing') continue;
         const pass = j.pass(road, prevS, cur.s, cur.lat);
         if (!pass) continue;
         const biome = pass.to.kind === 'highway' ? (this.plans.get(pass.to.id)?.biome ?? null) : null;
-        events.push({ fromS: pass.fromS, toS: pass.toS, shift: pass.shift, kind: j.kind, from: road.id, to: pass.to.id, biome });
+        const crossed: Handoff = { fromS: pass.fromS, toS: pass.toS, shift: pass.shift };
+        const diverge = j.kind === 'diverge' ? road.divergeHere() : null;
+        const hold = diverge ? diverge.handoffAt(holdLat) : crossed;
+        events.push({ ...crossed, kind: j.kind, from: road.id, to: pass.to.id, biome, hold });
+        holdLat += hold.shift;
+        prevS = pass.toS;
         cur = this.hand(cur, pass, pass.to.id);
         moved = true;
         break;

@@ -126,6 +126,47 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   assert(aux != null && Math.abs(decel.right - (decel.coreRight + 4.75)) < 0.05, 'полоса торможения на всю ширину вдоль A');
   const after = host.section(plan.divergeS + plan.ix.rampGoreS + 5);
   assert(after.lanes.every((lane) => lane.aux == null), 'после клина полосы торможения нет');
+  const opening = host.section(plan.divergeS + 15);
+  const openingLane = opening.lanes.find((lane) => lane.aux === 'decel');
+  assert(
+    openingLane != null && openingLane.offset > opening.coreRight && openingLane.offset < opening.right - 0.4,
+    'на клине ось полосы торможения внутри уже открытого асфальта',
+  );
+  // Полоса на отводе уходит вбок. Кто в ней стоит и не рулит — остаётся в ней и берёт съезд.
+  const attached = plan.divergeS + plan.ix.shape.taper + 20;
+  const heldLane = host.section(attached).lanes.find((lane) => lane.aux === 'decel');
+  const through = host.section(attached).lanes.filter((lane) => lane.direction === 'with' && lane.aux == null).pop();
+  assert(heldLane != null && through != null, 'перед отводом есть и ход, и полоса торможения');
+  const gore = plan.divergeS + plan.ix.rampGoreS;
+  const held = net.advance({ roadId: host.id, s: attached, lat: heldLane!.offset }, gore - attached + 8);
+  assert(held.events.some((event) => event.kind === 'diverge'), 'без руля полоса торможения сама вывозит на съезд');
+  assert(net.get(held.ride.roadId).kind === 'ramp', 'после отвода байк на съезде');
+  const stayed = net.advance({ roadId: host.id, s: attached, lat: through!.offset }, gore - attached + 8);
+  assert(!stayed.events.some((event) => event.kind === 'diverge'), 'попутная полоса на съезд не уезжает');
+  assert(stayed.ride.lat <= host.section(gore + 1).coreRight + 0.05, 'попутная не остаётся в зазоре клина');
+  // Зазор только что открылся. Ближняя к полосе сторона входит в неё, ближняя к ходу остаётся на шоссе.
+  let gapS = gore;
+  for (let s = attached; s < gore; s += 2) {
+    const here = host.section(s);
+    const lane = here.lanes.find((item) => item.aux === 'decel');
+    if (!lane) continue;
+    const gap = lane.offset - 2.375 - here.coreRight;
+    if (gap > 0.8 && gap < 1.4) {
+      gapS = s;
+      break;
+    }
+  }
+  const gapSec = host.section(gapS);
+  const gapLane = gapSec.lanes.find((lane) => lane.aux === 'decel');
+  assert(gapLane != null && gapS < gore, 'в отводе есть короткий зазор клина');
+  const gapInner = gapLane!.offset - 2.375;
+  const gapEdge = gapSec.coreRight;
+  const gapMid = (gapEdge + gapInner) * 0.5;
+  const intoLane = net.advance({ roadId: host.id, s: gapS, lat: (gapMid + gapInner) * 0.5 }, gore - gapS + 8);
+  const ontoRoad = net.advance({ roadId: host.id, s: gapS, lat: (gapEdge + gapMid) * 0.5 }, gore - gapS + 8);
+  assert(intoLane.events.some((event) => event.kind === 'diverge'), 'правая половина зазора входит в полосу торможения');
+  assert(!ontoRoad.events.some((event) => event.kind === 'diverge'), 'левая половина зазора остаётся на шоссе');
+  assert(ontoRoad.ride.lat <= host.section(gore + 1).coreRight + 0.05, 'левая половина зазора доходит до кромки хода');
   let prevRight = host.section(plan.divergeS).right;
   for (let s = plan.divergeS; s < plan.divergeS + plan.ix.rampGoreS; s += 1) {
     const r = host.section(s).right;
@@ -257,6 +298,20 @@ log?.('network ok');
   const plan = net.planOf(host.id)!;
   const moved = net.advance({ roadId: host.id, s: plan.endS - 1, lat: 0 }, 2);
   assert(moved.events[0]?.kind === 'continue' && moved.ride.roadId === onward.roads()[1]?.id, 'конец шоссе ведёт на продолжение');
+  // Хвост того же шага уже за носом клина следующей развязки. Вход на новую
+  // дорогу — s = 0, поэтому клин этого шага не пропускается.
+  const next = onward.kind === 'continue' ? onward.to : null;
+  const nextPlan = next ? net.planOf(next.id) : null;
+  assert(next != null && nextPlan != null, 'у продолжения есть своя развязка');
+  if (next == null || nextPlan == null) throw new Error('unreachable');
+  const pastGore = nextPlan.divergeS + nextPlan.ix.rampGoreS + 20;
+  const jumped = net.advance({ roadId: host.id, s: plan.endS - 1, lat: 40 }, pastGore + 1);
+  assert(jumped.events[0]?.kind === 'continue', 'большой шаг сначала кончает шоссе');
+  assert(
+    jumped.events.some((event) => event.kind === 'diverge' && event.from === next.id),
+    `большой шаг не пропускает клин следующей развязки (${jumped.events.map((event) => event.kind).join(',')})`,
+  );
+  assert(net.get(jumped.ride.roadId).kind === 'ramp', 'после этого клина байк на съезде');
   // Снимок для отладки перечисляет все дороги и узлы.
   const dump = net.describe();
   assert(net.all().every((road) => dump.includes(road.id)) && dump.includes('diverge') && dump.includes('crossing'), 'describe() видит всю сеть');

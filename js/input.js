@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { DRIVE_KEYS, isCameraKey, isCameraLetter, isHighBeamKey, isPauseKey } from './shortcuts.js';
 
 export function initInput() {
   const $ = G.$;
@@ -15,7 +16,7 @@ export function initInput() {
     if (isDown) {
       if (G.currentScreen === 'camsettings') {
         if (e.key === 'Escape') { e.preventDefault(); G.leaveCameraSettings(); return; }
-        if (k === 't' || k === 'c' || k === 'v' || k === 'е' || k === 'с' || k === 'м') { e.preventDefault(); return; }
+        if (isCameraLetter(e)) { e.preventDefault(); return; }
       }
 
       if (G.currentScreen === 'settings') {
@@ -26,7 +27,7 @@ export function initInput() {
         }
       }
 
-      if (e.key === 'Escape' || e.code === 'KeyP' || k === 'p' || k === 'з') {
+      if (isPauseKey(e)) {
         if (G.uiModal) {
           if (G.modalKind === 'exit') { e.preventDefault(); G.closeOverlayToGame(); }
           return;
@@ -46,32 +47,26 @@ export function initInput() {
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
-      if (driving && (k === 'f' || e.code === 'KeyF')) {
+      if (driving && isHighBeamKey(e)) {
         G.triggerHighBeam();
         e.preventDefault();
         return;
       }
       const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
-      if (cameraOpen && (k === 't' || k === 'c' || k === 'v' || k === 'е' || k === 'с' || k === 'м' || e.code === 'KeyT' || e.code === 'KeyC' || e.code === 'KeyV')) {
+      if (cameraOpen && isCameraKey(e)) {
         G.toggleCameraMode();
         e.preventDefault();
         return;
       }
     }
 
-    const map = {
-      arrowleft: 'left', a: 'left', ф: 'left',
-      arrowright: 'right', d: 'right', в: 'right',
-      arrowup: 'gas', w: 'gas', ц: 'gas', ' ': 'gas',
-      arrowdown: 'brake', s: 'brake', ы: 'brake'
-    };
-    if (map[k]) {
+    if (DRIVE_KEYS[k]) {
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
       if (isDown && !driving) {
         e.preventDefault();
         return;
       }
-      G.keys[map[k]] = isDown;
+      G.keys[DRIVE_KEYS[k]] = isDown;
       e.preventDefault();
     }
   }

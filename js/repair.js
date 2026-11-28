@@ -221,15 +221,14 @@ export function initRepair() {
 
   function siteBlocked(s) {
     return !repairSiteClear(s, {
-      // Развязка вместо развилки: на съезде, полосе торможения, разгонной и у моста ремонта нет.
-      splitAt: (at) => (G.roads.nearJunction(at, 0) ? 1 : 0),
+      junctionAt: (at) => G.roads.nearJunction(at, 0),
       allowedAt,
       structures: (G.megaStructures || []).map((ms) => ({
         s: ms.userData ? ms.userData.s : NaN,
         visible: ms.visible !== false,
       })),
       ramps: G.rampsPool || [],
-      exits: G.exitPool || [],
+      stops: G.exitPool || [],
       repairs: G.repairPool || [],
     });
   }

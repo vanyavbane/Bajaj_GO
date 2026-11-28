@@ -244,17 +244,17 @@ export function initAtmosphere() {
     // ox — вправо от курса, oz — вдоль: отрицательный oz впереди, как на прямой вдоль −Z.
     const cloudAt = (ox, oz) => [px + -cfz * ox - cfx * oz, pz + cfx * ox - cfz * oz];
 
-    if (!G.started && !G.ended) {
-      G.sunBody.position.set(px + 28, 36, pz - 275);
-      G.sunBody.visible = true;
-      G.moonBody.visible = false;
-    } else {
-      const sunAngle = G.todCycleTime * Math.PI * 2;
-      G.sunBody.position.set(px + Math.cos(sunAngle) * 180, Math.sin(sunAngle) * 140 + 35, pz - 260);
-      G.sunBody.visible = G.sunBody.position.y > -10;
-      G.moonBody.position.set(px - Math.cos(sunAngle) * 180, -Math.sin(sunAngle) * 140 + 35, pz - 260);
-      G.moonBody.visible = G.moonBody.position.y > -10;
-    }
+    // Палитра считает 0.385 закатом, а синус без сдвига опускает солнце
+    // к горизонту только к 0.5. Из-за этого старт заезда гасил окна и фонари,
+    // хотя меню на тех же часах держало солнце низко. Сдвиг 0.115 совпадает
+    // с этой высотой и для меню, и для заезда.
+    const sunAngle = (G.todCycleTime + 0.115) * Math.PI * 2;
+    const sunLift = Math.sin(sunAngle) * 140 + 35;
+    const moonLift = -Math.sin(sunAngle) * 140 + 35;
+    G.sunBody.position.set(px + Math.cos(sunAngle) * 180, sunLift, pz - 260);
+    G.sunBody.visible = sunLift > -10;
+    G.moonBody.position.set(px - Math.cos(sunAngle) * 180, moonLift, pz - 260);
+    G.moonBody.visible = moonLift > -10;
 
     for (let ci = 0; ci < G.clouds.length; ci++) {
       const c = G.clouds[ci];

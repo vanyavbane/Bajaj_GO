@@ -177,20 +177,63 @@ export abstract class Road {
     return null;
   }
 
+  /** Вспомогательная полоса, которую отрезок (prevS, s) задевает. */
+  private auxCrossing(prevS: number, s: number): AuxLane | null {
+    let best: AuxLane | null = null;
+    for (const aux of this.auxLanes) {
+      if (aux.to <= prevS || aux.from >= s) continue;
+      if (!best || aux.from < best.from) best = aux;
+    }
+    return best;
+  }
+
+  /**
+   * Доля от левого края полосы сохраняется, пока полоса раскрывается и уходит вбок.
+   * Левее кромки хода lat не меняется. В зазоре клина ближняя сторона забирает
+   * себе: к ходу — сползание на кромку, к полосе — вход в неё. Скачка нет.
+   */
+  followLane(prevS: number, s: number, lat: number): number {
+    if (!(s > prevS)) return lat;
+    const aux = this.auxCrossing(prevS, s);
+    if (!aux) return lat;
+    const from = Math.max(prevS, aux.from);
+    const to = Math.min(s, aux.to);
+    if (!(to > from)) return lat;
+    const a = this.auxSpan(aux, this.section(from).coreRight, from);
+    const b = this.auxSpan(aux, this.section(to).coreRight, to);
+    const width = a.right - a.left;
+    if (width > 0.2 && lat > a.left && b.right > b.left) {
+      return b.left + (lat - a.left) * ((b.right - b.left) / width);
+    }
+    if (aux.kind !== 'decel' || lat <= a.edge || !(a.left > a.edge + 0.2)) return lat;
+    const growth = Math.max(0, (b.left - b.edge) - (a.left - a.edge));
+    const mid = (a.edge + a.left) * 0.5;
+    if (lat < mid) return Math.max(b.edge, lat - growth);
+    const leftOfLane = Math.max(0, a.left - lat - growth);
+    return b.left - leftOfLane;
+  }
+
+  /** Отрезок уже открытой вспомогательной полосы. `edge` — правая кромка хода, без этой полосы. */
+  private auxSpan(aux: AuxLane, edge: number, s: number): { edge: number; left: number; right: number } {
+    const open = Math.min(1, Math.max(0, aux.open(s)));
+    const inner = aux.center(s) - aux.width * 0.5;
+    const outer = inner + aux.width * open;
+    const left = Math.max(edge, inner);
+    return { edge, left, right: Math.max(left, outer) };
+  }
+
   section(s: number): Section {
     const core = this.core(s);
     const lanes: RoadLane[] = core.lanes.map((lane) => ({ ...lane, aux: null }));
     let right = core.half;
     const aux = this.auxAt(s);
     if (aux) {
-      const open = Math.min(1, Math.max(0, aux.open(s)));
-      const center = aux.center(s);
-      // Внешняя кромка — край раскрытой части полосы; внутренняя прилегает к ходу, зазор залит.
-      right = Math.max(right, center - aux.width * 0.5 + aux.width * open);
-      if (open > 0) {
+      const span = this.auxSpan(aux, core.half, s);
+      right = Math.max(right, span.right);
+      if (span.right - span.left > 0.05) {
         lanes.push({
           index: lanes.length,
-          offset: center,
+          offset: (span.left + span.right) * 0.5,
           speed: aux.speed,
           direction: 'with',
           side: 'right',

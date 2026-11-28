@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
 import { BIOMES } from './engine/biomes.js';
+import { decorContext } from './decorPlace.js';
+import { fitDecor } from './engine/decor.js';
 import { keepInWindow } from './engine/stream.js';
 import { G } from './state.js';
 
@@ -9,7 +11,8 @@ import { G } from './state.js';
  * -------------------------------------------------------------------------
  * Лес, горы и набережная живут в своих модулях, город — в roadside.js.
  * Здесь только объекты, которые биом ставит слотами по обочине.
- * Дорогу они читают через G: кромки, позу обочины и высоту земли.
+ * Место считает fitDecor: бровка, ряд домов, вода набережной и чужая дорога.
+ * Дорогу слот читает через G: кромки, позу обочины и высоту земли.
  * ========================================================================= */
 
 const SCENERY_SLOTS = 20;
@@ -182,6 +185,17 @@ function buildMkadVariant(variant) {
   return { group: g, lat, spin: null };
 }
 
+/** Габарит группы в её локальных осях, без поворота, которым она смотрит на дорогу. */
+function footprint(group) {
+  const yaw = group.rotation.y;
+  group.rotation.set(0, 0, 0);
+  group.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(group);
+  group.rotation.y = yaw;
+  if (bounds.isEmpty()) return { minX: -0.5, maxX: 0.5, minZ: -0.5, maxZ: 0.5 };
+  return { minX: bounds.min.x, maxX: bounds.max.x, minZ: bounds.min.z, maxZ: bounds.max.z };
+}
+
 function buildVariant(biome, variant) {
   const id = BIOMES[biome] && BIOMES[biome].id;
   if (id === 'field') return buildFieldVariant(variant);
@@ -222,7 +236,8 @@ export function initBiomeWorld() {
           meshes,
           lodFar: false,
           yaw: built.group.rotation.y,
-          lat: built.lat + ((i + biome) % 3) * 2.2,
+          box: footprint(built.group),
+          extra: ((i + biome) % 3) * 2.2,
           ds: (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4,
           spin: built.spin
         });
@@ -249,10 +264,20 @@ export function initBiomeWorld() {
           const sceneryScale = BIOMES[entry.biome].sceneryScale || 1;
           entry.group.scale.setScalar(sceneryScale);
           const sideSign = side < 0 ? -1 : 1;
-          const edge = G.roads.edge(s, sideSign);
-          const lat = edge + sideSign * Math.max(8, entry.lat - Math.abs(edge));
-          // У развязки сбоку бывает чужая дорога, у моста — коридор нижнего шоссе.
-          if (G.roads.freeSide(s, sideSign) < Math.abs(lat - edge) + 12 || G.roads.nearCrossing(s, 40)) {
+          const here = decorContext(s, sideSign);
+          const lat = fitDecor({
+            edge: G.roads.edge(s, sideSign),
+            side: here.side,
+            city: here.city,
+            embankment: here.embankment,
+            free: here.free,
+            blocked: here.blocked,
+            box: entry.box,
+            yaw: entry.yaw,
+            scale: sceneryScale,
+            extra: entry.extra
+          });
+          if (lat == null) {
             entry.group.visible = false;
             continue;
           }
