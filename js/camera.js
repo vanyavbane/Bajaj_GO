@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { button, heading, panel, slider } from '@bajajgo/design';
+import { button, callout, heading, panel, slider } from '@bajajgo/design';
 import { bikePaint, isQuteBody, isYuraType } from './engine/vehicle.js';
 import { grouped, rubles, runDistance } from './engine/money.js';
 import { G } from './state.js';
@@ -18,11 +18,14 @@ export function initCamera() {
 
   // Профили камеры от первого лица: отдельно для каждого мотоцикла.
   // { ns125: { fov: 100, height: 0.35 }, ... }
+  // У Qute низкая посадка: общая высота 0.35 ставит глаз почти под крышей,
+  // поэтому пол и педали выходят из кадра. Свой дефолт ниже.
   const CAM_PROFILE_KEY = 'bajajGO_camprofiles';
   const CAM_FOV_DEFAULT = 100;
   const CAM_FOV_MIN = 60;
   const CAM_FOV_MAX = 160;
   const CAM_HEIGHT_DEFAULT = 0.35;
+  const CAM_HEIGHT_QUTE = -0.02;
   const CAM_HEIGHT_MIN = -1.5;
   const CAM_HEIGHT_MAX = 1.5;
   let camProfiles = {};
@@ -36,9 +39,11 @@ export function initCamera() {
     const p = camProfiles[bikeId] || {};
     const fov = Number(p.fov);
     const height = Number(p.height);
+    const qute = typeof bikeId === 'string' && bikeId.toLowerCase().startsWith('qute');
+    const defaultHeight = qute ? CAM_HEIGHT_QUTE : CAM_HEIGHT_DEFAULT;
     return {
       fov: clamp(Number.isFinite(fov) ? fov : CAM_FOV_DEFAULT, CAM_FOV_MIN, CAM_FOV_MAX),
-      height: clamp(Number.isFinite(height) ? height : CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MIN, CAM_HEIGHT_MAX)
+      height: clamp(Number.isFinite(height) ? height : defaultHeight, CAM_HEIGHT_MIN, CAM_HEIGHT_MAX)
     };
   }
   G.getCamProfile = getCamProfile;
@@ -90,7 +95,8 @@ export function initCamera() {
     if (G.started && !G.ended) {
       tpHud.hidden = !effectiveThirdPerson;
       if (badgeCam) {
-        badgeCam.textContent = effectiveThirdPerson ? '🎥 3-Е ЛИЦО (T/C)' : '🎥 КОКПИТ (T/C)';
+        const camLabel = badgeCam.querySelector('span');
+        if (camLabel) camLabel.textContent = effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)';
       }
       if (hintSub) {
         hintSub.textContent = effectiveThirdPerson
@@ -120,7 +126,7 @@ export function initCamera() {
   /* ---------- Круглая аналоговая приборка Boxer / Avenger ---------- */
   const roundDash = { bg: null, chrome: null };
 
-  function drawRoundDashboard(speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd) {
+  function drawRoundDashboard(speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText) {
     const ctx = G.dashCtx;
     if (!roundDash.bg) {
       roundDash.bg = ctx.createLinearGradient(0, 0, 0, 256);
@@ -141,6 +147,22 @@ export function initCamera() {
     ctx.strokeStyle = '#313131';
     ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, 492, 236);
+
+    // Тахометр: та же шкала, что и на цифровой приборке, но над круглыми циферблатами.
+    const tachBars = 22;
+    const tachGap = 2;
+    const tachW = 464;
+    const tachBarW = (tachW - tachGap * (tachBars - 1)) / tachBars;
+    for (let i = 0; i < tachBars; i++) {
+      const active = (i / tachBars) <= rpmFrac;
+      ctx.fillStyle = !active ? '#163042' : (i > 17 ? '#ff1744' : i > 13 ? '#ffab00' : '#00e5ff');
+      ctx.fillRect(24 + i * (tachBarW + tachGap), 14, tachBarW, 7);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd54f';
+    ctx.font = '900 14px system-ui,Arial';
+    ctx.fillText(gearText === 'N' ? 'N' : 'G' + gearText, 256, 34);
 
     const accent = '#' + G.accentMat.color.getHexString();
     const speedFrac = clamp(maxSpd > 0 ? speedVal / maxSpd : 0, 0, 1);
@@ -306,17 +328,20 @@ export function initCamera() {
     const maxSpd = effStats.maxSpeed;
     const bike = G.selectedBike();
     const hudStyle = bike.hudStyle || 'digital';
-    const gear = speedVal < 2 ? 'N' : Math.min(6, Math.max(1, Math.ceil((speedVal / maxSpd) * 6)));
+    const gear = G.gearbox ? G.gearbox.gear : 0;
+    const gearText = gear === 0 ? 'N' : String(gear);
+    // Обороты и передача приходят из коробки, а не из скорости по вариаторной кривой.
+    const rpmFrac = G.gearbox ? G.gearbox.rpmFrac : clamp(speedVal / maxSpd, 0, 1);
     const speedText = String(Math.round(speedVal));
     const distText = runDistance(distVal);
     const rubText = rubles(scoreVal);
 
     if (G.cameraMode === 'third' && G.started && !G.ended) {
-      const thirdKey = `${speedText}|${gear}|${distText}|${rubText}`;
+      const thirdKey = `${speedText}|${gearText}|${distText}|${rubText}`;
       if (thirdKey !== lastThirdKey) {
         lastThirdKey = thirdKey;
         $('tp-speed').textContent = speedText;
-        $('tp-gear').textContent = 'G' + gear;
+        $('tp-gear').textContent = gearText === 'N' ? 'N' : 'G' + gearText;
         $('tp-dist').textContent = distText;
         $('tp-rub').textContent = rubText;
       }
@@ -330,18 +355,17 @@ export function initCamera() {
       return;
     }
 
-    const dashKey = `${bike.id}|${hudStyle}|${speedText}|${distText}|${rubText}|${gear}|${maxSpd}|${multVal}|${highBeamActive ? 1 : 0}`;
+    const dashKey = `${bike.id}|${hudStyle}|${speedText}|${distText}|${rubText}|${gearText}|${rpmFrac.toFixed(3)}|${maxSpd}|${multVal}|${highBeamActive ? 1 : 0}`;
     if (dashKey === lastDashKey || now - lastDashDraw < 30) return;
     lastDashKey = dashKey;
     lastDashDraw = now;
 
     if (hudStyle === 'round') {
-      drawRoundDashboard(speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd);
+      drawRoundDashboard(speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
       G.dashTex.needsUpdate = true;
       return;
     }
 
-    const rpmFrac = clamp(speedVal / maxSpd, 0, 1);
     const isYura = effStats.isYura;
 
     if (!dashGrad) {
@@ -388,7 +412,7 @@ export function initCamera() {
 
     G.dashCtx.fillStyle = '#ffd54f';
     G.dashCtx.font = '900 28px system-ui,Segoe UI,Arial';
-    G.dashCtx.fillText('GEAR ' + gear, 264, 148);
+    G.dashCtx.fillText('GEAR ' + gearText, 264, 148);
 
     G.dashCtx.fillStyle = '#90caf9';
     G.dashCtx.font = '800 16px system-ui,Segoe UI,Arial';
@@ -413,7 +437,7 @@ export function initCamera() {
   function updateFollowCamera(dt, isQute) {
     const useThirdPersonCam = (!G.started || G.ended) || (G.cameraMode === 'third');
 
-    // Крен в поворотах: читаем кривизну профиля дороги, в горах усиливаем.
+    // Крен в поворотах: читаем кривизну профиля дороги.
     // Сглаживание ~6/с убирает дрожь и не даёт камере прыгать на стыках биомов.
     const driving = G.started && !G.ended;
     if (driving && G.runIntro > 0) G.runIntro = Math.max(0, G.runIntro - dt / 0.95);
@@ -424,12 +448,8 @@ export function initCamera() {
     }
     let targetRoll = 0;
     if (driving) {
-      const wts = G.roads.weights(G.playerS);
-      const mountainIndex = G.BIOMES.findIndex((b) => b.id === 'mountain');
-      const mountainWeight = mountainIndex >= 0 ? wts[mountainIndex] : 0;
       const speedFactor = clamp(G.speed / 55, 0.3, 1.25);
-      targetRoll = clamp(-G.roads.embed(G.playerS, G.laneOffset).curvature * 5.5, -0.055, 0.055)
-        * speedFactor * (1 + 0.9 * mountainWeight);
+      targetRoll = clamp(-G.roads.embed(G.playerS, G.laneOffset).curvature * 5.5, -0.055, 0.055) * speedFactor;
     }
     camBiomeRoll += (targetRoll - camBiomeRoll) * Math.min(1, dt * 6);
 
@@ -440,9 +460,13 @@ export function initCamera() {
       const profile = getCamProfile(G.selectedBikeId);
       const cockpitY = isQute ? 1.33 : 1.56;
       const cockpitZ = isQute ? -0.14 : 0.35;
-      G.riderPivot.position.set(0, cockpitY, cockpitZ);
+      const stuntPitch = (G.started && !G.ended && G.stunt) ? G.stunt.pitch : 0;
+      const stuntY = stuntPitch > 0 ? stuntPitch * 0.1 : stuntPitch * 0.08;
+      const stuntZ = stuntPitch > 0 ? -stuntPitch * 0.08 : -stuntPitch * 0.06;
+      const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
+      G.riderPivot.position.set(0, cockpitY + stuntY, cockpitZ + stuntZ);
       G.camera.position.set(0, profile.height + G.accelPitchOffset * 0.35, 0);
-      G.camera.rotation.set(G.accelPitchOffset * 0.4, 0, -G.steerVisual * (isQute ? 0.025 : 0.04) + camBiomeRoll);
+      G.camera.rotation.set(G.accelPitchOffset * 0.4 + stuntCamPitch, 0, -G.steerVisual * (isQute ? 0.025 : 0.04) + camBiomeRoll);
       if (Math.abs(G.camera.fov - profile.fov) > 0.01) {
         G.camera.fov = profile.fov;
         G.camera.aspect = innerWidth / innerHeight;
@@ -466,7 +490,7 @@ export function initCamera() {
         : (3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45))) + intro * 1.15;
 
       const camS = G.playerS - distBehind;
-      const camLatLogical = isMenuView ? (G.laneOffset - 1.4) : (G.laneOffset * 0.92);
+      const camLatLogical = G.laneOffset * (isMenuView ? 0.82 : 0.92) + (isMenuView ? -1.4 : 0);
       // lat байка — в кадре его дороги; позади после съезда может лежать другая дорога.
       const camLat = G.roads.carry(camLatLogical, camS);
       const camPose = G.roads.embed(camS, camLat);
@@ -476,16 +500,17 @@ export function initCamera() {
       const targetCamY = Math.max(minSafeY, G.roadY(G.playerS) + heightAboveRoad);
 
       const distSq = G.camPosSmooth.distanceToSquared(G.bikeRoot.position);
-      // При резком смещении дороги (съезд/переход) не прыгаем камерой мгновенно,
-      // а быстро догоняем цель, чтобы не было рывка.
-      const followRate = distSq > 2500 ? 1 : Math.min(1, dt * (distSq > 900 ? 22 : 11.5));
+      // Ось камеры теперь непрерывна на стыке ленты, поэтому ускорение
+      // догона на 30 м только само создавало рывок. Быстрый догон нужен лишь
+      // после телепорта, когда камера реально осталась далеко позади.
+      const followRate = distSq > 2500 ? 1 : Math.min(1, dt * 11.5);
       G.camPosSmooth.x = lerp(G.camPosSmooth.x, targetCamX, followRate);
       G.camPosSmooth.y = lerp(G.camPosSmooth.y, targetCamY, followRate);
       G.camPosSmooth.z = lerp(G.camPosSmooth.z, targetCamZ, followRate);
       G.camera.position.copy(G.camPosSmooth);
 
       const lookAheadS = G.playerS + (isMenuView ? 42 : 46);
-      const lookLatLogical = isMenuView ? 0.5 : (G.laneOffset * 0.55);
+      const lookLatLogical = G.laneOffset * (isMenuView ? 0.35 : 0.55);
       const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
       const lookPose = G.roads.embed(lookAheadS, lookLat);
       const targetLookX = lookPose.x;
@@ -643,10 +668,7 @@ export function initCamera() {
         ${heading('КАМЕРА · ПЕРВОЕ ЛИЦО', `ПРОФИЛЬ: ${b.name} · НАСТРОЙКИ ТОЛЬКО ДЛЯ КОКПИТА`)}
         <div class="cam-settings-body">
           <div class="cam-settings-col">
-            <div class="cam-profile-line">
-              Профиль камеры хранится отдельно для каждого мотоцикла и восстанавливается при его выборе.
-              Вид от третьего лица фиксированный.
-            </div>
+            ${callout('Профиль камеры хранится отдельно для каждого мотоцикла и восстанавливается при его выборе. Вид от третьего лица фиксированный.')}
             ${slider({
               id: 'cam-fov',
               valueId: 'cam-fov-val',
@@ -670,13 +692,13 @@ export function initCamera() {
               hint: `${CAM_HEIGHT_MIN.toFixed(2)} м — ниже · +${CAM_HEIGHT_MAX.toFixed(2)} м — выше`
             })}
             <div class="cam-status" id="cam-status"></div>
-            ${button({ id: 'cam-apply', variant: 'primary', icon: '✓', label: 'ПРИМЕНИТЬ' })}
-            ${button({ id: 'cam-reset', icon: '↺', label: 'СБРОСИТЬ ПО УМОЛЧАНИЮ' })}
-            ${button({ id: 'cam-back', label: '← НАЗАД' })}
+            ${button({ id: 'cam-apply', variant: 'primary', icon: 'check-lg', label: 'ПРИМЕНИТЬ' })}
+            ${button({ id: 'cam-reset', icon: 'arrow-counterclockwise', label: 'СБРОСИТЬ ПО УМОЛЧАНИЮ' })}
+            ${button({ id: 'cam-back', icon: 'arrow-left', label: 'НАЗАД' })}
           </div>
           <div class="cam-settings-col cam-preview-col">
             <div class="cam-preview-wrap">
-              <div class="cam-preview-tag">LIVE · КОКПИТ</div>
+              <sl-badge class="cam-preview-tag" variant="primary">LIVE · КОКПИТ</sl-badge>
               <div id="cam-preview"></div>
               <div class="cam-preview-note">Предпросмотр обновляется сразу при движении ползунков</div>
             </div>
@@ -690,14 +712,14 @@ export function initCamera() {
     const heightEl = /** @type {HTMLInputElement} */ ($('cam-height'));
     const statusEl = $('cam-status');
 
-    fovEl.addEventListener('input', () => {
+    fovEl.addEventListener('sl-input', () => {
       draftCamFov = clamp(Number(fovEl.value), CAM_FOV_MIN, CAM_FOV_MAX);
       $('cam-fov-val').textContent = String(Math.round(draftCamFov));
       statusEl.textContent = '';
       statusEl.className = 'cam-status';
     });
 
-    heightEl.addEventListener('input', () => {
+    heightEl.addEventListener('sl-input', () => {
       draftCamHeight = clamp(Number(heightEl.value), CAM_HEIGHT_MIN, CAM_HEIGHT_MAX);
       $('cam-height-val').textContent = draftCamHeight.toFixed(2);
       statusEl.textContent = '';

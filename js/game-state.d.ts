@@ -1,4 +1,6 @@
 import type * as THREE from 'three';
+import type { AudioSettings } from './engine/audio.ts';
+import type { GearboxState } from './engine/gearbox.ts';
 import type { BiomeDef, TrafficModel } from './engine/biomes.js';
 import type { LaneDirection } from './engine/lanes.js';
 import type { HandoffEvent, Ride, RoadNetwork } from './engine/network.js';
@@ -34,6 +36,67 @@ export interface BikeStats {
   variant?: BikeVariant;
   hudStyle?: HudStyle;
   swatches?: ColorSwatch[];
+}
+
+export interface AudioManagerApi {
+  init(): AudioContext | null;
+  context(): AudioContext | null;
+  bus(name: string): GainNode | null;
+  readonly settings: AudioSettings;
+  readonly active: boolean;
+  readonly engineId: string;
+  readonly pitch: number;
+  setPitch(value: number): void;
+  setVolume(bus: string, value: number): void;
+  setSoundOn(value: boolean): void;
+  toggleSound(): void;
+  reset(): void;
+  startRun(bikeId?: string, nightish?: boolean): void;
+  stopRun(): void;
+  setGameplayActive(value: boolean): void;
+  setPaused(value: boolean): void;
+  setNight(value: boolean): void;
+  setRain(level: number): void;
+  setRainSound(level: number): void;
+  playThunder(): void;
+  playSfx(key: string, opts?: { rate?: number; volume?: number }): void;
+  playTone(opts?: {
+    freq?: number;
+    dur?: number;
+    type?: OscillatorType;
+    level?: number;
+    delay?: number;
+    bus?: string;
+    sweepTo?: number;
+    filterFrom?: number;
+    filterTo?: number;
+  }): void;
+  playClick(): void;
+  update(dt: number, opts: {
+    speed: number;
+    maxSpeed: number;
+    gas: boolean;
+    night: boolean;
+    rpmFrac?: number;
+    gear?: number;
+  }): void;
+  load(key: string): Promise<AudioBuffer | null>;
+  snapshot(): {
+    settings: AudioSettings;
+    contextState: string;
+    active: boolean;
+    inRun: boolean;
+    engineId: string;
+    engineSourceKey: string;
+    gear: number;
+    rpmFrac: number;
+    rate: number;
+    buffers: number;
+    failed: string[];
+    rain: number;
+    thunder: boolean;
+    night: boolean;
+  };
 }
 
 export interface TuningUpgrade {
@@ -124,6 +187,32 @@ export interface TrafficCar {
   jumpedInCurrentJump: boolean;
   active: boolean;
   retiring: boolean;
+  /** Машина стоит в очереди перед ремонтом и не рециклится. */
+  repairQueued?: boolean;
+}
+
+/** Активный участок дорожных работ. */
+export interface RepairEvent {
+  active: boolean;
+  s: number;
+  laneIdx: number;
+  length: number;
+  laneOffset: number;
+  biome: string;
+}
+
+/** Переиспользуемая модель ремонта: дальний LOD, ближняя сцена и анимация. */
+export interface RepairSlot {
+  group: THREE.Group;
+  far: THREE.Group;
+  near: THREE.Group;
+  workers: Array<{ head: THREE.Object3D; arm: THREE.Object3D }>;
+  digger: { boom: THREE.Object3D; bucket: THREE.Object3D };
+  active: boolean;
+  s: number;
+  laneIdx: number;
+  lateralOffset: number;
+  length: number;
 }
 
 export interface WeatherState {
@@ -306,7 +395,7 @@ export interface GameState {
   roadEdgeMax: number;
   biomeScenery: ScenerySlot[];
   resetBiomeScenery: () => void;
-  updateBiomeScenery: () => void;
+  updateBiomeScenery: (dt?: number) => void;
   roadY: (s: number) => number;
   roadDY: (s: number) => number;
 
@@ -318,6 +407,7 @@ export interface GameState {
   BIOMES: readonly BiomeDef[];
   laneAssistTarget: number | null;
   updateBiome: (dt: number) => void;
+  updateGround: (playerS: number) => void;
   resetBiomeRun: () => void;
   persistBiome: () => void;
   biomeMenuMarkup: () => string;
@@ -338,6 +428,8 @@ export interface GameState {
   cameraMode: 'cockpit' | 'third';
   started: boolean;
   ended: boolean;
+  /** Ножная коробка: передача и обороты общие для тахометра и двигателя. */
+  gearbox: GearboxState;
   speed: number;
   distance: number;
   score: number;
@@ -358,6 +450,9 @@ export interface GameState {
   controlMode: 'buttons' | 'stick' | 'tilt';
   soundMuted: boolean;
   setSoundMuted: (muted: boolean) => void;
+  /** Звуковая система: шины, заменяемые MP3 и настройки громкости. */
+  audio: AudioManagerApi;
+  todIsNight: boolean;
   /** −1…1, горизонталь джойстика. */
   stickSteer: number;
   /** Палец на стике. Пока его нет, рулят клавиши. */
@@ -394,6 +489,25 @@ export interface GameState {
   syncControlUi: () => void;
   jumpState: JumpState;
   trafficPool: TrafficCar[];
+  accidentCooldown: number;
+  handleAccident: (car: TrafficCar | null) => void;
+  resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
+  REPAIR_MIN_DIST: number;
+  REPAIR_SPREAD: number;
+  REPAIR_ALLOWED_BIOMES: string[];
+  repairEvent: RepairEvent;
+  repairPool: RepairSlot[];
+  repairProgress: number;
+  repairNextS: number;
+  spawnRepair: (options?: {
+    s?: number;
+    laneIdx?: number;
+    length?: number;
+    force?: boolean;
+  }) => boolean;
+  updateRepair: (dt: number, now: number) => void;
+  checkRepairCollision: (s: number, lateralOffset: number, halfW?: number) => boolean;
+  resetRepair: () => void;
   weather: WeatherState;
   updateWeather: (dt: number) => void;
   resetWeather: () => void;
@@ -424,6 +538,8 @@ export interface InterchangeAhead {
   exiting: boolean;
   host: Road;
   goreS: number;
+  ramp: Road | null;
+  rampGoreS: number;
 }
 
 /** Точка маршрута с позой: s — одометр, lat — метры от оси дороги маршрута. */
@@ -466,6 +582,8 @@ export interface RoadsApi {
   interchange: () => InterchangeAhead | null;
   nearJunction: (s: number, margin?: number) => boolean;
   nearCrossing: (s: number, margin?: number) => boolean;
+  bridgeWeight: (s: number) => number;
+  onBridge: (s: number) => boolean;
   clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
   flank: (s: number, side: number, depth: number) => { edge: number; lat: number } | null;
   freeSide: (s: number, side: number, max?: number) => number;

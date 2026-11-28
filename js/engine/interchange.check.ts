@@ -30,6 +30,16 @@ for (let s = 5; s < arc.length; s += 17) {
   }
 }
 
+for (let s = 3; s < arc.length; s += 23) {
+  for (const lat of [-12, 0, 7.5]) {
+    const p = arc.embed(s, lat);
+    const full = arc.project(p.x, p.z);
+    const fast = arc.nearest(p.x, p.z, 20);
+    assert(fast != null && Math.abs(fast.s - full.s) < 1e-6 && Math.abs(fast.lat - full.lat) < 1e-6, `nearest по сетке совпадает с project на s=${s}, lat=${lat}`);
+  }
+}
+assert(arc.nearest(5000, 5000, 30) == null, 'дальняя точка: nearest пуст');
+
 const step = Path.build({ x: 0, z: 0, heading: 0 }, [sidestep(6, 90)]);
 const stepEnd = step.pose(step.length);
 assert(Math.abs(stepEnd.x - 6) < 0.05, 'перестроение сдвигает ось на заданные метры');

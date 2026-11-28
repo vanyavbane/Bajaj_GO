@@ -5,6 +5,7 @@
  * в конец, не в середину.
  */
 
+import { roadFrom, type LanePiece, type LaneSet } from './lanes.ts';
 import { cos, sin, type Wave } from './profile.ts';
 
 export const TRAFFIC_MODELS = [
@@ -23,10 +24,10 @@ export const TRAFFIC_MODELS = [
 
 export type TrafficModel = (typeof TRAFFIC_MODELS)[number];
 
-export type BiomeId = 'city' | 'field' | 'forest' | 'mountain' | 'mkad' | 'embankment';
+export type BiomeId = 'city' | 'field' | 'forest' | 'mountain' | 'mkad' | 'embankment' | 'cable_bridge';
 
 /** Кто рисует локацию. `slots` — общий пул в biome.js, остальные — свой модуль. */
-export const BIOME_DECORS = ['roadside', 'slots', 'forest', 'mountain', 'embankment'] as const;
+export const BIOME_DECORS = ['roadside', 'slots', 'forest', 'mountain', 'embankment', 'cable_bridge'] as const;
 export type BiomeDecor = (typeof BIOME_DECORS)[number];
 
 export interface BiomeTraffic {
@@ -92,16 +93,9 @@ export interface BiomeDef {
   traffic: BiomeTraffic;
 }
 
-/** Полосы одного биома. `count` — все полосы, `oncomingCount` — сколько из них встречные. */
-export interface LaneLayout {
+/** Дорога биома. Полосы — то, из чего она собрана. Остальное повторяет их. */
+export interface LaneLayout extends LaneSet {
   id: BiomeId;
-  count: number;
-  oncomingCount: number;
-  laneWidth: number;
-  width: number;
-  offsets: number[];
-  speeds: number[];
-  startLane: number;
 }
 
 /** Профиль дороги в одной точке s. */
@@ -115,7 +109,7 @@ export interface RoadSample {
   ddy: number;
 }
 
-const BIOME_IDS = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment'] as const satisfies readonly BiomeId[];
+const BIOME_IDS = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment', 'cable_bridge'] as const satisfies readonly BiomeId[];
 
 const ALL_BOARDS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -223,7 +217,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'city',
     name: 'ГОРОД',
-    icon: '🏙️',
+    icon: 'buildings',
     sub: 'МНОГОЭТАЖКИ · ВЫВЕСКИ · ПЕШЕХОДЫ',
     short: 'Город',
     accent: 0x4fc3f7,
@@ -250,7 +244,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'field',
     name: 'ПОЛЯ',
-    icon: '🌾',
+    icon: 'flower1',
     sub: 'ПШЕНИЦА · ВЕТРЯКИ · АМБАРЫ',
     short: 'Поля',
     accent: 0xffb300,
@@ -277,7 +271,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'forest',
     name: 'ЛЕС',
-    icon: '🌲',
+    icon: 'tree',
     sub: 'ЕЛИ · ВАЛУНЫ · ЛЕСНАЯ ДОРОГА',
     short: 'Лес',
     accent: 0x66bb6a,
@@ -304,7 +298,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'mountain',
     name: 'ГОРЫ',
-    icon: '🏔️',
+    icon: 'geo-alt',
     sub: 'СЕРПАНТИН · СКАЛЫ · ПЕРЕВАЛ',
     short: 'Горы',
     accent: 0xb0bec5,
@@ -335,7 +329,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'mkad',
     name: 'МКАД',
-    icon: '🛣️',
+    icon: 'signpost-split',
     sub: '8 ПОЛОС · ЭСТАКАДЫ · РАЗВЯЗКИ',
     short: 'МКАД',
     accent: 0xff7043,
@@ -363,7 +357,7 @@ export const BIOMES: readonly BiomeDef[] = [
   defineBiome({
     id: 'embankment',
     name: 'НАБЕРЕЖНАЯ',
-    icon: '🌉',
+    icon: 'water',
     sub: 'НЕВА · КЛАССИЦИЗМ · ПАРАПЕТ И ФОНАРИ',
     short: 'Набережная',
     accent: 0x7fb3d5,
@@ -382,10 +376,39 @@ export const BIOMES: readonly BiomeDef[] = [
     signArrows: 1,
     signs: [{ title: 'ДВОРЦОВАЯ НАБЕРЕЖНАЯ', subtitle: 'НЕВА · ПАРАПЕТ · ФОНАРИ' }],
     boards: [0, 2, 8],
-    route: false,
+    route: true,
     traffic: {
       count: 18,
       pref: ['sedan', 'taxi', 'hatchback', 'crossover', 'bus', 'qute_traffic', 'suv', 'gazelle_flatbed', 'gazelle_van', 'kamaz', 'truck'],
+    },
+  }),
+  defineBiome({
+    id: 'cable_bridge',
+    name: 'ВАНТОВЫЙ МОСТ',
+    icon: 'water',
+    sub: 'ПРОЛЁТ · ПИЛОНЫ · ВАНТЫ · ВОДА',
+    short: 'Мост',
+    accent: 0x5ec8e8,
+    lanes: 4,
+    oncoming: 2,
+    laneWidth: 4.75,
+    speeds: [45, 65, 75, 60],
+    sceneryScale: 1,
+    decor: 'cable_bridge',
+    ground: 0x2e5a76,
+    road: {
+      // Прямой пролёт: ненулевая частота нужна проверке каталога, амплитуда нулевая.
+      x: [sin(0, 0.0001)],
+      y: [sin(0, 0.0001)],
+    },
+    sky: { top: 0xcfe7f7, mid: 0xe4f2fb, bot: 0xf0f7fb, fog: 0xd6e8f2, cloud: 0xffffff, fogMul: 1.1, cloudY: 4, cloudScale: 1.05 },
+    signArrows: 1,
+    signs: [{ title: 'ВАНТОВЫЙ МОСТ', subtitle: 'ПРОЛЁТ · ВОДА · ПИЛОНЫ' }],
+    boards: [0, 2],
+    route: true,
+    traffic: {
+      count: 24,
+      pref: ['sedan', 'taxi', 'hatchback', 'crossover', 'bus', 'suv', 'gazelle_van', 'gazelle_flatbed', 'kamaz', 'truck', 'qute_traffic'],
     },
   }),
 ];
@@ -395,9 +418,10 @@ export const BIOME_NEXT: Record<BiomeId, readonly [BiomeId, BiomeId]> = {
   city: ['mountain', 'mkad'],
   field: ['city', 'forest'],
   forest: ['field', 'mountain'],
-  mountain: ['city', 'forest'],
-  mkad: ['city', 'field'],
-  embankment: ['city', 'field'],
+  mountain: ['embankment', 'forest'],
+  mkad: ['city', 'embankment'],
+  embankment: ['city', 'cable_bridge'],
+  cable_bridge: ['embankment', 'field'],
 };
 
 function assertCatalog(): void {
@@ -471,20 +495,17 @@ export function transitionIndexes(): number[][] {
   return BIOMES.map((biome) => BIOME_NEXT[biome.id].map((id) => biomeIndexOf(id)));
 }
 
-/** Смещения полос от центра полотна. Крайняя попутная — старт байка. */
+/** Дорога биома, собранная из его полос. Крайняя правая — старт байка. */
 export function laneLayoutOf(biome: BiomeDef): LaneLayout {
-  const offsets: number[] = [];
   const half = (biome.lanes - 1) * 0.5;
-  for (let i = 0; i < biome.lanes; i++) offsets.push((i - half) * biome.laneWidth);
-  const startLane = offsets[biome.lanes - 1] ?? 0;
-  return {
-    id: biome.id,
-    count: biome.lanes,
-    oncomingCount: biome.oncoming,
-    laneWidth: biome.laneWidth,
-    width: biome.lanes * biome.laneWidth,
-    offsets,
-    speeds: biome.speeds.slice(),
-    startLane,
-  };
+  const pieces: LanePiece[] = [];
+  for (let i = 0; i < biome.lanes; i++) {
+    const speed = biome.speeds[i];
+    pieces.push({
+      offset: (i - half) * biome.laneWidth,
+      speed: typeof speed === 'number' ? speed : 0,
+      direction: i < biome.oncoming ? 'against' : 'with',
+    });
+  }
+  return { id: biome.id, ...roadFrom(pieces, biome.laneWidth) };
 }

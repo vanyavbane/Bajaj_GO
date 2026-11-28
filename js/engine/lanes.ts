@@ -24,6 +24,78 @@ export interface Lane {
 }
 
 /**
+ * Полоса для сборки дороги биома: смещение, скорость, направление.
+ * `home` — направление в сборке, если оно отличается от текущего хода.
+ */
+export interface LanePiece {
+  /** Метры от оси. Лево отрицательное. */
+  offset: number;
+  speed: number;
+  direction: LaneDirection;
+  home?: LaneDirection;
+}
+
+/** Полосы дороги биома целиком: из них же считаются ширина, встречные и старт байка. */
+export interface LaneSet {
+  lanes: Lane[];
+  way: RoadWay;
+  laneWidth: number;
+  /** Число полос × ширина полосы. */
+  width: number;
+  count: number;
+  /** Сколько полос слева подряд едут навстречу. Направление каждой полосы лежит на ней. */
+  oncomingCount: number;
+  offsets: number[];
+  speeds: number[];
+  startLane: number;
+}
+
+/** Собирает полосы биома из кусков: сортирует слева направо и считает остальное из них. */
+export function roadFrom(pieces: readonly LanePiece[], laneWidth: number): LaneSet {
+  if (!(laneWidth > 0) || !Number.isFinite(laneWidth)) {
+    throw new Error('Ширина полосы должна быть больше нуля');
+  }
+  if (pieces.length < 1) throw new Error('Дорогу собирают из полос');
+  const sorted = pieces.slice().sort((a, b) => a.offset - b.offset);
+  const lanes: Lane[] = [];
+  let oncomingCount = 0;
+  let counting = true;
+  let anyAgainst = false;
+  for (let index = 0; index < sorted.length; index++) {
+    const piece = sorted[index];
+    if (!piece || typeof piece.offset !== 'number' || !Number.isFinite(piece.offset)) {
+      throw new Error('У полосы нет смещения');
+    }
+    const direction: LaneDirection = piece.direction === 'against' ? 'against' : 'with';
+    const home = piece.home ?? direction;
+    if (home === 'against') anyAgainst = true;
+    if (counting && home === 'against') oncomingCount += 1;
+    else counting = false;
+    lanes.push({
+      index,
+      offset: piece.offset,
+      speed: Number.isFinite(piece.speed) ? piece.speed : 0,
+      direction,
+      side: piece.offset < 0 ? 'left' : 'right',
+    });
+  }
+  const offsets = lanes.map((lane) => lane.offset);
+  const speeds = lanes.map((lane) => lane.speed);
+  return {
+    lanes,
+    // Двусторонняя, если хоть одна полоса собрана навстречу — даже не слева подряд.
+    way: anyAgainst ? 'two-way' : 'one-way',
+    laneWidth,
+    width: lanes.length * laneWidth,
+    count: lanes.length,
+    oncomingCount,
+    offsets,
+    speeds,
+    startLane: offsets[offsets.length - 1] ?? 0,
+  };
+}
+
+/**
  * Полосы дороги слева направо.
  * Двусторонняя: левые `oncomingCount` полос едут навстречу, остальные по ходу.
  * Односторонняя: все по ходу, левая и правая стороны не пропадают.

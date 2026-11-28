@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { thunderDelay } from './engine/audio.ts';
 import { G } from './state.js';
 
 /* =========================================================================
@@ -119,7 +120,7 @@ export function initWeather() {
 
   function triggerFlash() {
     flashT = 0;
-    thunderAt = 0.65 + Math.random() * 1.7;
+    thunderAt = thunderDelay();
   }
 
   function updateFlash(dt) {
@@ -239,7 +240,32 @@ export function initWeather() {
   G.resetWeather = resetWeather;
 
   /* ---------- Кадровое обновление ---------- */
+  function applyWeatherHold() {
+    const hold = G.weatherHold;
+    if (hold !== 'clear' && hold !== 'cloud' && hold !== 'rain') return false;
+    const rain = hold === 'rain';
+    state.raining = rain;
+    state.rain = rain ? 1 : 0;
+    state.cloud = hold === 'clear' ? 0 : 1;
+    state.wet = rain ? 1 : 0;
+    state.flashes.length = 0;
+    state.rainEndsAt = rain ? 1e12 : 0;
+    state.nextRainAt = rain ? 0 : 1e12;
+    flashT = -1;
+    thunderAt = -1;
+    if (flashEl) flashEl.style.opacity = '0';
+    return true;
+  }
+
   function updateWeather(dt) {
+    // Отладочная страница выбирает погоду сама и не отдаёт её расписанию.
+    if (applyWeatherHold()) {
+      updateDrops(dt);
+      applyRoadWetness();
+      if (G.setRainSound) G.setRainSound(state.rain);
+      return;
+    }
+
     // Расписание и молнии живут только в активном заезде.
     if (G.started && !G.ended && !G.paused && !G.uiModal) {
       state.elapsed += dt;
@@ -271,7 +297,7 @@ export function initWeather() {
     updateFlash(dt);
     applyRoadWetness();
 
-    if (G.setRainSound) G.setRainSound(state.rain * 0.11);
+    if (G.setRainSound) G.setRainSound(state.rain);
   }
   G.updateWeather = updateWeather;
 }

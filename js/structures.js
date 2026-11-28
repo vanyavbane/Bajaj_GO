@@ -155,6 +155,10 @@ export function initStructures() {
     let s = candidateS;
     for (let attempt = 0; attempt < 6; attempt++) {
       let conflict = false;
+      if (G.roads.onBridge(s)) {
+        conflict = true;
+        s += 140;
+      }
       if (G.roads.nearJunction(s, 40)) {
         conflict = true;
         s += 140;
@@ -226,7 +230,10 @@ export function initStructures() {
       if (!ms.visible) continue;
       const full = ms.userData.baseWidth;
       const widthFactor = Math.max(1, full / G.roads.nominalWidth);
-      ms.scale.set(widthFactor * (0.05 + 0.95 * fade), 0.05 + 0.95 * fade, 0.05 + 0.95 * fade);
+      // По ширине конструкция не сжимается: при затухании на стыке биомов
+      // опоры уехали бы на середину проезжей части. Высота гаснет,
+      // поперечный габарит остаётся вне асфальта.
+      ms.scale.set(widthFactor, 0.05 + 0.95 * fade, 0.05 + 0.95 * fade);
       if (ms.userData.decoCars) {
         for (const dc of ms.userData.decoCars) {
           dc.mesh.position.x += dc.dir * 14 * dt;
@@ -237,4 +244,7 @@ export function initStructures() {
     }
   }
   G.updateMegaStructures = updateMegaStructures;
+  G.resetMegaStructures = () => {
+    for (const ms of G.megaStructures) ms.userData.placedS = undefined;
+  };
 }

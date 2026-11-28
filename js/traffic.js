@@ -1,5 +1,6 @@
 import { besideWithLane, sameLaneOffset } from './engine/lanes.js';
 import { classifyCarContact, menuTrafficNudge, playerHalfWidth, stepTrafficCar, trafficRecycle } from './engine/motion.js';
+import { repairStopS } from './engine/repair.js';
 import { COMBO_WINDOW, nearMissPoints } from './engine/rules.js';
 import { createVehicleModel } from './models/vehicles.js';
 import { G } from './state.js';
@@ -135,7 +136,8 @@ export function initTraffic() {
       nearMissAwarded: false,
       jumpedInCurrentJump: false,
       active: true,
-      retiring: false
+      retiring: false,
+      repairQueued: false
     };
   }
 
@@ -201,9 +203,28 @@ export function initTraffic() {
     far.model.root.visible = true;
   }
 
-  function resetTrafficVehicle(car, newS) {
-    const spot = G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
+  /**
+   * Машина заново рождается на маршруте в точке одометра `newS`.
+   * `lat` — встать в полосу с этим смещением (пробка у ремонта); без него полоса случайная,
+   * а часть машин уходит на видимое шоссе вне маршрута.
+   */
+  function resetTrafficVehicle(car, newS, lat = null) {
+    const spot = lat == null && G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
     Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
+    if (lat != null && Number.isFinite(lat)) {
+      const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;
+      let best = null;
+      for (const lane of lanes) {
+        if (lane.direction !== 'with' || lane.aux != null) continue;
+        if (!best || Math.abs(lane.offset - lat) < Math.abs(best.offset - lat)) best = lane;
+      }
+      if (best) {
+        car.laneIdx = best.index;
+        car.targetLaneIdx = best.index;
+        car.lateralOffset = best.offset;
+        car.heading = 0;
+      }
+    }
     car.model.alertSprite.visible = false;
     if (car.model.blinkers) {
       for (const blinker of car.model.blinkers) blinker.visible = false;
@@ -257,18 +278,24 @@ export function initTraffic() {
   /** Ремонт: машины его полосы встают в очередь перед щитами и после проезда байка объезжают. */
   function holdForRepair(car, oncoming, lanes) {
     const ev = G.repairEvent;
-    if (!ev || !ev.active || oncoming || car.changingLane || car.s == null) return;
+    if (!ev || !ev.active || oncoming || car.changingLane || car.s == null) {
+      car.repairQueued = false;
+      return;
+    }
     const lat = G.roads.carry(car.lateralOffset, ev.s, car.s);
-    if (!sameLaneOffset(lat, ev.laneOffset)) return;
-    if (car.s > ev.s + 2 || car.s < ev.s - 80) return;
+    if (!sameLaneOffset(lat, ev.laneOffset) || car.s > ev.s + 2 || car.s < ev.s - 80) {
+      car.repairQueued = false;
+      return;
+    }
     let rank = 0;
     for (const other of G.trafficPool) {
       if (other === car || !other.active || other.s == null) continue;
       const otherLat = G.roads.carry(other.lateralOffset, ev.s, other.s);
       if (sameLaneOffset(otherLat, ev.laneOffset) && other.s > car.s && other.s < ev.s) rank++;
     }
-    const stop = ev.s - ev.length * 0.5 - 4 - rank * 8;
-    if (car.s > stop) {
+    const stop = repairStopS(ev.s, ev.length, rank);
+    car.repairQueued = true;
+    if (car.s >= stop - 0.5) {
       car.roadS -= car.s - stop;
       car.s = stop;
       car.speedKmh = 0;
@@ -281,6 +308,7 @@ export function initTraffic() {
         car.changingLane = true;
         car.targetLaneIdx = alt.index;
         car.speedKmh = 22;
+        car.repairQueued = false;
       }
     }
   }
@@ -327,7 +355,8 @@ export function initTraffic() {
       const biomeHere = car.active
         ? net.get(car.roadId).biome(car.roadS)
         : null;
-      const wantActive = (biomeHere
+      // Машины пробки у ремонта держатся, даже если биом их больше не просит.
+      const wantActive = car.repairQueued || (biomeHere
         ? activeMask[biomeHere.t < 0.5 ? biomeHere.from : biomeHere.to] || mask
         : mask)[i] === 1;
 
@@ -462,8 +491,10 @@ export function initTraffic() {
         G.handleAccident(car);
       } else if (kind === 'near') {
         car.nearMissAwarded = true;
+        if (G.audio) G.audio.playSfx('near_miss');
         G.comboCount++;
         G.comboTimer = COMBO_WINDOW;
+        if (G.trackMaxCombo) G.trackMaxCombo(G.comboCount);
         const pts = nearMissPoints(
           G.comboCount,
           G.roads.directionAt(G.playerS, G.laneOffset)

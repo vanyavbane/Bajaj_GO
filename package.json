@@ -7,10 +7,13 @@
     "build": "vite build && node scripts/sync-admanager.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.engine.json --noEmit",
-    "test": "npm run check:biomes && npm run check:interchange && npm run check:network",
+    "test": "npm run check:biomes && npm run check:interchange && npm run check:network && npm run check:repair && npm run check:audio && npm run check:gearbox",
     "check:biomes": "node --experimental-strip-types js/engine/biomes.check.ts",
     "check:interchange": "node --experimental-strip-types js/engine/interchange.check.ts",
     "check:network": "node --experimental-strip-types js/engine/network.check.ts",
+    "check:repair": "node --experimental-strip-types js/engine/repair.check.ts",
+    "check:audio": "node --experimental-strip-types js/engine/audio.check.ts",
+    "check:gearbox": "node --experimental-strip-types js/engine/gearbox.check.ts",
     "scene": "node scripts/scene.mjs",
     "interchange": "node scripts/interchange.mjs",
     "longrun": "node scripts/longrun.mjs"
@@ -20,6 +23,7 @@
   ],
   "dependencies": {
     "@bajajgo/design": "1.0.0",
+    "@shoelace-style/shoelace": "^2.20.1",
     "three": "0.160.0"
   },
   "devDependencies": {

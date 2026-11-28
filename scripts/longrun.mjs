@@ -84,7 +84,8 @@ try {
   }
   const roads = rows.map((r) => r.roads);
   const geos = rows.map((r) => r.geometries).filter((g) => g != null);
-  if (Math.max(...roads) > 12) failures.push(`сеть копит дороги: ${roads.join(', ')}`);
+  // Чистка раз в секунду: между чистками дорог бывает до ~13, утечка — это рост без предела.
+  if (Math.max(...roads) > 16) failures.push(`сеть копит дороги: ${roads.join(', ')}`);
   if (geos.length > 2 && geos.at(-1) > geos[1] * 1.6) failures.push(`геометрии растут: ${geos.join(', ')}`);
   if (cdp.errors.length) failures.push(`ошибки страницы: ${cdp.errors.slice(0, 3).join(' | ')}`);
 } finally {

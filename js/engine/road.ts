@@ -88,6 +88,11 @@ export abstract class Road {
     this.auxLanes.push(aux);
   }
 
+  /** Вес вантового моста в точке: у обычной дороги моста нет. Шоссе моста переопределяет. */
+  bridgeWeight(_s: number): number {
+    return 0;
+  }
+
   auxAt(s: number): AuxLane | null {
     for (const aux of this.auxLanes) if (s >= aux.from && s <= aux.to) return aux;
     return null;
@@ -147,15 +152,37 @@ function layoutOf(biome: number): LaneLayout {
  * Шоссе: полосы биома, двустороннее движение.
  * Смена биома идёт BIOME_FADE_M метров: ширина плавно, набор полос — у того, кого больше.
  */
+/** Пролёт вантового моста на шоссе: от и до, метры s этого шоссе. */
+export interface BridgeSpan {
+  from: number;
+  to: number;
+}
+
+/** Въезд на мост и съезд с него, метры: вес моста растёт и гаснет на них. */
+export const BRIDGE_FADE_M = 50;
+
 export class Highway extends Road {
   readonly stretches: readonly BiomeStretch[];
+  /** Вантовый мост на этом шоссе, если оно в биоме моста. */
+  readonly bridge: BridgeSpan | null;
 
-  constructor(id: string, path: RoadPath, stretches: readonly BiomeStretch[]) {
+  constructor(id: string, path: RoadPath, stretches: readonly BiomeStretch[], bridge: BridgeSpan | null = null) {
     super(id, 'highway', path);
     if (stretches.length === 0 || stretches[0]?.from !== 0) {
       throw new Error(`Шоссе ${id}: первый отрезок биома начинается с 0`);
     }
     this.stretches = stretches;
+    this.bridge = bridge;
+  }
+
+  /** 0 на берегу, 1 на пролёте, между ними — въезд и съезд. */
+  override bridgeWeight(s: number): number {
+    const b = this.bridge;
+    if (!b) return 0;
+    if (s <= b.from - BRIDGE_FADE_M || s >= b.to + BRIDGE_FADE_M) return 0;
+    if (s < b.from) return (s - (b.from - BRIDGE_FADE_M)) / BRIDGE_FADE_M;
+    if (s > b.to) return (b.to + BRIDGE_FADE_M - s) / BRIDGE_FADE_M;
+    return 1;
   }
 
   biome(s: number): BiomeMix {

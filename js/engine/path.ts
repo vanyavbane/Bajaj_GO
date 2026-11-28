@@ -52,7 +52,12 @@ export interface RoadPath {
   embed(s: number, lat: number): PathPoint;
   y(s: number): number;
   project(x: number, z: number, near?: number, window?: number): PathHit;
+  /** Ближайшая точка оси, если она не дальше `maxDist`. Иначе null. Быстро: по сетке. */
+  nearest(x: number, z: number, maxDist: number): PathHit | null;
 }
+
+/** Ячейка сетки пути, метры. Вопрос «рядом ли дорога» смотрит только соседние ячейки. */
+const GRID_CELL = 32;
 
 /**
  * Кусок пути. `turn(t)` — насколько курс уже повернул от начала куска, t от 0 до 1.
@@ -113,6 +118,8 @@ export class Path implements RoadPath {
   private readonly ys: Float64Array;
   private readonly hs: Float64Array;
   private readonly ks: Float64Array;
+  /** Сетка: ячейка → индексы точек пути в ней. Строится при первом nearest(). */
+  private grid: Map<number, number[]> | null = null;
 
   private constructor(xs: Float64Array, zs: Float64Array, ys: Float64Array, hs: Float64Array) {
     const count = xs.length;
@@ -200,6 +207,61 @@ export class Path implements RoadPath {
     // Курс без скачков через ±π: дальше его интерполируют линейно.
     for (let i = 1; i < count; i++) hs[i] = (hs[i - 1] ?? 0) + headingDelta(hs[i - 1] ?? 0, hs[i] ?? 0);
     return new Path(xs, zs, ys, hs);
+  }
+
+  private cellKey(cx: number, cz: number): number {
+    return cx * 100003 + cz;
+  }
+
+  private buildGrid(): Map<number, number[]> {
+    const grid = new Map<number, number[]>();
+    for (let i = 0; i < this.xs.length; i++) {
+      const key = this.cellKey(Math.floor((this.xs[i] ?? 0) / GRID_CELL), Math.floor((this.zs[i] ?? 0) / GRID_CELL));
+      let list = grid.get(key);
+      if (!list) grid.set(key, (list = []));
+      list.push(i);
+    }
+    return grid;
+  }
+
+  nearest(x: number, z: number, maxDist: number): PathHit | null {
+    if (!this.grid) this.grid = this.buildGrid();
+    const last = this.xs.length - 1;
+    // Отрезок i..i+1 длиной PATH_STEP: его точка i не дальше maxDist + шаг от искомой.
+    const reach = maxDist + PATH_STEP;
+    const c0x = Math.floor((x - reach) / GRID_CELL);
+    const c1x = Math.floor((x + reach) / GRID_CELL);
+    const c0z = Math.floor((z - reach) / GRID_CELL);
+    const c1z = Math.floor((z + reach) / GRID_CELL);
+    let bestS = -1;
+    let bestD2 = maxDist * maxDist;
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const list = this.grid.get(this.cellKey(cx, cz));
+        if (!list) continue;
+        for (const idx of list) {
+          for (const i of [idx - 1, idx]) {
+            if (i < 0 || i >= last) continue;
+            const ax = this.xs[i] ?? 0;
+            const az = this.zs[i] ?? 0;
+            const dx = (this.xs[i + 1] ?? 0) - ax;
+            const dz = (this.zs[i + 1] ?? 0) - az;
+            const len2 = dx * dx + dz * dz;
+            const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
+            const px = ax + dx * t - x;
+            const pz = az + dz * t - z;
+            const d2 = px * px + pz * pz;
+            if (d2 <= bestD2) {
+              bestD2 = d2;
+              bestS = (i + t) * PATH_STEP;
+            }
+          }
+        }
+      }
+    }
+    if (bestS < 0) return null;
+    const p = this.pose(bestS);
+    return { s: bestS, lat: (x - p.x) * p.rx + (z - p.z) * p.rz, dist: Math.sqrt(bestD2) };
   }
 
   /** Поза на оси. За концами путь продолжается прямой по курсу конца, на высоте конца. */

@@ -30,6 +30,10 @@ export const ZONE_M = 1500;
 export const CALM_M = 300;
 /** За сколько метров до отхода съезда кладётся развязка. */
 export const LAY_AHEAD_M = 900;
+/** Вантовый мост: начинается через столько метров после ровного начала шоссе. */
+const BRIDGE_AFTER_M = 150;
+/** Длина пролёта вантового моста. */
+const BRIDGE_SPAN_M = 600;
 /** Хвост шоссе после горба моста: на нём биом сменяется на биом прямого хода. */
 const TAIL_M = BIOME_FADE_M + 50;
 
@@ -159,7 +163,10 @@ export class RoadNetwork {
    */
   private addHighway(start: PathStart, biome: number, visits: number[], zone: number, calmUntil: number, divergeS: number): HighwayPlan {
     const choice = biomeChoices(biome, visits);
-    const divergeAt = Math.max(divergeS, calmUntil + CALM_M * 2 + 100);
+    // Шоссе вантового моста: пролёт прямо после ровного начала, развязка — после моста.
+    const bridged = BIOMES[biome]?.id === 'cable_bridge';
+    const bridge = bridged ? { from: calmUntil + BRIDGE_AFTER_M, to: calmUntil + BRIDGE_AFTER_M + BRIDGE_SPAN_M } : null;
+    const divergeAt = Math.max(divergeS, calmUntil + CALM_M * 2 + 100, bridge ? bridge.to + CALM_M : 0);
     const fx = Math.sin(start.heading);
     const fz = -Math.cos(start.heading);
     const origin: PathStart = { x: start.x + fx * divergeAt, z: start.z + fz * divergeAt, heading: start.heading };
@@ -188,10 +195,11 @@ export class RoadNetwork {
     // На ровном участке s и u сдвинуты на постоянную: волны удлинили путь.
     const stretch = path.project(origin.x, origin.z, divergeAt + 40, 200).s - divergeAt;
     const id = this.nextId('H');
+    // У моста волн нет (амплитуда биома нулевая), поэтому s пролёта совпадает с u.
     const road = new Highway(id, path, [
       { from: 0, biome },
       { from: crossU + stretch + ix.humpHalf, biome: choice.straight },
-    ]);
+    ], bridge);
     this.roads.set(id, road);
     const plan: HighwayPlan = {
       road,

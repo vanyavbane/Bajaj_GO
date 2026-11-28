@@ -97,7 +97,8 @@ export function initRoadSurface() {
       sampleY[r] = G.roads.y(s);
       sampleCity[r] = G.roads.cityWeight(s);
       sampleRoad[r] = G.roads.locate(s).road;
-      sampleBridge[r] = underBridge(s) ? 1 : 0;
+      // Под пролётом развязки видна нижняя дорога, под вантовым мостом — вода: откосов нет.
+      sampleBridge[r] = underBridge(s) || G.roads.onBridge(s) ? 1 : 0;
       sections[r] = G.roads.section(s);
     }
   }
@@ -654,11 +655,8 @@ export function initRoadSurface() {
       ctx.font = 'bold 84px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(arrow, x0 + w / 4, 100);
-      ctx.font = '54px sans-serif';
-      ctx.fillText(biome.icon, x0 + w / 4 - 56, 196);
-      ctx.font = 'bold 34px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(biome.short.toUpperCase(), x0 + w / 4 - 24, 190);
+      ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 190);
     };
     half(0, '↑', G.BIOMES[straight]);
     half(w / 2, '↗', G.BIOMES[exit]);
@@ -685,6 +683,55 @@ export function initRoadSurface() {
       G.placeOnNetwork(goreSign, ix.host, s, lat, 0, 0);
     }
     goreSign.visible = true;
+  }
+
+  /* ---------------- Зебра через съезд ----------------
+     В городе тротуар шоссе пересекает съезд: сразу за носом клина поперёк съезда
+     лежит пешеходный переход, полоса от кромки до кромки. */
+  const CROSS_BARS = 6;
+  const crossMat = G.M.lineWhite.clone();
+  crossMat.polygonOffset = true;
+  crossMat.polygonOffsetFactor = -2;
+  crossMat.polygonOffsetUnits = -2;
+  const crossMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 0.48), crossMat, CROSS_BARS);
+  crossMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  crossMesh.frustumCulled = false;
+  crossMesh.receiveShadow = false;
+  crossMesh.visible = false;
+  G.scene.add(crossMesh);
+
+  /** Полоса между двумя точками асфальта. Длина — расстояние между кромками. */
+  function placeEdgeToEdge(obj, a, b, yOffset) {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.4) return false;
+    _laneRight.set(dx / len, 0, dz / len);
+    _laneUp.set(0, 1, 0);
+    _laneZ.set(-_laneRight.z, 0, _laneRight.x);
+    _laneBasis.makeBasis(_laneRight, _laneUp, _laneZ);
+    _laneQuat.setFromRotationMatrix(_laneBasis);
+    obj.quaternion.copy(_laneQuat);
+    obj.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + yOffset, (a.z + b.z) * 0.5);
+    obj.scale.set(len, 1, 1);
+    return true;
+  }
+
+  function updateCrosswalk() {
+    const ix = G.roads.interchange();
+    let used = 0;
+    if (ix && ix.ramp && ix.goreIn < 350 && ix.goreIn > -120 && G.roads.cityWeight(G.playerS + ix.goreIn) > 0.15) {
+      for (let i = 0; i < CROSS_BARS; i++) {
+        const s = ix.rampGoreS + 4 + i * 0.95;
+        const sec = ix.ramp.section(s);
+        if (!placeEdgeToEdge(dummy, ix.ramp.embed(s, sec.left), ix.ramp.embed(s, sec.right), 0.05)) continue;
+        dummy.updateMatrix();
+        crossMesh.setMatrixAt(used++, dummy.matrix);
+      }
+    }
+    crossMesh.count = used;
+    crossMesh.visible = used > 0;
+    if (used > 0) crossMesh.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------------- Сеть: дороги вне маршрута, земля развязки, мост ---------------- */
@@ -889,6 +936,7 @@ export function initRoadSurface() {
     updateLateralStrip(goreEdgeB, (r) => goreLat(r, 1), 0.18, 0.03);
     updateChevrons(playerS);
     updateGoreSign();
+    updateCrosswalk();
     updateDashes(playerS);
     updateBarrier(playerS);
     updateGuardRibbon(guardLeftMesh, -1);

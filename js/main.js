@@ -1,15 +1,19 @@
 import { initAdManager } from './adManager.js';
+import { initAudio } from './audio.js';
 import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
-import { initBiome, initBiomeWorld } from './biome.js';
+import { initBiome } from './biome.js';
+import { initBiomeWorld } from './biomeScenery.js';
 import { initCamera } from './camera.js';
 import { initCatalog } from './catalog.js';
 import { initControls } from './controls.js';
 import { initDebug } from './debug.js';
+import { initLocationEditor } from './locationEditor.js';
 import { initEconomy } from './economy.js';
 import { initEffects } from './effects.js';
 import { initForest } from './forest.js';
 import { initMountain } from './mountain.js';
+import { initCableBridge } from './cableBridge.js';
 import { initEmbankment } from './embankment.js';
 import { initGraphics } from './graphics.js';
 import { initHighbeam } from './highbeam.js';
@@ -17,6 +21,8 @@ import { initInput } from './input.js';
 import { initLighting } from './lighting.js';
 import { initLoop } from './loop.js';
 import { initMileage } from './mileage.js';
+import { initOutfit } from './outfit.js';
+import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx.js';
 import { initRepair } from './repair.js';
@@ -32,6 +38,8 @@ import { initTraffic } from './traffic.js';
 import { initUi } from './ui.js';
 import { initWeather } from './weather.js';
 
+// AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
+initAudio();
 initGraphics();
 initCatalog();
 initMileage();
@@ -39,16 +47,17 @@ initMileage();
 // Сеть дорог первой: биом, полотно и декор читают маршрут.
 initRoads();
 initBiome();
+initPlayerStats();
 initScene();
 initRoad();
 initBiomeWorld();
 initForest();
 initMountain();
 initEmbankment();
+initCableBridge();
 initSky();
 initWeather();
 initRoadSurface();
-// Парк стоит на островке развилки: ему нужны и полотно, и материалы сцены.
 // Реклама стартует до roadside: модуль уже существует, а файлы догружаются
 // асинхронно и в любой момент увеличивают version — слоты перевыберут баннер.
 initAdManager();
@@ -59,6 +68,7 @@ initPedestrians();
 
 initTraffic();
 initBike();
+initOutfit();
 initShopPreview();
 initCamera();
 initPostFx();
@@ -73,3 +83,4 @@ initEconomy();
 initRepair();
 initLoop();
 initDebug();
+initLocationEditor();

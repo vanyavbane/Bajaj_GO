@@ -364,6 +364,9 @@ export function initRoads() {
         /** Шоссе развязки и s клина на нём: указатель на носу клина ставится по ним. */
         host: leg.road,
         goreS: p.divergeS + p.ix.rampGoreS,
+        /** Съезд и s клина на нём, если развязка уже положена. */
+        ramp: net.junctions.find((j) => j.kind === 'diverge' && j.host === leg.road)?.ramp ?? null,
+        rampGoreS: p.ix.rampGoreS,
       };
     }
     return null;
@@ -396,8 +399,9 @@ export function initRoads() {
       const box = boxOf(road);
       const pad = 40 + margin;
       if (x < box.minX - pad || x > box.maxX + pad || z < box.minZ - pad || z > box.maxZ + pad) continue;
-      const hit = road.path.project(x, z);
-      if (hit.s <= 0 || hit.s >= road.length) continue;
+      // Шире самого широкого сечения (МКАД с полосой торможения) асфальт не бывает.
+      const hit = road.path.nearest(x, z, 30 + margin);
+      if (!hit || hit.s <= 0 || hit.s >= road.length) continue;
       const span = net.spanOf(road.id);
       if (hit.s < span.from || hit.s > span.to) continue;
       const sec = road.section(hit.s);
@@ -495,6 +499,12 @@ export function initRoads() {
     return false;
   }
 
+  /** Вес вантового моста под маршрутом в точке s: 0 на берегу, 1 на пролёте. */
+  function bridgeWeight(s) {
+    const hit = route.at(s);
+    return hit.road.bridgeWeight(hit.s);
+  }
+
   /** Куски дорог, которых нет на маршруте: их рисуют отдельно. */
   function offRoute() {
     const legs = route.all();
@@ -546,6 +556,8 @@ export function initRoads() {
     interchange,
     nearJunction,
     nearCrossing,
+    bridgeWeight,
+    onBridge: (s) => bridgeWeight(s) > 0,
     clear,
     flank,
     freeSide,

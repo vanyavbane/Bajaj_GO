@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
 import { G } from './state.js';
+import { smooth01 } from './engine/profile.js';
 
 /* =========================================================================
  * 5d. ГОРСКИЙ СЕРПАНТИН
@@ -35,11 +36,6 @@ function makeRandom(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function smooth01(v) {
-  const t = Math.max(0, Math.min(1, v));
-  return t * t * (3 - 2 * t);
 }
 
 const SIDES = /** @type {Array<-1 | 1>} */ ([-1, 1]);
@@ -129,14 +125,17 @@ export function initMountain() {
       for (const side of SIDES) {
         const isInside = inside !== 0 && side === inside;
         if (isInside) {
-          // Скальная стена: 2–3 блока наращиваются вверх и вглубь.
-          const depth = CFG.ROAD_MARGIN + 1.2 + rng() * 3.5;
-          const flank = G.roads.flank(s, side, depth);
-          if (!flank) continue;
+          // Скальная стена: 2–3 блока наращиваются вверх и вглубь. Повёрнутый
+          // блок выдаётся поперёк на hypot(w/2, dep/2) — depth считаем после
+          // размеров, иначе скала заходит на полотно.
           const h = (CFG.ROCK_MIN_H + rng() * (CFG.ROCK_MAX_H - CFG.ROCK_MIN_H)) * k;
           const w = (5 + rng() * 5) * k;
           const dep = (4 + rng() * 4) * k;
           const yaw = rng() * Math.PI;
+          const reach = Math.hypot(w * 0.5, dep * 0.5) + 0.4;
+          const depth = Math.max(CFG.ROAD_MARGIN + 1.2 + rng() * 3.5, reach);
+          const flank = G.roads.flank(s, side, depth);
+          if (!flank) continue;
           put(pools.rock, s, flank.lat, h * 0.5, w, h, dep, yaw, 1, counters.rock);
           const further = G.roads.flank(s + 2.5, side, depth + 1.5);
           if (rng() < 0.6 && further) {
@@ -259,6 +258,7 @@ export function initMountain() {
   G.updateMountain = updateMountain;
   G.resetMountain = () => {
     lastChunk = NaN;
+    lastRoad = 0;
     rebuild();
   };
 }

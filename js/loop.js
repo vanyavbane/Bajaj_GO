@@ -1,7 +1,10 @@
 import { defaultRunOffset } from './engine/lanes.js';
 import { jumpLaunchVy, playerHalfWidth, rampUnderBike, stepGroundedPose, stepJump, stepSpeed, stepSteer, worldMeters } from './engine/motion.js';
+import { stepGearbox } from './engine/gearbox.ts';
 import { meters, rubles } from './engine/money.js';
 import { HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, overflyMultiplier, scrapeSpeed } from './engine/rules.js';
+import * as THREE from 'three';
+import { STUNT, blankStuntState, stepStunt } from './engine/stunts.ts';
 import { G } from './state.js';
 
 export function initLoop() {
@@ -10,6 +13,70 @@ export function initLoop() {
   const lerp = G.lerp;
   let jumpLineShown = '';
   let oncomingShown = false;
+  let medianCooldown = 0;
+  // Базовая посадка сглаживается отдельно от прыжка и руля: те должны слушаться
+  // игрока сразу, а курс ленты на въезде не дёргает байк.
+  const _poseTarget = new THREE.Object3D();
+  const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const _poseExtra = new THREE.Quaternion();
+  let bikeBaseY = NaN;
+  let bikeBaseQuat = null;
+  let bikePoseS = NaN;
+
+  G.stunt = G.stunt || blankStuntState();
+  G.driftSmoke = G.driftSmoke || [];
+
+  function ensureDriftSmoke() {
+    if (G.driftSmoke.length) return;
+    const geo = new THREE.SphereGeometry(0.28, 7, 6);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xdedede, transparent: true, opacity: 0, depthWrite: false }));
+      m.visible = false;
+      m.userData.life = 0;
+      m.userData.vx = 0; m.userData.vy = 0; m.userData.vz = 0;
+      G.scene.add(m);
+      G.driftSmoke.push(m);
+    }
+  }
+
+  function spawnDriftSmoke() {
+    ensureDriftSmoke();
+    const p = G.driftSmoke.find(x => x.userData.life <= 0);
+    if (!p) return;
+    const back = G.bikeRoot.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.1);
+    const base = G.bikeRoot.position.clone().add(back);
+    base.y = Math.max(G.roadY(G.playerS) + 0.15, base.y - 0.45);
+    p.position.copy(base);
+    p.position.x += (Math.random() - 0.5) * 0.5;
+    p.position.z += (Math.random() - 0.5) * 0.5;
+    p.scale.setScalar(0.4 + Math.random() * 0.4);
+    p.material.opacity = 0.35;
+    p.visible = true;
+    p.userData.life = 0.7 + Math.random() * 0.5;
+    p.userData.vy = 0.6 + Math.random() * 0.6;
+    p.userData.vx = (Math.random() - 0.5) * 0.8;
+    p.userData.vz = (Math.random() - 0.5) * 0.8;
+  }
+
+  function resetDriftSmoke() {
+    for (const p of G.driftSmoke) { p.visible = false; p.userData.life = 0; if (p.material) p.material.opacity = 0; }
+  }
+  G.resetDriftSmoke = resetDriftSmoke;
+
+  function updateDriftSmoke(dt, active) {
+    if (!G.driftSmoke.length) { if (active) ensureDriftSmoke(); return; }
+    if (active && Math.random() < dt * 18) spawnDriftSmoke();
+    for (const p of G.driftSmoke) {
+      if (p.userData.life <= 0) { p.visible = false; continue; }
+      p.userData.life -= dt;
+      p.position.x += p.userData.vx * dt;
+      p.position.y += p.userData.vy * dt;
+      p.position.z += p.userData.vz * dt;
+      p.scale.multiplyScalar(1 + dt * 1.2);
+      p.material.opacity = Math.max(0, p.userData.life * 0.35);
+      if (p.userData.life <= 0) { p.visible = false; p.material.opacity = 0; }
+    }
+  }
 
   /* =========================================================================
    * 17. ГЛАВНЫЙ ЦИКЛ СИМУЛЯЦИИ, ФИЗИКА ТЮНИНГА, ТРАМПЛИНОВ И РЕНДЕРИНГ
@@ -18,6 +85,7 @@ export function initLoop() {
 
   function finishJumpLanding() {
     G.endSlowMo();
+    if (G.audio) G.audio.playSfx('jump_land');
     const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
     const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
 
@@ -136,6 +204,7 @@ export function initLoop() {
   function simulateRun(dt, now, bike, effStats) {
     const prevSpeed = G.speed;
     G.accidentCooldown = Math.max(0, G.accidentCooldown - dt);
+    medianCooldown = Math.max(0, medianCooldown - dt);
     // Пустой бак без эвакуатора: жёсткое ограничение 5 км/ч, не зависит от тюнинга
     const effectiveMaxSpeed = (G.limpMode && G.fuelM <= 0)
       ? Math.min(effStats.maxSpeed, G.LIMP_MAX_SPEED)
@@ -143,28 +212,67 @@ export function initLoop() {
     const stickDrive = G.controlMode === 'stick';
     const gasOn = G.keys.gas || (stickDrive && G.stickGas);
     const brakeOn = G.keys.brake || (stickDrive && G.stickBrake);
+
+    // Stunt step before speed so stoppie can boost braking on trigger frame.
+    G.stunt = stepStunt(G.stunt || blankStuntState(), {
+      dt,
+      speed: prevSpeed,
+      gas: gasOn,
+      brake: brakeOn,
+      airborne: G.jumpState.airborne,
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
+    });
+
+    let brakeDecel = effStats.brakeDecel * (1 - 0.15 * (G.weather ? G.weather.wet : 0));
+    if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
+
     const stepped = stepSpeed(G.speed, dt, {
       gas: gasOn,
       brake: brakeOn,
       maxSpeed: effectiveMaxSpeed,
       accel: effStats.accel,
-      brakeDecel: effStats.brakeDecel * (1 - 0.15 * (G.weather ? G.weather.wet : 0)),
+      brakeDecel,
       isQute: effStats.isQute
     });
     G.speed = stepped.speed;
+
+    // Second pass with actual speed for hold/fall transitions.
+    G.stunt = stepStunt(G.stunt, {
+      dt: 0,
+      speed: G.speed,
+      gas: gasOn,
+      brake: brakeOn,
+      airborne: G.jumpState.airborne,
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
+    });
 
     for (const fl of G.yuraFlames) {
       fl.visible = effStats.isYura && gasOn && G.speed > 40 && (Math.floor(now / 60) % 2 === 0);
       fl.scale.z = 0.7 + Math.random() * 0.9;
     }
 
-    G.accelPitchOffset = lerp(G.accelPitchOffset, clamp((stepped.speed - prevSpeed) / Math.max(dt, 0.001) * 0.0008, -0.04, 0.05), dt * 6);
+    updateDriftSmoke(dt, G.stunt.mode === 'drift' && G.stunt.smoke > 0.05);
+
+    const stuntDamp = 1 - clamp(Math.abs(G.stunt.pitch) / 0.5, 0, 0.85);
+    G.accelPitchOffset = lerp(G.accelPitchOffset, clamp((stepped.speed - prevSpeed) / Math.max(dt, 0.001) * 0.0008, -0.04, 0.05) * stuntDamp, dt * 6);
 
     // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
     if (G.laneAssistTarget != null && !G.jumpState.airborne) {
       const assist = G.laneAssistTarget - G.laneOffset;
       G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
     }
+
+    let steerInput = G.controlMode === 'tilt' && !G.swipeActive
+      ? G.tiltSmoothed
+      : (G.controlMode === 'stick' && G.stickHeld ? G.stickSteer : undefined);
+    const stuntSteerMult = G.stunt.mode === 'wheelie' ? STUNT.WHEELIE_STEER_SENSITIVITY
+      : (G.stunt.mode === 'drift' ? STUNT.DRIFT_STEER_SENSITIVITY : 1);
+    if (typeof steerInput === 'number') steerInput *= stuntSteerMult;
+    else if (stuntSteerMult !== 1) {
+      const dir = (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
+      steerInput = dir * stuntSteerMult;
+    }
+
     const steered = stepSteer({
       laneOffset: G.laneOffset,
       lateralVelocity: G.lateralVelocity,
@@ -174,11 +282,7 @@ export function initLoop() {
     }, dt, now, {
       left: G.keys.left,
       right: G.keys.right,
-      // Наклон передаётся аналогом: чем сильнее крен, тем сильнее поворот.
-      // Свайп по экрану по-прежнему работает дискретными keys.
-      steer: G.controlMode === 'tilt' && !G.swipeActive
-        ? G.tiltSmoothed
-        : (G.controlMode === 'stick' && G.stickHeld ? G.stickSteer : undefined),
+      steer: steerInput,
       brake: G.keys.brake,
       speed: G.speed,
       airborne: G.jumpState.airborne,
@@ -194,6 +298,7 @@ export function initLoop() {
     G.lateralVelocity = steered.lateralVelocity;
     G.steerVisual = steered.steerVisual;
     G.slipDriftVel = steered.slipDriftVel;
+    if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
     G.jumpState.wobbleTimer = steered.wobbleTimer;
     if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);
 
@@ -204,10 +309,17 @@ export function initLoop() {
     const prevS = G.playerS;
     G.playerS += forwardMeters;
     G.distance += (G.speed * dt) / 3600;
+    if (G.jumpState.airborne && G.trackFlightDistance) G.trackFlightDistance(forwardMeters);
+    if (!G.jumpState.airborne && G.stunt) {
+      if (G.stunt.mode === 'wheelie' && G.trackWheelieDistance) G.trackWheelieDistance(forwardMeters);
+      if (G.stunt.mode === 'stoppie' && G.trackStoppieDistance) G.trackStoppieDistance(forwardMeters);
+    }
+    if (G.trackMaxSpeed) G.trackMaxSpeed(G.speed);
 
     // 3.1 Экономика: расход топлива, износ деталей и таймер заказа
     G.tickEconomy(dt, forwardMeters);
     G.tickOrder(dt);
+    if (G.tickPlayerStats) G.tickPlayerStats(dt);
 
     // 4. ФИЗИКА ТРАМПЛИНОВ И ПРЫЖКОВ
     let surfaceRampHeight = 0;
@@ -293,7 +405,9 @@ export function initLoop() {
   }
 
   function stopAtMedian(prevS, halfPlayer) {
-    if (!G.medianBlocksBike || G.jumpState.airborne) return;
+    if (!G.medianBlocksBike || G.jumpState.airborne || medianCooldown > 0) return;
+    // Пока дорога перестраивается под новый биом, медиана не роняет байк в ноль.
+    if (G.biomeTransition && G.biomeTransition.active) return;
     let hit = null;
     for (let i = 0; i <= 4; i++) {
       const s = prevS + (G.playerS - prevS) * (i / 4);
@@ -304,24 +418,37 @@ export function initLoop() {
       }
     }
     if (!hit) return;
-    G.speed = 0;
+    medianCooldown = 1.2;
+    G.speed = Math.max(G.speed * 0.55, Math.min(45, G.speed));
     G.lateralVelocity = 0;
     const sign = G.laneOffset <= hit.lat ? -1 : 1;
     G.laneOffset = hit.lat + sign * hit.clear;
   }
 
-  function placePlayer(isQute) {
+  function placePlayer(isQute, dt = 0) {
     const maxRollFactor = isQute ? 0.055 : (0.09 + clamp(G.speed / 280, 0, 0.14));
     const leanRoll = -G.steerVisual * maxRollFactor;
-    G.placeOnRoad(
-      G.bikeRoot,
-      G.playerS,
-      G.laneOffset,
-      G.jumpState.height,
-      -G.steerVisual * 0.035,
-      G.jumpState.pitch,
-      leanRoll
-    );
+    const stuntPitch = G.stunt ? G.stunt.pitch : 0;
+    const driftYaw = (G.stunt && G.stunt.mode === 'drift') ? G.stunt.slip * 0.45 * (G.steerVisual !== 0 ? Math.sign(G.steerVisual) : 1) : 0;
+    const jump = Number.isFinite(G.jumpState.height) ? G.jumpState.height : 0;
+    // База едет по дороге; прыжок и руль накладываются уже после сглаживания.
+    G.placeOnRoad(_poseTarget, G.playerS, G.laneOffset, jump, 0, 0, 0);
+    const targetY = _poseTarget.position.y - jump;
+    const teleported = !Number.isFinite(bikeBaseY) || !bikeBaseQuat
+      || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
+    if (teleported) {
+      bikeBaseY = targetY;
+      bikeBaseQuat = _poseTarget.quaternion.clone();
+    } else {
+      const alpha = 1 - Math.exp(-Math.max(0, dt) / 0.09);
+      bikeBaseY += (targetY - bikeBaseY) * alpha;
+      bikeBaseQuat.slerp(_poseTarget.quaternion, alpha);
+    }
+    bikePoseS = G.playerS;
+    _poseEuler.set(G.jumpState.pitch + stuntPitch, -G.steerVisual * 0.035 + driftYaw, leanRoll);
+    _poseExtra.setFromEuler(_poseEuler);
+    G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump, _poseTarget.position.z);
+    G.bikeRoot.quaternion.copy(bikeBaseQuat).multiply(_poseExtra);
   }
 
   function updateHud(now) {
@@ -353,8 +480,20 @@ export function initLoop() {
     // чтобы оверлей успевал скрыться вместе с открытием меню.
     if (G.updateTilt) G.updateTilt(now);
 
+    // Редактор локаций: отдельный интерфейс, своя камера, симуляция не тикает.
+    if (G.locationEditorActive) {
+      if (G.audio) G.audio.setGameplayActive(false);
+      if (G.setRainSound) G.setRainSound(0);
+      if (G.updateLocationEditor) G.updateLocationEditor(realDt, now);
+      if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
+      const ecam = G.editorCamera || G.camera;
+      G.renderer.render(G.scene, ecam);
+      return;
+    }
+
     // Пауза и открытые модальные окна останавливают симуляцию целиком.
     if (G.paused || G.uiModal) {
+      if (G.audio) G.audio.setGameplayActive(false);
       if (G.setRainSound) G.setRainSound(0);
       if (G.renderFrame) G.renderFrame(realDt);
       else G.renderer.render(G.scene, G.camera);
@@ -369,6 +508,22 @@ export function initLoop() {
     G.frameStats = effStats;
     const isQute = effStats.isQute;
 
+    // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
+    // и падают при переключении. Саму скорость она не меняет.
+    G.gearbox = stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
+
+    if (G.audio) {
+      G.audio.setGameplayActive(G.started && !G.ended);
+      G.audio.update(realDt, {
+        speed: G.speed,
+        maxSpeed: effStats.maxSpeed,
+        gas: !!(G.keys.gas || (G.controlMode === 'stick' && G.stickGas)),
+        night: !!G.todIsNight,
+        rpmFrac: G.gearbox.rpmFrac,
+        gear: G.gearbox.gear,
+      });
+    }
+
     if (!G.started && !G.ended) advanceMenuDemo(dt, now);
     if (G.started && !G.ended) {
       simulateRun(dt, now, bike, effStats);
@@ -377,7 +532,7 @@ export function initLoop() {
     // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо
     // в одном кадре видят одну и ту же точку маршрута.
     if (G.updateBiome) G.updateBiome(dt);
-    placePlayer(isQute);
+    placePlayer(isQute, dt);
     if (G.updateWeather) G.updateWeather(dt);
     G.updateFollowCamera(dt, isQute);
     G.updateRoadSurface(G.playerS);
@@ -393,6 +548,7 @@ export function initLoop() {
     G.updateDeliveryMarker();
     G.updatePedestrians(dt, now);
     G.updateTraffic(dt, now, isQute);
+    if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
     updateHud(now);
     if (G.renderFrame) G.renderFrame(realDt);
     else G.renderer.render(G.scene, G.camera);
@@ -401,6 +557,11 @@ export function initLoop() {
   addEventListener('resize', () => {
     G.camera.aspect = innerWidth / innerHeight;
     G.camera.updateProjectionMatrix();
+    if (G.editorCamera && G.editorCamera.isPerspectiveCamera) {
+      G.editorCamera.aspect = innerWidth / innerHeight;
+      G.editorCamera.updateProjectionMatrix();
+    }
+    if (G.onEditorResize) G.onEditorResize(innerWidth, innerHeight);
     G.renderer.setSize(innerWidth, innerHeight);
     if (G.applyPostFxSize) G.applyPostFxSize();
   });

@@ -1,13 +1,13 @@
 import { BIOME_NEXT, BIOMES, laneLayoutOf, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
-import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane } from './lanes.ts';
+import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from './lanes.ts';
 import { stepTrafficCar } from './motion.ts';
 
 function assert(cond: boolean, message: string): void {
   if (!cond) throw new Error(message);
 }
 
-const ids = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment'] as const;
-assert(BIOMES.length === ids.length, 'в каталоге шесть локаций, порядок совпадает с сохранением');
+const ids = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment', 'cable_bridge'] as const;
+assert(BIOMES.length === ids.length, 'в каталоге семь локаций, порядок совпадает с сохранением');
 for (let i = 0; i < ids.length; i++) {
   assert(BIOMES[i]?.id === ids[i], `порядок каталога держит сохранённые индексы, позиция ${i}`);
 }
@@ -27,19 +27,41 @@ const city = laneLayoutOf(BIOMES[0]!);
 const mountain = laneLayoutOf(BIOMES[3]!);
 const mkad = laneLayoutOf(BIOMES[4]!);
 const embankment = laneLayoutOf(BIOMES[5]!);
+assert(city.lanes.length === city.count, 'город собран из своих полос');
+assert(city.lanes.every((lane, i) => lane.index === i && lane.offset === city.offsets[i] && lane.speed === city.speeds[i]), 'списки города повторяют его полосы');
+assert(city.lanes.filter((lane) => lane.direction === 'against').length === city.oncomingCount, 'встречные города — полосы, собранные навстречу');
+const swapped = roadFrom([
+  { offset: 7.125, speed: 55, direction: 'with' },
+  { offset: -7.125, speed: 40, direction: 'against' },
+  { offset: 2.375, speed: 70, direction: 'with' },
+  { offset: -2.375, speed: 60, direction: 'against' },
+], 4.75);
+assert(swapped.lanes.map((lane) => lane.offset).join() === city.offsets.join(), 'дорога собирается из полос слева направо');
+assert(swapped.way === 'two-way' && swapped.oncomingCount === 2, 'ход дороги читается из её полос');
+const odd = roadFrom([
+  { offset: 4, speed: 30, direction: 'against' },
+  { offset: -4, speed: 30, direction: 'with' },
+], 4);
+assert(odd.way === 'two-way' && odd.oncomingCount === 0, 'встречная справа не становится левым рядом');
+assert(odd.lanes[0]?.direction === 'with' && odd.lanes[1]?.direction === 'against', 'направление полосы читается у её дороги');
 assert(city.count === 4 && city.oncomingCount === 2, 'город: 4 полосы, 2 встречные');
 assert(mountain.count === 2 && mountain.oncomingCount === 1, 'горы: 2 полосы, 1 встречная');
 assert(mkad.count === 8 && mkad.oncomingCount === 4 && mkad.width === 34.4, 'МКАД: 8 полос по 4.3 м');
 assert(embankment.count === 4 && embankment.oncomingCount === 2, 'набережная: 4 полосы, 2 встречные');
 assert(embankment.speeds.join() === city.speeds.join(), 'набережная: скорости как в городе');
+const bridgeLayout = laneLayoutOf(BIOMES[6]!);
+assert(bridgeLayout.count === 4 && bridgeLayout.oncomingCount === 2, 'мост: 4 полосы, 2 встречные');
+assert(bridgeLayout.lanes.slice(0, 2).every((lane) => lane.direction === 'against')
+  && bridgeLayout.lanes.slice(2).every((lane) => lane.direction === 'with'), 'мост: две встречные слева, две попутные справа');
 assert(transitionIndexes().every((pair) => pair.length === 2), 'у каждой развилки два индекса');
 assert(BIOMES.every((biome) => biome.road.x.length > 0 && biome.road.y.length > 0 && biome.sky.fogMul > 0), 'у каждой локации свои волны и небо');
 assert(BIOMES.every((biome) => biome.signs.length > 0 && biome.boards.length > 0), 'у каждой локации свои указатели и щиты');
 assert(BIOMES[0]!.signs === BIOMES[4]!.signs && BIOMES[0]!.signArrows === 2, 'город и МКАД делят список съездов');
 assert(BIOMES[5]!.signs[0]?.title !== BIOMES[0]!.signs[0]?.title, 'набережная не берёт указатели города');
 assert(BIOME_NEXT.city[0] === 'mountain' && BIOME_NEXT.city[1] === 'mkad', 'город ведёт в горы и на МКАД');
-assert(BIOMES.filter((biome) => !biome.route).map((biome) => biome.id).join() === 'embankment', 'набережная записана, но не стоит на маршруте');
-const decorOf = { city: 'roadside', field: 'slots', forest: 'forest', mountain: 'mountain', mkad: 'slots', embankment: 'embankment' } as const;
+assert(BIOME_NEXT.embankment[0] === 'city' && BIOME_NEXT.embankment[1] === 'cable_bridge', 'набережная ведёт в город и на вантовый мост');
+assert(BIOMES.every((biome) => biome.route === true), 'все локации каталога стоят на маршруте');
+const decorOf = { city: 'roadside', field: 'slots', forest: 'forest', mountain: 'mountain', mkad: 'slots', embankment: 'embankment', cable_bridge: 'cable_bridge' } as const;
 for (const biome of BIOMES) {
   assert(biome.decor === decorOf[biome.id], `${biome.id}: декор записан в каталоге`);
 }
@@ -47,12 +69,13 @@ assert(storedBiomeIndex('forest') === 2 && storedBiomeIndex(2) === 2 && storedBi
 assert(storedBiomeIndex('shore') == null && storedBiomeIndex(9) == null && storedBiomeIndex(-1) == null, 'чужое имя и номер вне каталога не становятся локацией');
 const visits = storedVisits({ forest: 2, city: 1 });
 assert(visits[0] === 1 && visits[2] === 2 && visits[1] === 0, 'счётчики читаются по имени');
-assert(storedVisits([0, 1, 2]).join() === '0,1,2,0,0,0', 'старый массив счётчиков остаётся по номерам');
+assert(storedVisits([0, 1, 2]).join() === '0,1,2,0,0,0,0', 'старый массив счётчиков остаётся по номерам');
 for (const biome of BIOMES) {
   for (const target of BIOME_NEXT[biome.id]) {
     assert(BIOMES.find((item) => item.id === target)?.route === true, `${biome.id} не предлагает локацию вне маршрута`);
   }
 }
+
 
 /* ---------- Полосы ---------- */
 const cityLanes = lanesOf({ ...laneLayoutOf(BIOMES[0]!), way: 'two-way' });

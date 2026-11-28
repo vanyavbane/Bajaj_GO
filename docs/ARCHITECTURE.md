@@ -35,6 +35,7 @@
 | 6 | `js/roadside.js` | процедурные текстуры билбордов и биомных указателей, `createBillboardMesh`, `createBuildingGroup`, эстакады; плотность и тексты зависят от биома. Текстуру щита/портала выбирает `G.AdManager.pickBannerForSlot`, без баннера остаётся процедурная |
 |   | `js/adManager.js` | реклама из папки `AdManager/` рядом с игрой: `manifest.json` → автолистинг каталога → процедурный fallback, `sessionStorage`-кэш `bajajGO_adManagerDiscovery`, загрузка JPG/PNG/WebP и MP4/WebM без звука, постеры, лимит двух активных видео, доля показов и API для будущего Google Play |
 | 7 | `js/structures.js` | `createOverpassStructure`, `createShortTunnelStructure`, `createVoxelRampMesh`, `findSafeRampS`; мосты/тоннели реже вне города |
+|   | `js/audio.js` | `AudioManager`: шесть шин, ленивый `AudioContext`, кэш MP3 и fallback, двигатель по `selectedBikeId`, город/ветер, дождь и гром, SFX, `G.audio` и глобальные клики |
 |   | `js/effects.js` | частицы прыжка, фид комбо и улучшений со стороной события (слева/справа/центр), звуки прыжка, фида и маркерной зоны, slow-mo (`triggerSlowMo` / `updateSlowMo` / `endSlowMo`, виньетка и бейдж) |
 | 8 | `js/pedestrians.js` | пешеходы на тротуарах; вне города скрываются и сжимаются по `G.roads.cityWeight` |
 | 9 | `js/traffic.js` | пул из 36 машин 11 типов, маски активности по биомам (лимиты 18/12/9/10/36) с гарантией тяжёлой машины. Машина едет по своей дороге сети `{roadId, roadS, lateralOffset}` и проходит стыки через `RoadNetwork.advance`, как байк; часть машин уходит на съезд. `resetTrafficVehicle`, `updateTraffic`, мигание поворотников по `flashReactTimer`, запуск slow-mo на третьей перелетённой машине |
@@ -44,11 +45,11 @@
 |   | `js/models/motorcycle.js` | меш мотоцикла, варианты Boxer и чоппер Avenger, райдер, детали тюнинга |
 |   | `js/models/qute.js` | Bajaj Qute и обвес Юры. Пропорции не менять |
 |   | `js/models/cockpit.js` | кокпит мотоцикла (Pulsar / Boxer / Avenger) и Qute от первого лица; кокпит — дочерний к `G.riderPivot`, а не к камере |
-| 11 | `js/camera.js` | переключение кокпита/третьего лица, приборная панель `updateCockpitDashboard` (цифровая и круглая `drawRoundDashboard`), профили кокпита `getCamProfile` / `saveCamProfiles` (FOV и высота камеры), экран `renderCameraSettings` с живым предпросмотром |
+| 11 | `js/camera.js` | переключение кокпита/третьего лица, приборная панель `updateCockpitDashboard` (цифровая и круглая `drawRoundDashboard`, тахометр и передача из `G.gearbox`), профили кокпита `getCamProfile` / `saveCamProfiles` (FOV и высота камеры), экран `renderCameraSettings` с живым предпросмотром |
 | 12 | `js/atmosphere.js` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `G.weather` |
-|   | `js/weather.js` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии и звук; `G.updateWeather` / `G.resetWeather`, состояние `G.weather` |
+|   | `js/weather.js` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `G.updateWeather` / `G.resetWeather`, состояние `G.weather`; звук через `G.audio.setRain` / `G.playThunder` |
 | 13 | `js/highbeam.js` | `triggerHighBeam` (клавиша F), реакция трафика |
-| 14 | `js/ui.js` | `startGame`, `crashGame`, `renderMainMenu` (полоска биома), `renderShop`, экран «Настройки» с вкладками (`renderSettings`), включая «Управление», модалки Motion Blur и God Rays. Тюнинг только на съезде |
+| 14 | `js/ui.js` | `startGame`, `crashGame`, `renderMainMenu` (полоска биома и кнопка звука), `renderShop`, экран «Настройки» с вкладками (`renderSettings`), включая «Управление», «Звук» (шесть ползунков) и модалки Motion Blur / God Rays. Тюнинг только на съезде |
 | 15 | `js/input.js` | `handleKey`, экранные кнопки, свайп-руление (`G.swipeActive` перебивает наклон), джойстик `#stick` |
 | 15b | `js/controls.js` | режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `G.tiltSmoothed` в `stepSteer` |
 | 16 | `js/economy.js` | `exitPool`, отдельные остановки `rest_N` для каждого ресторана, маркерные зоны съездов (`EXIT_MARKER_COLORS`, `createExitMarker`, `getExitGlowLevel`), меню POI (`renderRestaurantMenu`, `renderFuelMenu`, `renderServiceMenu`, `renderExitTuning`), заказы, топливо/износ, `handleAccident`, `togglePause`, `renderPauseMenu` (строка «Локация»; «Настройки» открывают общий экран) |
@@ -87,6 +88,13 @@
 | `tiltCalibration` | `bajajGO_tiltCalibration` | JSON `{beta, gamma, calibratedAt, axis, angle}` — нейтральное положение устройства для активной оси наклона; свежее 30 дней, при смене ориентации пересчитывается автоматически |
 | `tiltSensitivity` | `bajajGO_tiltSensitivity` | 0.5…2.0 — множитель наклона, по умолчанию 1 |
 | `tiltInvert` | `bajajGO_tiltInvert` | `'1'` — инверсия руления наклоном |
+| `audio.engine` | `bajajGO_vol_engine` | 0–100, по умолчанию 70 — громкость двигателя |
+| `audio.ambient` | `bajajGO_vol_ambient` | 0–100, по умолчанию 45 — город и ветер |
+| `audio.sfx` | `bajajGO_vol_sfx` | 0–100, по умолчанию 60 — эффекты |
+| `audio.weather` | `bajajGO_vol_weather` | 0–100, по умолчанию 55 — дождь и гром |
+| `audio.ui` | `bajajGO_vol_ui` | 0–100, по умолчанию 50 — клики, фанфара достижений |
+| `audio.master` | `bajajGO_vol_master` | 0–100, по умолчанию 80 — общая громкость |
+| `audio.soundOn` | `bajajGO_sound_on` | `'1'` / `'0'` — общий выключатель звука; дублируется в старый `bajajGO_soundMuted`, но новый ключ имеет приоритет |
 
 Кэш обнаружения рекламы лежит в `sessionStorage` под ключом
 `bajajGO_adManagerDiscovery` и сбрасывается при перезагрузке страницы.
@@ -103,6 +111,11 @@
 **Погода (в памяти):** `G.weather` = `{ rain, cloud, wet, raining, elapsed,
 nextRainAt, rainEndsAt, flashes }`. `rain`/`cloud`/`wet` — плавные 0…1;
 `wet` сохнет медленнее, чем рассеивается дождь.
+
+**Звук (в памяти):** `G.audio.settings` — шесть громкостей и `soundOn`;
+`G.audio.snapshot()` — состояние контекста, активность заезда, id двигателя,
+число закэшированных буферов, список missing-файлов, уровень дождя и флаг грома.
+`G.todIsNight` — общий флаг ночи для кроссфейда городского фона.
 
 `bankedOrderRun` — сколько рублей за заказы уже зачислено на баланс во время
 заезда. В конце заезда `score - bankedOrderRun` добавляется к `bankPoints`,
@@ -142,14 +155,17 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
 
 - **Каталог** — `BIOMES` в `js/engine/biomes.ts`. У записи одно имя: полосы,
   трафик, волны дороги, цвет земли, небо, декор и флаг `route`. Сохранение пишет имя локации, старый номер ещё читается. Порядок массива —
-  номер в сохранении, новую локацию добавляют в конец. Сейчас шесть записей:
-  `city`, `field`, `forest`, `mountain`, `mkad`, `embankment`. Набережная
-  с `route: false` в развилку не входит. Зона — `ZONE_M` = 1500 м. Полосы:
-  город, поля, лес и набережная — 4 (2 встречные, шаг 4.75 м), горы — 2
-  (1 встречная, шаг 4.6 м), МКАД — 8 (4 встречные, шаг 4.3 м).
+  номер в сохранении, новую локацию добавляют в конец. Сейчас семь записей:
+  `city`, `field`, `forest`, `mountain`, `mkad`, `embankment`,
+  `cable_bridge`. Все семь записей стоят на маршруте: мост предлагается на
+  развилке набережной. Зона — `ZONE_M` = 1500 м. Полосы: город, поля, лес и набережная — 4 (2 встречные,
+  шаг 4.75 м), горы — 2 (1 встречная, шаг 4.6 м), МКАД — 8 (4 встречные,
+  шаг 4.3 м). Вантовый мост на пролёте держит те же 4 полосы:
+  2 встречные и 2 попутные на одном полотне шириной 38 м.
   `G.LANE_OFFSETS` заполняется из этого конфига.
 - **Маршрут выбирает игрок.** `BIOME_NEXT` даёт два имени: город → горы/МКАД,
-  поля → город/лес, лес → поля/горы, горы → город/лес, МКАД → город/поля.
+  поля → город/лес, лес → поля/горы, горы → набережная/лес, МКАД → город/набережная,
+  набережная → город/вантовый мост, мост → набережная/поля.
   `biomeChoices` (`js/engine/plan.ts`) берёт только записи с `route: true` и
   выкидывает биом, у которого уже 2 визита, если остаётся другой допустимый.
   Пара `{straight, exit}` фиксируется, когда шоссе построено, а не в момент выбора:
@@ -196,6 +212,11 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
 - **Смена биома.** На шоссе прямо биом меняется после моста за `BIOME_FADE_M` = 350 м.
   На съезде смесь A → B идёт по доле пройденного съезда. Текущий биом — ведущий биом
   дороги маршрута под байком; въезд в новый биом засчитывает визит и показывает баннер.
+- **Вантовый мост.** Шоссе биома `cable_bridge` прямое и ровное, на нём пролёт
+  600 м (`Highway.bridge`), через 150 м после ровного начала; развязка — после моста.
+  `G.roads.bridgeWeight(s)` растёт и гаснет за 50 м на въезде и съезде (`BRIDGE_FADE_M`),
+  `onBridge(s)` — вес больше нуля. На пролёте нет трамплинов, откосов и баннера
+  развилки; визуал — `js/cableBridge.js`.
 - **Профиль дороги.** Волны лежат в `road` записи каталога; `wavyPath`
   (`js/engine/path.ts`) надевает их на шоссе любого курса. Пределы руля
   `roadEdgeMin/Max` — кромки сечения под байком, вместе с полосой торможения.
@@ -206,10 +227,23 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   Поле и МКАД — пул `SCENERY_SLOTS` = 20 слотов через
   `SCENERY_STEP` = 28 м в `initBiomeWorld` (`buildFieldVariant`,
   `buildMkadVariant`). Лес — `js/forest.js`, горы — `js/mountain.js`,
-  набережная — `js/embankment.js`. Город — `js/roadside.js`. Видимость
+  набережная — `js/embankment.js`, вантовый мост — `js/cableBridge.js`.
+  Город — `js/roadside.js`. Видимость
   и масштаб задаются весом биома. Высота ног стоит на той же бровке, что
-  и лента откоса: кромка ветки плюс городской бордюр с тротуаром. Дальше
+  и слой земли: у шоссе кромка плюс бордюр с тротуаром, у съезда сама кромка. Дальше
   165 м у слотов включается LOD. У гор `sceneryScale` 2.15.
+- **Вантовый мост.** Пролёт занимает локальные 350–950 м зоны (600 м),
+  по 50 м на въезд и съезд. `bridgeWeightAtS`/`onBridgeAtS` в `js/biome.js`
+  включают мост только в одноимённой зоне; внутри пролёта дорога заменяется
+  одним полотном шириной 38 м с четырьмя полосами (2 встречные, 2 попутные),
+  развилки и рампы подавлены. Кромки приходят из `bridgeEdges()` в `fork.ts`:
+  правой ленты съезда нет, иначе `readExit` принял бы правую половину за съезд
+  и сдвинул ось сиденья на 9.55 м. `js/cableBridge.js` рисует полотно, швы, балки,
+  рёбра, бордюры, перила, H-пилоны, ванты, фонари, воду и берега пулами
+  InstancedMesh; геометрия общая, чанки по 50 м пересобираются только при
+  смене чанка, LOD гасит мелкие детали дальше 300 м. Видимость идёт от веса
+  биома в точке впереди: первый чанк строится за 900 м, пролёт проявляется
+  за 300 м до него и не вскакивает перед байком на въезде.
 - **Инфраструктура.** Фонари, отбойники, тротуары и пешеходы живут по весу
   города и МКАД (`G.roads.cityWeight`, `G.roads.mkadWeight`) и стоят снаружи кромки дороги маршрута.
   Двойные очки за встречную — левее границы
@@ -218,7 +252,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   «САДОВОД», «ТРК VEGAS», «КРОКУС СИТИ», «ЛОСИНЫЙ ОСТРОВ», «ЩЁЛКОВСКОЕ Ш.»,
   «ХИМКИ». Тексты указателей и набор щитов — поля `signs` и `boards` записи каталога. У города и МКАД один список съездов. У остальных биомов — зелёные таблички локации.
 - **Трафик.** Пул — 36 слотов тех же 11 типов. Лимит берётся из
-  `BIOMES[i].traffic.count`: город 18, поля 12, лес 9, горы 10, МКАД 36, набережная 18.
+  `BIOMES[i].traffic.count`: город 18, поля 12, лес 9, горы 10, МКАД 36, набережная 18, мост 24.
   Если предпочтения не выбрали тяжёлую машину, одна добавляется в маску.
   Цвет кузова закреплён за индексом пула. Машина едет по своей дороге сети;
   полоса, скорость и направление берутся из сечения её дороги в её точке. Номер
@@ -229,6 +263,16 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   полосу по смещению.
   Скорости полос — массивы `speeds` в `BIOMES` (у МКАД восемь значений,
   от 50 до 85 км/ч и обратно).
+  Машины пробки у ремонта берутся из того же пула (3–5 штук), стоят с нулевой
+  скоростью и не уходят по маске биома (`repairQueued`), пока не проедут зону;
+  затем перестраиваются в соседнюю попутную полосу.
+- **Ремонт дороги.** Правила в `js/engine/repair.ts`, сцена и пул — `js/repair.js`.
+  Отметка 3500±500 м тикает только в городе и на МКАД; площадка 6–10 м
+  ищется вперёд с запасом до развязки, моста, трамплина, съезда и чужого
+  ремонта. Слабый LOD гасится после 150 м, активных моделей не больше двух.
+  Наезд проверяется AABB в метрах поперёк дороги маршрута и уходит в то же ДТП,
+  что и машина; в воздухе урона нет. `window.__bajaj.snapshot()` даёт `repairEvent`,
+  а `forceRepair`, `repairApproach`, `repairSnapshot` нужны только для проверок.
 - **Небо и погода.** Тинт неба, тумана и облаков — поле `sky` записи каталога.
   Солнце и луна стоят по мировому направлению: после съезда солнце сбоку. Поле облаков
   лежит впереди по курсу маршрута и доворачивается за ним за ~7 с (`CLOUD_FOLLOW`).
@@ -404,8 +448,8 @@ overheads показывают постер. Загрузка асинхронн
   `SLOWMO_MAX_SECONDS` = 6 с не даёт эффекту зависнуть.
 - Бонусы и комбо не отменяются: slow-mo не трогает `jumpState`, счёт и фид.
 - Визуал — виньетка `#slowmo-vignette` и бейдж `#slowmo-badge` в `#jump-live`.
-  На входе играет низкий звук `playSlowMoEnter()`, тон остальных звуков
-  понижается через `slowMoPitch`.
+  На входе играет низкий звук через `G.audio.playTone()`, тон остальных звуков
+  понижается через `G.audio.setPitch(slowMoPitch)`.
 
 ## Камера от первого лица
 
@@ -511,11 +555,73 @@ overheads показывают постер. Загрузка асинхронн
   `applyGraphics`, поэтому переключение качества не сбрасывает погоду.
   На мокрой дороге торможение слабее на 15 % (`brakeDecel` в `js/loop.js`).
 - **Молнии и звук.** За эпизод 1–2 вспышки: `#lightning-flash` (CSS-оверлей,
-  максимум 0.20) и раскат `G.playThunder()` с задержкой. Дождь звучит через
-  общий `AudioContext` в `js/effects.js` (`G.setRainSound`), плавно
-  нарастает/затихает, на паузе гасится. Уровень низкий, игровые звуки важнее.
+  максимум 0.20) и раскат `G.playThunder()` с задержкой. Громкость дождя и
+  грома идёт через шину `weather` в `G.audio` (`setRainSound`, `playThunder`),
+  пауза гасит игру, но не master. Уровень низкий, игровые звуки важнее.
 - **Совместимость.** Работает в обеих камерах, не перекрывает HUD, не трогает
   физику кроме торможения, экономику, сохранения, трамплины и съезды.
+
+## Коробка и тахометр
+
+- **Модель.** Ножная коробка с шестью передачами и нейтралью живёт в
+  `js/engine/gearbox.ts`. Состояние `G.gearbox = { gear, rpmFrac, cooldown }`
+  создаётся в `js/state.js`, сбрасывается на старте и аварии в `js/ui.js`.
+  Каждый кадр `stepGearbox()` в `js/loop.js` читает `G.speed` и
+  `effStats.maxSpeed`, но саму скорость не меняет — физика, экономика и трафик
+  остаются прежними.
+- **Переключения.** Верхние границы передач — 0.16 / 0.32 / 0.49 / 0.66 / 0.84
+  от максималки, нижние с гистерезисом — 0.12 / 0.27 / 0.43 / 0.60 / 0.77.
+  Ниже 1.5 км/ч — нейтраль. Между переключениями 0.3 с, поэтому на одной
+  скорости передача не дёргается. На шестой передаче переключения выше нет.
+- **Обороты.** Внутри передачи `rpmFrac` идёт от 0.26 сразу после включения
+  до 1.0 у верхней границы; на нейтрали — 0.13. Одно и то же значение читают
+  полоски тахометра и `AudioManager`, поэтому стрелка и звук падают вместе.
+- **Приборка.** В `js/camera.js` цифровая шкала из 22 сегментов и круглый
+  дашборд Boxer/Avenger берут `rpmFrac` и передачу из `G.gearbox`. В третьем
+  лице `tp-gear` показывает `N` или `G1…G6`. Красная зона — последние 4
+  сегмента (с 18-го). Порог перерисовки учитывает обороты, чтобы сброс был
+  виден даже при неизменной скорости.
+- **Проверки.** `npm run check:gearbox` (`js/engine/gearbox.check.ts`) покрывает
+  нейтраль, повышение и понижение, гистерезис, задержку и сброс оборотов.
+  Отладка: `window.__bajaj.snapshot().gear` / `.rpm` и
+  `.snapshot().audio.{gear,rpmFrac,rate}`.
+
+## Звук
+
+- **Шины.** `master` → `ctx.destination`; `engine`, `ambient`, `weather` →
+  `gameplayGain` → `master`; `sfx` и `ui` → `master` напрямую. Пауза, меню
+  и модалки глушат `gameplayGain`, но не клики. Все переходы громкости —
+  линейные рампы 0.1–0.3 с (город 1.8 с, дождь 2.2 с).
+- **Контекст.** Создаётся лениво по первому `pointerdown` / `touchend` /
+  `keydown` и повторно `resume()` на жестах. До жеста звука нет, но игра
+  работает. `AudioManager` живёт в `js/audio.js`, вызывается первым в `main.js`.
+- **Файлы.** `sounds/{engines,sfx,ambient,weather}/` копируются в `dist/sounds/`
+  при сборке, имена фиксированы и перечислены в `sounds/README.txt`. MP3
+  грузятся через `fetch` + `decodeAudioData` и кэшируются; отсутствующий файл
+  не ломает игру — один `console.warn` на файл и тишина для этого звука. Полной тишины без
+  файлов нет: двигатель синтезируется (два осциллятора + lowpass, у каждого
+  из 14 байков свой тембр, у `qute_yura` — electric-слой), дождь и гром —
+  процедурный шум, остальные SFX пропускаются.
+- **Двигатель.** Один loop на заезд по `G.selectedBikeId`. `playbackRate`
+  идёт от 0.55 (холостые) до 1.35 (красная зона), громкость — `0.12 + 0.5·rpmFrac`.
+  Обороты приходят из `G.gearbox`, а не из `speed / maxSpeed`: внутри передачи
+  они растут к красной зоне и сбрасываются при переключении. Газ даёт короткий
+  буст ×1.08. Обновление не чаще ~30 Гц из `animate()` в `js/loop.js`.
+- **Окружение.** `city_day` / `city_night` кроссфейдятся за ~1.8 с по
+  `G.todIsNight` из `js/atmosphere.js`. Ветер `wind_high_speed` идёт по
+  `clamp((speed − 60) / 180, 0, 1) · 0.6`.
+- **Погода.** `rain_loop` появляется/гаснет за 2–2.5 с, гром — через `thunderDelay()`
+  1–1.5 с после молнии, случайный `thunder_0X` с rate 0.9–1.1 и не больше
+  одного раската одновременно (`js/weather.js` + `js/audio.js`).
+- **SFX.** 13 файлов: авария, три прыжка, близкий пролёт, дальний свет,
+  четыре заказа/покупки, заправка, ремонт и клик. Повтор одного звука режется
+  по `SFX_COOLDOWN_MS` в `js/engine/audio.ts`. Slow-mo понижает тон через
+  `G.audio.setPitch()`.
+- **Настройки.** Вкладка «Звук» в `renderSettings`: шесть
+  `input[type=range]` 0–100, toggle, сброс к дефолтам
+  (70/45/60/55/50/80). Значения пишутся сразу и в шины, и в localStorage.
+  Отдельной кнопки в главном меню нет — звук настраивается через «Настройки».
+  Отладка: `window.__bajaj.snapshot().audio` (только `?debug`).
 
 ## Пост-эффекты: Motion Blur и God Rays
 
@@ -564,7 +670,8 @@ overheads показывают постер. Загрузка асинхронн
 |---|---|
 | Добавить биом / поменять переходы | запись в `BIOMES` (полосы, волны, земля, небо, `decor`, `route`) и пара в `BIOME_NEXT`, `js/engine/biomes.ts`. Новую запись — в конец массива. `route: false` оставляет её вне развилки |
 | Настроить развязку и съезд | длины и высоты — `INTERCHANGE` в `js/engine/interchange.ts`; расстояние между развязками и гашение волн — `ZONE_M`, `CALM_M`, `LAY_AHEAD_M` в `js/engine/network.ts`; смена биома — `BIOME_FADE_M` в `js/engine/road.ts`; баннер — `SPLIT_BANNER_AHEAD` в `js/biome.js`. Проверка: `npm test`, `npm run interchange` (проезд по съезду и прямо), `npm run longrun` (пять развязок подряд), превью — `dev/interchange.html` |
-| Декорации | поле и МКАД — `buildFieldVariant` / `buildMkadVariant` в `js/biome.js`; лес — `js/forest.js`; горы — `js/mountain.js`; набережная — `js/embankment.js`; город — `js/roadside.js` |
+| Пролёт вантового моста | `BRIDGE_AFTER_M`, `BRIDGE_SPAN_M` в `js/engine/network.ts`, `BRIDGE_FADE_M` в `js/engine/road.ts`; полосы — запись `cable_bridge` в `js/engine/biomes.ts`, визуал — `js/cableBridge.js` |
+| Декорации | поле и МКАД — `buildFieldVariant` / `buildMkadVariant` в `js/biomeScenery.js`; лес — `js/forest.js`; горы — `js/mountain.js`; набережная — `js/embankment.js`; мост — `js/cableBridge.js`; город — `js/roadside.js` |
 | Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
 | Трафик по биомам | `traffic` и `speeds` в `BIOMES`, `activeMask` и `POOL_SIZE` в `js/traffic.js` |
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads.js` |
@@ -576,7 +683,10 @@ overheads показывают постер. Загрузка асинхронн
 | Рекламные баннеры | Процедурные текстуры — `buildBillboardTextures`, `createBillboardMesh` в `js/roadside.js`; свои файлы — папка `AdManager/`, выбор — `pickBannerForSlot` в `js/adManager.js` |
 | Лимиты и доля показов рекламы | `AD_*` в `js/adManager.js`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
 | Будущая реклама Google Play | `registerExternalProvider` / `unregisterExternalProvider` в `js/adManager.js`; провайдер получает приоритет над папкой, показ и клик репортятся через `reportImpression` / `reportClick` |
-| Частицы, фид и звуки | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.js` |
+| Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.js`; сами звуки/тоны через `G.audio` |
+| Звук, шины и замена файлов | `js/audio.js`, `js/engine/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
+| Передачи, обороты и тахометр | `js/engine/gearbox.ts`, `G.gearbox` в `js/state.js`, шаг в `js/loop.js`, шкалы в `js/camera.js`; обороты в `G.audio.update({ rpmFrac, gear })` |
+| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui.js`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `G.pushFeed` из `js/traffic.js`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `animate` в `js/loop.js` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/ui.js`, `finishJumpLanding` в `js/loop.js` |
@@ -587,7 +697,8 @@ overheads показывают постер. Загрузка асинхронн
 | Топливо и износ | `FUEL_RANGE_M`, `WEAR_LIMITS`, `tickEconomy`, `applyWearToStats` в `js/economy.js` |
 | Критические ситуации | `openFuelEmpty`, `handleAccident` в `js/economy.js` |
 | Пауза | `togglePause`, `renderPauseMenu`, `resumeGame` в `js/economy.js` |
-| Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.js`; вызов в `overfly` (`js/traffic.js`); `dt` в `js/loop.js` |
+| Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.js`; вызов в `overfly` (`js/traffic.js`); `dt` в `js/loop.js`; тон через `G.audio.setPitch` |
+| Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.js`, `thunderDelay()` в `js/engine/audio.ts`, шина `weather` в `js/audio.js` |
 | Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.js`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/sky.js` |
 | Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles`, `renderCameraSettings` в `js/camera.js` |
 | Motion Blur и God Rays | `MOTION_BLUR_FRAGMENT`, `GOD_RAYS_FRAGMENT`, `MotionBlurPass`, `GodRaysPass`, `initPostFx`, `G.renderFrame` в `js/postfx.js` |
@@ -607,3 +718,6 @@ overheads показывают постер. Загрузка асинхронн
 - **Сборка**: `npm run build` или `./build` пишет один `dist/bajaj-go.html`
   (Vite + vite-plugin-singlefile). Файл открывается двойным щелчком.
   Каталог `dist/` в git не входит. Править собранный HTML не нужно.
+  Рядом с HTML копируется `sounds/`: заменяемые MP3 грузятся через `fetch`,
+  поэтому полный звук требует HTTP-сервера. С `file://` браузер блокирует
+  запросы — игра остаётся рабочей, но звучит только синтетика.

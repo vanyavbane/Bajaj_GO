@@ -198,6 +198,20 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   assert(laidAhead.every((id) => net.has(id)), `развязка впереди не выброшена (выброшено ${dropped.join(',')})`);
 }
 
+/* ---------- Вантовый мост ---------- */
+{
+  const BRIDGE = biomeIndexOf('cable_bridge');
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: BRIDGE, visits: zeros() });
+  const road = net.firstRoad();
+  const plan = net.planOf(road.id)!;
+  assert(road.bridge != null && road.bridge.to - road.bridge.from === 600, 'у шоссе моста пролёт 600 м');
+  assert(plan.divergeS > road.bridge!.to + 200, 'развязка стоит после моста');
+  assert(road.bridgeWeight(road.bridge!.from + 100) === 1 && road.bridgeWeight(road.bridge!.from - 60) === 0, 'на пролёте вес 1, на берегу 0');
+  assert(Math.abs(road.bridgeWeight(road.bridge!.from - 25) - 0.5) < 1e-9, 'въезд на мост плавный');
+  const city = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: biomeIndexOf('city'), visits: zeros() });
+  assert(city.firstRoad().bridge == null, 'у обычного шоссе моста нет');
+}
+
 /* ---------- План ---------- */
 {
   const pair = biomeChoices(MKAD, zeros());

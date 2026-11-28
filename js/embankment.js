@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
 import { G } from './state.js';
+import { smooth01 } from './engine/profile.js';
 
 /* =========================================================================
  * 5e. НАБЕРЕЖНАЯ
@@ -13,8 +14,8 @@ import { G } from './state.js';
 
 export const EMBANKMENT_CFG = {
   CHUNK_M: 50,
-  VIEW_AHEAD: 560,
-  VIEW_BEHIND: 100,
+  VIEW_AHEAD: 1800,
+  VIEW_BEHIND: 260,
   FACADE_DEPTH: 15,
   FACADE_W: 16,
   FACADE_H_MIN: 16,
@@ -40,11 +41,6 @@ function makeRandom(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function smooth01(v) {
-  const t = Math.max(0, Math.min(1, v));
-  return t * t * (3 - 2 * t);
 }
 
 const SIDES = /** @type {Array<-1 | 1>} */ ([-1, 1]);
@@ -96,9 +92,37 @@ export function initEmbankment() {
     }, 1, 1);
   }
 
+  function facadeWindowEmissiveTexture(wins) {
+    return G.createCanvasTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, w, h);
+      const cols = 4, rows = wins;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cw = (w - 40) / cols;
+          const ch = (h - 70) / rows;
+          const x = 20 + c * cw + cw * 0.18;
+          const y = 34 + r * ch + ch * 0.16;
+          const ww = cw * 0.64;
+          const wh = ch * 0.62;
+          // Не все окна горят — детерминированный паттерн.
+          const lit = ((r * 7 + c * 13) % 5) !== 0;
+          if (!lit) continue;
+          ctx.fillStyle = '#ffd978';
+          ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
+          // Тёплый отблеск в раме.
+          ctx.fillStyle = 'rgba(255,220,140,0.35)';
+          ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
+        }
+      }
+    }, 1, 1);
+  }
+
   const texTurq = facadeTexture('#8fbfb2', '#e8f0ea', 5);
   const texBeige = facadeTexture('#d9c69c', '#f2e8d4', 5);
   const texYellow = facadeTexture('#e0d0a0', '#f6efdd', 4);
+  const winEmissive5 = facadeWindowEmissiveTexture(5);
+  const winEmissive4 = facadeWindowEmissiveTexture(4);
 
   const waterTex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#1d3a5c';
@@ -132,9 +156,9 @@ export function initEmbankment() {
   /* ---------- Материалы ---------- */
   const M = (color, extra) => new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true, transparent: true }, extra));
   const mats = {
-    turq: new THREE.MeshLambertMaterial({ map: texTurq, transparent: true }),
-    beige: new THREE.MeshLambertMaterial({ map: texBeige, transparent: true }),
-    yellow: new THREE.MeshLambertMaterial({ map: texYellow, transparent: true }),
+    turq: new THREE.MeshLambertMaterial({ map: texTurq, emissive: new THREE.Color(0xffc96b), emissiveMap: winEmissive5, emissiveIntensity: 0, transparent: true }),
+    beige: new THREE.MeshLambertMaterial({ map: texBeige, emissive: new THREE.Color(0xffc96b), emissiveMap: winEmissive5, emissiveIntensity: 0, transparent: true }),
+    yellow: new THREE.MeshLambertMaterial({ map: texYellow, emissive: new THREE.Color(0xffc96b), emissiveMap: winEmissive4, emissiveIntensity: 0, transparent: true }),
     granite: M(0x7d8288),
     graniteDark: M(0x5f646a),
     cobble: new THREE.MeshLambertMaterial({ map: cobbleTex, transparent: true }),
@@ -167,35 +191,26 @@ export function initEmbankment() {
 
   const unitBox = box(1, 1, 1);
   const pools = {
-    turq: instance(unitBox, mats.turq, 90, true),
-    beige: instance(unitBox, mats.beige, 90, true),
-    yellow: instance(unitBox, mats.yellow, 60, true),
-    parapet: instance(unitBox, mats.granite, 220, false),
-    ramp: instance(unitBox, mats.graniteDark, 120, false),
-    lampPole: instance(cylinder(0.09, 0.13, 1, 6), mats.iron, 160, true),
-    lampArm: instance(unitBox, mats.iron, 160, false),
-    lampHead: instance(new THREE.IcosahedronGeometry(0.28, 0), mats.lampGlow, 160, false),
-    signPole: instance(cylinder(0.05, 0.06, 1, 5), mats.iron, 80, false),
-    signBoard: instance(unitBox, mats.sign, 80, false),
-    pedTorso: instance(unitBox, mats.ped, 60, false),
-    pedHead: instance(unitBox, mats.pedHead, 60, false),
-    boatHull: instance(unitBox, mats.boat, 20, false),
-    boatCabin: instance(unitBox, mats.boatBlue, 20, false),
-    bank: instance(unitBox, mats.bank, 220, false)
+    turq: instance(unitBox, mats.turq, 280, true),
+    beige: instance(unitBox, mats.beige, 280, true),
+    yellow: instance(unitBox, mats.yellow, 180, true),
+    parapet: instance(unitBox, mats.granite, 700, false),
+    ramp: instance(unitBox, mats.graniteDark, 380, false),
+    lampPole: instance(cylinder(0.09, 0.13, 1, 6), mats.iron, 500, true),
+    lampArm: instance(unitBox, mats.iron, 500, false),
+    lampHead: instance(new THREE.IcosahedronGeometry(0.28, 0), mats.lampGlow, 500, false),
+    signPole: instance(cylinder(0.05, 0.06, 1, 5), mats.iron, 260, false),
+    signBoard: instance(unitBox, mats.sign, 260, false),
+    pedTorso: instance(unitBox, mats.ped, 180, false),
+    pedHead: instance(unitBox, mats.pedHead, 180, false),
+    boatHull: instance(unitBox, mats.boat, 60, false),
+    boatCabin: instance(unitBox, mats.boatBlue, 60, false),
+    bank: instance(unitBox, mats.bank, 700, false),
+    // Река и брусчатка — не одно полотно на 4200 м, а короткие сегменты
+    // вдоль дороги: каждый со своим курсом и своей прозрачностью биома.
+    river: instance(new THREE.PlaneGeometry(1, 1), mats.water, 256, false),
+    cobble: instance(new THREE.PlaneGeometry(1, 1), mats.cobble, 256, false)
   };
-
-  /* ---------- Река и брусчатка: два длинных полотна ---------- */
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(220, 1200), mats.water);
-  river.rotation.x = -Math.PI / 2;
-  river.position.y = CFG.WATER_Y;
-  river.visible = false;
-  G.scene.add(river);
-
-  const cobble = new THREE.Mesh(new THREE.PlaneGeometry(9, 1200), mats.cobble);
-  cobble.rotation.x = -Math.PI / 2;
-  cobble.position.y = 0.06;
-  cobble.visible = false;
-  G.scene.add(cobble);
 
   /* ---------- Мост через реку ---------- */
   function buildBridge() {
@@ -227,12 +242,21 @@ export function initEmbankment() {
   const UP = new THREE.Vector3(0, 1, 0);
   const qYaw = new THREE.Quaternion();
 
-  /** Плоскость, лежащая вдоль дороги: позиция от кромки, поворот по курсу. */
-  function placeFlat(obj, s, lat, y) {
-    const pose = G.roads.embed(s, lat);
-    obj.position.set(pose.x, y, pose.z);
-    obj.rotation.order = 'YXZ';
-    obj.rotation.set(-Math.PI / 2, Math.atan2(-pose.fx, -pose.fz), 0);
+  /**
+   * Короткий сегмент полотна: своя точка, свой курс, свой масштаб.
+   * Глубина считается от внешней кромки всей дороги, а не от оси: иначе
+   * полотно садится на полосу съезда, когда она открыта.
+   */
+  function putFlat(pool, s, depth, y, width, length, counter) {
+    if (counter.value >= pool.instanceMatrix.count) return;
+    const flank = G.roads.flank(s, 1, depth);
+    if (!flank) return;
+    const pose = G.roads.embed(s, flank.lat);
+    dummy.position.set(pose.x, y, pose.z);
+    dummy.rotation.set(-Math.PI / 2, Math.atan2(-pose.fx, -pose.fz), 0, 'YXZ');
+    dummy.scale.set(width, length, 1);
+    dummy.updateMatrix();
+    pool.setMatrixAt(counter.value++, dummy.matrix);
   }
 
   function put(pool, s, lat, yOff, sx, sy, sz, yaw, counter) {
@@ -339,6 +363,17 @@ export function initEmbankment() {
       const flank = G.roads.flank(s, 1, depth);
       if (flank) put(pools.bank, s, flank.lat, h * 0.5 - 2, w, h, 14, 0, counters.bank);
     }
+
+    // Река и брусчатка: по сегменту на чанк, с лёгким перекрытием, чтобы не
+    // было щелей на стыках. Длина убывает вместе с весом биома, поэтому
+    // полотно обрывается на границе, а не тянется в следующий биом.
+    const flatS = startS + CFG.CHUNK_M * 0.5;
+    const flatK = embK(flatS);
+    if (flatK > 0.02) {
+      const flatLen = CFG.CHUNK_M * 1.08 * flatK;
+      putFlat(pools.river, flatS, CFG.RIVER_LAT, CFG.WATER_Y, 220 * flatK, flatLen, counters.river);
+      putFlat(pools.cobble, flatS, 13, 0.06, 9 * flatK, flatLen, counters.cobble);
+    }
   }
 
   /* ---------- Пешеходы и катера: отдельные пулы на чанк ---------- */
@@ -393,6 +428,7 @@ export function initEmbankment() {
   let lastChunk = NaN;
   let lastRoad = 0;
   let lastBridgeS = NaN;
+  let lastBridgeShell = '';
   function updateEmbankment(dt) {
     const pc = Math.floor(G.playerS / CFG.CHUNK_M);
     // Перестроить, если сменилась дорога маршрута или её ширина под байком.
@@ -405,32 +441,44 @@ export function initEmbankment() {
     }
     const w = EMBANKMENT_INDEX >= 0 ? (G.roads.weights(G.playerS)[EMBANKMENT_INDEX] || 0) : 0;
     const op = smooth01((w - 0.02) / 0.4);
-    for (const m of fadeMats) m.opacity = op;
-    const visible = op > 0.02;
+    const visK = smooth01(w / 0.35);
+    for (const m of fadeMats) m.opacity = 1;
+    const nightGlow = G.inTunnel ? 1 : (G.nightGlow || 0);
+    const winGlow = nightGlow * visK;
+    mats.turq.emissiveIntensity = winGlow * 1.15;
+    mats.beige.emissiveIntensity = winGlow * 1.15;
+    mats.yellow.emissiveIntensity = winGlow * 1.15;
+    mats.lampGlow.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK);
+    const visible = visK > 0.001;
     for (const pool of Object.values(pools)) pool.visible = visible && pool.count > 0;
-    river.visible = visible;
-    cobble.visible = visible;
-
-    // Река и брусчатка едут с игроком: бесконечная лента вдоль дороги.
+    // Полотна разложены сегментами в rebuild(); здесь только рябь воды.
     if (visible) {
-      placeFlat(river, G.playerS + 260, CFG.RIVER_LAT, CFG.WATER_Y);
-      placeFlat(cobble, G.playerS + 260, 13, 0.06);
       waterTex.offset.x += dt * 0.012;
       waterTex.offset.y += dt * 0.02;
     }
 
-    // Мосты стоят через каждые 800 м абсолютного пробега.
+    // Мосты стоят через каждые 800 м абсолютного пробега. Центр считается от
+    // внешней кромки: башня на -70 м от оси раньше заезжала на асфальт.
     const baseBridge = Math.floor((G.playerS - 200) / CFG.BRIDGE_EVERY) * CFG.BRIDGE_EVERY + 400;
-    if (baseBridge !== lastBridgeS) {
+    // Маршрут впереди сменился (съезд) — мосты набережной переставляются.
+    const bridgeShell = String(G.roads.version);
+    if (baseBridge !== lastBridgeS || bridgeShell !== lastBridgeShell) {
       lastBridgeS = baseBridge;
+      lastBridgeShell = bridgeShell;
       for (let i = 0; i < bridges.length; i++) {
         const s = baseBridge + i * CFG.BRIDGE_EVERY;
         const g = bridges[i];
-        G.placeOnRoad(g, s, 80, 0);
+        const flank = G.roads.flank(s, 1, CFG.RIVER_LAT);
+        if (!flank) continue;
+        G.placeBeside(g, s, flank.lat, 0);
         g.visible = true;
       }
     }
-    for (const g of bridges) g.visible = visible;
+    const bridgeScale = Math.max(0.001, visK);
+    for (const g of bridges) {
+      g.visible = visible;
+      g.scale.setScalar(bridgeScale);
+    }
   }
 
   rebuild();
@@ -439,6 +487,7 @@ export function initEmbankment() {
     lastChunk = NaN;
     lastRoad = 0;
     lastBridgeS = NaN;
+    lastBridgeShell = '';
     rebuild();
   };
 }
