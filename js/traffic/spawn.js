@@ -18,6 +18,34 @@ const OFF_ROUTE_SPAWN_M = 420;
 /** Сколько машин держать на видимых шоссе вне маршрута. */
 const OFF_ROUTE_CARS = 6;
 let offRouteTimer = 0;
+/** Ближе этого к другой машине своей полосы новая не рождается, метры. */
+const SPAWN_GAP_M = 14;
+/**
+ * Столько машин на одном однополосном съезде. Когда байк уходит на съезд,
+ * маршрут впереди — эта одна полоса, и без предела в неё рождался весь трафик
+ * биома: два десятка машин вставали в пробку.
+ */
+const RAMP_CARS = 3;
+/** Шаг, на который сдвигается рождение, если место занято, метры. */
+const SPAWN_STEP_M = 40;
+
+function carsOn(roadId, model) {
+  let n = 0;
+  if (!G.trafficPool) return 0;
+  for (const other of G.trafficPool) if (other.active && other.model !== model && other.roadId === roadId) n++;
+  return n;
+}
+
+/** В этой полосе дороги рядом с roadS уже есть другая машина. */
+function occupied(model, roadId, roadS, lane) {
+  if (!lane || !G.trafficPool) return false;
+  for (const other of G.trafficPool) {
+    if (!other.active || other.model === model || other.roadId !== roadId) continue;
+    if (Math.abs(other.lateralOffset - lane.offset) > 1.6) continue;
+    if (Math.abs(other.roadS - roadS) < SPAWN_GAP_M) return true;
+  }
+  return false;
+}
 
 /** Полосы дороги машины в её точке. */
 export function lanesOf(car) {
@@ -38,10 +66,27 @@ function pickLane(lanes, model) {
 }
 
 /** Новая машина на маршруте в точке одометра `s`. */
-export function parkedTraffic(model, s) {
-  const at = G.roads.locate(s);
-  const lanes = at.road.section(at.s).lanes;
-  const idx = pickLane(lanes, model);
+export function parkedTraffic(model, s0) {
+  // Не рождаться в другой машине: свободная полоса здесь, иначе чуть дальше.
+  let s = s0;
+  let at = G.roads.locate(s);
+  // Заполненный съезд пропускаем: машина рождается дальше по маршруту, на шоссе за въездом.
+  for (let k = 0; k < 15 && at.road.kind === 'ramp' && carsOn(at.road.id, model) >= RAMP_CARS; k++) {
+    s += SPAWN_STEP_M;
+    at = G.roads.locate(s);
+  }
+  let lanes = at.road.section(at.s).lanes;
+  let idx = pickLane(lanes, model);
+  for (let attempt = 0; attempt < 6 && occupied(model, at.road.id, at.s, lanes[idx]); attempt++) {
+    if (attempt % 2 === 0) {
+      idx = pickLane(lanes, model);
+    } else {
+      s += SPAWN_GAP_M;
+      at = G.roads.locate(s);
+      lanes = at.road.section(at.s).lanes;
+      idx = pickLane(lanes, model);
+    }
+  }
   const lane = lanes[idx];
   return {
     model,
@@ -89,7 +134,8 @@ function offRouteSpot() {
 /** Новая машина на дороге сети, которой нет на маршруте. */
 function parkedOnRoad(model, road, roadS) {
   const lanes = road.section(roadS).lanes;
-  const idx = pickLane(lanes, model);
+  let idx = pickLane(lanes, model);
+  for (let attempt = 0; attempt < 4 && occupied(model, road.id, roadS, lanes[idx]); attempt++) idx = pickLane(lanes, model);
   const lane = lanes[idx];
   return {
     ...parkedTraffic(model, G.playerS + 300),

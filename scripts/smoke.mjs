@@ -109,6 +109,14 @@ const SMOKE = `async () => {
     const road = G.roads.net.get(G.roads.ride.roadId);
     roadsBefore.push(before + '→' + road.id);
     if (mode === 'exit' && road.kind !== 'ramp') issues.push('из полосы торможения байк не ушёл на съезд (' + road.id + ')');
+    if (road.kind === 'ramp') {
+      // Съезд однополосный: весь трафик биома в нём вставал в пробку.
+      await sleep(1500);
+      const onRamp = G.trafficPool.filter((c) => c.active && c.roadId === road.id);
+      if (onRamp.length > 5) issues.push('на съезде ' + onRamp.length + ' машин — пробка');
+      const stuck = onRamp.filter((c) => c.speedKmh < 3 && !c.repairQueued);
+      if (stuck.length) issues.push('на съезде стоят ' + stuck.length + ' машин');
+    }
     if (mode === 'straight' && road.id !== before) issues.push('из своей полосы байк ушёл с шоссе (' + road.id + ')');
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');
     if (Math.abs(G.laneOffset) > 40) issues.push('lat улетел на клине: ' + G.laneOffset);

@@ -15,10 +15,10 @@
  *   look.js    — мигалка, LOD, колёса
  * ========================================================================= */
 import { playerHalfWidth } from '../engine/ride/bike.js';
-import { menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
+import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
 import { G } from '../state.js';
 import { meetBike } from './contact.js';
-import { considerExit, faceTraffic, holdForRepair, moveAlongNetwork, settleCarLane } from './drive.js';
+import { considerExit, faceTraffic, holdForRepair, leaderOf, moveAlongNetwork, settleCarLane } from './drive.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, showDetail } from './look.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
@@ -55,8 +55,12 @@ function updateTraffic(dt, now, isQute) {
     settleCarLane(car, lanes);
     considerExit(car, lanes);
     const lane = lanes[car.laneIdx];
-    const targetSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : car.speedKmh);
+    const laneSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : car.speedKmh);
+    // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
+    const ahead = leaderOf(car, lane && lane.direction === 'against' ? -1 : 1);
+    const targetSpeed = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
     car.speedKmh += (targetSpeed - car.speedKmh) * Math.min(1, dt * 1.6);
+    if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, targetSpeed);
 
     const wasFlashing = car.flashReactTimer > 0;
     const target = lanes[car.targetLaneIdx];
