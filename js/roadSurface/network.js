@@ -23,7 +23,9 @@ function ribbonMesh(rows, material, group, receive = true) {
     pos.set([l.x, l.y, l.z, r.x, r.y, r.z], i * 6);
     if (i > 0) {
       const a = (i - 1) * 2;
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      // Против часовой стрелки, если смотреть сверху: нормаль вверх. Наоборот
+      // односторонний асфальт виден только снизу — сверху дорога пропадает.
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   });
   const geo = new THREE.BufferGeometry();
@@ -39,7 +41,10 @@ function ribbonMesh(rows, material, group, receive = true) {
  * @param {THREE.Material} sideRoadMat асфальт дорог вне маршрута: лежит под асфальтом маршрута
  */
 export function initNetwork(sideRoadMat) {
+  const deckMat = G.M.concrete.clone();
+  deckMat.side = THREE.DoubleSide;
   const networkGroup = new THREE.Group();
+  networkGroup.name = 'roadNetwork';
   G.scene.add(networkGroup);
   let networkKey = '';
 
@@ -136,7 +141,8 @@ export function initNetwork(sideRoadMat) {
         networkGroup.add(rail);
       }
     }
-    ribbonMesh(deck, G.M.concrete, networkGroup);
+    // Настил видно и сверху (с моста), и снизу (с шоссе B под ним).
+    ribbonMesh(deck, deckMat, networkGroup);
     const sec = over.section(c.overS);
     for (const side of [-1, 1]) {
       const foot = under.embed(c.underS, side * (under.section(c.underS).right + 2.5));
