@@ -61,7 +61,7 @@ const DRIVE = `async (mode) => {
         mergedAt = mergedAt ?? G.playerS;
         if (G.playerS - mergedAt > 250) break;
       }
-      if (!shots.gore && aux && aux.aux === 'decel' && G.roads.ride.s > G.roads.net.planOf(road.id)?.divergeS + 175) { shots.gore = B.frame(); }
+      if (!shots.gore && aux && aux.aux === 'decel' && G.roads.ride.s > G.roads.net.zoneOf(road.id)?.divergeS + 175) { shots.gore = B.frame(); }
       if (road.kind === 'highway' && mergedAt != null && G.playerS - mergedAt > 40 && !shots.merged) { shots.merged = B.frame(); }
     } else {
       const cross = road.crossings().find((c) => c.over === road);

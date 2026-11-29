@@ -120,11 +120,8 @@ export function initGore() {
       signKey = key;
       drawSign(ix.straight, ix.exit);
       // Нос клина: середина зазора между ходом шоссе и съездом, чуть дальше конца асфальта.
-      const s = ix.goreS + 3;
-      const sec = ix.host.section(ix.goreS - 1);
-      const aux = sec.lanes.find((lane) => lane.aux === 'decel');
-      const lat = aux ? (sec.coreRight + aux.offset - 2.375) * 0.5 : sec.coreRight + 1.7;
-      G.placeOnNetwork(goreSign, ix.host, s, lat, 0, 0);
+      const nose = ix.zone.nose();
+      G.placeOnNetwork(goreSign, ix.host, nose.s, nose.lat, 0, 0);
     }
     goreSign.visible = true;
   }

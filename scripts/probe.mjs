@@ -218,7 +218,7 @@ const SCENARIOS = {
   mountainDrive: `async () => {${PRELUDE}
     await freshRun(); watch();
     const host = G.roads.net.firstRoad();
-    const plan = G.roads.net.planOf(host.id);
+    const plan = G.roads.net.zoneOf(host.id);
     let maxGrade = 0;
     for (let s = 1; s < host.length - 1; s += 2) maxGrade = Math.max(maxGrade, Math.abs(host.path.y(s + 1) - host.path.y(s - 1)) / 2);
     const yAtDiverge = host.path.y(plan.divergeS);

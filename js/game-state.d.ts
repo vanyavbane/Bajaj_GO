@@ -526,6 +526,8 @@ export interface GameState {
 
 /** Ближайшая развязка впереди на маршруте. */
 export interface InterchangeAhead {
+  /** Зона шоссе с этой развязкой: где нос клина, мост, горб (js/engine/road/zone.ts). */
+  zone: import('./engine/road/zone.js').Zone;
   straight: number;
   exit: number;
   divergeIn: number;

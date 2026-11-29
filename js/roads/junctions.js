@@ -12,25 +12,27 @@ import { world } from './world.js';
 export function interchange() {
   const { net, route } = world;
   for (const leg of route.all()) {
-    const p = net.planOf(leg.road.id);
-    if (!p) continue;
-    const odoDiverge = leg.odoFrom + (p.divergeS - leg.sFrom);
-    if (odoDiverge + p.ix.rampGoreS < G.playerS) continue;
-    const gore = odoDiverge + p.ix.rampGoreS;
+    const zone = net.zoneOf(leg.road.id);
+    if (!zone) continue;
+    // Одометр точки шоссе на этом участке маршрута.
+    const odoAt = (s) => leg.odoFrom + (s - leg.sFrom);
+    const gore = odoAt(zone.goreS);
+    if (gore < G.playerS) continue;
     const onRamp = route.all().some((l) => l.road.kind === 'ramp' && l.odoFrom <= gore + 1 && l.odoTo > gore);
     return {
-      straight: p.choice.straight,
-      exit: p.choice.exit,
-      divergeIn: odoDiverge - G.playerS,
+      zone,
+      straight: zone.choice.straight,
+      exit: zone.choice.exit,
+      divergeIn: odoAt(zone.divergeS) - G.playerS,
       goreIn: gore - G.playerS,
       /** Байк сейчас идёт на съезд: впереди на маршруте лежит съезд этой развязки. */
       exiting: onRamp,
       /** Шоссе развязки и s клина на нём: указатель на носу клина ставится по ним. */
       host: leg.road,
-      goreS: p.divergeS + p.ix.rampGoreS,
+      goreS: zone.goreS,
       /** Съезд и s клина на нём, если развязка уже положена. */
       ramp: leg.road.divergeHere()?.ramp ?? null,
-      rampGoreS: p.ix.rampGoreS,
+      rampGoreS: zone.ix.rampGoreS,
     };
   }
   return null;
@@ -43,11 +45,10 @@ export function interchange() {
 export function nearJunction(s, margin = 0) {
   const hit = world.route.at(s);
   if (hit.road.kind === 'ramp') return true;
-  const p = world.net.planOf(hit.road.id);
-  if (p) {
-    const from = p.divergeS - margin;
-    const to = p.divergeS + p.ix.aCrossS + p.ix.humpHalf + margin;
-    if (hit.s >= from && hit.s <= to) return true;
+  const zone = world.net.zoneOf(hit.road.id);
+  if (zone) {
+    const span = zone.span(margin);
+    if (hit.s >= span.from && hit.s <= span.to) return true;
   }
   // На B развязка — от моста до конца разгонной полосы.
   const merge = hit.road.mergeHere();

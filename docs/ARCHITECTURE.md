@@ -29,7 +29,7 @@
 | 1 | `js/catalog.js` | `bikeCatalog` (14 моделей, поля `variant` и `hudStyle`), `tuningCatalog`, цены, характеристики, свотчи, `purchaseUpgrade` и `toggleUpgrade` |
 | 2 | `js/scene.js` | `scene`, `camera`, `renderer`, `createCanvasTexture`, PBR-генераторы асфальта и тротуара, объект материалов `M` |
 | 3 | `js/road.js` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
-|   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road`, `junction`, `interchange`, `zone` (постройка шоссе с будущей развязкой), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
+|   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `aux` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Continue`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — шоссе и его развязка, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
 | 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
 | 5 | `js/roadSurface/` | `rows.js` (ряды маршрута, общая геометрия лент), `route.js` (асфальт, тротуары и бордюры по весу города, линии, откосы), `marks.js` (штрихи, отбойник МКАД, `G.medianBlocksBike`), `guards.js` (отбойники по кромке), `gore.js` (клин, указатель, кусты за носом, зебра через съезд), `network.js` (дороги вне маршрута, земля развязки, мост) |
 | 6 | `js/roadside.js` | процедурные текстуры билбордов и биомных указателей, `createBillboardMesh`, `createBuildingGroup`, эстакады; плотность и тексты зависят от биома. Текстуру щита/портала выбирает `G.AdManager.pickBannerForSlot`, без баннера остаётся процедурная |
@@ -192,7 +192,15 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   A, его видно и при проезде прямо. A проходит над B горбом 7.5 м; горб начинается
   после клина, поэтому R остаётся на земле. Волны биома гаснут к развязке
   (`CALM_M` = 300 м), так что развязка всегда стоит на ровном прямом месте.
-- **Узлы** (`js/engine/road/junction.ts`). Любая связь двух дорог — узел, и только узел:
+- **Зона** (`js/engine/road/zone.ts`). `Zone` — шоссе и его развязка; её даёт
+  `net.zoneOf(id)`, а в игре — `G.roads.interchange().zone`. Вопросы о развязке
+  задаются ей, в метрах s шоссе: `divergeS` (начало клина) → `goreS` (нос клина,
+  здесь решается, куда байк) → `crossS` (мост) → `humpEndS` (конец горба) → `endS`;
+  `span(margin)` — отрезок, занятый развязкой; `nose()` — точка указателя в зазоре
+  клина; `describe()`. Числа геометрии (`ix.rampGoreS`, `ix.aCrossS`…) игра сама не
+  складывает. `road/zone.check.ts` проходит все биомы маршрута: вопросы зоны против
+  узлов, съезд на B в биоме съезда и поворот 90°, прямо на A', стыки без скачка.
+- **Узлы** (`junction.ts`, узлы съезда — `rampLink.ts`, их полосы — `aux.ts`). Любая связь двух дорог — узел, и только узел:
   ```
   Junction            roads(), pass(road, prevS, s, lat), describe()
   ├─ Continue         шоссе кончилось → продолжение прямо A'
