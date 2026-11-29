@@ -73,6 +73,33 @@ export function stepTrafficCar(
   };
 }
 
+/** Ближе этого между бамперами машина впереди — тормозить сразу, метры. */
+export const MIN_GAP_M = 4;
+/** Желаемая дистанция сверх минимальной — столько секунд пути на скорости лидера. */
+export const HEADWAY_S = 0.8;
+/** Дальше этого машина впереди не мешает, метры. */
+export const FOLLOW_LOOK_M = 45;
+
+/**
+ * Скорость машины с учётом машины впереди в той же полосе.
+ * `gap` — метры между бамперами (null — впереди свободно), `leaderSpeed` — км/ч лидера.
+ * Своя полоса задаёт `ownTarget`; лидер его только ограничивает: на желаемой
+ * дистанции — его скорость, ближе — медленнее, вплотную — почти стоп.
+ * Без этого машины одной полосы проезжали друг сквозь друга.
+ */
+export function followSpeed(ownTarget: number, gap: number | null, leaderSpeed: number): number {
+  if (gap == null || gap > FOLLOW_LOOK_M) return ownTarget;
+  const want = MIN_GAP_M + worldMeters(Math.max(0, leaderSpeed), HEADWAY_S);
+  if (gap >= want) {
+    // Подтягивается к лидеру, но не быстрее своей полосы.
+    const slack = (gap - want) / Math.max(1, FOLLOW_LOOK_M - want);
+    return Math.min(ownTarget, leaderSpeed + (ownTarget - leaderSpeed) * Math.min(1, slack));
+  }
+  if (gap <= MIN_GAP_M) return Math.min(ownTarget, Math.max(0, leaderSpeed * 0.5));
+  const t = (gap - MIN_GAP_M) / Math.max(0.01, want - MIN_GAP_M);
+  return Math.min(ownTarget, Math.max(0, leaderSpeed * (0.5 + 0.5 * t)));
+}
+
 export interface TrafficRecycle {
   base: number;
   spread: number;

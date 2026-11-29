@@ -6,6 +6,7 @@
  * так же, как байк: из полосы торможения на съезд, в конце съезда на B.
  * ========================================================================= */
 import { besideWithLane, sameLaneOffset } from '../engine/road/lanes.js';
+import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
 import { G } from '../state.js';
 
@@ -110,4 +111,29 @@ export function moveAlongNetwork(car, ds) {
   }
   car.roadS += ds;
   return car.roadS > 0;
+}
+
+/** Машины в одной полосе, если их оси ближе этого, метры. */
+const SAME_LANE_M = 1.6;
+
+/**
+ * Ближайшая машина впереди в той же полосе той же дороги и зазор до неё
+ * между бамперами. Впереди — по ходу полосы: у встречных s убывает.
+ * Null — до FOLLOW_LOOK_M впереди свободно.
+ */
+export function leaderOf(car, flow) {
+  let best = null;
+  let bestGap = Infinity;
+  for (const other of G.trafficPool) {
+    if (other === car || !other.active || other.roadId !== car.roadId) continue;
+    if (Math.abs(other.lateralOffset - car.lateralOffset) > SAME_LANE_M) continue;
+    const ahead = flow < 0 ? car.roadS - other.roadS : other.roadS - car.roadS;
+    if (!(ahead > 0) || ahead > FOLLOW_LOOK_M + 10) continue;
+    const gap = ahead - car.model.halfLength - other.model.halfLength;
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = other;
+    }
+  }
+  return best ? { car: best, gap: bestGap } : null;
 }
