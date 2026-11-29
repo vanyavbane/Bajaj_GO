@@ -1,13 +1,13 @@
 import type * as THREE from 'three';
-import type { AudioSettings } from './engine/audio.ts';
-import type { GearboxState } from './engine/gearbox.ts';
-import type { BiomeDef, TrafficModel } from './engine/biomes.js';
-import type { LaneDirection } from './engine/lanes.js';
-import type { HandoffEvent, Ride, RoadNetwork } from './engine/network.js';
-import type { BiomeMix, Road, RoadLane, Section } from './engine/road.js';
-import type { RouteView } from './engine/route.js';
-import type { ShoulderProfile } from './engine/shoulder.js';
-import type { Trip } from './engine/trip.js';
+import type { AudioSettings } from './engine/sound/audio.ts';
+import type { GearboxState } from './engine/ride/gearbox.ts';
+import type { BiomeDef, TrafficModel } from './engine/world/biomes.js';
+import type { LaneDirection } from './engine/road/lanes.js';
+import type { HandoffEvent, Ride, RoadNetwork } from './engine/road/network.js';
+import type { BiomeMix, Road, RoadLane, Section } from './engine/road/road.js';
+import type { RouteView } from './engine/road/route.js';
+import type { ShoulderProfile } from './engine/road/shoulder.js';
+import type { Trip } from './engine/road/trip.js';
 
 export interface ColorSwatch {
   name: string;
@@ -583,7 +583,8 @@ export interface RoadsApi {
   clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
   flank: (s: number, side: number, depth: number) => { edge: number; lat: number } | null;
   freeSide: (s: number, side: number, max?: number) => number;
-  offRoute: () => { road: Road; from: number; to: number }[];
+  /** Куски дорог вне ленты маршрута. `drawn` — окно одометра, которое лента рисует; без него — весь маршрут с прогнозом. */
+  offRoute: (drawn?: { from: number; to: number } | null) => { road: Road; from: number; to: number }[];
   nominalWidth: number;
   readonly version: number;
   readonly odometer: number;

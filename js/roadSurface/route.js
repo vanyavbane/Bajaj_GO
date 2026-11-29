@@ -6,7 +6,7 @@
  * (G.shoulder); у развязки обрезаются у чужого асфальта.
  * ========================================================================= */
 import * as THREE from 'three';
-import { shoulderLats, stripSeam } from '../engine/shoulder.js';
+import { shoulderLats, stripSeam } from '../engine/road/shoulder.js';
 import { G } from '../state.js';
 import {
   RIBBON_LEN, RIBBON_SEGS, ROW, makeRibbon, pinchRow, rowEdge, sampleBridge, sampleCity,

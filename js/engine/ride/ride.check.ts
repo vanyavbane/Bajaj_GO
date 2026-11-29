@@ -4,9 +4,11 @@
  * газ не разгоняет выше максимума, высокий прыжок не бьёт машину,
  * встречка удваивает очки, мягкая посадка выгоднее жёсткой.
  */
-import { classifyCarContact, stepSpeed, stepSteer, worldMeters } from './motion.ts';
-import type { CarContact, SteerBody, SteerSpec } from './motion.ts';
-import { creditRun, latePenalty, shortfall } from './money.ts';
+import { classifyCarContact } from '../traffic/contact.ts';
+import { stepSpeed, stepSteer, worldMeters } from './bike.ts';
+import type { CarContact } from '../traffic/contact.ts';
+import type { SteerBody, SteerSpec } from './bike.ts';
+import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
 import { distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
 
 function assert(cond: boolean, message: string): void {

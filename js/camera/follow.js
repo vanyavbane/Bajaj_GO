@@ -1,4 +1,4 @@
-import { bikePaint, isQuteBody, isYuraType } from '../engine/vehicle.js';
+import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 
 /**

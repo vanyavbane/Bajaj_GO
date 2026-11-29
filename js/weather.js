@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { thunderDelay } from './engine/audio.ts';
+import { thunderDelay } from './engine/sound/audio.ts';
 import { G } from './state.js';
 
 /* =========================================================================

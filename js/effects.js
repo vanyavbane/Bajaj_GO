@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sfxRate } from './engine/audio.ts';
+import { sfxRate } from './engine/sound/audio.ts';
 import { G } from './state.js';
 
 export function initEffects() {

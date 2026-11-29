@@ -4,8 +4,8 @@
  * Байк сам едет по своей полосе и прыгает с трамплинов. Прыжок только
  * визуальный: бонусы, перелёты и HUD заезда не трогаются.
  * ========================================================================= */
-import { defaultRunOffset } from '../engine/lanes.js';
-import { jumpLaunchVy, rampUnderBike, stepJump, worldMeters } from '../engine/motion.js';
+import { defaultRunOffset } from '../engine/road/lanes.js';
+import { jumpLaunchVy, rampUnderBike, stepJump, worldMeters } from '../engine/ride/bike.js';
 import { G } from '../state.js';
 import { spinOwnWheels } from './pose.js';
 

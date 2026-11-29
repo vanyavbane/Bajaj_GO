@@ -8,10 +8,10 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { iconPaths } from '@bajajgo/design';
-import { outerLane } from '../engine/lanes.js';
-import { meters } from '../engine/money.js';
-import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, EXIT_ZONE_WIDTH, crossedExitBox, exitBoxCenter } from '../engine/rules.js';
-import { placeIfMoved } from '../engine/stream.js';
+import { outerLane } from '../engine/road/lanes.js';
+import { meters } from '../engine/economy/money.js';
+import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, EXIT_ZONE_WIDTH, crossedExitBox, exitBoxCenter } from '../engine/ride/rules.js';
+import { placeIfMoved } from '../engine/world/stream.js';
 import { G } from '../state.js';
 import {
   EXIT_COUNT, EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_MAX_GAP, EXIT_META, EXIT_MIN_GAP, EXIT_TYPES,

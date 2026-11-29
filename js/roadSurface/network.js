@@ -5,12 +5,15 @@
  * когда сменилась сеть или байк проехал очередные 60 м.
  * ========================================================================= */
 import * as THREE from 'three';
-import { SPAN_MARGIN_M } from '../engine/junction.js';
+import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { G } from '../state.js';
+import { RIBBON_BEHIND, RIBBON_LEN } from './rows.js';
 
 /** Дальше этого от байка куски дорог вне маршрута не рисуются. */
 const NETWORK_VIEW_M = 650;
 const NETWORK_ROW = 2;
+/** Сеть пересобирается, когда байк проехал столько метров. */
+const REDRAW_M = 60;
 
 function ribbonMesh(rows, material, group, receive = true) {
   if (rows.length < 2) return;
@@ -151,20 +154,26 @@ export function initNetwork(sideRoadMat) {
 
   /** Земля развязки: ровная трава вокруг пересечения. Все дороги здесь на нуле. */
   function drawJunctionGround(c) {
-    const p = c.over.pose(c.overS);
-    const geo = new THREE.PlaneGeometry(1800, 1800);
+    // Размер считает сеть: квадрат не заходит туда, где дороги снова ниже нуля.
+    const g = G.roads.net.groundAround(c);
+    if (g.half < 20) return;
+    const geo = new THREE.PlaneGeometry(g.half * 2, g.half * 2);
     geo.rotateX(-Math.PI / 2);
     const ground = new THREE.Mesh(geo, G.M.grass);
-    ground.position.set(p.x, -0.12, p.z);
-    ground.rotation.y = -p.heading;
+    ground.position.set(g.x, g.y, g.z);
+    ground.rotation.y = -g.heading;
     ground.receiveShadow = true;
     networkGroup.add(ground);
   }
 
   return function updateNetwork(playerS) {
-    const pieces = G.roads.offRoute();
-    const key = `${G.roads.version}|${G.roads.net.all().map((r) => r.id).join(',')}|${Math.floor(playerS / 60)}`;
+    const grid = Math.floor(playerS / REDRAW_M) * REDRAW_M;
+    const key = `${G.roads.version}|${G.roads.net.all().map((r) => r.id).join(',')}|${grid}`;
     if (key === networkKey) return;
+    // Сеть пересобирается раз в REDRAW_M, а лента маршрута едет с байком каждый кадр.
+    // Вырезаем только то, что лента гарантированно рисует на всём этом отрезке:
+    // у краёв ленты сеть заходит под неё внахлёст (асфальт сети ниже), но не оставляет дыры.
+    const pieces = G.roads.offRoute({ from: grid + REDRAW_M - RIBBON_BEHIND, to: grid + RIBBON_LEN - RIBBON_BEHIND });
     networkKey = key;
     for (const child of [...networkGroup.children]) {
       networkGroup.remove(child);
@@ -172,6 +181,8 @@ export function initNetwork(sideRoadMat) {
     }
     const here = G.roads.embed(playerS, G.laneOffset);
     for (const piece of pieces) drawRoadPiece(piece.road, piece.from, piece.to, here);
+    // Для отладки и smoke: что нарисовала сеть (куски дорог в пределах NETWORK_VIEW_M).
+    G.networkDrawn = { pieces: pieces.map((p) => ({ roadId: p.road.id, from: p.from, to: p.to })), viewM: NETWORK_VIEW_M };
     for (const j of G.roads.net.crossings()) {
       const p = j.over.pose(j.overS);
       if (Math.hypot(p.x - here.x, p.z - here.z) > 1500) continue;

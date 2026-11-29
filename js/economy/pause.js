@@ -5,7 +5,7 @@
  * Меню: продолжить, настройки, в главное меню (заработанное зачисляется).
  * ========================================================================= */
 import { button, heading, panel, stats } from '@bajajgo/design';
-import { creditRun, rubles, runDistance } from '../engine/money.js';
+import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { formatClock } from './catalog.js';
 import { eco, fuelPercent, saveEco } from './store.js';

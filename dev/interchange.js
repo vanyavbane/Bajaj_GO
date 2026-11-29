@@ -3,9 +3,9 @@
 // Вся геометрия — из js/engine/network.ts: та же сеть, на которую переедет игра.
 // Отрисовка общая для любой дороги: шоссе и съезд различаются только сечением.
 import * as THREE from 'three';
-import { BIOMES, biomeIndexOf } from '../js/engine/biomes.ts';
-import { RoadNetwork } from '../js/engine/network.ts';
-import { Trip } from '../js/engine/trip.ts';
+import { BIOMES, biomeIndexOf } from '../js/engine/world/biomes.ts';
+import { RoadNetwork } from '../js/engine/road/network.ts';
+import { Trip } from '../js/engine/road/trip.ts';
 
 const START_BIOME = biomeIndexOf('mkad');
 

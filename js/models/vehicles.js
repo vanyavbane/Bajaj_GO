@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isTrafficModel } from '../engine/biomes.js';
+import { isTrafficModel } from '../engine/world/biomes.js';
 import { G } from '../state.js';
 import { box, cylinder } from '../geom.js';
 

@@ -1,4 +1,4 @@
-import { initialGearboxState } from './engine/gearbox.ts';
+import { initialGearboxState } from './engine/ride/gearbox.ts';
 
 /** @type {import('./game-state.d.ts').GameState} */
 export const G = /** @type {import('./game-state.d.ts').GameState} */ ({

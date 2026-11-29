@@ -5,10 +5,10 @@
  * заработанное и показывает итог.
  * ========================================================================= */
 import { button, heading, panel, stats } from '@bajajgo/design';
-import { isNightish } from '../engine/audio.ts';
-import { initialGearboxState } from '../engine/gearbox.ts';
-import { creditRun, rubles, runDistance } from '../engine/money.js';
-import { resetRun } from '../engine/rules.js';
+import { isNightish } from '../engine/sound/audio.ts';
+import { initialGearboxState } from '../engine/ride/gearbox.ts';
+import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
+import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 
 const $ = G.$;

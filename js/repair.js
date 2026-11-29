@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
-import { playerHalfWidth, worldMeters } from './engine/motion.js';
+import { playerHalfWidth, worldMeters } from './engine/ride/bike.js';
 import {
   REPAIR_ALLOWED_BIOMES,
   REPAIR_MIN_DIST,
@@ -11,7 +11,7 @@ import {
   repairQueueCount,
   repairQueueTargets,
   repairSiteClear,
-} from './engine/repair.js';
+} from './engine/world/repair.js';
 import { G } from './state.js';
 
 /**

@@ -10,7 +10,7 @@
  *   achievementToast.js   — всплывающий тост нового достижения
  *   settings/             — вкладки, подэкраны эффектов и возврат назад
  * ========================================================================= */
-import { resetRun } from '../engine/rules.js';
+import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 import { onAchievementUnlock } from './achievementToast.js';
 import { builtAt, renderMainMenu } from './mainMenu.js';

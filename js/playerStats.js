@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { BIOMES } from './engine/biomes.js';
+import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
 
 /**

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { box, cylinder } from './geom.js';
-import { BIOMES } from './engine/biomes.js';
+import { BIOMES } from './engine/world/biomes.js';
 import { decorContext } from './decorPlace.js';
-import { fitDecor } from './engine/decor.js';
-import { keepInWindow } from './engine/stream.js';
+import { fitDecor } from './engine/world/decor.js';
+import { keepInWindow } from './engine/world/stream.js';
 import { G } from './state.js';
 
 /* =========================================================================

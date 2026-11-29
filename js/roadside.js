@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { decorLamp, decorLat } from './decorPlace.js';
-import { BIOMES, PROCEDURAL_BOARDS } from './engine/biomes.js';
-import { keepInWindow, placeIfMoved } from './engine/stream.js';
+import { BIOMES, PROCEDURAL_BOARDS } from './engine/world/biomes.js';
+import { keepInWindow, placeIfMoved } from './engine/world/stream.js';
 import { G } from './state.js';
 
 export function initRoadside() {

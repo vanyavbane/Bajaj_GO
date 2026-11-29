@@ -4,7 +4,7 @@
  * Один и тот же метр одометра переспрашивается лесом, горами и обочиной,
  * поэтому ответ держится до смены маршрута.
  */
-import { decorBand, decorClearOfCity, decorClosed, decorFree } from './engine/decor.js';
+import { decorBand, decorClearOfCity, decorClosed, decorFree } from './engine/world/decor.js';
 import { FREE_OPEN } from './roads/space.js';
 import { G } from './state.js';
 

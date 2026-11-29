@@ -5,7 +5,7 @@
  * за 250 ₽ (заезд и заказ продолжаются) или конец заезда.
  * ========================================================================= */
 import { balance, button, callout, heading, panel } from '@bajajgo/design';
-import { rubles, shortfall } from '../engine/money.js';
+import { rubles, shortfall } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';

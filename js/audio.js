@@ -14,7 +14,7 @@ import {
   thunderFile,
   thunderRate,
   windGain,
-} from './engine/audio.ts';
+} from './engine/sound/audio.ts';
 import { G } from './state.js';
 
 const GAMEPLAY_BUSES = ['engine', 'ambient', 'weather'];

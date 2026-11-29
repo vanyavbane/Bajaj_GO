@@ -6,8 +6,8 @@
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
 import * as THREE from 'three';
-import { latePenalty, rubles } from '../engine/money.js';
-import { placeIfMoved } from '../engine/stream.js';
+import { latePenalty, rubles } from '../engine/economy/money.js';
+import { placeIfMoved } from '../engine/world/stream.js';
 import { G } from '../state.js';
 import { ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
 import { showEcoToast } from './overlay.js';

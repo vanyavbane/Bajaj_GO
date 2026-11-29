@@ -6,7 +6,7 @@
  * и на МКАД: толщина и высота гаснут вместе с весом биома.
  * ========================================================================= */
 import * as THREE from 'three';
-import { stripSeam } from '../engine/shoulder.js';
+import { stripSeam } from '../engine/road/shoulder.js';
 import { G } from '../state.js';
 import { RIBBON_BEHIND, RIBBON_LEN, ROW, dummy, pinchRow, rowEdge, sampleS, sampleY, seamAt } from './rows.js';
 

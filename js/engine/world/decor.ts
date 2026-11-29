@@ -4,7 +4,7 @@
  * не на мосту и не дальше свободного места до чужого асфальта.
  * Слоты поля дополнительно садятся на бровку и за городской ряд.
  */
-import { SHOULDER, shoulderLats } from './shoulder.ts';
+import { SHOULDER, shoulderLats } from '../road/shoulder.ts';
 
 /** Ближняя грань не ближе к асфальту, чем этот зазор, метры. */
 const MIN_GAP = 1.4;

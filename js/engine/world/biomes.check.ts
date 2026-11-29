@@ -1,6 +1,6 @@
 import { BIOME_NEXT, BIOMES, laneLayoutOf, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
-import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from './lanes.ts';
-import { stepTrafficCar } from './motion.ts';
+import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from '../road/lanes.ts';
+import { stepTrafficCar } from '../traffic/traffic.ts';
 
 function assert(cond: boolean, message: string): void {
   if (!cond) throw new Error(message);

@@ -5,7 +5,7 @@
  * effects.js, возврат и сообщения — chrome.js.
  * ========================================================================= */
 import { button, heading, panel, tabs } from '@bajajgo/design';
-import { DEFAULT_AUDIO_SETTINGS } from '../../engine/audio.ts';
+import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
 import { G } from '../../state.js';
 import {
   bindOpenSettings,

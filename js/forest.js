@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cylinder } from './geom.js';
 import { decorWild } from './decorPlace.js';
 import { G } from './state.js';
-import { smooth01 } from './engine/profile.js';
+import { smooth01 } from './engine/road/profile.js';
 
 /* =========================================================================
  * 5c. ПЛОТНЫЙ ЛЕС

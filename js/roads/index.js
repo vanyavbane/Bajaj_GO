@@ -15,9 +15,9 @@
  *   space.js     — свободное место у чужого асфальта, дороги вне маршрута
  *   debug.js     — снимок для отладки (__bajaj.roads())
  * ========================================================================= */
-import { RoadNetwork, ZONE_M } from '../engine/network.js';
-import { readPlan, ROAD_PLAN_KEY, storePlan, visitAfter } from '../engine/plan.js';
-import { Trip } from '../engine/trip.js';
+import { RoadNetwork, ZONE_M } from '../engine/road/network.js';
+import { readPlan, ROAD_PLAN_KEY, storePlan, visitAfter } from '../engine/road/plan.js';
+import { Trip } from '../engine/road/trip.js';
 import { G } from '../state.js';
 import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, mkadWeight, weight, weights } from './biomes.js';
 import { logPrune, pruneLog, snapshot } from './debug.js';

@@ -1,7 +1,9 @@
-import { besideWithLane, sameLaneOffset } from './engine/lanes.js';
-import { classifyCarContact, menuTrafficNudge, playerHalfWidth, stepTrafficCar, trafficRecycle } from './engine/motion.js';
-import { repairStopS } from './engine/repair.js';
-import { COMBO_WINDOW, nearMissPoints } from './engine/rules.js';
+import { besideWithLane, sameLaneOffset } from './engine/road/lanes.js';
+import { classifyCarContact } from './engine/traffic/contact.js';
+import { menuTrafficNudge, stepTrafficCar, trafficRecycle } from './engine/traffic/traffic.js';
+import { playerHalfWidth } from './engine/ride/bike.js';
+import { repairStopS } from './engine/world/repair.js';
+import { COMBO_WINDOW, nearMissPoints } from './engine/ride/rules.js';
 import { createVehicleModel } from './models/vehicles.js';
 import { G } from './state.js';
 
@@ -36,7 +38,7 @@ export function initTraffic() {
   const HEAVY_TYPES = new Set(['kamaz', 'truck', 'bus']);
   G.trafficPool = [];
   const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
-  /** @type {import('./engine/biomes.js').TrafficModel[]} */
+  /** @type {import('./engine/world/biomes.js').TrafficModel[]} */
   const vehicleTypes = [
     'sedan', 'sedan', 'sedan',
     'hatchback', 'hatchback',

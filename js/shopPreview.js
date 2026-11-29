@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from './state.js';
-import { bikePaint } from './engine/vehicle.js';
+import { bikePaint } from './engine/ride/vehicle.js';
 
 /**
  * Витрина магазина: отдельная мини-сцена на своём WebGLRenderer.

@@ -1,4 +1,4 @@
-import { grouped, rubles, runDistance } from '../engine/money.js';
+import { grouped, rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 
 /** Цифровая и круглая приборки плюс плашки третьего лица. Камеру не двигает. */

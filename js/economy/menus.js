@@ -5,7 +5,7 @@
  * остановке. Пустой бак: эвакуатор до АЗС за 1000 ₽ или «своим ходом» 5 км/ч.
  * ========================================================================= */
 import { balance, button, callout, card, heading, listItem, panel, rows, tag } from '@bajajgo/design';
-import { meters, rubles, shortfall } from '../engine/money.js';
+import { meters, rubles, shortfall } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import {
   FUEL_RANGE_M, LIMP_MAX_SPEED, REFUEL_PRICE, RESTAURANTS, TOW_PRICE,
