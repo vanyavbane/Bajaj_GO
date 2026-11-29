@@ -132,10 +132,20 @@ function offRouteSpot() {
 }
 
 /** Новая машина на дороге сети, которой нет на маршруте. */
-function parkedOnRoad(model, road, roadS) {
-  const lanes = road.section(roadS).lanes;
+function parkedOnRoad(model, road, roadS0) {
+  // Как на маршруте: занято — другая полоса, потом сдвиг вдоль дороги.
+  let roadS = roadS0;
+  let lanes = road.section(roadS).lanes;
   let idx = pickLane(lanes, model);
-  for (let attempt = 0; attempt < 4 && occupied(model, road.id, roadS, lanes[idx]); attempt++) idx = pickLane(lanes, model);
+  for (let attempt = 0; attempt < 6 && occupied(model, road.id, roadS, lanes[idx]); attempt++) {
+    if (attempt % 2 === 0) {
+      idx = pickLane(lanes, model);
+    } else {
+      roadS = Math.min(road.length - 1, roadS + SPAWN_GAP_M);
+      lanes = road.section(roadS).lanes;
+      idx = pickLane(lanes, model);
+    }
+  }
   const lane = lanes[idx];
   return {
     ...parkedTraffic(model, G.playerS + 300),
