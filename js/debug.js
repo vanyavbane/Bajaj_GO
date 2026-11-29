@@ -218,8 +218,8 @@ export function initDebug() {
   function interchangeState() {
     const ix = G.roads.interchange();
     if (!ix) return null;
-    const { host, ramp, ...rest } = ix;
-    return { ...rest, host: host.id, ramp: ramp ? ramp.id : null };
+    const { host, ramp, zone, ...rest } = ix;
+    return { ...rest, host: host.id, ramp: ramp ? ramp.id : null, zone: zone.describe() };
   }
 
   function roadState() {
@@ -252,7 +252,7 @@ export function initDebug() {
       playerS: round(G.playerS, 1),
       lane: round(G.laneOffset, 2),
       road: roadState(),
-      interchange: G.roads.interchange()
+      interchange: interchangeState()
     };
   }
 
@@ -294,7 +294,7 @@ export function initDebug() {
     return {
       playerS: round(G.playerS, 1),
       road: roadState(),
-      interchange: G.roads.interchange()
+      interchange: interchangeState()
     };
   }
 

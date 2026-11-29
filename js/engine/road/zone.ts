@@ -13,11 +13,13 @@
 import { BIOMES } from '../world/biomes.ts';
 import { layInterchange, rampBlend } from './interchange.ts';
 import type { Interchange } from './interchange.ts';
-import { Continue, Crossing, Diverge, Merge } from './junction.ts';
+import { Continue, Crossing } from './junction.ts';
+import { Diverge, Merge } from './rampLink.ts';
 import { wavyPath } from './path.ts';
 import type { PathStart } from './path.ts';
 import { makeProfile } from './profile.ts';
-import { BIOME_FADE_M, Highway, RAMP_LANE_WIDTH, Ramp } from './road.ts';
+import { RAMP_LANE_WIDTH } from './aux.ts';
+import { BIOME_FADE_M, Highway, Ramp } from './road.ts';
 import { biomeChoices, visitAfter } from './plan.ts';
 import type { ZoneChoice } from './plan.ts';
 
@@ -32,19 +34,79 @@ const BRIDGE_SPAN_M = 600;
 /** Хвост шоссе после горба моста: на нём биом сменяется на биом прямого хода. */
 const TAIL_M = BIOME_FADE_M + 50;
 
-/** Что шоссе знает о своей развязке ещё до того, как она построена. */
-export interface HighwayPlan {
-  road: Highway;
-  zone: number;
-  biome: number;
-  visits: number[];
-  choice: ZoneChoice;
+/**
+ * Зона — шоссе и его развязка. Что шоссе знает о развязке ещё до того, как она
+ * положена, и вопросы о ней в метрах s этого шоссе. Игра не складывает числа
+ * геометрии сама: «где нос клина», «где кончается горб», «какой отрезок занят
+ * развязкой» — здесь.
+ *
+ *   divergeS ── клин и полоса торможения ── goreS (нос) ── crossS (мост) ── humpEndS ── endS
+ */
+export class Zone {
+  readonly road: Highway;
+  /** Номер зоны по маршруту: фаза волн и щиты. */
+  readonly zone: number;
+  readonly biome: number;
+  readonly visits: number[];
+  readonly choice: ZoneChoice;
   /** s на шоссе, где начинается полоса торможения. */
-  divergeS: number;
+  readonly divergeS: number;
   /** s на шоссе, где оно кончается и начинается продолжение прямо. */
-  endS: number;
-  ix: Interchange;
-  laid: LaidZone | null;
+  readonly endS: number;
+  /** Геометрия развязки в её собственном кадре (interchange.ts). */
+  readonly ix: Interchange;
+  /** Съезд, B, продолжение и узлы — когда развязку положили. */
+  laid: LaidZone | null = null;
+
+  constructor(f: Omit<Zone, 'laid' | 'goreS' | 'crossS' | 'humpEndS' | 'span' | 'nose' | 'describe'>) {
+    this.road = f.road;
+    this.zone = f.zone;
+    this.biome = f.biome;
+    this.visits = f.visits;
+    this.choice = f.choice;
+    this.divergeS = f.divergeS;
+    this.endS = f.endS;
+    this.ix = f.ix;
+  }
+
+  /** Нос клина: здесь кончается асфальт между ходом и съездом, здесь решается, куда едет байк. */
+  get goreS(): number {
+    return this.divergeS + this.ix.rampGoreS;
+  }
+
+  /** Середина моста над шоссе B. */
+  get crossS(): number {
+    return this.divergeS + this.ix.aCrossS;
+  }
+
+  /** Конец горба моста: дальше шоссе снова на земле. */
+  get humpEndS(): number {
+    return this.crossS + this.ix.humpHalf;
+  }
+
+  /** Отрезок шоссе, занятый развязкой: от начала клина до конца горба, с запасом. */
+  span(margin = 0): { from: number; to: number } {
+    return { from: this.divergeS - margin, to: this.humpEndS + margin };
+  }
+
+  /**
+   * Точка указателя на носу клина: чуть за концом асфальта, посередине зазора
+   * между ходом шоссе и полосой торможения. lat — от оси шоссе.
+   */
+  nose(): { s: number; lat: number } {
+    const sec = this.road.section(this.goreS - 1);
+    const aux = sec.lanes.find((lane) => lane.aux === 'decel');
+    const lat = aux ? (sec.coreRight + aux.offset - RAMP_LANE_WIDTH / 2) * 0.5 : sec.coreRight + 1.7;
+    return { s: this.goreS + 3, lat };
+  }
+
+  describe(): string {
+    const id = (b: number) => BIOMES[b]?.id ?? String(b);
+    const f = (v: number) => v.toFixed(0);
+    return `зона ${this.zone}, ${id(this.biome)} → прямо ${id(this.choice.straight)} / съезд ${id(this.choice.exit)}`
+      + ` · отход @${f(this.divergeS)}, клин @${f(this.goreS)}, мост @${f(this.crossS)}, горб до @${f(this.humpEndS)}, конец @${f(this.endS)}`
+      + (this.laid ? '' : ' (не положена)');
+  }
 }
 
 /** Положенная развязка: съезд, шоссе B, продолжение прямо и четыре узла. */
@@ -95,7 +157,7 @@ function rightLaneOffset(biome: number): number {
 }
 
 /** Шоссе с планом своей развязки. Сама развязка ещё не положена. */
-export function planHighway(id: string, spec: HighwaySpec): HighwayPlan {
+export function planHighway(id: string, spec: HighwaySpec): Zone {
   const { start, biome, visits, zone, calmUntil } = spec;
   const choice = biomeChoices(biome, visits);
   // Шоссе вантового моста: пролёт прямо после ровного начала, развязка — после моста.
@@ -134,7 +196,7 @@ export function planHighway(id: string, spec: HighwaySpec): HighwayPlan {
     { from: 0, biome },
     { from: crossU + stretch + ix.humpHalf, biome: choice.straight },
   ], bridge);
-  return { road, zone, biome, visits, choice, divergeS: divergeAt + stretch, endS: path.length, ix, laid: null };
+  return new Zone({ road, zone, biome, visits, choice, divergeS: divergeAt + stretch, endS: path.length, ix });
 }
 
 /**
@@ -142,9 +204,9 @@ export function planHighway(id: string, spec: HighwaySpec): HighwayPlan {
  * `nextId` выдаёт номер новой дороги, `addHighway` строит и регистрирует шоссе в сети.
  */
 export function layZone(
-  plan: HighwayPlan,
+  plan: Zone,
   nextId: (prefix: string) => string,
-  addHighway: (spec: HighwaySpec) => HighwayPlan,
+  addHighway: (spec: HighwaySpec) => Zone,
 ): LaidZone {
   const { ix, road: host, choice } = plan;
   const sDiv = plan.divergeS;

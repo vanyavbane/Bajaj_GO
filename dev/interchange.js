@@ -318,7 +318,7 @@ function frame(now) {
   bike.rotation.y = -p.heading;
   tickCars(dt);
 
-  const plan = net.planOf(host.id);
+  const plan = net.zoneOf(host.id);
   if (top) {
     const focus = top === 'diverge' ? host.pose(plan.divergeS + plan.ix.shape.taper + plan.ix.shape.decel)
       : top === 'merge' ? plan.ix.ramp.pose(plan.ix.rampMergeS - 40)

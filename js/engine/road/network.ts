@@ -12,14 +12,13 @@
  * Отладка: describe() — текстовый снимок сети, дорог и узлов.
  */
 
-import { BIOMES } from '../world/biomes.ts';
 import type { AnyJunction, Crossing, Handoff, JunctionKind } from './junction.ts';
 import { PATH_STEP } from './path.ts';
 import type { PathPose, PathStart } from './path.ts';
 import { Highway } from './road.ts';
 import type { Road } from './road.ts';
 import { ZONE_M, layZone, planHighway } from './zone.ts';
-import type { HighwayPlan, HighwaySpec } from './zone.ts';
+import type { HighwaySpec, Zone } from './zone.ts';
 
 export { CALM_M, ZONE_M } from './zone.ts';
 
@@ -61,7 +60,7 @@ export interface NetworkStart {
 
 export class RoadNetwork {
   private readonly roads = new Map<string, Road>();
-  private readonly plans = new Map<string, HighwayPlan>();
+  private readonly plans = new Map<string, Zone>();
   /** Старт заезда и его развязка: меню может уехать далеко, а новый заезд начинается здесь. */
   private readonly pinned = new Set<string>();
   readonly junctions: AnyJunction[] = [];
@@ -94,10 +93,11 @@ export class RoadNetwork {
     return [...this.roads.values()];
   }
 
-  /** План развязки шоссе: пара биомов и где отход. Для баннера и отладки. */
-  planOf(id: string): Readonly<Pick<HighwayPlan, 'zone' | 'biome' | 'choice' | 'divergeS' | 'endS' | 'ix'>> | null {
+  /** Зона шоссе: его развязка, пара биомов и где что на нём. Null у съезда. */
+  zoneOf(id: string): Zone | null {
     return this.plans.get(id) ?? null;
   }
+
 
   /** Все пересечения сети: мосты одной дороги над другой. */
   crossings(): Crossing[] {
@@ -132,15 +132,13 @@ export class RoadNetwork {
   describe(): string {
     const lines: string[] = [];
     for (const road of this.roads.values()) {
-      const plan = this.plans.get(road.id);
-      const ix = plan
-        ? ` · зона ${plan.zone}, ${BIOMES[plan.biome]?.id} → прямо ${BIOMES[plan.choice.straight]?.id} / съезд ${BIOMES[plan.choice.exit]?.id}, отход @${plan.divergeS.toFixed(0)}${plan.laid ? '' : ' (не положена)'}`
-        : '';
-      lines.push(road.describe() + ix);
+      const zone = this.plans.get(road.id);
+      lines.push(road.describe() + (zone ? ' · ' + zone.describe() : ''));
     }
     for (const j of this.junctions) lines.push('  ' + j.describe());
     return lines.join('\n');
   }
+
 
   /** Первое шоссе, с которого начинается заезд. */
   firstRoad(): Highway {
@@ -157,7 +155,7 @@ export class RoadNetwork {
   }
 
   /** Шоссе с планом развязки: строит zone.ts, сеть регистрирует. */
-  private addHighway(spec: HighwaySpec): HighwayPlan {
+  private addHighway(spec: HighwaySpec): Zone {
     const plan = planHighway(this.nextId('H'), spec);
     this.roads.set(plan.road.id, plan.road);
     this.plans.set(plan.road.id, plan);

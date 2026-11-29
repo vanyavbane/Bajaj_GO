@@ -67,7 +67,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 /* ---------- Прямо через несколько развязок ---------- */
 {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
-  const plan0 = net.planOf(net.firstRoad().id);
+  const plan0 = net.zoneOf(net.firstRoad().id);
   assert(plan0 != null, 'у первого шоссе есть план развязки');
   const run = drive(net, ZONE_M * 3.2, false);
   assert(run.kinds.length >= 2 && run.kinds.every((k) => k === 'continue'), `прямо — только продолжения шоссе (${run.kinds.join(',')})`);
@@ -83,7 +83,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 {
   const net = new RoadNetwork({ start: { x: 40, z: -200, heading: 0.3 }, biome: MKAD, visits: zeros() });
   const host = net.firstRoad();
-  const plan0 = net.planOf(host.id)!;
+  const plan0 = net.zoneOf(host.id)!;
   // Только до въезда в B и ещё немного по нему.
   const run = drive(net, plan0.divergeS + plan0.ix.ramp.length + 200, true);
   assert(run.kinds[0] === 'diverge' && run.kinds[1] === 'merge', `съезд: сначала отход, потом въезд (${run.kinds.join(',')})`);
@@ -98,7 +98,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 
   // Камера позади видит шоссе A, пока байк в начале съезда.
   const net2 = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
-  const plan2 = net2.planOf(net2.firstRoad().id)!;
+  const plan2 = net2.zoneOf(net2.firstRoad().id)!;
   const partial = drive(net2, plan2.ix.rampGoreS + plan2.divergeS + 20, true);
   assert(net2.get(partial.ride.roadId).kind === 'ramp', 'байк уже на съезде');
   const back = partial.trip.behind(partial.ride, 45);
@@ -118,7 +118,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const plan = net.planOf(host.id)!;
+  const plan = net.zoneOf(host.id)!;
   const before = host.section(plan.divergeS - 5);
   assert(before.lanes.every((lane) => lane.aux == null) && before.right === before.coreRight, 'до отхода полосы торможения нет');
   const decel = host.section(plan.divergeS + plan.ix.shape.taper + 20);
@@ -246,7 +246,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const BRIDGE = biomeIndexOf('cable_bridge');
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: BRIDGE, visits: zeros() });
   const road = net.firstRoad();
-  const plan = net.planOf(road.id)!;
+  const plan = net.zoneOf(road.id)!;
   assert(road.bridge != null && road.bridge.to - road.bridge.from === 600, 'у шоссе моста пролёт 600 м');
   assert(plan.divergeS > road.bridge!.to + 200, 'развязка стоит после моста');
   assert(road.bridgeWeight(road.bridge!.from + 100) === 1 && road.bridgeWeight(road.bridge!.from - 60) === 0, 'на пролёте вес 1, на берегу 0');
@@ -295,13 +295,13 @@ log?.('network ok');
   // Продолжение прямо — тоже узел, и на конце шоссе ride переходит через него.
   const onward = host.junctions.find((j) => j.kind === 'continue')!;
   assert(onward != null, 'продолжение прямо — узел');
-  const plan = net.planOf(host.id)!;
+  const plan = net.zoneOf(host.id)!;
   const moved = net.advance({ roadId: host.id, s: plan.endS - 1, lat: 0 }, 2);
   assert(moved.events[0]?.kind === 'continue' && moved.ride.roadId === onward.roads()[1]?.id, 'конец шоссе ведёт на продолжение');
   // Хвост того же шага уже за носом клина следующей развязки. Вход на новую
   // дорогу — s = 0, поэтому клин этого шага не пропускается.
   const next = onward.kind === 'continue' ? onward.to : null;
-  const nextPlan = next ? net.planOf(next.id) : null;
+  const nextPlan = next ? net.zoneOf(next.id) : null;
   assert(next != null && nextPlan != null, 'у продолжения есть своя развязка');
   if (next == null || nextPlan == null) throw new Error('unreachable');
   const pastGore = nextPlan.divergeS + nextPlan.ix.rampGoreS + 20;

@@ -2,9 +2,10 @@
  * Дорога = ось (RoadPath) + сечение + биом.
  * Шоссе и съезд — одна и та же дорога, разное только сечение:
  * у шоссе полосы биома, у съезда одна попутная полоса.
- * Узлы (junction.ts) надевают на шоссе вспомогательные полосы —
+ * Узлы (rampLink.ts) надевают на шоссе вспомогательные полосы (aux.ts) —
  * торможения перед съездом и разгонную после въезда. Ни одна другая
  * система не решает, «чья это кромка»: всё читается из section(s).
+ * Дорога знает свои узлы и отвечает о себе: divergeHere, overpassAt, drivable.
  */
 
 import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
@@ -13,7 +14,10 @@ import { lanesOf } from './lanes.ts';
 import type { Lane } from './lanes.ts';
 import { smoothstep } from './path.ts';
 import type { PathPoint, PathPose, RoadPath } from './path.ts';
-import type { AnyJunction, Crossing, Diverge, Merge } from './junction.ts';
+import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './aux.ts';
+import type { AuxLane } from './aux.ts';
+import type { AnyJunction, Crossing } from './junction.ts';
+import type { Diverge, Merge } from './rampLink.ts';
 
 export type RoadKind = 'highway' | 'ramp';
 
@@ -45,32 +49,6 @@ export function dominantBiome(mix: BiomeMix): number {
   return mix.t < 0.5 ? mix.from : mix.to;
 }
 
-/**
- * Вспомогательная полоса справа на отрезке [from, to] дороги-хозяина.
- * `center(s)` — смещение оси полосы, `open(s)` — доля ширины (клин растёт из нуля).
- * Между основным ходом и полосой может лежать залитый асфальтом зазор клина.
- */
-export interface AuxLane {
-  kind: 'decel' | 'accel';
-  from: number;
-  to: number;
-  width: number;
-  speed: number;
-  center(s: number): number;
-  open(s: number): number;
-}
-
-export const RAMP_LANE_WIDTH = 4.75;
-export const RAMP_SPEED = 60;
-
-/** Зазор клина между основным ходом и полосой торможения, если он уже открылся. */
-export function goreOf(sec: Section): { from: number; to: number } | null {
-  const aux = sec.lanes.find((lane) => lane.aux === 'decel');
-  if (!aux) return null;
-  const inner = aux.offset - RAMP_LANE_WIDTH / 2;
-  return inner - sec.coreRight > 0.25 ? { from: sec.coreRight, to: inner } : null;
-}
-
 /** Отрезок дороги [from, to], метры s. */
 export interface Span {
   from: number;
@@ -81,7 +59,7 @@ export abstract class Road {
   readonly id: string;
   readonly kind: RoadKind;
   readonly path: RoadPath;
-  private readonly auxLanes: AuxLane[] = [];
+  private readonly aux = new AuxLanes();
   /** Узлы, в которых участвует дорога. Их сюда кладёт сам узел (Junction.attach). */
   private readonly links: AnyJunction[] = [];
 
@@ -163,8 +141,7 @@ export abstract class Road {
   /* ---------- Сечение ---------- */
 
   addAux(aux: AuxLane): void {
-    if (!(aux.to > aux.from)) throw new Error(`Дорога ${this.id}: пустая вспомогательная полоса`);
-    this.auxLanes.push(aux);
+    this.aux.add(aux, this.id);
   }
 
   /** Вес вантового моста в точке: у обычной дороги моста нет. Шоссе моста переопределяет. */
@@ -173,62 +150,21 @@ export abstract class Road {
   }
 
   auxAt(s: number): AuxLane | null {
-    for (const aux of this.auxLanes) if (s >= aux.from && s <= aux.to) return aux;
-    return null;
+    return this.aux.at(s);
   }
 
-  /** Вспомогательная полоса, которую отрезок (prevS, s) задевает. */
-  private auxCrossing(prevS: number, s: number): AuxLane | null {
-    let best: AuxLane | null = null;
-    for (const aux of this.auxLanes) {
-      if (aux.to <= prevS || aux.from >= s) continue;
-      if (!best || aux.from < best.from) best = aux;
-    }
-    return best;
-  }
-
-  /**
-   * Доля от левого края полосы сохраняется, пока полоса раскрывается и уходит вбок.
-   * Левее кромки хода lat не меняется. В зазоре клина ближняя сторона забирает
-   * себе: к ходу — сползание на кромку, к полосе — вход в неё. Скачка нет.
-   */
+  /** lat после шага prevS → s: полоса торможения уводит стоящего в ней вбок (aux.ts). */
   followLane(prevS: number, s: number, lat: number): number {
-    if (!(s > prevS)) return lat;
-    const aux = this.auxCrossing(prevS, s);
-    if (!aux) return lat;
-    const from = Math.max(prevS, aux.from);
-    const to = Math.min(s, aux.to);
-    if (!(to > from)) return lat;
-    const a = this.auxSpan(aux, this.section(from).coreRight, from);
-    const b = this.auxSpan(aux, this.section(to).coreRight, to);
-    const width = a.right - a.left;
-    if (width > 0.2 && lat > a.left && b.right > b.left) {
-      return b.left + (lat - a.left) * ((b.right - b.left) / width);
-    }
-    if (aux.kind !== 'decel' || lat <= a.edge || !(a.left > a.edge + 0.2)) return lat;
-    const growth = Math.max(0, (b.left - b.edge) - (a.left - a.edge));
-    const mid = (a.edge + a.left) * 0.5;
-    if (lat < mid) return Math.max(b.edge, lat - growth);
-    const leftOfLane = Math.max(0, a.left - lat - growth);
-    return b.left - leftOfLane;
-  }
-
-  /** Отрезок уже открытой вспомогательной полосы. `edge` — правая кромка хода, без этой полосы. */
-  private auxSpan(aux: AuxLane, edge: number, s: number): { edge: number; left: number; right: number } {
-    const open = Math.min(1, Math.max(0, aux.open(s)));
-    const inner = aux.center(s) - aux.width * 0.5;
-    const outer = inner + aux.width * open;
-    const left = Math.max(edge, inner);
-    return { edge, left, right: Math.max(left, outer) };
+    return this.aux.follow(prevS, s, lat, (at) => this.section(at).coreRight);
   }
 
   section(s: number): Section {
     const core = this.core(s);
     const lanes: RoadLane[] = core.lanes.map((lane) => ({ ...lane, aux: null }));
     let right = core.half;
-    const aux = this.auxAt(s);
+    const aux = this.aux.at(s);
     if (aux) {
-      const span = this.auxSpan(aux, core.half, s);
+      const span = AuxLanes.span(aux, core.half, s);
       right = Math.max(right, span.right);
       if (span.right - span.left > 0.05) {
         lanes.push({
