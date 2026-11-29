@@ -12,7 +12,7 @@ import { G } from '../state.js';
 import { ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
 import { showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
-import { stopLane } from './stops.js';
+import { stopLane } from './stops/index.js';
 
 const deliveryMarker = new THREE.Group();
 /** Ключ постановки маркера: s и смещение полосы, плюс версия маршрута. */

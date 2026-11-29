@@ -1,0 +1,90 @@
+/* =========================================================================
+ * ОСТАНОВКИ: ТИП И МЕСТО
+ * -------------------------------------------------------------------------
+ * Что за остановка (АЗС, СТО, тюнинг, ресторан) и на какой обочине; сброс
+ * на новый заезд и аварийная АЗС при пустом баке.
+ * ========================================================================= */
+import { outerLane } from '../../engine/road/lanes.js';
+import { G } from '../../state.js';
+import { EXIT_MAX_GAP, EXIT_MIN_GAP, RESTAURANT_EXIT_TYPES, SERVICE_EXIT_TYPES, isRestaurantExit } from '../catalog.js';
+import { eco } from '../store.js';
+import { exitPool, updateExitSign } from './models.js';
+
+/**
+ * На какой обочине стоят остановки. 'right' — все на правой обочине:
+ * маркер «левой» точки падал на внутреннюю попутную полосу посреди дороги.
+ * Значения: 'right' | 'left' | 'both' (чередование).
+ */
+const POI_SIDES = /** @type {'right' | 'left' | 'both'} */ ('right');
+
+/** Сторона точки интереса. Съезд не переносит их на другую обочину. */
+export function exitSideAt(_s) {
+  if (POI_SIDES === 'left') return -1;
+  if (POI_SIDES !== 'right') return Math.random() < 0.5 ? 1 : -1;
+  return 1;
+}
+
+/** Попутная полоса у обочины дороги маршрута. Справа крайняя правая, слева крайняя левая попутная. */
+export function stopLane(s, side) {
+  const lanes = G.roads.section(s).lanes.filter((lane) => lane.aux == null);
+  if (side >= 0) return outerLane(lanes, 'right', 'with')?.offset ?? 0;
+  const left = outerLane(lanes, 'left', 'with');
+  if (left) return left.offset;
+  const forward = lanes.find((lane) => lane.direction === 'with');
+  return forward ? forward.offset : 0;
+}
+
+function randomRestaurantType() {
+  const ahead = exitPool
+    .filter(o => o.s > G.playerS - 10)
+    .map(o => o.type);
+  const free = RESTAURANT_EXIT_TYPES.filter(t => !ahead.includes(t));
+  const pool = free.length ? free : RESTAURANT_EXIT_TYPES;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** Приоритет: АЗС → ресторан (если нет заказа) → СТО → тюнинг. */
+export function chooseExitType() {
+  const ahead = exitPool.filter(o => o.s > G.playerS - 10).map(o => o.type);
+  if (!ahead.includes('fuel')) return 'fuel';
+  if (!eco.order && !ahead.some(isRestaurantExit)) return randomRestaurantType();
+  if (!ahead.includes('sto')) return 'sto';
+  if (!ahead.includes('tuning')) return 'tuning';
+  // Когда все типы уже впереди, держим перевес в сторону сервиса,
+  // но иногда подкидываем ещё один ресторан.
+  if (!eco.order && Math.random() < 0.45) return randomRestaurantType();
+  return SERVICE_EXIT_TYPES[Math.floor(Math.random() * SERVICE_EXIT_TYPES.length)];
+}
+
+/** Начало заезда: три сервиса и два разных ресторана впереди. */
+export function resetStops() {
+  let s = G.playerS + 360;
+  const restOrder = RESTAURANT_EXIT_TYPES.slice().sort(() => Math.random() - 0.5);
+  const rotation = ['fuel', restOrder[0], 'sto', restOrder[1], 'tuning'];
+  for (let i = 0; i < exitPool.length; i++) {
+    const e = exitPool[i];
+    e.type = rotation[i % rotation.length];
+    e.side = exitSideAt(e.s);
+    e.s = s;
+    e.used = false;
+    e.zoneFlash = 0;
+    e.pulsePhase = Math.random() * Math.PI * 2;
+    updateExitSign(e);
+    s += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
+  }
+}
+
+/** Пустой бак: ближайшая остановка впереди становится АЗС в 70 м. */
+export function spawnEmergencyFuelStop() {
+  let best = null;
+  for (const e of exitPool) {
+    if (e.s < G.playerS + 20) continue;
+    if (!best || e.s < best.s) best = e;
+  }
+  if (!best) best = exitPool[0];
+  best.type = 'fuel';
+  best.side = 1;
+  best.s = G.playerS + 70;
+  best.used = false;
+  updateExitSign(best);
+}

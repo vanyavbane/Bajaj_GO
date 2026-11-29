@@ -22,7 +22,7 @@ import { renderPauseMenu, resumeGame, togglePause } from './pause.js';
 import {
   buildStopTextures, ensureStopPool, exitPool, onStopEntered, placeAtStop, resetStops,
   spawnEmergencyFuelStop, syncStopTrack, updateStops
-} from './stops.js';
+} from './stops/index.js';
 import { applyWearToStats, eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
 
 const $ = G.$;

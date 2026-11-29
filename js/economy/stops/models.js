@@ -1,0 +1,154 @@
+/* =========================================================================
+ * ОСТАНОВКИ: 3D-ОБЪЕКТЫ И ПУЛ
+ * -------------------------------------------------------------------------
+ * Щит, маркер зоны, иконка и подпись. Пять объектов переиспользуются.
+ * ========================================================================= */
+import * as THREE from 'three';
+import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
+import { G } from '../../state.js';
+import { EXIT_COUNT, isRestaurantExit } from '../catalog.js';
+import { stopTextures } from './textures.js';
+
+/** Зелёный — еда/заказы, жёлтый — сервис (АЗС, СТО, тюнинг). */
+const EXIT_MARKER_COLORS = { food: 0x3ce07d, service: 0xffd24a };
+
+/** Пул остановок. Лежит и на G.exitPool: его читают ремонт и отладка. */
+export const exitPool = [];
+
+function createExitMarker() {
+  const marker = new THREE.Group();
+
+  // Полупрозрачная светящаяся зона на асфальте: emissive-вид за счёт
+  // аддитивного смешивания, без реальных источников света и постобработки.
+  const zoneMat = new THREE.MeshBasicMaterial({
+    map: stopTextures().zone,
+    color: EXIT_MARKER_COLORS.food,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
+  });
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(EXIT_ZONE_WIDTH, EXIT_ZONE_LENGTH), zoneMat);
+  zone.rotation.x = -Math.PI / 2;
+  marker.add(zone);
+
+  const iconMat = new THREE.SpriteMaterial({
+    map: stopTextures().icons.fuel,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false
+  });
+  const icon = new THREE.Sprite(iconMat);
+  icon.position.set(0, 2.75, 0);
+  icon.scale.set(2.1, 2.1, 1);
+  marker.add(icon);
+
+  const labelMat = new THREE.SpriteMaterial({
+    map: stopTextures().labels.fuel,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false
+  });
+  const label = new THREE.Sprite(labelMat);
+  label.position.set(0, 1.35, 0);
+  label.scale.set(4.2, 1.15, 1);
+  marker.add(label);
+
+  marker.visible = false;
+  G.scene.add(marker);
+  return { marker, zoneMat, iconSprite: icon, labelSprite: label };
+}
+
+function createExitObject() {
+  const group = new THREE.Group();
+
+  const spurMat = new THREE.MeshStandardMaterial({ color: 0x1d232e, roughness: 0.95, metalness: 0.05 });
+  const spur = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.14, 30), spurMat);
+  spur.position.y = 0.07;
+  spur.receiveShadow = true;
+  group.add(spur);
+
+  const lineMat = new THREE.MeshStandardMaterial({
+    color: 0x9a9a8a, emissive: 0x2a2a22, emissiveIntensity: 0.35, roughness: 0.7
+  });
+  for (const off of [-3.25, 3.25]) {
+    const ln = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 28), lineMat);
+    ln.position.set(off, 0.16, 0);
+    group.add(ln);
+  }
+  for (const z of [-9, 0, 9]) {
+    const chev = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.6), lineMat);
+    chev.position.set(0, 0.17, z);
+    group.add(chev);
+  }
+
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.7, metalness: 0.45 });
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.22), poleMat);
+  pole.position.set(0, 2.2, 5.5);
+  group.add(pole);
+
+  const back = new THREE.Mesh(
+    new THREE.BoxGeometry(6.3, 2.15, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0x141a24, roughness: 0.8 })
+  );
+  back.position.set(0, 4.0, 5.44);
+  group.add(back);
+
+  const signMat = new THREE.MeshBasicMaterial({ map: stopTextures().signs.fuel.right });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.95), signMat);
+  sign.position.set(0, 4.0, 5.52);
+  group.add(sign);
+
+  const lamp = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.14, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xc8a05a, emissive: 0x8a6a2a, emissiveIntensity: 0.8 })
+  );
+  lamp.position.set(0, 5.25, 5.5);
+  group.add(lamp);
+
+  const markerParts = createExitMarker();
+  G.scene.add(group);
+  return { group, signMat, ...markerParts };
+}
+
+export function updateExitSign(exit) {
+  exit.signMat.map = stopTextures().signs[exit.type][exit.side > 0 ? 'right' : 'left'];
+  exit.signMat.needsUpdate = true;
+
+  // Маркерная зона: цвет по типу точки интереса + своя иконка и подпись
+  const isFood = isRestaurantExit(exit.type);
+  exit.zoneMat.color.setHex(isFood ? EXIT_MARKER_COLORS.food : EXIT_MARKER_COLORS.service);
+  exit.iconSprite.material.map = stopTextures().icons[exit.type];
+  exit.iconSprite.material.needsUpdate = true;
+  exit.labelSprite.material.map = stopTextures().labels[exit.type];
+  exit.labelSprite.material.needsUpdate = true;
+}
+
+/** Пул остановок до EXIT_COUNT. Модели создаются один раз и переиспользуются. */
+export function ensureStopPool() {
+  for (let i = 0; i < EXIT_COUNT; i++) {
+    if (exitPool[i]) continue;
+    const obj = createExitObject();
+    exitPool.push({
+      group: obj.group,
+      signMat: obj.signMat,
+      marker: obj.marker,
+      zoneMat: obj.zoneMat,
+      iconSprite: obj.iconSprite,
+      labelSprite: obj.labelSprite,
+      s: 0,
+      side: 1,
+      type: 'fuel',
+      used: false,
+      zoneFlash: 0,
+      pulsePhase: Math.random() * Math.PI * 2
+    });
+  }
+}

@@ -13,7 +13,7 @@ import {
 } from './catalog.js';
 import { createOrder } from './orders.js';
 import { bindExitClose, closeOverlayToGame, exitMenuBackButton, openModal, showEcoToast } from './overlay.js';
-import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops.js';
+import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
 
 const $ = G.$;

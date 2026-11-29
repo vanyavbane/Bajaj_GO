@@ -30,6 +30,22 @@ const SMOKE = `async () => {
   await sleep(1200);
   if (!(G.playerS > 1)) issues.push('байк не поехал: playerS ' + G.playerS);
   if (!finite()) issues.push('NaN в позе после старта');
+  // Трафик ездит: машины на дороге, позиции конечные.
+  const cars = G.trafficPool.filter((c) => c.active);
+  if (cars.length < 3) issues.push('на дороге почти нет машин: ' + cars.length);
+  if (cars.some((c) => !Number.isFinite(c.roadS) || !Number.isFinite(c.lateralOffset))) issues.push('NaN в позиции машины');
+
+  // Обочина: слоты стоят вдоль трассы, позиции конечные.
+  const slots = G.roadsideSlots || [];
+  if (slots.length < 10) issues.push('слотов обочины мало: ' + slots.length);
+  if (slots.some((sl) => !Number.isFinite(sl.leftProp.position.x) || !Number.isFinite(sl.rightLamp.position.z))) issues.push('NaN в слоте обочины');
+
+  // Ремонт дороги: площадка встаёт и видна.
+  step('ремонт');
+  const repair = B.forceRepair({ force: true });
+  await sleep(300);
+  if (repair.spawned && !(G.repairPool || []).some((slot) => slot.active && slot.group.visible)) issues.push('ремонт есть, а площадки не видно');
+  if (!Number.isFinite(G.repairEvent.s)) issues.push('NaN в месте ремонта');
 
   // 2. Клин развязки: из полосы торможения — на съезд, из своей полосы — прямо.
   const roadsBefore = [];
@@ -87,12 +103,72 @@ const SMOKE = `async () => {
   }
   B.setKeys({ gas: false });
 
-  // 3. Отладочный снимок дорог собирается.
+  // 3. Звук: контекст, двигатель заезда, обороты, громкость, конец заезда.
+  step('звук');
+  const A = G.audio;
+  A.init();
+  G.startGame();
+  await sleep(200);
+  let snd = A.snapshot();
+  if (snd.contextState === 'none') issues.push('звук: AudioContext не создан');
+  if (!snd.inRun || !snd.engineId) issues.push('звук: на старте заезда нет голоса двигателя (' + snd.engineId + ')');
+  // Кадр сам шлёт обороты в звук: на холостом и под газом тон двигателя разный.
+  B.setKeys({ gas: false, brake: false });
+  G.speed = 0;
+  await sleep(300);
+  const idleRate = A.snapshot().rate;
+  B.setKeys({ gas: true });
+  let topRate = idleRate;
+  for (let i = 0; i < 15; i++) { await sleep(100); topRate = Math.max(topRate, A.snapshot().rate); }
+  B.setKeys({ gas: false });
+  if (!(topRate > idleRate * 1.15)) issues.push('звук: под газом тон двигателя не растёт (' + idleRate.toFixed(2) + ' → ' + topRate.toFixed(2) + ')');
+  const vol0 = A.settings.sfx;
+  A.setVolume('sfx', 42);
+  if (A.settings.sfx !== 42 || !String(localStorage.getItem('bajajGO_vol_sfx') ?? '').includes('42')) issues.push('звук: громкость не сохранилась');
+  A.setVolume('sfx', vol0);
+  A.playSfx('click');
+  A.stopRun();
+  if (A.snapshot().inRun) issues.push('звук: после конца заезда двигатель не заглушён');
+
+  // 4. Управление: наклон рулит по знаку, правая половина экрана — газ.
+  step('управление');
+  G.startGame();
+  await sleep(150);
+  const hadTilt = G.tiltAvailable;
+  G.tiltAvailable = false;
+  const refused = await G.setControlMode('tilt');
+  if (refused.ok || G.controlMode === 'tilt') issues.push('управление: наклон включился без датчиков');
+  G.tiltAvailable = true;
+  const tilt = await G.setControlMode('tilt');
+  if (!tilt.ok || G.controlMode !== 'tilt') issues.push('управление: режим наклона не включился (' + (tilt.message || '') + ')');
+  const orient = (gamma) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma }));
+  for (let i = 0; i < 20; i++) { orient(0); await sleep(16); }      // калибровка в покое
+  for (let i = 0; i < 25; i++) { orient(20); await sleep(16); }     // наклон вправо
+  const right = G.tiltSmoothed;
+  G.setTiltInvert(true);
+  for (let i = 0; i < 25; i++) { orient(20); await sleep(16); }
+  const inverted = G.tiltSmoothed;
+  G.setTiltInvert(false);
+  if (!(right > 0.3)) issues.push('управление: наклон вправо не рулит вправо (' + right.toFixed(2) + ')');
+  if (!(inverted < -0.3)) issues.push('управление: инверсия не разворачивает руль (' + inverted.toFixed(2) + ')');
+  const press = (type) => document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: innerWidth * 0.8, clientY: innerHeight * 0.5 }));
+  press('pointerdown');
+  const gasOn = G.keys.gas;
+  press('pointerup');
+  if (!gasOn || G.keys.gas) issues.push('управление: касание правой половины не газует или не отпускает (' + gasOn + '/' + G.keys.gas + ')');
+  G.setTiltSensitivity(9);
+  if (G.tiltSensitivity !== 2) issues.push('управление: чувствительность не ограничена (' + G.tiltSensitivity + ')');
+  G.setTiltSensitivity(1);
+  await G.setControlMode('buttons');
+  G.tiltAvailable = hadTilt;
+  if (G.controlMode !== 'buttons') issues.push('управление: не вернулись на кнопки');
+
+  // 5. Отладочный снимок дорог собирается.
   step('снимок дорог');
   const roads = B.roads();
   if (!roads.text || !roads.text.includes('сеть:')) issues.push('__bajaj.roads() не собрал снимок');
   if (B.errors.length) issues.push('ошибки страницы: ' + B.errors.slice(0, 3).join(' | '));
-  return { issues, roads: roadsBefore, network: G.roads.net.all().length };
+  return { issues, roads: roadsBefore, network: G.roads.net.all().length, repair: !!repair.spawned };
 }`;
 
 const t0 = performance.now();
@@ -116,4 +192,4 @@ if (result.issues.length) {
   console.error(`smoke ПРОВАЛ (${s} с):\n  ` + result.issues.join('\n  '));
   process.exit(1);
 }
-console.log(`smoke ok (${s} с): ${result.roads.join(', ')}, дорог в сети ${result.network}`);
+console.log(`smoke ok (${s} с): ${result.roads.join(', ')}, дорог в сети ${result.network}, ремонт ${result.repair ? 'встал' : 'не встал (биом без ремонта)'}`);
