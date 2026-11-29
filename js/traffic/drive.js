@@ -5,6 +5,7 @@
  * разворот по направлению полосы и сдвиг по дороге через узлы сети —
  * так же, как байк: из полосы торможения на съезд, в конце съезда на B.
  * ========================================================================= */
+import { goreOf } from '../engine/road/aux.js';
 import { besideWithLane, sameLaneOffset } from '../engine/road/lanes.js';
 import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
@@ -34,7 +35,33 @@ export function settleCarLane(car, lanes) {
   if (target && Math.abs(target.offset - car.lateralOffset) > 0.06) car.changingLane = true;
 }
 
-/** Попутная в крайней правой видит полосу торможения — часть машин уходит на съезд. */
+/** Окно свободной полосы для перестроения: столько сзади и спереди между бамперами, метры. */
+const MERGE_BEHIND_M = 7;
+const MERGE_AHEAD_M = 9;
+
+/**
+ * В полосе `lane` рядом с машиной никого нет: ни там уже, ни перестраивающихся
+ * туда. Без проверки машина вталкивалась в соседа и ехала сквозь него.
+ */
+export function laneFree(car, lane, lanes) {
+  for (const other of G.trafficPool) {
+    if (other === car || !other.active || other.roadId !== car.roadId) continue;
+    const there = Math.abs(other.lateralOffset - lane.offset) < 1.6;
+    const target = other.changingLane ? lanes[other.targetLaneIdx] : null;
+    const heading = target && Math.abs(target.offset - lane.offset) < 0.5;
+    if (!there && !heading) continue;
+    const ds = other.roadS - car.roadS;
+    const reach = car.model.halfLength + other.model.halfLength;
+    if (ds > -(reach + MERGE_BEHIND_M) && ds < reach + MERGE_AHEAD_M) return false;
+  }
+  return true;
+}
+
+/**
+ * Попутная в крайней правой видит полосу торможения — часть машин уходит на съезд.
+ * Только пока полоса прилегает к ходу: когда зазор клина открылся, в зазоре
+ * сеть тянет машину обратно к ходу, и она гналась бы за полосой до клина.
+ */
 export function considerExit(car, lanes) {
   if (!car.wantsExit || car.changingLane) return;
   const aux = lanes.find((lane) => lane.aux === 'decel');
@@ -42,8 +69,34 @@ export function considerExit(car, lanes) {
   const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
   const outer = core[core.length - 1];
   if (!outer || car.laneIdx !== outer.index) return;
+  if (goreOf(G.roads.net.get(car.roadId).section(car.roadS))) return;
+  if (!laneFree(car, aux, lanes)) return;
   car.targetLaneIdx = aux.index;
   car.changingLane = true;
+}
+
+/** До конца разгонной полосы меньше этого, а места нет — притормаживать, встать за соседом. */
+const MERGE_SQUEEZE_M = 40;
+
+/**
+ * Разгонная полоса: машина перестраивается в правую попутную, как только там
+ * свободно, а не в последний метр. Возвращает true, если к концу полосы места
+ * так и нет и надо притормозить.
+ */
+export function considerMerge(car, lanes) {
+  const here = lanes[car.laneIdx];
+  if (!here || here.aux !== 'accel' || car.changingLane) return false;
+  const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+  const outer = core[core.length - 1];
+  if (!outer) return false;
+  if (laneFree(car, outer, lanes)) {
+    car.targetLaneIdx = outer.index;
+    car.changingLane = true;
+    return false;
+  }
+  const road = G.roads.net.get(car.roadId);
+  const aux = road.auxAt(car.roadS);
+  return !!aux && aux.to - car.roadS < MERGE_SQUEEZE_M;
 }
 
 /** Ремонт: машины его полосы встают в очередь перед щитами и после проезда байка объезжают. */
@@ -75,7 +128,7 @@ export function holdForRepair(car, oncoming, lanes) {
   }
   if (G.playerS > ev.s + ev.length && car.speedKmh < 2) {
     const alt = besideWithLane(lanes.filter((lane) => lane.aux == null), car.laneIdx);
-    if (alt && alt.index !== car.laneIdx) {
+    if (alt && alt.index !== car.laneIdx && laneFree(car, alt, lanes)) {
       car.changingLane = true;
       car.targetLaneIdx = alt.index;
       car.speedKmh = 22;
