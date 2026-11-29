@@ -81,6 +81,18 @@ const SMOKE = `async () => {
         if (!onRibbon && !onNet) { issues.push(mode + ': дорога ' + road.id + ' (' + road.kind + ') @' + Math.round(s) + ' в ' + Math.round(Math.hypot(p.x - here.x, p.z - here.z)) + ' м не рисуется'); break; }
       }
     }
+    // Дороги вне маршрута лицом вверх: односторонний асфальт с нормалью вниз сверху не виден,
+    // и дорога «пропадает», хотя в журнале отрисовки она есть.
+    const net = G.scene.getObjectByName('roadNetwork');
+    let flat = 0, down = 0;
+    if (net) net.traverse((o) => {
+      if (!o.isMesh || !o.geometry.attributes.normal || o.material.side === 2) return;
+      const n = o.geometry.attributes.normal;
+      flat++;
+      if (n.getY(0) < 0) down++;
+    });
+    if (!net || flat === 0) issues.push(mode + ': слой дорог вне маршрута пуст');
+    else if (down) issues.push(mode + ': ' + down + ' из ' + flat + ' мешей дорог вне маршрута смотрят вниз — сверху их не видно');
     // Байк не под землёй развязки.
     for (const c of G.roads.net.crossings()) {
       const g = G.roads.net.groundAround(c);
