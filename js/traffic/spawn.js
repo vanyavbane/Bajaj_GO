@@ -1,0 +1,162 @@
+/* =========================================================================
+ * ТРАФИК: ГДЕ ПОЯВЛЯЕТСЯ МАШИНА
+ * -------------------------------------------------------------------------
+ * На маршруте — в точке одометра, в случайной полосе. Часть машин — на видимом
+ * шоссе вне маршрута (шоссе B под мостом не пустое). У ремонта — в полосе ремонта.
+ * ========================================================================= */
+import { G } from '../state.js';
+
+export const QUTE_TRAFFIC_SPEED = 50;
+/** Доля машин крайней правой попутной, которые уходят на съезд. */
+const EXIT_SHARE = 0.18;
+/** Дальше этого от байка машина вне маршрута пропадает и рождается впереди. */
+export const OFF_ROUTE_KEEP_M = 420;
+/** Доля новых машин на видимом шоссе вне маршрута: шоссе B под мостом не пустое. */
+const OFF_ROUTE_SHARE = 0.25;
+/** Машину вне маршрута ставят не дальше этого от байка. */
+const OFF_ROUTE_SPAWN_M = 420;
+/** Сколько машин держать на видимых шоссе вне маршрута. */
+const OFF_ROUTE_CARS = 6;
+let offRouteTimer = 0;
+
+/** Полосы дороги машины в её точке. */
+export function lanesOf(car) {
+  return G.roads.net.get(car.roadId).section(car.roadS).lanes;
+}
+
+function quteLane(lanes) {
+  const forward = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+  const pick = forward.length >= 2 ? forward[forward.length - 2] : forward[0];
+  return pick ? pick.index : 0;
+}
+
+function pickLane(lanes, model) {
+  if (model.type === 'qute_traffic') return quteLane(lanes);
+  const core = lanes.filter((lane) => lane.aux == null);
+  const lane = core[Math.floor(Math.random() * core.length)];
+  return lane ? lane.index : 0;
+}
+
+/** Новая машина на маршруте в точке одометра `s`. */
+export function parkedTraffic(model, s) {
+  const at = G.roads.locate(s);
+  const lanes = at.road.section(at.s).lanes;
+  const idx = pickLane(lanes, model);
+  const lane = lanes[idx];
+  return {
+    model,
+    roadId: at.road.id,
+    roadS: at.s,
+    s,
+    laneIdx: idx,
+    targetLaneIdx: idx,
+    lateralOffset: lane ? lane.offset : 0,
+    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : 60),
+    changingLane: false,
+    wantsExit: Math.random() < EXIT_SHARE,
+    heading: lane && lane.direction === 'against' ? Math.PI : 0,
+    flashReactTimer: 0,
+    steerAngle: 0,
+    nearMissAwarded: false,
+    jumpedInCurrentJump: false,
+    active: true,
+    retiring: false,
+    repairQueued: false
+  };
+}
+
+/**
+ * Место на шоссе вне маршрута рядом с байком: кусок дороги, который видно, и s на нём.
+ * Null, если такого шоссе сейчас нет.
+ */
+function offRouteSpot() {
+  if (!G.roads || !G.roads.net) return null;
+  const here = G.roads.embed(G.playerS, G.laneOffset);
+  const spots = [];
+  for (const piece of G.roads.offRoute()) {
+    if (piece.road.kind !== 'highway') continue;
+    const hit = piece.road.path.project(here.x, here.z);
+    if (hit.dist > OFF_ROUTE_SPAWN_M) continue;
+    // У дальнего края круга: машина въезжает в вид издалека, туман прячет её рождение.
+    const reach = Math.sqrt(OFF_ROUTE_SPAWN_M ** 2 - hit.dist ** 2) * (0.85 + Math.random() * 0.15);
+    const s = hit.s + (Math.random() < 0.5 ? -reach : reach);
+    if (s < piece.from || s > piece.to) continue;
+    spots.push({ road: piece.road, s });
+  }
+  return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
+}
+
+/** Новая машина на дороге сети, которой нет на маршруте. */
+function parkedOnRoad(model, road, roadS) {
+  const lanes = road.section(roadS).lanes;
+  const idx = pickLane(lanes, model);
+  const lane = lanes[idx];
+  return {
+    ...parkedTraffic(model, G.playerS + 300),
+    roadId: road.id,
+    roadS,
+    s: null,
+    laneIdx: idx,
+    targetLaneIdx: idx,
+    lateralOffset: lane ? lane.offset : 0,
+    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : 60),
+    heading: lane && lane.direction === 'against' ? Math.PI : 0,
+  };
+}
+
+/**
+ * Раз в секунду: если на видимых шоссе вне маршрута машин меньше OFF_ROUTE_CARS,
+ * самая дальняя машина маршрута переезжает туда. Так шоссе B заселено к подъезду к мосту.
+ */
+export function seedOffRoute(dt) {
+  offRouteTimer += dt;
+  if (offRouteTimer < 1 || !G.started || G.ended) return;
+  offRouteTimer = 0;
+  const off = G.trafficPool.filter((car) => car.active && car.s == null).length;
+  if (off >= OFF_ROUTE_CARS) return;
+  let far = null;
+  for (const car of G.trafficPool) {
+    if (!car.active || car.s == null) continue;
+    const d = Math.abs(car.s - G.playerS);
+    if (d > 200 && (!far || d > Math.abs(far.s - G.playerS))) far = car;
+  }
+  const spot = far ? offRouteSpot() : null;
+  if (!far || !spot) return;
+  Object.assign(far, parkedOnRoad(far.model, spot.road, spot.s));
+  far.model.alertSprite.visible = false;
+  far.model.root.visible = true;
+}
+
+/**
+ * Машина заново рождается на маршруте в точке одометра `newS`.
+ * `lat` — встать в полосу с этим смещением (пробка у ремонта); без него полоса случайная,
+ * а часть машин уходит на видимое шоссе вне маршрута.
+ */
+export function resetTrafficVehicle(car, newS, lat = null) {
+  const spot = lat == null && G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
+  Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
+  if (lat != null && Number.isFinite(lat)) {
+    const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;
+    let best = null;
+    for (const lane of lanes) {
+      if (lane.direction !== 'with' || lane.aux != null) continue;
+      if (!best || Math.abs(lane.offset - lat) < Math.abs(best.offset - lat)) best = lane;
+    }
+    if (best) {
+      car.laneIdx = best.index;
+      car.targetLaneIdx = best.index;
+      car.lateralOffset = best.offset;
+      car.heading = 0;
+    }
+  }
+  car.model.alertSprite.visible = false;
+  if (car.model.blinkers) {
+    for (const blinker of car.model.blinkers) blinker.visible = false;
+  }
+  car.model.root.visible = true;
+}
+export function hide(car) {
+  car.active = false;
+  car.retiring = false;
+  car.model.root.visible = false;
+}

@@ -1,0 +1,84 @@
+/* =========================================================================
+ * УПРАВЛЕНИЕ: ТАЧ-ЗОНЫ И СИГНАЛ
+ * -------------------------------------------------------------------------
+ * В режиме наклона правая половина экрана — газ, левая — тормоз.
+ * Несколько пальцев: зона отпускается, когда её не держит ни один.
+ * ========================================================================= */
+import { G } from '../state.js';
+import { dom } from './dom.js';
+import { hideTiltHints } from './ui.js';
+
+/** Палец → зона ('gas' | 'brake'). */
+const activePointers = new Map();
+
+/** Отпустить все пальцы: режим наклона выключен. */
+export function clearPointers() {
+  activePointers.clear();
+}
+
+export function clearTiltKeys() {
+  G.keys.gas = false;
+  G.keys.brake = false;
+  G.keys.left = false;
+  G.keys.right = false;
+  activePointers.clear();
+  dom.zoneGas.classList.remove('active');
+  dom.zoneBrake.classList.remove('active');
+}
+
+function canTiltDrive() {
+  return G.controlMode === 'tilt'
+    && G.started && !G.ended && !G.paused && !G.uiModal;
+}
+
+function interactiveTarget(target) {
+  if (!(target instanceof Element)) return false;
+  return !!target.closest('#btn-flash-tilt, #btn-camera-tilt, #btn-pause, #btn-camera, #dom.overlay, #dom.controls, .ds-button, .ds-icon-button');
+}
+
+function releasePointer(e) {
+  const zone = activePointers.get(e.pointerId);
+  if (!zone) return;
+  activePointers.delete(e.pointerId);
+  let stillHeld = false;
+  for (const held of activePointers.values()) {
+    if (held === zone) { stillHeld = true; break; }
+  }
+  if (!stillHeld) G.keys[zone] = false;
+}
+
+function pointerDown(e) {
+  if (!canTiltDrive()) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (interactiveTarget(e.target)) return;
+  const zone = e.clientX > window.innerWidth / 2 ? 'gas' : 'brake';
+  activePointers.set(e.pointerId, zone);
+  G.keys[zone] = true;
+  hideTiltHints();
+}
+
+function pointerEnd(e) {
+  releasePointer(e);
+}
+
+/** Слушатели касаний и кнопки сигнала. */
+export function bindZones() {
+  window.addEventListener('pointerdown', pointerDown, { passive: true });
+  window.addEventListener('pointerup', pointerEnd, { passive: true });
+  window.addEventListener('pointercancel', pointerEnd, { passive: true });
+  window.addEventListener('blur', () => {
+    activePointers.clear();
+    if (G.controlMode === 'tilt') {
+      G.keys.gas = false;
+      G.keys.brake = false;
+    }
+  });
+
+  dom.flashBtn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (G.triggerHighBeam) G.triggerHighBeam();
+    dom.flashBtn.classList.add('on');
+    setTimeout(() => dom.flashBtn.classList.remove('on'), 140);
+  });
+}

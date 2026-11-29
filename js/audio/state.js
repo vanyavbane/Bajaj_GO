@@ -1,0 +1,47 @@
+/* =========================================================================
+ * ЗВУК: ОБЩЕЕ СОСТОЯНИЕ
+ * Контекст, шины, кэш файлов и голоса, которые делят разделы звука.
+ * ========================================================================= */
+
+export const st = {
+  /** Хранилище и настройки (громкость шин, звук вкл.): задаёт initAudio. */
+  storage: /** @type {any} */ (null),
+  settings: /** @type {any} */ (null),
+  ctx: null,
+  master: null,
+  gameplayGain: null,
+  buses: Object.create(null),
+  buffers: new Map(),
+  pending: new Map(),
+  failed: new Set(),
+  warned: new Set(),
+  lastPlayed: Object.create(null),
+  inRun: false,
+  active: false,
+  paused: false,
+  engineId: '',
+  engineVoice: null,
+  engineSourceKey: '',
+  engineSource: null,
+  engineLevel: null,
+  engineFilter: null,
+  engineOscs: [],
+  electricOsc: null,
+  electricGain: null,
+  cityLoops: Object.create(null),
+  windLoop: null,
+  rainLoop: null,
+  rainWanted: 0,
+  thunderSource: null,
+  noiseBuffer: null,
+  night: false,
+  pitch: 1,
+  lastSpeed: 0,
+  lastMaxSpeed: 1,
+  lastRpmFrac: 0,
+  lastGear: 0,
+  lastRate: 1,
+  lastGas: false,
+  boostUntil: 0,
+  lastModAt: 0,
+};
