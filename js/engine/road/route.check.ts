@@ -6,7 +6,7 @@
  * одометр + lat и переносит lat между участками через carry(). Если здесь
  * ошибка — на стыке съезда всё разъезжается, хотя сеть сама по себе верна.
  */
-import { BIOMES, biomeIndexOf } from './biomes.ts';
+import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
 import { RoadNetwork } from './network.ts';
 import type { Ride } from './network.ts';
 import { RouteView } from './route.ts';

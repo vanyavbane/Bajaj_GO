@@ -4,9 +4,9 @@
  * Газ и тормоз, трюки (вилли, стоппи, дрифт), руль в пределах кромок,
  * продвижение по маршруту, экономика, трамплины, медиана и очки.
  * ========================================================================= */
-import { playerHalfWidth, stepSpeed, stepSteer, worldMeters } from '../engine/motion.js';
-import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/rules.js';
-import { STUNT, blankStuntState, stepStunt } from '../engine/stunts.ts';
+import { playerHalfWidth, stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
+import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
+import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.ts';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';

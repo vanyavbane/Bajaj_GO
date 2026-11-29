@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { button, callout, heading, panel, slider } from '@bajajgo/design';
-import { isQuteBody } from '../engine/vehicle.js';
+import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 import {
   CAM_FOV_DEFAULT, CAM_FOV_MAX, CAM_FOV_MIN,

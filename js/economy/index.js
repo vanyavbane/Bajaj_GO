@@ -11,7 +11,7 @@
  *   accident.js — ДТП и лекарства
  *   pause.js    — пауза
  * ========================================================================= */
-import { rubles, meters } from '../engine/money.js';
+import { rubles, meters } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { LIMP_MAX_SPEED, formatClock, orderPayout } from './catalog.js';
 import { clearAccident, handleAccident } from './accident.js';

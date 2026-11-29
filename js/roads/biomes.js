@@ -4,7 +4,7 @@
  * Смесь двух биомов в точке: у шоссе — смена на BIOME_FADE_M,
  * у съезда — от биома шоссе A к биому шоссе B по доле пройденного съезда.
  * ========================================================================= */
-import { BIOMES, biomeIndexOf } from '../engine/biomes.js';
+import { BIOMES, biomeIndexOf } from '../engine/world/biomes.js';
 import { world } from './world.js';
 
 const CITY = biomeIndexOf('city');

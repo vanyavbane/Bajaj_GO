@@ -1,6 +1,6 @@
 /** Разметка вкладок экрана настроек. Слушатели живут в index.js. */
 import { button, callout, choiceGrid, field, icon, inline, note, slider } from '@bajajgo/design';
-import { DEFAULT_AUDIO_SETTINGS } from '../../engine/audio.ts';
+import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
 import { G } from '../../state.js';
 import { clearControlNotices, fxState } from './chrome.js';
 

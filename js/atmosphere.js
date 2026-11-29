@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { isNightish } from './engine/audio.ts';
-import { BIOMES } from './engine/biomes.js';
+import { isNightish } from './engine/sound/audio.ts';
+import { BIOMES } from './engine/world/biomes.js';
 import { G } from './state.js';
 
 export function initAtmosphere() {

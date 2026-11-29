@@ -6,7 +6,7 @@
  * Здесь выборка рядов и общая геометрия лент: стык, схлопывание, нормали.
  * ========================================================================= */
 import * as THREE from 'three';
-import { SPAN_MARGIN_M } from '../engine/junction.js';
+import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { G } from '../state.js';
 
 export const RIBBON_LEN = 350;

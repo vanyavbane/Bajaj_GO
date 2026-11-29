@@ -29,7 +29,7 @@
 | 1 | `js/catalog.js` | `bikeCatalog` (14 моделей, поля `variant` и `hudStyle`), `tuningCatalog`, цены, характеристики, свотчи, `purchaseUpgrade` и `toggleUpgrade` |
 | 2 | `js/scene.js` | `scene`, `camera`, `renderer`, `createCanvasTexture`, PBR-генераторы асфальта и тротуара, объект материалов `M` |
 | 3 | `js/road.js` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
-|   | `js/engine/` | чистые модули без Three.js: дорожный граф (`path`, `road`, `junction`, `interchange`, `network`, `route`, `trip`, `plan`, `shoulder`), а также `rules`, `motion`, `stream`, `vehicle`, `money`, `lanes`, `biomes`, `profile` |
+|   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road`, `junction`, `interchange`, `zone` (постройка шоссе с будущей развязкой), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
 | 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
 | 5 | `js/roadSurface/` | `rows.js` (ряды маршрута, общая геометрия лент), `route.js` (асфальт, тротуары и бордюры по весу города, линии, откосы), `marks.js` (штрихи, отбойник МКАД, `G.medianBlocksBike`), `guards.js` (отбойники по кромке), `gore.js` (клин, указатель, кусты за носом, зебра через съезд), `network.js` (дороги вне маршрута, земля развязки, мост) |
 | 6 | `js/roadside.js` | процедурные текстуры билбордов и биомных указателей, `createBillboardMesh`, `createBuildingGroup`, эстакады; плотность и тексты зависят от биома. Текстуру щита/портала выбирает `G.AdManager.pickBannerForSlot`, без баннера остаётся процедурная |
@@ -82,7 +82,7 @@
 | `wearM` | `bajajGO_wear` | JSON `{pads, oil, plugs}` — пройденные метры с момента замены |
 | `limpMode` | `bajajGO_limp` | `'1'` — езда «своим ходом» после пустого бака (5 км/ч) |
 | `activeOrder` | `bajajGO_order` | JSON активного заказа: ресторан, остаток пути/времени, награда |
-| план маршрута | `bajajGO_roadPlan` | JSON `{v: 2, biome, visits, odometer}`: биом, где остановились, визиты биомов и общий пробег. Старые `bajajGO_currentBiome`, `bajajGO_visitCounts`, `bajajGO_biomeKm` читаются один раз, если нового ключа нет (`readPlan` в `js/engine/plan.ts`). |
+| план маршрута | `bajajGO_roadPlan` | JSON `{v: 2, biome, visits, odometer}`: биом, где остановились, визиты биомов и общий пробег. Старые `bajajGO_currentBiome`, `bajajGO_visitCounts`, `bajajGO_biomeKm` читаются один раз, если нового ключа нет (`readPlan` в `js/engine/road/plan.ts`). |
 | `AdManager` (доля) | `bajajGO_adUploadedShare` | 0…1 — вероятность показа файла из `AdManager/` вместо процедурной рекламы; по умолчанию 0.5 |
 | `AdManager` (вкл/выкл) | `bajajGO_adEnabled` | `'0'` полностью отключает `AdManager`; любое другое значение или отсутствие ключа — включено |
 | `controlMode` | `bajajGO_controlMode` | `'buttons'` \| `'stick'` \| `'tilt'`. Без записи и с сенсором старт на стике. `tilt` включается только при доступных датчиках |
@@ -129,11 +129,11 @@ nextRainAt, rainEndsAt, flashes }`. `rain`/`cloud`/`wet` — плавные 0…
 
 ## Система координат
 
-Мир — сеть дорог (`js/engine/network.ts`). У каждой дороги своя ось `RoadPath`:
+Мир — сеть дорог (`js/engine/road/network.ts`). У каждой дороги своя ось `RoadPath`:
 ломаная в мире XZ с параметром длины дуги `s` и высотой вдоль неё. Курс 0 — вдоль
 −Z, плюс — поворот вправо; `lat` — метры вправо от оси.
 
-Игра меряет путь одометром `G.playerS`. Маршрут (`js/engine/route.ts`) склеивает
+Игра меряет путь одометром `G.playerS`. Маршрут (`js/engine/road/route.ts`) склеивает
 дороги в одну линию по одометру: позади — пройденные дороги, впереди — куда
 приведёт сеть при текущем `lat` байка. Поэтому во всех модулях `s` — это одометр,
 а `lat` — смещение от оси дороги маршрута в этой точке. `G.laneOffset` — `lat` байка.
@@ -154,7 +154,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
 в своей точке `s` (`G.roads.weights`, `dominant`, `cityWeight`, `mkadWeight`),
 поэтому дорога, небо, трафик и декорации меняются согласованно.
 
-- **Каталог** — `BIOMES` в `js/engine/biomes.ts`. У записи одно имя: полосы,
+- **Каталог** — `BIOMES` в `js/engine/world/biomes.ts`. У записи одно имя: полосы,
   трафик, волны дороги, цвет земли, небо, декор и флаг `route`. Сохранение пишет имя локации, старый номер ещё читается. Порядок массива —
   номер в сохранении, новую локацию добавляют в конец. Сейчас семь записей:
   `city`, `field`, `forest`, `mountain`, `mkad`, `embankment`,
@@ -168,15 +168,15 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
 - **Маршрут выбирает игрок.** `BIOME_NEXT` даёт два имени: город → горы/МКАД,
   поля → город/лес, лес → поля/горы, горы → набережная/лес, МКАД → город/набережная,
   набережная → город/вантовый мост, мост → набережная/поля.
-  `biomeChoices` (`js/engine/plan.ts`) берёт только записи с `route: true` и
+  `biomeChoices` (`js/engine/road/plan.ts`) берёт только записи с `route: true` и
   выкидывает биом, у которого уже 2 визита, если остаётся другой допустимый.
   Пара `{straight, exit}` фиксируется, когда шоссе построено, а не в момент выбора:
   у шоссе B есть биом, даже если на него не съехали.
 - **Дорожный граф.** Шоссе (`Highway`) и съезд (`Ramp`) — один класс `Road`
-  (`js/engine/road.ts`): ось плюс сечение плюс биом. У шоссе полосы биома, у съезда
+  (`js/engine/road/road.ts`): ось плюс сечение плюс биом. У шоссе полосы биома, у съезда
   одна попутная полоса 4.75 м. Всё, что модули знают о дороге, — `section(s)`:
   полосы с направлением и стороной, кромки асфальта, кромки основного хода.
-- **Развязка** (`js/engine/interchange.ts`):
+- **Развязка** (`js/engine/road/interchange.ts`):
   ```
      B ←════════╪═══════════→ B   (попутные B справа по его ходу)
                 ║мост A      ↗ разгонная полоса
@@ -192,7 +192,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   A, его видно и при проезде прямо. A проходит над B горбом 7.5 м; горб начинается
   после клина, поэтому R остаётся на земле. Волны биома гаснут к развязке
   (`CALM_M` = 300 м), так что развязка всегда стоит на ровном прямом месте.
-- **Узлы** (`js/engine/junction.ts`). Любая связь двух дорог — узел, и только узел:
+- **Узлы** (`js/engine/road/junction.ts`). Любая связь двух дорог — узел, и только узел:
   ```
   Junction            roads(), pass(road, prevS, s, lat), describe()
   ├─ Continue         шоссе кончилось → продолжение прямо A'
@@ -227,6 +227,18 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
 - **Отладка дорог.** `__bajaj.roads()` в консоли — снимок: поездка, сечение под
   байком, пределы руля, ближайшая развязка, маршрут по участкам, вся сеть с узлами
   (`RoadNetwork.describe()`) и последние чистки. `.text` — то же строками.
+- **Кто рисует какую дорогу.** Лента маршрута (`js/roadSurface/route.js`) рисует
+  окно одометра от −28 до +322 м вокруг байка. Всё остальное — сеть
+  (`js/roadSurface/network.js`): `G.roads.offRoute(window)` отдаёт куски дорог за
+  этим окном, включая прогноз маршрута дальше ленты (шоссе B из полосы торможения)
+  и пройденное позади. Сеть пересобирается раз в 60 м, поэтому окно берётся с
+  запасом внахлёст, без дыр. `G.networkDrawn` — что сеть нарисовала; smoke проверяет,
+  что в обеих полосах перед клином каждая дорога в 560 м кем-то нарисована.
+- **Земля развязки.** Ровный квадрат травы на `GROUND_Y` = −0.12 м вокруг моста.
+  Размер считает `RoadNetwork.groundAround(crossing)`: до ближайшей точки любой
+  дороги ниже земли, минус 15 м (выходит 530–650 м; петля съезда — до 525 м).
+  Раньше квадрат был 1800 м, и шоссе на его краях, снова пошедшие волнами,
+  проваливались под траву — байк ехал под землёй.
 - **Сеть живёт вокруг байка.** Шоссе строится сразу со своей будущей развязкой;
   первая развязка заезда кладётся при сборке сети, следующие — за 900 м до отхода.
   Дороги дальше 1400 м и не на маршруте выбрасываются, кроме тех, куда можно доехать
@@ -243,7 +255,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   `onBridge(s)` — вес больше нуля. На пролёте нет трамплинов, откосов и баннера
   развилки; визуал — `js/cableBridge.js`.
 - **Профиль дороги.** Волны лежат в `road` записи каталога; `wavyPath`
-  (`js/engine/path.ts`) надевает их на шоссе любого курса. Пределы руля
+  (`js/engine/road/path.ts`) надевает их на шоссе любого курса. Пределы руля
   `roadEdgeMin/Max` — кромки сечения под байком, вместе с полосой торможения.
 - **Декорации.** Декор, откосы и пешеходы не ложатся на чужой асфальт:
   `G.roads.flank` и `G.roads.freeSide` проверяют соседние дороги сети. У моста
@@ -283,7 +295,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   Машины пробки у ремонта берутся из того же пула (3–5 штук), стоят с нулевой
   скоростью и не уходят по маске биома (`repairQueued`), пока не проедут зону;
   затем перестраиваются в соседнюю попутную полосу.
-- **Ремонт дороги.** Правила в `js/engine/repair.ts`, сцена и пул — `js/repair.js`.
+- **Ремонт дороги.** Правила в `js/engine/world/repair.ts`, сцена и пул — `js/repair.js`.
   Отметка 3500±500 м тикает только в городе и на МКАД; площадка 6–10 м
   ищется вперёд с запасом до развязки, моста, трамплина, съезда и чужого
   ремонта. Слабый LOD гасится после 150 м, активных моделей не больше двух.
@@ -583,7 +595,7 @@ overheads показывают постер. Загрузка асинхронн
 ## Коробка и тахометр
 
 - **Модель.** Ножная коробка с шестью передачами и нейтралью живёт в
-  `js/engine/gearbox.ts`. Состояние `G.gearbox = { gear, rpmFrac, cooldown }`
+  `js/engine/ride/gearbox.ts`. Состояние `G.gearbox = { gear, rpmFrac, cooldown }`
   создаётся в `js/state.js`, сбрасывается на старте и аварии в `js/ui/run.js`.
   Каждый кадр `stepGearbox()` в `js/loop/index.js` читает `G.speed` и
   `effStats.maxSpeed`, но саму скорость не меняет — физика, экономика и трафик
@@ -600,7 +612,7 @@ overheads показывают постер. Загрузка асинхронн
   лице `tp-gear` показывает `N` или `G1…G6`. Красная зона — последние 4
   сегмента (с 18-го). Порог перерисовки учитывает обороты, чтобы сброс был
   виден даже при неизменной скорости.
-- **Проверки.** `npm test -- gearbox` (`js/engine/gearbox.check.ts`) покрывает
+- **Проверки.** `npm test -- gearbox` (`js/engine/ride/gearbox.check.ts`) покрывает
   нейтраль, повышение и понижение, гистерезис, задержку и сброс оборотов.
   Отладка: `window.__bajaj.snapshot().gear` / `.rpm` и
   `.snapshot().audio.{gear,rpmFrac,rate}`.
@@ -634,7 +646,7 @@ overheads показывают постер. Загрузка асинхронн
   одного раската одновременно (`js/weather.js` + `js/audio.js`).
 - **SFX.** 13 файлов: авария, три прыжка, близкий пролёт, дальний свет,
   четыре заказа/покупки, заправка, ремонт и клик. Повтор одного звука режется
-  по `SFX_COOLDOWN_MS` в `js/engine/audio.ts`. Slow-mo понижает тон через
+  по `SFX_COOLDOWN_MS` в `js/engine/sound/audio.ts`. Slow-mo понижает тон через
   `G.audio.setPitch()`.
 - **Настройки.** Вкладка «Звук» в `renderSettings`: шесть
   `input[type=range]` 0–100, toggle, сброс к дефолтам
@@ -687,11 +699,11 @@ overheads показывают постер. Загрузка асинхронн
 
 | Задача | Где |
 |---|---|
-| Добавить биом / поменять переходы | запись в `BIOMES` (полосы, волны, земля, небо, `decor`, `route`) и пара в `BIOME_NEXT`, `js/engine/biomes.ts`. Новую запись — в конец массива. `route: false` оставляет её вне развилки |
-| Настроить развязку и съезд | длины и высоты — `INTERCHANGE` в `js/engine/interchange.ts`; расстояние между развязками и гашение волн — `ZONE_M`, `CALM_M`, `LAY_AHEAD_M` в `js/engine/network.ts`; смена биома — `BIOME_FADE_M` в `js/engine/road.ts`; баннер — `SPLIT_BANNER_AHEAD` в `js/biome.js`. Проверка: `npm test`, `npm run interchange` (проезд по съезду и прямо), `npm run longrun` (пять развязок подряд), превью — `dev/interchange.html` |
-| Пролёт вантового моста | `BRIDGE_AFTER_M`, `BRIDGE_SPAN_M` в `js/engine/network.ts`, `BRIDGE_FADE_M` в `js/engine/road.ts`; полосы — запись `cable_bridge` в `js/engine/biomes.ts`, визуал — `js/cableBridge.js` |
+| Добавить биом / поменять переходы | запись в `BIOMES` (полосы, волны, земля, небо, `decor`, `route`) и пара в `BIOME_NEXT`, `js/engine/world/biomes.ts`. Новую запись — в конец массива. `route: false` оставляет её вне развилки |
+| Настроить развязку и съезд | длины и высоты — `INTERCHANGE` в `js/engine/road/interchange.ts`; расстояние между развязками и гашение волн — `ZONE_M`, `CALM_M`, `LAY_AHEAD_M` в `js/engine/road/network.ts`; смена биома — `BIOME_FADE_M` в `js/engine/road/road.ts`; баннер — `SPLIT_BANNER_AHEAD` в `js/biome.js`. Проверка: `npm test`, `npm run interchange` (проезд по съезду и прямо), `npm run longrun` (пять развязок подряд), превью — `dev/interchange.html` |
+| Пролёт вантового моста | `BRIDGE_AFTER_M`, `BRIDGE_SPAN_M` в `js/engine/road/zone.ts`, `BRIDGE_FADE_M` в `js/engine/road/road.ts`; полосы — запись `cable_bridge` в `js/engine/world/biomes.ts`, визуал — `js/cableBridge.js` |
 | Декорации | поле и МКАД — `buildFieldVariant` / `buildMkadVariant` в `js/biomeScenery.js`; лес — `js/forest.js`; горы — `js/mountain.js`; набережная — `js/embankment.js`; мост — `js/cableBridge.js`; город — `js/roadside.js` |
-| Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
+| Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/world/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
 | Трафик по биомам | `traffic` и `speeds` в `BIOMES`, `activeMask` и `POOL_SIZE` в `js/traffic.js` |
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
 | Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles.js` + `vehicleTypes` в `js/traffic.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
@@ -703,8 +715,8 @@ overheads показывают постер. Загрузка асинхронн
 | Лимиты и доля показов рекламы | `AD_*` в `js/ads/store.js`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
 | Будущая реклама Google Play | `registerExternalProvider` / `unregisterExternalProvider` в `js/ads/providers.js`; провайдер получает приоритет над папкой, показ и клик репортятся через `reportImpression` / `reportClick` |
 | Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.js`; сами звуки/тоны через `G.audio` |
-| Звук, шины и замена файлов | `js/audio.js`, `js/engine/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
-| Передачи, обороты и тахометр | `js/engine/gearbox.ts`, `G.gearbox` в `js/state.js`, шаг в `js/loop/index.js`, шкалы в `js/camera/dashboard.js`; обороты в `G.audio.update({ rpmFrac, gear })` |
+| Звук, шины и замена файлов | `js/audio.js`, `js/engine/sound/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
+| Передачи, обороты и тахометр | `js/engine/ride/gearbox.ts`, `G.gearbox` в `js/state.js`, шаг в `js/loop/index.js`, шкалы в `js/camera/dashboard.js`; обороты в `G.audio.update({ rpmFrac, gear })` |
 | Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `G.pushFeed` из `js/traffic.js`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.js` |
@@ -717,7 +729,7 @@ overheads показывают постер. Загрузка асинхронн
 | Критические ситуации | `openFuelEmpty` в `js/economy/menus.js`, `handleAccident` в `js/economy/accident.js` |
 | Пауза | `togglePause`, `renderPauseMenu`, `resumeGame` в `js/economy/pause.js` |
 | Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.js`; вызов в `overfly` (`js/traffic.js`); `dt` в `js/loop/index.js`; тон через `G.audio.setPitch` |
-| Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.js`, `thunderDelay()` в `js/engine/audio.ts`, шина `weather` в `js/audio.js` |
+| Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.js`, `thunderDelay()` в `js/engine/sound/audio.ts`, шина `weather` в `js/audio.js` |
 | Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.js`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/sky.js` |
 | Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles` в `js/camera/profile.js`, экран в `js/camera/settings.js` |
 | Motion Blur и God Rays | `MotionBlurPass` и `GodRaysPass` в `js/postfx/`, `initPostFx` и `G.renderFrame` в `js/postfx/index.js`, сохранение в `js/postfx/visual.js` |
@@ -736,7 +748,7 @@ overheads показывают постер. Загрузка асинхронн
   Что проверяет движок: `network` — сеть, узлы в дорогах, чистка, переходы;
   `route` — маршрут по одометру: стыки участков, `carry`, точка байка на маршруте
   и на сети, стык на носу клина при любом `lat`; `interchange` — геометрия развязки;
-  `motion` — руль у кромок, газ и тормоз, контакт с машиной, очки и деньги;
+  `ride` — руль у кромок, газ и тормоз, контакт с машиной, очки и деньги;
   `biomes`, `repair`, `audio`, `gearbox`.
 
   Ручные инструменты (не проверки: едут в реальном времени, минуты): `npm run scene`

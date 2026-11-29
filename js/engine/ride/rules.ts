@@ -1,6 +1,6 @@
 /** Правила заезда без Three.js и без DOM. Новые механики берут числа отсюда. */
 
-import type { LaneDirection } from './lanes.ts';
+import type { LaneDirection } from '../road/lanes.ts';
 import { blankStuntState, type StuntState } from './stunts.ts';
 
 /** Светящаяся коробка на полосе. Меню открывается внутри неё только медленнее этого порога. */

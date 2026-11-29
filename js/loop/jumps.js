@@ -4,9 +4,9 @@
  * Взлёт с трамплина (от 60 км/ч), живая строка бонуса в полёте и посадка:
  * мягкая даёт полный бонус, жёсткая режет скорость и раскачивает байк.
  * ========================================================================= */
-import { jumpBonus, HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, overflyMultiplier } from '../engine/rules.js';
-import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engine/motion.js';
-import { meters, rubles } from '../engine/money.js';
+import { jumpBonus, HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, overflyMultiplier } from '../engine/ride/rules.js';
+import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engine/ride/bike.js';
+import { meters, rubles } from '../engine/economy/money.js';
 import { G } from '../state.js';
 
 const $ = G.$;

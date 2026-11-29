@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { icon } from '@bajajgo/design';
-import { BIOMES, biomeIndexOf } from './engine/biomes.js';
-import { SHOULDER, shoulderHeight, shoulderLats } from './engine/shoulder.js';
+import { BIOMES, biomeIndexOf } from './engine/world/biomes.js';
+import { SHOULDER, shoulderHeight, shoulderLats } from './engine/road/shoulder.js';
 import { G } from './state.js';
 
 /* =========================================================================

@@ -4,7 +4,7 @@
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
 import { button, iconButton, stats } from '@bajajgo/design';
-import { runDistance } from '../engine/money.js';
+import { runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 

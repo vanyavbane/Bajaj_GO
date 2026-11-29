@@ -1,4 +1,4 @@
-import { isQuteBody } from '../engine/vehicle.js';
+import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 
 /** Профиль кокпита хранится отдельно на каждый мотоцикл. */

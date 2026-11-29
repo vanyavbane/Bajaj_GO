@@ -4,8 +4,8 @@
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
 import { button, check, currency, logo, panel, stats, swatch, swatchRow, tag } from '@bajajgo/design';
-import { rubles, runDistance, shortfall } from '../engine/money.js';
-import { bikePaint } from '../engine/vehicle.js';
+import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
+import { bikePaint } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 
 const $ = G.$;

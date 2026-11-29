@@ -5,7 +5,7 @@
  * и настройки. Остальные экраны возвращаются сюда через G.renderMainMenu.
  * ========================================================================= */
 import { button, currency, iconButton, menuScreen } from '@bajajgo/design';
-import { rubles } from '../engine/money.js';
+import { rubles } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';

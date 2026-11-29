@@ -105,7 +105,15 @@ export function flank(s, side, depth) {
 }
 
 /** Куски дорог, которых нет на маршруте: их рисуют отдельно. */
-export function offRoute() {
+/**
+ * Куски дорог, которых не рисует лента маршрута.
+ * `drawn` — окно одометра, которое лента рисует на самом деле ({from, to}).
+ * Без окна вырезается весь маршрут, вместе с прогнозом впереди: так спрашивает
+ * трафик, которому нужны только дороги вне маршрута. Отрисовке окно обязательно:
+ * последний участок маршрута тянется до Infinity, а лента — 350 м, и без окна
+ * дорогу дальше ленты (шоссе B из полосы торможения) не рисовал никто.
+ */
+export function offRoute(drawn = null) {
   const legs = world.route.all();
   const out = [];
   for (const road of world.net.all()) {
@@ -114,8 +122,11 @@ export function offRoute() {
     let pieces = [{ from: span.from, to: span.to }];
     for (const leg of legs) {
       if (leg.road !== road) continue;
-      const a = leg.sFrom;
-      const b = leg.sFrom + (leg.odoTo - leg.odoFrom);
+      const odoFrom = drawn ? Math.max(leg.odoFrom, drawn.from) : leg.odoFrom;
+      const odoTo = drawn ? Math.min(leg.odoTo, drawn.to) : leg.odoTo;
+      if (!(odoTo > odoFrom)) continue;
+      const a = leg.sFrom + (odoFrom - leg.odoFrom);
+      const b = leg.sFrom + (odoTo - leg.odoFrom);
       pieces = pieces.flatMap((p) => {
         const res = [];
         if (a > p.from) res.push({ from: p.from, to: Math.min(p.to, a) });

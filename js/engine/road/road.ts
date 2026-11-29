@@ -7,8 +7,8 @@
  * система не решает, «чья это кромка»: всё читается из section(s).
  */
 
-import { BIOMES, laneLayoutOf } from './biomes.ts';
-import type { LaneLayout } from './biomes.ts';
+import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
+import type { LaneLayout } from '../world/biomes.ts';
 import { lanesOf } from './lanes.ts';
 import type { Lane } from './lanes.ts';
 import { smoothstep } from './path.ts';

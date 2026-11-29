@@ -4,7 +4,7 @@
  * Поэтому у шоссе B есть биом, даже если на него не съехали, и его видно с моста.
  */
 
-import { BIOMES, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
+import { BIOMES, storedBiomeIndex, storedVisits, transitionIndexes } from '../world/biomes.ts';
 
 /** Две дороги развязки. Порядок — как на баннере: прямо, направо. */
 export interface ZoneChoice {
