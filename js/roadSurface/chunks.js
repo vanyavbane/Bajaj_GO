@@ -16,6 +16,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
+import { refreshInstances } from '../decor/instanced.js';
 import { buildChunk } from './chunk.js';
 
 const CHUNK_M = 100;
@@ -73,7 +74,7 @@ export function initChunks() {
   const group = new THREE.Group();
   group.name = 'roads';
   G.scene.add(group);
-  /** @type {Map<string, { road: any, k: number, from: number, to: number, sig: string, built: string | null, mesh: THREE.Group | null, box: any }>} */
+  /** @type {Map<string, { road: any, k: number, from: number, to: number, sig: string, built: string | null, builtAt?: number, dist?: number, mesh: THREE.Group | null, box: any }>} */
   const chunks = new Map();
 
   /** От чего зависит кусок: узлы своей дороги и соседние дороги. */
@@ -111,6 +112,7 @@ export function initChunks() {
     }
     c.mesh = mesh;
     c.built = c.sig;
+    c.builtAt = stats.built;
     group.add(mesh);
   }
 
@@ -141,12 +143,14 @@ export function initChunks() {
           chunks.set(key, c);
         }
         wanted.add(key);
+        c.dist = dist;
         if (c.mesh && c.mesh.userData.decor) c.mesh.userData.decor.visible = dist <= DECOR_VIEW_M;
         c.sig = signature(road, c.box);
         if (c.built !== c.sig) queue.push({ c, dist });
       }
     }
     for (const key of [...chunks.keys()]) if (!wanted.has(key)) drop(key);
+    refreshDecorInstances();
     queue.sort((a, b) => a.dist - b.dist);
     const t0 = performance.now();
     let pending = 0;
@@ -160,6 +164,18 @@ export function initChunks() {
       if (dist > URGENT_M) first = false;
     }
     stats.pending = pending;
+  }
+
+  /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас виден. */
+  function refreshDecorInstances() {
+    const list = [];
+    for (const [key, c] of chunks) {
+      const decor = c.mesh && c.mesh.userData;
+      if (!decor || !decor.instances || !decor.instances.size) continue;
+      if (c.dist > DECOR_VIEW_M) continue;
+      list.push({ id: key + '#' + c.builtAt, instances: decor.instances });
+    }
+    refreshInstances(list);
   }
 
   /** Точки фонарей кусков ближе r к (x, z): туда ставится свет (roadside). */

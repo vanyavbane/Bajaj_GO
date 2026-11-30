@@ -20,6 +20,7 @@ import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { DASH_LEN_M, dashCenters, markingsOf } from '../engine/road/marking.js';
 import { shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
+import { instanceSink } from '../decor/instanced.js';
 import { roadPlace } from '../decor/place.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
@@ -111,7 +112,8 @@ const lift = (p, dy) => ({ x: p.x, y: p.y + dy, z: p.z });
  * Декор у дороги: строители по биомам (js/decor/). Каждый получает помощник места
  * этой дороги и кусок [from, to) и кладёт неподвижные объекты в группу декора.
  * Живое (свет фонарей, щиты с рекламой) кладёт в ctx свои точки.
- * @type {((ctx: { rp: ReturnType<typeof roadPlace>, from: number, to: number, group: THREE.Group, lamps: THREE.Vector3[], sites: any[] }) => void)[]}
+ * Мелкие частые объекты кладутся экземплярами: ctx.put(вид, матрица) (decor/instanced.js).
+ * @type {((ctx: { rp: ReturnType<typeof roadPlace>, from: number, to: number, group: THREE.Group, lamps: THREE.Vector3[], sites: any[], put: (kind: string, m: THREE.Matrix4) => void }) => void)[]}
  */
 export const decorBuilders = [];
 
@@ -318,8 +320,10 @@ export function buildChunk(road, from, to) {
   if (decorBuilders.length) {
     const decor = new THREE.Group();
     decor.name = 'decor';
-    const ctx = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [] };
+    const sink = instanceSink();
+    const ctx = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
     for (const build of decorBuilders) build(ctx);
+    group.userData.instances = sink.out;
     if (decor.children.length) {
       decor.updateMatrixWorld(true);
       mergeStatic(decor);

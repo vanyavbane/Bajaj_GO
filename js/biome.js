@@ -234,7 +234,6 @@ function updateBiome(dt) {
 
   if (G.updateBiomeScenery) G.updateBiomeScenery(dt);
   if (G.updateCableBridge) G.updateCableBridge(dt);
-  if (G.updateForest) G.updateForest();
   if (G.updateMountain) G.updateMountain();
   if (G.updateEmbankment) G.updateEmbankment(dt);
 }
@@ -247,7 +246,6 @@ function resetBiomeRun() {
   hideBiomeBanner();
   updateSplitBanner(null);
   if (G.resetBiomeScenery) G.resetBiomeScenery();
-  if (G.resetForest) G.resetForest();
   if (G.resetMountain) G.resetMountain();
   if (G.resetEmbankment) G.resetEmbankment();
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
