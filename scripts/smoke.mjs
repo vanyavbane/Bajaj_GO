@@ -16,7 +16,11 @@ if (!process.argv.includes('--no-build')) {
 }
 process.env.BAJAJ_BUILT = '1';
 
+/** Вызовов отрисовки в основном проходе на старте в городе. Было ~4900 до склейки, стало ~1000. */
+const DRAW_CALL_BUDGET = 1500;
+
 const SMOKE = `async () => {
+  const DRAW_CALL_BUDGET = ${DRAW_CALL_BUDGET};
   const B = window.__bajaj, G = B.G;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const issues = [];
@@ -34,6 +38,21 @@ const SMOKE = `async () => {
   const cars = G.trafficPool.filter((c) => c.active);
   if (cars.length < 3) issues.push('на дороге почти нет машин: ' + cars.length);
   if (cars.some((c) => !Number.isFinite(c.roadS) || !Number.isFinite(c.lateralOffset))) issues.push('NaN в позиции машины');
+
+  // Бюджет вызовов отрисовки в основном проходе. Каждая отдельная коробка модели —
+  // вызов; несклеенная модель (js/mergeStatic.js) поднимает их на сотни.
+  {
+    const R = G.renderer;
+    const sm = R.shadowMap.autoUpdate;
+    R.shadowMap.autoUpdate = false;
+    R.info.autoReset = false;
+    R.info.reset();
+    R.render(G.scene, G.camera);
+    const calls = R.info.render.calls;
+    R.info.autoReset = true;
+    R.shadowMap.autoUpdate = sm;
+    if (calls > DRAW_CALL_BUDGET) issues.push('вызовов отрисовки ' + calls + ' в основном проходе, бюджет ' + DRAW_CALL_BUDGET + ': новая модель не склеена?');
+  }
 
   // Обочина: слоты стоят вдоль трассы, позиции конечные.
   const slots = G.roadsideSlots || [];
