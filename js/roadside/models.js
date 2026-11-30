@@ -5,6 +5,7 @@
  * ночью: их материалы лежат на G (windowLitMat, lampHeadMat).
  * ========================================================================= */
 import * as THREE from 'three';
+import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
@@ -84,6 +85,8 @@ export function buildRoadsideModels(billboardTextures) {
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 2.6), trimMat);
     canopy.position.set(w / 2 + 0.4, 2.95, -d * 0.18);
     g.add(canopy);
+    // Дом неподвижен: ~70 коробок склеиваются в меш на материал.
+    mergeStatic(g);
     // Козырёк торчит за фасад: габарит к дороге — половина ширины плюс этот выступ.
     return { group: g, reach: w / 2 + 1 };
   }
@@ -134,6 +137,8 @@ export function buildRoadsideModels(billboardTextures) {
     pole.castShadow = true;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.12), G.M.metalDark);
     arm.position.set(-side * 0.75, 6.1, 0);
+    // Тень как у столба: тогда столб и кронштейн склеиваются в один меш.
+    arm.castShadow = true;
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.18, 0.32), lampHeadMat);
     head.position.set(-side * 1.45, 6.05, 0);
 
@@ -148,6 +153,7 @@ export function buildRoadsideModels(billboardTextures) {
     lgrp.add(pole, arm, head, arm2, head2);
     lgrp.userData.extraHeads = [arm2, head2];
     lgrp.userData.lightHead = head;
+    mergeStatic(lgrp, { keep: [head, arm2, head2] });
   }
   return { createBuildingGroup, createBillboardMesh, addLampPart };
 }

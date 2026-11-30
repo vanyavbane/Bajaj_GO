@@ -4,7 +4,7 @@
  * Всё читается из сечения дороги в точке (Road.section): полосы биома
  * и вспомогательная полоса узла. Ничего не решается «по биому» отдельно.
  * ========================================================================= */
-import { goreOf } from '../engine/road/aux.js';
+import { markingsOf } from '../engine/road/marking.js';
 import { section } from './geometry.js';
 
 /** Направление полосы под lat: 'with' или 'against'. Вне полос — по стороне от двойной сплошной. */
@@ -16,26 +16,9 @@ export function directionAt(s, lat) {
   return best ? best.direction : 'with';
 }
 
-/**
- * Разметка в точке: штрихи между попутными полосами, двойная сплошная между
- * направлениями, штрих перед вспомогательной полосой. Всё — lat от оси.
- */
+/** Разметка в точке маршрута: линии, ось, клин (js/engine/road/marking.ts). */
 export function marks(s) {
-  const sec = section(s);
-  const core = sec.lanes.filter((lane) => lane.aux == null);
-  const dashes = [];
-  const solids = [];
-  for (let i = 1; i < core.length; i++) {
-    const a = core[i - 1];
-    const b = core[i];
-    const mid = (a.offset + b.offset) * 0.5;
-    if (a.direction !== b.direction) solids.push(mid);
-    else dashes.push(mid);
-  }
-  // Пока полоса торможения прилегает к ходу — штрих; когда открылся зазор клина — штриховка.
-  const gore = goreOf(sec);
-  if (sec.lanes.some((lane) => lane.aux != null) && !gore) dashes.push(sec.coreRight);
-  return { dashes, solids, left: sec.left, right: sec.right, gore };
+  return markingsOf(section(s));
 }
 
 /** Попутные полосы в точке маршрута, слева направо. Вспомогательная полоса не в счёт. */

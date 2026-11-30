@@ -44,24 +44,9 @@ export function interchange() {
  */
 export function nearJunction(s, margin = 0) {
   const hit = world.route.at(s);
-  // За концом последней известной дороги маршрута ничего не известно — это не
-  // развязка. Иначе, когда прогноз кончается съездом, «развязкой» была бы вся даль,
-  // и всё, что ищет место вне развязки, уходило бы вперёд без конца.
-  if (hit.s > hit.road.length) return false;
-  if (hit.road.kind === 'ramp') return true;
-  const zone = world.net.zoneOf(hit.road.id);
-  if (zone) {
-    const span = zone.span(margin);
-    if (hit.s >= span.from && hit.s <= span.to) return true;
-  }
-  // На B развязка — от моста до конца разгонной полосы.
-  const merge = hit.road.mergeHere();
-  if (merge && hit.s <= merge.hostTo + margin) return true;
-  for (const c of hit.road.crossings()) {
-    const at = c.over === hit.road ? c.overS : c.underS;
-    if (Math.abs(hit.s - at) < 60 + margin) return true;
-  }
-  return false;
+  // Правило в движке (RoadNetwork.inJunction): за концом дороги — не развязка, иначе,
+  // когда прогноз кончается съездом, всё, что ищет место вне развязки, уходит вперёд без конца.
+  return world.net.inJunction(hit.road, hit.s, margin);
 }
 
 /**

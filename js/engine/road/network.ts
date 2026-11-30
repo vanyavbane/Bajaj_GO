@@ -24,6 +24,8 @@ export { CALM_M, ZONE_M } from './zone.ts';
 
 /** За сколько метров до отхода съезда кладётся развязка. */
 export const LAY_AHEAD_M = 900;
+/** Пересечение — развязка на столько метров в обе стороны от моста. */
+const CROSSING_HALF_M = 60;
 /** Земля развязки: высота и наибольшая полуширина квадрата вокруг пересечения. */
 export const GROUND_Y = -0.12;
 const GROUND_MAX_HALF_M = 900;
@@ -96,6 +98,30 @@ export class RoadNetwork {
   /** Зона шоссе: его развязка, пара биомов и где что на нём. Null у съезда. */
   zoneOf(id: string): Zone | null {
     return this.plans.get(id) ?? null;
+  }
+
+  /**
+   * Точка дороги внутри развязки, с запасом `margin` метров: полоса торможения,
+   * съезд, разгонная полоса, мост и его горб. Туда не ставят трамплины, ремонт,
+   * остановки и мегаструктуры, а откос у дороги спускается к ровной земле.
+   * За концом дороги — не развязка: там ничего не известно.
+   */
+  inJunction(road: Road, s: number, margin = 0): boolean {
+    if (s > road.length) return false;
+    if (road.kind === 'ramp') return true;
+    const zone = this.zoneOf(road.id);
+    if (zone) {
+      const span = zone.span(margin);
+      if (s >= span.from && s <= span.to) return true;
+    }
+    // На B развязка — от моста до конца разгонной полосы.
+    const merge = road.mergeHere();
+    if (merge && s <= merge.hostTo + margin) return true;
+    for (const c of road.crossings()) {
+      const at = c.over === road ? c.overS : c.underS;
+      if (Math.abs(s - at) < CROSSING_HALF_M + margin) return true;
+    }
+    return false;
   }
 
 

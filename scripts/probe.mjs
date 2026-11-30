@@ -35,6 +35,10 @@ const PRELUDE = `
   const coreWith = () => G.roads.section(G.playerS).lanes.filter((l) => l.direction === 'with' && !l.aux);
   const auxLane = () => G.roads.section(G.playerS).lanes.find((l) => l.aux === 'decel');
   const freshRun = async () => {
+    // Бак сохраняется между перезагрузками: прошлые сценарии могли его выжечь,
+    // и заезд встанет на окне «бензин закончился».
+    if (G.fuelM < 3000) G.fuelM = 3000;
+    G.limpMode = false;
     B.view('third');
     G.startGame();
     await sleep(300);
@@ -183,8 +187,7 @@ const SCENARIOS = {
 
   /** Заезд в биоме вантового моста: пролёт есть, байк по нему проезжает. */
   bridge: `async () => {${PRELUDE}
-    localStorage.setItem('bajajGO_roadPlan', JSON.stringify({ v: 2, biome: 'cable_bridge', visits: { cable_bridge: 1 }, odometer: 0 }));
-    return 'reload';
+    return { reload: { v: 2, biome: 'cable_bridge', visits: { cable_bridge: 1 }, odometer: 0 } };
   }`,
   bridgeDrive: `async () => {${PRELUDE}
     await freshRun(); watch();
@@ -212,8 +215,7 @@ const SCENARIOS = {
 
   /** Горы: волны высоты большие, развязка должна стоять на ровном. */
   mountains: `async () => {${PRELUDE}
-    localStorage.setItem('bajajGO_roadPlan', JSON.stringify({ v: 2, biome: 'mountain', visits: { mountain: 1 }, odometer: 0 }));
-    return 'reload';
+    return { reload: { v: 2, biome: 'mountain', visits: { mountain: 1 }, odometer: 0 } };
   }`,
   mountainDrive: `async () => {${PRELUDE}
     await freshRun(); watch();
@@ -240,6 +242,11 @@ const SCENARIOS = {
 
   /** Демо в меню: байк сам едет через развязку и не съезжает с асфальта. */
   menu: `async () => {${PRELUDE}
+    // Прошлый сценарий мог оставить окно аварии: с окном цикл стоит на паузе.
+    G.uiModal = false;
+    G.paused = false;
+    const overlay = document.getElementById('overlay');
+    if (overlay) overlay.style.display = 'none';
     G.started = false;
     G.ended = false;
     if (G.renderMainMenu) G.renderMainMenu();
@@ -268,13 +275,23 @@ try {
   for (const name of ORDER) {
     if (only && !only.has(name)) continue;
     const out = await cdp.evaluate(`(${SCENARIOS[name]})()`, 120000);
-    if (out === 'reload') {
+    if (out && out.reload) {
+      // План кладётся в новую страницу до запуска игры: при уходе со старой игра
+      // сама сохраняет свой план (pagehide) и затёрла бы записанный заранее.
+      const plan = JSON.stringify(JSON.stringify(out.reload));
+      const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: 'localStorage.setItem("bajajGO_roadPlan", ' + plan + ');',
+      });
+      // Метка на старой странице: ждём, пока её не станет, иначе ожидание видит старую.
+      await cdp.evaluate(`window.__probeOldPage = true`);
       await cdp.send('Page.reload');
       const t0 = Date.now();
       while (Date.now() - t0 < 12000) {
-        if (await cdp.evaluate(`!!window.__bajaj && !!document.querySelector('#mm-start')`).catch(() => false)) break;
+        if (await cdp.evaluate(`!window.__probeOldPage && !!window.__bajaj && !!document.querySelector('#mm-start')`).catch(() => false)) break;
         await new Promise((r) => setTimeout(r, 200));
       }
+      // Дальше страница живёт сама: следующая перезагрузка плана не подменяет.
+      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
       continue;
     }
     const bad = out.issues.length > 0;

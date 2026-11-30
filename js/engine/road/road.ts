@@ -10,8 +10,7 @@
 
 import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
 import type { LaneLayout } from '../world/biomes.ts';
-import { lanesOf } from './lanes.ts';
-import type { Lane } from './lanes.ts';
+import type { Lane, LaneDirection } from './lanes.ts';
 import { smoothstep } from './path.ts';
 import type { PathPoint, PathPose, RoadPath } from './path.ts';
 import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './aux.ts';
@@ -26,10 +25,39 @@ export interface RoadLane extends Lane {
   aux: 'decel' | 'accel' | null;
 }
 
+/**
+ * Полоса основного хода в точке со своими кромками, в том числе ещё узкая:
+ * на смене биома новая полоса раскрывается от кромки, лишняя сходит на нет.
+ * `rank` — номер от оси дороги внутри своего направления, 0 — у оси.
+ */
+export interface Strip {
+  left: number;
+  right: number;
+  direction: LaneDirection;
+  rank: number;
+  speed: number;
+}
+
+/** Полоса хода уже, чем столько метров, — ещё не полоса: по ней не едут, но разметка её видит. */
+export const LANE_MIN_M = 3;
+
+/** Готовые однородные сечения по ключу (plainKey): одно на биом и одно на съезд. */
+const PLAIN_SECTIONS = new Map<string, Section>();
+
+function freezeSection(sec: Section): Section {
+  for (const lane of sec.lanes) Object.freeze(lane);
+  for (const strip of sec.strips) Object.freeze(strip);
+  Object.freeze(sec.lanes);
+  Object.freeze(sec.strips);
+  return Object.freeze(sec);
+}
+
 /** Сечение дороги в точке. Всё в метрах от оси этой дороги, лево отрицательное. */
 export interface Section {
-  /** Слева направо, вспомогательные полосы — в конце списка. */
+  /** Слева направо, вспомогательные полосы — в конце списка. Только полосы шире LANE_MIN_M. */
   lanes: RoadLane[];
+  /** Все полосы основного хода слева направо, и раскрывающиеся тоже. Из них считается разметка. */
+  strips: Strip[];
   /** Кромки асфальта вместе со вспомогательными полосами. */
   left: number;
   right: number;
@@ -55,6 +83,13 @@ export interface Span {
   to: number;
 }
 
+/** Сечение основного хода: полосы и кромки, без вспомогательных полос узлов. */
+export interface CoreSection {
+  strips: Strip[];
+  left: number;
+  right: number;
+}
+
 export abstract class Road {
   readonly id: string;
   readonly kind: RoadKind;
@@ -74,7 +109,16 @@ export abstract class Road {
   }
 
   /** Сечение без узлов: только то, что дорога несёт сама. */
-  protected abstract core(s: number): { lanes: Lane[]; half: number };
+  protected abstract core(s: number): CoreSection;
+
+  /**
+   * Ключ однородного сечения в точке: на всём участке с этим ключом сечение без
+   * узлов одно и то же (шоссе вне смены биома, съезд). null — сечение меняется.
+   * По ключу section() отдаёт один готовый замороженный объект, без сборки.
+   */
+  protected plainKey(_s: number): string | null {
+    return null;
+  }
 
   abstract biome(s: number): BiomeMix;
 
@@ -158,13 +202,42 @@ export abstract class Road {
     return this.aux.follow(prevS, s, lat, (at) => this.section(at).coreRight);
   }
 
+  /**
+   * Сечение в точке. Объект и всё внутри только для чтения: на однородных
+   * участках (а это почти вся дорога) он общий для всех дорог с тем же сечением
+   * и заморожен. Около 200 вызовов за кадр больше не собирают массивы заново.
+   */
   section(s: number): Section {
-    const core = this.core(s);
-    const lanes: RoadLane[] = core.lanes.map((lane) => ({ ...lane, aux: null }));
-    let right = core.half;
     const aux = this.aux.at(s);
+    if (!aux) {
+      const key = this.plainKey(s);
+      if (key != null) {
+        let sec = PLAIN_SECTIONS.get(key);
+        if (!sec) PLAIN_SECTIONS.set(key, (sec = freezeSection(this.build(s, null))));
+        return sec;
+      }
+    }
+    return this.build(s, aux);
+  }
+
+  private build(s: number, aux: AuxLane | null): Section {
+    const core = this.core(s);
+    const lanes: RoadLane[] = [];
+    for (const strip of core.strips) {
+      if (strip.right - strip.left < LANE_MIN_M) continue;
+      const offset = (strip.left + strip.right) * 0.5;
+      lanes.push({
+        index: lanes.length,
+        offset,
+        speed: strip.speed,
+        direction: strip.direction,
+        side: offset < 0 ? 'left' : 'right',
+        aux: null,
+      });
+    }
+    let right = core.right;
     if (aux) {
-      const span = AuxLanes.span(aux, core.half, s);
+      const span = AuxLanes.span(aux, core.right, s);
       right = Math.max(right, span.right);
       if (span.right - span.left > 0.05) {
         lanes.push({
@@ -177,7 +250,7 @@ export abstract class Road {
         });
       }
     }
-    return { lanes, left: -core.half, right, coreLeft: -core.half, coreRight: core.half };
+    return { lanes, strips: core.strips, left: core.left, right, coreLeft: core.left, coreRight: core.right };
   }
 
   pose(s: number): PathPose {
@@ -244,6 +317,14 @@ export class Highway extends Road {
     return 1;
   }
 
+  /** Вне смены биома сечение шоссе зависит только от биома. */
+  protected override plainKey(s: number): string | null {
+    const mix = this.biome(s);
+    if (mix.t >= 1) return `h${mix.to}`;
+    if (mix.t <= 0) return `h${mix.from}`;
+    return null;
+  }
+
   biome(s: number): BiomeMix {
     let i = 0;
     while (i + 1 < this.stretches.length && (this.stretches[i + 1]?.from ?? Infinity) <= s) i++;
@@ -254,22 +335,81 @@ export class Highway extends Road {
     return { from: prev.biome, to: cur.biome, t };
   }
 
-  protected core(s: number): { lanes: Lane[]; half: number } {
+  /**
+   * Полосы на смене биома не прыгают: k-я полоса от оси каждого направления
+   * меняет ширину от старой к новой, недостающая растёт из нуля у кромки,
+   * лишняя сходит на нет. Ось между направлениями сдвигается так же плавно.
+   * Скорость полосы — у того биома, которого больше.
+   */
+  protected core(s: number): CoreSection {
     const mix = this.biome(s);
     const a = layoutOf(mix.from);
     const b = layoutOf(mix.to);
-    const width = a.width + (b.width - a.width) * mix.t;
-    const main = layoutOf(dominantBiome(mix));
-    // Полосы ведущего биома растянуты на текущую ширину, чтобы не вылезать за кромку.
-    const scale = width / main.width;
-    const lanes = lanesOf({
-      offsets: main.offsets.map((offset) => offset * scale),
-      speeds: main.speeds,
-      oncomingCount: main.oncomingCount,
-      way: 'two-way',
-    });
-    return { lanes, half: width * 0.5 };
+    const t = mix.t;
+    const main = t < 0.5 ? a : b;
+    const axis = axisOf(a) + (axisOf(b) - axisOf(a)) * t;
+    const strips: Strip[] = [];
+    const lay = (direction: LaneDirection, sign: -1 | 1): number => {
+      const ranks = Math.max(countOf(a, direction), countOf(b, direction));
+      let at = axis;
+      for (let rank = 0; rank < ranks; rank++) {
+        const width = widthAt(a, b, direction, rank, t);
+        if (width <= 1e-6) continue;
+        const next = at + sign * width;
+        strips.push({
+          left: Math.min(at, next),
+          right: Math.max(at, next),
+          direction,
+          rank,
+          speed: speedOf(main, direction, rank) ?? speedOf(t < 0.5 ? b : a, direction, rank) ?? 0,
+        });
+        at = next;
+      }
+      return at;
+    };
+    const left = lay('against', -1);
+    const right = lay('with', 1);
+    strips.sort((p, q) => p.left - q.left);
+    return { strips, left, right };
   }
+}
+
+/** Граница встречного и попутного хода в раскладке биома. */
+function axisOf(layout: LaneLayout): number {
+  return -layout.width * 0.5 + layout.oncomingCount * layout.laneWidth;
+}
+
+function countOf(layout: LaneLayout, direction: LaneDirection): number {
+  return direction === 'against' ? layout.oncomingCount : layout.count - layout.oncomingCount;
+}
+
+function widthOf(layout: LaneLayout, direction: LaneDirection, rank: number): number {
+  return rank < countOf(layout, direction) ? layout.laneWidth : 0;
+}
+
+/**
+ * Ширина k-й от оси полосы на смене биома a → b при доле t.
+ * Общие полосы меняют ширину на всём переходе. Новые раскрываются по одной,
+ * каждая в своём куске перехода, начиная с ближней к оси, — так новая полоса
+ * всегда растёт у кромки. Лишние сходят на нет по одной, начиная с крайней.
+ */
+function widthAt(a: LaneLayout, b: LaneLayout, direction: LaneDirection, rank: number, t: number): number {
+  const na = countOf(a, direction);
+  const nb = countOf(b, direction);
+  const wa = widthOf(a, direction, rank);
+  const wb = widthOf(b, direction, rank);
+  if (rank < Math.min(na, nb)) return wa + (wb - wa) * t;
+  const changing = Math.abs(nb - na);
+  const step = nb > na ? rank - na : Math.max(na, nb) - 1 - rank;
+  const local = smoothstep(t * changing - step);
+  return nb > na ? wb * local : wa * (1 - local);
+}
+
+/** Скорость k-й от оси полосы направления, если она в раскладке есть. */
+function speedOf(layout: LaneLayout, direction: LaneDirection, rank: number): number | null {
+  if (rank >= countOf(layout, direction)) return null;
+  const index = direction === 'against' ? layout.oncomingCount - 1 - rank : layout.oncomingCount + rank;
+  return layout.speeds[index] ?? 0;
 }
 
 /** Съезд: одна попутная полоса. Биом — смесь шоссе, которые он соединяет. */
@@ -292,8 +432,12 @@ export class Ramp extends Road {
     return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
   }
 
-  protected core(): { lanes: Lane[]; half: number } {
-    const lanes = lanesOf({ offsets: [0], speeds: [RAMP_SPEED], oncomingCount: 0, way: 'one-way' });
-    return { lanes, half: RAMP_LANE_WIDTH * 0.5 };
+  protected override plainKey(): string {
+    return 'ramp';
+  }
+
+  protected core(): CoreSection {
+    const half = RAMP_LANE_WIDTH * 0.5;
+    return { strips: [{ left: -half, right: half, direction: 'with', rank: 0, speed: RAMP_SPEED }], left: -half, right: half };
   }
 }

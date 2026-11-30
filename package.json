@@ -13,7 +13,8 @@
     "scene": "node scripts/scene.mjs",
     "interchange": "node scripts/interchange.mjs",
     "longrun": "node scripts/longrun.mjs",
-    "probe": "node scripts/probe.mjs"
+    "probe": "node scripts/probe.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "workspaces": [
     "packages/*"

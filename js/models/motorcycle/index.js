@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
+import { mergeStatic } from '../../mergeStatic.js';
 import { buildDetailedRider } from '../../outfitRig.js';
 import { bx, cl, FRONT_Z, REAR_Z } from './kit.js';
 import {
@@ -289,6 +290,30 @@ export function buildMotorcycle() {
   pulsarTp.visible = false;
   boxerTp.visible = true;
   avengerTp.visible = false;
+
+  /* ---------- склейка ----------
+   * Байк с райдером — около 400 мешей, и рисуется он дважды (сцена и маска
+   * размытия). Склеиваем то, что переключается целиком: корпус, бак и крыло
+   * каждой версии, каждый стиль колёс, каждую группу тюнинга, райдера (его
+   * экипировка меняет цвет общих материалов, а не меши). Отдельными остаются
+   * шины и обода (их масштабирует модель байка), диски тормозов и звезда
+   * (прячутся по одному), стили колёс внутри колеса. */
+  for (const data of Object.values(G.bikeVersionGroups)) {
+    mergeStatic(data.chassis);
+    mergeStatic(data.tp);
+    mergeStatic(data.fender);
+  }
+  for (const style of Object.values(G.bikeWheelStyles)) {
+    mergeStatic(style.front);
+    mergeStatic(style.rear);
+  }
+  for (const g of [tuneUpgradedBrakesGroup, tuneZeroFilterGroup, tuneCarbReplaceGroup, tuneIridiumPlugGroup, tuneSprocketMesh, tuneBikeWindshieldExt]) {
+    mergeStatic(g);
+  }
+  const wheelKeep = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...tuneUpgradedBrakesGroup.userData.discs, tuneSprocketMesh];
+  mergeStatic(G.frontWheelGroup, { keep: wheelKeep });
+  mergeStatic(G.rearWheelGroup, { keep: wheelKeep });
+  mergeStatic(riderGroup);
 
   return {
     fTire,

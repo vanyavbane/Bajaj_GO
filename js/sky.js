@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
 
 export function initSky() {
@@ -102,6 +103,8 @@ export function initSky() {
       oz: -40 - Math.random() * 380,
       driftSpeed: 1.6 + layer * 0.9 + Math.random() * 0.8
     };
+    // Облако двигается целиком, коробки внутри неподвижны: один меш на облако.
+    mergeStatic(cg);
     cloudGroup.add(cg);
     G.clouds.push(cg);
   }
@@ -137,6 +140,7 @@ export function initSky() {
       oz: -30 - Math.random() * 390,
       driftSpeed: 2.0 + layer * 1.0 + Math.random() * 1.0
     };
+    mergeStatic(cg);
     G.stormCloudGroup.add(cg);
     G.stormClouds.push(cg);
   }

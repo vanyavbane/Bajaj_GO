@@ -1,54 +1,38 @@
 /* =========================================================================
  * ПОЛОТНО: КЛИН РАЗВЯЗКИ, УКАЗАТЕЛЬ И ЗЕБРА ЧЕРЕЗ СЪЕЗД
  * -------------------------------------------------------------------------
- * Пока полоса торможения прилегает к ходу, между ними штрих. Когда открылся
- * зазор, клин обведён двумя сплошными и заштрихован косыми полосами.
+ * Края и штриховку клина рисует кусок дороги (chunk.js) по разметке.
  * На носу — указатель «↑ прямо / ↗ съезд». Дальше, где клин стал травой,
  * стоят низкие кусты. В городе сразу за носом клина поперёк съезда
  * лежит пешеходный переход.
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
-import { updateLateralStrip } from './route.js';
-import { RIBBON_LEN, dummy, makeRibbon, placeAlongLane, placeEdgeToEdge, sampleS } from './rows.js';
 
-const MAX_CHEVRONS = 48;
 const CROSS_BARS = 6;
+const dummy = new THREE.Object3D();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _z = new THREE.Vector3();
+const _basis = new THREE.Matrix4();
 
-function goreLat(r, side) {
-  const gore = G.roads.marks(sampleS[r]).gore;
-  if (!gore) return null;
-  return side < 0 ? gore.from + 0.1 : gore.to - 0.1;
+/** Полоса между двумя точками асфальта. Длина — расстояние между кромками. */
+function placeEdgeToEdge(obj, a, b, yOffset) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.4) return false;
+  _right.set(dx / len, 0, dz / len);
+  _up.set(0, 1, 0);
+  _z.set(-_right.z, 0, _right.x);
+  _basis.makeBasis(_right, _up, _z);
+  obj.quaternion.setFromRotationMatrix(_basis);
+  obj.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + yOffset, (a.z + b.z) * 0.5);
+  obj.scale.set(len, 1, 1);
+  return true;
 }
 
 export function initGore() {
-  const goreEdgeA = makeRibbon(0.18, G.M.lineWhite);
-  const goreEdgeB = makeRibbon(0.18, G.M.lineWhite);
-  const chevronMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.035, 1), G.M.lineWhite, MAX_CHEVRONS);
-  chevronMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  chevronMesh.frustumCulled = false;
-  G.scene.add(chevronMesh);
-
-  function updateChevrons(playerS) {
-    const step = 6;
-    const start = Math.floor((playerS - 20) / step) * step;
-    let used = 0;
-    for (let s = start; s < playerS + RIBBON_LEN && used < MAX_CHEVRONS; s += step) {
-      const gore = G.roads.marks(s).gore;
-      if (!gore) continue;
-      const width = gore.to - gore.from;
-      if (width < 0.9) continue;
-      // Косая полоса поперёк клина, под углом к ходу.
-      placeAlongLane(dummy, s, (gore.from + gore.to) * 0.5, 0.032);
-      dummy.rotateY(0.75);
-      dummy.scale.set(1, 1, Math.min(width * 1.25, 4.6));
-      dummy.updateMatrix();
-      chevronMesh.setMatrixAt(used++, dummy.matrix);
-    }
-    chevronMesh.count = used;
-    if (used > 0) chevronMesh.instanceMatrix.needsUpdate = true;
-  }
-
   /* Указатель на носу клина: стрелка прямо и биом прямого хода, стрелка направо и биом съезда. */
   const signTexCanvas = document.createElement('canvas');
   signTexCanvas.width = 512;
@@ -154,10 +138,7 @@ export function initGore() {
     if (used > 0) crossMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return function updateGore(playerS) {
-    updateLateralStrip(goreEdgeA, (r) => goreLat(r, -1), 0.18, 0.03);
-    updateLateralStrip(goreEdgeB, (r) => goreLat(r, 1), 0.18, 0.03);
-    updateChevrons(playerS);
+  return function updateGore() {
     updateGoreSign();
     updateCrosswalk();
   };

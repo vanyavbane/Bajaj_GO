@@ -567,7 +567,7 @@ export interface RoadsApi {
   slope: (s: number) => number;
   section: (s: number) => Section;
   edge: (s: number, side: number) => number;
-  marks: (s: number) => { dashes: number[]; solids: number[]; left: number; right: number; gore: { from: number; to: number } | null };
+  marks: (s: number) => import('./engine/road/marking.ts').Markings;
   withLanes: (s: number) => RoadLane[];
   randomWithLane: (s: number, roll?: number) => number;
   nearestLane: (s: number, lat: number, direction?: LaneDirection) => number;
@@ -585,8 +585,8 @@ export interface RoadsApi {
   clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
   flank: (s: number, side: number, depth: number) => { edge: number; lat: number } | null;
   freeSide: (s: number, side: number, max?: number) => number;
-  /** Куски дорог вне ленты маршрута. `drawn` — окно одометра, которое лента рисует; без него — весь маршрут с прогнозом. */
-  offRoute: (drawn?: { from: number; to: number } | null) => { road: Road; from: number; to: number }[];
+  /** Куски дорог сети вне маршрута байка: там рождается трафик вне маршрута. */
+  offRoute: () => { road: Road; from: number; to: number }[];
   nominalWidth: number;
   readonly version: number;
   readonly odometer: number;
