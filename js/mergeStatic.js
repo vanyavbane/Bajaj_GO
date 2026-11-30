@@ -54,7 +54,9 @@ function mergeable(o) {
  * теней). Склеенные меши кладутся прямо в `root`, исходные убираются.
  * Возвращает число мешей до и после.
  * @param {THREE.Object3D} root
- * @param {{ keep?: Iterable<THREE.Object3D>, disposeSources?: boolean }} [opts]
+ * `directOnly` — склеивать только прямых детей root, не заходя в группы
+ * (для анимированных моделей: см. mergeJoints).
+ * @param {{ keep?: Iterable<THREE.Object3D>, disposeSources?: boolean, directOnly?: boolean }} [opts]
  */
 export function mergeStatic(root, opts = {}) {
   const keep = new Set(opts.keep || []);
@@ -73,7 +75,7 @@ export function mergeStatic(root, opts = {}) {
         if (!bucket) buckets.set(key, (bucket = { mesh, geos: [], sources: [] }));
         bucket.geos.push(bake(mesh, _inv));
         bucket.sources.push(mesh);
-      } else {
+      } else if (!opts.directOnly) {
         walk(child);
       }
     }
@@ -113,5 +115,29 @@ export function mergeStatic(root, opts = {}) {
     root.add(out);
     after += 1;
   }
+  return { before, after };
+}
+
+/**
+ * Склейка анимированной модели: внутри каждой группы-сустава склеиваются её
+ * собственные меши, а сами суставы остаются — их можно крутить (райдер:
+ * посадка, бег). Модель рисуется за вызов на материал на сустав, а не на коробку.
+ * @param {THREE.Object3D} root
+ * @param {{ keep?: Iterable<THREE.Object3D> }} [opts]
+ */
+export function mergeJoints(root, opts = {}) {
+  const keep = new Set(opts.keep || []);
+  let before = 0;
+  let after = 0;
+  const visit = (node) => {
+    // Сначала дети-группы: склейка меняет состав детей, перебираем копию.
+    for (const child of [...node.children]) {
+      if (!keep.has(child) && !child.isMesh && child.children.length) visit(child);
+    }
+    const r = mergeStatic(node, { keep, directOnly: true });
+    before += r.before;
+    after += r.after;
+  };
+  visit(root);
   return { before, after };
 }

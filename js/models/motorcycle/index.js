@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
-import { mergeStatic } from '../../mergeStatic.js';
+import { mergeJoints, mergeStatic } from '../../mergeStatic.js';
 import { buildDetailedRider } from '../../outfitRig.js';
 import { bx, cl, FRONT_Z, REAR_Z } from './kit.js';
 import {
@@ -285,9 +285,9 @@ export function buildMotorcycle() {
   /* ---------- склейка ----------
    * Байк с райдером — около 400 мешей, и рисуется он дважды (сцена и маска
    * размытия). Склеиваем то, что переключается целиком: корпус, бак и крыло
-   * каждой версии, каждый стиль колёс, каждую группу тюнинга. Райдер не
-   * склеивается: пеший вариант двигает его суставы каждый кадр (applyWalk).
-   * Отдельными остаются
+   * каждой версии, каждый стиль колёс, каждую группу тюнинга. Райдер — по
+   * суставам (mergeJoints): пеший вариант крутит суставы каждый кадр (applyWalk),
+   * склеиваются только коробки внутри сустава. Отдельными остаются
    * шины и обода (их масштабирует модель байка), диски тормозов и звезда
    * (прячутся по одному), стили колёс внутри колеса. */
   for (const data of Object.values(G.bikeVersionGroups)) {
@@ -305,6 +305,8 @@ export function buildMotorcycle() {
   const wheelKeep = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...tuneUpgradedBrakesGroup.userData.discs, tuneSprocketMesh];
   mergeStatic(G.frontWheelGroup, { keep: wheelKeep });
   mergeStatic(G.rearWheelGroup, { keep: wheelKeep });
+  const rider = mergeJoints(riderGroup);
+  G.riderMergeStats = rider;
 
   return {
     fTire,
