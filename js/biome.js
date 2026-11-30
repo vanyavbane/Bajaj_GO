@@ -243,7 +243,6 @@ function resetBiomeRun() {
   G.roads.reset();
   hideBiomeBanner();
   updateSplitBanner(null);
-  if (G.resetEmbankment) G.resetEmbankment();
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.
   if (G.resetCableBridge) G.resetCableBridge();
