@@ -16,7 +16,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
-import { refreshInstances } from '../decor/instanced.js';
+import { DECOR_NEAR_M, refreshInstances } from '../decor/instanced.js';
 import { buildChunk, buildDecor } from './chunk.js';
 
 const CHUNK_M = 100;
@@ -27,7 +27,8 @@ const URGENT_M = 260;
 /** Сколько миллисекунд кадра можно тратить на сборку дальних кусков (хотя бы один кусок). */
 const BUILD_MS_PER_FRAME = 4;
 /** Декор куска виден ближе этого (дома, деревья, фонари); асфальт — до VIEW_M. */
-const DECOR_VIEW_M = 450;
+/** Склеенный декор куска (дома, фонари, фасады) виден ближе этого; дальние виды экземпляров — до VIEW_M. */
+const DECOR_VIEW_M = DECOR_NEAR_M;
 /** Декор ближе этого строится сразу, дальше — в очередь. */
 const DECOR_URGENT_M = 120;
 /** Соседняя дорога влияет на кусок, если её габарит ближе этого. */
@@ -171,7 +172,8 @@ export function initChunks() {
         if (c.decor && c.decor.group) c.decor.group.visible = dist <= DECOR_VIEW_M;
         c.sig = signature(road, c.box);
         if (c.built !== c.sig) queue.push({ c, dist, decor: false });
-        if (dist <= DECOR_VIEW_M && c.decorBuilt !== c.sig) decorQueue.push({ c, dist, decor: true });
+        // Декор строится на всю дальность кусков: дальние виды (река, берег) видны дальше домов.
+        if (c.decorBuilt !== c.sig) decorQueue.push({ c, dist, decor: true });
       }
     }
     for (const key of [...chunks.keys()]) if (!wanted.has(key)) drop(key);
@@ -183,7 +185,11 @@ export function initChunks() {
     let pending = 0;
     let first = true;
     for (const job of [...queue, ...decorQueue]) {
-      const urgent = job.dist <= (job.decor ? DECOR_URGENT_M : URGENT_M);
+      // Срочно — только то, чего ещё нет: пересборка существующего куска ждёт бюджета,
+      // старый кусок стоит на месте. Иначе новая развязка впереди пересобирала все
+      // ближние куски в одном кадре (шаг 35–47 мс).
+      const exists = job.decor ? job.c.decor != null : job.c.mesh != null;
+      const urgent = !exists && job.dist <= (job.decor ? DECOR_URGENT_M : URGENT_M);
       if (!urgent && !first && performance.now() - t0 > BUILD_MS_PER_FRAME) {
         pending += 1;
         continue;
@@ -206,8 +212,7 @@ export function initChunks() {
     for (const [key, c] of chunks) {
       const decor = c.decor;
       if (!decor || !decor.instances.size) continue;
-      if (c.dist > DECOR_VIEW_M) continue;
-      list.push({ id: key + '#' + c.builtAt, instances: decor.instances });
+      list.push({ id: key + '#' + c.builtAt, instances: decor.instances, dist: c.dist });
     }
     refreshInstances(list);
   }
