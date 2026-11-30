@@ -14,7 +14,8 @@
     "interchange": "node scripts/interchange.mjs",
     "longrun": "node scripts/longrun.mjs",
     "probe": "node scripts/probe.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs"
   },
   "workspaces": [
     "packages/*"

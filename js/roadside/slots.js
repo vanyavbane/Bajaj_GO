@@ -1,52 +1,21 @@
 /* =========================================================================
  * ОБОЧИНА: СЛОТЫ ВДОЛЬ ТРАССЫ
  * -------------------------------------------------------------------------
- * 24 слота через 20 м: фонари, дома, деревья, щиты через один, порталы.
- * Создаются один раз; кадр (index.js) переставляет их вперёд по маршруту.
+ * 24 слота через 20 м: щиты через один, порталы. Создаются один раз; кадр
+ * (index.js) переставляет их вперёд по маршруту. Дома и фонари — js/decor/city.js.
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
 
 /** Создаёт слоты и кладёт их в G.roadsideSlots. */
-export function buildRoadsideSlots({ createBuildingGroup, createBillboardMesh, addLampPart }, biomeSignTextures) {
+export function buildRoadsideSlots({ createBillboardMesh }, biomeSignTextures) {
   for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
     const slot = {
       idx: i,
       s: i * G.SLOT_STEP,
-      leftLamp: new THREE.Group(),
-      rightLamp: new THREE.Group(),
-      leftProp: new THREE.Group(),
-      rightProp: new THREE.Group(),
       billboard: null,
       portal: null
     };
-
-    for (const [side, lgrp] of [[-1, slot.leftLamp], [1, slot.rightLamp]]) {
-      addLampPart(lgrp, side);
-      G.scene.add(lgrp);
-    }
-
-    const leftHouse = createBuildingGroup(i * 3 + 1);
-    const rightHouse = createBuildingGroup(i * 3 + 2);
-    slot.leftProp.add(leftHouse.group);
-    slot.leftProp.userData.reach = leftHouse.reach;
-    slot.rightProp.add(rightHouse.group);
-    slot.rightProp.userData.reach = rightHouse.reach;
-
-    if (i % 2 === 0) {
-      const treeGrp = new THREE.Group();
-      const trk = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.4, 0.55), G.M.trunk);
-      trk.position.y = 1.2;
-      const cr1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 2.8), G.M.tree1);
-      cr1.position.y = 3.2;
-      const cr2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 2.0), G.M.tree2);
-      cr2.position.y = 4.8;
-      cr1.castShadow = true;
-      treeGrp.add(trk, cr1, cr2);
-      treeGrp.position.set(0, 0, 7);
-      slot.leftProp.add(treeGrp);
-    }
-    G.scene.add(slot.leftProp, slot.rightProp);
 
     if (i % 2 === 1) {
       const bb = createBillboardMesh(i, i % 3 === 1);

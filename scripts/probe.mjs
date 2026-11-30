@@ -1,30 +1,39 @@
 // Сценарии, которые редко встречаются в обычной езде: отказ от съезда, авария
 // на съезде, новый заезд посреди съезда, эвакуатор у развязки, вантовый мост,
-// горы, демо-проезд в меню. Сторож раз в 100 мс проверяет, что байк на асфальте
-// своей дороги, а поза и камера — числа. Запуск: npm run probe.
+// горы, демо-проезд в меню. Сторож раз в 100 мс игрового времени проверяет, что
+// байк на асфальте своей дороги, а поза и камера — числа. Игра перематывается
+// (__bajaj.fastForward), а не едет в реальном времени. Запуск: npm run probe.
 import { openGame } from './headless.mjs';
 
 /** Общие помощники внутри страницы. */
 const PRELUDE = `
   const B = window.__bajaj, G = B.G;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Время — игровое: sleep перематывает игру (B.fastForward) отрезками по 100 мс,
+  // между отрезками сторож проверяет позу. Минуты сценариев идут секунды.
+  const now = () => B.clock();
   const issues = [];
-  let watching = true;
+  let watching = false;
   let worstOff = 0;
-  const watch = async () => {
-    while (watching) {
-      const sec = G.roads.section(G.playerS);
-      const off = Math.max(0, sec.left - G.laneOffset, G.laneOffset - sec.right);
-      worstOff = Math.max(worstOff, off);
-      const p = G.bikeRoot.position;
-      const c = G.camera.position;
-      if (![p.x, p.y, p.z, c.x, c.y, c.z, G.laneOffset, G.playerS].every(Number.isFinite)) {
-        issues.push('NaN в позе байка или камеры на s=' + G.playerS);
-        break;
-      }
-      await sleep(100);
+  let broken = false;
+  const watchTick = () => {
+    if (broken) return;
+    worstOff = Math.max(worstOff, B.offAsphalt());
+    const p = G.bikeRoot.position;
+    const c = G.camera.position;
+    if (![p.x, p.y, p.z, c.x, c.y, c.z, G.laneOffset, G.playerS].every(Number.isFinite)) {
+      issues.push('NaN в позе байка или камеры на s=' + G.playerS);
+      broken = true;
     }
   };
+  const sleep = async (ms) => {
+    for (let left = ms; left > 0; left -= 100) {
+      B.fastForward(Math.min(100, left) / 1000);
+      if (watching) watchTick();
+      // Отдать ход браузеру: окна и клики игры живут в его очереди.
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  };
+  const watch = () => { watching = true; };
   const done = (extra) => {
     watching = false;
     if (worstOff > 0.6) issues.push('байк вне асфальта на ' + worstOff.toFixed(2) + ' м');
@@ -63,8 +72,8 @@ const SCENARIOS = {
     let phase = 'in';
     let versionFlips = 0;
     let lastVersion = G.roads.version;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 25000) {
+    const t0 = now();
+    while (now() - t0 < 25000) {
       G.accidentCooldown = 5;
       const ix = G.roads.interchange();
       const aux = auxLane();
@@ -89,8 +98,8 @@ const SCENARIOS = {
   late: `async () => {${PRELUDE}
     await freshRun(); watch();
     const ix0 = await toDiverge(60);
-    const t0 = performance.now();
-    while (performance.now() - t0 < 20000) {
+    const t0 = now();
+    while (now() - t0 < 20000) {
       G.accidentCooldown = 5;
       const ix = G.roads.interchange();
       if (ix && ix.goreIn > 4) steerTo(coreWith().at(-1).offset);
@@ -107,8 +116,8 @@ const SCENARIOS = {
   crashOnRamp: `async () => {${PRELUDE}
     await freshRun(); watch();
     await toDiverge(120);
-    const t0 = performance.now();
-    while (performance.now() - t0 < 20000) {
+    const t0 = now();
+    while (now() - t0 < 20000) {
       G.accidentCooldown = 5;
       const road = G.roads.net.get(G.roads.ride.roadId);
       const aux = auxLane();
@@ -141,8 +150,8 @@ const SCENARIOS = {
   restartOnRamp: `async () => {${PRELUDE}
     await freshRun(); watch();
     await toDiverge(120);
-    const t0 = performance.now();
-    while (performance.now() - t0 < 20000) {
+    const t0 = now();
+    while (now() - t0 < 20000) {
       const road = G.roads.net.get(G.roads.ride.roadId);
       if (road.kind === 'ramp') break;
       const aux = auxLane();
@@ -165,8 +174,8 @@ const SCENARIOS = {
   towNearGore: `async () => {${PRELUDE}
     await freshRun(); watch();
     await toDiverge(40);
-    const t0 = performance.now();
-    while (performance.now() - t0 < 8000) {
+    const t0 = now();
+    while (now() - t0 < 8000) {
       const aux = auxLane();
       if (aux && Math.abs(G.laneOffset - aux.offset) < 0.5) break;
       steerTo(aux ? aux.offset : coreWith().at(-1).offset);
@@ -176,8 +185,8 @@ const SCENARIOS = {
     // Бак кончается сам: экономика открывает окно, когда топливо дошло до нуля.
     G.fuelM = 0.5;
     G.bankPoints = 100000;
-    const tf = performance.now();
-    while (!document.getElementById('fuel-tow') && performance.now() - tf < 4000) await sleep(100);
+    const tf = now();
+    while (!document.getElementById('fuel-tow') && now() - tf < 4000) await sleep(100);
     B.setKeys({ gas: false });
     const tow = document.getElementById('fuel-tow');
     if (tow) tow.click();
@@ -195,8 +204,8 @@ const SCENARIOS = {
     B.setKeys({ gas: true });
     let sawBridge = false;
     let maxW = 0;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 30000) {
+    const t0 = now();
+    while (now() - t0 < 30000) {
       G.accidentCooldown = 5;
       steerTo(coreWith()[0].offset);
       const w = G.roads.bridgeWeight(G.playerS);
@@ -225,8 +234,8 @@ const SCENARIOS = {
     for (let s = 1; s < host.length - 1; s += 2) maxGrade = Math.max(maxGrade, Math.abs(host.path.y(s + 1) - host.path.y(s - 1)) / 2);
     const yAtDiverge = host.path.y(plan.divergeS);
     await toDiverge(150);
-    const t0 = performance.now();
-    while (performance.now() - t0 < 25000) {
+    const t0 = now();
+    while (now() - t0 < 25000) {
       G.accidentCooldown = 5;
       const road = G.roads.net.get(G.roads.ride.roadId);
       const aux = auxLane();
@@ -252,13 +261,13 @@ const SCENARIOS = {
     if (G.renderMainMenu) G.renderMainMenu();
     watch();
     const start = G.playerS;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 70000) {
+    const t0 = now();
+    while (now() - t0 < 70000) {
       if (G.playerS - start > 1500) break;
       await sleep(200);
     }
     const travelled = Math.round(G.playerS - start);
-    if (travelled < 300) issues.push('демо в меню стоит: проехало ' + travelled + ' м за ' + Math.round((performance.now() - t0) / 1000) + ' с');
+    if (travelled < 300) issues.push('демо в меню стоит: проехало ' + travelled + ' м за ' + Math.round((now() - t0) / 1000) + ' с');
     return done({ travelled, road: G.roads.ride.roadId });
   }`,
 };

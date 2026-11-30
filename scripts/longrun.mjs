@@ -1,5 +1,7 @@
-// Длинный заезд: пять развязок подряд в настоящей игре.
-// Проверяет, что сеть не копит дороги, сцена не копит геометрии, а кадр не проседает.
+// Длинный заезд: пять развязок подряд в настоящей игре, перемоткой (__bajaj.fastForward):
+// симуляция та же, что в кадре, но без рисования и без ожидания — секунды, а не минуты.
+// Проверяет, что сеть не копит дороги, сцена не копит геометрии, а шаг симуляции
+// не даёт рывков (сборка кусков полотна, кладка развязки). Скорость рисования — npm run perf.
 // Запуск: npm run longrun. LONGRUN_SHORT=1 — три развязки вместо пяти (для e2e).
 import { openGame } from './headless.mjs';
 
@@ -10,7 +12,19 @@ const PLAN = process.env.LONGRUN_SHORT === '1'
 /** Один проезд развязки: подъезд за 150 м, руль клавишами, до 250 м после выхода. */
 const PASS = `async (mode) => {
   const B = window.__bajaj, G = B.G;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const now = () => B.clock();
+  /** Перемотка по кадру: самый долгий шаг симуляции — рывок, который увидит игрок. */
+  let maxStep = 0;
+  let worstOff = 0;
+  const sleep = async (ms) => {
+    for (let left = ms; left > 0; left -= 1000 / 60) {
+      const t = performance.now();
+      B.fastForward(1 / 60);
+      maxStep = Math.max(maxStep, performance.now() - t);
+      worstOff = Math.max(worstOff, B.offAsphalt());
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  };
   const ix = G.roads.interchange();
   const withLanes = G.roads.withLanes(G.playerS);
   B.teleport(G.playerS + ix.divergeIn - 150, mode === 'exit' ? withLanes.at(-1).offset : withLanes[0].offset);
@@ -21,14 +35,9 @@ const PASS = `async (mode) => {
   const startHeading = G.roads.embed(G.playerS, 0).heading;
   const seen = new Set();
   let leftAt = null;
-  const t0 = performance.now();
-  // Самый долгий кадр: rAF-метки между кадрами, пока идёт проход.
-  let maxFrame = 0;
-  let lastFrame = performance.now();
-  let watching = true;
-  const watch = (now) => { maxFrame = Math.max(maxFrame, now - lastFrame); lastFrame = now; if (watching) requestAnimationFrame(watch); };
-  requestAnimationFrame(watch);
-  while (performance.now() - t0 < 40000) {
+  maxStep = 0;
+  const t0 = now();
+  while (now() - t0 < 40000) {
     G.accidentCooldown = 5;
     if (!G.roads.net.has(G.roads.ride.roadId)) {
       return { mode, lost: G.roads.ride, roadsNow: G.roads.net.all().map((r) => r.id + ':' + r.kind),
@@ -48,7 +57,8 @@ const PASS = `async (mode) => {
     await sleep(60);
   }
   B.setKeys({ left: false, right: false });
-  watching = false;
+  // Один нарисованный кадр: геометрии попадают в счётчик рендерера, только когда их рисуют.
+  G.renderFrame(1 / 60);
   const snap = B.snapshot();
   let turned = G.roads.embed(G.playerS, 0).heading - startHeading;
   turned = Math.atan2(Math.sin(turned), Math.cos(turned));
@@ -60,8 +70,8 @@ const PASS = `async (mode) => {
     junctions: G.roads.net.junctions.length,
     geometries: snap.render ? snap.render.geometries : null,
     calls: snap.render ? snap.render.calls : null,
-    fps: snap.fps,
-    maxFrameMs: Math.round(maxFrame),
+    maxStepMs: Math.round(maxStep),
+    worstOff: +worstOff.toFixed(2),
     playerS: Math.round(G.playerS),
     biome: G.currentBiome,
     errors: B.errors.slice(0, 3),
@@ -83,6 +93,9 @@ try {
     if (mode === 'exit' && !row.tookRamp) failures.push(`${mode}: не попал на съезд`);
     if (mode === 'straight' && row.tookRamp) failures.push(`${mode}: ушёл на съезд`);
     if (mode === 'exit' && Math.abs(Math.abs(row.turned) - Math.PI / 2) > 0.25) failures.push(`${mode}: повернул на ${row.turned}`);
+    // Шаг симуляции дольше этого — рывок кадра, заметный игроку (норма 7–15 мс).
+    if (row.worstOff > 0.6) failures.push(`${mode}: байк выезжал за асфальт на ${row.worstOff} м`);
+    if (row.maxStepMs > 40) failures.push(`${mode}: шаг симуляции ${row.maxStepMs} мс — рывок`);
   }
   const roads = rows.map((r) => r.roads);
   const geos = rows.map((r) => r.geometries).filter((g) => g != null);

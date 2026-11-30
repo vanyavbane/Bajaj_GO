@@ -31,8 +31,6 @@ export function attachUi(ed) {
     const parts = String(key || '').split(':');
     if (parts[0] === 'roadside') {
       const names = {
-        leftLamp: 'Левый фонарь', rightLamp: 'Правый фонарь',
-        leftProp: 'Левое сооружение', rightProp: 'Правое сооружение',
         billboard: 'Билборд', portal: 'Портал / знак'
       };
       return `${names[parts[2]] || 'Объект'} · слот ${parts[1]}`;
@@ -55,18 +53,8 @@ export function attachUi(ed) {
     const slots = G.roadsideSlots || [];
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
-      push(`roadside:${i}:leftLamp`, s.leftLamp);
-      push(`roadside:${i}:rightLamp`, s.rightLamp);
-      push(`roadside:${i}:leftProp`, s.leftProp);
-      push(`roadside:${i}:rightProp`, s.rightProp);
       if (s.billboard) push(`roadside:${i}:billboard`, s.billboard.group);
       if (s.portal) push(`roadside:${i}:portal`, s.portal.group);
-    }
-    const scenery = G.biomeScenery || [];
-    for (let i = 0; i < scenery.length; i++) {
-      const slot = scenery[i];
-      for (const entry of slot.left || []) push(`scenery:${i}:L:${entry.biome}`, entry.group);
-      for (const entry of slot.right || []) push(`scenery:${i}:R:${entry.biome}`, entry.group);
     }
     const mega = G.megaStructures || [];
     for (let i = 0; i < mega.length; i++) push(`mega:${i}`, mega[i]);

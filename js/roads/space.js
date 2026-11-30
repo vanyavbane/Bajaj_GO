@@ -3,11 +3,9 @@
  * -------------------------------------------------------------------------
  * Декор, откосы и насыпи не ложатся на чужой асфальт: у съезда рядом
  * шоссе A, у въезда — B. clear() проверяет точку мира по всем дорогам сети,
- * freeSide() и flank() — сбоку от маршрута. offRoute() — куски дорог,
- * которых нет на маршруте: там рождается трафик вне маршрута.
+ * offRoute() — куски дорог, которых нет на маршруте: там рождается трафик
+ * вне маршрута. Место у дороги для декора — js/decor/place.js.
  * ========================================================================= */
-import { edge } from './geometry.js';
-import { nearJunction } from './junctions.js';
 import { world } from './world.js';
 
 /** Габарит дороги в плане, с запасом на ширину. Чтобы не проецировать точку на далёкие дороги. */
@@ -46,62 +44,6 @@ export function clear(x, z, margin = 1, except = null) {
     if (hit.lat > sec.left - margin && hit.lat < sec.right + margin) return false;
   }
   return true;
-}
-
-/**
- * Дальше этого зазора чужой асфальт не ищется.
- * Вернувшиеся 95 м значат «препятствия нет», а не стену на 95-м метре.
- */
-export const FREE_OPEN = 95;
-
-/** Кэш свободного места сбоку: по сетке 2 м одометра, сбрасывается со сменой маршрута. */
-const freeCache = new Map();
-let freeVersion = -1;
-
-/**
- * Сколько метров за кромкой дороги маршрута свободно до чужого асфальта, не больше `max`.
- * Откос и декор не ложатся на соседнюю дорогу: у съезда рядом шоссе A, у въезда — B.
- * Значение FREE_OPEN — поиск остановился, дороги в этом окне нет.
- */
-export function freeSide(s, side, max = FREE_OPEN) {
-  if (freeVersion !== world.version) {
-    freeCache.clear();
-    freeVersion = world.version;
-  }
-  const sign = side < 0 ? -1 : 1;
-  const grid = Math.round(s / 2) * 2;
-  const key = grid * 2 + (sign > 0 ? 1 : 0);
-  const hit = freeCache.get(key);
-  if (hit != null) return Math.min(hit, max);
-  let free = FREE_OPEN;
-  if (nearJunction(grid, 260)) {
-    const at = world.route.at(grid);
-    const e = edge(grid, sign);
-    for (let d = 1; d <= FREE_OPEN; d += 3) {
-      const p = at.road.embed(at.s, e + sign * d);
-      if (!clear(p.x, p.z, 0.5, at.road)) {
-        free = Math.max(0, d - 2);
-        break;
-      }
-    }
-  }
-  if (freeCache.size > 4000) freeCache.clear();
-  freeCache.set(key, free);
-  return Math.min(free, max);
-}
-
-/**
- * Точка сбоку от дороги маршрута на `depth` метров за кромкой.
- * Null, если она легла на асфальт другой дороги: у съезда рядом шоссе A, у въезда — B.
- */
-export function flank(s, side, depth) {
-  const sign = side < 0 ? -1 : 1;
-  const e = edge(s, sign);
-  const lat = e + sign * Math.max(0, Number.isFinite(depth) ? depth : 0);
-  const hit = world.route.at(s);
-  const p = hit.road.embed(hit.s, lat);
-  if (!clear(p.x, p.z, 1.5, hit.road)) return null;
-  return { edge: e, lat };
 }
 
 /**

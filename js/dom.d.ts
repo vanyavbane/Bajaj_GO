@@ -9,6 +9,9 @@ interface Window {
   __bajaj?: {
     snapshot: () => unknown;
     ride: (ms?: number) => Promise<unknown>;
+    fastForward: (seconds: number, step?: number) => void;
+    clock: () => number;
+    offAsphalt: () => number;
     setKeys: (partial: Record<string, boolean>) => void;
     frame: () => string;
     errors: string[];

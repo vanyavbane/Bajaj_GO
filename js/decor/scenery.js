@@ -1,24 +1,23 @@
-import * as THREE from 'three';
-import { box, cylinder } from './geom.js';
-import { BIOMES } from './engine/world/biomes.js';
-import { decorContext } from './decorPlace.js';
-import { fitDecor } from './engine/world/decor.js';
-import { keepInWindow } from './engine/world/stream.js';
-import { G } from './state.js';
-
 /* =========================================================================
- * СЛОТЫ ДЕКОРА ПОЛЯ И МКАД
+ * ДЕКОР: ПОЛЕ И МКАД — СЛОТЫ ПО ОБОЧИНЕ
  * -------------------------------------------------------------------------
- * Лес, горы и набережная живут в своих модулях, город — в roadside.js.
- * Здесь только объекты, которые биом ставит слотами по обочине.
- * Место считает fitDecor: бровка, ряд домов, вода набережной и чужая дорога.
- * Дорогу слот читает через G: кромки, позу обочины и высоту земли.
+ * Поле: стога, мельница, амбар, силос, забор. МКАД: панельная высотка, ЛЭП,
+ * двойные мачты, офисная башня, шумозащитный экран. Ставятся кусками дороги
+ * по сетке SLOT_M метров s самой дороги, на каждом шаге — модель своего биома
+ * с каждой стороны, если вес биома в точке есть. Номер модели — тот же номер
+ * шага по кругу из 20, что у прежних слотов. Место — fitDecor: бровка, ряд
+ * домов, вода и чужая дорога (js/engine/world/decor.ts). Лопасти мельниц
+ * крутятся отдельно (decor/live.js): здесь кусок кладёт их точку.
  * ========================================================================= */
+import * as THREE from 'three';
+import { BIOMES } from '../engine/world/biomes.js';
+import { box, cylinder } from '../geom.js';
+import { decorBuilders } from '../roadSurface/chunk.js';
+import { G } from '../state.js';
 
-const SCENERY_SLOTS = 20;
-const SCENERY_STEP = 28;
-const SCENERY_SPAN = SCENERY_SLOTS * SCENERY_STEP;
-const spinners = [];
+const SLOTS = 20;
+const SLOT_M = 28;
+
 
 /* ---------- Материалы декораций ---------- */
 let MAT = null;
@@ -203,92 +202,64 @@ function buildVariant(biome, variant) {
   throw new Error(`Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в roadside.js`);
 }
 
-/* ---------- Мир декораций ---------- */
-export function initBiomeWorld() {
+export function initSceneryDecor() {
   buildMaterials();
+  const slotBiomes = [];
+  for (let biome = 1; biome < BIOMES.length; biome++) if (BIOMES[biome].decor === 'slots') slotBiomes.push(biome);
 
-  G.biomeScenery = [];
-  G.resetBiomeScenery = () => {
-    for (let i = 0; i < G.biomeScenery.length; i++) {
-      G.biomeScenery[i].s = i * SCENERY_STEP;
-      G.biomeScenery[i].placedS = NaN;
+  /** Шаблон модели: группа, поворот к дороге, габарит, ступица мельницы. */
+  const templates = new Map();
+  function template(biome, variant) {
+    const key = biome * 10 + variant;
+    let t = templates.get(key);
+    if (t) return t;
+    const built = buildVariant(biome, variant);
+    // Ступица мельницы крутится: в кусок она не идёт, кусок кладёт только её точку.
+    let hub = null;
+    if (built.spin) {
+      hub = { position: built.spin.mesh.position.clone(), speed: built.spin.speed };
+      built.group.remove(built.spin.mesh);
     }
-  };
-
-  for (let i = 0; i < SCENERY_SLOTS; i++) {
-    /** @type {import('./game-state.d.ts').ScenerySlot} */
-    const slot = { s: i * SCENERY_STEP, placedS: NaN, left: [], right: [] };
-    for (const side of [-1, 1]) {
-      const list = side < 0 ? slot.left : slot.right;
-      for (let biome = 1; biome < BIOMES.length; biome++) {
-        if (BIOMES[biome].decor !== 'slots') continue;
-        const variant = ((i * 3 + (side > 0 ? 2 : 0) + biome) % 5 + 5) % 5;
-        const built = buildVariant(biome, variant);
-        const meshes = [];
-        built.group.traverse((obj) => {
-          if (obj.isMesh) meshes.push(obj);
-        });
-        built.group.visible = false;
-        G.scene.add(built.group);
-        list.push({
-          biome,
-          group: built.group,
-          meshes,
-          lodFar: false,
-          yaw: built.group.rotation.y,
-          box: footprint(built.group),
-          extra: ((i + biome) % 3) * 2.2,
-          ds: (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4,
-          spin: built.spin
-        });
-        if (built.spin) spinners.push(built.spin);
-      }
-    }
-    G.biomeScenery.push(slot);
+    t = { group: built.group, yaw: built.group.rotation.y, box: footprint(built.group), hub, spinMesh: built.spin ? built.spin.mesh : null };
+    templates.set(key, t);
+    return t;
   }
+  const hubWorld = new THREE.Vector3();
 
-  G.updateBiomeScenery = (dt) => {
-    const step = Number.isFinite(dt) ? dt : 0;
-    for (const sp of spinners) sp.mesh.rotation.z += sp.speed * step;
-    for (const slot of G.biomeScenery) {
-      slot.s = keepInWindow(slot.s, G.playerS, 90, Infinity, SCENERY_SPAN);
-      const w = G.roads.weights(slot.s);
+  decorBuilders.push(({ rp, from, to, group, sites }) => {
+    for (let k = Math.ceil(from / SLOT_M); k * SLOT_M < to; k++) {
+      const i = ((k % SLOTS) + SLOTS) % SLOTS;
       for (const side of [-1, 1]) {
-        const list = side < 0 ? slot.left : slot.right;
-        for (const entry of list) {
-          const bw = w[entry.biome] || 0;
-          const s = slot.s + entry.ds;
-          const visible = bw > 0.02;
-          entry.group.visible = visible;
-          if (!visible) continue;
-          const sceneryScale = BIOMES[entry.biome].sceneryScale || 1;
-          entry.group.scale.setScalar(sceneryScale);
-          const sideSign = side < 0 ? -1 : 1;
-          const here = decorContext(s, sideSign);
-          const lat = fitDecor({
-            edge: G.roads.edge(s, sideSign),
-            side: here.side,
-            city: here.city,
-            embankment: here.embankment,
-            free: here.free,
-            blocked: here.blocked,
-            box: entry.box,
-            yaw: entry.yaw,
-            scale: sceneryScale,
-            extra: entry.extra
-          });
-          if (lat == null) {
-            entry.group.visible = false;
-            continue;
+        for (const biome of slotBiomes) {
+          const ds = (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4;
+          const s = k * SLOT_M + ds;
+          const mix = rp.mix(s);
+          const bw = (mix.from === biome ? 1 - mix.t : 0) + (mix.to === biome ? mix.t : 0);
+          if (bw <= 0.02) continue;
+          const variant = ((i * 3 + (side > 0 ? 2 : 0) + biome) % 5 + 5) % 5;
+          const t = template(biome, variant);
+          const scale = BIOMES[biome].sceneryScale || 1;
+          const extra = ((i + biome) % 3) * 2.2;
+          const lat = rp.fit(s, side, t.box, t.yaw, scale, extra);
+          if (lat == null) continue;
+          const obj = t.group.clone(true);
+          obj.scale.setScalar(scale);
+          rp.place(obj, s, lat, rp.ground(s, lat), t.yaw);
+          group.add(obj);
+          if (t.hub) {
+            obj.updateMatrixWorld(true);
+            const q = new THREE.Quaternion();
+            obj.getWorldQuaternion(q);
+            sites.push({ kind: 'windmill', ...obj.localToWorld(hubWorld.copy(t.hub.position)).clone(), quaternion: q, scale, speed: t.hub.speed, template: t });
           }
-          const far = Math.abs(s - G.playerS) > 165;
-          if (far !== entry.lodFar) {
-            entry.lodFar = far;
-            for (let k = 2; k < entry.meshes.length; k++) entry.meshes[k].visible = !far;
-          }
-          G.placeBeside(entry.group, s, lat, G.groundOffset(lat, s), entry.yaw);
         }
       }
     }
+  });
+
+  /** Ступица мельницы с лопастями — для живого декора (decor/live.js). */
+  G.windmillHubTemplate = () => {
+    for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
+    return template(BIOMES.findIndex((b) => b.id === 'field'), 1).spinMesh;
   };
 }

@@ -35,11 +35,49 @@ function updateHud(now) {
   G.updateEcoHud(now);
 }
 
-function animate(now) {
+/**
+ * Часы игры: время браузера плюс всё, что перемотано fastForward. Таймеры игры
+ * (ремонт, пешеходы, приборка) получают `now` отсюда и не видят разрыва.
+ */
+let clockOffset = 0;
+let fastForwarding = false;
+
+function animate(browserNow) {
   requestAnimationFrame(animate);
+  if (fastForwarding) return;
+  const now = browserNow + clockOffset;
   const realDt = Math.min(0.04, (now - G.lastTime) / 1000);
   G.lastTime = now;
+  frame(now, realDt, true);
+}
 
+/**
+ * Перемотка для проверок: `seconds` игрового времени шагами обычного кадра,
+ * без рисования и без ожидания браузера. Симуляция та же, что в кадре: байк,
+ * сеть, трафик, полотно, декор. Минуты езды проходят за секунды.
+ */
+export function fastForward(seconds, step = 1 / 60) {
+  fastForwarding = true;
+  try {
+    const steps = Math.max(1, Math.round(seconds / step));
+    for (let i = 0; i < steps; i++) {
+      clockOffset += step * 1000;
+      const now = performance.now() + clockOffset;
+      G.lastTime = now;
+      frame(now, step, false);
+    }
+  } finally {
+    fastForwarding = false;
+  }
+}
+
+/** Игровое время, мс: то же, что получает кадр. */
+export function gameClock() {
+  return performance.now() + clockOffset;
+}
+
+/** Один кадр игры. `draw` — рисовать ли (перемотка не рисует и не трогает HUD). */
+function frame(now, realDt, draw) {
   // Slow-Mo замедляет весь игровой мир (трафик, частицы, анимации),
   // но не влияет на паузу. Модальные окна не останавливают плавный
   // возврат времени, чтобы эффект завершился до продолжения заезда.
@@ -49,8 +87,8 @@ function animate(now) {
   const dt = realDt * G.slowMoFactor;
 
   // Живой предпросмотр камеры в настройках (лёгкий рендер ~30 fps)
-  if (G.camPreviewActive) G.renderCameraPreview(now);
-  if (G.shopPreviewActive) G.renderShopPreview(now);
+  if (draw && G.camPreviewActive) G.renderCameraPreview(now);
+  if (draw && G.shopPreviewActive) G.renderShopPreview(now);
 
   if (G.tickFeed) G.tickFeed(dt);
 
@@ -65,7 +103,7 @@ function animate(now) {
     if (G.updateLocationEditor) G.updateLocationEditor(realDt, now);
     if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
     const ecam = G.editorCamera || G.camera;
-    G.renderer.render(G.scene, ecam);
+    if (draw) G.renderer.render(G.scene, ecam);
     return;
   }
 
@@ -73,6 +111,7 @@ function animate(now) {
   if (G.paused || G.uiModal) {
     if (G.audio) G.audio.setGameplayActive(false);
     if (G.setRainSound) G.setRainSound(0);
+    if (!draw) return;
     if (G.renderFrame) G.renderFrame(realDt);
     else G.renderer.render(G.scene, G.camera);
     return;
@@ -131,6 +170,7 @@ function animate(now) {
   G.updatePedestrians(dt, now);
   G.updateTraffic(dt, now, isQute);
   if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
+  if (!draw) return;
   updateHud(now);
   if (G.renderFrame) G.renderFrame(realDt);
   else G.renderer.render(G.scene, G.camera);
@@ -138,6 +178,8 @@ function animate(now) {
 
 export function initLoop() {
   G.stunt = G.stunt || blankStuntState();
+  G.fastForward = fastForward;
+  G.gameClock = gameClock;
   G.driftSmoke = G.driftSmoke || [];
   G.resetDriftSmoke = resetDriftSmoke;
 

@@ -23,6 +23,17 @@ const SMOKE = `async () => {
   const DRAW_CALL_BUDGET = ${DRAW_CALL_BUDGET};
   const B = window.__bajaj, G = B.G;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Езда — перемоткой (__bajaj.fastForward): та же симуляция без ожидания.
+  // Звук и окна, которые живут по часам браузера, ждут настоящее время (sleep).
+  // Пока игра идёт, байк на асфальте: по кадру за кадром, а не только в конце.
+  let worstOff = 0;
+  const play = async (ms) => {
+    for (let left = ms; left > 0; left -= 1000 / 60) {
+      B.fastForward(1 / 60);
+      worstOff = Math.max(worstOff, B.offAsphalt());
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  };
   const issues = [];
   const step = (name) => { window.__smokeStep = name; };
   const finite = () => [G.playerS, G.laneOffset, G.bikeRoot.position.x, G.bikeRoot.position.y, G.bikeRoot.position.z].every(Number.isFinite);
@@ -31,7 +42,7 @@ const SMOKE = `async () => {
   step('старт');
   G.startGame();
   B.setKeys({ gas: true, brake: false, left: false, right: false });
-  await sleep(1200);
+  await play(1200);
   if (!(G.playerS > 1)) issues.push('байк не поехал: playerS ' + G.playerS);
   if (!finite()) issues.push('NaN в позе после старта');
   // Трафик ездит: машины на дороге, позиции конечные.
@@ -63,21 +74,86 @@ const SMOKE = `async () => {
   // Обочина: слоты стоят вдоль трассы, позиции конечные.
   const slots = G.roadsideSlots || [];
   if (slots.length < 10) issues.push('слотов обочины мало: ' + slots.length);
-  if (slots.some((sl) => !Number.isFinite(sl.leftProp.position.x) || !Number.isFinite(sl.rightLamp.position.z))) issues.push('NaN в слоте обочины');
+  if (slots.some((sl) => sl.billboard && !Number.isFinite(sl.billboard.group.position.x))) issues.push('NaN в слоте обочины');
 
   // Ремонт дороги: площадка встаёт и видна.
   step('ремонт');
   const repair = B.forceRepair({ force: true });
-  await sleep(300);
+  await play(300);
   if (repair.spawned && !(G.repairPool || []).some((slot) => slot.active && slot.group.visible)) issues.push('ремонт есть, а площадки не видно');
   if (!Number.isFinite(G.repairEvent.s)) issues.push('NaN в месте ремонта');
+
+  // Трамплин подбрасывает: наехал на 90 км/ч по его полосе — прыжок.
+  step('трамплин');
+  {
+    G.startGame();
+    await play(300);
+    const ramp = G.rampsPool.filter((r) => r.s > G.playerS + 40).sort((a, b) => a.s - b.s)[0];
+    if (!ramp) issues.push('впереди нет трамплина: ' + G.rampsPool.map((r) => Math.round(r.s)).join(', '));
+    else {
+      B.teleport(ramp.s - 60, ramp.lateralOffset);
+      B.setKeys({ gas: true });
+      let airborne = false;
+      // Машины на полосе трамплина не мешают: проверяем трамплин, а не аварию.
+      for (const car of G.trafficPool) if (car.active && Math.abs(car.s - ramp.s) < 120) G.resetTrafficVehicle(car, G.playerS + 400);
+      for (let i = 0; i < 180 && !airborne; i++) {
+        G.accidentCooldown = 5;
+        G.speed = 90;
+        G.laneOffset = G.roads.carry(ramp.lateralOffset, ramp.s);
+        B.fastForward(1 / 60);
+        airborne = G.jumpState.airborne;
+      }
+      if (!airborne) issues.push('трамплин на ' + Math.round(ramp.s) + ' не подбросил байк' + (G.uiModal ? ' (открыто окно: ' + G.modalKind + ')' : ''));
+      await play(3000);
+    }
+  }
+
+  // Декор принадлежит дороге: перестроился в полосу торможения — прогноз маршрута
+  // ушёл на съезд, а дома, деревья, щиты и порталы впереди стоят где стояли.
+  step('декор при смене полосы');
+  {
+    G.startGame();
+    await play(150);
+    const ix = G.roads.interchange();
+    B.teleport(G.playerS + ix.goreIn - 120);
+    G.laneOffset = G.roads.withLanes(G.playerS)[0].offset;
+    G.speed = 0;
+    await play(1000);
+    const cars = new Set(G.trafficPool.map((c) => c.model.root));
+    const peds = new Set((G.pedestrians || []).map((p) => p.group));
+    const skip = new Set([G.scene.getObjectByName('roads'), G.scene.getObjectByName('roadCrossings'), G.bikeRoot, G.skyDome, ...cars, ...peds]);
+    const M4 = G.camera.matrixWorld.constructor;
+    const points = () => {
+      const out = [];
+      const m = new M4();
+      for (const top of G.scene.children) {
+        if (skip.has(top) || !top.visible || top.isLight || top.children.length === 0 && !top.isMesh) continue;
+        if (top.isInstancedMesh) {
+          for (let i = 0; i < top.count; i++) { top.getMatrixAt(i, m); out.push([m.elements[12], m.elements[14], top.name]); }
+        } else {
+          top.updateMatrixWorld(true);
+          out.push([top.matrixWorld.elements[12], top.matrixWorld.elements[14], top.name || top.type]);
+        }
+      }
+      return out;
+    };
+    const before = points();
+    const aux = G.roads.section(G.playerS + 60).lanes.find((l) => l.aux === 'decel');
+    G.laneOffset = G.roads.carry(aux.offset, G.playerS, G.playerS + 60);
+    await play(200);
+    const grid = new Set(points().map((p) => Math.round(p[0]) + ',' + Math.round(p[1])));
+    const at = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (grid.has((Math.round(x) + dx) + ',' + (Math.round(z) + dz))) return true; return false; };
+    const bike = G.bikeRoot.position;
+    const lost = before.filter((p) => Math.hypot(p[0] - bike.x, p[1] - bike.z) < 450 && !at(p[0], p[1]));
+    if (lost.length) issues.push('при смене полосы декор ушёл со своих мест: ' + lost.length + ' (' + lost.slice(0, 4).map((p) => p[2] + '@' + Math.round(Math.hypot(p[0] - bike.x, p[1] - bike.z)) + 'м').join(', ') + ')');
+  }
 
   // 2. Клин развязки: из полосы торможения — на съезд, из своей полосы — прямо.
   const roadsBefore = [];
   for (const mode of ['exit', 'straight']) {
     step(mode + ': новый заезд');
     G.startGame();
-    await sleep(150);
+    await play(150);
     const ix = G.roads.interchange();
     if (!ix) { issues.push('нет развязки впереди'); break; }
     // Ставим байк за 25 м до носа клина и даём проехать его на 110 км/ч.
@@ -88,11 +164,11 @@ const SMOKE = `async () => {
     const core = sec.lanes.filter((l) => l.direction === 'with' && !l.aux);
     G.laneOffset = mode === 'exit' && aux ? G.roads.carry(aux.offset, G.playerS, G.playerS + 24) : core[0].offset;
     G.speed = 0;
-    await sleep(250);
+    await play(250);
     // Перед клином каждая дорога в пределах видимости нарисована своими кусками
     // (roadSurface/chunks.js) — независимо от того, куда ведёт маршрут.
     step(mode + ': видимость дорог');
-    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await sleep(50);
+    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await play(50);
     const here = G.roads.embed(G.playerS, G.laneOffset);
     const drawn = G.roadChunks.drawn();
     for (const road of G.roads.net.all()) {
@@ -130,13 +206,13 @@ const SMOKE = `async () => {
     G.accidentCooldown = 10;
     const before = G.roads.ride.roadId;
     step(mode + ': проезд клина');
-    await sleep(1400);
+    await play(1400);
     const road = G.roads.net.get(G.roads.ride.roadId);
     roadsBefore.push(before + '→' + road.id);
     if (mode === 'exit' && road.kind !== 'ramp') issues.push('из полосы торможения байк не ушёл на съезд (' + road.id + ')');
     if (road.kind === 'ramp') {
       // Съезд однополосный: весь трафик биома в нём вставал в пробку.
-      await sleep(1500);
+      await play(1500);
       const onRamp = G.trafficPool.filter((c) => c.active && c.roadId === road.id);
       if (onRamp.length > 5) issues.push('на съезде ' + onRamp.length + ' машин — пробка');
       const stuck = onRamp.filter((c) => c.speedKmh < 3 && !c.repairQueued);
@@ -170,6 +246,7 @@ const SMOKE = `async () => {
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');
     if (Math.abs(G.laneOffset) > 40) issues.push('lat улетел на клине: ' + G.laneOffset);
   }
+  if (worstOff > 0.6) issues.push('байк выезжал за асфальт на ' + worstOff.toFixed(2) + ' м (клин, съезд, старт)');
   B.setKeys({ gas: false });
 
   // 3. Звук: контекст, двигатель заезда, обороты, громкость, конец заезда.

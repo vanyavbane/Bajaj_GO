@@ -2,7 +2,8 @@
  * ЭКОНОМИКА: ОСТАНОВКИ НА ТРАССЕ
  * -------------------------------------------------------------------------
  * Пять остановок (АЗС, СТО, тюнинг, рестораны) переиспользуются: ушедшая
- * назад переносится вперёд на 300–800 м. У каждой щит у обочины и светящаяся
+ * назад переносится вперёд на 300–800 м. Остановка стоит на дороге (якорь),
+ * а не на маршруте: ушёл байк на съезд — она остаётся на прямом шоссе. У каждой щит у обочины и светящаяся
  * зона в крайней попутной полосе. Медленнее 50 км/ч через зону — открывается
  * меню остановки (onStopEntered). В развязку остановка не встаёт.
  *
@@ -11,13 +12,12 @@
  *   placement.js — тип и место, сброс, аварийная АЗС
  *   hint.js      — подсказка и въезд в зону
  * ========================================================================= */
-import { placeIfMoved } from '../../engine/world/stream.js';
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, crossedExitBox, exitBoxCenter } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { exitPool, updateExitSign } from './models.js';
-import { chooseExitType, exitSideAt, stopLane } from './placement.js';
+import { OFF_ROUTE_S, chooseExitType, exitSideAt, seatStop, stopLane } from './placement.js';
 
 const clamp = G.clamp;
 let exitPulseT = 0;
@@ -28,6 +28,8 @@ export function syncStopTrack() {
   exitPrevS = G.playerS;
 }
 
+/** Остановка вне маршрута дальше этого от байка переезжает вперёд, метры. */
+const STRANDED_M = 450;
 /** Дальше этого впереди остановка ещё может переехать из развязки, метры. */
 const STOP_MOVE_AHEAD_M = 150;
 
@@ -36,38 +38,42 @@ export function updateStops(dt = 0) {
   const fromS = exitPrevS == null ? G.playerS : exitPrevS;
   const glow = getExitGlowLevel();
 
+  const bike = G.bikeRoot.position;
   let maxS = G.playerS;
   for (const e of exitPool) if (e.s > maxS) maxS = e.s;
 
   for (const e of exitPool) {
-    if (e.s < G.playerS - 50) {
+    // Ждёт места: дорога там, куда она встаёт, ещё не известна.
+    if (!e.anchor) {
+      if (e.pendingS == null || !seatStop(e, e.pendingS)) continue;
+    }
+    const odo = G.roads.anchorOdo(e.anchor);
+    const p = G.roads.anchorPoint(e.anchor);
+    // Осталась на дороге, куда байк не поехал, и ушла из вида — или позади.
+    const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
+    if (stranded || (odo != null && odo < G.playerS - 50)) {
       maxS += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
       // Остановка не встаёт в развязку: там полоса торможения и съезд.
       for (let tries = 0; tries < 25 && G.roads.nearJunction(maxS, 80); tries++) maxS += 120;
-      e.s = maxS;
-      e.side = exitSideAt(e.s);
+      e.side = exitSideAt(maxS);
       e.type = chooseExitType();
       e.used = false;
       e.zoneFlash = 0;
       e.pulsePhase = Math.random() * Math.PI * 2;
       updateExitSign(e);
-    }
-    // Маршрут впереди сменился (байк ушёл в полосу торможения или вернулся),
-    // и та же точка одометра теперь в развязке — например на съезде. Пока
-    // остановка далеко, она переезжает дальше; вблизи прыжок был бы на глазах.
-    if (e.s - G.playerS > STOP_MOVE_AHEAD_M && G.roads.nearJunction(e.s, 80)) {
-      for (let tries = 0; tries < 25 && G.roads.nearJunction(e.s, 80); tries++) e.s += 120;
-      e.side = exitSideAt(e.s);
-      updateExitSign(e);
+      if (!seatStop(e, maxS)) continue;
+    } else {
+      e.s = odo == null ? OFF_ROUTE_S : odo;
+      // Развязку впереди сеть кладёт позже, чем встала остановка: если та
+      // оказалась в развязке и ещё далеко, она переезжает дальше по маршруту.
+      if (odo != null && odo - G.playerS > STOP_MOVE_AHEAD_M && G.roads.nearJunction(odo, 80)) {
+        let s = odo;
+        for (let tries = 0; tries < 25 && G.roads.nearJunction(s, 80); tries++) s += 120;
+        if (!seatStop(e, s)) continue;
+      }
     }
     const zoneS = e.s - EXIT_ZONE_OFFSET;
-    const sideSign = e.side < 0 ? -1 : 1;
-    const poiLat = G.roads.edge(e.s, sideSign) + sideSign * 3.1;
-    const markerLat = stopLane(zoneS, e.side);
-    e.placedS = placeIfMoved(e.placedS, e.s, () => {
-      G.placeBeside(e.group, e.s, poiLat, 0);
-      G.placeOnRoad(e.marker, zoneS, markerLat, 0.07);
-    }, Math.round(poiLat * 50) * 10000 + Math.round(markerLat * 50) + G.roads.version * 1e8);
+    const markerLat = e.markerLat;
 
     // Маркерная зона в полосе остановки: пульсирует, к ночи светится ярче
     const dist = zoneS - G.playerS;

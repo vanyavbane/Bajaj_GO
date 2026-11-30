@@ -170,7 +170,9 @@ export function initDebug() {
     });
   }
 
+  /** Снимок текущего состояния. Сначала рисует кадр: после перемотки (fastForward) холст ещё старый. */
   function frame() {
+    if (G.renderFrame) G.renderFrame(1 / 60);
     return G.renderer.domElement.toDataURL('image/jpeg', 0.6);
   }
 
@@ -359,6 +361,15 @@ export function initDebug() {
   }
 
   window.__bajaj = {
+    /** Перемотка без рисования: секунды игрового времени за доли секунды. */
+    fastForward: (seconds, step) => G.fastForward(Number(seconds) || 0, step),
+    /** Игровое время, мс: идёт и в перемотке. */
+    clock: () => G.gameClock(),
+    /** На сколько метров байк за кромкой асфальта под ним (0 — на асфальте). Правило для всех проверок. */
+    offAsphalt: () => {
+      const sec = G.roads.section(G.playerS);
+      return Math.max(0, sec.left - G.laneOffset, G.laneOffset - sec.right);
+    },
     snapshot, ride, setKeys, frame, errors, feed, placeAtExit, exitHint,
     replayAfterMenu, teleport, probe, forceWeather, view, startAt,
     forceRepair, repairApproach, repairSnapshot,

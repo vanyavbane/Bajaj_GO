@@ -1,5 +1,6 @@
 // Проезд развязки в настоящей игре: по съезду и прямо через мост.
-// Безголовый Chrome, кадры в реальном времени, руль — клавишами, как у игрока.
+// Безголовый Chrome, руль — клавишами, как у игрока. Игра перематывается
+// (__bajaj.fastForward) по 60 мс игрового времени; кадры для глаз рисуются по ходу.
 // Запуск: npm run interchange. Падает с ошибкой, если что-то из проверок не выполнено.
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,11 @@ import { openGame } from './headless.mjs';
 /** Код сценария внутри страницы. Возвращает след и итог одного проезда. */
 const DRIVE = `async (mode) => {
   const B = window.__bajaj, G = B.G;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const now = () => B.clock();
+  const sleep = async (ms) => {
+    B.fastForward(ms / 1000);
+    await new Promise((r) => setTimeout(r, 0));
+  };
   B.view('third');
   G.startGame();
   await sleep(300);
@@ -24,14 +29,14 @@ const DRIVE = `async (mode) => {
   const startHeading = G.roads.embed(G.playerS, 0).heading;
   const trace = [];
   const shots = {};
-  const t0 = performance.now();
+  const t0 = now();
   let prev = null;
   let maxJump = 0;
   let mergedAt = null;
   let crossedAt = null;
   let bridgeClearance = null;
   let underTraffic = null;
-  while (performance.now() - t0 < 45000) {
+  while (now() - t0 < 45000) {
     G.accidentCooldown = 5;
     const road = G.roads.net.get(G.roads.ride.roadId);
     const sec = G.roads.section(G.playerS);
@@ -44,7 +49,7 @@ const DRIVE = `async (mode) => {
     if (aux && aux.aux === 'accel') want = core.at(-1).offset;
     B.setKeys({ right: G.laneOffset < want - 0.35, left: G.laneOffset > want + 0.35 });
     const p = G.bikeRoot.position;
-    const here = { x: p.x, y: p.y, z: p.z, t: performance.now() };
+    const here = { x: p.x, y: p.y, z: p.z, t: now() };
     if (prev) {
       const dt = (here.t - prev.t) / 1000;
       const moved = Math.hypot(here.x - prev.x, here.z - prev.z);

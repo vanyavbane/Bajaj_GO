@@ -49,18 +49,11 @@ export function startGame() {
   for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
     G.roadsideSlots[i].s = i * G.SLOT_STEP - 20;
   }
-  for (let i = 0; i < G.megaStructures.length; i++) {
-    G.megaStructures[i].userData.s = 220 + i * 320;
-  }
-  for (let i = 0; i < G.rampsPool.length; i++) {
-    const r = G.rampsPool[i];
-    // Попутная полоса берётся в точке рампы, а не у байка.
-    r.s = G.findSafeRampS(150 + i * 280);
-    r.lateralOffset = G.roads.randomWithLane(r.s);
-    r.triggeredThisPass = false;
-  }
+  // Трамплины и конструкции встают на дороги нового заезда (якоря).
+  if (G.resetMegaStructures) G.resetMegaStructures();
+  if (G.resetRamps) G.resetRamps();
   for (let i = 0; i < G.pedestrians.length; i++) {
-    G.pedestrians[i].s = i * 16;
+    G.pedestrians[i].roadId = null;
   }
   for (let i = 0; i < G.trafficPool.length; i++) {
     // Полосу выбирает пул под текущий биом; жёсткий i % 4 оставлял

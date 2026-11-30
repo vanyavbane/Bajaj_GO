@@ -16,9 +16,11 @@
  *   biomes.js    — веса биомов вдоль маршрута
  *   junctions.js — ближайшая развязка, зоны развязок, вантовый мост
  *   space.js     — свободное место у чужого асфальта, дороги вне маршрута
+ *   anchor.js    — якорь: объект на дороге (трамплин, эстакада, остановка)
  *   debug.js     — снимок для отладки (__bajaj.roads())
  * ========================================================================= */
 import { G } from '../state.js';
+import { anchorAt, anchorOdo, anchorPoint, anchorRoad, placeAtAnchor } from './anchor.js';
 import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, mkadWeight, weight, weights } from './biomes.js';
 import { pruneLog, snapshot } from './debug.js';
 import { reset, step } from './drive.js';
@@ -26,7 +28,7 @@ import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
 import { directionAt, marks, nearestLane, randomWithLane, withLanes } from './lanes.js';
 import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
-import { clear, flank, freeSide, offRoute } from './space.js';
+import { clear, offRoute } from './space.js';
 import { world } from './world.js';
 
 export function initRoads() {
@@ -71,10 +73,15 @@ export function initRoads() {
     bridgeWeight,
     onBridge: (s) => bridgeWeight(s) > 0,
 
+    /* Якоря: объект на дороге, а не на маршруте (anchor.js). */
+    anchorAt,
+    anchorOdo,
+    anchorRoad,
+    anchorPoint,
+    placeAtAnchor,
+
     /* Место сбоку и чужой асфальт (space.js). */
     clear,
-    flank,
-    freeSide,
     offRoute,
 
     /* Состояние (только чтение). */
