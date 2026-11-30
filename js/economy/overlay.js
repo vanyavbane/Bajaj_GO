@@ -6,18 +6,20 @@
  * ========================================================================= */
 import { button } from '@bajajgo/design';
 import { G } from '../state.js';
+import { showScreen } from '../ui/screen.js';
 
 const $ = G.$;
 let toastTimer = null;
 
-/** Открывает окно поверх заезда. `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак. */
-export function openModal(html, kind) {
+/**
+ * Открывает шторку поверх заезда (разметка — sheet() пакета).
+ * `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак.
+ * @param {string} html @param {'exit'|'critical'} [kind] @param {{ tone?: 'danger' }} [opts]
+ */
+export function openModal(html, kind, opts = {}) {
   G.uiModal = true;
   G.modalKind = kind || 'exit';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
-  overlay.innerHTML = html;
+  showScreen('sheet', html, opts);
 }
 
 /** Закрывает окно и возвращает HUD заезда. */
@@ -36,7 +38,7 @@ export function closeOverlayToGame() {
 
 /** Кнопка «Продолжить путь» в меню остановки. Слушатель вешает bindExitClose. */
 export function exitMenuBackButton() {
-  return button({ id: 'poi-close', icon: 'arrow-left', label: 'ПРОДОЛЖИТЬ ПУТЬ' });
+  return button({ id: 'poi-close', icon: 'arrow-left', label: 'Продолжить путь' });
 }
 
 export function bindExitClose() {

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ru" class="wa-dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bajaj GO · макет нового интерфейса</title>
+<link rel="stylesheet" href="/node_modules/@bajajgo/design/design.css">
+<style>
+/* =========================================================================
+ * МАКЕТ НОВОГО ИНТЕРФЕЙСА (не часть игры, в сборку не входит)
+ * Три каркаса на всю игру:
+ *   хаб      — главное меню: колонка навигации слева, сцена справа;
+ *   раздел   — гараж, экипировка, достижения, настройки: на весь экран,
+ *              верхняя панель + вкладки + список/детали + панель действий;
+ *   шторка   — пауза, АЗС, СТО, ресторан, ДТП: справа (компьютер) или снизу
+ *              (телефон), игра видна, действия закреплены внизу.
+ * ========================================================================= */
+:root {
+  --rd-bar-h: 56px;
+  --rd-pad: 40px;
+  --rd-veil: rgba(5, 8, 12, .92);
+  --rd-sheet: rgba(9, 13, 19, .94);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  overflow: hidden;
+  background: #05080c;
+  color: var(--bf-text);
+  font-family: var(--ds-font);
+  font-size: var(--t-body);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+.scene { position: fixed; inset: 0; background: center / cover no-repeat url(./bg-menu-desktop.jpg); }
+.scene.ride { background-image: url(./bg-ride-desktop.jpg); }
+[data-screen] { display: none; }
+body[data-show='hub'] [data-screen='hub'],
+body[data-show='garage'] [data-screen='garage'],
+body[data-show='pause'] [data-screen='pause'] { display: grid; }
+
+/* ---------- общие кусочки ---------- */
+.rd-kicker {
+  margin: 0;
+  font-size: var(--t-caption); font-weight: var(--w-semi);
+  letter-spacing: var(--track-label); text-transform: uppercase;
+  color: var(--bf-text-dim);
+}
+.rd-title {
+  margin: 0;
+  font-size: var(--t-heading); font-weight: var(--w-bold);
+  line-height: var(--lh-tight); letter-spacing: var(--track-caps); text-transform: uppercase;
+}
+.rd-money { font-variant-numeric: tabular-nums; font-weight: var(--w-bold); color: var(--bf-signal); }
+.rd-chip {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: 6px 12px;
+  border: 1px solid var(--bf-line); border-radius: 2px;
+  background: rgba(10, 14, 20, .7);
+  font-size: var(--t-small); font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps); text-transform: uppercase;
+  white-space: nowrap;
+}
+.rd-chip wa-icon { color: var(--bf-accent); }
+.rd-chip.money { font-size: var(--t-value); }
+.rd-chip .dim { color: var(--bf-text-dim); font-weight: var(--w-regular); text-transform: none; letter-spacing: 0; }
+.rd-tag {
+  display: inline-block; padding: 2px 6px;
+  border: 1px solid currentColor; border-radius: 2px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: var(--t-caption); font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap;
+}
+.rd-tag.ok { color: var(--bf-ok); }
+.rd-tag.warn { color: var(--bf-danger); }
+.rd-tag.gold { color: var(--bf-signal); }
+.rd-tag.dim { color: var(--bf-text-dim); }
+.rd-icon-btn {
+  display: inline-grid; place-items: center;
+  width: 40px; height: 40px;
+  border: 1px solid var(--bf-line); border-radius: 2px;
+  background: rgba(10, 14, 20, .7); cursor: pointer;
+}
+.rd-icon-btn:hover { border-color: var(--bf-line-strong); }
+
+/* =========================================================================
+ * 1. ХАБ
+ * ========================================================================= */
+.rd-hub {
+  position: fixed; inset: 0;
+  grid-template-columns: minmax(360px, 30vw) 1fr;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--sp-5) var(--rd-pad);
+  padding: 32px var(--rd-pad);
+  background: linear-gradient(90deg, var(--rd-veil) 0%, rgba(5, 8, 12, .78) 24%, rgba(5, 8, 12, .15) 48%, transparent 62%);
+}
+.rd-hub-brand { grid-area: 1 / 1; }
+.rd-hub-brand .ds-logo-wrap { margin: 0; }
+.rd-hub-status { grid-area: 1 / 2; justify-self: end; display: flex; gap: var(--sp-2); align-items: flex-start; }
+
+.rd-nav { grid-area: 2 / 1; align-self: center; display: flex; flex-direction: column; gap: 2px; }
+.rd-go {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px var(--sp-3); align-items: center;
+  margin-bottom: var(--sp-4);
+  padding: 18px 20px;
+  border: 0; border-radius: 2px;
+  background: #2f7aa3;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  text-align: left; cursor: pointer;
+  transition: background .15s;
+}
+.rd-go:hover { background: #3a8cb8; }
+.rd-go wa-icon { grid-row: 1 / 3; font-size: 28px; }
+.rd-go b { font-size: var(--t-heading); letter-spacing: var(--track-caps); text-transform: uppercase; line-height: 1; }
+.rd-go span { font-size: var(--t-small); color: #d4eef9; }
+
+.rd-nav-item {
+  display: grid; grid-template-columns: 34px 1fr auto; align-items: baseline; gap: var(--sp-3);
+  padding: 13px 14px 13px 0;
+  border: 0; border-left: 2px solid transparent;
+  background: none; text-align: left; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.rd-nav-item .idx { padding-left: 12px; font: var(--w-semi) var(--t-caption)/1 var(--bf-mono); color: var(--bf-text-mute); }
+.rd-nav-item .lbl { font-size: var(--t-title); font-weight: var(--w-semi); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--bf-text-soft, #c9d5e1); }
+.rd-nav-item .meta { font-size: var(--t-small); color: var(--bf-text-dim); }
+.rd-nav-item:hover, .rd-nav-item.is-focus {
+  border-left-color: var(--bf-accent);
+  background: linear-gradient(90deg, rgba(111, 195, 232, .16), transparent 80%);
+}
+.rd-nav-item:hover .lbl, .rd-nav-item.is-focus .lbl { color: var(--bf-text); }
+.rd-nav-item:hover .idx, .rd-nav-item.is-focus .idx { color: var(--bf-accent); }
+
+.rd-bike { grid-area: 3 / 1; display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--bf-line); }
+.rd-bike-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.rd-bike-name b { font-size: var(--t-title); }
+.rd-bike-name a { font-size: var(--t-small); color: var(--bf-accent); text-decoration: none; text-transform: uppercase; letter-spacing: var(--track-caps); font-weight: var(--w-semi); }
+.rd-bike-stats { display: flex; gap: var(--sp-5); color: var(--bf-text-dim); font-size: var(--t-small); }
+.rd-bike-stats b { display: block; color: var(--bf-text); font-size: var(--t-value); font-variant-numeric: tabular-nums; }
+.rd-hub-foot { grid-area: 3 / 2; justify-self: end; align-self: end; display: flex; align-items: center; gap: var(--sp-3); }
+.rd-hub-foot small { color: var(--bf-text-mute); font-size: var(--t-caption); }
+
+/* =========================================================================
+ * 2. РАЗДЕЛ (гараж)
+ * ========================================================================= */
+.rd-page {
+  position: fixed; inset: 0;
+  grid-template-rows: var(--rd-bar-h) auto minmax(0, 1fr) auto;
+  background: linear-gradient(180deg, rgba(6, 9, 13, .97), rgba(6, 9, 13, .93));
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.rd-topbar {
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: 0 var(--rd-pad);
+  border-bottom: 1px solid var(--bf-line);
+}
+.rd-back {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  height: 36px; padding: 0 12px 0 8px;
+  border: 1px solid var(--bf-line); border-radius: 2px; background: none; cursor: pointer;
+  font-size: var(--t-small); font-weight: var(--w-semi); letter-spacing: var(--track-caps); text-transform: uppercase;
+}
+.rd-back:hover { border-color: var(--bf-line-strong); }
+.rd-crumbs { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.rd-crumbs .up { font-size: var(--t-small); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--bf-text-dim); }
+.rd-crumbs .here { font-size: var(--t-title); font-weight: var(--w-bold); letter-spacing: var(--track-caps); text-transform: uppercase; }
+.rd-topbar .grow { flex: 1; }
+
+.rd-tabs {
+  display: flex; gap: var(--sp-5);
+  padding: 0 var(--rd-pad);
+  border-bottom: 1px solid var(--bf-line);
+  overflow-x: auto; scrollbar-width: none;
+}
+.rd-tab {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: 14px 0 12px;
+  border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer;
+  font-size: var(--t-small); font-weight: var(--w-semi); letter-spacing: var(--track-label); text-transform: uppercase;
+  color: var(--bf-text-dim); white-space: nowrap;
+}
+.rd-tab.on { color: var(--bf-text); border-bottom-color: var(--bf-accent); }
+.rd-tab .n { font-family: var(--bf-mono); color: var(--bf-text-mute); }
+.rd-tab.on .n { color: var(--bf-accent); }
+
+.rd-body {
+  display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  min-height: 0;
+}
+.rd-list { min-height: 0; overflow-y: auto; margin: 0; padding: var(--sp-3) 0; list-style: none; border-right: 1px solid var(--bf-line); scrollbar-width: thin; }
+.rd-row {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-3);
+  width: 100%;
+  padding: 12px var(--sp-5) 12px calc(var(--rd-pad) - 2px);
+  border: 0; border-left: 2px solid transparent; background: none; cursor: pointer; text-align: left;
+}
+.rd-row:hover { background: rgba(111, 195, 232, .06); }
+.rd-row.on { border-left-color: var(--bf-accent); background: linear-gradient(90deg, rgba(111, 195, 232, .16), rgba(111, 195, 232, .04)); }
+.rd-row b { display: block; font-size: var(--t-body); font-weight: var(--w-semi); }
+.rd-row small { color: var(--bf-text-dim); font-size: var(--t-small); }
+.rd-row.locked b { color: var(--bf-text-dim); }
+
+.rd-detail { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--sp-5); min-height: 0; padding: var(--sp-5) var(--rd-pad); }
+.rd-stage {
+  position: relative; min-height: 0;
+  border: 1px solid var(--bf-line); border-radius: 2px;
+  background: radial-gradient(ellipse at 50% 85%, rgba(111, 195, 232, .22), transparent 55%), center 72% / 260% no-repeat url(./bg-menu-desktop.jpg);
+}
+.rd-stage::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(5, 8, 12, .75) 100%); }
+.rd-stage .rd-tag { position: absolute; top: 12px; left: 12px; z-index: 1; }
+.rd-spec { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-5); align-items: end; }
+.rd-spec h2 { margin: 0; font-size: var(--t-display); line-height: 1; letter-spacing: .01em; }
+.rd-spec .type { color: var(--bf-text-dim); font-size: var(--t-small); letter-spacing: var(--track-caps); text-transform: uppercase; }
+.rd-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--bf-line); border-radius: 2px; }
+.rd-stats > div { padding: 12px 16px; border-left: 1px solid var(--bf-line); }
+.rd-stats > div:first-child { border-left: 0; }
+.rd-stats span { display: block; color: var(--bf-text-dim); font-size: var(--t-caption); letter-spacing: var(--track-label); text-transform: uppercase; }
+.rd-stats b { display: block; margin-top: 4px; font-size: var(--t-title); font-variant-numeric: tabular-nums; }
+.rd-stats b.up { color: var(--bf-signal); }
+.rd-stats small { color: var(--bf-text-dim); font-size: var(--t-small); font-weight: var(--w-regular); }
+
+.rd-actions {
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: 14px var(--rd-pad);
+  border-top: 1px solid var(--bf-line);
+  background: rgba(8, 12, 17, .96);
+}
+.rd-actions .note { flex: 1; color: var(--bf-text-dim); font-size: var(--t-small); }
+.rd-actions .note b { color: var(--bf-text); font-weight: var(--w-semi); }
+.rd-actions wa-button { flex: 0 0 auto; width: auto; min-width: 240px; }
+.rd-key { padding: 1px 5px; border: 1px solid var(--bf-line); border-radius: 2px; font: var(--w-semi) var(--t-caption)/1.3 var(--bf-mono); color: var(--bf-text-dim); }
+
+/* =========================================================================
+ * 3. ШТОРКА (пауза)
+ * ========================================================================= */
+.rd-veil-ride { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(5, 8, 12, .2), rgba(5, 8, 12, .55) 60%, rgba(5, 8, 12, .7)); }
+.rd-sheet {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(440px, 100vw);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border-left: 1px solid var(--bf-line);
+  background: var(--rd-sheet);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, .45);
+}
+.rd-sheet-head { padding: 28px 28px 18px; border-bottom: 1px solid var(--bf-line); }
+.rd-sheet-head .rd-kicker { margin-bottom: 6px; }
+.rd-sheet-head .rd-title { display: flex; align-items: center; gap: var(--sp-2); }
+.rd-sheet-body { min-height: 0; overflow-y: auto; padding: 20px 28px; display: flex; flex-direction: column; gap: var(--sp-5); }
+.rd-big { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.rd-big span { display: block; color: var(--bf-text-dim); font-size: var(--t-caption); letter-spacing: var(--track-label); text-transform: uppercase; }
+.rd-big b { display: block; margin-top: 4px; font-size: var(--t-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.rd-meter span { display: flex; justify-content: space-between; color: var(--bf-text-dim); font-size: var(--t-caption); letter-spacing: var(--track-label); text-transform: uppercase; }
+.rd-meter span b { color: var(--bf-text); font-size: var(--t-small); }
+.rd-meter i { display: block; height: 4px; margin-top: 6px; background: linear-gradient(90deg, var(--bf-accent) var(--v), rgba(255, 255, 255, .08) var(--v)); }
+.rd-wear { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.rd-order { padding: 12px 14px; border: 1px solid rgba(240, 180, 41, .45); border-left-width: 2px; border-radius: 2px; background: rgba(240, 180, 41, .06); }
+.rd-order .rd-kicker { color: var(--bf-signal); }
+.rd-order p { margin: 4px 0 0; display: flex; justify-content: space-between; gap: var(--sp-3); }
+.rd-order p b { font-variant-numeric: tabular-nums; }
+.rd-sheet-foot { display: flex; flex-direction: column; gap: var(--sp-2); padding: 18px 28px 28px; border-top: 1px solid var(--bf-line); }
+.rd-sheet-foot .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.rd-sheet-foot wa-button { width: 100%; }
+.rd-grab { display: none; }
+
+/* =========================================================================
+ * ТЕЛЕФОН (портрет)
+ * ========================================================================= */
+@media (max-width: 680px) {
+  :root { --rd-pad: 16px; --rd-bar-h: 52px; }
+  .scene { background-image: url(./bg-menu-phone.jpg); }
+  .scene.ride { background-image: url(./bg-ride-phone.jpg); }
+
+  .rd-hub {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto auto;
+    gap: var(--sp-3);
+    padding: max(14px, env(safe-area-inset-top)) var(--rd-pad) max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, var(--rd-veil) 0%, rgba(5, 8, 12, .86) 46%, rgba(5, 8, 12, .2) 70%, rgba(5, 8, 12, .55) 100%);
+  }
+  .rd-hub-brand { grid-area: 1 / 1; }
+  .rd-hub-brand .ds-logo { font-size: 36px; }
+  .rd-hub-status { grid-area: 1 / 1; align-self: start; }
+  .rd-hub-status .rd-chip:not(.money) { display: none; }
+  .rd-nav { grid-area: 3 / 1; }
+  .rd-go { padding: 14px 16px; margin-bottom: var(--sp-2); }
+  .rd-go b { font-size: var(--t-title); }
+  .rd-nav-item { grid-template-columns: 30px 1fr auto; padding: 11px 12px 11px 0; }
+  .rd-nav-item .lbl { font-size: var(--t-value); }
+  .rd-bike { grid-area: 4 / 1; }
+  .rd-hub-foot { display: none; }
+
+  .rd-topbar { gap: var(--sp-3); }
+  .rd-back span { display: none; }
+  .rd-crumbs .up { display: none; }
+  .rd-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .rd-detail { order: -1; grid-template-rows: 180px auto; gap: var(--sp-3); padding: var(--sp-3) var(--rd-pad); border-bottom: 1px solid var(--bf-line); }
+  .rd-spec h2 { font-size: var(--t-heading); }
+  .rd-stats { grid-template-columns: repeat(2, 1fr); }
+  .rd-stats > div:nth-child(3) { border-left: 0; }
+  .rd-stats > div:nth-child(n+3) { border-top: 1px solid var(--bf-line); }
+  .rd-stats > div { padding: 8px 12px; }
+  .rd-stats b { font-size: var(--t-value); }
+  .rd-list { border-right: 0; }
+  .rd-row { padding: 11px var(--rd-pad) 11px calc(var(--rd-pad) - 2px); }
+  .rd-actions { flex-direction: column; align-items: stretch; gap: var(--sp-2); padding: 12px var(--rd-pad) max(12px, env(safe-area-inset-bottom)); }
+  .rd-actions .note { text-align: center; }
+  .rd-actions wa-button { min-width: 0; }
+  .rd-actions .rd-key, .rd-sheet-foot .rd-key { display: none; }
+  .rd-actions .ds-button-ghost { display: none; } /* «Назад» уже есть в верхней панели */
+
+  .rd-veil-ride { background: linear-gradient(0deg, rgba(5, 8, 12, .75), rgba(5, 8, 12, .25) 60%); }
+  .rd-sheet {
+    top: auto; left: 0; width: 100%;
+    max-height: 82dvh;
+    border-left: 0; border-top: 1px solid var(--bf-line-strong);
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, .5);
+  }
+  .rd-grab { display: block; width: 44px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--bf-line-strong); }
+  .rd-sheet-head { padding: 10px 20px 14px; }
+  .rd-sheet-body { padding: 16px 20px; gap: var(--sp-4); }
+  .rd-big b { font-size: var(--t-heading); }
+  .rd-sheet-foot { padding: 14px 20px max(16px, env(safe-area-inset-bottom)); }
+}
+
+/* Переключатель экранов макета (не часть интерфейса) */
+.mk-switch { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 99; display: flex; gap: 4px; padding: 4px; border-radius: 4px; background: rgba(0, 0, 0, .75); font: 600 12px var(--ds-font); }
+.mk-switch a { padding: 6px 10px; color: #8fa3b8; text-decoration: none; }
+.mk-switch a.on { color: #fff; background: #2f7aa3; }
+body.clean .mk-switch { display: none; }
+</style>
+</head>
+<body data-show="hub">
+<div class="scene" id="scene"></div>
+
+<!-- ===================== 1. ХАБ ===================== -->
+<main class="rd-hub" data-screen="hub">
+  <div class="rd-hub-brand">
+    <div class="ds-logo-wrap">
+      <div class="ds-speed" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="ds-logo"><span class="ds-logo-left">bajaj</span><span class="ds-logo-right">GO</span></div>
+    </div>
+  </div>
+  <div class="rd-hub-status">
+    <span class="rd-chip"><wa-icon name="buildings"></wa-icon>Город <span class="dim">· развилка через 0.9 км</span></span>
+    <span class="rd-chip money"><span class="dim">Баланс</span><span class="rd-money">2 400 ₽</span></span>
+  </div>
+
+  <nav class="rd-nav" aria-label="Главное меню">
+    <button class="rd-go"><wa-icon name="play-fill"></wa-icon><b>Начать заезд</b><span>Город · дальше Горы или МКАД</span></button>
+    <button class="rd-nav-item is-focus"><span class="idx">01</span><span class="lbl">Гараж</span><span class="meta">15 мотоциклов</span></button>
+    <button class="rd-nav-item"><span class="idx">02</span><span class="lbl">Экипировка</span><span class="meta">шлем · куртка</span></button>
+    <button class="rd-nav-item"><span class="idx">03</span><span class="lbl">Достижения</span><span class="meta">3 / 20</span></button>
+    <button class="rd-nav-item"><span class="idx">04</span><span class="lbl">Настройки</span><span class="meta">графика: чётко</span></button>
+  </nav>
+
+  <section class="rd-bike" aria-label="Выбранный мотоцикл">
+    <p class="rd-kicker">Выбранный мотоцикл</p>
+    <div class="rd-bike-name"><b>Bajaj Boxer 100 ES</b><a href="?s=garage">Сменить ›</a></div>
+    <div class="rd-bike-stats">
+      <div>Скорость<b>90 км/ч</b></div>
+      <div>Разгон<b>18</b></div>
+      <div>Тюнинг<b>0 / 8</b></div>
+      <div>Пробег<b>12.4 км</b></div>
+    </div>
+  </section>
+  <div class="rd-hub-foot">
+    <small>Voxel Traffic &amp; Jump Simulator · сборка 1 дек.</small>
+    <button class="rd-icon-btn" title="Камера"><wa-icon name="camera-video"></wa-icon></button>
+    <button class="rd-icon-btn" title="Полный экран"><wa-icon name="arrows-fullscreen"></wa-icon></button>
+  </div>
+</main>
+
+<!-- ===================== 2. РАЗДЕЛ: ГАРАЖ ===================== -->
+<main class="rd-page" data-screen="garage">
+  <header class="rd-topbar">
+    <button class="rd-back"><wa-icon name="arrow-left"></wa-icon><span>Назад</span></button>
+    <div class="rd-crumbs"><span class="up">Меню /</span><span class="here">Гараж</span></div>
+    <span class="grow"></span>
+    <span class="rd-chip money"><span class="dim">Баланс</span><span class="rd-money">2 400 ₽</span></span>
+  </header>
+  <nav class="rd-tabs">
+    <button class="rd-tab on">Мотоциклы <span class="n">15</span></button>
+    <button class="rd-tab">Окраска <span class="n">6</span></button>
+  </nav>
+  <div class="rd-body">
+    <ul class="rd-list">
+      <li><button class="rd-row"><span><b>Bajaj Boxer 100 ES</b><small>Мотоцикл · 90 км/ч</small></span><span class="rd-tag ok">Выбран</span></button></li>
+      <li><button class="rd-row on"><span><b>Bajaj Boxer 125</b><small>Мотоцикл · 98 км/ч</small></span><span class="rd-tag gold">700 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Qute</b><small>Квадрицикл · 70 км/ч</small></span><span class="rd-tag gold">1 800 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Boxer 150</b><small>Мотоцикл · 105 км/ч</small></span><span class="rd-tag gold">850 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Pulsar NS125</b><small>Стрит · 115 км/ч</small></span><span class="rd-tag gold">850 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Pulsar 150 NS</b><small>Стрит · 120 км/ч</small></span><span class="rd-tag gold">900 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Pulsar 180 NS</b><small>Стрит · 128 км/ч</small></span><span class="rd-tag gold">950 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Avenger 220</b><small>Круизер · 130 км/ч</small></span><span class="rd-tag gold">1 020 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Pulsar NS200</b><small>Стрит · 136 км/ч</small></span><span class="rd-tag gold">1 200 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Pulsar N250</b><small>Стрит · 140 км/ч</small></span><span class="rd-tag gold">1 500 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Dominar 250</b><small>Турер · 145 км/ч</small></span><span class="rd-tag gold">1 600 ₽</span></button></li>
+      <li><button class="rd-row"><span><b>Bajaj Dominar 400</b><small>Турер · 160 км/ч</small></span><span class="rd-tag warn">ещё 600 ₽</span></button></li>
+      <li><button class="rd-row locked"><span><b>Bajaj Dominar 1000</b><small>175 км/ч в заезде</small></span><span class="rd-tag dim">Закрыт</span></button></li>
+    </ul>
+    <section class="rd-detail">
+      <div class="rd-stage"><span class="rd-tag dim">3D · вращайте</span></div>
+      <div class="rd-spec">
+        <div>
+          <p class="type">Мотоцикл · не в гараже</p>
+          <h2>Bajaj Boxer 125</h2>
+        </div>
+        <span class="rd-tag gold">700 ₽</span>
+        <div class="rd-stats">
+          <div><span>Макс. скорость</span><b class="up">98 <small>км/ч</small></b></div>
+          <div><span>Разгон</span><b>21</b></div>
+          <div><span>Тюнинг</span><b>0 / 8</b></div>
+          <div><span>Тип</span><b>Мотоцикл</b></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="rd-actions">
+    <p class="note">После покупки останется <b>1 700 ₽</b></p>
+    <wa-button variant="neutral" appearance="outlined" class="ds-button ds-button-ghost">Назад <span class="rd-key" slot="end">Esc</span></wa-button>
+    <wa-button variant="brand" appearance="accent" class="ds-button ds-button-primary">Купить за 700 ₽</wa-button>
+  </footer>
+</main>
+
+<!-- ===================== 3. ШТОРКА: ПАУЗА ===================== -->
+<div class="rd-veil-ride" data-screen="pause"></div>
+<aside class="rd-sheet" data-screen="pause" aria-label="Пауза">
+  <header class="rd-sheet-head">
+    <div class="rd-grab"></div>
+    <p class="rd-kicker">Заезд приостановлен · таймеры стоят</p>
+    <h2 class="rd-title"><wa-icon name="pause-fill"></wa-icon>Пауза</h2>
+  </header>
+  <div class="rd-sheet-body">
+    <div class="rd-big">
+      <div><span>Пробег</span><b>4.7 км</b></div>
+      <div><span>Заработано</span><b class="rd-money">+340 ₽</b></div>
+    </div>
+    <div class="rd-meter"><span>Топливо <b>72%</b></span><i style="--v:72%"></i></div>
+    <div class="rd-wear">
+      <div class="rd-meter"><span>Шины <b>96%</b></span><i style="--v:96%"></i></div>
+      <div class="rd-meter"><span>Масло <b>88%</b></span><i style="--v:88%"></i></div>
+      <div class="rd-meter"><span>Свечи <b>91%</b></span><i style="--v:91%"></i></div>
+    </div>
+    <div class="rd-order">
+      <p class="rd-kicker">Заказ · Пиццерия «Боло»</p>
+      <p><span>До клиента 1.4 км</span><b>0:42</b></p>
+    </div>
+  </div>
+  <footer class="rd-sheet-foot">
+    <wa-button variant="brand" appearance="accent" class="ds-button ds-button-primary"><wa-icon slot="start" name="play-fill"></wa-icon>Продолжить <span class="rd-key" slot="end">Esc</span></wa-button>
+    <div class="pair">
+      <wa-button variant="neutral" appearance="outlined" class="ds-button ds-button-ghost"><wa-icon slot="start" name="gear"></wa-icon>Настройки</wa-button>
+      <wa-button variant="neutral" appearance="outlined" class="ds-button ds-button-ghost">В меню</wa-button>
+    </div>
+  </footer>
+</aside>
+
+<nav class="mk-switch">
+  <a href="?s=hub" data-s="hub">Хаб</a>
+  <a href="?s=garage" data-s="garage">Раздел: гараж</a>
+  <a href="?s=pause" data-s="pause">Шторка: пауза</a>
+</nav>
+
+<script type="module">
+import '@bajajgo/design';
+const q = new URLSearchParams(location.search);
+const s = q.get('s') || 'hub';
+document.body.dataset.show = s;
+document.body.classList.toggle('clean', q.has('clean'));
+document.getElementById('scene').classList.toggle('ride', s === 'pause');
+document.querySelectorAll('.mk-switch a').forEach((a) => a.classList.toggle('on', a.dataset.s === s));
+</script>
+</body>
+</html>

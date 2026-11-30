@@ -119,19 +119,6 @@ export function choiceGrid(title, cards) {
   return `<fieldset class="ds-choices">${legend}<div class="ds-choice-grid" role="radiogroup"${title ? ` aria-label="${esc(title)}"` : ''}>${items}</div></fieldset>`;
 }
 
-/**
- * Шапка экрана — одна на всю игру: надзаголовок (что это за место), под ним
- * заголовок экрана прописными; справа — кнопки или баланс (`aside`, готовая
- * разметка). Регистр задаёт CSS, строки можно писать как угодно.
- * @param {string} title @param {string} [kicker] @param {string} [iconName] @param {string} [aside]
- */
-export function heading(title, kicker, iconName, aside = '') {
-  const mark = iconName ? icon(iconName) : '';
-  const top = kicker ? `<p class="ds-kicker">${esc(kicker)}</p>` : '';
-  const side = aside ? `<div class="ds-head-aside">${aside}</div>` : '';
-  return `<header class="ds-head"><div class="ds-head-text">${top}<h2 class="ds-title">${mark}${esc(title)}</h2></div>${side}</header>`;
-}
-
 /** @param {string} message */
 export function note(message) {
   return `<p class="ds-note">${esc(message)}</p>`;
@@ -142,12 +129,6 @@ export function callout(message, tone) {
   const name = tone ? ` ds-callout-${tone}` : '';
   const variant = tone === 'ok' ? 'success' : tone === 'err' ? 'danger' : 'brand';
   return `<wa-callout class="ds-callout${name}" variant="${variant}" appearance="filled-outlined">${message}</wa-callout>`;
-}
-
-/** @param {{ id?: string, label: string, value: string }} options */
-export function currency(options) {
-  const id = options.id ? ` id="${esc(options.id)}"` : '';
-  return `<div class="ds-currency"><span>${esc(options.label)}</span><b${id}>${esc(options.value)}</b></div>`;
 }
 
 /** @param {string} label @param {string} value */
@@ -166,17 +147,6 @@ export function stats(rows) {
     const tone = row.tone || 'text';
     return `<div><dt>${esc(row.label)}</dt><dd class="ds-stat-${tone}">${esc(row.value)}</dd></div>`;
   }).join('')}</dl>`;
-}
-
-/**
- * @param {string} inner
- * @param {{ size?: 'default'|'narrow', tone?: 'default'|'danger', className?: string }} [options]
- */
-export function panel(inner, options = {}) {
-  const size = options.size === 'narrow' ? ' ds-panel-narrow' : '';
-  const tone = options.tone === 'danger' ? ' ds-panel-danger' : '';
-  const extra = options.className ? ` ${options.className}` : '';
-  return `<wa-card appearance="filled-outlined" class="ds-panel${size}${tone}${extra}">${inner}</wa-card>`;
 }
 
 /** @param {{ left?: string, right?: string, compact?: boolean }} [options] */
@@ -236,25 +206,107 @@ export function listItem(options) {
   </wa-button></li>`;
 }
 
+/* ---------- Каркасы экранов: хаб, страница, шторка ---------- */
+
 /**
- * @param {{ badge: string, actions: string, balance: string, footer: string, tools: string, biome?: string }} parts
+ * Главное меню. `start` и `items` — из hubStart/hubItem, `status` — плашки
+ * справа сверху (локация, баланс), `bike` — карточка выбранного мотоцикла.
+ * @param {{ start: string, items: string, status: string, bike?: string, footer: string, tools: string }} parts
  */
-export function menuScreen(parts) {
-  return `<div class="ds-menu">
-    <header class="ds-menu-top">
-      <div class="ds-menu-col">
-        ${logo()}
-        <p class="ds-badge">${parts.badge}</p>
-        ${parts.biome ? `<div class="ds-biome">${parts.biome}</div>` : ''}
-        <nav class="ds-stack" aria-label="Главное меню">${parts.actions}</nav>
-      </div>
-      ${parts.balance}
-    </header>
-    <footer class="ds-menu-bottom">
-      <p class="ds-footer">${esc(parts.footer)}</p>
-      <div class="ds-tools">${parts.tools}</div>
-    </footer>
+export function hubScreen(parts) {
+  return `<div class="ds-hub">
+    <div class="ds-hub-brand">${logo()}</div>
+    <div class="ds-hub-status">${parts.status}</div>
+    <nav class="ds-hub-nav" aria-label="Главное меню">${parts.start}${parts.items}</nav>
+    ${parts.bike ? `<section class="ds-hub-bike" aria-label="Выбранный мотоцикл">${parts.bike}</section>` : ''}
+    <div class="ds-hub-foot"><small>${esc(parts.footer)}</small>${parts.tools}</div>
   </div>`;
+}
+
+/** Главная кнопка хаба. @param {{ id: string, label: string, sub?: string, icon?: string }} o */
+export function hubStart(o) {
+  return `<button type="button" class="ds-hub-go" id="${esc(o.id)}">${icon(o.icon || 'play-fill')}<b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</button>`;
+}
+
+/** Пункт навигации хаба: номер, подпись, подсказка справа. @param {{ id: string, index: number, label: string, meta?: string, metaOn?: boolean }} o */
+export function hubItem(o) {
+  const idx = String(o.index).padStart(2, '0');
+  const meta = o.meta ? `<span class="meta${o.metaOn ? ' on' : ''}">${esc(o.meta)}</span>` : '<span></span>';
+  return `<button type="button" class="ds-hub-item" id="${esc(o.id)}"><span class="idx">${idx}</span><span class="lbl">${esc(o.label)}</span>${meta}</button>`;
+}
+
+/** Карточка выбранного мотоцикла в хабе. @param {{ name: string, linkId?: string, link?: string, facts: [string, string][] }} o */
+export function hubBike(o) {
+  const link = o.linkId ? `<button type="button" class="ds-link" id="${esc(o.linkId)}">${esc(o.link || 'Сменить')} ›</button>` : '';
+  return `<p class="ds-kicker">Выбранный мотоцикл</p>
+    <div class="ds-hub-bike-name"><b>${esc(o.name)}</b>${link}</div>
+    <div class="ds-hub-facts">${o.facts.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div>`;
+}
+
+/** Плашка «подпись — значение» (баланс). @param {{ id?: string, label: string, value: string }} o */
+export function chip(o) {
+  const id = o.id ? ` id="${esc(o.id)}"` : '';
+  return `<span class="ds-chip"><span>${esc(o.label)}</span><b${id}>${esc(o.value)}</b></span>`;
+}
+
+/**
+ * Страница раздела на весь экран. `body` — содержимое (прокручивается),
+ * `actions` — кнопки панели снизу (главная — последней), `note` — пояснение
+ * слева от них, `aside` — справа в верхней панели (баланс, кнопки).
+ * `pad: false` — тело без отступов (у страницы своя сетка во всю ширину).
+ * @param {{ title: string, crumb?: string, backId: string, aside?: string, body: string, actions?: string, note?: string, pad?: boolean, className?: string }} o
+ */
+export function page(o) {
+  const crumb = o.crumb === '' ? '' : `<span class="up">${esc(o.crumb || 'Меню')} /</span>`;
+  const aside = o.aside ? `<div class="ds-topbar-aside">${o.aside}</div>` : '';
+  const foot = o.actions || o.note
+    ? `<footer class="ds-actions"><p class="ds-actions-note">${o.note || ''}</p>${o.actions || ''}</footer>`
+    : '';
+  const pad = o.pad === false ? '' : ' ds-page-pad';
+  return `<section class="ds-page${o.className ? ' ' + o.className : ''}" aria-label="${esc(o.title)}">
+    <header class="ds-topbar">
+      <button type="button" class="ds-back" id="${esc(o.backId)}" title="Назад (Esc)">${icon('arrow-left')}<span>Назад</span></button>
+      <div class="ds-crumbs">${crumb}<h2 class="here">${esc(o.title)}</h2></div>
+      <span class="ds-grow"></span>${aside}
+    </header>
+    <div class="ds-page-body${pad}">${o.body}</div>
+    ${foot}
+  </section>`;
+}
+
+/**
+ * Окно поверх заезда: справа во всю высоту, на телефоне — снизу.
+ * `body` прокручивается, `actions` закреплены внизу (главная — первой).
+ * @param {{ title: string, kicker?: string, icon?: string, tone?: 'danger', body: string, actions?: string }} o
+ */
+export function sheet(o) {
+  const mark = o.icon ? icon(o.icon) : '';
+  const tone = o.tone === 'danger' ? ' ds-sheet-danger' : '';
+  return `<aside class="ds-sheet${tone}" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
+    <div class="ds-sheet-grab" aria-hidden="true"></div>
+    <header class="ds-sheet-head">${o.kicker ? `<p class="ds-kicker">${esc(o.kicker)}</p>` : ''}<h2 class="ds-title">${mark}${esc(o.title)}</h2></header>
+    <div class="ds-sheet-body">${o.body}</div>
+    ${o.actions ? `<footer class="ds-sheet-foot">${o.actions}</footer>` : ''}
+  </aside>`;
+}
+
+/**
+ * Строка выбираемого списка (мотоциклы в гараже): название, подпись, справа —
+ * метки. Отмеченная строка — с акцентной полосой слева.
+ * @param {{ on?: boolean, locked?: boolean, title: string, sub?: string, side?: string, data?: Record<string, string|number|boolean>, label?: string }} o
+ */
+export function selectRow(o) {
+  const cls = `ds-select${o.on ? ' on' : ''}${o.locked ? ' locked' : ''}`;
+  const cur = o.on ? ' aria-current="true"' : '';
+  return `<li><button type="button" class="${cls}"${cur}${dataAttrs(o.data)}>
+    <span class="ds-select-main"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>
+    ${o.side ? `<span class="ds-select-side">${o.side}</span>` : ''}
+  </button></li>`;
+}
+
+/** Две кнопки в ряд (второстепенные действия шторки). @param {string} a @param {string} b */
+export function pair(a, b) {
+  return `<div class="ds-pair">${a}${b}</div>`;
 }
 
 /* ---------- Шрифт: интерфейс и надписи на канвасе ---------- */

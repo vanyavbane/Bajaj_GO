@@ -4,9 +4,10 @@
  * Esc / P / кнопка ⏸ замораживают заезд вместе с таймером заказа.
  * Меню: продолжить, настройки, в главное меню (заработанное зачисляется).
  * ========================================================================= */
-import { button, heading, panel, stats } from '@bajajgo/design';
+import { button, pair, sheet, stats } from '@bajajgo/design';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
+import { showScreen } from '../ui/screen.js';
 import { formatClock } from './catalog.js';
 import { eco, fuelPercent, saveEco } from './store.js';
 
@@ -14,27 +15,27 @@ const $ = G.$;
 
 export function renderPauseMenu() {
   if (G.started && !G.ended) G.currentScreen = 'playing';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
-
   const order = eco.order;
   const orderValue = order ? `${order.restaurant} · ${formatClock(order.timeLeft)}` : 'нет';
 
-  overlay.innerHTML = panel(`
-      ${heading('ПАУЗА', 'ЗАЕЗД ПРИОСТАНОВЛЕН · ТАЙМЕРЫ СТОЯТ', 'pause-fill')}
-      ${stats([
+  showScreen('sheet', sheet({
+    title: 'Пауза',
+    kicker: 'Заезд приостановлен · таймеры стоят',
+    icon: 'pause-fill',
+    body: stats([
         { label: 'Пробег', value: runDistance(G.distance) },
         { label: 'Локация', value: G.biomePauseValue ? G.biomePauseValue() : '—' },
         { label: 'Заработано за заезд', value: rubles(creditRun(G.score, G.bankedOrderRun)) },
         { label: 'Баланс', value: rubles(G.bankPoints) },
         { label: 'Топливо', value: `${Math.round(fuelPercent())}%` },
         { label: 'Заказ', value: orderValue }
-      ])}
-      ${button({ id: 'pause-settings', icon: 'gear', label: 'НАСТРОЙКИ' })}
-      ${button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'ПРОДОЛЖИТЬ' })}
-      ${button({ id: 'pause-menu', label: 'В ГЛАВНОЕ МЕНЮ' })}
-  `, { size: 'narrow' });
+      ]),
+    actions: button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'Продолжить' })
+      + pair(
+        button({ id: 'pause-settings', icon: 'gear', label: 'Настройки' }),
+        button({ id: 'pause-menu', label: 'В меню' })
+      )
+  }));
 
   $('pause-resume').addEventListener('click', resumeGame);
   $('pause-menu').addEventListener('click', exitToMenuFromPause);

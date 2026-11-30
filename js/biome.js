@@ -242,6 +242,13 @@ function biomeMenuMarkup() {
   </div>`;
 }
 
+/** «Город · дальше Горы или МКАД» — подпись под кнопкой старта. */
+function biomeRouteText() {
+  const info = biomeDisplayInfo();
+  const next = info.choices.map((b) => BIOMES[b].short).join(' или ');
+  return next ? `${info.biome.short} · дальше ${next}` : info.biome.short;
+}
+
 function biomePauseValue() {
   const info = biomeDisplayInfo();
   return info.biome.short;
@@ -258,6 +265,7 @@ export function initBiome() {
   G.resetBiomeRun = resetBiomeRun;
   G.persistBiome = () => G.roads.persist();
   G.biomeMenuMarkup = biomeMenuMarkup;
+  G.biomeRouteText = biomeRouteText;
   G.biomePauseValue = biomePauseValue;
   G.hideBiomeBanner = hideBiomeBanner;
   G.showBiomeBanner = (biomeIndexValue) => showBiomeBanner(BIOMES[biomeIndexValue] || BIOMES[0]);

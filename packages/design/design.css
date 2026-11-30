@@ -230,7 +230,6 @@ wa-badge[variant='neutral'] { color: var(--bf-text-dim); }
 
 /* ---------- Кнопки ---------- */
 /* Экранные кнопки меню растягиваются на колонку. Лицо кнопки рисует Web Awesome. */
-.ds-stack > wa-button.ds-button,
 wa-button.ds-button-primary,
 wa-button.ds-button-ghost,
 wa-button.ds-button-danger {
@@ -238,7 +237,6 @@ wa-button.ds-button-danger {
   width: 100%;
   margin-top: 8px;
 }
-.ds-stack > wa-button.ds-button::part(button),
 wa-button.ds-button-primary::part(button),
 wa-button.ds-button-ghost::part(button),
 wa-button.ds-button-danger::part(button) {
@@ -300,35 +298,11 @@ button.ds-icon-button:active {
 }
 
 /* ---------- Панели и заголовки ---------- */
-wa-card.ds-panel {
-  display: block;
-  width: min(620px, 100%);
-  max-height: 92vh;
-  overflow: auto;
-}
-wa-card.ds-panel-narrow { width: min(520px, 96vw); }
-wa-card.ds-panel-danger {
-  width: min(440px, 100%);
-  --border-color: var(--wa-color-danger-50);
-}
 
-.ds-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin: 0 0 var(--sp-4);
-  padding-bottom: var(--sp-3);
-  border-bottom: 1px solid var(--bf-line);
-  text-align: left;
-}
-.ds-head-text { flex: 1 1 12em; min-width: 0; }
-.ds-head { flex-wrap: wrap; }
 @media (max-width: 600px) {
   .ds-title { font-size: var(--t-title); }
 }
-.ds-head-aside { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
-.ds-head .ds-kicker { margin: 0 0 var(--sp-1); }
+
 .ds-title {
   display: flex;
   align-items: center;
@@ -351,16 +325,14 @@ wa-card.ds-panel-danger {
   color: var(--bf-text-dim);
 }
 .ds-note,
-.ds-slider-hint,
-.ds-badge,
-.ds-footer {
+.ds-slider-hint {
   margin: 0 0 var(--sp-3);
   font-size: var(--t-small);
   font-weight: var(--w-regular);
   line-height: var(--lh-text);
   color: var(--bf-text-dim);
 }
-.ds-footer { margin: 0; }
+
 wa-callout.ds-callout { display: block; margin: 8px 0; }
 .ds-balance {
   display: inline-flex;
@@ -510,42 +482,8 @@ wa-card.ds-card-on { --border-color: var(--wa-color-brand-50); }
 }
 .ds-swatch-on { outline: 2px solid currentColor; outline-offset: 2px; }
 
-.ds-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(340px, 86vw);
-}
-.ds-stack .ds-button { margin-top: 0; }
-
 /* ---------- Главное меню ---------- */
-.ds-menu {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 28px 34px;
-  pointer-events: none;
-  /* Если экран ниже меню — оно прокручивается, а не обрезается. */
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.ds-menu-top,
-.ds-menu-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  width: 100%;
-}
-.ds-menu-bottom { align-items: flex-end; }
-.ds-menu-col {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: 390px;
-}
+
 .ds-logo-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .ds-speed { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .ds-speed span {
@@ -582,19 +520,9 @@ wa-card.ds-card-on { --border-color: var(--wa-color-brand-50); }
   -webkit-text-stroke: 2px #101926;
   text-shadow: 0 3px 0 #8a6a30, 0 6px 0 #101926, 0 8px 16px rgba(0, 0, 0, 0.75);
 }
-.ds-badge { display: block; margin: 0 0 10px; }
-.ds-currency {
-  pointer-events: auto;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.ds-currency b { white-space: nowrap; }
+
 /* Значок в кнопке — в строке, справа от подписи, а не висит на углу (так у Shoelace, откуда пришли): иначе на телефоне вылезает за экран. */
 wa-button.ds-button > wa-badge { position: static; translate: none; margin-left: var(--sp-2); }
-.ds-footer { pointer-events: auto; }
-.ds-tools { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 /* ---------- Вкладки, ползунок, флажок, карточки выбора ---------- */
 wa-tab-group.ds-tabs { display: block; margin: 8px 0 16px; }
@@ -712,32 +640,9 @@ wa-button.ds-choice::part(label) {
 
 /* ---------- Мобильная адаптация пакета ---------- */
 @media (max-width: 680px) {
-  .ds-menu {
-    padding: 10px;
-    justify-content: flex-end;
-    gap: 10px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .ds-menu-top {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    min-width: 0;
-  }
-  .ds-menu-col { max-width: 100%; width: 100%; align-items: stretch; min-width: 0; }
+
   .ds-logo-wrap { justify-content: flex-start; }
-  .ds-badge { text-align: left; word-break: break-word; }
-  .ds-biome { max-width: 100%; }
-  .ds-stack { width: 100%; max-width: 100%; gap: 10px; }
-  .ds-stack .ds-button { min-height: 48px; }
-  .ds-currency { width: 100%; justify-content: space-between; }
-  .ds-menu-bottom { flex-direction: column; align-items: stretch; gap: 8px; }
-  .ds-footer { text-align: center; }
-  .ds-tools { justify-content: flex-end; }
-  .ds-tools .ds-icon-button { width: 44px; height: 44px; }
-  .ds-panel { max-height: calc(100vh - 20px); }
-  .ds-panel-narrow { width: 100%; }
+
   wa-card.ds-card::part(body) { flex-direction: column; }
   .ds-card-main { width: 100%; }
   .ds-card-main header { flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -753,7 +658,7 @@ wa-button.ds-choice::part(label) {
   .ds-seg .ds-button { flex: 1 1 calc(50% - 4px); white-space: normal; word-break: break-word; min-width: 0; }
   .ds-stats { grid-template-columns: 1fr; }
   .ds-rows { max-height: none; }
-  .ds-panel-danger { width: 100%; }
+
   .ds-inline,
   .ds-field { min-width: 0; }
   .ds-inline > span { word-break: break-word; }
@@ -762,15 +667,280 @@ wa-button.ds-choice::part(label) {
 
 /* Низкий ландшафт (телефон боком): кнопки меню в две колонки, «Начать заезд» — на всю ширину. */
 @media (orientation: landscape) and (max-height: 480px) {
-  .ds-menu { padding: 12px 16px; gap: 8px; justify-content: flex-start; }
-  .ds-stack { display: grid; grid-template-columns: 1fr 1fr; width: min(560px, 62vw); gap: 6px; }
-  .ds-stack > :first-child { grid-column: 1 / -1; }
-  .ds-stack .ds-button { min-height: 40px; }
+
   .ds-logo-wrap { margin-bottom: 0; }
 }
 
 @media (max-width: 380px) {
   .ds-choice-grid { grid-template-columns: 1fr; }
-  .ds-stack .ds-button { min-height: 46px; }
-  .ds-currency { font-size: var(--t-body); }
+
+}
+
+/* =========================================================================
+ * КАРКАСЫ ЭКРАНОВ: ХАБ, СТРАНИЦА, ШТОРКА
+ * -------------------------------------------------------------------------
+ * Каждый экран игры собран из одного из трёх каркасов (index.js):
+ *   hubScreen — главное меню: навигация слева, сцена справа;
+ *   page      — разделы (гараж, экипировка, достижения, настройки): на весь
+ *               экран, верхняя панель «Назад · Меню / Раздел · баланс», тело,
+ *               закреплённая панель действий снизу;
+ *   sheet     — окна поверх заезда (пауза, остановки, ДТП, авария): справа
+ *               во всю высоту, на телефоне — снизу; игра остаётся видна.
+ * Своих рамок, отступов и медиа-запросов экраны не заводят.
+ * ========================================================================= */
+:root {
+  --ds-pad: 40px;
+  --ds-bar-h: 56px;
+  --ds-veil: rgba(5, 8, 12, .92);
+  --ds-page-bg: rgba(6, 9, 13, .96);
+  --ds-sheet-bg: rgba(9, 13, 19, .95);
+}
+
+/* ---------- Хаб ---------- */
+.ds-hub {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-columns: minmax(360px, 30vw) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--sp-5) var(--ds-pad);
+  padding: 32px var(--ds-pad);
+  overflow-y: auto; scrollbar-width: thin;
+  background: linear-gradient(90deg, var(--ds-veil) 0%, rgba(5, 8, 12, .78) 24%, rgba(5, 8, 12, .15) 48%, transparent 62%);
+}
+.ds-hub-brand { grid-area: 1 / 1; }
+.ds-hub-brand .ds-logo-wrap { margin: 0; }
+.ds-hub-status { grid-area: 1 / 2; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); align-items: flex-start; }
+.ds-hub-nav { grid-area: 2 / 1; align-self: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ds-hub-go {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px var(--sp-3); align-items: center;
+  margin-bottom: var(--sp-4);
+  padding: 18px 20px;
+  border: 0; border-radius: 2px;
+  background: var(--wa-color-brand-50, #337fa8);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  color: var(--bf-text); text-align: left; cursor: pointer;
+  font-family: var(--ds-font);
+  transition: background .15s;
+}
+.ds-hub-go:hover, .ds-hub-go:focus-visible { background: var(--wa-color-brand-60, #4f9ccc); outline: none; }
+.ds-hub-go > wa-icon { grid-row: 1 / 3; font-size: 28px; }
+.ds-hub-go b { font-size: var(--t-heading); font-weight: var(--w-bold); letter-spacing: var(--track-caps); text-transform: uppercase; line-height: 1; }
+.ds-hub-go span { font-size: var(--t-small); color: var(--wa-color-brand-90, #d4eef9); }
+.ds-hub-item {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-3);
+  padding: 13px 14px 13px 0;
+  border: 0; border-left: 2px solid transparent;
+  background: none; color: var(--bf-text); text-align: left; cursor: pointer;
+  font-family: var(--ds-font);
+  transition: background .15s, border-color .15s;
+}
+.ds-hub-item .idx { padding-left: 12px; font: var(--w-semi) var(--t-caption)/1 var(--bf-mono); color: var(--bf-text-mute); }
+.ds-hub-item .lbl { font-size: var(--t-title); font-weight: var(--w-semi); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--wa-color-neutral-80, #d8e1ea); }
+.ds-hub-item .meta { font-size: var(--t-small); color: var(--bf-text-dim); white-space: nowrap; }
+.ds-hub-item .meta.on { color: var(--bf-accent); }
+.ds-hub-item:hover, .ds-hub-item:focus-visible {
+  outline: none;
+  border-left-color: var(--bf-accent);
+  background: linear-gradient(90deg, rgba(111, 195, 232, .16), transparent 80%);
+}
+.ds-hub-item:hover .lbl, .ds-hub-item:focus-visible .lbl { color: var(--bf-text); }
+.ds-hub-item:hover .idx, .ds-hub-item:focus-visible .idx { color: var(--bf-accent); }
+.ds-hub-bike { grid-area: 3 / 1; display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--bf-line); }
+.ds-hub-bike .ds-kicker { margin: 0; }
+.ds-hub-bike-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.ds-hub-bike-name b { font-size: var(--t-title); font-weight: var(--w-bold); }
+.ds-link {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--ds-font); font-size: var(--t-small); font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--bf-accent);
+}
+.ds-link:hover { color: var(--wa-color-brand-80, #a9dcf2); }
+.ds-hub-facts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); color: var(--bf-text-dim); font-size: var(--t-small); }
+.ds-hub-facts b { display: block; color: var(--bf-text); font-size: var(--t-value); font-variant-numeric: tabular-nums; }
+.ds-hub-foot { grid-area: 3 / 2; justify-self: end; align-self: end; display: flex; align-items: center; gap: var(--sp-3); }
+.ds-hub-foot small { color: var(--bf-text-mute); font-size: var(--t-caption); }
+.ds-hub-foot .ds-icon-button { width: 40px; height: 40px; }
+
+/* ---------- Выбираемый список ---------- */
+.ds-select-list { margin: 0; padding: var(--sp-2) 0; list-style: none; }
+.ds-select-list > li { margin: 0; }
+.ds-select {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+  width: 100%;
+  padding: 11px var(--sp-5) 11px calc(var(--ds-pad) - 2px);
+  border: 0; border-left: 2px solid transparent; background: none;
+  color: var(--bf-text); text-align: left; cursor: pointer; font-family: var(--ds-font);
+}
+.ds-select:hover, .ds-select:focus-visible { outline: none; background: rgba(111, 195, 232, .07); }
+.ds-select.on { border-left-color: var(--bf-accent); background: linear-gradient(90deg, rgba(111, 195, 232, .17), rgba(111, 195, 232, .04)); }
+.ds-select-main { min-width: 0; }
+.ds-select-main b { display: block; font-size: var(--t-body); font-weight: var(--w-semi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-select-main small { display: block; color: var(--bf-text-dim); font-size: var(--t-small); }
+.ds-select.locked .ds-select-main b { color: var(--bf-text-dim); }
+.ds-select-side { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+
+/* ---------- Плашки (баланс, локация) ---------- */
+.ds-chip {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  min-height: 34px; padding: 6px 12px;
+  border: 1px solid var(--bf-line); border-radius: 2px;
+  background: rgba(10, 14, 20, .72);
+  font-size: var(--t-small); font-weight: var(--w-semi);
+  white-space: nowrap;
+}
+.ds-chip > span { color: var(--bf-text-dim); font-weight: var(--w-regular); }
+.ds-chip > b { font-size: var(--t-value); font-variant-numeric: tabular-nums; color: var(--bf-signal); }
+
+/* ---------- Страница ---------- */
+.ds-page {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-rows: var(--ds-bar-h) minmax(0, 1fr) auto;
+  background: var(--ds-page-bg);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  text-align: left;
+}
+.ds-topbar {
+  display: flex; align-items: center; gap: var(--sp-4);
+  min-width: 0;
+  padding: 0 var(--ds-pad);
+  border-bottom: 1px solid var(--bf-line);
+}
+.ds-back {
+  display: inline-flex; align-items: center; gap: var(--sp-2); flex: none;
+  height: 36px; padding: 0 12px 0 8px;
+  border: 1px solid var(--bf-line); border-radius: 2px; background: none; color: var(--bf-text); cursor: pointer;
+  font-family: var(--ds-font); font-size: var(--t-small); font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps); text-transform: uppercase;
+}
+.ds-back:hover, .ds-back:focus-visible { border-color: var(--bf-line-strong); outline: none; }
+.ds-crumbs { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.ds-crumbs .up { font-size: var(--t-small); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--bf-text-dim); white-space: nowrap; }
+.ds-crumbs .here {
+  margin: 0; min-width: 0;
+  font-size: var(--t-title); font-weight: var(--w-bold); letter-spacing: var(--track-caps); text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ds-grow { flex: 1; }
+.ds-topbar-aside { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.ds-page-body { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+/* Тело с отступами (обычные страницы); страницы со своей сеткой берут .ds-page-flush. */
+.ds-page-body.ds-page-pad { padding: var(--sp-5) var(--ds-pad); }
+.ds-page-pad > .ds-narrow { max-width: 760px; }
+
+/* Вкладки страницы (wa-tab-group в теле страницы — под верхней панелью). */
+.ds-page-body > wa-tab-group.ds-tabs { margin: 0; }
+.ds-page-body > wa-tab-group.ds-tabs::part(nav) { padding: 0 var(--ds-pad); border-bottom: 1px solid var(--bf-line); }
+.ds-page-body > wa-tab-group.ds-tabs { --track-color: transparent; --indicator-color: var(--bf-accent); }
+.ds-page-body > wa-tab-group.ds-tabs wa-tab::part(tab) {
+  padding: 14px 0 12px; margin-right: var(--sp-5);
+  font-size: var(--t-small); font-weight: var(--w-semi); letter-spacing: var(--track-label); text-transform: uppercase;
+}
+.ds-page-body > wa-tab-group.ds-tabs wa-tab-panel { --padding: var(--sp-5) var(--ds-pad); }
+.ds-page-body > wa-tab-group.ds-tabs .ds-tab-body { max-width: 760px; }
+
+.ds-actions {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: 14px var(--ds-pad);
+  border-top: 1px solid var(--bf-line);
+  background: rgba(8, 12, 17, .96);
+}
+.ds-actions-note { flex: 1; min-width: 0; margin: 0; color: var(--bf-text-dim); font-size: var(--t-small); }
+.ds-actions-note b { color: var(--bf-text); font-weight: var(--w-semi); }
+.ds-actions wa-button.ds-button { flex: 0 0 auto; width: auto; min-width: 200px; margin: 0; }
+
+/* ---------- Шторка ---------- */
+#overlay.mode-sheet { background: linear-gradient(90deg, rgba(5, 8, 12, .15), rgba(5, 8, 12, .5) 60%, rgba(5, 8, 12, .66)); }
+#overlay.mode-sheet.tone-danger { background: linear-gradient(90deg, rgba(120, 20, 28, .25), rgba(60, 10, 14, .55) 60%, rgba(30, 6, 8, .7)); }
+.ds-sheet {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(460px, 100vw);
+  border-left: 1px solid var(--bf-line);
+  background: var(--ds-sheet-bg);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, .45);
+  text-align: left;
+  animation: ds-sheet-in .22s ease-out;
+}
+.ds-sheet-danger { border-left: 2px solid var(--bf-danger); }
+@keyframes ds-sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ds-sheet-grab { display: none; }
+.ds-sheet-head { padding: 28px 28px 18px; border-bottom: 1px solid var(--bf-line); }
+.ds-sheet-head .ds-kicker { margin: 0 0 6px; }
+.ds-sheet-danger .ds-sheet-head .ds-title > wa-icon { color: var(--bf-danger); }
+.ds-sheet-body { min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: var(--sp-4); padding: 20px 28px; }
+.ds-sheet-body > * { margin: 0; }
+.ds-sheet-foot { display: flex; flex-direction: column; gap: var(--sp-2); padding: 18px 28px 28px; border-top: 1px solid var(--bf-line); }
+.ds-sheet-foot wa-button.ds-button { width: 100%; margin: 0; }
+.ds-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+/* Цифры в шторке крупные: это то, ради чего её открыли. */
+.ds-sheet .ds-stats { grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.ds-sheet .ds-stats dd { font-size: var(--t-heading); line-height: 1.05; }
+
+/* ---------- Телефон ---------- */
+@media (max-width: 680px) {
+  :root { --ds-pad: 16px; --ds-bar-h: 52px; }
+  .ds-hub {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(40px, 1fr) auto auto auto;
+    gap: var(--sp-3);
+    padding: max(14px, env(safe-area-inset-top)) var(--ds-pad) max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, var(--ds-veil) 0%, rgba(5, 8, 12, .86) 50%, rgba(5, 8, 12, .2) 74%, rgba(5, 8, 12, .55) 100%);
+  }
+  .ds-hub-brand { grid-area: 1 / 1; }
+  .ds-hub-brand .ds-logo { font-size: 38px; }
+  .ds-hub-status { grid-area: 3 / 1; justify-self: stretch; justify-content: space-between; }
+  .ds-hub-nav { grid-area: 4 / 1; }
+  .ds-hub-go { padding: 14px 16px; margin-bottom: var(--sp-2); }
+  .ds-hub-go b { font-size: var(--t-title); }
+  .ds-hub-item { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 11px 12px 11px 0; min-height: 44px; }
+  .ds-hub-item .lbl { font-size: var(--t-value); }
+  .ds-hub-bike { grid-area: 5 / 1; }
+  .ds-hub-foot { grid-area: 1 / 1; justify-self: end; align-self: start; }
+  .ds-hub-foot small { display: none; }
+
+  .ds-topbar { gap: var(--sp-3); }
+  .ds-back { width: 40px; justify-content: center; padding: 0; }
+  .ds-back span { display: none; }
+  .ds-crumbs .up { display: none; }
+  .ds-actions { flex-wrap: wrap; gap: var(--sp-2); padding: 12px var(--ds-pad) max(12px, env(safe-area-inset-bottom)); }
+  .ds-actions-note { flex-basis: 100%; text-align: center; }
+  .ds-actions wa-button.ds-button { flex: 1 1 0; min-width: 0; }
+
+  #overlay.mode-sheet { background: linear-gradient(0deg, rgba(5, 8, 12, .75), rgba(5, 8, 12, .25) 60%); }
+  .ds-sheet {
+    top: auto; left: 0; width: 100%;
+    max-height: 86dvh;
+    border-left: 0; border-top: 1px solid var(--bf-line-strong);
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, .5);
+    animation-name: ds-sheet-up;
+  }
+  .ds-sheet-danger { border-left: 0; border-top: 2px solid var(--bf-danger); }
+  @keyframes ds-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .ds-sheet-grab { display: block; width: 44px; height: 4px; margin: 10px auto 0; border-radius: 2px; background: var(--bf-line-strong); }
+  .ds-sheet-head { padding: 12px 20px 14px; }
+  .ds-sheet-body { padding: 16px 20px; gap: var(--sp-3); }
+  .ds-sheet .ds-stats dd { font-size: var(--t-title); }
+  .ds-sheet-foot { padding: 14px 20px max(16px, env(safe-area-inset-bottom)); }
+}
+
+/* Низкий ландшафт (телефон боком): шторка справа, но уже; хаб — две колонки кнопок. */
+@media (orientation: landscape) and (max-height: 480px) {
+  :root { --ds-pad: 16px; --ds-bar-h: 48px; }
+  .ds-hub { padding: 10px var(--ds-pad); gap: var(--sp-2) var(--ds-pad); grid-template-columns: minmax(0, 60vw) minmax(0, 1fr); }
+  .ds-hub-brand .ds-logo { font-size: 34px; }
+  .ds-hub-nav { align-self: start; display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--sp-2); }
+  .ds-hub-go { grid-column: 1 / -1; margin-bottom: var(--sp-1); padding: 10px 14px; }
+  .ds-hub-go b { font-size: var(--t-title); }
+  .ds-hub-item { padding: 8px 10px 8px 0; }
+  .ds-hub-item .lbl { font-size: var(--t-body); }
+  .ds-hub-item .meta { display: none; }
+  .ds-hub-bike { display: none; }
+  .ds-sheet { width: min(420px, 60vw); }
+  .ds-sheet-head { padding: 14px 20px 10px; }
+  .ds-sheet-body { padding: 12px 20px; gap: var(--sp-3); }
+  .ds-sheet .ds-stats dd { font-size: var(--t-title); }
+  .ds-sheet-foot { padding: 10px 20px 14px; }
+  .ds-actions { padding: 8px var(--ds-pad); }
 }

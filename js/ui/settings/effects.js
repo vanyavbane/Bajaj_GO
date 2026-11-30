@@ -1,6 +1,7 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
-import { button, callout, check, heading, inline, note, panel, slider } from '@bajajgo/design';
+import { button, callout, check, inline, note, page, slider } from '@bajajgo/design';
 import { G } from '../../state.js';
+import { showScreen } from '../screen.js';
 import {
   continueFromSettings,
   fxState,
@@ -16,11 +17,14 @@ export function renderMotionBlurSettings(backFn, fromPause) {
   setSettingsReturn(backFn || (() => openSettingsScreen('lighting', 'menu')));
   const v = G.visual;
 
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
-  overlay.innerHTML = panel(`
-      ${heading('MOTION BLUR', 'КИНЕМАТОГРАФИЧНОЕ РАЗМЫТИЕ НА СКОРОСТИ', 'wind')}
+  showScreen('page', page({
+    title: 'Motion blur',
+    crumb: 'Настройки',
+    backId: 'mb-back',
+    note: 'Кинематографичное размытие на скорости',
+    actions: button({ id: 'mb-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' })
+      + (fromPause ? button({ id: 'mb-continue', variant: 'primary', icon: 'play-fill', label: 'Продолжить' }) : ''),
+    body: `<div class="ds-narrow">
       ${inline('Включить эффект', button({ id: 'mb-toggle', variant: 'compact', label: fxState(v.motionBlur), pressed: v.motionBlur }))}
       ${slider({
         id: 'mb-range',
@@ -36,10 +40,8 @@ export function renderMotionBlurSettings(backFn, fromPause) {
       ${check({ id: 'mb-comfort', label: 'Уменьшить укачивание', checked: v.motionBlurComfort })}
       ${note('Размытие сильнее по краям, центр и полосы сверху/снизу остаются чёткими. HUD и мотоцикл игрока не размываются.')}
       ${callout('Авто-режим: на слабых устройствах эффект снижается или отключается автоматически.', '')}
-      ${button({ id: 'mb-reset', icon: 'arrow-counterclockwise', label: 'СБРОСИТЬ' })}
-      ${button({ id: 'mb-back', icon: 'arrow-left', label: 'НАЗАД' })}
-      ${fromPause ? button({ id: 'mb-continue', variant: 'primary', icon: 'play-fill', label: 'ПРОДОЛЖИТЬ' }) : ''}
-  `, { size: 'narrow' });
+    </div>`
+  }));
 
   const range = /** @type {HTMLInputElement} */ ($('mb-range'));
   const valueEl = $('mb-val');
@@ -78,11 +80,14 @@ export function renderGodRaysSettings(backFn, fromPause) {
   setSettingsReturn(backFn || (() => openSettingsScreen('lighting', 'menu')));
   const v = G.visual;
 
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
-  overlay.innerHTML = panel(`
-      ${heading('ЛУЧИ ОТ СОЛНЦА', 'GOD RAYS · СВЕТОВЫЕ ЛУЧИ СКВОЗЬ ОБЛАКА', 'sun')}
+  showScreen('page', page({
+    title: 'Лучи от солнца',
+    crumb: 'Настройки',
+    backId: 'gr-back',
+    note: 'God rays · световые лучи сквозь облака',
+    actions: button({ id: 'gr-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' })
+      + (fromPause ? button({ id: 'gr-continue', variant: 'primary', icon: 'play-fill', label: 'Продолжить' }) : ''),
+    body: `<div class="ds-narrow">
       ${inline('Включить эффект', button({ id: 'gr-toggle', variant: 'compact', label: fxState(v.godRays), pressed: v.godRays }))}
       ${slider({
         id: 'gr-range',
@@ -106,10 +111,8 @@ export function renderGodRaysSettings(backFn, fromPause) {
       })}
       ${note('Лучи видны только днём и на закате, когда солнце не закрыто тучами. Во время дождя, ночью и в тоннеле лучи автоматически скрываются.')}
       ${callout('Авто-режим: на слабых устройствах эффект снижается или отключается автоматически.', '')}
-      ${button({ id: 'gr-reset', icon: 'arrow-counterclockwise', label: 'СБРОСИТЬ' })}
-      ${button({ id: 'gr-back', icon: 'arrow-left', label: 'НАЗАД' })}
-      ${fromPause ? button({ id: 'gr-continue', variant: 'primary', icon: 'play-fill', label: 'ПРОДОЛЖИТЬ' }) : ''}
-  `, { size: 'narrow' });
+    </div>`
+  }));
 
   const range = /** @type {HTMLInputElement} */ ($('gr-range'));
   const valueEl = $('gr-val');

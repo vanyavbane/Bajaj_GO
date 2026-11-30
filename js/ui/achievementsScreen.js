@@ -3,9 +3,10 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { button, heading, iconButton, stats } from '@bajajgo/design';
+import { chip, page } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
+import { showScreen } from './screen.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 
 const $ = G.$;
@@ -23,9 +24,6 @@ function achievementValueText(def, value) {
 
 export function renderAchievements() {
   G.currentScreen = 'achievements';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-achievements';
 
   const stats = G.getPlayerStats ? G.getPlayerStats() : {};
   const progress = Array.isArray(stats.achievements) ? stats.achievements : [];
@@ -69,13 +67,13 @@ export function renderAchievements() {
       </article>`;
   }).join('');
 
-  overlay.innerHTML = `
-    <wa-card class="ach-shell">
-      <div class="ach-head">${heading('Достижения', 'Прогресс', '', iconButton({ id: 'ach-close', icon: 'x-lg', title: 'Закрыть' }))}</div>
-      <div class="ach-grid">${tiles}</div>
-      <footer class="ach-foot">${button({ id: 'ach-back', icon: 'arrow-left', label: 'Назад в меню' })}</footer>
-    </wa-card>`;
+  const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
+  showScreen('page', page({
+    title: 'Достижения',
+    backId: 'ach-back',
+    aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
+    body: `<div class="ach-grid">${tiles}</div>`
+  }));
 
-  $('ach-close').addEventListener('click', G.renderMainMenu);
   $('ach-back').addEventListener('click', G.renderMainMenu);
 }

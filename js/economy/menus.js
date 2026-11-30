@@ -4,7 +4,7 @@
  * Ресторан (заказ на доставку), АЗС, СТО (замена деталей), тюнинг на
  * остановке. Пустой бак: эвакуатор до АЗС за 1000 ₽ или «своим ходом» 5 км/ч.
  * ========================================================================= */
-import { balance, button, callout, card, heading, listItem, panel, rows, tag } from '@bajajgo/design';
+import { balance, button, callout, card, listItem, rows, sheet, tag } from '@bajajgo/design';
 import { meters, rubles, shortfall } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import {
@@ -46,17 +46,18 @@ function renderRestaurantMenu(index) {
     note = `Заказ на доставку из <b>${r.name}</b>.<br>После подтверждения на дороге появится маркер заказчика.`;
   }
 
-  openModal(panel(`
-      ${heading(r.name.toUpperCase(), 'СЪЕЗД · ДОСТАВКА ЕДЫ', r.icon)}
-      ${callout(`<b>${r.badge}</b> · ${note}`)}
-      ${button({
-        id: 'rest-order',
-        variant: 'primary',
-        label: busy ? 'ЗАКАЗ УЖЕ АКТИВЕН' : 'ВЗЯТЬ ЗАКАЗ НА ДОСТАВКУ',
-        disabled: busy
-      })}
-      ${exitMenuBackButton()}
-  `, { size: 'narrow' }), 'exit');
+  openModal(sheet({
+    title: r.name,
+    kicker: 'Съезд · доставка еды',
+    icon: r.icon,
+    body: callout(`<b>${r.badge}</b> · ${note}`),
+    actions: button({
+      id: 'rest-order',
+      variant: 'primary',
+      label: busy ? 'Заказ уже активен' : 'Взять заказ на доставку',
+      disabled: busy
+    }) + exitMenuBackButton()
+  }), 'exit');
 
   const orderBtn = $('rest-order');
   if (orderBtn && !busy) {
@@ -86,20 +87,21 @@ function renderFuelMenu(opts = {}) {
   const full = G.fuelM >= FUEL_RANGE_M - 1;
   const canPay = G.bankPoints >= REFUEL_PRICE;
 
-  openModal(panel(`
-      ${heading('АЗС', 'СЪЕЗД · ЗАПРАВКА', 'fuel-pump')}
-      ${balance('БАЛАНС', rubles(G.bankPoints))}
-      ${opts.message ? callout(opts.message) : ''}
-      ${callout(`${opts.viaTow ? 'Эвакуатор доставил вас на ближайшую АЗС.<br>' : ''}Бак: <b>${pct}%</b> · запас хода ≈ <b>${meters(G.fuelM)}</b>.<br>Полного бака хватает на ${meters(FUEL_RANGE_M)}.`)}
-      ${button({
-        id: 'fuel-fill',
-        variant: 'primary',
-        label: full ? 'БАК ПОЛОН' : `ЗАЛИТЬ ПОЛНЫЙ БАК — ${REFUEL_PRICE} ₽`,
-        disabled: !canPay || full
-      })}
-      ${(!canPay && !full) ? callout(`Не хватает ${rubles(shortfall(REFUEL_PRICE, G.bankPoints))}.`) : ''}
-      ${exitMenuBackButton()}
-  `, { size: 'narrow' }), 'exit');
+  openModal(sheet({
+    title: 'АЗС',
+    kicker: 'Съезд · заправка',
+    icon: 'fuel-pump',
+    body: balance('Баланс', rubles(G.bankPoints))
+      + (opts.message ? callout(opts.message, 'ok') : '')
+      + callout(`${opts.viaTow ? 'Эвакуатор доставил вас на ближайшую АЗС.<br>' : ''}Бак: <b>${pct}%</b> · запас хода ≈ <b>${meters(G.fuelM)}</b>.<br>Полного бака хватает на ${meters(FUEL_RANGE_M)}.`)
+      + ((!canPay && !full) ? callout(`Не хватает ${rubles(shortfall(REFUEL_PRICE, G.bankPoints))}.`, 'err') : ''),
+    actions: button({
+      id: 'fuel-fill',
+      variant: 'primary',
+      label: full ? 'Бак полон' : `Залить полный бак — ${REFUEL_PRICE} ₽`,
+      disabled: !canPay || full
+    }) + exitMenuBackButton()
+  }), 'exit');
 
   $('fuel-fill').addEventListener('click', () => {
     if (G.bankPoints < REFUEL_PRICE || G.fuelM >= FUEL_RANGE_M - 1) return;
@@ -130,20 +132,21 @@ export function openFuelEmpty() {
   G.keys.gas = false;
   const canPay = G.bankPoints >= TOW_PRICE;
 
-  openModal(panel(`
-      ${heading('БЕНЗИН ЗАКОНЧИЛСЯ', 'МОТОЦИКЛ ЗАГЛОХ · ВЫБЕРИТЕ ДЕЙСТВИЕ', 'fuel-pump')}
-      ${balance('БАЛАНС', rubles(G.bankPoints))}
-      ${callout(`Можно вызвать эвакуатор до ближайшей АЗС за <b>${TOW_PRICE} ₽</b> (заправка на месте — ещё ${REFUEL_PRICE} ₽) или отказаться и ехать своим ходом с ограничением <b>${LIMP_MAX_SPEED} км/ч</b>.`)}
-      ${button({
-        id: 'fuel-tow',
-        variant: 'primary',
-        icon: 'truck-front',
-        label: `ЭВАКУАТОР ДО АЗС — ${TOW_PRICE} ₽`,
-        disabled: !canPay
-      })}
-      ${canPay ? '' : callout(`Не хватает ${rubles(shortfall(TOW_PRICE, G.bankPoints))} на эвакуатор.`)}
-      ${button({ id: 'fuel-selftow', label: `ОТКАЗАТЬСЯ · ЕХАТЬ СВОИМ ХОДОМ (${LIMP_MAX_SPEED} КМ/Ч)` })}
-  `, { size: 'narrow' }), 'critical');
+  openModal(sheet({
+    title: 'Бензин закончился',
+    kicker: 'Мотоцикл заглох · выберите действие',
+    icon: 'fuel-pump',
+    body: balance('Баланс', rubles(G.bankPoints))
+      + callout(`Можно вызвать эвакуатор до ближайшей АЗС за <b>${TOW_PRICE} ₽</b> (заправка на месте — ещё ${REFUEL_PRICE} ₽) или отказаться и ехать своим ходом с ограничением <b>${LIMP_MAX_SPEED} км/ч</b>.`)
+      + (canPay ? '' : callout(`Не хватает ${rubles(shortfall(TOW_PRICE, G.bankPoints))} на эвакуатор.`, 'err')),
+    actions: button({
+      id: 'fuel-tow',
+      variant: 'primary',
+      icon: 'truck-front',
+      label: `Эвакуатор до АЗС — ${TOW_PRICE} ₽`,
+      disabled: !canPay
+    }) + button({ id: 'fuel-selftow', label: `Отказаться · своим ходом (${LIMP_MAX_SPEED} км/ч)` })
+  }), 'critical');
 
   $('fuel-tow').addEventListener('click', () => {
     if (G.bankPoints < TOW_PRICE) return;
@@ -190,14 +193,16 @@ function renderServiceMenu(message = '') {
     });
   }).join('');
 
-  openModal(panel(`
-      ${heading('СТО', 'СЪЕЗД · РЕМОНТ И ОБСЛУЖИВАНИЕ', 'wrench')}
-      ${balance('БАЛАНС', `${rubles(G.bankPoints)} · ${bike.name}`)}
-      ${message ? callout(message) : ''}
-      ${callout('Изношенные детали ухудшают торможение, динамику и максимальную скорость. После замены ресурс сбрасывается на 100%.')}
-      ${rows(list)}
-      ${exitMenuBackButton()}
-  `, { size: 'narrow' }), 'exit');
+  openModal(sheet({
+    title: 'СТО',
+    kicker: 'Съезд · ремонт и обслуживание',
+    icon: 'wrench',
+    body: balance('Баланс', `${rubles(G.bankPoints)} · ${bike.name}`)
+      + (message ? callout(message, 'ok') : '')
+      + callout('Изношенные детали ухудшают торможение, динамику и максимальную скорость. После замены ресурс сбрасывается на 100%.')
+      + rows(list),
+    actions: exitMenuBackButton()
+  }), 'exit');
 
   $('overlay').querySelectorAll('[data-service]').forEach(btn => {
     if (!(btn instanceof HTMLElement)) return;
@@ -248,13 +253,15 @@ function renderStopTuning(message = '', statusType = '') {
     });
   }).join('');
 
-  openModal(panel(`
-      ${heading('ТЮНИНГ', 'СЪЕЗД · ДОВОДКА ТЕКУЩЕГО МОТОЦИКЛА', 'tools')}
-      ${balance('БАЛАНС', `${rubles(G.bankPoints)} · ${bike.name} · макс. ${eff.maxSpeed} км/ч`)}
-      ${message ? callout(message, statusType === 'err' ? 'err' : 'ok') : ''}
-      ${rows(cardsHtml)}
-      ${exitMenuBackButton()}
-  `, { size: 'narrow' }), 'exit');
+  openModal(sheet({
+    title: 'Тюнинг',
+    kicker: 'Съезд · доводка текущего мотоцикла',
+    icon: 'tools',
+    body: balance('Баланс', `${rubles(G.bankPoints)} · ${bike.name} · макс. ${eff.maxSpeed} км/ч`)
+      + (message ? callout(message, statusType === 'err' ? 'err' : 'ok') : '')
+      + rows(cardsHtml),
+    actions: exitMenuBackButton()
+  }), 'exit');
 
   const tuningRoot = $('overlay');
   tuningRoot.querySelectorAll('[data-buy-upg]').forEach(btn => {

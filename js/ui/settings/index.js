@@ -4,9 +4,10 @@
  * Общий экран с вкладками. Разметка вкладок — tabs.js, подэкраны эффектов —
  * effects.js, возврат и сообщения — chrome.js.
  * ========================================================================= */
-import { button, heading, panel, tabs } from '@bajajgo/design';
+import { button, page, tabs } from '@bajajgo/design';
 import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
 import { G } from '../../state.js';
+import { showScreen } from '../screen.js';
 import {
   bindOpenSettings,
   setControlsInfo,
@@ -27,7 +28,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const overlay = $('overlay');
   const tabGroup = overlay.querySelector('wa-tab-group.ds-tabs');
   const stay = G.currentScreen === 'settings'
-    && overlay.classList.contains('mode-shop')
+    && overlay.classList.contains('mode-page')
     && !!tabGroup
     && !!overlay.querySelector('#settings-back');
 
@@ -37,10 +38,6 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     else G.renderMainMenu();
   });
 
-  if (!stay) {
-    overlay.style.display = 'flex';
-    overlay.className = 'mode-shop';
-  }
 
   const g = G.graphics;
   const v = G.visual;
@@ -61,29 +58,31 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     ['debug', 'Отладка']
   ];
 
-  const settingsMarkup = () => panel(`
-      ${heading('Настройки', 'Параметры игры')}
-      ${tabs(tabItems, tab, {
-        graphics: settingsTabBody('graphics', g, v, option),
-        lighting: settingsTabBody('lighting', g, v, option),
-        camera: settingsTabBody('camera', g, v, option),
-        controls: settingsTabBody('controls', g, v, option),
-        sound: settingsTabBody('sound', g, v, option),
-        debug: settingsTabBody('debug', g, v, option)
-      })}
-      ${button({ id: 'settings-back', icon: 'arrow-left', label: 'НАЗАД' })}
-  `, { size: 'narrow' });
+  const settingsMarkup = () => page({
+    title: 'Настройки',
+    crumb: from === 'pause' ? 'Пауза' : 'Меню',
+    backId: 'settings-back',
+    pad: false,
+    body: tabs(tabItems, tab, {
+      graphics: settingsTabBody('graphics', g, v, option),
+      lighting: settingsTabBody('lighting', g, v, option),
+      camera: settingsTabBody('camera', g, v, option),
+      controls: settingsTabBody('controls', g, v, option),
+      sound: settingsTabBody('sound', g, v, option),
+      debug: settingsTabBody('debug', g, v, option)
+    })
+  });
 
   let root = overlay;
   if (!stay) {
-    overlay.innerHTML = settingsMarkup();
+    showScreen('page', settingsMarkup());
     $('settings-back').addEventListener('click', () => G.leaveSettings());
   } else {
-    const card = overlay.querySelector('wa-card.ds-panel');
+    const card = overlay.querySelector('.ds-page-body');
     const scroll = card ? card.scrollTop : 0;
     const host = overlay.querySelector(`wa-tab-panel[name="${tab}"] .ds-tab-body`);
     if (host) host.innerHTML = settingsTabBody(tab, g, v, option);
-    else overlay.innerHTML = settingsMarkup();
+    else showScreen('page', settingsMarkup());
     root = /** @type {HTMLElement} */ (host) || overlay;
     const tabs = /** @type {any} */ (tabGroup);
     if (host && tabs) tabs.active = tab;

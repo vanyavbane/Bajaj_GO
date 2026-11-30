@@ -4,7 +4,7 @@
  * Без заказа ДТП заканчивает заезд. С заказом — выбор: скорая и лекарства
  * за 250 ₽ (заезд и заказ продолжаются) или конец заезда.
  * ========================================================================= */
-import { balance, button, callout, heading, panel } from '@bajajgo/design';
+import { balance, button, callout, sheet } from '@bajajgo/design';
 import { rubles, shortfall } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { MEDKIT_PRICE } from './catalog.js';
@@ -44,20 +44,22 @@ export function handleAccident(car) {
   G.speed = Math.max(0, G.speed * 0.2);
   const canPay = G.bankPoints >= MEDKIT_PRICE;
 
-  openModal(panel(`
-      ${heading('ДТП', 'У ВАС АКТИВНЫЙ ЗАКАЗ · ВЫБЕРИТЕ ДЕЙСТВИЕ', 'exclamation-triangle-fill')}
-      ${balance('БАЛАНС', rubles(G.bankPoints))}
-      ${callout(`Скорая помощь и лекарства стоят <b>${MEDKIT_PRICE} ₽</b>. После оплаты заезд продолжается, заказ «${order.restaurant}» сохраняется.`)}
-      ${button({
-        id: 'acc-med',
-        variant: 'primary',
-        icon: 'hospital',
-        label: `СКОРАЯ + ЛЕКАРСТВА — ${MEDKIT_PRICE} ₽`,
-        disabled: !canPay
-      })}
-      ${canPay ? '' : callout(`Недостаточно денег на лекарства (${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}). Остаётся только закончить заезд.`)}
-      ${button({ id: 'acc-end', label: 'ОТКАЗАТЬСЯ · ЗАЕЗД ЗАКОНЧИТСЯ' })}
-  `, { size: 'narrow' }), 'critical');
+  openModal(sheet({
+    title: 'ДТП',
+    kicker: 'У вас активный заказ · выберите действие',
+    icon: 'exclamation-triangle-fill',
+    tone: 'danger',
+    body: balance('Баланс', rubles(G.bankPoints))
+      + callout(`Скорая помощь и лекарства стоят <b>${MEDKIT_PRICE} ₽</b>. После оплаты заезд продолжается, заказ «${order.restaurant}» сохраняется.`)
+      + (canPay ? '' : callout(`Недостаточно денег на лекарства (${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}). Остаётся только закончить заезд.`, 'err')),
+    actions: button({
+      id: 'acc-med',
+      variant: 'primary',
+      icon: 'hospital',
+      label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
+      disabled: !canPay
+    }) + button({ id: 'acc-end', label: 'Отказаться · заезд закончится' })
+  }), 'critical', { tone: 'danger' });
 
   $('acc-med').addEventListener('click', () => {
     if (G.bankPoints < MEDKIT_PRICE) return;

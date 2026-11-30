@@ -426,6 +426,7 @@ export interface GameState {
   resetBiomeRun: () => void;
   persistBiome: () => void;
   biomeMenuMarkup: () => string;
+  biomeRouteText: () => string;
   biomePauseValue: () => string;
   showBiomeBanner: (biomeIndex: number) => void;
   hideBiomeBanner: () => void;

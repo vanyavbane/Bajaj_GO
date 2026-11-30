@@ -4,13 +4,14 @@
  * startGame сбрасывает заезд и показывает HUD; crashGame зачисляет
  * заработанное и показывает итог.
  * ========================================================================= */
-import { button, heading, panel, stats } from '@bajajgo/design';
+import { button, sheet, stats } from '@bajajgo/design';
 import { isNightish } from '../engine/sound/audio.ts';
 import { initialGearboxState } from '../engine/ride/gearbox.ts';
 import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.ts';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
+import { showScreen } from './screen.js';
 
 const $ = G.$;
 
@@ -125,21 +126,20 @@ export function crashGame() {
   $('badge-oncoming').hidden = true;
   if (G.clearFeed) G.clearFeed();
 
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-crash';
-
-  overlay.innerHTML = panel(`
-      ${heading('АВАРИЯ', 'ЗАЕЗД ОКОНЧЕН · МОМЕНТ СТОЛКНОВЕНИЯ', 'exclamation-triangle-fill')}
-      ${stats([
+  showScreen('sheet', sheet({
+    title: 'Авария',
+    kicker: 'Заезд окончен · момент столкновения',
+    icon: 'exclamation-triangle-fill',
+    tone: 'danger',
+    body: stats([
         { label: 'Пройденная дистанция', value: runDistance(G.distance) },
         { label: 'Перелетено машин', value: `${G.totalCarsJumpedRun} шт. (+${rubles(G.totalJumpBonusRun)})`, tone: 'signal' },
         { label: 'Заработано за заезд', value: `+${rubles(earned)}`, tone: 'gold' },
         { label: 'Баланс в банке', value: rubles(G.bankPoints) }
-      ])}
-      ${button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'ИГРАТЬ СНОВА' })}
-      ${button({ id: 'crash-menu', label: 'В ГЛАВНОЕ МЕНЮ' })}
-  `, { tone: 'danger' });
+      ]),
+    actions: button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' })
+      + button({ id: 'crash-menu', label: 'В главное меню' })
+  }), { tone: 'danger' });
 
   $('crash-restart').addEventListener('click', startGame);
   $('crash-menu').addEventListener('click', G.renderMainMenu);
