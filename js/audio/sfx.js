@@ -6,7 +6,7 @@ import {
   SFX_KEYS,
   allowSfx,
 } from '../engine/sound/audio.ts';
-import { ensureContext, load, warnOnce } from './core.js';
+import { ensureContext, getNoise, load, warnOnce } from './core.js';
 import { st } from './state.js';
 
 export function playSfx(key, opts = {}) {
@@ -35,6 +35,59 @@ export function playSfx(key, opts = {}) {
     source.start();
   } catch (error) {
     warnOnce(`play:${key}`, `Не удалось воспроизвести ${fileKey}`, error);
+  }
+}
+
+/**
+ * Шаг пешего варианта: короткий процедурный удар подошвы без MP3-файла.
+ * Лёгкий шум даёт трение асфальта, низкий тон — «топ ногой».
+ */
+export function playFootstep(side = 'L') {
+  if (!st.settings || !st.settings.soundOn) return;
+  const audioCtx = ensureContext();
+  if (!audioCtx) return;
+  const noiseBuffer = getNoise();
+  if (!noiseBuffer) return;
+  const left = side !== 'R';
+  const t = audioCtx.currentTime;
+  try {
+    const source = audioCtx.createBufferSource();
+    source.buffer = noiseBuffer;
+    source.playbackRate.value = (left ? 0.92 : 1.05) * (0.94 + Math.random() * 0.12);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = left ? 520 : 610;
+    filter.Q.value = 0.7;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.16, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(st.buses.sfx);
+    source.start(t, Math.random() * 1.5);
+    source.stop(t + 0.14);
+    source.onended = () => {
+      try { source.disconnect(); filter.disconnect(); gain.disconnect(); } catch { /* уже отключено */ }
+    };
+
+    const thump = audioCtx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(left ? 92 : 104, t);
+    thump.frequency.exponentialRampToValueAtTime(48, t + 0.09);
+    const thumpGain = audioCtx.createGain();
+    thumpGain.gain.setValueAtTime(0.0001, t);
+    thumpGain.gain.exponentialRampToValueAtTime(0.1, t + 0.008);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    thump.connect(thumpGain);
+    thumpGain.connect(st.buses.sfx);
+    thump.start(t);
+    thump.stop(t + 0.12);
+    thump.onended = () => {
+      try { thump.disconnect(); thumpGain.disconnect(); } catch { /* уже отключено */ }
+    };
+  } catch (error) {
+    warnOnce('footstep', 'Не удалось воспроизвести шаг', error);
   }
 }
 

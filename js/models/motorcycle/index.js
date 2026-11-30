@@ -165,23 +165,14 @@ export function buildMotorcycle() {
   /* ---------- гонщик ---------- */
   const riderRig = buildDetailedRider('seat');
   const riderGroup = riderRig.group;
-  // Сидячая поза на баджадже
+  // Сидячая поза на баджадже. Пеший вариант меняет её через applyWalk.
   riderGroup.position.set(0, 0.78, 0.08);
   riderGroup.rotation.x = -0.34;
-  const j = riderRig.joints;
-  j.torso.rotation.x = -0.12;
-  j.head.rotation.x = -0.1;
-  j.helmet.rotation.y = Math.PI; // визор вперёд по ходу байка
-  for (const side of [-1, 1]) {
-    const k = side < 0 ? 'L' : 'R';
-    const s = j.sides[k];
-    s.hip.rotation.x = -0.75 * 0.9;
-    s.knee.rotation.x = 0.95;
-    s.shoulder.rotation.set(0.55, side * -0.12, side * 0.18);
-    s.elbow.rotation.x = 1.05;
-  }
+  riderRig.applyRide();
+  riderRig.joints.helmet.rotation.y = Math.PI; // визор вперёд по ходу байка
   G.bikeThirdPersonBody.add(riderGroup);
   G.bikeThirdPersonRider = riderGroup;
+  G.bikeThirdPersonRig = riderRig;
 
   /* ---------- тюнинг ---------- */
   const tuneUpgradedBrakesGroup = new THREE.Group();

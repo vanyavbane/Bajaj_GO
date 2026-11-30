@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isWalkerBike } from './engine/ride/walker.ts';
 import { G } from './state.js';
 import { buildMotorcycle } from './models/motorcycle/index.js';
 import { buildQuteExterior } from './models/qute.js';
@@ -43,8 +44,8 @@ export function initBike() {
 
   // Переключение внешнего вида мотоцикла: Pulsar (базовая модель), Boxer или Avenger.
   // Общие колёса/двигатель/тюнинг остаются на месте — меняются только обвесы и посадка.
-  function applyBikeVariant() {
-    const selected = G.selectedBike();
+  function applyBikeVariant(selected = G.selectedBike()) {
+    const isWalker = isWalkerBike(selected);
     const variant = selected.variant || 'pulsar';
     const isBoxer = variant === 'boxer';
     const isAvenger = variant === 'avenger';
@@ -79,9 +80,64 @@ export function initBike() {
       // группа bikeThirdPersonBody. Флаг сбрасываем, чтобы после отладки или
       // переключения вида райдер не остался невидимым.
       G.bikeThirdPersonRider.visible = true;
-      G.bikeThirdPersonRider.position.set(0, isAvenger ? -0.2 : 0, isAvenger ? 0.08 : 0);
-      G.bikeThirdPersonRider.rotation.x = isAvenger ? 0.08 : 0;
+      if (isWalker) {
+        // Без мотоцикла райдер стоит на дороге и бежит: поза и высота другие.
+        G.bikeThirdPersonRider.position.set(0, 0, 0);
+        G.bikeThirdPersonRider.rotation.x = 0;
+        if (G.bikeThirdPersonRig) G.bikeThirdPersonRig.applyWalk(0);
+      } else {
+        G.bikeThirdPersonRider.position.set(0, isAvenger ? -0.2 : 0, isAvenger ? 0.08 : 0);
+        G.bikeThirdPersonRider.rotation.x = isAvenger ? 0.08 : 0;
+        if (G.bikeThirdPersonRig) G.bikeThirdPersonRig.applyRide();
+      }
     }
+
+    if (G.bikeSpotLights) {
+      for (const light of G.bikeSpotLights) light.visible = !isWalker;
+    }
+
+    // У пешего варианта остаётся только райдер: рама, колёса, обвесы и
+    // кокпит прячутся, чтобы не было «мотоцикла без мотоцикла».
+    if (isWalker) {
+      for (const data of Object.values(bike.versionGroups)) {
+        data.chassis.visible = false;
+        data.tp.visible = false;
+        data.fender.visible = false;
+      }
+      if (bike.wheelStyles) {
+        for (const style of Object.values(bike.wheelStyles)) {
+          style.front.visible = false;
+          style.rear.visible = false;
+        }
+      }
+      // Сами шины живут вне стилей колёс: прячем обе корневые группы.
+      if (G.frontWheelGroup) G.frontWheelGroup.visible = false;
+      if (G.rearWheelGroup) G.rearWheelGroup.visible = false;
+      if (G.bikeVariantGroups) {
+        G.bikeVariantGroups.boxer.visible = false;
+        G.bikeVariantGroups.avenger.visible = false;
+      }
+      if (G.bikeThirdPersonVariants) {
+        G.bikeThirdPersonVariants.pulsar.visible = false;
+        G.bikeThirdPersonVariants.boxer.visible = false;
+        G.bikeThirdPersonVariants.avenger.visible = false;
+      }
+      for (const fender of bike.allFenders) fender.visible = false;
+      for (const fender of Object.values(bike.frontFenders)) fender.visible = false;
+      G.frontWheelGroup.position.z = -1.42;
+      for (const group of [
+        G.bikeCockpitGroup, G.bikeCockpitHandlebarGroup, G.pulsarCockpitGroup,
+        G.avengerCockpitGroup, G.boxerCockpitGroup, G.dominarCockpitGroup,
+        G.bikeCockpitTankGroup, G.boxerCockpitTankGroup, G.avengerCockpitTankGroup,
+        G.dominarCockpitTankGroup
+      ]) {
+        if (group) group.visible = false;
+      }
+      return;
+    }
+
+    if (G.frontWheelGroup) G.frontWheelGroup.visible = true;
+    if (G.rearWheelGroup) G.rearWheelGroup.visible = true;
 
     // У Avenger длинная вилка выносит переднее колесо вперёд. Тюнинг-диски
     // висят на группе колеса, поэтому переезжают вместе с ним.
@@ -118,6 +174,18 @@ export function initBike() {
 
   function applyVisualTuningToModel() {
     applyBikeVariant();
+    if (isWalkerBike(G.selectedBike())) {
+      for (const group of [
+        bike.tuneUpgradedBrakesGroup, bike.tuneZeroFilterGroup, bike.tuneCarbReplaceGroup,
+        bike.tuneCarbScrewMesh, bike.tuneIridiumPlugGroup, bike.tuneSprocketMesh,
+        bike.tuneChainGuard, bike.tuneBikeWindshieldExt
+      ]) {
+        if (group) group.visible = false;
+      }
+      for (const disc of bike.tuneUpgradedBrakesGroup.userData.discs || []) disc.visible = false;
+      if (pit.tuneBikeWindshieldCockpit) pit.tuneBikeWindshieldCockpit.visible = false;
+      return;
+    }
     const installed = new Set(G.getBikeTuningRecord(G.selectedBikeId).installed);
     const hasFilter = installed.has('zero_filter');
     const hasCarb = installed.has('carb_replace');
@@ -154,5 +222,6 @@ export function initBike() {
     bike.tuneSprocketMesh.visible = hasSprocket;
     bike.tuneChainGuard.visible = hasSprocket;
   }
+  G.applyBikeVariant = applyBikeVariant;
   G.applyVisualTuningToModel = applyVisualTuningToModel;
 }

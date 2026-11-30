@@ -9,8 +9,9 @@
  *   pose.js       — посадка байка на дорогу и вращение колёс
  *   driftSmoke.js — дым дрифта
  * ========================================================================= */
-import { stepGearbox } from '../engine/ride/gearbox.ts';
+import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.ts';
 import { oncomingMultiplier } from '../engine/ride/rules.js';
+import { isWalkerBike } from '../engine/ride/walker.ts';
 import { blankStuntState } from '../engine/ride/stunts.ts';
 import { G } from '../state.js';
 import { resetDriftSmoke } from './driftSmoke.js';
@@ -80,14 +81,18 @@ function animate(now) {
   tickTransientTimers(dt);
 
   const bike = G.selectedBike();
+  const isWalker = isWalkerBike(bike);
   const effStats = G.getBikeEffectiveStats(bike.id);
-  G.applyWearToStats(effStats);
+  // У пешего варианта нет двигателя: износ не должен поднимать его 최대лку до 45 км/ч.
+  if (!isWalker) G.applyWearToStats(effStats);
   G.frameStats = effStats;
   const isQute = effStats.isQute;
 
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
-  // и падают при переключении. Саму скорость она не меняет.
-  G.gearbox = stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
+  // и падают при переключении. Пеший вариант её вообще не использует.
+  G.gearbox = isWalker
+    ? initialGearboxState()
+    : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
 
   if (G.audio) {
     G.audio.setGameplayActive(G.started && !G.ended);

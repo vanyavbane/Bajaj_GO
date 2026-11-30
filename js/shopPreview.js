@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { bikePaint } from './engine/ride/vehicle.js';
+import { isWalkerBike } from './engine/ride/walker.ts';
 
 /**
  * Витрина магазина: отдельная мини-сцена на своём WebGLRenderer.
@@ -167,56 +168,74 @@ export function initShopPreview() {
 
   function cloneVehicle(bike) {
     const p = buildPaths();
+    const isWalker = isWalkerBike(bike);
     const isQute = bike.vType === 'qute' || bike.vType === 'yura';
-    let root;
+    const selected = G.selectedBike();
+    // Поза райдера общая для всех мотоциклов. Пешему нужна своя, поэтому
+    // перед клоном временно переставляем модель, а после — возвращаем игровую.
+    const needWalkOverride = isWalker && !isWalkerBike(selected) && typeof G.applyBikeVariant === 'function';
+    if (needWalkOverride) G.applyBikeVariant(bike);
+    try {
+      let root;
 
-    if (isQute) {
-      root = G.quteExteriorGroup.clone(true);
-      const yura = nodeAt(root, p.quteYura);
-      if (yura) yura.visible = bike.vType === 'yura';
-      const deflector = nodeAt(root, p.quteWindshield);
-      if (deflector) deflector.visible = false;
-    } else {
-      root = G.bikeChassisGroup.clone(true);
-      for (const path of p.containers) {
-        const node = nodeAt(root, path);
-        if (node) node.visible = true;
-      }
-      for (const [id, data] of Object.entries(p.versions)) {
-        const on = id === bike.id;
-        const chassis = nodeAt(root, data.chassis);
-        const tp = nodeAt(root, data.tp);
-        const fender = nodeAt(root, data.fender);
-        if (chassis) chassis.visible = on;
-        if (tp) tp.visible = on;
-        if (fender) fender.visible = on;
-      }
-      const rider = nodeAt(root, p.rider);
-      if (rider) rider.visible = false;
+      if (isWalker) {
+        // Ни рамы, ни колёс: витрина показывает только бегущего райдера.
+        root = new THREE.Group();
+        const rider = G.bikeThirdPersonRider ? G.bikeThirdPersonRider.clone(true) : null;
+        if (rider) {
+          rider.visible = true;
+          root.add(rider);
+        }
+      } else if (isQute) {
+        root = G.quteExteriorGroup.clone(true);
+        const yura = nodeAt(root, p.quteYura);
+        if (yura) yura.visible = bike.vType === 'yura';
+        const deflector = nodeAt(root, p.quteWindshield);
+        if (deflector) deflector.visible = false;
+      } else {
+        root = G.bikeChassisGroup.clone(true);
+        for (const path of p.containers) {
+          const node = nodeAt(root, path);
+          if (node) node.visible = true;
+        }
+        for (const [id, data] of Object.entries(p.versions)) {
+          const on = id === bike.id;
+          const chassis = nodeAt(root, data.chassis);
+          const tp = nodeAt(root, data.tp);
+          const fender = nodeAt(root, data.fender);
+          if (chassis) chassis.visible = on;
+          if (tp) tp.visible = on;
+          if (fender) fender.visible = on;
+        }
+        const rider = nodeAt(root, p.rider);
+        if (rider) rider.visible = false;
 
-      const chosenStyle = p.versions[bike.id] ? p.versions[bike.id].style : null;
-      for (const [style, pair] of Object.entries(p.wheels)) {
-        const on = style === chosenStyle;
-        const front = nodeAt(root, pair.front);
-        const rear = nodeAt(root, pair.rear);
-        if (front) front.visible = on;
-        if (rear) rear.visible = on;
+        const chosenStyle = p.versions[bike.id] ? p.versions[bike.id].style : null;
+        for (const [style, pair] of Object.entries(p.wheels)) {
+          const on = style === chosenStyle;
+          const front = nodeAt(root, pair.front);
+          const rear = nodeAt(root, pair.rear);
+          if (front) front.visible = on;
+          if (rear) rear.visible = on;
+        }
+        // У Avenger длинная вилка: колесо в клоне стоит так же, как в заезде.
+        const frontWheel = nodeAt(root, p.frontWheel);
+        if (frontWheel) frontWheel.position.z = bike.variant === 'avenger' ? -1.78 : -1.42;
+        // Тюнинг в витрине не показываем: у просматриваемого мотоцикла он свой.
+        for (const path of p.tuning) {
+          const node = nodeAt(root, path);
+          if (node) node.visible = false;
+        }
       }
-      // У Avenger длинная вилка: колесо в клоне стоит так же, как в заезде.
-      const frontWheel = nodeAt(root, p.frontWheel);
-      if (frontWheel) frontWheel.position.z = bike.variant === 'avenger' ? -1.78 : -1.42;
-      // Тюнинг в витрине не показываем: у просматриваемого мотоцикла он свой.
-      for (const path of p.tuning) {
-        const node = nodeAt(root, path);
-        if (node) node.visible = false;
-      }
+
+      root.visible = true;
+      // Постобработка заезда переводит всю технику на слой 1 (см. postfx.js),
+      // а камера витрины по умолчанию видит только слой 0 — возвращаем модель на него.
+      root.traverse(obj => obj.layers.set(0));
+      return root;
+    } finally {
+      if (needWalkOverride) G.applyBikeVariant(selected);
     }
-
-    root.visible = true;
-    // Постобработка заезда переводит всю технику на слой 1 (см. postfx.js),
-    // а камера витрины по умолчанию видит только слой 0 — возвращаем модель на него.
-    root.traverse(obj => obj.layers.set(0));
-    return root;
   }
 
   function rebuild(bike, color) {

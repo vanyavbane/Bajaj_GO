@@ -23,7 +23,8 @@ import { applySettings, ensureContext, getStorage, load, onBufferLoaded, persist
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
 import { playThunder, refreshRain, setRain } from './weather.js';
-import { playSfx, playTone } from './sfx.js';
+import { isWalkerBike } from '../engine/ride/walker.ts';
+import { playFootstep, playSfx, playTone } from './sfx.js';
 import { st } from './state.js';
 
 export function initAudio() {
@@ -52,7 +53,15 @@ export function initAudio() {
     st.inRun = true;
     st.paused = false;
     st.active = true;
-    st.engineId = bikeId || G.selectedBikeId || 'boxer100es';
+    const bike = G.bikeCatalog && G.bikeCatalog.find(b => b.id === bikeId);
+    const walker = isWalkerBike(bike);
+    if (walker) {
+      // У пешего варианта нет мотора: ни файла, ни запасных осцилляторов.
+      stopEngine(0.1);
+      st.engineId = '';
+    } else {
+      st.engineId = bikeId || G.selectedBikeId || 'boxer100es';
+    }
     st.night = !!nightish;
     st.lastSpeed = 0;
     st.lastMaxSpeed = 1;
@@ -62,7 +71,7 @@ export function initAudio() {
     st.lastGas = false;
     st.boostUntil = 0;
     if (st.ctx) rampParam(st.gameplayGain.gain, 1, 0.2);
-    refreshEngine();
+    if (!walker) refreshEngine();
     refreshAmbient();
   }
 
@@ -102,7 +111,7 @@ export function initAudio() {
     if (gas && !st.lastGas) st.boostUntil = nowMs + 100;
     st.lastGas = gas;
     const boost = gas || nowMs < st.boostUntil ? 1.08 : 1;
-    modulateEngine(engineRate(st.lastRpmFrac) * boost, engineGain(st.lastRpmFrac));
+    if (st.engineId) modulateEngine(engineRate(st.lastRpmFrac) * boost, engineGain(st.lastRpmFrac));
     if (st.windLoop) rampParam(st.windLoop.gain.gain, windGain(st.lastSpeed), 0.15);
     if (typeof opts.night === 'boolean' && opts.night !== st.night) {
       st.night = opts.night;
@@ -175,6 +184,7 @@ export function initAudio() {
     setRainSound: setRain,
     playThunder,
     playSfx,
+    playFootstep,
     playTone,
     playClick() {
       playSfx('click');
