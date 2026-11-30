@@ -23,6 +23,17 @@ const SMOKE = `async () => {
   const DRAW_CALL_BUDGET = ${DRAW_CALL_BUDGET};
   const B = window.__bajaj, G = B.G;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Езда — перемоткой (__bajaj.fastForward): та же симуляция без ожидания.
+  // Звук и окна, которые живут по часам браузера, ждут настоящее время (sleep).
+  // Пока игра идёт, байк на асфальте: по кадру за кадром, а не только в конце.
+  let worstOff = 0;
+  const play = async (ms) => {
+    for (let left = ms; left > 0; left -= 1000 / 60) {
+      B.fastForward(1 / 60);
+      worstOff = Math.max(worstOff, B.offAsphalt());
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  };
   const issues = [];
   const step = (name) => { window.__smokeStep = name; };
   const finite = () => [G.playerS, G.laneOffset, G.bikeRoot.position.x, G.bikeRoot.position.y, G.bikeRoot.position.z].every(Number.isFinite);
@@ -31,7 +42,7 @@ const SMOKE = `async () => {
   step('старт');
   G.startGame();
   B.setKeys({ gas: true, brake: false, left: false, right: false });
-  await sleep(1200);
+  await play(1200);
   if (!(G.playerS > 1)) issues.push('байк не поехал: playerS ' + G.playerS);
   if (!finite()) issues.push('NaN в позе после старта');
   // Трафик ездит: машины на дороге, позиции конечные.
@@ -68,7 +79,7 @@ const SMOKE = `async () => {
   // Ремонт дороги: площадка встаёт и видна.
   step('ремонт');
   const repair = B.forceRepair({ force: true });
-  await sleep(300);
+  await play(300);
   if (repair.spawned && !(G.repairPool || []).some((slot) => slot.active && slot.group.visible)) issues.push('ремонт есть, а площадки не видно');
   if (!Number.isFinite(G.repairEvent.s)) issues.push('NaN в месте ремонта');
 
@@ -77,7 +88,7 @@ const SMOKE = `async () => {
   for (const mode of ['exit', 'straight']) {
     step(mode + ': новый заезд');
     G.startGame();
-    await sleep(150);
+    await play(150);
     const ix = G.roads.interchange();
     if (!ix) { issues.push('нет развязки впереди'); break; }
     // Ставим байк за 25 м до носа клина и даём проехать его на 110 км/ч.
@@ -88,11 +99,11 @@ const SMOKE = `async () => {
     const core = sec.lanes.filter((l) => l.direction === 'with' && !l.aux);
     G.laneOffset = mode === 'exit' && aux ? G.roads.carry(aux.offset, G.playerS, G.playerS + 24) : core[0].offset;
     G.speed = 0;
-    await sleep(250);
+    await play(250);
     // Перед клином каждая дорога в пределах видимости нарисована своими кусками
     // (roadSurface/chunks.js) — независимо от того, куда ведёт маршрут.
     step(mode + ': видимость дорог');
-    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await sleep(50);
+    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await play(50);
     const here = G.roads.embed(G.playerS, G.laneOffset);
     const drawn = G.roadChunks.drawn();
     for (const road of G.roads.net.all()) {
@@ -130,13 +141,13 @@ const SMOKE = `async () => {
     G.accidentCooldown = 10;
     const before = G.roads.ride.roadId;
     step(mode + ': проезд клина');
-    await sleep(1400);
+    await play(1400);
     const road = G.roads.net.get(G.roads.ride.roadId);
     roadsBefore.push(before + '→' + road.id);
     if (mode === 'exit' && road.kind !== 'ramp') issues.push('из полосы торможения байк не ушёл на съезд (' + road.id + ')');
     if (road.kind === 'ramp') {
       // Съезд однополосный: весь трафик биома в нём вставал в пробку.
-      await sleep(1500);
+      await play(1500);
       const onRamp = G.trafficPool.filter((c) => c.active && c.roadId === road.id);
       if (onRamp.length > 5) issues.push('на съезде ' + onRamp.length + ' машин — пробка');
       const stuck = onRamp.filter((c) => c.speedKmh < 3 && !c.repairQueued);
@@ -170,6 +181,7 @@ const SMOKE = `async () => {
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');
     if (Math.abs(G.laneOffset) > 40) issues.push('lat улетел на клине: ' + G.laneOffset);
   }
+  if (worstOff > 0.6) issues.push('байк выезжал за асфальт на ' + worstOff.toFixed(2) + ' м (клин, съезд, старт)');
   B.setKeys({ gas: false });
 
   // 3. Звук: контекст, двигатель заезда, обороты, громкость, конец заезда.
