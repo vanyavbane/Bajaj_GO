@@ -28,6 +28,9 @@ export function syncStopTrack() {
   exitPrevS = G.playerS;
 }
 
+/** Дальше этого впереди остановка ещё может переехать из развязки, метры. */
+const STOP_MOVE_AHEAD_M = 150;
+
 export function updateStops(dt = 0) {
   exitPulseT += dt;
   const fromS = exitPrevS == null ? G.playerS : exitPrevS;
@@ -40,8 +43,6 @@ export function updateStops(dt = 0) {
     if (e.s < G.playerS - 50) {
       maxS += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
       // Остановка не встаёт в развязку: там полоса торможения и съезд.
-      // Шагов не больше 25 (3 км): если маршрут впереди кончается съездом, вся
-      // даль — «развязка», и неограниченный цикл вешал игру на подъезде к клину.
       for (let tries = 0; tries < 25 && G.roads.nearJunction(maxS, 80); tries++) maxS += 120;
       e.s = maxS;
       e.side = exitSideAt(e.s);
@@ -49,6 +50,14 @@ export function updateStops(dt = 0) {
       e.used = false;
       e.zoneFlash = 0;
       e.pulsePhase = Math.random() * Math.PI * 2;
+      updateExitSign(e);
+    }
+    // Маршрут впереди сменился (байк ушёл в полосу торможения или вернулся),
+    // и та же точка одометра теперь в развязке — например на съезде. Пока
+    // остановка далеко, она переезжает дальше; вблизи прыжок был бы на глазах.
+    if (e.s - G.playerS > STOP_MOVE_AHEAD_M && G.roads.nearJunction(e.s, 80)) {
+      for (let tries = 0; tries < 25 && G.roads.nearJunction(e.s, 80); tries++) e.s += 120;
+      e.side = exitSideAt(e.s);
       updateExitSign(e);
     }
     const zoneS = e.s - EXIT_ZONE_OFFSET;

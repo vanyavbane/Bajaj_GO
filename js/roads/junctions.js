@@ -44,6 +44,10 @@ export function interchange() {
  */
 export function nearJunction(s, margin = 0) {
   const hit = world.route.at(s);
+  // За концом последней известной дороги маршрута ничего не известно — это не
+  // развязка. Иначе, когда прогноз кончается съездом, «развязкой» была бы вся даль,
+  // и всё, что ищет место вне развязки, уходило бы вперёд без конца.
+  if (hit.s > hit.road.length) return false;
   if (hit.road.kind === 'ramp') return true;
   const zone = world.net.zoneOf(hit.road.id);
   if (zone) {
