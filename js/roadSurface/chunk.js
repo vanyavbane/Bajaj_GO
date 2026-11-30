@@ -48,7 +48,7 @@ export const chunkMats = {
 
 /**
  * Текстуры асфальта и тротуара повторяются по длине: v = s дороги / TEX_LEN_M.
- * Те же 350 м, на которые их настраивала прежняя лента маршрута (repeat в scene.js).
+ * Повторы текстур (repeat в scene.js) подобраны под 350 м длины.
  */
 const TEX_LEN_M = 350;
 
@@ -101,22 +101,6 @@ function quads(list, material, group) {
 
 const lift = (p, dy) => ({ x: p.x, y: p.y + dy, z: p.z });
 
-/** Точка дороги внутри развязки: земля ровная, откос спускается к нулю (как nearJunction). */
-function inJunction(road, s) {
-  if (road.kind === 'ramp') return true;
-  const zone = G.roads.net.zoneOf(road.id);
-  if (zone) {
-    const span = zone.span(200);
-    if (s >= span.from && s <= span.to) return true;
-  }
-  const merge = road.mergeHere();
-  if (merge && s <= merge.hostTo + 200) return true;
-  for (const c of road.crossings()) {
-    const at = c.over === road ? c.overS : c.underS;
-    if (Math.abs(s - at) < 260) return true;
-  }
-  return false;
-}
 
 /**
  * Строит кусок дороги. Возвращает группу склеенных мешей.
@@ -176,7 +160,8 @@ export function buildChunk(road, from, to) {
         [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)], s, false);
     }
 
-    const flat = inJunction(road, s);
+    // Внутри развязки (с запасом 200 м) земля ровная: откос спускается к нулю.
+    const flat = G.roads.net.inJunction(road, s, 200);
     const dead = road.overpassAt(s, SPAN_MARGIN_M) != null || road.bridgeWeight(s) > 0;
     const emb = mixWeight(mix, EMBANKMENT);
     for (const side of /** @type {(-1 | 1)[]} */ ([-1, 1])) {

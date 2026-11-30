@@ -4,7 +4,7 @@
  * Декор, откосы и насыпи не ложатся на чужой асфальт: у съезда рядом
  * шоссе A, у въезда — B. clear() проверяет точку мира по всем дорогам сети,
  * freeSide() и flank() — сбоку от маршрута. offRoute() — куски дорог,
- * которых нет на маршруте: их рисуют отдельно.
+ * которых нет на маршруте: там рождается трафик вне маршрута.
  * ========================================================================= */
 import { edge } from './geometry.js';
 import { nearJunction } from './junctions.js';
@@ -104,29 +104,21 @@ export function flank(s, side, depth) {
   return { edge: e, lat };
 }
 
-/** Куски дорог, которых нет на маршруте: их рисуют отдельно. */
 /**
- * Куски дорог, которых не рисует лента маршрута.
- * `drawn` — окно одометра, которое лента рисует на самом деле ({from, to}).
- * Без окна вырезается весь маршрут, вместе с прогнозом впереди: так спрашивает
- * трафик, которому нужны только дороги вне маршрута. Отрисовке окно обязательно:
- * последний участок маршрута тянется до Infinity, а лента — 350 м, и без окна
- * дорогу дальше ленты (шоссе B из полосы торможения) не рисовал никто.
+ * Куски дорог сети, которых нет на маршруте байка (с прогнозом впереди):
+ * там трафик рождает машины, видимые со съезда или с моста.
  */
-export function offRoute(drawn = null) {
+export function offRoute() {
   const legs = world.route.all();
   const out = [];
   for (const road of world.net.all()) {
     const span = road.drivable();
-    // Вырезаем из дороги куски, которые уже рисует маршрут.
+    // Вырезаем из дороги куски, по которым идёт маршрут.
     let pieces = [{ from: span.from, to: span.to }];
     for (const leg of legs) {
       if (leg.road !== road) continue;
-      const odoFrom = drawn ? Math.max(leg.odoFrom, drawn.from) : leg.odoFrom;
-      const odoTo = drawn ? Math.min(leg.odoTo, drawn.to) : leg.odoTo;
-      if (!(odoTo > odoFrom)) continue;
-      const a = leg.sFrom + (odoFrom - leg.odoFrom);
-      const b = leg.sFrom + (odoTo - leg.odoFrom);
+      const a = leg.sFrom;
+      const b = leg.sFrom + (leg.odoTo - leg.odoFrom);
       pieces = pieces.flatMap((p) => {
         const res = [];
         if (a > p.from) res.push({ from: p.from, to: Math.min(p.to, a) });

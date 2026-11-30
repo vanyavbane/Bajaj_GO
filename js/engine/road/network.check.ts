@@ -2,6 +2,7 @@ import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
 import { RoadNetwork, ZONE_M } from './network.ts';
 import type { Ride } from './network.ts';
 import { headingDelta } from './path.ts';
+import type { Road } from './road.ts';
 import { Trip } from './trip.ts';
 import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
 
@@ -347,4 +348,23 @@ log?.('network ok');
       assert(inside(ramp.pose(s)), `${BIOMES[biome]!.id}: земля развязки не накрывает съезд @${s.toFixed(0)} (полуширина ${g.half.toFixed(0)})`);
     }
   }
+}
+
+/* ---------- Развязка как место: одно правило для игры и полотна ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  const zone = net.zoneOf(host.id)!;
+  const ramp = host.divergeHere()!.ramp;
+  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
+  const b = (merge as unknown as { host: Road }).host;
+  assert(!net.inJunction(host, 100), 'начало шоссе — не развязка');
+  assert(net.inJunction(host, zone.goreS) && net.inJunction(host, zone.crossS), 'клин и мост — развязка');
+  assert(net.inJunction(ramp, 10) && net.inJunction(ramp, ramp.length - 10), 'весь съезд — развязка');
+  assert(!net.inJunction(host, host.length + 50), 'за концом дороги — не развязка');
+  const hostTo = (merge as unknown as { hostTo: number }).hostTo;
+  assert(net.inJunction(b, hostTo - 5) && !net.inJunction(b, hostTo + 50), 'на B развязка кончается с разгонной полосой');
+  assert(net.inJunction(b, hostTo + 50, 100), 'запас margin расширяет развязку');
+  log?.('развязка как место: ok');
 }
