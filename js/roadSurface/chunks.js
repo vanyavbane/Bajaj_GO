@@ -27,6 +27,12 @@ const URGENT_M = 260;
 const BUILD_MS_PER_FRAME = 4;
 /** Соседняя дорога влияет на кусок, если её габарит ближе этого. */
 const NEIGHBOR_M = 110;
+/**
+ * Первое шоссе сети рисуется и позади своего начала: на старте заезда и в меню
+ * байк стоит на s = 0, камера позади него, и без запаса под ней пустота.
+ * Ось за началом продолжается по прямой (Path.pose).
+ */
+const LEAD_IN_M = 150;
 
 /** Габарит дороги в плане: по нему ищутся соседи куска. */
 const boxes = new WeakMap();
@@ -110,8 +116,10 @@ export function initChunks() {
     const here = G.roads.embed(playerS, G.laneOffset);
     const wanted = new Set();
     const queue = [];
+    const firstRoad = G.roads.net.firstRoad();
     for (const road of G.roads.net.all()) {
-      const span = road.drivable();
+      const span = { ...road.drivable() };
+      if (road === firstRoad && span.from <= 0) span.from = -LEAD_IN_M;
       for (let k = Math.floor(span.from / CHUNK_M); k * CHUNK_M < span.to; k++) {
         const from = Math.max(span.from, k * CHUNK_M);
         const to = Math.min(span.to, (k + 1) * CHUNK_M);

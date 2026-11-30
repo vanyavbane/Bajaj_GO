@@ -54,6 +54,12 @@ const SMOKE = `async () => {
     if (calls > DRAW_CALL_BUDGET) issues.push('вызовов отрисовки ' + calls + ' в основном проходе, бюджет ' + DRAW_CALL_BUDGET + ': новая модель не склеена?');
   }
 
+  // Под камерой на старте есть дорога: байк стоит на s = 0 первого шоссе, камера позади.
+  {
+    const first = G.roads.net.firstRoad();
+    if (!G.roadChunks.drawn().some((d) => d.roadId === first.id && d.from <= -20)) issues.push('позади старта нет дороги: под камерой пустота');
+  }
+
   // Обочина: слоты стоят вдоль трассы, позиции конечные.
   const slots = G.roadsideSlots || [];
   if (slots.length < 10) issues.push('слотов обочины мало: ' + slots.length);
