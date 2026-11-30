@@ -10,8 +10,7 @@ import { G } from './state.js';
  * Где какой биом, решает дорога: у каждой дороги сети свой биом
  * (js/engine/road.ts), маршрут склеивает их по одометру (js/roads/).
  * Здесь только то, что из этого следует на экране: веса для неба и травы,
- * баннер локации и баннер развилки, меню. Слоты поля и МКАД — biomeScenery.js,
- * лес, горы и набережная — свои модули.
+ * баннер локации и баннер развилки, меню. Декор стоит у дорог — js/decor/.
  * ========================================================================= */
 
 /** Баннер развилки виден, пока до клина меньше этого. */
@@ -232,7 +231,7 @@ function updateBiome(dt) {
   updateTerrainTint(weights);
   updateSplitBanner(splitInfo());
 
-  if (G.updateBiomeScenery) G.updateBiomeScenery(dt);
+  if (G.updateLiveDecor) G.updateLiveDecor(dt);
   if (G.updateCableBridge) G.updateCableBridge(dt);
   if (G.updateEmbankment) G.updateEmbankment(dt);
 }
@@ -244,7 +243,6 @@ function resetBiomeRun() {
   G.roads.reset();
   hideBiomeBanner();
   updateSplitBanner(null);
-  if (G.resetBiomeScenery) G.resetBiomeScenery();
   if (G.resetEmbankment) G.resetEmbankment();
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.

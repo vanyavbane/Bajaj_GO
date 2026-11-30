@@ -346,12 +346,6 @@ export interface SceneryEntry {
   spin: ScenerySpin | null;
 }
 
-export interface ScenerySlot {
-  s: number;
-  placedS: number;
-  left: SceneryEntry[];
-  right: SceneryEntry[];
-}
 
 /** Общее состояние игры. Известные поля типизированы, остальные пока any. */
 export interface GameState {
@@ -396,9 +390,6 @@ export interface GameState {
   medianBlocksBike: (s: number, lat: number, halfPlayer: number) => { lat: number; clear: number } | null;
   roadEdgeMin: number;
   roadEdgeMax: number;
-  biomeScenery: ScenerySlot[];
-  resetBiomeScenery: () => void;
-  updateBiomeScenery: (dt?: number) => void;
   roadY: (s: number) => number;
 
   biomeState: BiomeState | null;

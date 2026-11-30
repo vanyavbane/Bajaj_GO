@@ -56,12 +56,6 @@ export function attachUi(ed) {
       if (s.billboard) push(`roadside:${i}:billboard`, s.billboard.group);
       if (s.portal) push(`roadside:${i}:portal`, s.portal.group);
     }
-    const scenery = G.biomeScenery || [];
-    for (let i = 0; i < scenery.length; i++) {
-      const slot = scenery[i];
-      for (const entry of slot.left || []) push(`scenery:${i}:L:${entry.biome}`, entry.group);
-      for (const entry of slot.right || []) push(`scenery:${i}:R:${entry.biome}`, entry.group);
-    }
     const mega = G.megaStructures || [];
     for (let i = 0; i < mega.length; i++) push(`mega:${i}`, mega[i]);
     const peds = G.pedestrians || [];
