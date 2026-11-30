@@ -116,18 +116,21 @@ export function initLighting() {
       sunDir.normalize();
     }
 
-    const quality = G.shadowQuality === 'high' ? 'high' : G.shadowQuality === 'off' ? 'off' : 'low';
+    const quality = G.shadowQuality === 'off' ? 'off'
+      : (G.shadowQuality === 'high' || G.shadowQuality === 'ultra') ? 'high' : 'low';
     const distance = quality === 'high' ? 72 : 56;
     G.sunLight.position.copy(sunFocus).addScaledVector(sunDir, distance);
     G.sunLight.target.position.copy(sunFocus);
 
-    if (quality !== 'off' && quality !== shadowFit) {
-      shadowFit = quality;
+    const fitKey = quality + ':' + (G.graphics ? G.graphics.shadowDistance : 90);
+    if (quality !== 'off' && fitKey !== shadowFit) {
+      shadowFit = fitKey;
       const cam = G.sunLight.shadow.camera;
       const halfW = quality === 'high' ? 48 : 32;
       const halfH = quality === 'high' ? 36 : 24;
       cam.near = 4;
-      cam.far = quality === 'high' ? 160 : 120;
+      // Дальность карты задаётся пресетом; graphics.js уже записал её в камеру.
+      cam.far = Math.max(120, (G.graphics ? G.graphics.shadowDistance : 90) * 1.6);
       cam.left = -halfW;
       cam.right = halfW;
       cam.top = halfH;

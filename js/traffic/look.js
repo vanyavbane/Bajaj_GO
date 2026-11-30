@@ -4,6 +4,7 @@
  * Мигалка и поворотники, пока машина реагирует на дальний свет; LOD вдали;
  * колёса и руль вблизи.
  * ========================================================================= */
+import { G } from '../state.js';
 
 /** Мигает, пока идёт реакция на дальний свет; по её концу гаснет. */
 export function blinkAlert(car, now) {
@@ -22,7 +23,8 @@ export function blinkAlert(car, now) {
 
 /** Вблизи — детальная модель с крутящимися колёсами, вдали — простая. */
 export function showDetail(car, distToPlayer, step) {
-  const useLod = distToPlayer > 145;
+  const lodDistance = G.graphics && G.graphics.lod === false ? Infinity : (G.lodDistance || 145);
+  const useLod = distToPlayer > lodDistance;
   car.model.hiDetail.visible = !useLod;
   car.model.loDetail.visible = useLod;
 

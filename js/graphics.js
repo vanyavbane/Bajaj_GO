@@ -1,154 +1,147 @@
 import * as THREE from 'three';
+import { applyBodycamValue, sanitizeBodycam } from './engine/graphics/bodycam.ts';
+import {
+  GRAPHICS_LABELS,
+  applyGraphicsValue,
+  copyPreset,
+  detectAutoPreset,
+  effectiveGraphics,
+  sanitizeGraphics
+} from './engine/graphics/quality.ts';
 import { G } from './state.js';
 
-const PRESETS = {
-  fast: { shadows: 'low', scale: 1, lamps: 2, reflections: false, exposure: 1 },
-  balanced: { shadows: 'low', scale: 1, lamps: 4, reflections: true, exposure: 1 },
-  sharp: { shadows: 'high', scale: 1.25, lamps: 6, reflections: true, exposure: 1.18 }
-};
+const GRAPHICS_KEY = 'bajajGO_lighting';
+const BODYCAM_KEY = 'bajajGO_bodycam';
 
-const LABELS = {
-  fast: 'Быстро',
-  balanced: 'Ровно',
-  sharp: 'Чётко',
-  custom: 'Свой'
-};
-
-function copyPreset(name) {
-  return { preset: name, ...PRESETS[name], hdrPlus: false, sharpness: 0, brightness: 0 };
+function readStored(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
 }
 
-function detectPreset(graphics) {
-  for (const name of Object.keys(PRESETS)) {
-    const preset = PRESETS[name];
-    if (graphics.shadows === preset.shadows
-      && graphics.scale === preset.scale
-      && graphics.lamps === preset.lamps
-      && graphics.reflections === preset.reflections
-      && graphics.exposure === preset.exposure) {
-      return name;
-    }
+function writeStored(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* приватный режим */ }
+}
+
+function deviceHint() {
+  return {
+    cores: navigator.hardwareConcurrency || 4,
+    dpr: window.devicePixelRatio || 1,
+    coarse: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+    webgl2: typeof window.WebGL2RenderingContext !== 'undefined'
+  };
+}
+
+function loadGraphics() {
+  const saved = readStored(GRAPHICS_KEY);
+  if (!saved) return copyPreset(detectAutoPreset(deviceHint()), true);
+  if (saved === 'dlss') return copyPreset('high');
+  if (saved === 'normal') return copyPreset('low');
+  try {
+    return sanitizeGraphics(JSON.parse(saved));
+  } catch {
+    return copyPreset(detectAutoPreset(deviceHint()), true);
   }
-  return 'custom';
-}
-
-function clampNum(value, min, max, fallback) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function sanitize(raw) {
-  const shadows = raw && (raw.shadows === 'off' || raw.shadows === 'low' || raw.shadows === 'high')
-    ? raw.shadows : 'low';
-  const scale = raw && (raw.scale === 0.75 || raw.scale === 1 || raw.scale === 1.25) ? raw.scale : 1;
-  const lamps = raw && (raw.lamps === 0 || raw.lamps === 2 || raw.lamps === 4 || raw.lamps === 6) ? raw.lamps : 2;
-  const reflections = !!(raw && raw.reflections);
-  const exposure = raw && raw.exposure === 1.18 ? 1.18 : 1;
-  const hdrPlus = !!(raw && raw.hdrPlus);
-  const sharpness = clampNum(raw && raw.sharpness, -100, 100, 0);
-  const brightness = clampNum(raw && raw.brightness, -100, 100, 0);
-  const graphics = { shadows, scale, lamps, reflections, exposure, hdrPlus, sharpness, brightness, preset: 'custom' };
-  graphics.preset = detectPreset(graphics);
-  return graphics;
-}
-
-function defaultGraphics() {
-  const dpr = window.devicePixelRatio || 1;
-  const sharp = (navigator.hardwareConcurrency || 4) >= 8 && dpr <= 1.5;
-  return copyPreset(sharp ? 'sharp' : 'fast');
-}
-
-function shadowMapSize(mode) {
-  if (mode === 'high') return 2048;
-  if (mode === 'low') return 1024;
-  return 0;
 }
 
 export function initGraphics() {
-  const saved = localStorage.getItem('bajajGO_lighting');
-  let graphics = defaultGraphics();
-  if (saved === 'dlss') graphics = copyPreset('sharp');
-  else if (saved === 'normal') graphics = copyPreset('fast');
-  else if (saved) {
-    try {
-      graphics = sanitize(JSON.parse(saved));
-    } catch {
-      graphics = defaultGraphics();
-    }
-  }
+  const graphics = loadGraphics();
   G.graphics = graphics;
-  G.graphicsLabel = LABELS[graphics.preset];
-  // 1 — настройки как есть, 0.5 — тише, 0 — тени и лишние фонари выключены.
-  const runtime = { level: 1 };
+  G.bodycam = sanitizeBodycam((() => {
+    try { return JSON.parse(readStored(BODYCAM_KEY) || 'null'); } catch { return null; }
+  })());
 
-  function effectiveGraphics() {
-    const current = G.graphics;
-    const level = runtime.level;
-    let shadows = current.shadows;
-    let scale = current.scale;
-    let lamps = current.lamps;
-    if (level <= 0) {
-      shadows = 'off';
-      scale = Math.min(scale, 0.75);
-      lamps = 0;
-    } else if (level < 1) {
-      if (shadows === 'high') shadows = 'low';
-      scale = Math.min(scale, 1);
-      lamps = Math.min(lamps, 2);
-    }
-    return { ...current, shadows, scale, lamps };
+  let graphicsLabel = GRAPHICS_LABELS[graphics.preset];
+  // 1 — как выбрано, 0.5 и 0 — адаптивное снижение по FPS.
+  const runtime = { level: 1 };
+  let shadowKey = '';
+
+  function saveBodycam() {
+    writeStored(BODYCAM_KEY, JSON.stringify(G.bodycam));
+  }
+
+  function setBodycamValue(key, value) {
+    if (!applyBodycamValue(G.bodycam, key, value)) return;
+    saveBodycam();
+    if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(!G.started || G.ended);
+    if (key === 'enabled' && G.applyGraphics) G.applyGraphics();
+  }
+
+  /** Производные значения нужны декору, туману и LOD даже до создания рендерера. */
+  function publishDerived(draw) {
+    G.shadowQuality = draw.shadows;
+    G.activeLampBudget = draw.lamps;
+    G.lodDistance = draw.lodDistance;
+    G.drawDistanceMeters = draw.drawDistance;
+    // Процедурный туман скрывает границу: чем дальше обзор, тем реже дымка.
+    G.fogRangeScale = 560 / draw.drawDistance;
+    G.decorDensityFactor = draw.density === 'low' ? 0.55 : draw.density === 'medium' ? 0.8 : 1;
+    graphicsLabel = GRAPHICS_LABELS[graphics.preset] + (graphics.auto && graphics.preset !== 'custom' ? ' · авто' : '');
+    G.graphicsLabel = graphicsLabel;
   }
 
   function applyGraphics() {
-    const current = G.graphics;
-    const draw = effectiveGraphics();
-    G.graphicsLabel = LABELS[current.preset];
-    G.shadowQuality = draw.shadows;
-    G.activeLampBudget = draw.lamps;
+    const draw = effectiveGraphics(graphics, runtime.level);
+    publishDerived(draw);
     if (!G.renderer || !G.sunLight || !G.M) return;
 
     const dpr = window.devicePixelRatio || 1;
-    G.renderer.setPixelRatio(Math.min(dpr, draw.scale));
+    G.renderer.setPixelRatio(Math.min(dpr, draw.pixelRatio));
     G.renderer.setSize(innerWidth, innerHeight);
-    G.renderer.toneMappingExposure = current.exposure;
+    G.renderer.toneMappingExposure = graphics.exposure;
+
     const shadowsOn = draw.shadows !== 'off';
     G.renderer.shadowMap.enabled = shadowsOn;
     G.sunLight.castShadow = shadowsOn;
-    if (shadowsOn) {
-      const size = shadowMapSize(draw.shadows);
-      if (G.sunLight.shadow.mapSize.x !== size) {
-        G.sunLight.shadow.mapSize.set(size, size);
-        if (G.sunLight.shadow.map) {
-          G.sunLight.shadow.map.dispose();
-          G.sunLight.shadow.map = null;
-        }
+    const shadowType = (draw.shadows === 'high' || draw.shadows === 'ultra')
+      ? THREE.PCFSoftShadowMap
+      : THREE.PCFShadowMap;
+    const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}`;
+    if (key !== shadowKey) {
+      shadowKey = key;
+      G.renderer.shadowMap.type = shadowType;
+      G.sunLight.shadow.mapSize.set(draw.shadowSize, draw.shadowSize);
+      G.sunLight.shadow.camera.far = Math.max(120, draw.shadowDistance * 1.6);
+      G.sunLight.shadow.camera.updateProjectionMatrix();
+      if (G.sunLight.shadow.map) {
+        G.sunLight.shadow.map.dispose();
+        G.sunLight.shadow.map = null;
       }
-      // Мягкая карта на высоком качестве. Низкое остаётся на обычном PCF:
-      // меньше выборок, та же коробка.
-      const shadowType = draw.shadows === 'high'
-        ? THREE.PCFSoftShadowMap
-        : THREE.PCFShadowMap;
-      if (G.renderer.shadowMap.type !== shadowType) G.renderer.shadowMap.type = shadowType;
     }
-    const crisp = current.exposure === 1.18;
-    const roadEnv = current.reflections ? (crisp ? 1.15 : 0.7) : 0.45;
+    if (G.renderer.shadowMap.type !== shadowType) G.renderer.shadowMap.type = shadowType;
+
+    // Дальность мира и туман меняются вместе, чтобы не было «стены» на краю.
+    if (G.camera && Math.abs(G.camera.far - draw.drawDistance) > 0.5) {
+      G.camera.far = draw.drawDistance;
+      G.camera.updateProjectionMatrix();
+    }
+    if (G.skyDome) {
+      const skyScale = (draw.drawDistance * 0.95) / 490;
+      G.skyDome.scale.setScalar(skyScale);
+    }
+
+    if (G.setEnvironmentMode) G.setEnvironmentMode(draw.reflectionMode);
+    const crisp = graphics.exposure === 1.18;
+    const boost = draw.reflectionMode === 'pmrem' ? 1.25 : draw.reflectionMode === 'static' ? 1 : 0.65;
+    const roadEnv = graphics.reflections ? (crisp ? 1.15 : 0.7) * boost : 0.45;
     G.M.road.envMapIntensity = roadEnv;
     G.M.road.userData.baseEnvIntensity = roadEnv;
-    G.M.chrome.envMapIntensity = current.reflections ? (crisp ? 1.65 : 1.1) : 0.8;
-    G.M.glass.envMapIntensity = current.reflections ? (crisp ? 1.75 : 1.2) : 0.85;
+    G.M.chrome.envMapIntensity = graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8;
+    G.M.glass.envMapIntensity = graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85;
 
     // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
     if (G.applyPostFxSize) G.applyPostFxSize();
 
     if (G.postFx) {
-      const b = (current.brightness || 0) / 100;
+      const b = (graphics.brightness || 0) / 100;
+      const vignette = (draw.vignette || 0) / 100;
+      const colorGrade = (draw.colorGrade || 0) / 100;
       if (G.postFx.brightnessPass) {
         G.postFx.brightnessPass.uniforms.uAmount.value = b;
-        G.postFx.brightnessPass.enabled = Math.abs(b) > 0.001;
+        G.postFx.brightnessPass.uniforms.uVignette.value = vignette;
+        G.postFx.brightnessPass.uniforms.uColorGrade.value = colorGrade;
+        G.postFx.brightnessPass.enabled = Math.abs(b) > 0.001 || vignette > 0.001 || colorGrade > 0.001;
       }
-      if (G.postFx.hdrPlusPass) G.postFx.hdrPlusPass.enabled = !!current.hdrPlus;
-      const sh = (current.sharpness || 0) / 100;
+      if (G.postFx.hdrPlusPass) G.postFx.hdrPlusPass.enabled = !!graphics.hdrPlus;
+      const sh = (graphics.sharpness || 0) / 100;
       if (G.postFx.sharpenPass) {
         G.postFx.sharpenPass.uniforms.uAmount.value = sh;
         G.postFx.sharpenPass.enabled = Math.abs(sh) > 0.001;
@@ -157,37 +150,29 @@ export function initGraphics() {
   }
 
   function chooseGraphics(key, raw) {
-    const current = G.graphics;
-    if (key === 'preset' && PRESETS[raw]) {
-      G.graphics = copyPreset(raw);
-    } else if (key === 'shadows' || key === 'scale' || key === 'lamps' || key === 'reflections' || key === 'hdrPlus') {
-      if (key === 'scale' || key === 'lamps') current[key] = Number(raw);
-      else if (key === 'reflections') current.reflections = raw === 'true' || raw === '1';
-      else if (key === 'hdrPlus') current.hdrPlus = raw === 'true' || raw === '1' || raw === true;
-      else current.shadows = raw;
-      current.preset = detectPreset(current);
-    }
+    const changed = applyGraphicsValue(graphics, key, raw);
+    if (!changed && key !== 'preset') return;
     applyGraphics();
     G.saveGarage();
   }
 
   function setGraphicsValue(key, value) {
-    const current = G.graphics;
-    if (key === 'sharpness' || key === 'brightness') {
-      current[key] = clampNum(value, -100, 100, 0);
-    }
+    if (!applyGraphicsValue(graphics, key, value)) return;
     applyGraphics();
     G.saveGarage();
   }
 
   G.setGraphicsValue = setGraphicsValue;
-
-  G.applyGraphics = applyGraphics;
   G.chooseGraphics = chooseGraphics;
+  G.setBodycamValue = setBodycamValue;
+  G.saveBodycam = saveBodycam;
+  G.applyGraphics = applyGraphics;
   G.setGraphicsLoad = (level) => {
     const next = level <= 0 ? 0 : level < 1 ? 0.5 : 1;
     if (runtime.level === next) return;
     runtime.level = next;
     applyGraphics();
   };
+
+  publishDerived(effectiveGraphics(graphics, 1));
 }

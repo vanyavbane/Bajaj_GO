@@ -114,8 +114,35 @@ export function initScene() {
     envCtx.fillStyle = g;
     envCtx.fillRect(0, 0, envCanvas.width, envCanvas.height);
     envMapTex.needsUpdate = true;
+    if (pmrem && envMode === 'pmrem') {
+      pmrem.dispose();
+      pmrem = null;
+      setEnvironmentMode('pmrem');
+    }
   }
   G.paintEnvironment = paintEnvironment;
+
+  // Отражения: один процедурный equirect на все качества; PMREM строится один
+  // раз и пересобирается только когда сменился градиент неба (биом/время).
+  let pmrem = null;
+  let envMode = 'static';
+
+  function setEnvironmentMode(mode) {
+    const next = mode === 'pmrem' ? 'pmrem' : 'static';
+    if (next === 'pmrem' && !pmrem) {
+      try {
+        const generator = new THREE.PMREMGenerator(G.renderer);
+        pmrem = generator.fromEquirectangular(envMapTex);
+        generator.dispose();
+      } catch {
+        pmrem = null;
+      }
+    }
+    envMode = next;
+    G.scene.environment = next === 'pmrem' && pmrem ? pmrem.texture : envMapTex;
+  }
+  G.setEnvironmentMode = setEnvironmentMode;
+
   paintEnvironment(new THREE.Color(0x121a30), new THREE.Color(0x1e2a44), new THREE.Color(0x2c3a58));
 
   G.glowTex = createCanvasTexture(128, 128, (ctx, w, h) => {

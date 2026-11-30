@@ -130,39 +130,36 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
       renderSettings('lighting', from);
     });
   }
+  const toggleBloom = owned('fx-toggle-bloom');
+  if (toggleBloom) {
+    toggleBloom.addEventListener('click', () => {
+      G.chooseGraphics('bloom', g.bloom ? 'false' : 'true');
+      renderSettings('lighting', from);
+    });
+  }
 
-  const sharpRange = /** @type {HTMLInputElement|null} */ (owned('gfx-sharp-range'));
-  if (sharpRange) {
-    const valEl = owned('gfx-sharp-val');
-    sharpRange.addEventListener('sl-input', () => {
-      const v = G.clamp(Number(sharpRange.value), -100, 100);
+  const bindRange = (id, valId, key, min, max, reset, onChange) => {
+    const range = /** @type {HTMLInputElement|null} */ (owned(id));
+    if (!range) return;
+    const valEl = owned(valId);
+    range.addEventListener('sl-input', () => {
+      const v = G.clamp(Number(range.value), min, max);
       if (valEl) valEl.textContent = String(Math.round(v));
-      if (G.setGraphicsValue) G.setGraphicsValue('sharpness', v);
+      if (onChange) onChange(v);
     });
     if (valEl) {
       valEl.addEventListener('dblclick', () => {
-        sharpRange.value = '0';
-        valEl.textContent = '0';
-        if (G.setGraphicsValue) G.setGraphicsValue('sharpness', 0);
+        range.value = String(reset);
+        valEl.textContent = String(reset);
+        if (onChange) onChange(reset);
       });
     }
-  }
-  const brightRange = /** @type {HTMLInputElement|null} */ (owned('gfx-bright-range'));
-  if (brightRange) {
-    const valEl = owned('gfx-bright-val');
-    brightRange.addEventListener('sl-input', () => {
-      const v = G.clamp(Number(brightRange.value), -100, 100);
-      if (valEl) valEl.textContent = String(Math.round(v));
-      if (G.setGraphicsValue) G.setGraphicsValue('brightness', v);
-    });
-    if (valEl) {
-      valEl.addEventListener('dblclick', () => {
-        brightRange.value = '0';
-        valEl.textContent = '0';
-        if (G.setGraphicsValue) G.setGraphicsValue('brightness', 0);
-      });
-    }
-  }
+  };
+
+  bindRange('gfx-sharp-range', 'gfx-sharp-val', 'sharpness', -100, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('sharpness', v));
+  bindRange('gfx-bright-range', 'gfx-bright-val', 'brightness', -100, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('brightness', v));
+  bindRange('fx-vignette-range', 'fx-vignette-val', 'vignette', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('vignette', v));
+  bindRange('fx-colorgrade-range', 'fx-colorgrade-val', 'colorGrade', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('colorGrade', v));
   const cam = owned('settings-cam');
   if (cam) {
     cam.addEventListener('click', () => {
@@ -176,6 +173,24 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
       G.renderCameraSettings(() => renderSettings('camera', from));
     });
   }
+
+  const bc = G.bodycam || {};
+  const bcFirst = owned('bc-first');
+  if (bcFirst) bcFirst.addEventListener('click', () => {
+    if (G.setBodycamValue) G.setBodycamValue('firstPerson', !bc.firstPerson);
+    renderSettings('camera', from);
+  });
+  const bcEnabled = owned('bc-enabled');
+  if (bcEnabled) bcEnabled.addEventListener('click', () => {
+    if (G.setBodycamValue) G.setBodycamValue('enabled', !bc.enabled);
+    renderSettings('camera', from);
+  });
+  bindRange('bc-fov-range', 'bc-fov-val', 'fov', 60, 160, 85, (v) => G.setBodycamValue && G.setBodycamValue('fov', v));
+  bindRange('bc-shake-range', 'bc-shake-val', 'shake', 0, 100, 28, (v) => G.setBodycamValue && G.setBodycamValue('shake', v));
+  bindRange('bc-grain-range', 'bc-grain-val', 'grain', 0, 100, 16, (v) => G.setBodycamValue && G.setBodycamValue('grain', v));
+  bindRange('bc-vignette-range', 'bc-vignette-val', 'vignette', 0, 100, 30, (v) => G.setBodycamValue && G.setBodycamValue('vignette', v));
+  bindRange('bc-distortion-range', 'bc-distortion-val', 'distortion', 0, 100, 18, (v) => G.setBodycamValue && G.setBodycamValue('distortion', v));
+  bindRange('bc-color-range', 'bc-color-val', 'color', 0, 100, 35, (v) => G.setBodycamValue && G.setBodycamValue('color', v));
 
   root.querySelectorAll('[data-ctrl-mode]').forEach(btn => {
     if (!(btn instanceof HTMLElement) || btn.hasAttribute('disabled')) return;

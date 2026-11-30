@@ -49,17 +49,22 @@ export function instanceSink() {
  * `chunks` — [{ id, instances, dist }]. Пересборка — только когда набор изменился.
  */
 export function refreshInstances(chunks) {
-  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',');
+  const density = G.decorDensityFactor || 1;
+  const far = G.drawDistanceMeters || Infinity;
+  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')
+    + ':' + density + ':' + far;
   if (next === key) return;
   key = next;
   for (const [name, kind] of kinds) {
     const arr = kind.mesh.instanceMatrix.array;
+    const max = Math.max(1, Math.floor(kind.max * density));
+    const view = Math.min(kind.view, far);
     let n = 0;
     for (const c of chunks) {
-      if (c.dist > kind.view) continue;
+      if (c.dist > view) continue;
       const list = c.instances && c.instances.get(name);
       if (!list) continue;
-      const count = Math.min(list.length / 16, kind.max - n);
+      const count = Math.min(list.length / 16, max - n);
       if (count <= 0) break;
       arr.set(count * 16 === list.length ? list : list.slice(0, count * 16), n * 16);
       n += count;

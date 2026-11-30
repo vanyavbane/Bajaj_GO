@@ -206,7 +206,8 @@ export function initAtmosphere() {
     if (G.paintEnvironment) G.paintEnvironment(_skyTop, _skyMid, _skyBot);
     G.scene.fog.color.copy(_fogCol);
     const junction = G.junctionView ? 0.62 : 1;
-    G.scene.fog.density = FOG_BASE * _biomeFogMul * (1 + 0.85 * wc) * junction;
+    const rangeScale = G.fogRangeScale || 1;
+    G.scene.fog.density = FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction;
     if (G.skyDomeMat.uniforms.fogColor) {
       G.skyDomeMat.uniforms.fogColor.value.copy(_fogCol);
       G.skyDomeMat.uniforms.fogDensity.value = G.scene.fog.density;

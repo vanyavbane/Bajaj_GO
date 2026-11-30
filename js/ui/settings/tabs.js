@@ -7,11 +7,20 @@ import { clearControlNotices, fxState } from './chrome.js';
 export function settingsTabBody(tab, g, v, option) {
   let body = '';
   if (tab === 'graphics') {
+    const draw = G.graphics;
     body = `
-      ${g.preset === 'custom' ? note('Свой набор. Экспозиция 1.18 включается только режимом «Чётко».') : ''}
-      ${field('Режим', option('preset', 'fast', 'Быстро') + option('preset', 'balanced', 'Ровно') + option('preset', 'sharp', 'Чётко'))}
-      ${field('Тени', option('shadows', 'off', 'Нет') + option('shadows', 'low', 'Рядом') + option('shadows', 'high', 'Чётче'))}
-      ${field('Масштаб кадра', option('scale', 0.75, '0.75') + option('scale', 1, '1') + option('scale', 1.25, '1.25'))}
+      ${draw.auto ? note(`Авто-качество: ${draw.preset === 'custom' ? 'свой набор' : draw.preset}. Можно выбрать вручную.`) : ''}
+      ${draw.preset === 'custom' ? note('Свой набор. Любое ручное изменение переводит режим в «Свой».') : ''}
+      ${field('Качество', option('preset', 'auto', 'Авто') + option('preset', 'low', 'Низкое') + option('preset', 'medium', 'Среднее') + option('preset', 'high', 'Высокое') + option('preset', 'ultra', 'Ультра'))}
+      ${field('Тени', option('shadows', 'off', 'Нет') + option('shadows', 'low', 'Низ') + option('shadows', 'high', 'Выс') + option('shadows', 'ultra', 'Ультра'))}
+      ${field('Размер теней', option('shadowSize', 512, '512') + option('shadowSize', 1024, '1024') + option('shadowSize', 2048, '2048') + option('shadowSize', 4096, '4096'))}
+      ${field('Дальность теней', option('shadowDistance', 60, '60 м') + option('shadowDistance', 90, '90 м') + option('shadowDistance', 140, '140 м') + option('shadowDistance', 200, '200 м'))}
+      ${field('Отражения', option('reflectionMode', 'off', 'Выкл') + option('reflectionMode', 'static', 'Статич.') + option('reflectionMode', 'pmrem', 'PMREM'))}
+      ${field('Дальность прорисовки', option('drawDistance', 300, '300 м') + option('drawDistance', 600, '600 м') + option('drawDistance', 1000, '1000 м') + option('drawDistance', 1500, '1500 м'))}
+      ${field('LOD', option('lod', 'true', 'Вкл') + option('lod', 'false', 'Выкл'))}
+      ${field('Дистанция LOD', option('lodDistance', 110, '110 м') + option('lodDistance', 145, '145 м') + option('lodDistance', 200, '200 м') + option('lodDistance', 260, '260 м'))}
+      ${field('Плотность декора', option('density', 'low', 'Низк.') + option('density', 'medium', 'Средняя') + option('density', 'high', 'Высокая'))}
+      ${field('Pixel Ratio', option('pixelRatio', 1, '1') + option('pixelRatio', 1.5, '1.5') + option('pixelRatio', 2, '2'))}
       ${field('Фонари', option('lamps', 0, '0') + option('lamps', 2, '2') + option('lamps', 4, '4') + option('lamps', 6, '6'))}
       ${slider({
         id: 'gfx-sharp-range',
@@ -31,9 +40,9 @@ export function settingsTabBody(tab, g, v, option) {
         max: 100,
         step: 1,
         value: Math.round(g.brightness || 0),
-        hint: '0 — как сейчас · мягкая регулировка без пересветов. Двойной тап по значению — сброс в 0.'
+        hint: '0 — как сейчас · мягкая регулировка. Двойной тап по значению — сброс в 0.'
       })}
-      ${note('Отражения и HDR+ — во вкладке «Освещение».')}
+      ${note('Отражения дороги и HDR+ — во вкладке «Освещение». При просадке FPS игра сама снижает тяжёлые фичи.')}
     `;
   } else if (tab === 'lighting') {
     body = `
@@ -43,21 +52,120 @@ export function settingsTabBody(tab, g, v, option) {
         label: fxState(!!g.hdrPlus),
         pressed: !!g.hdrPlus
       }))}
-      ${inline('Отражения', button({
+      ${inline('Отражения дороги', button({
         id: 'fx-toggle-reflections',
         variant: 'compact',
         label: fxState(g.reflections),
         pressed: !!g.reflections
       }))}
+      ${inline('Bloom', button({
+        id: 'fx-toggle-bloom',
+        variant: 'compact',
+        label: fxState(!!g.bloom),
+        pressed: !!g.bloom
+      }))}
+      ${slider({
+        id: 'fx-vignette-range',
+        valueId: 'fx-vignette-val',
+        label: 'Виньетка',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(g.vignette || 0),
+        hint: '0 — выкл · сильнее затемняет края. Двойной тап по значению — сброс.'
+      })}
+      ${slider({
+        id: 'fx-colorgrade-range',
+        valueId: 'fx-colorgrade-val',
+        label: 'Цветокоррекция',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(g.colorGrade || 0),
+        hint: 'Тёплый/контрастный оттенок кадра. Двойной тап — сброс.'
+      })}
       ${inline('Motion Blur', button({ id: 'fx-open-mb', variant: 'compact', label: fxState(v.motionBlur) }))}
       ${inline('Лучи от солнца', button({ id: 'fx-open-gr', variant: 'compact', label: fxState(v.godRays) }))}
-      ${note('Эффекты применяются мгновенно и сохраняются в браузере.')}
+      ${note('Эффекты применяются мгновенно и сохраняются в браузере. Bloom работает на ярких источниках.')}
     `;
   } else if (tab === 'camera') {
+    const bc = G.bodycam || {};
     body = `
       ${inline('Вид камеры', button({ id: 'settings-cam', variant: 'compact', label: G.cameraMode === 'cockpit' ? 'Кокпит' : '3-е лицо' }))}
       ${inline('Кокпит: FOV / высота', button({ id: 'settings-cam-fov', variant: 'compact', icon: 'sliders', label: 'Настроить' }))}
-      ${note('Вид от третьего лица фиксированный. Профиль камеры хранится отдельно для каждого мотоцикла.')}
+      ${inline('Первое лицо (bodycam)', button({
+        id: 'bc-first',
+        variant: 'compact',
+        label: fxState(!!bc.firstPerson),
+        pressed: !!bc.firstPerson
+      }))}
+      ${inline('Эффект бодикам', button({
+        id: 'bc-enabled',
+        variant: 'compact',
+        label: fxState(!!bc.enabled),
+        pressed: !!bc.enabled
+      }))}
+      ${slider({
+        id: 'bc-fov-range',
+        valueId: 'bc-fov-val',
+        label: 'FOV бодикам',
+        min: 60,
+        max: 160,
+        step: 1,
+        value: Math.round(bc.fov || 85),
+        hint: 'Широкий угол как у экшн-камеры. Двойной тап — 85.'
+      })}
+      ${slider({
+        id: 'bc-shake-range',
+        valueId: 'bc-shake-val',
+        label: 'Тряска',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(bc.shake || 0),
+        hint: 'Лёгкое дрожание камеры. Двойной тап — 28.'
+      })}
+      ${slider({
+        id: 'bc-grain-range',
+        valueId: 'bc-grain-val',
+        label: 'Зерно',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(bc.grain || 0),
+        hint: 'Плёночное зерно. Двойной тап — 16.'
+      })}
+      ${slider({
+        id: 'bc-vignette-range',
+        valueId: 'bc-vignette-val',
+        label: 'Виньетка бодикам',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(bc.vignette || 0),
+        hint: 'Затемнение краёв. Двойной тап — 30.'
+      })}
+      ${slider({
+        id: 'bc-distortion-range',
+        valueId: 'bc-distortion-val',
+        label: 'Дисторсия',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(bc.distortion || 0),
+        hint: 'Лёгкая бочкообразная линза. Двойной тап — 18.'
+      })}
+      ${slider({
+        id: 'bc-color-range',
+        valueId: 'bc-color-val',
+        label: 'Цвет бодикам',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(bc.color || 0),
+        hint: 'Холодный контрастный оттенок. Двойной тап — 35.'
+      })}
+      ${note('Bodycam включается в кокпите/первом лице. На пешем варианте не применяется.')}
     `;
   } else if (tab === 'controls') {
     const mode = G.controlMode === 'tilt' ? 'tilt' : (G.controlMode === 'stick' ? 'stick' : 'buttons');

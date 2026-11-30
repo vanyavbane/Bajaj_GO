@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { G } from '../state.js';
 import { BrightnessPass } from './brightness.js';
 import { FULLSCREEN_VERTEX } from './fullscreen.js';
+import { BodycamPass } from './bodycam.js';
 import { GodRaysPass } from './godRays.js';
 import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { SharpenPass } from './sharpen.js';
+import { isWalkerBike } from '../engine/ride/walker.ts';
 import { detectWeakDevice, loadVisualSettings, saveVisualSettings } from './visual.js';
 
 
@@ -103,23 +106,28 @@ export function initPostFx() {
   const scenePass = new TexturePass(sceneRT.texture);
   const brightnessPass = new BrightnessPass();
   const hdrPlusPass = new HDRPlusPass();
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.55, 0.88);
+  bloomPass.enabled = false;
   const godRaysPass = new GodRaysPass();
   const motionBlurPass = new MotionBlurPass();
   const sharpenPass = new SharpenPass();
+  const bodycamPass = new BodycamPass();
   const outputPass = new OutputPass();
 
   composer.addPass(scenePass);
   composer.addPass(brightnessPass);
   composer.addPass(hdrPlusPass);
+  composer.addPass(bloomPass);
   composer.addPass(sharpenPass);
   composer.addPass(godRaysPass);
   composer.addPass(motionBlurPass);
+  composer.addPass(bodycamPass);
   composer.addPass(outputPass);
 
   motionBlurPass.uniforms.tMask.value = maskRT.texture;
   godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
 
-  G.postFx = { composer, scenePass, brightnessPass, hdrPlusPass, godRaysPass, motionBlurPass, sharpenPass, outputPass };
+  G.postFx = { composer, scenePass, brightnessPass, hdrPlusPass, bloomPass, godRaysPass, motionBlurPass, sharpenPass, bodycamPass, outputPass };
   let sceneReady = false;
 
   function applySize() {
@@ -136,6 +144,8 @@ export function initPostFx() {
     maskRT.setSize(width, height);
     if (!sameDepth) attachSceneDepth(width, height);
     else depthBlitMat.uniforms.tDepth.value = sceneRT.depthTexture;
+    bloomPass.setSize(width, height);
+    bodycamPass.setSize(width, height);
     motionBlurPass.uniforms.tMask.value = maskRT.texture;
     godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
   }
@@ -261,6 +271,29 @@ export function initPostFx() {
         && G.visual.motionBlurIntensity > 0.01
         && autoLevel > 0
         && speedRatio > 0.01;
+
+      /* ---------- Bloom / vignette / color grade ---------- */
+      const g = G.graphics || {};
+      bloomPass.enabled = !!g.bloom && autoLevel >= 1;
+      if (bloomPass.enabled) {
+        bloomPass.strength = 0.16 + (g.bloom ? 0.1 : 0);
+        bloomPass.radius = 0.55;
+        bloomPass.threshold = 0.82;
+      }
+
+      /* ---------- Bodycam ---------- */
+      const bc = G.bodycam;
+      const walker = !!(G.selectedBike && isWalkerBike(G.selectedBike()));
+      const bcOn = !!(bc && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit'));
+      bodycamPass.enabled = bcOn;
+      if (bcOn) {
+        bodycamPass.uniforms.uTime.value += dt;
+        bodycamPass.uniforms.uDistortion.value = G.clamp((bc.distortion || 0) / 100, 0, 1);
+        bodycamPass.uniforms.uVignette.value = G.clamp((bc.vignette || 0) / 100, 0, 1);
+        bodycamPass.uniforms.uGrain.value = G.clamp((bc.grain || 0) / 100, 0, 1);
+        bodycamPass.uniforms.uColor.value = G.clamp((bc.color || 0) / 100, 0, 1);
+        bodycamPass.uniforms.uStrength.value = 1;
+      }
     }
 
     /* ---------- Мир и байк в один кадр, затем постобработка ---------- */

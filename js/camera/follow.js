@@ -1,5 +1,6 @@
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.ts';
+import { bodycamShake } from '../engine/graphics/bodycam.ts';
 import { G } from '../state.js';
 
 /**
@@ -11,19 +12,24 @@ export function createFollow(getCamProfile) {
   const clamp = G.clamp;
   const lerp = G.lerp;
 
+  function bodycamActive(isWalker) {
+    return !isWalker && !!(G.bodycam && G.bodycam.enabled && (G.bodycam.firstPerson || G.cameraMode === 'cockpit'));
+  }
+
   function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false) {
     const b = G.selectedBike();
     const isQute = isQuteBody(b.vType);
     const isYura = isYuraType(b.vType);
     const isWalker = isWalkerBike(b);
+    const bodycam = bodycamActive(isWalker);
 
     G.tankMat.color.setHex(bikePaint(b, G.customColors));
     G.accentMat.color.setHex(b.accent);
 
     G.applyVisualTuningToModel();
 
-    // Пеший вариант всегда снаружи: кокпита и приборки у него нет.
-    const effectiveThirdPerson = isWalker || forceMenuThirdPerson || (G.cameraMode === 'third');
+    // Бодикам — это первое лицо даже если глобально выбран режим third.
+    const effectiveThirdPerson = bodycam ? false : (isWalker || forceMenuThirdPerson || (G.cameraMode === 'third'));
 
     if (isQute) {
       G.bikeChassisGroup.visible = false;
@@ -52,11 +58,17 @@ export function createFollow(getCamProfile) {
       tpHud.hidden = !effectiveThirdPerson;
       if (badgeCam) {
         const camLabel = badgeCam.querySelector('span');
-        if (camLabel) camLabel.textContent = isWalker ? '3-Е ЛИЦО (БЕГ)' : (effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)');
+        if (camLabel) {
+          camLabel.textContent = isWalker ? '3-Е ЛИЦО (БЕГ)'
+            : bodycam ? 'BODYCAM (T/C)'
+            : (effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)');
+        }
       }
       if (hintSub) {
         if (isWalker) {
           hintSub.textContent = 'Пеший заезд · вид от третьего лица';
+        } else if (bodycam) {
+          hintSub.textContent = 'Bodycam · вид от первого лица · T / C / V — в меню камеры';
         } else {
           hintSub.textContent = effectiveThirdPerson
             ? 'Показатели выведены слева снизу · T / C / V — переключить в кокпит'
@@ -70,16 +82,28 @@ export function createFollow(getCamProfile) {
 
   function toggleCameraMode() {
     if (isWalkerBike(G.selectedBike())) return;
+    // Режим bodycam — это первый человек: переключение возвращает к третьему лицу.
+    if (G.bodycam && G.bodycam.enabled && G.bodycam.firstPerson) {
+      G.bodycam.firstPerson = false;
+      G.cameraMode = 'third';
+      if (G.saveBodycam) G.saveBodycam();
+      G.saveGarage();
+      syncVehicleAndCameraVisibility(!G.started || G.ended);
+      return;
+    }
     G.cameraMode = (G.cameraMode === 'cockpit') ? 'third' : 'cockpit';
     G.saveGarage();
     syncVehicleAndCameraVisibility(!G.started || G.ended);
   }
 
   let camBiomeRoll = 0;
+  let bodycamT = 0;
 
   function updateFollowCamera(dt, isQute) {
+    bodycamT += dt;
     const isWalker = isWalkerBike(G.selectedBike());
-    const useThirdPersonCam = isWalker || (!G.started || G.ended) || (G.cameraMode === 'third');
+    const bodycam = bodycamActive(isWalker);
+    const useThirdPersonCam = bodycam ? false : (isWalker || (!G.started || G.ended) || (G.cameraMode === 'third'));
 
     // Крен в поворотах: читаем кривизну профиля дороги.
     // Сглаживание ~6/с убирает дрожь и не даёт камере прыгать на стыках биомов.
@@ -99,9 +123,10 @@ export function createFollow(getCamProfile) {
 
     if (!useThirdPersonCam) {
       if (G.camera.parent !== G.riderPivot) G.riderPivot.add(G.camera);
-      // Профиль кокпита: отдельный FOV и высота для каждого мотоцикла.
-      // Высота применяется только к камере — мотоцикл и кокпит стоят на месте.
       const profile = getCamProfile(G.selectedBikeId);
+      const bc = bodycam ? (G.bodycam || {}) : null;
+      const shake = bc ? bodycamShake(bc.shake || 0) : null;
+      const t = bodycamT;
       const cockpitY = isQute ? 1.33 : 1.56;
       const cockpitZ = isQute ? -0.14 : 0.35;
       const stuntPitch = (G.started && !G.ended && G.stunt) ? G.stunt.pitch : 0;
@@ -109,10 +134,27 @@ export function createFollow(getCamProfile) {
       const stuntZ = stuntPitch > 0 ? -stuntPitch * 0.08 : -stuntPitch * 0.06;
       const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
       G.riderPivot.position.set(0, cockpitY + stuntY, cockpitZ + stuntZ);
-      G.camera.position.set(0, profile.height + G.accelPitchOffset * 0.35, 0);
-      G.camera.rotation.set(G.accelPitchOffset * 0.4 + stuntCamPitch, 0, -G.steerVisual * (isQute ? 0.025 : 0.04) + camBiomeRoll);
-      if (Math.abs(G.camera.fov - profile.fov) > 0.01) {
-        G.camera.fov = profile.fov;
+
+      let px = 0;
+      let py = profile.height + G.accelPitchOffset * 0.35;
+      let pz = bodycam ? 0.05 : 0;
+      let rx = G.accelPitchOffset * 0.4 + stuntCamPitch;
+      let ry = 0;
+      let rz = -G.steerVisual * (isQute ? 0.025 : 0.04) + camBiomeRoll;
+      if (bc && shake) {
+        // Лёгкое «рукопожатие» — только синусы, без резких скачков.
+        px += Math.sin(t * 7.2) * shake.pos * 0.45 + Math.cos(t * 11.3) * shake.pos * 0.2;
+        py += Math.sin(t * 5.8) * shake.breath + Math.cos(t * 9.7) * shake.pos * 0.25;
+        pz += Math.sin(t * 6.1) * shake.pos * 0.15;
+        rx += Math.sin(t * 4.9) * shake.rot + Math.cos(t * 8.4) * shake.rot * 0.35;
+        ry += Math.sin(t * 3.7) * shake.rot * 0.45;
+        rz += Math.cos(t * 5.3) * shake.rot * 0.4;
+      }
+      G.camera.position.set(px, py, pz);
+      G.camera.rotation.set(rx, ry, rz);
+      const targetFov = bodycam ? clamp(Number(bc.fov) || 85, 60, 160) : profile.fov;
+      if (Math.abs(G.camera.fov - targetFov) > 0.01) {
+        G.camera.fov = targetFov;
         G.camera.aspect = innerWidth / innerHeight;
         G.camera.updateProjectionMatrix();
       }
