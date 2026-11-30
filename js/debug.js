@@ -170,7 +170,9 @@ export function initDebug() {
     });
   }
 
+  /** Снимок текущего состояния. Сначала рисует кадр: после перемотки (fastForward) холст ещё старый. */
   function frame() {
+    if (G.renderFrame) G.renderFrame(1 / 60);
     return G.renderer.domElement.toDataURL('image/jpeg', 0.6);
   }
 

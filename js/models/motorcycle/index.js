@@ -285,8 +285,9 @@ export function buildMotorcycle() {
   /* ---------- склейка ----------
    * Байк с райдером — около 400 мешей, и рисуется он дважды (сцена и маска
    * размытия). Склеиваем то, что переключается целиком: корпус, бак и крыло
-   * каждой версии, каждый стиль колёс, каждую группу тюнинга, райдера (его
-   * экипировка меняет цвет общих материалов, а не меши). Отдельными остаются
+   * каждой версии, каждый стиль колёс, каждую группу тюнинга. Райдер не
+   * склеивается: пеший вариант двигает его суставы каждый кадр (applyWalk).
+   * Отдельными остаются
    * шины и обода (их масштабирует модель байка), диски тормозов и звезда
    * (прячутся по одному), стили колёс внутри колеса. */
   for (const data of Object.values(G.bikeVersionGroups)) {
@@ -304,7 +305,6 @@ export function buildMotorcycle() {
   const wheelKeep = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...tuneUpgradedBrakesGroup.userData.discs, tuneSprocketMesh];
   mergeStatic(G.frontWheelGroup, { keep: wheelKeep });
   mergeStatic(G.rearWheelGroup, { keep: wheelKeep });
-  mergeStatic(riderGroup);
 
   return {
     fTire,
