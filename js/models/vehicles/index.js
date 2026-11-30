@@ -1,0 +1,108 @@
+/* =========================================================================
+ * МОДЕЛИ ТРАФИКА
+ * -------------------------------------------------------------------------
+ * Все машины собраны из воксельных блоков. hiDetail — близкий вид (кабина,
+ * двери, арки, диски, оптика, номера), loDetail — силуэт для дальнего LOD.
+ * Материалы и геометрии общие: цвет кузова детерминирован по индексу пула,
+ * поэтому после recycling машина сохраняет окрас.
+ *
+ *   kit.js       — материалы и общие детали
+ *   passenger.js — легковые
+ *   gazelle.js   — «Газель»
+ *   kamaz.js, truck.js, bus.js, qute.js — остальные типы
+ *   index.js     — цвет и сборка модели (createVehicleModel)
+ * ========================================================================= */
+import * as THREE from 'three';
+import { isTrafficModel } from '../../engine/world/biomes.js';
+import { mergeStatic } from '../../mergeStatic.js';
+import { alertMat, b, paint } from './kit.js';
+import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
+import { buildGazelle } from './gazelle.js';
+import { buildKamaz } from './kamaz.js';
+import { buildTruck } from './truck.js';
+import { buildBus } from './bus.js';
+import { buildQute } from './qute.js';
+
+/* ---------- цвета и сборка ---------- */
+
+function pickColor(type, fallbackHex, variant) {
+  const v = Math.abs(variant | 0);
+  switch (type) {
+    case 'taxi':
+    case 'qute_traffic':
+      return 0xffca28;
+    case 'suv':
+      return [0x1a1a1a, 0xe8e8e8, 0x6e7a86, 0x3a5a3a][v % 4];
+    case 'crossover':
+      return [0x8a8f98, 0x2f3a4a, 0xc7c2b6, 0x3d5a4a][v % 4];
+    case 'hatchback':
+      return [0xf0d000, 0x2e6b3a, 0x8a8f98, 0xa02020][v % 4];
+    case 'gazelle_flatbed':
+    case 'gazelle_van':
+      return [0xf0f0f0, 0x8a8f98, 0x2a4a7a][v % 3];
+    case 'kamaz':
+      return [0xe65100, 0x1e4d8c, 0x2e6b3a][v % 3];
+    case 'truck':
+      return [0xf5f5f5, 0xb71c1c, 0x1565c0, 0x455a64][v % 4];
+    case 'bus':
+      return [0x1565c0, 0xd8dee9, 0x2e7d32][v % 3];
+    default:
+      return fallbackHex;
+  }
+}
+
+function trailerColor(variant) {
+  return [0xe8e8e8, 0xd8dee0, 0xf0efe8][Math.abs(variant | 0) % 3];
+}
+
+export function createVehicleModel(type, colorHex, variant = 0) {
+  if (!isTrafficModel(type)) {
+    console.warn('bajaj GO: неизвестный тип трафика «' + type + '», показан седан');
+    type = 'sedan';
+  }
+
+  const root = new THREE.Group();
+  const hiDetail = new THREE.Group();
+  const loDetail = new THREE.Group();
+  root.add(hiDetail, loDetail);
+
+  const paintColor = pickColor(type, colorHex, variant);
+  const bodyMat = paint(paintColor);
+  const wheels = [];
+  const frontPivots = [];
+  const blinkers = [];
+  const idx = Math.abs(variant | 0);
+
+  let bounds;
+  if (type === 'qute_traffic') bounds = buildQute(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
+  else if (type === 'gazelle_flatbed' || type === 'gazelle_van') bounds = buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, type === 'gazelle_van');
+  else if (type === 'kamaz') bounds = buildKamaz(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
+  else if (type === 'truck') bounds = buildTruck(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, paint(trailerColor(variant)));
+  else if (type === 'bus') bounds = buildBus(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
+  else bounds = buildPassenger(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, type, idx, PASSENGER_SPECS[type]);
+
+  const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
+  alertSprite.visible = false;
+
+  // Кузов неподвижен относительно машины: склеиваем по материалу. Колёса крутятся
+  // и поворачивают, поворотники мигают — они остаются отдельными, но внутри
+  // каждого колеса детали тоже склеиваются.
+  const moving = [...wheels, ...frontPivots, ...blinkers, alertSprite];
+  mergeStatic(hiDetail, { keep: moving });
+  mergeStatic(loDetail, { keep: moving });
+  for (const spin of wheels) mergeStatic(spin);
+
+  return {
+    root,
+    hiDetail,
+    loDetail,
+    wheels,
+    frontPivots,
+    alertSprite,
+    blinkers,
+    halfWidth: bounds.halfWidth,
+    halfLength: bounds.halfLength,
+    roofHeight: bounds.roofHeight,
+    type
+  };
+}
