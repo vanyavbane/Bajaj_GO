@@ -63,7 +63,6 @@ export function attachView(ed) {
     if (G.updateAtmosphereAndTimeOfDay) G.updateAtmosphereAndTimeOfDay(0, ed.editorS);
     if (G.updateRoadside) G.updateRoadside();
     if (G.updateMegaStructures) G.updateMegaStructures(0);
-    if (G.updateMountain) G.updateMountain();
     if (G.updateEmbankment) G.updateEmbankment(0);
     if (G.updateCableBridge) G.updateCableBridge(0);
     G.playerS = savedS;
