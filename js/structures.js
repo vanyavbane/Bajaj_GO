@@ -208,10 +208,24 @@ export function initStructures() {
   }
   G.recycleRamps = recycleRamps;
 
+  /**
+   * Мосты, эстакады и тоннели не встают в развязку, на съезд и на вантовый мост:
+   * эстакада по ширине городского шоссе над однополосным съездом закрывала
+   * камеру своим настилом. Точка уходит дальше по маршруту.
+   */
+  function clearOfJunction(ms, s0) {
+    const crowded = (s) => G.megaStructures.some((other) => other !== ms && Math.abs(other.userData.s - s) < MEGA_GAP_M);
+    let s = s0;
+    for (let k = 0; k < 20 && (G.roads.nearJunction(s, 60) || G.roads.onBridge(s) || crowded(s)); k++) s += 60;
+    return s;
+  }
+  /** Мосты и тоннели не ближе этого друг к другу, метры. */
+  const MEGA_GAP_M = 120;
+
   function updateMegaStructures(dt) {
     const span = G.megaStructures.length * 320;
     for (const ms of G.megaStructures) {
-      ms.userData.s = keepInWindow(ms.userData.s, G.playerS, 65, Infinity, span);
+      ms.userData.s = clearOfJunction(ms, keepInWindow(ms.userData.s, G.playerS, 65, Infinity, span));
       const sec = G.roads.section(ms.userData.s);
       const mid = (sec.left + sec.right) * 0.5;
       const width = sec.right - sec.left;

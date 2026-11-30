@@ -116,6 +116,17 @@ const SMOKE = `async () => {
       if (onRamp.length > 5) issues.push('на съезде ' + onRamp.length + ' машин — пробка');
       const stuck = onRamp.filter((c) => c.speedKmh < 3 && !c.repairQueued);
       if (stuck.length) issues.push('на съезде стоят ' + stuck.length + ' машин');
+      // Мосты, эстакады и тоннели не над съездом и не в развязке, и не убежали вдаль.
+      for (const ms of G.megaStructures || []) {
+        const ds = ms.userData.s - G.playerS;
+        if (ds > 3000) issues.push('мегаструктура убежала на ' + Math.round(ds) + ' м вперёд');
+        else if (ds > -20 && G.roads.nearJunction(ms.userData.s, 0)) issues.push('мегаструктура в развязке на ' + Math.round(ds) + ' м: ' + (G.roads.locate(ms.userData.s).road.kind));
+      }
+      // Остановки впереди не в развязке (на съезде, в полосе торможения).
+      for (const e of G.exitPool || []) {
+        const ds = e.s - G.playerS;
+        if (ds > 150 && G.roads.nearJunction(e.s, 0)) issues.push('остановка в развязке на ' + Math.round(ds) + ' м: ' + G.roads.locate(e.s).road.kind);
+      }
     }
     if (mode === 'straight' && road.id !== before) issues.push('из своей полосы байк ушёл с шоссе (' + road.id + ')');
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');
