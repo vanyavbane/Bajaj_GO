@@ -55,7 +55,7 @@ export function startGame() {
     r.triggeredThisPass = false;
   }
   for (let i = 0; i < G.pedestrians.length; i++) {
-    G.pedestrians[i].s = i * 16;
+    G.pedestrians[i].roadId = null;
   }
   for (let i = 0; i < G.trafficPool.length; i++) {
     // Полосу выбирает пул под текущий биом; жёсткий i % 4 оставлял
