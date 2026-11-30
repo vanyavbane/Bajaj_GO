@@ -72,18 +72,34 @@
   max-width: 100%;
 }
 #hud-frame [hidden] { display: none; }
+/* Рамка не ловит касания (pointer-events: none, чтобы свайпы доходили до
+ * сцены), а всё, что нажимают, ловит само. Без этого джойстик не работал. */
+#hud-frame #stick,
+#hud-frame #stick-base,
+#hud-frame #controls,
+#hud-frame #btn-pause { pointer-events: auto; }
 
 /* ---------- Верх ---------- */
 #hud-frame #order-hud { grid-area: 1 / 2; justify-self: center; align-self: start; }
 #hud-frame #btn-pause { grid-area: 1 / 3; justify-self: end; align-self: start; }
 
 /* ---------- Середина ---------- */
+/* События — по центру, над мотоциклом: туда смотрят на ходу, а не в угол.
+ * Колонка фиксированной ширины прижата к низу: новое событие — ближе к байку. */
 #hud-frame #notice-stack {
-  grid-area: 2 / 1;
-  align-self: start;
-  width: 100%;
+  grid-area: 2 / 2;
+  align-self: end;
+  justify-self: center;
+  width: min(340px, 100%);
   max-height: 100%;
+  align-items: stretch;
 }
+#hud-frame #notice-stack > *,
+#hud-frame #notice-stack .feed-item { width: 100%; align-self: stretch; }
+#hud-frame #notice-stack .feed-item { justify-content: center; }
+#hud-frame #notice-stack > #event-feed { align-items: stretch; }
+/* Баннер локации заменён плашкой ленты (biome.js). */
+#hud-frame #biome-banner { display: none; }
 #hud-frame #split-banner { grid-area: 2 / 2; justify-self: center; align-self: start; }
 #hud-frame #status-badges { grid-area: 2 / 3; justify-self: end; align-self: start; max-width: 100%; }
 
@@ -104,17 +120,21 @@
 #hud-frame #stick { grid-area: 6 / 3; justify-self: end; align-self: end; }
 #hud-frame #controls.stick-mode { grid-row: 5; }
 
+/* Локацию показывает баннер при въезде; постоянная плашка в блоке байка — повтор. */
+#hud-frame #biome-chip { display: none; }
+/* Подсказка про клавишу T бессмысленна там, где нет клавиатуры. */
+@media (hover: none) and (pointer: coarse) {
+  #hud-frame #hint, #hud-frame #bottom { display: none; }
+}
+
 /* =========================================================================
- * ТЕЛЕФОН В ПОРТРЕТЕ: две колонки, всё друг под другом
- *   заказ        │ пауза
- *   бейджи (вся ширина, справа)
- *   развилка
- *   лента (1fr)
- *   подсказка
- *   тост
- *   состояние байка
- *   спидометр
- *   кнопки (справа)
+ * ТЕЛЕФОН В ПОРТРЕТЕ: всё друг под другом, низ — одной строкой
+ *   заказ                  │ пауза
+ *   бейджи · развилка · лента (1fr) · подсказка · тост
+ *   спидометр │ состояние байка           ← одна строка, по половине
+ *   кнопки (справа)  или  свет+камера │ джойстик
+ * В кокпите спидометр — на приборке, а состояние байка уходит наверх, под
+ * паузу: низ экрана занят 3D-приборкой, на неё ничего не кладём.
  * ========================================================================= */
 @media (max-width: 680px) and (orientation: portrait) {
   #hud-frame {
@@ -122,26 +142,36 @@
     --hud-pad-top: max(8px, env(safe-area-inset-top));
     --hud-pad-bottom: max(10px, env(safe-area-inset-bottom));
     --hud-gap: 6px;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
   }
-  #hud-frame #order-hud { grid-area: 1 / 1; justify-self: stretch; }
-  #hud-frame #btn-pause { grid-area: 1 / 2; }
-  #hud-frame #status-badges { grid-area: 2 / 1 / 3 / 3; }
-  #hud-frame #split-banner { grid-area: 3 / 1 / 4 / 3; justify-self: stretch; }
-  #hud-frame #notice-stack { grid-area: 4 / 1 / 5 / 3; }
-  #hud-frame #hint { grid-area: 5 / 1 / 6 / 3; }
-  #hud-frame #eco-toast { grid-area: 6 / 1 / 7 / 3; }
+  #hud-frame #order-hud { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; }
+  #hud-frame #btn-pause { grid-area: 1 / 3; }
+  #hud-frame #status-badges { grid-area: 2 / 1 / 3 / 4; }
+  #hud-frame #split-banner { grid-area: 3 / 1 / 4 / 4; justify-self: stretch; }
+  #hud-frame #notice-stack { grid-area: 4 / 1 / 5 / 4; justify-self: center; }
+  #hud-frame #hint { grid-area: 5 / 1 / 6 / 4; }
+  #hud-frame #eco-toast { grid-area: 6 / 1 / 7 / 4; }
   #hud-frame #bottom { display: none; }
-  #hud-frame #eco-hud { grid-column: 1; grid-row: 7; }
-  #hud-frame #hud:not(.third-person) #eco-hud { grid-row: 7 / 9; }
-  #hud-frame #tp-hud { grid-area: 8 / 1; }
-  #hud-frame #controls,
-  #hud-frame #stick { grid-area: 9 / 1 / 10 / 3; }
-  #hud-frame #controls.stick-mode { grid-area: 8 / 2; }
+
+  #hud-frame #tp-hud { grid-area: 7 / 1; justify-self: stretch; }
+  #hud-frame #eco-hud { grid-area: 7 / 2 / 8 / 4; justify-self: stretch; align-self: stretch; width: auto; }
+  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 2 / 2 / 3 / 4; align-self: start; }
+
+  #hud-frame #controls { grid-area: 8 / 1 / 9 / 4; }
+  #hud-frame #controls.stick-mode { grid-area: 8 / 1; justify-self: start; align-self: end; }
+  #hud-frame #stick { grid-area: 8 / 2 / 9 / 4; }
+
+  /* Компактные блоки: по половине ширины, без лишних подписей. */
+  #hud-frame #tp-hud { min-width: 0; padding: 6px 8px; }
+  #hud-frame #tp-hud .tp-speed-row { margin-bottom: 4px; padding-bottom: 3px; }
+  #hud-frame #tp-hud .tp-stats-grid { gap: 4px; }
+  #hud-frame #eco-hud { padding: 6px 8px; }
+  #hud-frame #eco-hud .eco-bar { margin: 3px 0 5px; }
 }
 
-/* Низкий ландшафт (телефон боком): клавиш и подсказки нет — места мало. */
+/* Низкий ландшафт (телефон боком): клавиш и подсказки нет — места мало.
+ * Состояние байка — внизу по центру, чтобы левая колонка осталась ленте. */
 @media (orientation: landscape) and (max-height: 480px) {
   #hud-frame {
     --hud-pad-x: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -152,4 +182,7 @@
   }
   #hud-frame #hint,
   #hud-frame #bottom { display: none; }
+  #hud-frame #notice-stack { grid-area: 2 / 2; }
+  #hud-frame #eco-hud,
+  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 6 / 2; justify-self: center; align-self: end; width: min(260px, 100%); }
 }

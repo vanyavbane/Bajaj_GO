@@ -196,13 +196,15 @@ button{font-family:var(--ds-font)}
 
 /* Блок отладки: кнопка восстановления статов, видна всегда */
 #debug-dock{
-  position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:16;
+  position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:16;
   width:min(240px,calc(100vw - 32px));
   padding:8px 10px 10px;
   border:1px solid var(--bf-line);border-radius:2px;
   background:rgba(10,14,20,.88);
   pointer-events:auto;
 }
+/* Во время заезда отладка не мешает: только в меню. */
+body:has(#hud:not([hidden])) #debug-dock{display:none}
 .debug-dock-title{
   font-size:var(--t-micro);font-weight:var(--w-bold);letter-spacing:var(--track-label);text-transform:uppercase;
   color:var(--bf-text-mute);

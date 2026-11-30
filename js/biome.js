@@ -37,6 +37,11 @@ function bannerEls() {
 }
 
 function showBiomeBanner(biome) {
+  // Въезд в локацию — обычная плашка ленты по центру, а не отдельный баннер.
+  if (G.pushEvent) {
+    G.pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
+    return;
+  }
   const els = bannerEls();
   if (!els) return;
   if (els.icon) els.icon.setAttribute('name', biome.icon);
