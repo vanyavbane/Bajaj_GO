@@ -20,6 +20,7 @@ import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { DASH_LEN_M, dashCenters, markingsOf } from '../engine/road/marking.js';
 import { shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
+import { roadPlace } from '../decor/place.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 import { barrierGapAt, BARRIER_BLOCK, BARRIER_STEP_M } from './barrier.js';
@@ -106,6 +107,14 @@ const lift = (p, dy) => ({ x: p.x, y: p.y + dy, z: p.z });
  * Строит кусок дороги. Возвращает группу склеенных мешей.
  * @param {import('../engine/road/road.ts').Road} road
  */
+/**
+ * Декор у дороги: строители по биомам (js/decor/). Каждый получает помощник места
+ * этой дороги и кусок [from, to) и кладёт неподвижные объекты в группу декора.
+ * Живое (свет фонарей, щиты с рекламой) кладёт в ctx свои точки.
+ * @type {((ctx: { rp: ReturnType<typeof roadPlace>, from: number, to: number, group: THREE.Group, lamps: THREE.Vector3[], sites: any[] }) => void)[]}
+ */
+export const decorBuilders = [];
+
 export function buildChunk(road, from, to) {
   const group = new THREE.Group();
   group.name = 'roadChunk';
@@ -304,5 +313,21 @@ export function buildChunk(road, from, to) {
 
   // Сырые ленты склеиваются по материалу; общие геометрии столбиков и блоков не освобождаем.
   mergeStatic(group);
+
+  // Декор — своя группа: склеивается отдельно, а куски вдали прячут её (chunks.js).
+  if (decorBuilders.length) {
+    const decor = new THREE.Group();
+    decor.name = 'decor';
+    const ctx = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [] };
+    for (const build of decorBuilders) build(ctx);
+    if (decor.children.length) {
+      decor.updateMatrixWorld(true);
+      mergeStatic(decor);
+      group.add(decor);
+    }
+    group.userData.decor = decor.children.length ? decor : null;
+    group.userData.lamps = ctx.lamps;
+    group.userData.sites = ctx.sites;
+  }
   return group;
 }

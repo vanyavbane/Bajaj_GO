@@ -6,10 +6,6 @@ export function attachSceneKeys(ed) {
     const slots = G.roadsideSlots || [];
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
-      if (obj === s.leftLamp) return `roadside:${i}:leftLamp`;
-      if (obj === s.rightLamp) return `roadside:${i}:rightLamp`;
-      if (obj === s.leftProp) return `roadside:${i}:leftProp`;
-      if (obj === s.rightProp) return `roadside:${i}:rightProp`;
       if (s.billboard && obj === s.billboard.group) return `roadside:${i}:billboard`;
       if (s.portal && obj === s.portal.group) return `roadside:${i}:portal`;
     }
@@ -44,10 +40,6 @@ export function attachSceneKeys(ed) {
     if (parts[0] === 'roadside' && Number.isFinite(idx)) {
       const s = G.roadsideSlots?.[idx];
       if (!s) return null;
-      if (parts[2] === 'leftLamp') return s.leftLamp;
-      if (parts[2] === 'rightLamp') return s.rightLamp;
-      if (parts[2] === 'leftProp') return s.leftProp;
-      if (parts[2] === 'rightProp') return s.rightProp;
       if (parts[2] === 'billboard') return s.billboard?.group || null;
       if (parts[2] === 'portal') return s.portal?.group || null;
       return null;

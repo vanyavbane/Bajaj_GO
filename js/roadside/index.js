@@ -1,16 +1,16 @@
 /* =========================================================================
  * 6. БИЛБОРДЫ, ЗДАНИЯ И ПРИДОРОЖНЫЕ СЛОТЫ
  * -------------------------------------------------------------------------
- * Инфраструктура (фонари, здания, порталы) принадлежит городу и МКАД.
- * Позиция — от кромки дороги маршрута. Отбойники вдоль кромки строит
- * js/roadSurface/guards.js.
+ * Щиты и порталы по слотам вдоль маршрута и свет фонарей. Дома, фонари и
+ * деревья стоят в кусках дорог (js/decor/city.js), отбойники — тоже там.
  *
  *   textures.js — процедурные щиты и указатели биомов
  *   models.js   — здания, щиты, фонари
  *   slots.js    — 24 слота вдоль трассы
  * ========================================================================= */
 import * as THREE from 'three';
-import { decorLamp, decorLat } from '../decorPlace.js';
+import { decorLat } from '../decorPlace.js';
+import { initCityDecor } from '../decor/city.js';
 import { keepInWindow, placeIfMoved } from '../engine/world/stream.js';
 import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
@@ -22,7 +22,9 @@ export function initRoadside() {
   G.NUM_ROADSIDE_SLOTS = 24;
   G.SLOT_STEP = 20;
   G.roadsideSlots = [];
-  buildRoadsideSlots(buildRoadsideModels(billboardTextures), biomeSignTextures);
+  const models = buildRoadsideModels(billboardTextures);
+  buildRoadsideSlots(models, biomeSignTextures);
+  initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
 
 
   /* Доминирующий биом в точке s. */
@@ -66,34 +68,22 @@ export function initRoadside() {
     return part.biome;
   }
 
-  const lampWorld = new THREE.Vector3();
-
   function updateRoadside() {
     const recycleSpan = G.NUM_ROADSIDE_SLOTS * G.SLOT_STEP;
-    const nearestLampPositions = [];
+    // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.js).
+    const bike = G.bikeRoot.position;
+    const nearestLampPositions = G.roadChunks ? G.roadChunks.lampsNear(bike.x, bike.z, 95) : [];
 
     for (const slot of G.roadsideSlots) {
       slot.s = keepInWindow(slot.s, G.playerS, 35, Infinity, recycleSpan);
-      const decorAt = (at, side, gap) => ({ lat: G.roads.edge(at, side) + side * gap });
       const city = G.roads.cityWeight(slot.s);
       const dom = dominantBiomeAt(slot.s);
       slot.lastDom = dom;
-      const leftLamp = decorAt(slot.s, -1, 0.8);
-      const rightLamp = decorAt(slot.s, 1, 0.8);
-      const lampL = decorLamp(slot.s, -1);
-      const lampR = decorLamp(slot.s, 1);
-      // Дом и щит занимают своё место по габариту: узкий зазор их прячет, широкий — нет.
-      const leftHouse = decorLat(slot.s, -1, 12, slot.leftProp.userData.reach || 6);
-      const rightHouse = decorLat(slot.s, 1, 12, slot.rightProp.userData.reach || 6);
       const boardSide = slot.billboard ? (slot.billboard.side < 0 ? -1 : 1) : 1;
       const boardS = slot.s + 6;
       const boardLat = slot.billboard ? decorLat(boardS, boardSide, 4.8, 4.7) : null;
       const nearJunction = G.roads.nearJunction(slot.s, 30);
       slot.placedS = placeIfMoved(slot.placedS, slot.s, () => {
-        if (lampL) G.placeBeside(slot.leftLamp, slot.s, leftLamp.lat, 0);
-        if (lampR) G.placeBeside(slot.rightLamp, slot.s, rightLamp.lat, 0);
-        if (leftHouse != null) G.placeBeside(slot.leftProp, slot.s, leftHouse, G.groundOffset(leftHouse, slot.s));
-        if (rightHouse != null) G.placeBeside(slot.rightProp, slot.s, rightHouse, G.groundOffset(rightHouse, slot.s));
         if (slot.billboard && boardLat != null) {
           const bb = slot.billboard;
           G.placeBeside(bb.group, boardS, boardLat, G.groundOffset(boardLat, boardS), (bb.side < 0 ? -1 : 1) * -0.18);
@@ -104,35 +94,16 @@ export function initRoadside() {
           const wf = Math.max(1, (sec.right - sec.left) / G.roads.nominalWidth);
           slot.portal.group.scale.set(wf, 1, 1);
         }
-      }, `${leftHouse == null ? '' : Math.round(leftHouse)}:${rightHouse == null ? '' : Math.round(rightHouse)}:${boardLat == null ? '' : Math.round(boardLat)}:${Math.round(city * 20)}:${G.roads.version}`);
+      }, `${boardLat == null ? '' : Math.round(boardLat)}:${Math.round(city * 20)}:${G.roads.version}`);
 
       // Инфраструктура (отбойники, фонари, здания, порталы) есть только в
       // городе и на МКАД. В поле, лесу и горах она сжимается до нуля.
       const cw = city;
       const mw = G.roads.mkadWeight(slot.s);
       const infra = Math.max(cw, mw);
-      const infraVisible = infra > 0.02;
-      const infraScale = infraVisible ? infra : 0;
       const inCity = cw > 0.5;
       const inMkad = mw > 0.5;
       const inMetro = inCity || inMkad;
-
-      slot.leftLamp.visible = infraVisible && lampL;
-      slot.rightLamp.visible = infraVisible && lampR;
-      slot.leftProp.visible = infraVisible && leftHouse != null;
-      slot.rightProp.visible = infraVisible && rightHouse != null;
-      if (infraVisible) {
-        // На МКАД мачты выше и с двумя головами.
-        const lampScale = infraScale * (1 + 0.18 * mw);
-        slot.leftLamp.scale.setScalar(lampScale);
-        slot.rightLamp.scale.setScalar(lampScale);
-        for (const lg of [slot.leftLamp, slot.rightLamp]) {
-          for (const head of lg.userData.extraHeads || []) head.visible = mw > 0.35;
-        }
-        // Небоскрёбы МКАД: те же дома, вытянутые по высоте.
-        slot.leftProp.scale.set(infraScale, infraScale * (1 + 0.75 * mw), infraScale);
-        slot.rightProp.scale.set(infraScale, infraScale * (1 + 0.75 * mw), infraScale);
-      }
 
       // Билборды разрешены везде. В городе и на МКАД — раз в 200 м (высокая
       // плотность), в остальных биомах — один на круг, текст по биому.
@@ -201,22 +172,6 @@ export function initRoadside() {
         }
       }
 
-      if (infra > 0.35 && Math.abs(slot.s - G.playerS) < 95) {
-        const lampScale = infraScale * (1 + 0.18 * mw);
-        const headY = 6.05 * lampScale;
-        const lamps = [];
-        if (slot.leftLamp.visible) lamps.push(slot.leftLamp);
-        if (slot.rightLamp.visible) lamps.push(slot.rightLamp);
-        for (const lg of lamps) {
-          const headMesh = lg.userData.lightHead;
-          if (headMesh) headMesh.getWorldPosition(lampWorld);
-          else lampWorld.set(lg.position.x, lg.position.y + headY, lg.position.z);
-          nearestLampPositions.push({
-            x: lampWorld.x, y: lampWorld.y, z: lampWorld.z,
-            d: Math.abs(slot.s - G.playerS)
-          });
-        }
-      }
     }
 
     nearestLampPositions.sort((a, b) => a.d - b.d);

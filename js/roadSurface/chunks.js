@@ -25,6 +25,8 @@ const VIEW_M = 700;
 const URGENT_M = 260;
 /** Сколько миллисекунд кадра можно тратить на сборку дальних кусков (хотя бы один кусок). */
 const BUILD_MS_PER_FRAME = 4;
+/** Декор куска виден ближе этого (дома, деревья, фонари); асфальт — до VIEW_M. */
+const DECOR_VIEW_M = 450;
 /** Соседняя дорога влияет на кусок, если её габарит ближе этого. */
 const NEIGHBOR_M = 110;
 /**
@@ -139,6 +141,7 @@ export function initChunks() {
           chunks.set(key, c);
         }
         wanted.add(key);
+        if (c.mesh && c.mesh.userData.decor) c.mesh.userData.decor.visible = dist <= DECOR_VIEW_M;
         c.sig = signature(road, c.box);
         if (c.built !== c.sig) queue.push({ c, dist });
       }
@@ -159,6 +162,34 @@ export function initChunks() {
     stats.pending = pending;
   }
 
+  /** Точки фонарей кусков ближе r к (x, z): туда ставится свет (roadside). */
+  function lampsNear(x, z, r) {
+    const out = [];
+    for (const c of chunks.values()) {
+      const lamps = c.mesh && c.mesh.userData.lamps;
+      if (!lamps || !lamps.length || (c.mesh.userData.decor && !c.mesh.userData.decor.visible)) continue;
+      for (const p of lamps) {
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (d <= r) out.push({ x: p.x, y: p.y, z: p.z, d });
+      }
+    }
+    return out;
+  }
+
+  /** Точки живого декора (щиты, порталы) кусков. */
+  function sitesNear(x, z, r) {
+    const out = [];
+    for (const c of chunks.values()) {
+      const sites = c.mesh && c.mesh.userData.sites;
+      if (!sites || !sites.length) continue;
+      for (const site of sites) {
+        const d = Math.hypot(site.x - x, site.z - z);
+        if (d <= r) out.push({ ...site, d });
+      }
+    }
+    return out;
+  }
+
   /** Что нарисовано: куски дорог. Для smoke и отладки. */
   function drawn() {
     const out = [];
@@ -166,6 +197,6 @@ export function initChunks() {
     return out;
   }
 
-  G.roadChunks = { drawn, group, stats };
+  G.roadChunks = { drawn, group, stats, lampsNear, sitesNear };
   return update;
 }

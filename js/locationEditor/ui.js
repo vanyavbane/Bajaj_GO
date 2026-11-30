@@ -31,8 +31,6 @@ export function attachUi(ed) {
     const parts = String(key || '').split(':');
     if (parts[0] === 'roadside') {
       const names = {
-        leftLamp: 'Левый фонарь', rightLamp: 'Правый фонарь',
-        leftProp: 'Левое сооружение', rightProp: 'Правое сооружение',
         billboard: 'Билборд', portal: 'Портал / знак'
       };
       return `${names[parts[2]] || 'Объект'} · слот ${parts[1]}`;
@@ -55,10 +53,6 @@ export function attachUi(ed) {
     const slots = G.roadsideSlots || [];
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
-      push(`roadside:${i}:leftLamp`, s.leftLamp);
-      push(`roadside:${i}:rightLamp`, s.rightLamp);
-      push(`roadside:${i}:leftProp`, s.leftProp);
-      push(`roadside:${i}:rightProp`, s.rightProp);
       if (s.billboard) push(`roadside:${i}:billboard`, s.billboard.group);
       if (s.portal) push(`roadside:${i}:portal`, s.portal.group);
     }
