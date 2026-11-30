@@ -5,6 +5,7 @@
  * на новый заезд и аварийная АЗС при пустом баке.
  * ========================================================================= */
 import { outerLane } from '../../engine/road/lanes.js';
+import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP, RESTAURANT_EXIT_TYPES, SERVICE_EXIT_TYPES, isRestaurantExit } from '../catalog.js';
 import { eco } from '../store.js';
@@ -32,6 +33,38 @@ export function stopLane(s, side) {
   if (left) return left.offset;
   const forward = lanes.find((lane) => lane.direction === 'with');
   return forward ? forward.offset : 0;
+}
+
+/** Остановка вне маршрута: для игры её нет (одометр далеко позади). */
+export const OFF_ROUTE_S = -1e9;
+
+/**
+ * Ставит остановку на дорогу маршрута в точке odo: щит у обочины и зона в
+ * крайней попутной полосе — якоря на дороге (G.roads.anchorAt). Дальше
+ * остановка живёт на этой дороге: ушёл байк на съезд — она не перескакивает.
+ * За концом известной дороги не встаёт (false): ждёт, пока сеть дорастёт.
+ */
+export function seatStop(e, odo) {
+  const at = G.roads.locate(odo);
+  if (at.s > at.road.length) {
+    e.anchor = null;
+    e.pendingS = odo;
+    e.s = OFF_ROUTE_S;
+    e.group.visible = false;
+    e.marker.visible = false;
+    return false;
+  }
+  const sign = e.side < 0 ? -1 : 1;
+  const zoneOdo = odo - EXIT_ZONE_OFFSET;
+  e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, sign) + sign * 3.1);
+  e.zoneAnchor = G.roads.anchorAt(zoneOdo, stopLane(zoneOdo, e.side));
+  e.markerLat = e.zoneAnchor.lat;
+  e.pendingS = null;
+  e.s = odo;
+  e.group.visible = true;
+  G.roads.placeAtAnchor(e.group, e.anchor, 0);
+  G.roads.placeAtAnchor(e.marker, e.zoneAnchor, 0.07);
+  return true;
 }
 
 function randomRestaurantType() {
@@ -64,12 +97,12 @@ export function resetStops() {
   for (let i = 0; i < exitPool.length; i++) {
     const e = exitPool[i];
     e.type = rotation[i % rotation.length];
-    e.side = exitSideAt(e.s);
-    e.s = s;
+    e.side = exitSideAt(s);
     e.used = false;
     e.zoneFlash = 0;
     e.pulsePhase = Math.random() * Math.PI * 2;
     updateExitSign(e);
+    seatStop(e, s);
     s += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
   }
 }
@@ -84,7 +117,7 @@ export function spawnEmergencyFuelStop() {
   if (!best) best = exitPool[0];
   best.type = 'fuel';
   best.side = 1;
-  best.s = G.playerS + 70;
   best.used = false;
   updateExitSign(best);
+  seatStop(best, G.playerS + 70);
 }

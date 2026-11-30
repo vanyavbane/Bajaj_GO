@@ -94,13 +94,16 @@ const SMOKE = `async () => {
       B.teleport(ramp.s - 60, ramp.lateralOffset);
       B.setKeys({ gas: true });
       let airborne = false;
+      // Машины на полосе трамплина не мешают: проверяем трамплин, а не аварию.
+      for (const car of G.trafficPool) if (car.active && Math.abs(car.s - ramp.s) < 120) G.resetTrafficVehicle(car, G.playerS + 400);
       for (let i = 0; i < 180 && !airborne; i++) {
+        G.accidentCooldown = 5;
         G.speed = 90;
         G.laneOffset = G.roads.carry(ramp.lateralOffset, ramp.s);
         B.fastForward(1 / 60);
         airborne = G.jumpState.airborne;
       }
-      if (!airborne) issues.push('трамплин на ' + Math.round(ramp.s) + ' не подбросил байк');
+      if (!airborne) issues.push('трамплин на ' + Math.round(ramp.s) + ' не подбросил байк' + (G.uiModal ? ' (открыто окно: ' + G.modalKind + ')' : ''));
       await play(3000);
     }
   }
@@ -142,7 +145,7 @@ const SMOKE = `async () => {
     const at = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (grid.has((Math.round(x) + dx) + ',' + (Math.round(z) + dz))) return true; return false; };
     const bike = G.bikeRoot.position;
     const lost = before.filter((p) => Math.hypot(p[0] - bike.x, p[1] - bike.z) < 450 && !at(p[0], p[1]));
-    if (lost.length) issues.push('при смене полосы декор ушёл со своих мест: ' + lost.length + ' (' + [...new Set(lost.map((p) => p[2]))].slice(0, 4).join(', ') + ')');
+    if (lost.length) issues.push('при смене полосы декор ушёл со своих мест: ' + lost.length + ' (' + lost.slice(0, 4).map((p) => p[2] + '@' + Math.round(Math.hypot(p[0] - bike.x, p[1] - bike.z)) + 'м').join(', ') + ')');
   }
 
   // 2. Клин развязки: из полосы торможения — на съезд, из своей полосы — прямо.
