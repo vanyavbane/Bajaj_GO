@@ -348,6 +348,13 @@ export interface SceneryEntry {
 
 
 /** Общее состояние игры. Известные поля типизированы, остальные пока any. */
+/** Точка на дороге сети: дорога, s на ней, смещение от её оси. */
+export interface RoadAnchor {
+  roadId: string;
+  s: number;
+  lat: number;
+}
+
 export interface GameState {
   $: <T extends HTMLElement = HTMLElement>(id: string) => T;
   clamp: (v: number, a: number, b: number) => number;
@@ -575,6 +582,13 @@ export interface RoadsApi {
   clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
   /** Куски дорог сети вне маршрута байка: там рождается трафик вне маршрута. */
   offRoute: () => { road: Road; from: number; to: number }[];
+  /** Якорь: точка на дороге {roadId, s, lat}. Объект на ней не перескакивает при смене маршрута. */
+  anchorAt: (odo: number, lat?: number) => RoadAnchor;
+  /** Одометр якоря, если его дорога там на маршруте; иначе null. */
+  anchorOdo: (a: RoadAnchor | null) => number | null;
+  anchorRoad: (a: RoadAnchor | null) => Road | null;
+  anchorPoint: (a: RoadAnchor | null) => { x: number; y: number; z: number } | null;
+  placeAtAnchor: (obj: THREE.Object3D, a: RoadAnchor, height?: number, yaw?: number) => boolean;
   nominalWidth: number;
   readonly version: number;
   readonly odometer: number;

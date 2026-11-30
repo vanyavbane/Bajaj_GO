@@ -83,6 +83,28 @@ const SMOKE = `async () => {
   if (repair.spawned && !(G.repairPool || []).some((slot) => slot.active && slot.group.visible)) issues.push('ремонт есть, а площадки не видно');
   if (!Number.isFinite(G.repairEvent.s)) issues.push('NaN в месте ремонта');
 
+  // Трамплин подбрасывает: наехал на 90 км/ч по его полосе — прыжок.
+  step('трамплин');
+  {
+    G.startGame();
+    await play(300);
+    const ramp = G.rampsPool.filter((r) => r.s > G.playerS + 40).sort((a, b) => a.s - b.s)[0];
+    if (!ramp) issues.push('впереди нет трамплина: ' + G.rampsPool.map((r) => Math.round(r.s)).join(', '));
+    else {
+      B.teleport(ramp.s - 60, ramp.lateralOffset);
+      B.setKeys({ gas: true });
+      let airborne = false;
+      for (let i = 0; i < 180 && !airborne; i++) {
+        G.speed = 90;
+        G.laneOffset = G.roads.carry(ramp.lateralOffset, ramp.s);
+        B.fastForward(1 / 60);
+        airborne = G.jumpState.airborne;
+      }
+      if (!airborne) issues.push('трамплин на ' + Math.round(ramp.s) + ' не подбросил байк');
+      await play(3000);
+    }
+  }
+
   // Декор принадлежит дороге: перестроился в полосу торможения — прогноз маршрута
   // ушёл на съезд, а дома, деревья, щиты и порталы впереди стоят где стояли.
   step('декор при смене полосы');

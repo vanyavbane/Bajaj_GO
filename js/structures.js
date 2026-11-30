@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { keepInWindow, placeIfMoved } from './engine/world/stream.js';
+import { cityWeightOf, mixWeight } from './engine/road/dressing.js';
+import { biomeIndexOf } from './engine/world/biomes.js';
+
+const MKAD = biomeIndexOf('mkad');
 import { G } from './state.js';
 
 export function initStructures() {
@@ -81,7 +84,8 @@ export function initStructures() {
 
   for (let i = 0; i < 4; i++) {
     const mesh = (i === 2) ? createShortTunnelStructure() : createOverpassStructure();
-    mesh.userData.s = 220 + i * 320;
+    mesh.userData.s = NaN;
+    mesh.userData.anchor = null;
     G.scene.add(mesh);
     G.megaStructures.push(mesh);
   }
@@ -176,34 +180,67 @@ export function initStructures() {
   }
   G.findSafeRampS = findSafeRampS;
 
+  /**
+   * Трамплин стоит на дороге (якорь), а не на маршруте: ушёл байк на съезд —
+   * трамплин остаётся на прямом шоссе, видимый, но недосягаемый. ramp.s —
+   * одометр, пока трамплин на маршруте, иначе далеко позади (игра его не видит).
+   */
+  const OFF_ROUTE_S = -1e9;
+  /** Трамплин вне маршрута дальше этого от байка переезжает вперёд. */
+  const STRANDED_M = 450;
+
+  function seatRamp(ramp, odo) {
+    let s = findSafeRampS(odo);
+    // За концом известной дороги трамплин не ставим: ближе, на самой дороге.
+    const at = G.roads.locate(s);
+    if (at.s > at.road.length) s -= at.s - at.road.length + 30;
+    ramp.anchor = G.roads.anchorAt(s, G.roads.randomWithLane(s));
+    ramp.s = s;
+    ramp.lateralOffset = ramp.anchor.lat;
+    ramp.triggeredThisPass = false;
+    G.roads.placeAtAnchor(ramp.mesh, ramp.anchor, 0);
+  }
+
   for (let i = 0; i < 3; i++) {
     const r = createVoxelRampMesh();
-    const safeS = findSafeRampS(155 + i * 285);
     G.scene.add(r.group);
     G.rampsPool.push({
       mesh: r.group,
       width: r.width,
       length: r.length,
       height: r.height,
-      s: safeS,
-      lateralOffset: G.roads.randomWithLane(safeS),
+      anchor: null,
+      s: OFF_ROUTE_S,
+      lateralOffset: 0,
       triggeredThisPass: false
     });
   }
 
+  /** Трамплины заново вдоль начала маршрута: старт заезда. */
+  function resetRamps() {
+    G.rampsPool.forEach((ramp, i) => seatRamp(ramp, 150 + i * 280));
+  }
+  G.resetRamps = resetRamps;
+
   function recycleRamps() {
+    const bike = G.bikeRoot.position;
     for (const ramp of G.rampsPool) {
-      if (ramp.s < G.playerS - 32) {
-        let maxRampS = G.playerS;
-        for (const other of G.rampsPool) if (other.s > maxRampS) maxRampS = other.s;
-        const nextInterval = 240 + Math.random() * 200;
-        ramp.s = findSafeRampS(maxRampS + nextInterval);
-        ramp.lateralOffset = G.roads.randomWithLane(ramp.s);
-        ramp.triggeredThisPass = false;
+      if (!ramp.anchor) {
+        resetRamps();
+        break;
       }
-      // Если маршрут впереди сменил дорогу, трамплин садится на ближайшую попутную.
-      ramp.lateralOffset = G.roads.nearestLane(ramp.s, ramp.lateralOffset);
-      G.placeOnRoad(ramp.mesh, ramp.s, ramp.lateralOffset, 0);
+    }
+    for (const ramp of G.rampsPool) {
+      const odo = G.roads.anchorOdo(ramp.anchor);
+      const p = G.roads.anchorPoint(ramp.anchor);
+      const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
+      if (stranded || (odo != null && odo < G.playerS - 32)) {
+        let maxRampS = G.playerS;
+        for (const other of G.rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
+        seatRamp(ramp, maxRampS + 240 + Math.random() * 200);
+        continue;
+      }
+      ramp.s = odo == null ? OFF_ROUTE_S : odo;
     }
   }
   G.recycleRamps = recycleRamps;
@@ -221,23 +258,76 @@ export function initStructures() {
   }
   /** Мосты и тоннели не ближе этого друг к другу, метры. */
   const MEGA_GAP_M = 120;
+  /** Шаг между конструкциями и окно, в котором соседи задают следующее место. */
+  const MEGA_STEP_M = 320;
+  const MEGA_NEAR_M = 1280;
+  let seated = false;
+
+  /**
+   * Конструкция встаёт над дорогой маршрута в точке odo и дальше живёт на этой
+   * дороге (якорь). За концом известной дороги не встаёт: ждёт, пока сеть там
+   * дорастёт (false), — иначе якорь лёг бы на продолжение оси в пустоту.
+   */
+  function seatMega(ms, odo) {
+    const s = clearOfJunction(ms, odo);
+    const at = G.roads.locate(s);
+    if (at.s > at.road.length) {
+      ms.userData.anchor = null;
+      ms.userData.s = NaN;
+      ms.visible = false;
+      return false;
+    }
+    const sec = G.roads.section(s);
+    ms.userData.anchor = G.roads.anchorAt(s, (sec.left + sec.right) * 0.5);
+    ms.userData.s = s;
+    ms.userData.baseWidth = sec.right - sec.left;
+    G.roads.placeAtAnchor(ms, ms.userData.anchor, 0);
+    return true;
+  }
+
+  /** Следующее место: через MEGA_STEP_M за ближними конструкциями (дальние, сдвинутые из развязки, цепочку не тянут). */
+  function nextMegaOdo(ms) {
+    let at = G.playerS + 65;
+    for (const other of G.megaStructures) {
+      const s = other.userData.s;
+      if (other === ms || !(s < G.playerS + MEGA_NEAR_M)) continue;
+      at = Math.max(at, s + MEGA_STEP_M);
+    }
+    return at;
+  }
+
+  /** Конструкции заново вдоль начала маршрута: старт заезда. */
+  function seatMegaStructures() {
+    G.megaStructures.forEach((ms, i) => {
+      ms.userData.anchor = null;
+      ms.userData.s = NaN;
+    });
+    G.megaStructures.forEach((ms, i) => seatMega(ms, 220 + i * MEGA_STEP_M));
+  }
 
   function updateMegaStructures(dt) {
-    const span = G.megaStructures.length * 320;
+    const bike = G.bikeRoot.position;
+    if (!seated) {
+      seatMegaStructures();
+      seated = true;
+    }
     for (const ms of G.megaStructures) {
-      ms.userData.s = clearOfJunction(ms, keepInWindow(ms.userData.s, G.playerS, 65, Infinity, span));
-      const sec = G.roads.section(ms.userData.s);
-      const mid = (sec.left + sec.right) * 0.5;
-      const width = sec.right - sec.left;
-      ms.userData.placedS = placeIfMoved(ms.userData.placedS, ms.userData.s, () => {
-        G.placeOnRoad(ms, ms.userData.s, mid, 0);
-        ms.userData.baseWidth = width;
-      }, Math.round(mid * 20) * 1000 + Math.round(width * 50) + G.roads.version * 1e7);
+      // Ждёт места: дорога впереди ещё не известна.
+      if (!ms.userData.anchor && !seatMega(ms, nextMegaOdo(ms))) continue;
+      const odo = G.roads.anchorOdo(ms.userData.anchor);
+      const p = G.roads.anchorPoint(ms.userData.anchor);
+      // Позади или осталась на дороге, куда байк не поехал, и ушла из вида — вперёд.
+      const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
+      if (stranded || (odo != null && odo < G.playerS - 65)) {
+        if (!seatMega(ms, nextMegaOdo(ms))) continue;
+      } else {
+        ms.userData.s = odo == null ? NaN : odo;
+      }
       // Мосты, эстакады и тоннели — только город и МКАД. В поле, лесу и
-      // горах их нет; масштаб плавно гаснет на стыке зон.
-      const cw = G.roads.cityWeight(ms.userData.s);
-      const mw = G.roads.mkadWeight(ms.userData.s);
-      const infra = Math.max(cw, mw);
+      // горах их нет; масштаб плавно гаснет на стыке зон. Вес — у дороги конструкции.
+      const road = G.roads.anchorRoad(ms.userData.anchor);
+      const mix = road.biome(ms.userData.anchor.s);
+      const infra = Math.max(cityWeightOf(mix), mixWeight(mix, MKAD));
       let fade = Math.max(0, Math.min(1, (infra - 0.05) / 0.45));
       fade = fade * fade * (3 - 2 * fade);
       ms.visible = fade > 0.02;
@@ -259,6 +349,7 @@ export function initStructures() {
   }
   G.updateMegaStructures = updateMegaStructures;
   G.resetMegaStructures = () => {
-    for (const ms of G.megaStructures) ms.userData.placedS = undefined;
+    seatMegaStructures();
+    seated = true;
   };
 }

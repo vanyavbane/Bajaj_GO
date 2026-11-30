@@ -1,0 +1,43 @@
+/* =========================================================================
+ * ДОРОГИ: ЯКОРЬ — ТОЧКА НА ДОРОГЕ, А НЕ НА МАРШРУТЕ
+ * -------------------------------------------------------------------------
+ * Трамплин, эстакада, остановка стоят на дороге: {roadId, s, lat}. Маршрут
+ * байка может уйти на съезд — якорь остаётся на своей дороге, объект не
+ * перескакивает. Для игры (наехал ли байк, въехал ли в остановку) нужен
+ * одометр: anchorOdo даёт его, пока точка лежит на маршруте, иначе null —
+ * объект виден, но для байка недосягаем.
+ * ========================================================================= */
+import { G } from '../state.js';
+import { locate, odoOf } from './geometry.js';
+import { world } from './world.js';
+
+/** Якорь в точке маршрута: одометр и lat в кадре дороги маршрута там. */
+export function anchorAt(odo, lat = 0) {
+  const at = locate(odo);
+  return { roadId: at.road.id, s: at.s, lat };
+}
+
+/** Дорога якоря, если её ещё не выбросили из сети. */
+export function anchorRoad(a) {
+  return a && world.net && world.net.has(a.roadId) ? world.net.get(a.roadId) : null;
+}
+
+/** Одометр якоря, если его дорога в этом месте на маршруте. Иначе null. */
+export function anchorOdo(a) {
+  if (!anchorRoad(a)) return null;
+  return odoOf(a.roadId, a.s);
+}
+
+/** Мировая точка якоря (с lat). null — дорогу выбросили. */
+export function anchorPoint(a) {
+  const road = anchorRoad(a);
+  return road ? road.embed(a.s, a.lat) : null;
+}
+
+/** Ставит объект на якорь: нос вдоль дороги, тангаж по уклону. */
+export function placeAtAnchor(obj, a, height = 0, yaw = 0) {
+  const road = anchorRoad(a);
+  if (!road) return false;
+  G.placeOnNetwork(obj, road, a.s, a.lat, height, yaw);
+  return true;
+}
