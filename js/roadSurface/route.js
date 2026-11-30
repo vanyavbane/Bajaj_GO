@@ -2,14 +2,15 @@
  * ПОЛОТНО: АСФАЛЬТ, ТРОТУАРЫ, ЛИНИИ И ОТКОСЫ МАРШРУТА
  * -------------------------------------------------------------------------
  * Ленты по рядам: асфальт от кромки до кромки, бордюры и тротуары города,
- * двойная сплошная, краевые линии. Откосы — тот же профиль, что у декора
+ * двойная сплошная, краевые линии (из js/engine/road/marking.ts). Откосы — тот же профиль, что у декора
  * (G.shoulder); у развязки обрезаются у чужого асфальта.
  * ========================================================================= */
 import * as THREE from 'three';
+import { AXIS_WIDTH_M, LINE_WIDTH_M } from '../engine/road/marking.js';
 import { shoulderLats, stripSeam } from '../engine/road/shoulder.js';
 import { G } from '../state.js';
 import {
-  RIBBON_LEN, RIBBON_SEGS, ROW, makeRibbon, pinchRow, rowEdge, sampleBridge, sampleCity,
+  RIBBON_LEN, RIBBON_SEGS, ROW, makeRibbon, pinchRow, rowEdge, rowLine, sampleBridge, sampleCity,
   sampleS, sampleY, seamAt, sections, shadeStrip
 } from './rows.js';
 
@@ -70,20 +71,6 @@ export function updateLateralStrip(mesh, latAt, width, yOffset) {
   pos.needsUpdate = true;
 }
 
-function solidAt(r, k) {
-  const solids = G.roads.marks(sampleS[r]).solids;
-  if (!solids.length) return null;
-  return solids[0] + (k === 0 ? -0.2 : 0.2);
-}
-
-function edgeAt(r, side) {
-  const sec = sections[r];
-  const width = sec.right - sec.left;
-  if (width < 0.7) return null;
-  const inset = Math.min(0.32, width * 0.25);
-  return side < 0 ? sec.left + inset : sec.right - inset;
-}
-
 /** Тротуар и бордюр города: снаружи кромки. */
 function updateCityStrip(mesh, side, baseWidth, width, yOffset) {
   let maxWeight = 0;
@@ -128,10 +115,10 @@ export function initRouteStrips() {
   const sidewalkRightMesh = makeRibbon(3.2, G.M.sidewalk);
   const curbLeftMesh = makeRibbon(0.35, G.M.curbWhite);
   const curbRightMesh = makeRibbon(0.35, G.M.curbWhite);
-  const centerDoubleLine1 = makeRibbon(0.13, G.M.lineYellow);
-  const centerDoubleLine2 = makeRibbon(0.13, G.M.lineYellow);
-  const edgeLineLeft = makeRibbon(0.16, G.M.lineWhite);
-  const edgeLineRight = makeRibbon(0.16, G.M.lineWhite);
+  const centerDoubleLine1 = makeRibbon(AXIS_WIDTH_M, G.M.lineYellow);
+  const centerDoubleLine2 = makeRibbon(AXIS_WIDTH_M, G.M.lineYellow);
+  const edgeLineLeft = makeRibbon(LINE_WIDTH_M, G.M.lineWhite);
+  const edgeLineRight = makeRibbon(LINE_WIDTH_M, G.M.lineWhite);
   for (const mesh of [sidewalkLeftMesh, sidewalkRightMesh, curbLeftMesh, curbRightMesh]) {
     mesh.receiveShadow = false;
   }
@@ -231,10 +218,11 @@ export function initRouteStrips() {
     updateCityStrip(sidewalkLeftMesh, -1, 0.35, 3.2, 0.11);
     updateCityStrip(sidewalkRightMesh, 1, 0.35, 3.2, 0.11);
 
-    updateLateralStrip(centerDoubleLine1, (r) => solidAt(r, 0), 0.13, 0.08);
-    updateLateralStrip(centerDoubleLine2, (r) => solidAt(r, 1), 0.13, 0.08);
-    updateLateralStrip(edgeLineLeft, (r) => edgeAt(r, -1), 0.16, 0.025);
-    updateLateralStrip(edgeLineRight, (r) => edgeAt(r, 1), 0.16, 0.025);
+    // Линии — из разметки ряда (js/engine/road/marking.ts), тот же источник, что у дорог вне маршрута.
+    updateLateralStrip(centerDoubleLine1, (r) => rowLine(r, 'axisL'), AXIS_WIDTH_M, 0.08);
+    updateLateralStrip(centerDoubleLine2, (r) => rowLine(r, 'axisR'), AXIS_WIDTH_M, 0.08);
+    updateLateralStrip(edgeLineLeft, (r) => rowLine(r, 'edgeL'), LINE_WIDTH_M, 0.025);
+    updateLateralStrip(edgeLineRight, (r) => rowLine(r, 'edgeR'), LINE_WIDTH_M, 0.025);
 
     updateSlopeRibbons();
     if (Number.isNaN(lastSlopeShadeS) || Math.abs(playerS - lastSlopeShadeS) >= 4) {

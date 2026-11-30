@@ -6,6 +6,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
+import { dashOn, markingsOf } from '../engine/road/marking.js';
 import { G } from '../state.js';
 import { RIBBON_BEHIND, RIBBON_LEN } from './rows.js';
 
@@ -70,30 +71,15 @@ export function initNetwork(sideRoadMat) {
       }
       const sec = road.section(s);
       asphalt.push([road.embed(s, sec.left), road.embed(s, sec.right)]);
-      const marks = [
-        { key: 'edgeL', lat: sec.left + 0.3, mat: G.M.lineWhite, dash: false },
-        { key: 'edgeR', lat: sec.right - 0.3, mat: G.M.lineWhite, dash: false },
-      ];
-      const core = sec.lanes.filter((lane) => lane.aux == null);
-      for (let i = 1; i < core.length; i++) {
-        const a = core[i - 1];
-        const b = core[i];
-        const mid = (a.offset + b.offset) * 0.5;
-        if (a.direction !== b.direction) {
-          marks.push({ key: 'axisL', lat: mid - 0.2, mat: G.M.lineYellow, dash: false });
-          marks.push({ key: 'axisR', lat: mid + 0.2, mat: G.M.lineYellow, dash: false });
-        } else {
-          marks.push({ key: `sep${i}`, lat: mid, mat: G.M.lineWhite, dash: true });
-        }
-      }
-      if (sec.lanes.some((lane) => lane.aux != null)) marks.push({ key: 'aux', lat: sec.coreRight, mat: G.M.lineWhite, dash: true });
-      for (const m of marks) {
+      // Та же разметка, что у маршрута (marking.ts): линии склеиваются по ключу, штрих — по s дороги.
+      for (const m of markingsOf(sec).lines) {
         let run = lines.get(m.key);
-        if (!run) lines.set(m.key, (run = { mat: m.mat, rows: [], lastS: s }));
+        if (!run) lines.set(m.key, (run = { mat: m.color === 'yellow' ? G.M.lineYellow : G.M.lineWhite, rows: [], lastS: s }));
         if (s - run.lastS > NETWORK_ROW + 1e-6) run.rows.push(null);
         run.lastS = s;
-        const on = !m.dash || (s % 12) < 4;
-        run.rows.push(on ? [lift(road.embed(s, m.lat - 0.08), 0.03), lift(road.embed(s, m.lat + 0.08), 0.03)] : null);
+        const half = m.width * 0.5;
+        const on = !m.dash || dashOn(s);
+        run.rows.push(on ? [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)] : null);
       }
       // Насыпь под горбом моста; под пролётом её нет.
       const y = p.y;

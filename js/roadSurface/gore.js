@@ -10,20 +10,15 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 import { updateLateralStrip } from './route.js';
-import { RIBBON_LEN, dummy, makeRibbon, placeAlongLane, placeEdgeToEdge, sampleS } from './rows.js';
+import { GORE_WIDTH_M } from '../engine/road/marking.js';
+import { RIBBON_LEN, dummy, makeRibbon, placeAlongLane, placeEdgeToEdge, rowLine } from './rows.js';
 
 const MAX_CHEVRONS = 48;
 const CROSS_BARS = 6;
 
-function goreLat(r, side) {
-  const gore = G.roads.marks(sampleS[r]).gore;
-  if (!gore) return null;
-  return side < 0 ? gore.from + 0.1 : gore.to - 0.1;
-}
-
 export function initGore() {
-  const goreEdgeA = makeRibbon(0.18, G.M.lineWhite);
-  const goreEdgeB = makeRibbon(0.18, G.M.lineWhite);
+  const goreEdgeA = makeRibbon(GORE_WIDTH_M, G.M.lineWhite);
+  const goreEdgeB = makeRibbon(GORE_WIDTH_M, G.M.lineWhite);
   const chevronMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.035, 1), G.M.lineWhite, MAX_CHEVRONS);
   chevronMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   chevronMesh.frustumCulled = false;
@@ -155,8 +150,8 @@ export function initGore() {
   }
 
   return function updateGore(playerS) {
-    updateLateralStrip(goreEdgeA, (r) => goreLat(r, -1), 0.18, 0.03);
-    updateLateralStrip(goreEdgeB, (r) => goreLat(r, 1), 0.18, 0.03);
+    updateLateralStrip(goreEdgeA, (r) => rowLine(r, 'goreA'), GORE_WIDTH_M, 0.03);
+    updateLateralStrip(goreEdgeB, (r) => rowLine(r, 'goreB'), GORE_WIDTH_M, 0.03);
     updateChevrons(playerS);
     updateGoreSign();
     updateCrosswalk();

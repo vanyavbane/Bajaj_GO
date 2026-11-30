@@ -1,17 +1,18 @@
 /* =========================================================================
  * ПОЛОТНО: ШТРИХИ МЕЖДУ ПОЛОСАМИ И БЕТОННЫЙ ОТБОЙНИК МКАД
  * -------------------------------------------------------------------------
- * Штрихи — инстансы через 11 м по G.roads.marks(s).dashes.
+ * Штрихи — инстансы по G.roads.routeDashes: рисунок по s каждой дороги
+ * (js/engine/road/marking.ts), как у дорог вне маршрута.
  * Отбойник стоит на границе направлений МКАД: сплошной участок 90 м,
  * проезд 10 м. Сетка привязана к общему пробегу, поэтому проезд не съезжает.
  * G.medianBlocksBike — тот же отбойник для столкновения байка.
  * ========================================================================= */
 import * as THREE from 'three';
+import { DASH_LEN_M, LINE_WIDTH_M } from '../engine/road/marking.js';
 import { G } from '../state.js';
-import { RIBBON_BEHIND, dummy, placeAlongLane } from './rows.js';
+import { RIBBON_BEHIND, RIBBON_LEN, dummy, placeAlongLane } from './rows.js';
 
 const MAX_DASHES = 768;
-const DASH_LEN = 4.2;
 
 const BARRIER_PERIOD = 100;
 const BARRIER_GAP = 10;
@@ -27,7 +28,8 @@ function barrierGapAt(s) {
 /** Бетон стоит на границе направлений дороги МКАД. */
 function barrierLats(s) {
   if (G.roads.mkadWeight(s) < 0.08) return [];
-  return G.roads.marks(s).solids;
+  const axis = G.roads.marks(s).axis;
+  return axis == null ? [] : [axis];
 }
 
 /** Отбойник под байком: куда его оттолкнуть, или null. */
@@ -49,7 +51,7 @@ function medianBlocksBike(s, lat, halfPlayer) {
 }
 
 export function initMarks() {
-  const dashGeo = new THREE.BoxGeometry(0.15, 0.035, DASH_LEN);
+  const dashGeo = new THREE.BoxGeometry(LINE_WIDTH_M, 0.035, DASH_LEN_M);
   const dashMesh = new THREE.InstancedMesh(dashGeo, G.M.lineWhite, MAX_DASHES);
   dashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   dashMesh.frustumCulled = false;
@@ -66,19 +68,13 @@ export function initMarks() {
   G.medianBlocksBike = medianBlocksBike;
 
   function updateDashes(playerS) {
-    const spacing = 11;
-    const startDashS = Math.floor((playerS - 20) / spacing) * spacing;
     let used = 0;
-    for (let k = 0; k < 32; k++) {
-      const s = startDashS + k * spacing;
-      if (s < playerS - RIBBON_BEHIND + 2) continue;
-      for (const lat of G.roads.marks(s).dashes) {
-        if (used >= MAX_DASHES) break;
-        dummy.scale.set(1, 1, 1);
-        placeAlongLane(dummy, s, lat, 0.03);
-        dummy.updateMatrix();
-        dashMesh.setMatrixAt(used++, dummy.matrix);
-      }
+    for (const dash of G.roads.routeDashes(playerS - RIBBON_BEHIND + 2, playerS + RIBBON_LEN - RIBBON_BEHIND)) {
+      if (used >= MAX_DASHES) break;
+      dummy.scale.set(1, 1, 1);
+      placeAlongLane(dummy, dash.s, dash.lat, 0.03);
+      dummy.updateMatrix();
+      dashMesh.setMatrixAt(used++, dummy.matrix);
     }
     dashMesh.count = used;
     if (used > 0) dashMesh.instanceMatrix.needsUpdate = true;

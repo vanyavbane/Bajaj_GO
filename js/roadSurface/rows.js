@@ -7,6 +7,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
+import { markingsOf } from '../engine/road/marking.js';
 import { G } from '../state.js';
 
 export const RIBBON_LEN = 350;
@@ -23,6 +24,14 @@ const sampleRoad = new Array(ROW).fill(null);
 export const sampleBridge = new Uint8Array(ROW);
 /** Сечение дороги маршрута в ряду. */
 export const sections = new Array(ROW).fill(null);
+/** Разметка ряда (marking.ts): линии, ось, клин. */
+export const rowMarks = new Array(ROW).fill(null);
+
+/** lat линии разметки ряда с этим ключом, или null. */
+export function rowLine(r, key) {
+  for (const line of rowMarks[r].lines) if (line.key === key) return line.lat;
+  return null;
+}
 
 /** Общий пустой объект для матриц инстансов. */
 export const dummy = new THREE.Object3D();
@@ -115,6 +124,7 @@ export function sampleCenterline(playerS) {
     // Под пролётом развязки видна нижняя дорога, под вантовым мостом — вода: откосов нет.
     sampleBridge[r] = underBridge(s) || G.roads.onBridge(s) ? 1 : 0;
     sections[r] = G.roads.section(s);
+    rowMarks[r] = markingsOf(sections[r]);
   }
 }
 

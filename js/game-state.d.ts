@@ -567,7 +567,8 @@ export interface RoadsApi {
   slope: (s: number) => number;
   section: (s: number) => Section;
   edge: (s: number, side: number) => number;
-  marks: (s: number) => { dashes: number[]; solids: number[]; left: number; right: number; gore: { from: number; to: number } | null };
+  marks: (s: number) => import('./engine/road/marking.ts').Markings;
+  routeDashes: (from: number, to: number) => { s: number; lat: number }[];
   withLanes: (s: number) => RoadLane[];
   randomWithLane: (s: number, roll?: number) => number;
   nearestLane: (s: number, lat: number, direction?: LaneDirection) => number;

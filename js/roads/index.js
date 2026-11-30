@@ -23,7 +23,7 @@ import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, mkadWeight, weig
 import { logPrune, pruneLog, snapshot } from './debug.js';
 import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry.js';
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
-import { directionAt, marks, nearestLane, randomWithLane, rightmostWith, withLanes } from './lanes.js';
+import { directionAt, marks, nearestLane, randomWithLane, rightmostWith, routeDashes, withLanes } from './lanes.js';
 import { clear, flank, freeSide, offRoute } from './space.js';
 import { odo, world } from './world.js';
 
@@ -227,6 +227,7 @@ export function initRoads() {
     section,
     edge,
     marks,
+    routeDashes,
     withLanes,
     randomWithLane,
     nearestLane,

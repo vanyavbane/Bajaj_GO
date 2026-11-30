@@ -4,8 +4,9 @@
  * Всё читается из сечения дороги в точке (Road.section): полосы биома
  * и вспомогательная полоса узла. Ничего не решается «по биому» отдельно.
  * ========================================================================= */
-import { goreOf } from '../engine/road/aux.js';
+import { dashCenters, markingsOf } from '../engine/road/marking.js';
 import { section } from './geometry.js';
+import { world } from './world.js';
 
 /** Направление полосы под lat: 'with' или 'against'. Вне полос — по стороне от двойной сплошной. */
 export function directionAt(s, lat) {
@@ -16,26 +17,30 @@ export function directionAt(s, lat) {
   return best ? best.direction : 'with';
 }
 
-/**
- * Разметка в точке: штрихи между попутными полосами, двойная сплошная между
- * направлениями, штрих перед вспомогательной полосой. Всё — lat от оси.
- */
+/** Разметка в точке маршрута: линии, ось, клин (js/engine/road/marking.ts). */
 export function marks(s) {
-  const sec = section(s);
-  const core = sec.lanes.filter((lane) => lane.aux == null);
-  const dashes = [];
-  const solids = [];
-  for (let i = 1; i < core.length; i++) {
-    const a = core[i - 1];
-    const b = core[i];
-    const mid = (a.offset + b.offset) * 0.5;
-    if (a.direction !== b.direction) solids.push(mid);
-    else dashes.push(mid);
+  return markingsOf(section(s));
+}
+
+/**
+ * Штрихи маршрута на отрезке одометра [from, to]: одометр середины и lat.
+ * Рисунок штриха считается по s каждой дороги маршрута, а не по одометру:
+ * та же дорога, увиденная с моста, выглядит так же, а на стыке рисунок не прыгает.
+ */
+export function routeDashes(from, to) {
+  const out = [];
+  for (const leg of world.route.all()) {
+    const a = Math.max(from, leg.odoFrom);
+    const b = Math.min(to, leg.odoTo);
+    if (!(b > a)) continue;
+    const shift = leg.odoFrom - leg.sFrom;
+    for (const c of dashCenters(a - shift, b - shift)) {
+      for (const line of markingsOf(leg.road.section(c)).lines) {
+        if (line.dash) out.push({ s: c + shift, lat: line.lat });
+      }
+    }
   }
-  // Пока полоса торможения прилегает к ходу — штрих; когда открылся зазор клина — штриховка.
-  const gore = goreOf(sec);
-  if (sec.lanes.some((lane) => lane.aux != null) && !gore) dashes.push(sec.coreRight);
-  return { dashes, solids, left: sec.left, right: sec.right, gore };
+  return out;
 }
 
 /** Попутные полосы в точке маршрута, слева направо. Вспомогательная полоса не в счёт. */
