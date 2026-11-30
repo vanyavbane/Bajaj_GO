@@ -32,7 +32,7 @@
 |   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `aux` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Continue`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — шоссе и его развязка, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
 | 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
 | 5 | `js/roadSurface/` | каждая дорога сети рисует себя сама: `chunks.js` (какие куски каких дорог нужны, очередь сборки, `G.roadChunks`), `chunk.js` (кусок 100 м: асфальт, разметка, бордюр, тротуар, отбойник, разделитель МКАД, штриховка клина, откосы), `barrier.js` (проезды разделителя МКАД, `G.medianBlocksBike`), `crossings.js` (мост развязки и земля вокруг), `gore.js` (указатель на носу клина, кусты, зебра через съезд) |
-| 6 | `js/decor/` | декор принадлежит дороге: `place.js` (место у дороги по дороге и s на ней: полоса под декор, свободно до чужого асфальта, высота земли, случайность от места в мире), `instanced.js` (экземпляры одного вида со всех видимых кусков — один InstancedMesh на вид), `city.js` (дома, фонари, деревья города и МКАД), `forest.js`, `mountain.js`, `scenery.js` (поле и МКАД), `embankment.js` (набережная), `signs.js` (точки щитов и порталов), `live.js` (крутящиеся мельницы) |
+| 6 | `js/decor/` | декор принадлежит дороге: `place.js` (место у дороги по дороге и s на ней: полоса под декор, свободно до чужого асфальта, высота земли, случайность от места в мире), `instanced.js` (экземпляры одного вида со всех видимых кусков — один InstancedMesh на вид), `city.js` (дома, фонари, деревья города и МКАД), `forest.js`, `mountain.js`, `scenery.js` (поле и МКАД), `embankment.js` (набережная), `signs.js` (точки щитов и порталов), `live.js` (крутящиеся мельницы), `cableBridge.js` (вантовый мост) |
 |   | `js/roadside/` | щиты и порталы (реклама AdManager, указатели биомов) встают на точки `js/decor/signs.js`; свет фонарей — на головы фонарей из кусков; `textures.js`, `models.js` (модели домов, щитов, фонарей), `slots.js` |
 |   | `js/ads/` | реклама из папки `AdManager/`: `discover.js` ищет файлы, `media.js` грузит картинки и видео, `slots.js` выбирает щит, `playback.js` крутит ближайшие ролики, `providers.js` — внешний поставщик. `store.js` держит общее состояние, `index.js` вешает `G.AdManager` |
 | 7 | `js/structures.js` | `createOverpassStructure`, `createShortTunnelStructure`, `createVoxelRampMesh`, `findSafeRampS`; мосты/тоннели реже вне города |
@@ -290,10 +290,18 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   600 м (`Highway.bridge`), через 150 м после ровного начала; развязка — после моста.
   `G.roads.bridgeWeight(s)` растёт и гаснет за 50 м на въезде и съезде (`BRIDGE_FADE_M`),
   `onBridge(s)` — вес больше нуля. На пролёте нет трамплинов, откосов и баннера
-  развилки; визуал — `js/cableBridge.js`.
+  развилки; визуал — `js/decor/cableBridge.js`.
 - **Профиль дороги.** Волны лежат в `road` записи каталога; `wavyPath`
   (`js/engine/road/path.ts`) надевает их на шоссе любого курса. Пределы руля
   `roadEdgeMin/Max` — кромки сечения под байком, вместе с полосой торможения.
+- **Объекты на дороге — якоря.** Трамплины, мосты и тоннели над дорогой,
+  остановки стоят на дороге: `{roadId, s, lat}` (`js/roads/anchor.js`). Ставятся
+  в точку маршрута впереди, дальше живут на своей дороге: ушёл байк на съезд —
+  объект остаётся на прямом шоссе, виден, но для игры недосягаем (`anchorOdo` —
+  null, одометр объекта «далеко позади»), и переезжает вперёд, только когда ушёл
+  из вида (450 м) или остался позади. За концом известной дороги якорь не
+  ставится: объект ждёт, пока сеть там дорастёт. Заказ — доставка на расстояние
+  по одометру, его маркер идёт по маршруту.
 - **Декор принадлежит дороге.** Неподвижный декор строится вместе с куском
   дороги (`js/roadSurface/chunk.js`, `decorBuilders`) от самой дороги: её сечения,
   биома и s на ней, а не от маршрута байка. Поэтому при смене полосы (прогноз
@@ -314,7 +322,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   меняет реклама), свет фонарей, мельницы — небольшими пулами встаёт на точки,
   которые записал кусок. Редактор локаций не правит дома, фонари и слоты поля
   по отдельности: они часть дороги.
-- **Вантовый мост, рисунок.** `js/cableBridge.js` рисует полотно по проезжей
+- **Вантовый мост, рисунок.** `js/decor/cableBridge.js` рисует полотно по проезжей
   части биома: четыре полосы по 4.75 м, палуба 19 м. Швы, балки, пилоны, ванты,
   фонари, вода и берега — пулы InstancedMesh на общей геометрии. Чанки по 50 м,
   первый строится за 900 м, мелкие детали гаснут дальше 300 м.
@@ -748,7 +756,8 @@ overheads показывают постер. Загрузка асинхронн
 | Настройки дорог | одно оглавление — `js/roads/config.js`: что решает игра (прогноз маршрута, радиус сети, отступ руля, первая развязка) и ссылки на настройки движка и полотна |
 | Настроить развязку и съезд | длины и высоты — `INTERCHANGE` в `js/engine/road/interchange.ts`; расстояние между развязками и гашение волн — `ZONE_M`, `CALM_M`, `LAY_AHEAD_M` в `js/engine/road/network.ts`; смена биома — `BIOME_FADE_M` в `js/engine/road/road.ts`; баннер — `SPLIT_BANNER_AHEAD` в `js/biome.js`. Проверка: `npm test`, `npm run interchange` (проезд по съезду и прямо), `npm run longrun` (пять развязок подряд), превью — `dev/interchange.html` |
 | Пролёт вантового моста | `BRIDGE_AFTER_M`, `BRIDGE_SPAN_M` в `js/engine/road/zone.ts`, `BRIDGE_FADE_M` в `js/engine/road/road.ts`; полосы — запись `cable_bridge` в `js/engine/world/biomes.ts`, визуал — `js/cableBridge.js` |
-| Декорации | строители — `js/decor/`: город и МКАД — `city.js`, лес — `forest.js` (`FOREST_CFG`), горы — `mountain.js` (`MOUNTAIN_CFG`), поле и МКАД — `scenery.js` (`buildFieldVariant` / `buildMkadVariant`), набережная — `embankment.js` (`EMBANKMENT_CFG`), щиты и порталы — `signs.js`; место у дороги — `place.js`; новый вид мелких объектов — `defineKind` в `instanced.js`; вантовый мост — `js/cableBridge.js` |
+| Декорации | строители — `js/decor/`: город и МКАД — `city.js`, лес — `forest.js` (`FOREST_CFG`), горы — `mountain.js` (`MOUNTAIN_CFG`), поле и МКАД — `scenery.js` (`buildFieldVariant` / `buildMkadVariant`), набережная — `embankment.js` (`EMBANKMENT_CFG`), щиты и порталы — `signs.js`, вантовый мост — `cableBridge.js`; место у дороги — `place.js`; новый вид мелких объектов — `defineKind` в `instanced.js` |
+| Объект на дороге (трамплин, эстакада, остановка) | якорь `G.roads.anchorAt(odo, lat)` → `{roadId, s, lat}`, поставить — `placeAtAnchor`, одометр для игры — `anchorOdo` (null, если дорога якоря не на маршруте). Ушёл из вида или позади — переставить вперёд. Пример — `seatRamp` в `js/structures.js`, `seatStop` в `js/economy/stops/placement.js` |
 | Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/world/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
 | Трафик по биомам | `traffic` и `speeds` в `BIOMES`, `activeMask` и `POOL_SIZE` в `js/traffic/fleet.js` |
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
