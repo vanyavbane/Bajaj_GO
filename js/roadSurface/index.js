@@ -1,52 +1,45 @@
 /* =========================================================================
- * 5. ДОРОЖНОЕ ПОЛОТНО, РАЗМЕТКА, ТРОТУАРЫ, ОТБОЙНИКИ, ОТКОСЫ И РАЗВЯЗКИ
+ * 5. ДОРОЖНОЕ ПОЛОТНО
  * -------------------------------------------------------------------------
- * Два слоя.
- * Маршрут: ленты по рядам одометра вокруг байка. Каждый ряд — сечение
- *   дороги маршрута в этой точке (G.roads.section): полосы, кромки,
- *   вспомогательная полоса у развязки. На стыке дорог маршрута ряд
- *   меняет дорогу; линии и откосы на стыке схлопываются, а не тянутся.
- * Сеть: дороги вне маршрута (шоссе B с моста, продолжение A после съезда),
- *   земля развязки и мост. Статичные меши, пересобираются, когда маршрут
- *   сменился или байк проехал очередной кусок.
+ * Каждая дорога сети рисует себя сама кусками по своей длине: асфальт,
+ * разметка, бордюр, тротуар, отбойник, разделитель МКАД, штриховка клина,
+ * откосы. Маршрут байка и выбор съезда на вид дорог не влияют.
  *
- *   rows.js    — ряды маршрута и общая геометрия лент
- *   route.js   — асфальт, тротуары, линии, откосы
- *   marks.js   — штрихи между полосами, отбойник МКАД
- *   guards.js  — отбойники по кромке в городе и на МКАД
- *   gore.js    — клин развязки, указатель, зебра через съезд
- *   network.js — дороги вне маршрута, земля развязки, мост
+ *   chunks.js    — какие куски каких дорог нужны, очередь сборки
+ *   chunk.js     — сборка одного куска
+ *   barrier.js   — разделитель МКАД: сетка проездов, столкновение байка
+ *   crossings.js — мост развязки и земля вокруг
+ *   gore.js      — указатель на носу клина, кусты, зебра через съезд
  * ========================================================================= */
+import * as THREE from 'three';
 import { G } from '../state.js';
+import { initBarrier } from './barrier.js';
+import { chunkMats } from './chunk.js';
+import { initChunks } from './chunks.js';
+import { initCrossings } from './crossings.js';
 import { initGore } from './gore.js';
-import { initGuards } from './guards.js';
-import { initMarks } from './marks.js';
-import { initNetwork } from './network.js';
-import { initRouteStrips } from './route.js';
-import { sampleCenterline } from './rows.js';
 
 export function initRoadSurface() {
-  const updateRouteStrips = initRouteStrips();
-  // Асфальт дорог вне маршрута лежит под асфальтом маршрута: на стыке маршрут главнее.
-  const sideRoadMat = G.M.road.clone();
-  sideRoadMat.polygonOffset = true;
-  sideRoadMat.polygonOffsetFactor = 1;
-  sideRoadMat.polygonOffsetUnits = 1;
+  // Асфальт съезда лежит под асфальтом шоссе: где они касаются, шоссе главнее.
+  const rampMat = G.M.road.clone();
+  rampMat.polygonOffset = true;
+  rampMat.polygonOffsetFactor = 1;
+  rampMat.polygonOffsetUnits = 1;
+  chunkMats.ramp = rampMat;
+  const guardMat = G.M.chrome.clone();
+  guardMat.side = THREE.DoubleSide;
+  chunkMats.guard = guardMat;
   // Все асфальты мокнут вместе: погода красит весь список через js/weather.js.
-  G.roadWetMats = [G.M.road, sideRoadMat];
+  G.roadWetMats = [G.M.road, rampMat];
 
-  const { updateDashes, updateBarrier } = initMarks();
-  const updateGuards = initGuards();
+  initBarrier();
+  const updateChunks = initChunks();
+  const updateCrossings = initCrossings();
   const updateGore = initGore();
-  const updateNetwork = initNetwork(sideRoadMat);
 
   G.updateRoadSurface = (playerS) => {
-    sampleCenterline(playerS);
-    updateRouteStrips(playerS);
-    updateGore(playerS);
-    updateDashes(playerS);
-    updateBarrier(playerS);
-    updateGuards(playerS);
-    updateNetwork(playerS);
+    updateChunks(playerS);
+    updateCrossings(playerS);
+    updateGore();
   };
 }

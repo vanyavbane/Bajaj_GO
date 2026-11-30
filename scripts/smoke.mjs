@@ -83,35 +83,35 @@ const SMOKE = `async () => {
     G.laneOffset = mode === 'exit' && aux ? G.roads.carry(aux.offset, G.playerS, G.playerS + 24) : core[0].offset;
     G.speed = 0;
     await sleep(250);
-    // Перед клином каждая дорога в пределах видимости кем-то нарисована:
-    // лентой маршрута (350 м вокруг байка) или сетью (куски вне маршрута).
+    // Перед клином каждая дорога в пределах видимости нарисована своими кусками
+    // (roadSurface/chunks.js) — независимо от того, куда ведёт маршрут.
     step(mode + ': видимость дорог');
-    const ribbon = { from: G.playerS - 28, to: G.playerS + 322 };
+    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await sleep(50);
     const here = G.roads.embed(G.playerS, G.laneOffset);
-    const drawn = G.networkDrawn ? G.networkDrawn.pieces : [];
+    const drawn = G.roadChunks.drawn();
     for (const road of G.roads.net.all()) {
       const span = road.drivable();
       for (let s = span.from; s <= span.to; s += 10) {
         const p = road.pose(s);
         if (Math.hypot(p.x - here.x, p.z - here.z) > 560) continue;
-        const odo = G.roads.odoOf(road.id, s);
-        const onRibbon = odo != null && odo >= ribbon.from && odo <= ribbon.to;
-        const onNet = drawn.some((d) => d.roadId === road.id && s >= d.from - 2 && s <= d.to + 2);
-        if (!onRibbon && !onNet) { issues.push(mode + ': дорога ' + road.id + ' (' + road.kind + ') @' + Math.round(s) + ' в ' + Math.round(Math.hypot(p.x - here.x, p.z - here.z)) + ' м не рисуется'); break; }
+        const onChunk = drawn.some((d) => d.roadId === road.id && s >= d.from - 2 && s <= d.to + 2);
+        if (!onChunk) { issues.push(mode + ': дорога ' + road.id + ' (' + road.kind + ') @' + Math.round(s) + ' в ' + Math.round(Math.hypot(p.x - here.x, p.z - here.z)) + ' м не рисуется'); break; }
       }
     }
-    // Дороги вне маршрута лицом вверх: односторонний асфальт с нормалью вниз сверху не виден,
+    // Дороги лицом вверх: односторонний асфальт с нормалью вниз сверху не виден,
     // и дорога «пропадает», хотя в журнале отрисовки она есть.
-    const net = G.scene.getObjectByName('roadNetwork');
+    const net = G.scene.getObjectByName('roads');
     let flat = 0, down = 0;
     if (net) net.traverse((o) => {
-      if (!o.isMesh || !o.geometry.attributes.normal || o.material.side === 2) return;
+      // Только плоские слои: у коробок (блоки МКАД, столбики) нижняя грань смотрит вниз по праву.
+      const flatMats = [...G.roadWetMats, G.M.lineWhite, G.M.lineYellow, G.M.sidewalk, G.M.curbWhite];
+      if (!o.isMesh || !o.geometry.attributes.normal || o.material.side === 2 || !flatMats.includes(o.material)) return;
       const n = o.geometry.attributes.normal;
       flat++;
       if (n.getY(0) < 0) down++;
     });
-    if (!net || flat === 0) issues.push(mode + ': слой дорог вне маршрута пуст');
-    else if (down) issues.push(mode + ': ' + down + ' из ' + flat + ' мешей дорог вне маршрута смотрят вниз — сверху их не видно');
+    if (!net || flat === 0) issues.push(mode + ': слой дорог пуст');
+    else if (down) issues.push(mode + ': ' + down + ' из ' + flat + ' мешей дорог смотрят вниз — сверху их не видно');
     // Байк не под землёй развязки.
     for (const c of G.roads.net.crossings()) {
       const g = G.roads.net.groundAround(c);
@@ -146,16 +146,19 @@ const SMOKE = `async () => {
         const ds = e.s - G.playerS;
         if (ds > 150 && G.roads.nearJunction(e.s, 0)) issues.push('остановка в развязке на ' + Math.round(ds) + ' м: ' + G.roads.locate(e.s).road.kind);
       }
-      // Дороги вне маршрута (продолжение прямо слева, шоссе B до въезда) одеты так же,
-      // как маршрут: в городе у них тротуар и отбойник, а не голый асфальт на траве.
-      const netLayer = G.scene.getObjectByName('roadNetwork');
-      const cityPiece = (G.networkDrawn ? G.networkDrawn.pieces : []).some((p) => {
+      // Дороги одеты одинаково, по какой ни едешь: в городе у продолжения прямо слева
+      // и у шоссе B до въезда тоже тротуар, а не голый асфальт на траве.
+      const roadsLayer = G.scene.getObjectByName('roads');
+      const cityRoads = new Set(G.roadChunks.drawn().filter((p) => {
+        if (p.roadId === road.id) return false;
         const mix = G.roads.net.get(p.roadId).biome((p.from + p.to) / 2);
         return (mix.from === 0 ? 1 - mix.t : 0) + (mix.to === 0 ? mix.t : 0) > 0.5;
-      });
-      let walks = 0;
-      if (netLayer) netLayer.traverse((o) => { if (o.isMesh && o.material === G.M.sidewalk) walks++; });
-      if (cityPiece && walks === 0) issues.push('дороги вне маршрута в городе без тротуара: сеть рисует голый асфальт');
+      }).map((p) => p.roadId));
+      for (const id of cityRoads) {
+        let walks = 0;
+        roadsLayer.traverse((o) => { if (o.isMesh && o.material === G.M.sidewalk && o.parent.userData.roadId === id) walks++; });
+        if (walks === 0) issues.push('дорога ' + id + ' в городе без тротуара: голый асфальт');
+      }
     }
     if (mode === 'straight' && road.id !== before) issues.push('из своей полосы байк ушёл с шоссе (' + road.id + ')');
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');
