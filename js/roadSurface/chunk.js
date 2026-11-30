@@ -316,22 +316,26 @@ export function buildChunk(road, from, to) {
   // Сырые ленты склеиваются по материалу; общие геометрии столбиков и блоков не освобождаем.
   mergeStatic(group);
 
-  // Декор — своя группа: склеивается отдельно, а куски вдали прячут её (chunks.js).
-  if (decorBuilders.length) {
-    const decor = new THREE.Group();
-    decor.name = 'decor';
-    const sink = instanceSink();
-    const ctx = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
-    for (const build of decorBuilders) build(ctx);
-    group.userData.instances = sink.out;
-    if (decor.children.length) {
-      decor.updateMatrixWorld(true);
-      mergeStatic(decor);
-      group.add(decor);
-    }
-    group.userData.decor = decor.children.length ? decor : null;
-    group.userData.lamps = ctx.lamps;
-    group.userData.sites = ctx.sites;
-  }
   return group;
+}
+
+/**
+ * Декор куска [from, to) дороги — отдельно от асфальта: асфальт нужен сразу,
+ * декор строится в очередь (chunks.js) и только там, где его видно.
+ * Возвращает склеенную группу (или null), точки фонарей и живого декора,
+ * экземпляры по видам.
+ */
+export function buildDecor(road, from, to) {
+  const decor = new THREE.Group();
+  decor.name = 'decor';
+  const sink = instanceSink();
+  const ctx = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
+  for (const build of decorBuilders) build(ctx);
+  let group = null;
+  if (decor.children.length) {
+    decor.updateMatrixWorld(true);
+    mergeStatic(decor);
+    group = decor;
+  }
+  return { group, lamps: ctx.lamps, sites: ctx.sites, instances: sink.out };
 }

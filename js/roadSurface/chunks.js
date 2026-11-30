@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 import { refreshInstances } from '../decor/instanced.js';
-import { buildChunk } from './chunk.js';
+import { buildChunk, buildDecor } from './chunk.js';
 
 const CHUNK_M = 100;
 /** Куски дальше этого от байка не строятся и выбрасываются. */
@@ -28,6 +28,8 @@ const URGENT_M = 260;
 const BUILD_MS_PER_FRAME = 4;
 /** Декор куска виден ближе этого (дома, деревья, фонари); асфальт — до VIEW_M. */
 const DECOR_VIEW_M = 450;
+/** Декор ближе этого строится сразу, дальше — в очередь. */
+const DECOR_URGENT_M = 120;
 /** Соседняя дорога влияет на кусок, если её габарит ближе этого. */
 const NEIGHBOR_M = 110;
 /**
@@ -74,7 +76,7 @@ export function initChunks() {
   const group = new THREE.Group();
   group.name = 'roads';
   G.scene.add(group);
-  /** @type {Map<string, { road: any, k: number, from: number, to: number, sig: string, built: string | null, builtAt?: number, dist?: number, mesh: THREE.Group | null, box: any }>} */
+  /** @type {Map<string, { road: any, k: number, from: number, to: number, sig: string, built: string | null, decorBuilt?: string | null, decor?: any, builtAt?: number, dist?: number, mesh: THREE.Group | null, box: any }>} */
   const chunks = new Map();
 
   /** От чего зависит кусок: узлы своей дороги и соседние дороги. */
@@ -94,10 +96,32 @@ export function initChunks() {
       group.remove(c.mesh);
       c.mesh.traverse((o) => o.geometry?.dispose());
     }
+    dropDecor(c);
     chunks.delete(key);
   }
 
-  const stats = { built: 0, ms: 0, maxMs: 0, pending: 0 };
+  const stats = { built: 0, ms: 0, maxMs: 0, pending: 0, decorBuilt: 0, decorMs: 0 };
+
+  function dropDecor(c) {
+    if (c.decor && c.decor.group) {
+      group.remove(c.decor.group);
+      c.decor.group.traverse((o) => o.geometry?.dispose());
+    }
+    c.decor = null;
+    c.decorBuilt = null;
+  }
+
+  function buildDecorOf(c) {
+    const t0 = performance.now();
+    const decor = buildDecor(c.road, c.from, c.to);
+    stats.decorBuilt += 1;
+    stats.decorMs += performance.now() - t0;
+    dropDecor(c);
+    c.decor = decor;
+    c.decorBuilt = c.sig;
+    c.builtAt = stats.built + stats.decorBuilt * 1e6;
+    if (decor.group) group.add(decor.group);
+  }
 
   function build(c) {
     const t0 = performance.now();
@@ -112,7 +136,6 @@ export function initChunks() {
     }
     c.mesh = mesh;
     c.built = c.sig;
-    c.builtAt = stats.built;
     group.add(mesh);
   }
 
@@ -120,6 +143,7 @@ export function initChunks() {
     const here = G.roads.embed(playerS, G.laneOffset);
     const wanted = new Set();
     const queue = [];
+    const decorQueue = [];
     const firstRoad = G.roads.net.firstRoad();
     for (const road of G.roads.net.all()) {
       const span = { ...road.drivable() };
@@ -144,24 +168,34 @@ export function initChunks() {
         }
         wanted.add(key);
         c.dist = dist;
-        if (c.mesh && c.mesh.userData.decor) c.mesh.userData.decor.visible = dist <= DECOR_VIEW_M;
+        if (c.decor && c.decor.group) c.decor.group.visible = dist <= DECOR_VIEW_M;
         c.sig = signature(road, c.box);
-        if (c.built !== c.sig) queue.push({ c, dist });
+        if (c.built !== c.sig) queue.push({ c, dist, decor: false });
+        if (dist <= DECOR_VIEW_M && c.decorBuilt !== c.sig) decorQueue.push({ c, dist, decor: true });
       }
     }
     for (const key of [...chunks.keys()]) if (!wanted.has(key)) drop(key);
     refreshDecorInstances();
+    // Сначала асфальт, потом декор. Ближние — сразу, дальние — в пределах бюджета кадра.
     queue.sort((a, b) => a.dist - b.dist);
+    decorQueue.sort((a, b) => a.dist - b.dist);
     const t0 = performance.now();
     let pending = 0;
     let first = true;
-    for (const { c, dist } of queue) {
-      if (dist > URGENT_M && !first && performance.now() - t0 > BUILD_MS_PER_FRAME) {
+    for (const job of [...queue, ...decorQueue]) {
+      const urgent = job.dist <= (job.decor ? DECOR_URGENT_M : URGENT_M);
+      if (!urgent && !first && performance.now() - t0 > BUILD_MS_PER_FRAME) {
         pending += 1;
         continue;
       }
-      build(c);
-      if (dist > URGENT_M) first = false;
+      // Декор — после асфальта своего куска: без асфальта он висел бы в воздухе над пустотой.
+      if (job.decor && job.c.built !== job.c.sig) {
+        pending += 1;
+        continue;
+      }
+      if (job.decor) buildDecorOf(job.c);
+      else build(job.c);
+      if (!urgent) first = false;
     }
     stats.pending = pending;
   }
@@ -170,8 +204,8 @@ export function initChunks() {
   function refreshDecorInstances() {
     const list = [];
     for (const [key, c] of chunks) {
-      const decor = c.mesh && c.mesh.userData;
-      if (!decor || !decor.instances || !decor.instances.size) continue;
+      const decor = c.decor;
+      if (!decor || !decor.instances.size) continue;
       if (c.dist > DECOR_VIEW_M) continue;
       list.push({ id: key + '#' + c.builtAt, instances: decor.instances });
     }
@@ -182,8 +216,8 @@ export function initChunks() {
   function lampsNear(x, z, r) {
     const out = [];
     for (const c of chunks.values()) {
-      const lamps = c.mesh && c.mesh.userData.lamps;
-      if (!lamps || !lamps.length || (c.mesh.userData.decor && !c.mesh.userData.decor.visible)) continue;
+      const lamps = c.decor && c.decor.lamps;
+      if (!lamps || !lamps.length || c.dist > DECOR_VIEW_M) continue;
       for (const p of lamps) {
         const d = Math.hypot(p.x - x, p.z - z);
         if (d <= r) out.push({ x: p.x, y: p.y, z: p.z, d });
@@ -196,7 +230,7 @@ export function initChunks() {
   function sitesNear(x, z, r) {
     const out = [];
     for (const c of chunks.values()) {
-      const sites = c.mesh && c.mesh.userData.sites;
+      const sites = c.decor && c.decor.sites;
       if (!sites || !sites.length) continue;
       for (const site of sites) {
         const d = Math.hypot(site.x - x, site.z - z);
