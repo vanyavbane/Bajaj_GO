@@ -41,6 +41,17 @@ export interface Strip {
 /** Полоса хода уже, чем столько метров, — ещё не полоса: по ней не едут, но разметка её видит. */
 export const LANE_MIN_M = 3;
 
+/** Готовые однородные сечения по ключу (plainKey): одно на биом и одно на съезд. */
+const PLAIN_SECTIONS = new Map<string, Section>();
+
+function freezeSection(sec: Section): Section {
+  for (const lane of sec.lanes) Object.freeze(lane);
+  for (const strip of sec.strips) Object.freeze(strip);
+  Object.freeze(sec.lanes);
+  Object.freeze(sec.strips);
+  return Object.freeze(sec);
+}
+
 /** Сечение дороги в точке. Всё в метрах от оси этой дороги, лево отрицательное. */
 export interface Section {
   /** Слева направо, вспомогательные полосы — в конце списка. Только полосы шире LANE_MIN_M. */
@@ -99,6 +110,15 @@ export abstract class Road {
 
   /** Сечение без узлов: только то, что дорога несёт сама. */
   protected abstract core(s: number): CoreSection;
+
+  /**
+   * Ключ однородного сечения в точке: на всём участке с этим ключом сечение без
+   * узлов одно и то же (шоссе вне смены биома, съезд). null — сечение меняется.
+   * По ключу section() отдаёт один готовый замороженный объект, без сборки.
+   */
+  protected plainKey(_s: number): string | null {
+    return null;
+  }
 
   abstract biome(s: number): BiomeMix;
 
@@ -182,7 +202,25 @@ export abstract class Road {
     return this.aux.follow(prevS, s, lat, (at) => this.section(at).coreRight);
   }
 
+  /**
+   * Сечение в точке. Объект и всё внутри только для чтения: на однородных
+   * участках (а это почти вся дорога) он общий для всех дорог с тем же сечением
+   * и заморожен. Около 200 вызовов за кадр больше не собирают массивы заново.
+   */
   section(s: number): Section {
+    const aux = this.aux.at(s);
+    if (!aux) {
+      const key = this.plainKey(s);
+      if (key != null) {
+        let sec = PLAIN_SECTIONS.get(key);
+        if (!sec) PLAIN_SECTIONS.set(key, (sec = freezeSection(this.build(s, null))));
+        return sec;
+      }
+    }
+    return this.build(s, aux);
+  }
+
+  private build(s: number, aux: AuxLane | null): Section {
     const core = this.core(s);
     const lanes: RoadLane[] = [];
     for (const strip of core.strips) {
@@ -198,7 +236,6 @@ export abstract class Road {
       });
     }
     let right = core.right;
-    const aux = this.aux.at(s);
     if (aux) {
       const span = AuxLanes.span(aux, core.right, s);
       right = Math.max(right, span.right);
@@ -278,6 +315,14 @@ export class Highway extends Road {
     if (s < b.from) return (s - (b.from - BRIDGE_FADE_M)) / BRIDGE_FADE_M;
     if (s > b.to) return (b.to + BRIDGE_FADE_M - s) / BRIDGE_FADE_M;
     return 1;
+  }
+
+  /** Вне смены биома сечение шоссе зависит только от биома. */
+  protected override plainKey(s: number): string | null {
+    const mix = this.biome(s);
+    if (mix.t >= 1) return `h${mix.to}`;
+    if (mix.t <= 0) return `h${mix.from}`;
+    return null;
   }
 
   biome(s: number): BiomeMix {
@@ -385,6 +430,10 @@ export class Ramp extends Road {
     const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
     const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
     return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
+  }
+
+  protected override plainKey(): string {
+    return 'ramp';
   }
 
   protected core(): CoreSection {

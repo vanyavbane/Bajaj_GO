@@ -49,6 +49,23 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   assert(sec.lanes.every((lane, i) => lane.speed === layout.speeds[i]), 'скорости полос города');
 }
 
+/* ---------- Однородное сечение — общее и только для чтения ---------- */
+{
+  const a = road.section(100);
+  const b = road.section(500);
+  assert(a === b, 'на однородном участке сечение одно и то же, без сборки');
+  assert(Object.isFrozen(a) && Object.isFrozen(a.lanes) && Object.isFrozen(a.lanes[0]), 'общее сечение заморожено');
+  let threw = false;
+  try {
+    (a.lanes as unknown as unknown[]).push({});
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'правка общего сечения бросает, а не портит полосы всем дорогам');
+  const mid = road.section(800 + 175);
+  assert(mid !== road.section(800 + 176) && !Object.isFrozen(mid), 'на смене биома сечение считается в каждой точке');
+}
+
 /* ---------- Смена биома: ничего не прыгает ---------- */
 {
   const STEP = 0.5;
