@@ -1,4 +1,5 @@
 import { grouped, rubles, runDistance } from '../engine/economy/money.js';
+import { WALKER_NO_GEAR_TEXT, isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
 
 /** Цифровая и круглая приборки плюс плашки третьего лица. Камеру не двигает. */
@@ -52,7 +53,7 @@ export function createDashboard() {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffd54f';
     ctx.font = '900 14px system-ui,Arial';
-    ctx.fillText(gearText === 'N' ? 'N' : 'G' + gearText, 256, 34);
+    ctx.fillText((gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT) ? gearText : 'G' + gearText, 256, 34);
 
     const accent = '#' + G.accentMat.color.getHexString();
     const speedFrac = clamp(maxSpd > 0 ? speedVal / maxSpd : 0, 0, 1);
@@ -217,21 +218,22 @@ export function createDashboard() {
     const effStats = G.frameStats || G.applyWearToStats(G.getBikeEffectiveStats(G.selectedBikeId));
     const maxSpd = effStats.maxSpeed;
     const bike = G.selectedBike();
+    const isWalker = isWalkerBike(bike);
     const hudStyle = bike.hudStyle || 'digital';
     const gear = G.gearbox ? G.gearbox.gear : 0;
-    const gearText = gear === 0 ? 'N' : String(gear);
+    const gearText = isWalker ? WALKER_NO_GEAR_TEXT : (gear === 0 ? 'N' : String(gear));
     // Обороты и передача приходят из коробки, а не из скорости по вариаторной кривой.
-    const rpmFrac = G.gearbox ? G.gearbox.rpmFrac : clamp(speedVal / maxSpd, 0, 1);
+    const rpmFrac = isWalker ? 0 : (G.gearbox ? G.gearbox.rpmFrac : clamp(speedVal / maxSpd, 0, 1));
     const speedText = String(Math.round(speedVal));
     const distText = runDistance(distVal);
     const rubText = rubles(scoreVal);
 
-    if (G.cameraMode === 'third' && G.started && !G.ended) {
+    if ((isWalker || G.cameraMode === 'third') && G.started && !G.ended) {
       const thirdKey = `${speedText}|${gearText}|${distText}|${rubText}`;
       if (thirdKey !== lastThirdKey) {
         lastThirdKey = thirdKey;
         $('tp-speed').textContent = speedText;
-        $('tp-gear').textContent = gearText === 'N' ? 'N' : 'G' + gearText;
+        $('tp-gear').textContent = (gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT) ? gearText : 'G' + gearText;
         $('tp-dist').textContent = distText;
         $('tp-rub').textContent = rubText;
       }

@@ -6,6 +6,7 @@
 import { button, check, currency, logo, panel, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
+import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
 
 const $ = G.$;
@@ -17,10 +18,20 @@ export function renderShop() {
   overlay.className = 'mode-shop';
 
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
-  // сначала идёт более дешёвая, затем — по названию.
+  // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
+  // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
   const shopBikes = [...G.bikeCatalog].sort((a, b) =>
     a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru')
   );
+  for (const bike of [...shopBikes]) {
+    if (!bike.shopAfter) continue;
+    const from = shopBikes.indexOf(bike);
+    const target = shopBikes.findIndex(b => b.id === bike.shopAfter);
+    if (from < 0 || target < 0) continue;
+    shopBikes.splice(from, 1);
+    const at = shopBikes.findIndex(b => b.id === bike.shopAfter);
+    shopBikes.splice(at + 1, 0, bike);
+  }
 
   // Просматриваемый мотоцикл живёт отдельно от выбранного для заезда.
   // При входе в магазин показываем текущий, при клике по строке — только он.
@@ -46,6 +57,9 @@ export function renderShop() {
     }
     if (bike.id === 'qute_yura' && courierLevel < 4) {
       return 'Достигните 4 уровня «Успешный курьер»';
+    }
+    if (bike.id === WALKER_ID && (Number(pStats.fuelTowRefusals) || 0) < 1) {
+      return 'Откажитесь от эвакуатора хотя бы один раз';
     }
     return '';
   }
@@ -92,19 +106,22 @@ export function renderShop() {
   let actionBtn = '';
   let missingLine = '';
   let statusLine = '';
+  const tuningLine = isWalkerBike(previewBike) ? 'без тюнинга и передач' : `тюнинг ${previewEff.installedCount}/${G.tuningCatalog.length}`;
   if (previewSelected) {
     actionBtn = button({ variant: 'primary', icon: 'check-lg', label: 'ВЫБРАН', disabled: true, data: { state: 'selected' } });
-    statusLine = `Выбран для заезда · тюнинг ${previewEff.installedCount}/${G.tuningCatalog.length}`;
+    statusLine = `Выбран для заезда · ${tuningLine}`;
   } else if (previewOwned) {
     actionBtn = button({ variant: 'primary', label: 'ВЫБРАТЬ', data: { state: 'select', select: previewBike.id } });
-    statusLine = `В гараже · тюнинг ${previewEff.installedCount}/${G.tuningCatalog.length}`;
+    statusLine = `В гараже · ${tuningLine}`;
   } else if (previewLockReason) {
     actionBtn = button({ variant: 'primary', label: 'НЕДОСТУПЕН', disabled: true, data: { state: 'locked' } });
     missingLine = `<div class="shop-missing">${previewLockReason}</div>`;
     statusLine = previewLockReason;
   } else if (previewBike.price === 0) {
     actionBtn = button({ variant: 'primary', label: 'ВЫБРАТЬ', data: { state: 'select', buy: previewBike.id } });
-    statusLine = 'Стартовый мотоцикл · бесплатно';
+    statusLine = isWalkerBike(previewBike)
+      ? 'Бесплатно · после отказа от эвакуатора'
+      : 'Стартовый мотоцикл · бесплатно';
   } else if (previewMissing <= 0) {
     actionBtn = button({
       variant: 'primary',
@@ -158,7 +175,7 @@ export function renderShop() {
         ${stats([
           { label: 'Макс. скорость', value: speedValue, tone: 'signal' },
           { label: 'Разгон', value: accelValue },
-          { label: 'Тюнинг', value: `${previewEff.installedCount}/${G.tuningCatalog.length}` },
+          { label: 'Тюнинг', value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${G.tuningCatalog.length}` },
           { label: 'Тип', value: previewBike.typeLabel }
         ])}
         ${mileageRow}

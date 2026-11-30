@@ -7,6 +7,12 @@
 import { playerHalfWidth, stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
 import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.ts';
+import {
+  footfallSide,
+  isWalkerBike,
+  stepWalker,
+  walkerPoseTime,
+} from '../engine/ride/walker.ts';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
@@ -24,25 +30,34 @@ export function riderDirection() {
 
 export function simulateRun(dt, now, bike, effStats) {
   const prevSpeed = G.speed;
+  const isWalker = isWalkerBike(bike);
   G.accidentCooldown = Math.max(0, G.accidentCooldown - dt);
   medianCooldown = Math.max(0, medianCooldown - dt);
-  // Пустой бак без эвакуатора: жёсткое ограничение 5 км/ч, не зависит от тюнинга
-  const effectiveMaxSpeed = (G.limpMode && G.fuelM <= 0)
-    ? Math.min(effStats.maxSpeed, G.LIMP_MAX_SPEED)
-    : effStats.maxSpeed;
+  // Пустой бак без эвакуатора: жёсткое ограничение 5 км/ч, не зависит от тюнинга.
+  // Пеший не зависит от топлива: его maximum — всегда 10 км/ч.
+  const effectiveMaxSpeed = isWalker
+    ? effStats.maxSpeed
+    : (G.limpMode && G.fuelM <= 0)
+      ? Math.min(effStats.maxSpeed, G.LIMP_MAX_SPEED)
+      : effStats.maxSpeed;
   const stickDrive = G.controlMode === 'stick';
   const gasOn = G.keys.gas || (stickDrive && G.stickGas);
   const brakeOn = G.keys.brake || (stickDrive && G.stickBrake);
 
   // Stunt step before speed so stoppie can boost braking on trigger frame.
-  G.stunt = stepStunt(G.stunt || blankStuntState(), {
-    dt,
-    speed: prevSpeed,
-    gas: gasOn,
-    brake: brakeOn,
-    airborne: G.jumpState.airborne,
-    bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
-  });
+  // Пеший не делает вили, стоппи и дрифт — у него нет мотоцикла.
+  if (isWalker) {
+    G.stunt = blankStuntState();
+  } else {
+    G.stunt = stepStunt(G.stunt || blankStuntState(), {
+      dt,
+      speed: prevSpeed,
+      gas: gasOn,
+      brake: brakeOn,
+      airborne: G.jumpState.airborne,
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
+    });
+  }
 
   let brakeDecel = effStats.brakeDecel * (1 - 0.15 * (G.weather ? G.weather.wet : 0));
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
@@ -58,14 +73,16 @@ export function simulateRun(dt, now, bike, effStats) {
   G.speed = stepped.speed;
 
   // Second pass with actual speed for hold/fall transitions.
-  G.stunt = stepStunt(G.stunt, {
-    dt: 0,
-    speed: G.speed,
-    gas: gasOn,
-    brake: brakeOn,
-    airborne: G.jumpState.airborne,
-    bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
-  });
+  if (!isWalker) {
+    G.stunt = stepStunt(G.stunt, {
+      dt: 0,
+      speed: G.speed,
+      gas: gasOn,
+      brake: brakeOn,
+      airborne: G.jumpState.airborne,
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType }
+    });
+  }
 
   for (const fl of G.yuraFlames) {
     fl.visible = effStats.isYura && gasOn && G.speed > 40 && (Math.floor(now / 60) % 2 === 0);
@@ -90,18 +107,39 @@ export function simulateRun(dt, now, bike, effStats) {
   }
   if (G.trackMaxSpeed) G.trackMaxSpeed(G.speed);
 
-  // Экономика: расход топлива, износ деталей и таймер заказа
+  if (isWalker) {
+    // Фаза бега привязана к пройденным метрам, а не к времени: шаг и звук
+    // совпадают с касанием подошвы даже при slow-mo и разгоне.
+    const nextWalker = stepWalker(G.walkerStep, forwardMeters);
+    const previousFootfalls = G.walkerStep && Number.isFinite(G.walkerStep.footfalls)
+      ? G.walkerStep.footfalls
+      : 0;
+    for (let i = previousFootfalls; i < nextWalker.footfalls; i += 1) {
+      if (G.audio && G.audio.playFootstep) G.audio.playFootstep(footfallSide(i));
+    }
+    G.walkerStep = nextWalker;
+    if (G.bikeThirdPersonRig) {
+      G.bikeThirdPersonRig.applyWalk(walkerPoseTime(nextWalker.phase));
+    }
+  }
+
+  // Экономика сама пропускает расход и износ для пешего варианта.
   G.tickEconomy(dt, forwardMeters);
   G.tickOrder(dt);
   if (G.tickPlayerStats) G.tickPlayerStats(dt);
 
-  // Трамплины и прыжки
-  const surfaceRampHeight = rideRamps(prevS, bike);
+  // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.
+  const surfaceRampHeight = isWalker ? 0 : rideRamps(prevS, bike);
   stopAtMedian(prevS, playerHalfWidth(effStats.isQute));
-  stepAirOrGround(dt, surfaceRampHeight);
+  if (isWalker) {
+    G.jumpState.height = 0;
+    G.jumpState.pitch = 0;
+  } else {
+    stepAirOrGround(dt, surfaceRampHeight);
+  }
 
   score(dt);
-  spinOwnWheels(forwardMeters);
+  if (!isWalker) spinOwnWheels(forwardMeters);
 }
 
 /** Руль: клавиши, наклон или стик; трюки меняют чувствительность. */

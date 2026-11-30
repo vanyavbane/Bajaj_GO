@@ -12,6 +12,7 @@
  *   pause.js    — пауза
  * ========================================================================= */
 import { rubles, meters } from '../engine/economy/money.js';
+import { isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
 import { LIMP_MAX_SPEED, formatClock, orderPayout } from './catalog.js';
 import { clearAccident, handleAccident } from './accident.js';
@@ -67,13 +68,16 @@ export function initEconomy() {
 
   /** Метры заезда тратят топливо и детали. Пустой бак без «своего хода» — окно эвакуатора. */
   function tickEconomy(dt, traveled) {
-    spendDistance(traveled);
+    // Пеший вариант не расходует топливо и не изнашивает детали. Без этой
+    // проверки пустой бак после отказа от эвакуатора сразу открывал бы окно.
+    const isWalker = isWalkerBike(G.selectedBike());
+    if (!isWalker) spendDistance(traveled);
     ecoSaveTimer += dt;
     if (ecoSaveTimer >= 3) {
       ecoSaveTimer = 0;
       saveEco();
     }
-    if (G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
+    if (!isWalker && G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
       G.speed = 0;
       G.keys.gas = false;
       openFuelEmpty();

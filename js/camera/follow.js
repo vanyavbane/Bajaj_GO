@@ -1,4 +1,5 @@
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
+import { isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
 
 /**
@@ -14,13 +15,15 @@ export function createFollow(getCamProfile) {
     const b = G.selectedBike();
     const isQute = isQuteBody(b.vType);
     const isYura = isYuraType(b.vType);
+    const isWalker = isWalkerBike(b);
 
     G.tankMat.color.setHex(bikePaint(b, G.customColors));
     G.accentMat.color.setHex(b.accent);
 
     G.applyVisualTuningToModel();
 
-    const effectiveThirdPerson = forceMenuThirdPerson || (G.cameraMode === 'third');
+    // Пеший вариант всегда снаружи: кокпита и приборки у него нет.
+    const effectiveThirdPerson = isWalker || forceMenuThirdPerson || (G.cameraMode === 'third');
 
     if (isQute) {
       G.bikeChassisGroup.visible = false;
@@ -49,12 +52,16 @@ export function createFollow(getCamProfile) {
       tpHud.hidden = !effectiveThirdPerson;
       if (badgeCam) {
         const camLabel = badgeCam.querySelector('span');
-        if (camLabel) camLabel.textContent = effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)';
+        if (camLabel) camLabel.textContent = isWalker ? '3-Е ЛИЦО (БЕГ)' : (effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)');
       }
       if (hintSub) {
-        hintSub.textContent = effectiveThirdPerson
-          ? 'Показатели выведены слева снизу · T / C / V — переключить в кокпит'
-          : 'Скорость, пробег и рубли на приборной панели · T / C / V — вид от 3-го лица';
+        if (isWalker) {
+          hintSub.textContent = 'Пеший заезд · вид от третьего лица';
+        } else {
+          hintSub.textContent = effectiveThirdPerson
+            ? 'Показатели выведены слева снизу · T / C / V — переключить в кокпит'
+            : 'Скорость, пробег и рубли на приборной панели · T / C / V — вид от 3-го лица';
+        }
       }
     } else {
       tpHud.hidden = true;
@@ -62,6 +69,7 @@ export function createFollow(getCamProfile) {
   }
 
   function toggleCameraMode() {
+    if (isWalkerBike(G.selectedBike())) return;
     G.cameraMode = (G.cameraMode === 'cockpit') ? 'third' : 'cockpit';
     G.saveGarage();
     syncVehicleAndCameraVisibility(!G.started || G.ended);
@@ -70,7 +78,8 @@ export function createFollow(getCamProfile) {
   let camBiomeRoll = 0;
 
   function updateFollowCamera(dt, isQute) {
-    const useThirdPersonCam = (!G.started || G.ended) || (G.cameraMode === 'third');
+    const isWalker = isWalkerBike(G.selectedBike());
+    const useThirdPersonCam = isWalker || (!G.started || G.ended) || (G.cameraMode === 'third');
 
     // Крен в поворотах: читаем кривизну профиля дороги.
     // Сглаживание ~6/с убирает дрожь и не даёт камере прыгать на стыках биомов.
@@ -119,17 +128,23 @@ export function createFollow(getCamProfile) {
       const isMenuView = !G.started && !G.ended;
       const speedPullback = clamp(G.speed / 220, 0, 1.35);
       const jumpPullback = G.jumpState.airborne ? clamp(G.jumpState.height * 0.55, 0, 2.2) : 0;
-      const distBehind = (isMenuView ? 6.6 : (6.1 + speedPullback + jumpPullback)) + intro * 2.6;
-      const heightAboveRoad = (isMenuView
-        ? 3.35
-        : (3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45))) + intro * 1.15;
+      // Пешего снимаем ближе и ниже: иначе бегун теряется в кадре,
+      // рассчитанном на мотоцикл с его габаритами и высокой скоростью.
+      const distBehind = isWalker
+        ? (isMenuView ? 3.8 : 3.4 + speedPullback)
+        : (isMenuView ? 6.6 : (6.1 + speedPullback + jumpPullback)) + intro * 2.6;
+      const heightAboveRoad = isWalker
+        ? (isMenuView ? 2.05 : 1.9)
+        : (isMenuView
+          ? 3.35
+          : (3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45))) + intro * 1.15;
 
       const camS = G.playerS - distBehind;
       const camLatLogical = G.laneOffset * (isMenuView ? 0.82 : 0.92) + (isMenuView ? -1.4 : 0);
       // lat байка — в кадре его дороги; позади после съезда может лежать другая дорога.
       const camLat = G.roads.carry(camLatLogical, camS);
       const camPose = G.roads.embed(camS, camLat);
-      const minSafeY = G.roadY(camS) + 1.85;
+      const minSafeY = G.roadY(camS) + (isWalker ? 1.3 : 1.85);
       const targetCamX = camPose.x;
       const targetCamZ = camPose.z;
       const targetCamY = Math.max(minSafeY, G.roadY(G.playerS) + heightAboveRoad);
@@ -144,13 +159,13 @@ export function createFollow(getCamProfile) {
       G.camPosSmooth.z = lerp(G.camPosSmooth.z, targetCamZ, followRate);
       G.camera.position.copy(G.camPosSmooth);
 
-      const lookAheadS = G.playerS + (isMenuView ? 42 : 46);
-      const lookLatLogical = G.laneOffset * (isMenuView ? 0.35 : 0.55);
+      const lookAheadS = G.playerS + (isWalker ? (isMenuView ? 8 : 12) : (isMenuView ? 42 : 46));
+      const lookLatLogical = G.laneOffset * (isWalker ? 0.2 : (isMenuView ? 0.35 : 0.55));
       const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
       const lookPose = G.roads.embed(lookAheadS, lookLat);
       const targetLookX = lookPose.x;
       const targetLookZ = lookPose.z;
-      const targetLookY = G.roadY(lookAheadS) + 1.25 + G.jumpState.height * 0.25;
+      const targetLookY = G.roadY(lookAheadS) + (isWalker ? 1.1 : 1.25) + G.jumpState.height * 0.25;
 
       G.camLookSmooth.x = lerp(G.camLookSmooth.x, targetLookX, Math.min(1, dt * 13));
       G.camLookSmooth.y = lerp(G.camLookSmooth.y, targetLookY, Math.min(1, dt * 13));

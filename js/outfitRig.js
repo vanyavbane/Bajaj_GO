@@ -4,7 +4,7 @@ import { G } from './state.js';
 /**
  * Детализированная модель райдера: шлем, куртка, руки, ноги, ботинки.
  * Используется и в предпросмотре экипировки, и в игре (3-е лицо).
- * Возвращает { group, update, joints }.
+ * Возвращает { group, update, applyRide, applyWalk, joints }.
  */
 export function buildDetailedRider(mode = 'stand') {
   const outfitParts = G.outfitParts || (G.outfitParts = {});
@@ -307,5 +307,24 @@ export function buildDetailedRider(mode = 'stand') {
     if (local >= dur && blend >= 1) pickNext();
   };
 
-  return { group: g, update, joints: { hips, torso, head, helmet, sides } };
+  // Фиксированные позы для игры. Случайные анимации выше нужны только
+  // витрине экипировки: байк и пеший вариант держат позу кадр за кадром.
+  const applyRide = () => {
+    const o = pose();
+    o.torsoRotX = -0.12;
+    o.headRotX = -0.1;
+    for (const side of [-1, 1]) {
+      const k = side < 0 ? 'L' : 'R';
+      o[k].hX = -0.75 * 0.9;
+      o[k].kX = 0.95;
+      o[k].sX = 0.55;
+      o[k].sY = side * -0.12;
+      o[k].sZ = side * 0.18;
+      o[k].eX = 1.05;
+    }
+    applyPose(o);
+  };
+  const applyWalk = (t) => applyPose(walkPose(Number.isFinite(t) ? t : 0));
+
+  return { group: g, update, applyRide, applyWalk, joints: { hips, torso, head, helmet, sides } };
 }

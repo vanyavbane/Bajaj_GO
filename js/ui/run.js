@@ -7,6 +7,7 @@
 import { button, heading, panel, stats } from '@bajajgo/design';
 import { isNightish } from '../engine/sound/audio.ts';
 import { initialGearboxState } from '../engine/ride/gearbox.ts';
+import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.ts';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
@@ -19,6 +20,10 @@ export function startGame() {
   G.started = true;
   G.ended = false;
   G.gearbox = initialGearboxState();
+  if (isWalkerBike(G.selectedBike())) {
+    G.walkerStep = initialWalkerState();
+    if (G.bikeThirdPersonRig) G.bikeThirdPersonRig.applyWalk(0);
+  }
   if (G.audio) G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();

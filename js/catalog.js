@@ -1,5 +1,6 @@
 import { shortfall } from './engine/economy/money.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
+import { WALKER_ID, WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.ts';
 import { G } from './state.js';
 
 export function initCatalog() {
@@ -32,7 +33,8 @@ export function initCatalog() {
   //  • hudStyle — 'round' рисует аналоговый спидометр + одометр, 'digital' — штатную панель.
   //
   // Порядок в этом массиве не важен для магазина: `renderShop` сортирует
-  // карточки по maxSpeed (от низкой к высокой), затем по цене.
+  // карточки по maxSpeed (от низкой к высокой), затем по цене. Поле shopAfter
+  // принудительно ставит карточку сразу после нужной модели.
   G.bikeCatalog = [
     { id: 'ns125',      name: 'Bajaj Pulsar NS125',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 127, price: 850,   color: 0xcbd0d6, accent: 0xd9363e, accel: 26, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
     { id: 'ns200',      name: 'Bajaj Pulsar NS200',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 140, price: 1200,  color: 0xc62832, accent: 0xff5252, accel: 31, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
@@ -41,6 +43,9 @@ export function initCatalog() {
     { id: 'dominar1000',name: 'Bajaj Dominar 1000RR',     vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 380, price: 10000, color: 0x10141d, accent: 0xffab00, accel: 82, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
     { id: 'qute',       name: 'Bajaj Qute',               vType: 'qute', typeLabel: 'Квадрицикл',             maxSpeed: 120, price: 1800,  color: 0xffca28, accent: 0x263238, accel: 22, massFactor: 0.84, variant: 'pulsar',  hudStyle: 'digital', swatches: quteColorSwatches },
     { id: 'qute_yura',  name: 'Bajaj Qute ЮРЫ ВОЛКОВА',   vType: 'yura', typeLabel: 'Квадрицикл (заряженный)',maxSpeed: 350, price: 15000, color: 0x161224, accent: 0x00e5ff, accel: 78, massFactor: 1.08, variant: 'pulsar',  hudStyle: 'digital', swatches: yuraColorSwatches },
+    // Бесплатный пеший вариант: открывается после первого отказа от эвакуатора.
+    // В магазине принудительно ставится сразу под Qute Юры Волкова.
+    { id: WALKER_ID,    name: 'Мотоциклист без мотоцикла', vType: 'bike', typeLabel: 'Бег',                    maxSpeed: WALKER_MAX_SPEED_KMH, price: 0, color: 0x263238, accent: 0xffca28, accel: 6, massFactor: 0.8, variant: 'pulsar', hudStyle: 'digital', isWalker: true, noGearbox: true, shopAfter: 'qute_yura' },
 
     // --- 7 новых мотоциклов (ТЗ v19) ---
     { id: 'boxer100es', name: 'Bajaj Boxer 100 ES',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 90,  price: 0,     color: 0x1a1a1a, accent: 0xd4a017, accel: 18, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
@@ -249,6 +254,32 @@ export function initCatalog() {
   // Итоговые характеристики мотоцикла с учётом установленного тюнинга
   function getBikeEffectiveStats(bikeId = G.selectedBikeId) {
     const base = G.bikeCatalog.find(x => x.id === bikeId) || G.bikeCatalog[0];
+
+    // Пеший вариант не тюнингуют: ни двигателя, ни коробки, ни колёс.
+    // Обычный потолок 60 км/ч и износ тоже к нему не применяются.
+    if (isWalkerBike(base)) {
+      return {
+        baseMaxSpeed: base.maxSpeed,
+        speedDelta: 0,
+        maxSpeed: WALKER_MAX_SPEED_KMH,
+        baseAccel: base.accel,
+        accelBonusPct: 0,
+        accel: base.accel,
+        baseBrake: 95,
+        brakeBonusPct: 0,
+        brakeDecel: 95,
+        vType: base.vType,
+        isQute: false,
+        isYura: false,
+        isWalker: true,
+        noGearbox: true,
+        wideTires: false,
+        upgradedBrakes: false,
+        installedCount: 0,
+        ownedCount: 0
+      };
+    }
+
     const rec = getBikeTuningRecord(base.id);
     let speedDelta = 0;
     let accelBonusMult = 0;
@@ -282,6 +313,8 @@ export function initCatalog() {
       vType: base.vType,
       isQute,
       isYura,
+      isWalker: false,
+      noGearbox: false,
       wideTires,
       upgradedBrakes,
       installedCount: rec.installed.length,

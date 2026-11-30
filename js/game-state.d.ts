@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { AudioSettings } from './engine/sound/audio.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
+import type { WalkerStepState } from './engine/ride/walker.ts';
 import type { BiomeDef, TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
 import type { HandoffEvent, Ride, RoadNetwork } from './engine/road/network.js';
@@ -15,6 +16,12 @@ export interface ColorSwatch {
 }
 
 export type VehicleKind = 'bike' | 'qute' | 'yura';
+
+/** Анимации райдера: посадка на байк и бег без мотоцикла. */
+export interface RiderRigApi {
+  applyRide(): void;
+  applyWalk(phaseTime: number): void;
+}
 
 /** Внешняя модель мотоцикла: обычный Pulsar, простой Boxer или чоппер Avenger. */
 export type BikeVariant = 'pulsar' | 'boxer' | 'avenger';
@@ -36,6 +43,11 @@ export interface BikeStats {
   variant?: BikeVariant;
   hudStyle?: HudStyle;
   swatches?: ColorSwatch[];
+  /** Пеший вариант: нет мотоцикла, передач и двигателя. */
+  isWalker?: boolean;
+  noGearbox?: boolean;
+  /** Принудительно поставить карточку сразу после указанного id. */
+  shopAfter?: string;
 }
 
 export interface AudioManagerApi {
@@ -60,6 +72,8 @@ export interface AudioManagerApi {
   setRainSound(level: number): void;
   playThunder(): void;
   playSfx(key: string, opts?: { rate?: number; volume?: number }): void;
+  /** Процедурный удар подошвы: L или R. */
+  playFootstep(side?: 'L' | 'R'): void;
   playTone(opts?: {
     freq?: number;
     dur?: number;
@@ -126,6 +140,8 @@ export interface EffectiveStats {
   vType: VehicleKind;
   isQute: boolean;
   isYura: boolean;
+  isWalker: boolean;
+  noGearbox: boolean;
   wideTires: boolean;
   upgradedBrakes: boolean;
   installedCount: number;
@@ -429,6 +445,11 @@ export interface GameState {
   ended: boolean;
   /** Ножная коробка: передача и обороты общие для тахометра и двигателя. */
   gearbox: GearboxState;
+  /** Фаза походки и число касаний дороги для пешего варианта. */
+  walkerStep: WalkerStepState;
+  bikeThirdPersonRider?: THREE.Group;
+  bikeThirdPersonRig?: RiderRigApi;
+  applyBikeVariant?: (bike?: BikeStats) => void;
   speed: number;
   distance: number;
   score: number;
