@@ -8,7 +8,7 @@ export function settingsTabBody(tab, g, v, option) {
   let body = '';
   if (tab === 'graphics') {
     body = `
-      ${g.preset === 'custom' ? note('Свой набор. Экспозиция 1.18 включается только режимом «Чётко».') : ''}
+      ${g.preset === 'custom' ? note('Свой набор настроек') : ''}
       ${field('Режим', option('preset', 'fast', 'Быстро') + option('preset', 'balanced', 'Ровно') + option('preset', 'sharp', 'Чётко'))}
       ${field('Тени', option('shadows', 'off', 'Нет') + option('shadows', 'low', 'Рядом') + option('shadows', 'high', 'Чётче'))}
       ${field('Масштаб кадра', option('scale', 0.75, '0.75') + option('scale', 1, '1') + option('scale', 1.25, '1.25'))}
@@ -21,7 +21,7 @@ export function settingsTabBody(tab, g, v, option) {
         max: 100,
         step: 1,
         value: Math.round(g.sharpness || 0),
-        hint: '0 — как сейчас · < 0 мягче · > 0 чётче. Двойной тап по значению — сброс в 0.'
+        hint: '< 0 мягче · > 0 чётче · двойной тап — 0'
       })}
       ${slider({
         id: 'gfx-bright-range',
@@ -31,9 +31,8 @@ export function settingsTabBody(tab, g, v, option) {
         max: 100,
         step: 1,
         value: Math.round(g.brightness || 0),
-        hint: '0 — как сейчас · мягкая регулировка без пересветов. Двойной тап по значению — сброс в 0.'
+        hint: 'двойной тап — 0'
       })}
-      ${note('Отражения и HDR+ — во вкладке «Освещение».')}
     `;
   } else if (tab === 'lighting') {
     body = `
@@ -49,15 +48,14 @@ export function settingsTabBody(tab, g, v, option) {
         label: fxState(g.reflections),
         pressed: !!g.reflections
       }))}
-      ${inline('Motion Blur', button({ id: 'fx-open-mb', variant: 'compact', label: fxState(v.motionBlur) }))}
-      ${inline('Лучи от солнца', button({ id: 'fx-open-gr', variant: 'compact', label: fxState(v.godRays) }))}
-      ${note('Эффекты применяются мгновенно и сохраняются в браузере.')}
+      ${inline('Motion blur', button({ id: 'fx-open-mb', variant: 'compact', label: `${fxState(v.motionBlur)} ›`, pressed: !!v.motionBlur, title: 'Настроить' }))}
+      ${inline('Лучи от солнца', button({ id: 'fx-open-gr', variant: 'compact', label: `${fxState(v.godRays)} ›`, pressed: !!v.godRays, title: 'Настроить' }))}
     `;
   } else if (tab === 'camera') {
     body = `
       ${inline('Вид камеры', button({ id: 'settings-cam', variant: 'compact', label: G.cameraMode === 'cockpit' ? 'Кокпит' : '3-е лицо' }))}
       ${inline('Кокпит: FOV / высота', button({ id: 'settings-cam-fov', variant: 'compact', icon: 'sliders', label: 'Настроить' }))}
-      ${note('Вид от третьего лица фиксированный. Профиль камеры хранится отдельно для каждого мотоцикла.')}
+      ${note('Профиль кокпита — свой у каждого мотоцикла')}
     `;
   } else if (tab === 'controls') {
     const mode = G.controlMode === 'tilt' ? 'tilt' : (G.controlMode === 'stick' ? 'stick' : 'buttons');
@@ -67,7 +65,7 @@ export function settingsTabBody(tab, g, v, option) {
     const calibrationAxis = calibration.axis === 'beta' ? 'β' : 'γ';
     const calibrationText = calibration.calibratedAt > 0
       ? `Калибровка: ${calibrationAxis}=${Number(calibration.axis === 'beta' ? calibration.beta : calibration.gamma).toFixed(1)}° · ${new Date(calibration.calibratedAt).toLocaleDateString('ru-RU')}`
-      : 'Калибровка ещё не выполнена — она пройдёт автоматически в первые секунды заезда.';
+      : 'Калибруется сама в начале заезда';
 
     const keyPreview = (names) => `<div class="ds-choice-keys">${names.map((name) => `<span>${icon(name)}</span>`).join('')}</div>`;
     body = `
@@ -77,14 +75,14 @@ export function settingsTabBody(tab, g, v, option) {
           data: { 'ctrl-mode': 'stick' },
           preview: `<span class="ds-choice-hero">${icon('joystick')}</span>`,
           label: 'Джойстик',
-          detail: 'Стик справа вместо кнопок: влево и вправо — руль, вверх — газ, вниз — тормоз. Клавиатура работает вместе с ним.'
+          detail: 'Стик справа: руль, газ, тормоз'
         },
         {
           on: mode === 'buttons',
           data: { 'ctrl-mode': 'buttons' },
           preview: keyPreview(['arrow-left', 'arrow-down', 'arrow-up', 'arrow-right']),
           label: 'Кнопки',
-          detail: 'Экранные кнопки газа, тормоза и поворота. Работает на любом устройстве.'
+          detail: 'Газ, тормоз и руль кнопками'
         },
         {
           on: mode === 'tilt',
@@ -92,12 +90,11 @@ export function settingsTabBody(tab, g, v, option) {
           data: { 'ctrl-mode': 'tilt' },
           preview: `<div class="ds-choice-phone"><span class="ds-choice-signal">${icon('lightbulb')}</span><span class="ds-choice-steer">${icon('arrow-left')}${icon('arrow-right')}</span><span class="ds-choice-pedals">${icon('arrow-up')}<br>${icon('arrow-down')}</span><span class="ds-choice-mark"></span></div>`,
           label: 'Акселерометр',
-          detail: 'Наклон устройства — руление. Правая часть экрана — газ, левая — тормоз. Кнопка «Сигнал» справа. Для мобильных.'
+          detail: tiltAvailable ? 'Наклон — руль · экран — газ и тормоз' : 'Нет датчика на этом устройстве'
         }
       ])}
       ${noticeText ? callout(noticeText, 'err') : ''}
       ${infoText ? note(infoText) : ''}
-      ${!tiltAvailable ? callout('Акселерометр недоступен на этом устройстве. Используйте кнопки.', 'err') : ''}
       ${mode === 'tilt' && tiltAvailable ? `
         ${slider({
           id: 'tilt-sens-range',
@@ -108,12 +105,12 @@ export function settingsTabBody(tab, g, v, option) {
           step: 5,
           value: Math.round(G.tiltSensitivity * 100),
           suffix: '%',
-          hint: '50% — плавное руление (нужен большой наклон) · 200% — резкое (маленький наклон)'
+          hint: '50% — плавно · 200% — резко'
         })}
         ${inline('Инверсия наклона', button({ id: 'tilt-invert', variant: 'compact', label: G.tiltInvert ? 'Вкл' : 'Выкл', pressed: G.tiltInvert }))}
-        ${button({ id: 'tilt-calibrate', variant: 'primary', icon: 'bullseye', label: 'КАЛИБРОВАТЬ (ДЕРЖИТЕ РОВНО)' })}
+        ${button({ id: 'tilt-calibrate', variant: 'primary', icon: 'bullseye', label: 'Калибровать' })}
         ${note(calibrationText)}
-        ${note('Держите устройство перед собой, как при съёмке. Наклон влево/вправо — руление. Ось выбирается автоматически: в портрете — γ, в ландшафте — β; при повороте телефона калибровка обновляется сама.')}
+        ${note('Держите телефон перед собой · наклон — руль')}
       ` : ''}
     `;
   } else if (tab === 'sound') {
@@ -142,7 +139,6 @@ export function settingsTabBody(tab, g, v, option) {
       ${volumeSlider('ui', 'Громкость интерфейса (клики)', 'Кнопки меню, магазина и паузы.', 'ui')}
       ${volumeSlider('master', 'Общая громкость', 'Обнуляет весь звук, не сбрасывая ползунки.', 'master')}
       ${button({ id: 'sound-reset', variant: 'compact', icon: 'arrow-counterclockwise', label: 'СБРОС К ЗНАЧЕНИЯМ ПО УМОЛЧАНИЮ' })}
-      ${note('Значения сохраняются в браузере и применяются сразу. Если папка sounds/ пуста, игра работает тихо и продолжается без ошибок.')}
     `;
   } else if (tab === 'debug') {
     body = `

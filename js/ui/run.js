@@ -13,6 +13,16 @@ import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 
+/** Сколько первых заездов показывать подсказки управления. */
+const HINT_RUNS = 3;
+const HINT_KEY = 'bajajGO_hintRuns';
+function readHintRuns() {
+  try { return Number(localStorage.getItem(HINT_KEY)) || 0; } catch { return HINT_RUNS; }
+}
+function writeHintRuns(n) {
+  try { localStorage.setItem(HINT_KEY, String(n)); } catch { /* приватный режим: подсказки покажутся снова */ }
+}
+
 const $ = G.$;
 
 export function startGame() {
@@ -82,11 +92,15 @@ export function startGame() {
   if (G.syncControlUi) G.syncControlUi();
   G.syncVehicleAndCameraVisibility(false);
 
+  // Подсказки управления — только первые заезды: дальше игрок их знает.
   const hint = $('hint');
   const bottom = $('bottom');
-  hint.style.opacity = '1';
-  bottom.style.opacity = '1';
-  setTimeout(() => {
+  const shownRuns = readHintRuns();
+  const teach = shownRuns < HINT_RUNS;
+  if (teach) writeHintRuns(shownRuns + 1);
+  hint.style.opacity = teach ? '1' : '0';
+  bottom.style.opacity = teach ? '1' : '0';
+  if (teach) setTimeout(() => {
     if (!G.started) return;
     hint.style.opacity = '0';
     bottom.style.opacity = '0';
@@ -128,14 +142,14 @@ export function crashGame() {
 
   showScreen('sheet', sheet({
     title: 'Авария',
-    kicker: 'Заезд окончен · момент столкновения',
+    kicker: 'Заезд окончен',
     icon: 'exclamation-triangle-fill',
     tone: 'danger',
     body: stats([
-        { label: 'Пройденная дистанция', value: runDistance(G.distance) },
-        { label: 'Перелетено машин', value: `${G.totalCarsJumpedRun} шт. (+${rubles(G.totalJumpBonusRun)})`, tone: 'signal' },
-        { label: 'Заработано за заезд', value: `+${rubles(earned)}`, tone: 'gold' },
-        { label: 'Баланс в банке', value: rubles(G.bankPoints) }
+        { label: 'Пробег', value: runDistance(G.distance) },
+        { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' },
+        ...(G.totalCarsJumpedRun > 0 ? [{ label: 'Перелёты', value: `×${G.totalCarsJumpedRun}`, tone: 'signal' }] : []),
+        { label: 'Баланс', value: rubles(G.bankPoints) }
       ]),
     actions: button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' })
       + button({ id: 'crash-menu', label: 'В главное меню' })

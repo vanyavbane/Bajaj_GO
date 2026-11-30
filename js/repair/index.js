@@ -154,7 +154,7 @@ export function initRepair() {
       biome: biomeIdAt(s)
     };
     seedRepairQueue(s, length, laneIdx, laneOffset);
-    if (G.pushFeed) G.pushFeed('ВПЕРЕДИ РЕМОНТ ДОРОГИ', 'combo', 1, 'center');
+    if (G.pushEvent) G.pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
     return true;
   }
   G.spawnRepair = spawnRepair;

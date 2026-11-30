@@ -34,16 +34,14 @@
   <!-- Лента сообщений и статусные плашки -->
   <div id="hud-feedzone">
     <div id="status-badges">
-      <div class="badge build" id="badge-build"></div>
-      <div class="badge" id="badge-tod"><wa-icon name="sun"></wa-icon><span>ДЕНЬ</span></div>
-      <div class="badge cam" id="badge-cam"><wa-icon name="camera-video"></wa-icon><span>КОКПИТ (T/C)</span></div>
-      <div class="badge x2" id="badge-oncoming" hidden><wa-icon name="exclamation-triangle-fill"></wa-icon>ВСТРЕЧКА ×2 РУБЛЕЙ</div>
+      <div class="badge cam" id="badge-cam" hidden><wa-icon name="camera-video"></wa-icon><span>КОКПИТ</span></div>
+      <div class="badge x2" id="badge-oncoming" hidden><wa-icon name="exclamation-triangle-fill"></wa-icon>ВСТРЕЧКА ×2</div>
       <div class="badge beam" id="badge-beam" hidden><wa-icon name="lightbulb-fill"></wa-icon>ДАЛЬНИЙ СВЕТ</div>
     </div>
 
     <!-- ВЫБОР ПУТИ НА РАЗВИЛКЕ -->
     <div id="split-banner" hidden aria-live="polite">
-      <div class="split-head">ВЫБОР ПУТИ</div>
+      <div class="split-head">РАЗВИЛКА</div>
       <div class="split-row">
         <div class="split-opt left">
           <span class="split-key">ПРЯМО</span>
@@ -56,35 +54,31 @@
           <span class="split-name">Горы</span>
         </div>
       </div>
-      <div class="split-hint">Правая лента — съезд. На своей полосе остаёшься прямо.</div>
     </div>
 
     <!-- УВЕДОМЛЕНИЯ: ЛЕВЫЙ ВЕРХНИЙ УГОЛ, СТЕК С ОГРАНИЧЕНИЕМ ВЫСОТЫ -->
     <div id="notice-stack" aria-live="polite">
       <div id="biome-banner">
         <wa-icon class="biome-ico" name="buildings"></wa-icon>
-        <span class="biome-copy">
-          <b class="biome-name">ГОРОД</b>
-          <small class="biome-sub">МНОГОЭТАЖКИ · ВЫВЕСКИ · ПЕШЕХОДЫ</small>
-        </span>
+        <span class="biome-copy"><b class="biome-name">ГОРОД</b></span>
       </div>
       <div id="exit-hint">
         <wa-icon id="exit-hint-ico" name="basket"></wa-icon>
         <span class="exit-copy">
-          <b id="exit-hint-text">РЕСТОРАН · СПРАВА</b>
-          <small id="exit-hint-how">Сбрось ниже 50 км/ч и заезжай в коробку</small>
+          <b id="exit-hint-text">РЕСТОРАН</b>
+          <small id="exit-hint-how">тормози до 50</small>
         </span>
       </div>
       <!-- ИНДИКАТОРЫ ПРЫЖКА С ТРАМПЛИНА -->
       <div id="jump-live" hidden>
-        <div class="jl-title"><wa-icon name="rocket-takeoff"></wa-icon> ПОЛЁТ НАД ПОТОКОМ</div>
-        <div class="jl-stats" id="jump-live-text">Машин: 0 · Бонус: +0 ₽</div>
+        <div class="jl-title"><wa-icon name="rocket-takeoff"></wa-icon> ПОЛЁТ</div>
+        <div class="jl-stats" id="jump-live-text">+0 ₽</div>
         <div id="slowmo-badge" hidden><wa-icon name="hourglass-split"></wa-icon> SLOW-MO</div>
       </div>
       <div id="event-feed"></div>
     </div>
 
-    <p id="hint">СМОТРИ НА ДОРОГУ<small id="hint-sub">Скорость, пробег и рубли выведены на приборную панель · T / C — сменить камеру</small></p>
+    <p id="hint"><small id="hint-sub">T — сменить вид</small></p>
     <div id="eco-toast" role="status"></div>
   </div>
 
@@ -105,7 +99,6 @@
       <div><span><wa-icon name="droplet"></wa-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" aria-label="Масло" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
       <div><span><wa-icon name="lightning-charge"></wa-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" aria-label="Свечи" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
     </div>
-    <p class="eco-bank"><span>БАЛАНС</span><b id="eco-bank">0 ₽</b></p>
   </aside>
 </div>
 

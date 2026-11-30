@@ -77,7 +77,7 @@ export function renderShop() {
     else if (lockReason) side = tag('Закрыт', 'warn');
     else if (b.price === 0) side = tag('Бесплатно');
     else if (missing <= 0) side = tag(rubles(b.price), 'warm');
-    else side = tag(`не хватает ${rubles(missing)}`, 'warn');
+    else side = tag(rubles(b.price));
     const mark = selected ? tag('Выбран', 'good') : '';
     return selectRow({
       on: previewing,
@@ -98,31 +98,26 @@ export function renderShop() {
   const mileage = previewOwned && G.getBikeMileage ? G.getBikeMileage(previewBike.id) : 0;
 
   let actionBtn = '';
-  let missingLine = '';
   let statusLine = '';
-  const tuningLine = isWalkerBike(previewBike) ? 'без тюнинга и передач' : `тюнинг ${previewEff.installedCount}/${G.tuningCatalog.length}`;
   if (previewSelected) {
     actionBtn = button({ variant: 'primary', icon: 'check-lg', label: 'Выбран', disabled: true, data: { state: 'selected' } });
-    statusLine = `Выбран для заезда · ${tuningLine}`;
+    statusLine = '';
   } else if (previewOwned) {
     actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', select: previewBike.id } });
-    statusLine = `В гараже · ${tuningLine}`;
+    statusLine = '';
   } else if (previewLockReason) {
     actionBtn = button({ variant: 'primary', label: 'Недоступен', disabled: true, data: { state: 'locked' } });
-    missingLine = `<div class="shop-missing">${previewLockReason}</div>`;
     statusLine = previewLockReason;
   } else if (previewBike.price === 0) {
     actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', buy: previewBike.id } });
-    statusLine = isWalkerBike(previewBike)
-      ? 'Бесплатно · после отказа от эвакуатора'
-      : 'Стартовый мотоцикл · бесплатно';
+    statusLine = '';
   } else if (previewMissing <= 0) {
     actionBtn = button({
       variant: 'primary',
       label: `Купить за ${rubles(previewBike.price)}`,
       data: { state: 'buy', buy: previewBike.id }
     });
-    statusLine = `После покупки останется ${rubles(G.bankPoints - previewBike.price)}`;
+    statusLine = `Останется <b>${rubles(G.bankPoints - previewBike.price)}</b>`;
   } else {
     actionBtn = button({
       variant: 'primary',
@@ -130,8 +125,7 @@ export function renderShop() {
       disabled: true,
       data: { state: 'missing' }
     });
-    missingLine = `<div class="shop-missing">Не хватает ${rubles(previewMissing)}</div>`;
-    statusLine = `Заработайте ещё ${rubles(previewMissing)} в заезде`;
+    statusLine = `Не хватает <b>${rubles(previewMissing)}</b>`;
   }
 
   let paint = '';
@@ -155,7 +149,6 @@ export function renderShop() {
       <div class="shop-side">
         <div class="shop-preview-wrap">
           <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
-          <wa-badge class="shop-preview-tag" variant="neutral" appearance="outlined">3D · вращайте</wa-badge>
         </div>
         <div class="shop-model">
           <div><p class="ds-kicker">${previewBike.typeLabel}${previewOwned ? ' · в гараже' : ''}</p><h3>${previewBike.name}</h3></div>
@@ -165,9 +158,8 @@ export function renderShop() {
           { label: 'Макс. скорость', value: speedValue, tone: 'signal' },
           { label: 'Разгон', value: accelValue },
           { label: 'Тюнинг', value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${G.tuningCatalog.length}` },
-          { label: 'Пробег', value: previewOwned ? (mileage > 0 ? runDistance(mileage / 1000) : 'ещё не ездили') : '—' }
+          { label: 'Пробег', value: previewOwned ? (mileage > 0 ? runDistance(mileage / 1000) : '—') : '—' }
         ])}
-        ${missingLine}
         ${paint}
       </div>
     </div>`,

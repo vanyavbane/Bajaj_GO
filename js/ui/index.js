@@ -13,15 +13,12 @@
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 import { onAchievementUnlock } from './achievementToast.js';
-import { builtAt, renderMainMenu } from './mainMenu.js';
+import { renderMainMenu } from './mainMenu.js';
 import { crashGame, startGame } from './run.js';
 import { leaveSettings } from './settings/chrome.js';
 import { renderSettings } from './settings/index.js';
 
 export function initUi() {
-  const buildBadge = G.$('badge-build');
-  if (buildBadge) buildBadge.textContent = builtAt;
-
   G.keys = { left: false, right: false, gas: false, brake: false };
   G.currentScreen = 'main';
   G.started = false;

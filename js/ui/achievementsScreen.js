@@ -50,8 +50,9 @@ export function renderAchievements() {
       const valueText = level >= 5
         ? `${achievementValueText(def, cur)} · макс.`
         : `${achievementValueText(def, cur)} / ${achievementValueText(def, next)}`;
+      // Уровень — только когда он есть: «Уровень —» на каждой плитке ничего не говорит.
       progressHtml = `
-        <div class="ach-level">Уровень ${levelText}</div>
+        ${level > 0 ? `<div class="ach-level">Уровень ${levelText}</div>` : ''}
         <div class="ach-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
         <div class="ach-value">${valueText}</div>`;
     }

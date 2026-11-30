@@ -69,22 +69,21 @@ export function renderMainMenu() {
     start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: G.biomeRouteText ? G.biomeRouteText() : '' }),
     items: [
       hubItem({ id: 'mm-shop', index: 1, label: 'Гараж', meta: `${G.bikeCatalog.length} мотоциклов` }),
-      hubItem({ id: 'mm-outfit', index: 2, label: 'Экипировка', meta: 'шлем · куртка · штаны' }),
+      hubItem({ id: 'mm-outfit', index: 2, label: 'Экипировка' }),
       hubItem({ id: 'mm-achievements', index: 3, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
       hubItem({ id: 'mm-settings', index: 4, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
     ].join(''),
-    status: (G.biomeMenuMarkup ? G.biomeMenuMarkup() : '') + chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
+    status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
     bike: hubBike({
       name: b.name,
       linkId: 'mm-change-bike',
       facts: [
         ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
-        ['Разгон', String(Math.round(eff.accel))],
         ['Тюнинг', `${eff.installedCount} / ${G.tuningCatalog.length}`],
         ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—']
       ]
     }),
-    footer: `bajaj GO · Voxel Traffic & Jump Simulator · Game by a fan · ${builtAt}`,
+    footer: builtAt,
     tools: [
       iconButton({ id: 'mm-cam-settings', icon: 'camera-video', title: 'Настройки камеры от первого лица (FOV, высота)' }),
       iconButton({ id: 'mm-fs-btn', icon: 'arrows-fullscreen', title: 'Полный экран' })

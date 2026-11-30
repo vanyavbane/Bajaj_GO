@@ -123,6 +123,8 @@ export interface TuningUpgrade {
   accelMult: number;
   brakeMult: number;
   effectLabel: string;
+  /** Короткая подпись эффекта для строк интерфейса: «+10 км/ч», «+24% разгон». */
+  effectShort?: string;
   desc: string;
   isWarn?: boolean;
 }

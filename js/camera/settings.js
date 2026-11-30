@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { button, callout, page, slider } from '@bajajgo/design';
+import { button, page, slider } from '@bajajgo/design';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 import { showScreen } from '../ui/screen.js';
@@ -142,7 +142,6 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
       body: `
         <div class="cam-settings-body">
           <div class="cam-settings-col">
-            ${callout('Профиль камеры хранится отдельно для каждого мотоцикла и восстанавливается при его выборе. Вид от третьего лица фиксированный.')}
             ${slider({
               id: 'cam-fov',
               valueId: 'cam-fov-val',
@@ -171,7 +170,6 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
             <div class="cam-preview-wrap">
               <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · КОКПИТ</wa-badge>
               <div id="cam-preview"></div>
-              <div class="cam-preview-note">Предпросмотр обновляется сразу при движении ползунков</div>
             </div>
           </div>
         </div>`

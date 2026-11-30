@@ -4,7 +4,7 @@
  * Без заказа ДТП заканчивает заезд. С заказом — выбор: скорая и лекарства
  * за 250 ₽ (заезд и заказ продолжаются) или конец заезда.
  * ========================================================================= */
-import { balance, button, callout, sheet } from '@bajajgo/design';
+import { button, callout, chip, note, sheet } from '@bajajgo/design';
 import { rubles, shortfall } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { MEDKIT_PRICE } from './catalog.js';
@@ -46,19 +46,19 @@ export function handleAccident(car) {
 
   openModal(sheet({
     title: 'ДТП',
-    kicker: 'У вас активный заказ · выберите действие',
+    kicker: `Заказ «${order.restaurant}» в пути`,
     icon: 'exclamation-triangle-fill',
     tone: 'danger',
-    body: balance('Баланс', rubles(G.bankPoints))
-      + callout(`Скорая помощь и лекарства стоят <b>${MEDKIT_PRICE} ₽</b>. После оплаты заезд продолжается, заказ «${order.restaurant}» сохраняется.`)
-      + (canPay ? '' : callout(`Недостаточно денег на лекарства (${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}). Остаётся только закончить заезд.`, 'err')),
+    aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+    body: note('Скорая — и едешь дальше, заказ сохранится.')
+      + (canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err')),
     actions: button({
       id: 'acc-med',
       variant: 'primary',
       icon: 'hospital',
       label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
       disabled: !canPay
-    }) + button({ id: 'acc-end', label: 'Отказаться · заезд закончится' })
+    }) + button({ id: 'acc-end', label: 'Закончить заезд' })
   }), 'critical', { tone: 'danger' });
 
   $('acc-med').addEventListener('click', () => {
@@ -71,7 +71,7 @@ export function handleAccident(car) {
     G.speed = 0;
     saveEco();
     closeOverlayToGame();
-    showEcoToast(`Лекарства куплены (−${rubles(MEDKIT_PRICE)}). Заказ сохранён`, false);
+    showEcoToast(`−${rubles(MEDKIT_PRICE)}`, false, 'лекарства · заказ цел');
   });
 
   $('acc-end').addEventListener('click', () => {

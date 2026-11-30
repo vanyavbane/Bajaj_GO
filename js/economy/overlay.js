@@ -46,14 +46,26 @@ export function bindExitClose() {
   if (btn) btn.addEventListener('click', () => closeOverlayToGame());
 }
 
-/** Сообщение в HUD на 3.2 с. `bad` — красное. */
-export function showEcoToast(text, bad = false) {
+/**
+ * Сообщение экономики в HUD на 4.5 с: крупное значение («+340 ₽», «2:00») и
+ * короткая подпись. `bad` — красное.
+ * @param {string} value @param {boolean} [bad] @param {string} [label]
+ */
+export function showEcoToast(value, bad = false, label = '') {
   const el = $('eco-toast');
   if (!el) return;
-  el.textContent = text;
+  el.replaceChildren();
+  const b = document.createElement('b');
+  b.textContent = value;
+  el.appendChild(b);
+  if (label) {
+    const span = document.createElement('span');
+    span.textContent = label;
+    el.appendChild(span);
+  }
   el.className = 'show' + (bad ? ' bad' : '');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+  toastTimer = setTimeout(() => { el.className = ''; }, 4500);
 }
 
 export function hideEcoToast() {

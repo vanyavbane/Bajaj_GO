@@ -16,7 +16,6 @@ const $ = G.$;
 export function renderPauseMenu() {
   if (G.started && !G.ended) G.currentScreen = 'playing';
   const order = eco.order;
-  const orderValue = order ? `${order.restaurant} · ${formatClock(order.timeLeft)}` : 'нет';
 
   showScreen('sheet', sheet({
     title: 'Пауза',
@@ -24,11 +23,9 @@ export function renderPauseMenu() {
     icon: 'pause-fill',
     body: stats([
         { label: 'Пробег', value: runDistance(G.distance) },
-        { label: 'Локация', value: G.biomePauseValue ? G.biomePauseValue() : '—' },
-        { label: 'Заработано за заезд', value: rubles(creditRun(G.score, G.bankedOrderRun)) },
-        { label: 'Баланс', value: rubles(G.bankPoints) },
+        { label: 'Заработано', value: `+${rubles(creditRun(G.score, G.bankedOrderRun))}`, tone: 'gold' },
         { label: 'Топливо', value: `${Math.round(fuelPercent())}%` },
-        { label: 'Заказ', value: orderValue }
+        ...(order ? [{ label: order.restaurant, value: formatClock(order.timeLeft), tone: 'signal' }] : [])
       ]),
     actions: button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'Продолжить' })
       + pair(

@@ -103,7 +103,7 @@ export function tickOrder(dt) {
     if (G.audio) G.audio.playSfx('order_fail');
     G.saveGarage();
     saveEco();
-    showEcoToast(`⏱ ПРОСРОЧКА! Штраф −${rubles(penalty)} · заказ всё равно нужно доставить`, true);
+    showEcoToast(`−${rubles(penalty)}`, true, 'просрочка · всё равно доставь');
   }
 
   order.remainingM = Math.max(0, order.targetS - G.playerS);
@@ -126,7 +126,7 @@ function deliverOrder() {
   if (G.audio) G.audio.playSfx('order_deliver');
   G.saveGarage();
   saveEco();
-  showEcoToast(`Заказ «${name}» доставлен · +${rubles(reward)} на баланс`);
+  showEcoToast(`+${rubles(reward)}`, false, 'заказ доставлен');
 }
 
 /** Новый заезд: точка заказа встаёт впереди на оставшееся расстояние. */

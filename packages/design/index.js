@@ -141,7 +141,7 @@ export function inline(label, control) {
   return `<div class="ds-inline"><span>${esc(label)}</span>${control}</div>`;
 }
 
-/** @param {{ label: string, value: string, tone?: 'text'|'gold'|'signal'|'good'|'bad' }[]} rows */
+/** @param {{ label: string, value: string, tone?: string }[]} rows  tone: text | gold | signal | good | bad */
 export function stats(rows) {
   return `<dl class="ds-stats">${rows.map((row) => {
     const tone = row.tone || 'text';
@@ -277,14 +277,16 @@ export function page(o) {
 /**
  * Окно поверх заезда: справа во всю высоту, на телефоне — снизу.
  * `body` прокручивается, `actions` закреплены внизу (главная — первой).
- * @param {{ title: string, kicker?: string, icon?: string, tone?: 'danger', body: string, actions?: string }} o
+ * `aside` — справа в шапке (баланс, chip()).
+ * @param {{ title: string, kicker?: string, icon?: string, tone?: 'danger', aside?: string, body: string, actions?: string }} o
  */
 export function sheet(o) {
   const mark = o.icon ? icon(o.icon) : '';
   const tone = o.tone === 'danger' ? ' ds-sheet-danger' : '';
+  const aside = o.aside ? `<div class="ds-sheet-aside">${o.aside}</div>` : '';
   return `<aside class="ds-sheet${tone}" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
     <div class="ds-sheet-grab" aria-hidden="true"></div>
-    <header class="ds-sheet-head">${o.kicker ? `<p class="ds-kicker">${esc(o.kicker)}</p>` : ''}<h2 class="ds-title">${mark}${esc(o.title)}</h2></header>
+    <header class="ds-sheet-head"><div>${o.kicker ? `<p class="ds-kicker">${esc(o.kicker)}</p>` : ''}<h2 class="ds-title">${mark}${esc(o.title)}</h2></div>${aside}</header>
     <div class="ds-sheet-body">${o.body}</div>
     ${o.actions ? `<footer class="ds-sheet-foot">${o.actions}</footer>` : ''}
   </aside>`;
@@ -302,6 +304,36 @@ export function selectRow(o) {
     <span class="ds-select-main"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>
     ${o.side ? `<span class="ds-select-side">${o.side}</span>` : ''}
   </button></li>`;
+}
+
+/**
+ * Строка-шкала (износ деталей): иконка, название, полоса с процентом и
+ * действие справа. Цвет полосы — по запасу: < 25% красный, < 50% жёлтый.
+ * @param {{ icon?: string, label: string, pct: number, action?: string }} o
+ */
+export function meterRow(o) {
+  const pct = Math.max(0, Math.min(100, Math.round(o.pct)));
+  const tone = pct < 25 ? ' bad' : pct < 50 ? ' warn' : '';
+  return `<li class="ds-meter${tone}">
+    ${o.icon ? `<span class="ds-meter-icon">${icon(o.icon)}</span>` : ''}
+    <span class="ds-meter-main"><span class="ds-meter-head"><b>${esc(o.label)}</b><span>${pct}%</span></span><i style="--v:${pct}%"></i></span>
+    <span class="ds-meter-act">${o.action || ''}</span>
+  </li>`;
+}
+
+/**
+ * Строка с действием (детали тюнинга): иконка, название и короткая подпись,
+ * справа метка (цена, статус) и кнопка. `title` — подсказка при наведении.
+ * @param {{ icon?: string, title: string, sub?: string, side?: string, action?: string, on?: boolean, hint?: string }} o
+ */
+export function actionRow(o) {
+  const hint = o.hint ? ` title="${esc(o.hint)}"` : '';
+  return `<li class="ds-act${o.on ? ' on' : ''}"${hint}>
+    ${o.icon ? `<span class="ds-act-icon">${icon(o.icon)}</span>` : ''}
+    <span class="ds-act-main"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>
+    <span class="ds-act-side">${o.side || ''}</span>
+    <span class="ds-act-btn">${o.action || ''}</span>
+  </li>`;
 }
 
 /** Две кнопки в ряд (второстепенные действия шторки). @param {string} a @param {string} b */

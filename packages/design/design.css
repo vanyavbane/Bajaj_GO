@@ -361,7 +361,10 @@ wa-callout.ds-callout { display: block; margin: 8px 0; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 8px 0;
+  max-width: 480px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bf-line);
   font-size: var(--t-body);
   line-height: var(--lh-text);
   text-align: left;
@@ -866,7 +869,30 @@ wa-button.ds-choice::part(label) {
 .ds-sheet-danger { border-left: 2px solid var(--bf-danger); }
 @keyframes ds-sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ds-sheet-grab { display: none; }
-.ds-sheet-head { padding: 28px 28px 18px; border-bottom: 1px solid var(--bf-line); }
+.ds-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: 28px 28px 18px; border-bottom: 1px solid var(--bf-line); }
+.ds-sheet-aside { flex: none; }
+/* Шкалы (износ деталей). */
+.ds-meters { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.ds-meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); color: var(--bf-accent); }
+.ds-meter.warn { color: var(--bf-signal); }
+.ds-meter.bad { color: var(--bf-danger); }
+.ds-meter-icon { font-size: var(--t-value); color: var(--bf-text-dim); }
+.ds-meter-head { display: flex; justify-content: space-between; gap: var(--sp-2); }
+.ds-meter-head b { color: var(--bf-text); font-size: var(--t-body); font-weight: var(--w-semi); }
+.ds-meter-head span { font-size: var(--t-body); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.ds-meter-main i { display: block; height: 4px; margin-top: 6px; background: linear-gradient(90deg, currentColor var(--v), rgba(255, 255, 255, .08) var(--v)); }
+.ds-meter-act { min-width: 96px; text-align: right; color: var(--bf-text-dim); font-size: var(--t-small); }
+.ds-meter-act wa-button.ds-button { width: auto; margin: 0; }
+/* Строки с действием (тюнинг). */
+.ds-acts { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bf-line); }
+.ds-act { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-3); padding: 10px 0 10px 10px; border-bottom: 1px solid var(--bf-line); border-left: 2px solid transparent; }
+.ds-act.on { border-left-color: var(--bf-ok); background: linear-gradient(90deg, rgba(127, 201, 127, .08), transparent 70%); }
+.ds-act-icon { font-size: var(--t-value); color: var(--bf-text-dim); }
+.ds-act.on .ds-act-icon { color: var(--bf-ok); }
+.ds-act-main { min-width: 0; }
+.ds-act-main b { display: block; font-size: var(--t-body); font-weight: var(--w-semi); }
+.ds-act-main small { display: block; color: var(--bf-accent); font-size: var(--t-small); }
+.ds-act-btn wa-button.ds-button { width: auto; min-width: 104px; margin: 0; }
 .ds-sheet-head .ds-kicker { margin: 0 0 6px; }
 .ds-sheet-danger .ds-sheet-head .ds-title > wa-icon { color: var(--bf-danger); }
 .ds-sheet-body { min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: var(--sp-4); padding: 20px 28px; }
@@ -923,6 +949,10 @@ wa-button.ds-choice::part(label) {
   .ds-sheet-body { padding: 16px 20px; gap: var(--sp-3); }
   .ds-sheet .ds-stats dd { font-size: var(--t-title); }
   .ds-sheet-foot { padding: 14px 20px max(16px, env(safe-area-inset-bottom)); }
+  .ds-act { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); }
+  .ds-act-icon { display: none; }
+  .ds-act-btn wa-button.ds-button { min-width: 0; }
+  .ds-meter-act { min-width: 0; }
 }
 
 /* Низкий ландшафт (телефон боком): шторка справа, но уже; хаб — две колонки кнопок. */

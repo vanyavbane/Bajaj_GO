@@ -42,12 +42,6 @@ button{font-family:var(--ds-font)}
   background:rgba(30,14,16,.85);
 }
 .badge.beam{color:var(--bf-signal);border-color:rgba(240,180,41,.55)}
-.badge.build{
-  color:var(--bf-text-mute);
-  letter-spacing:var(--track-caps);
-  text-transform:none;
-  font-weight:var(--w-semi);
-}
 
 /* Подсказка �смотри на дорогу�: в нижней трети, чтобы не спорить
  * с баннером локации и подсказкой съезда наверху. */
@@ -90,11 +84,6 @@ button{font-family:var(--ds-font)}
 #biome-banner .biome-name{
   display:block;font-size:var(--t-body);font-weight:var(--w-bold);letter-spacing:var(--track-label);
   text-transform:uppercase;color:var(--bf-accent);
-}
-#biome-banner .biome-sub{
-  display:block;font-size:var(--t-micro);font-weight:var(--w-semi);letter-spacing:var(--track-label);
-  text-transform:uppercase;color:var(--bf-text-dim);
-  white-space:normal;word-break:break-word;
 }
 
 /* Индикатор текущего биома в блоке экономики */
@@ -149,10 +138,6 @@ button{font-family:var(--ds-font)}
   text-transform:uppercase;color:var(--bf-text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-#split-banner .split-hint{
-  font:600 9px/1.4 var(--bf-mono);letter-spacing:var(--track-caps);
-  color:var(--bf-text-mute);text-align:center;
-}
 /* ---------- Экономика в HUD ---------- */
 #eco-hud{
   width:218px;padding:9px 12px;border:1px solid var(--bf-line);border-radius:2px;
@@ -189,13 +174,6 @@ button{font-family:var(--ds-font)}
 .eco-wear .wbar i{display:block;height:100%;width:100%;background:var(--bf-accent);transition:width .25s linear,background .25s}
 .eco-wear .wbar i.mid{background:var(--bf-signal)}
 .eco-wear .wbar i.low{background:var(--bf-danger)}
-.eco-bank{
-  display:flex;justify-content:space-between;align-items:baseline;gap:8px;
-  margin:7px 0 0;border-top:1px solid var(--bf-line);padding-top:6px;
-  font-size:var(--t-micro);font-weight:var(--w-bold);letter-spacing:var(--track-label);text-transform:uppercase;
-  color:var(--bf-text-dim);
-}
-.eco-bank b{color:var(--bf-signal);font:700 13px/1.2 var(--bf-mono);font-variant-numeric:tabular-nums;letter-spacing:0}
 /* ---------- Таймер активного заказа ---------- */
 #order-hud{
   min-width:210px;max-width:min(360px,44vw);padding:6px 12px;border:1px solid rgba(240,180,41,.45);
@@ -236,14 +214,19 @@ button{font-family:var(--ds-font)}
 }
 /* Тост экономики */
 #eco-toast{
-  max-width:84vw;padding:7px 14px;border:1px solid rgba(240,180,41,.5);border-radius:2px;
-  background:rgba(10,14,20,.85);color:var(--bf-signal);font-size:var(--t-small);
-  font-weight:var(--w-bold);letter-spacing:var(--track-caps);text-transform:uppercase;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s;
-  pointer-events:none;flex:0 0 auto;z-index:11;
+  display:flex;align-items:baseline;gap:var(--sp-2);
+  padding:7px 14px 8px;
+  border:1px solid currentColor;border-left-width:3px;border-radius:2px;
+  background:rgba(10,14,20,.88);
+  color:var(--bf-signal);
+  opacity:0;transition:opacity .3s;
+  pointer-events:none;
 }
+#eco-toast b{font-size:var(--t-title);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#eco-toast span{color:var(--bf-text);font-size:var(--t-caption);font-weight:var(--w-semi);letter-spacing:var(--track-label);text-transform:uppercase;white-space:nowrap}
 #eco-toast.show{opacity:1}
-#eco-toast.bad{border-color:var(--bf-danger);color:var(--bf-danger)}
+#eco-toast.bad{color:var(--bf-danger)}
+#eco-toast b:only-child{font-size:var(--t-body);white-space:normal}
 
 /* Подсказка съезда */
 #exit-hint{
@@ -374,36 +357,36 @@ button{font-family:var(--ds-font)}
   flex:0 0 auto;pointer-events:none;
 }
 .feed-item{
-  max-width:min(440px,60vw);
-  padding:6px 12px;
-  border:1px solid var(--bf-accent);border-radius:2px;
-  background:rgba(10,14,20,.82);
+  display:flex;align-items:baseline;gap:var(--sp-2);
+  max-width:100%;
+  padding:6px 12px 7px;
+  border:1px solid currentColor;border-left-width:3px;border-radius:2px;
+  background:rgba(10,14,20,.84);
   color:var(--bf-accent);
-  font-size:var(--t-small);font-weight:var(--w-bold);line-height:1.25;letter-spacing:var(--track-caps);
-  text-transform:uppercase;text-align:center;
-  font-variant-numeric:tabular-nums;
-  word-break:break-word;
-  animation:feedLife 2.6s ease forwards;
+  opacity:0;transform:translateX(-12px);
+  transition:opacity .3s ease,transform .3s ease;
 }
-.feed-item.side-left{align-self:flex-start}
-.feed-item.side-right{align-self:flex-end}
-.feed-item.side-center{align-self:center}
-#event-feed.frozen .feed-item{animation-play-state:paused}
-.feed-item.overfly{color:var(--bf-signal);border-color:var(--bf-signal)}
-.feed-item.upgrade,.feed-item.ok{color:var(--bf-ok);border-color:var(--bf-ok)}
-.feed-item.hard,.feed-item.remove,.feed-item.bad{color:var(--bf-danger);border-color:var(--bf-danger)}
-.feed-item.land,.feed-item.combo{color:var(--bf-accent);border-color:var(--bf-accent)}
-@keyframes feedLife{
-  0%{opacity:0;transform:translateY(8px)}
-  12%{opacity:1;transform:none}
-  78%{opacity:1}
-  100%{opacity:0;transform:translateY(-8px)}
+.feed-item.in{opacity:1;transform:none}
+.feed-item b{
+  font-size:var(--t-title);font-weight:var(--w-bold);line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
 }
+.feed-item span{
+  color:var(--bf-text);
+  font-size:var(--t-caption);font-weight:var(--w-semi);letter-spacing:var(--track-label);text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.feed-item.bump b{animation:feedBump .35s ease}
+@keyframes feedBump{0%{transform:scale(1.25)}100%{transform:none}}
+.feed-item.overfly,.feed-item.money{color:var(--bf-signal)}
+.feed-item.upgrade,.feed-item.ok{color:var(--bf-ok)}
+.feed-item.hard,.feed-item.remove,.feed-item.bad{color:var(--bf-danger)}
+.feed-item.land,.feed-item.combo{color:var(--bf-accent)}
 
 /* ---------- Стек уведомлений: левый верхний угол ---------- */
 /* Внутри стека плашки идут колонкой, высота ограничена, чтобы не залезать
  * на HUD мотоцикла слева снизу. Лишние сообщения обрезаются, а не растягивают
- * экран; у самих элементов ленты остаётся плавный feedLife fade-out. */
+ * экран; плашки ленты появляются и уходят плавно (effects.js). */
 #notice-stack{
   display:flex;flex-direction:column;align-items:flex-start;gap:6px;
   overflow:hidden;pointer-events:none;z-index:12;
@@ -427,9 +410,7 @@ button{font-family:var(--ds-font)}
   position:static;margin:0;padding:0;width:100%;max-height:none;
   align-items:stretch;overflow:visible;flex:0 1 auto;
 }
-#notice-stack .feed-item{
-  align-self:stretch;max-width:100%;text-align:left;
-}
+#notice-stack .feed-item{align-self:flex-start;max-width:100%}
 /* ---------- Экранные кнопки управления ---------- */
 #stick{
   width:148px;height:148px;z-index:12;touch-action:none;
@@ -596,7 +577,6 @@ button{font-family:var(--ds-font)}
   #biome-banner.show{transform:none}
   #biome-banner .biome-ico{font-size:var(--t-value)}
   #biome-banner .biome-name{font-size:var(--t-small);letter-spacing:var(--track-label)}
-  #biome-banner .biome-sub{font-size:var(--t-micro);letter-spacing:var(--track-caps);white-space:normal;word-break:break-word}
   #split-banner{
   width:100%;min-width:0;max-width:100%;padding:5px 8px 6px;gap:4px;flex:0 0 auto;order:1;
 }
@@ -604,7 +584,6 @@ button{font-family:var(--ds-font)}
   #split-banner .split-opt{padding:4px 6px;gap:4px}
   #split-banner .split-ico{font-size:var(--t-body)}
   #split-banner .split-name{font-size:var(--t-micro);letter-spacing:var(--track-caps)}
-  #split-banner .split-hint{font-size:var(--t-micro)}
   #split-banner .split-head{font-size:var(--t-micro);letter-spacing:var(--track-label)}
   #exit-hint{
     position:static;transform:none;
@@ -623,7 +602,8 @@ button{font-family:var(--ds-font)}
     max-height:none;flex:0 1 auto;min-height:0;
     margin:0;padding:0;gap:5px;
   }
-  .feed-item{max-width:100%;font-size:var(--t-small);padding:6px 10px;word-break:break-word}
+  .feed-item{padding:5px 10px 6px}
+  .feed-item b{font-size:var(--t-value)}
   #jump-live{
     position:static;transform:none;
     max-width:100%;padding:4px 8px;flex:0 0 auto;
@@ -631,10 +611,8 @@ button{font-family:var(--ds-font)}
   #jump-live .jl-title{font-size:var(--t-micro);letter-spacing:var(--track-label)}
   #jump-live .jl-stats{font-size:var(--t-small)}
   #slowmo-badge{margin:2px 0 0 6px;padding:1px 6px;font-size:var(--t-micro);letter-spacing:var(--track-label)}
-  #eco-toast{
-  max-width:100%;white-space:normal;word-break:break-word;padding:5px 8px;font-size:var(--t-micro);
-  flex:0 0 auto;order:12;
-}
+  #eco-toast{padding:5px 10px 6px}
+  #eco-toast b{font-size:var(--t-value)}
   #slowmo-badge{font-size:var(--t-micro);padding:2px 8px}
 
   /* Спидометр третьего лица слева снизу, над кнопками управления */
@@ -662,8 +640,6 @@ button{font-family:var(--ds-font)}
   .eco-bar{margin:3px 0 5px}
   .eco-wear{gap:4px;padding-top:5px}
   .eco-wear span{font-size:var(--t-micro)}
-  .eco-bank{margin-top:5px;padding-top:4px;font-size:var(--t-micro);letter-spacing:var(--track-caps)}
-  .eco-bank b{font-size:var(--t-caption)}
 
   /* Кнопки управления справа снизу */
   #controls{gap:5px}
@@ -695,7 +671,6 @@ button{font-family:var(--ds-font)}
      Выбор пути критичен для управления, поэтому его оставляем компактным. */
   #biome-banner,#exit-hint{display:none!important}
   #split-banner{padding:4px 8px 5px;gap:3px}
-  #split-banner .split-hint{display:none}
   #split-banner .split-opt{padding:3px 6px}
   #split-banner .split-ico{font-size:var(--t-small)}
   #hint{display:none}
@@ -711,7 +686,7 @@ button{font-family:var(--ds-font)}
 /* Низкий горизонт: оставляем только главную ленту, без пересечений */
 @media (orientation: landscape) and (max-height: 480px) {
   #hint,#bottom{display:none}
-  #jump-live,#eco-toast{display:none!important}
+  #jump-live{display:none!important}
   #event-feed{margin-top:0;max-height:none}
 }
 
@@ -807,57 +782,25 @@ button{font-family:var(--ds-font)}
 
 /* Achievement unlock toast */
 .ach-toast{
-  position:fixed;left:50%;top:50%;z-index:220;
-  transform:translate(-50%,-50%) scale(.7);
-  opacity:0;pointer-events:none;
-  width:min(760px,94vw);
-  padding:28px 24px 22px;
-  display:flex;flex-direction:column;align-items:center;gap:10px;
-  text-align:center;
-  filter:drop-shadow(0 18px 40px rgba(0,0,0,.45));
+  position:fixed;left:50%;top:max(72px,calc(env(safe-area-inset-top) + 60px));z-index:14;
+  display:flex;align-items:center;gap:var(--sp-3);
+  padding:10px 18px 10px 12px;
+  border:1px solid var(--bf-signal);border-left-width:3px;border-radius:2px;
+  background:rgba(10,14,20,.92);
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+  pointer-events:none;opacity:0;transform:translate(-50%,-12px);
 }
-.ach-toast.is-in{animation:achToastIn .42s cubic-bezier(.2,.9,.2,1) forwards}
-.ach-toast.is-out{animation:achToastOut .55s cubic-bezier(.4,0,.8,.2) forwards}
-@keyframes achToastIn{
-  0%{opacity:0;transform:translate(-50%,-42%) scale(.72)}
-  100%{opacity:1;transform:translate(-50%,-50%) scale(1)}
-}
-@keyframes achToastOut{
-  0%{opacity:1;transform:translate(-50%,-50%) scale(1)}
-  100%{opacity:0;transform:translate(-50%,-115%) scale(.96)}
-}
-.ach-toast-rays{
-  position:absolute;left:50%;top:210px;width:760px;height:760px;
-  margin-left:-380px;margin-top:-380px;border-radius:50%;
-  background:repeating-conic-gradient(from 0deg, rgba(255,214,74,.55) 0 10deg, rgba(255,214,74,0) 10deg 22deg);
-  -webkit-mask-image:radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,.35) 55%, rgba(0,0,0,0) 72%);
-  mask-image:radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,.35) 55%, rgba(0,0,0,0) 72%);
-  animation:achRaysSpin 7s linear infinite;
-}
-@keyframes achRaysSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.ach-toast-flags{
-  position:absolute;left:0;right:0;top:40px;height:280px;pointer-events:none;
-}
-.ach-flag{position:absolute;top:0;width:170px;height:255px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}
-.ach-flag-l{left:calc(50% - 360px);transform-origin:bottom right;animation:achFlagL .7s cubic-bezier(.2,.9,.2,1) .08s both}
-.ach-flag-r{right:calc(50% - 360px);transform-origin:bottom left;animation:achFlagR .7s cubic-bezier(.2,.9,.2,1) .08s both}
-@keyframes achFlagL{0%{opacity:0;transform:translateX(24px) rotate(16deg) scale(.7)}100%{opacity:1;transform:translateX(0) rotate(-4deg) scale(1)}}
-@keyframes achFlagR{0%{opacity:0;transform:translateX(-24px) rotate(-16deg) scale(.7)}100%{opacity:1;transform:translateX(0) rotate(4deg) scale(1)}}
-.ach-toast-cup{
-  position:relative;z-index:2;
-  width:min(420px,78vw);height:min(420px,78vw);border-radius:64px;
-  display:grid;place-items:center;
-  font-size:min(260px,48vw);line-height:1;
-  background:radial-gradient(circle at 35% 30%, rgba(255,245,190,.28), rgba(255,214,74,.08) 45%, rgba(0,0,0,0) 70%);
-  text-shadow:0 12px 36px rgba(255,200,60,.35);
-}
-.ach-toast-title{
-  position:relative;z-index:2;
-  font-size:clamp(24px,4vw,40px);
-  font-weight:var(--w-bold);line-height:1.15;
-  color:#fff7d6;
-  text-shadow:0 3px 14px rgba(0,0,0,.55);
-  padding:0 8px;
+.ach-toast.is-in{animation:achToastIn .35s cubic-bezier(.2,.9,.2,1) forwards}
+.ach-toast.is-out{animation:achToastOut .45s ease forwards}
+@keyframes achToastIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes achToastOut{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-8px)}}
+.ach-toast-cup{font-size:28px;line-height:1}
+.ach-toast-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ach-toast-copy small{color:var(--bf-signal);font-size:var(--t-caption);font-weight:var(--w-semi);letter-spacing:var(--track-label);text-transform:uppercase}
+.ach-toast-title{font-size:var(--t-title);font-weight:var(--w-bold);line-height:1.1;white-space:nowrap}
+/* Телефон: верх занят лентой — плашка достижения встаёт над дорогой, ниже ленты. */
+@media (max-width: 680px) and (orientation: portrait){
+  .ach-toast{top:34%}
 }
 
 /* Location editor */

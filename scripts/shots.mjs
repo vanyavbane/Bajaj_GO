@@ -37,9 +37,18 @@ const SCREENS = [
   ['hud', `G.fuelM = 25000; G.startGame(); B.setKeys({ gas: true }); G.speed = 60; B.fastForward(2);`],
   ['hud-third', `G.fuelM = 25000; G.cameraMode = 'third'; G.startGame(); G.syncVehicleAndCameraVisibility(false); B.setKeys({ gas: true }); G.speed = 60; B.fastForward(2);`],
   ['hud-stick', `G.fuelM = 25000; G.controlMode = 'stick'; G.startGame(); G.syncControlUi && G.syncControlUi(); B.fastForward(1);`],
+  ['events', `G.fuelM = 25000; G.cameraMode = 'third'; G.startGame(); G.syncVehicleAndCameraVisibility(false); B.setKeys({ gas: true }); G.speed = 60; B.fastForward(2); G.pushEvent({ kind: 'money', value: '+120 ₽', label: 'прыжок 42 м · ×3' }); G.pushEvent({ kind: 'combo', key: 'combo', value: '×5', label: 'комбо +40 ₽' }); G.showEcoToast && G.showEcoToast('+340 ₽', false, 'заказ доставлен'); G.onAchievementUnlock && G.onAchievementUnlock({ title: 'Лётчик', icon: '🪽' });`],
   ['pause', `G.fuelM = 25000; G.startGame(); B.fastForward(1); G.togglePause();`],
   ['stop', `G.fuelM = 25000; G.startGame(); B.fastForward(0.5); B.placeAtExit('before', 25); B.setKeys({ gas: false }); for (let i = 0; i < 300 && !G.uiModal; i++) { G.speed = 25; B.fastForward(1 / 30); }`],
   ['fuel', `G.startGame(); G.fuelM = 1; B.setKeys({ gas: true }); for (let i = 0; i < 300 && !G.uiModal; i++) { G.speed = 60; B.fastForward(1 / 30); }`],
+  ['sto', `G.fuelM = 25000; G.startGame(); B.fastForward(0.5); G.debugOpenStop('sto');`],
+  ['tuning', `G.fuelM = 25000; G.startGame(); B.fastForward(0.5); G.debugOpenStop('tuning');`],
+  ['restaurant', `G.fuelM = 25000; G.startGame(); B.fastForward(0.5); G.debugOpenStop('rest_0');`],
+  ['dtp', `G.fuelM = 25000; G.startGame(); B.fastForward(0.5); G.debugCreateOrder('Боло'); G.handleAccident(null);`],
+  ['controls', `document.getElementById('mm-settings').click(); setTimeout(() => document.querySelector('wa-tab[data-tab=controls]').click(), 50);`],
+  ['sound', `document.getElementById('mm-settings').click(); setTimeout(() => document.querySelector('wa-tab[data-tab=sound]').click(), 50);`],
+  ['lighting', `document.getElementById('mm-settings').click(); setTimeout(() => document.querySelector('wa-tab[data-tab=lighting]').click(), 50);`],
+  ['camera', `document.getElementById('mm-cam-settings').click();`],
   ['accident', `G.fuelM = 25000; G.startGame(); B.fastForward(1); G.handleAccident(null);`],
 ];
 
@@ -58,7 +67,7 @@ try {
         if (await cdp.evaluate(`!window.__shotsOld && !!window.__bajaj && !!document.getElementById('mm-start')`).catch(() => false)) break;
       }
       await sleep(400);
-      const note = await cdp.evaluate(`(() => { const B = window.__bajaj, G = B.G; G.todHold = 0.62; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`, 60000);
+      const note = await cdp.evaluate(`(() => { const B = window.__bajaj, G = B.G; G.todHold = 0.62; const dock = document.getElementById('debug-dock'); if (dock) dock.style.display = 'none'; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`, 60000);
       await sleep(700);
       await cdp.evaluate('window.__bajaj.G.renderFrame && window.__bajaj.G.renderFrame(1 / 60)');
       const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });

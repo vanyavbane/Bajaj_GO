@@ -1,5 +1,5 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
-import { button, callout, check, inline, note, page, slider } from '@bajajgo/design';
+import { button, check, inline, page, slider } from '@bajajgo/design';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
 import {
@@ -35,11 +35,9 @@ export function renderMotionBlurSettings(backFn, fromPause) {
         step: 1,
         value: Math.round(v.motionBlurIntensity),
         suffix: '%',
-        hint: 'Проявляется от ~35% максимальной скорости (≈80 км/ч) и плавно усиливается.'
+        hint: 'с ~80 км/ч'
       })}
       ${check({ id: 'mb-comfort', label: 'Уменьшить укачивание', checked: v.motionBlurComfort })}
-      ${note('Размытие сильнее по краям, центр и полосы сверху/снизу остаются чёткими. HUD и мотоцикл игрока не размываются.')}
-      ${callout('Авто-режим: на слабых устройствах эффект снижается или отключается автоматически.', '')}
     </div>`
   }));
 
@@ -109,8 +107,6 @@ export function renderGodRaysSettings(backFn, fromPause) {
         value: Math.round(v.godRaysLength),
         suffix: '%'
       })}
-      ${note('Лучи видны только днём и на закате, когда солнце не закрыто тучами. Во время дождя, ночью и в тоннеле лучи автоматически скрываются.')}
-      ${callout('Авто-режим: на слабых устройствах эффект снижается или отключается автоматически.', '')}
     </div>`
   }));
 

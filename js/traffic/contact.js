@@ -35,9 +35,9 @@ export function meetBike(car, odo, carLat, oncoming, playerHalfW) {
     car.jumpedInCurrentJump = true;
     G.jumpState.carsJumped++;
     const cCount = G.jumpState.carsJumped;
-    const side = carLat < G.laneOffset ? 'left' : 'right';
     G.spawnOverflyParticles(car.model.root.position);
-    G.pushFeed(`ПЕРЕЛЁТ ×${cCount}`, 'overfly', cCount, side);
+    // Цифры полёта уже на индикаторе прыжка: здесь только звук.
+    G.playJumpSound('overfly', cCount);
     if (cCount >= 3) G.triggerSlowMo();
   } else if (kind === 'crash') {
     G.handleAccident(car);
@@ -52,7 +52,7 @@ export function meetBike(car, odo, carLat, oncoming, playerHalfW) {
       G.roads.directionAt(G.playerS, G.laneOffset)
     );
     G.score += pts;
-    const side = carLat < G.laneOffset ? 'left' : 'right';
-    G.pushFeed(`КОМБО ×${G.comboCount} · +${pts} ₽`, 'combo', G.comboCount, side);
+    // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
+    G.pushEvent({ kind: 'combo', key: 'combo', value: `×${G.comboCount}`, label: `комбо +${pts} ₽`, level: G.comboCount });
   }
 }

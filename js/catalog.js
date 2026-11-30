@@ -69,6 +69,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '+5 км/ч к макс. скорости',
+
+      effectShort: '+5 км/ч',
       desc: 'Спортивный конусный фильтр снижает сопротивление на впуске и добавляет визуальный фильтр сбоку двигателя.'
     },
     {
@@ -81,6 +83,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '+10 км/ч к макс. скорости',
+
+      effectShort: '+10 км/ч',
       desc: 'Производительный плоскодроссельный карбюратор увеличенного диффузора. Отображается на блоке двигателя.'
     },
     {
@@ -93,6 +97,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '+5 км/ч к макс. скорости',
+
+      effectShort: '+5 км/ч',
       desc: 'Точная настройка качества топливно-воздушной смеси и жиклёров под максимальную отдачу.'
     },
     {
@@ -105,6 +111,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '+2 км/ч к макс. скорости',
+
+      effectShort: '+2 км/ч',
       desc: 'Стабильное искрообразование на высоких оборотах и высоковольтный колпачок свечи.'
     },
     {
@@ -117,6 +125,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '+15 км/ч к макс. скорости',
+
+      effectShort: '+15 км/ч',
       desc: 'Изменённое передаточное число главной передачи для максимальной скорости на прямых. Видна на заднем колесе.'
     },
     {
@@ -129,6 +139,8 @@ export function initCatalog() {
       accelMult: 0.24,
       brakeMult: 0,
       effectLabel: '+24% к динамике разгона',
+
+      effectShort: '+24% разгон',
       desc: 'Увеличенное пятно контакта улучшает старт и динамику набора скорости. Колёса визуально становятся шире.'
     },
     {
@@ -141,6 +153,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0,
       effectLabel: '-2 км/ч · Дымчатое стекло',
+
+      effectShort: '−2 км/ч · вид',
       isWarn: true,
       desc: 'Добавляет на выбранную модель прозрачное дымчатое ветровое стекло (видно снаружи и из кокпита), снижая максималку на 2 км/ч.'
     },
@@ -154,6 +168,8 @@ export function initCatalog() {
       accelMult: 0,
       brakeMult: 0.42,
       effectLabel: '+42% к мощности торможения',
+
+      effectShort: '+42% тормоза',
       desc: 'Увеличенные перфорированные тормозные диски и усиленные суппорты: значительно короче тормозной путь и увереннее замедление.'
     }
   ];
