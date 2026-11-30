@@ -379,7 +379,6 @@ export interface GameState {
   START_LANE: number;
   frameStats: EffectiveStats | null;
   shoulder: ShoulderProfile;
-  groundOffset: (lat: number, s: number) => number;
   /** 1 у развязки: туман реже, чтобы с подъезда и с моста было видно шоссе B. */
   junctionView: 0 | 1;
   /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads/. */
@@ -574,8 +573,6 @@ export interface RoadsApi {
   bridgeWeight: (s: number) => number;
   onBridge: (s: number) => boolean;
   clear: (x: number, z: number, margin?: number, except?: Road | null) => boolean;
-  flank: (s: number, side: number, depth: number) => { edge: number; lat: number } | null;
-  freeSide: (s: number, side: number, max?: number) => number;
   /** Куски дорог сети вне маршрута байка: там рождается трафик вне маршрута. */
   offRoute: () => { road: Road; from: number; to: number }[];
   nominalWidth: number;

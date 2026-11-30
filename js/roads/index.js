@@ -26,7 +26,7 @@ import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
 import { directionAt, marks, nearestLane, randomWithLane, withLanes } from './lanes.js';
 import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
-import { clear, flank, freeSide, offRoute } from './space.js';
+import { clear, offRoute } from './space.js';
 import { world } from './world.js';
 
 export function initRoads() {
@@ -73,8 +73,6 @@ export function initRoads() {
 
     /* Место сбоку и чужой асфальт (space.js). */
     clear,
-    flank,
-    freeSide,
     offRoute,
 
     /* Состояние (только чтение). */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { icon } from '@bajajgo/design';
-import { BIOMES, biomeIndexOf } from './engine/world/biomes.js';
-import { SHOULDER, shoulderHeight, shoulderLats } from './engine/road/shoulder.js';
+import { BIOMES } from './engine/world/biomes.js';
+import { SHOULDER } from './engine/road/shoulder.js';
 import { G } from './state.js';
 
 /* =========================================================================
@@ -16,41 +16,7 @@ import { G } from './state.js';
 /** Баннер развилки виден, пока до клина меньше этого. */
 const SPLIT_BANNER_AHEAD = 420;
 
-const EMBANKMENT = biomeIndexOf('embankment');
 const TERRAIN_COLORS = BIOMES.map((biome) => new THREE.Color(biome.ground));
-
-/* ---------- Земля сбоку от дороги ---------- */
-
-function smooth01(v) {
-  const t = Math.max(0, Math.min(1, v));
-  return t * t * (3 - 2 * t);
-}
-
-/**
- * Высота земли в точке lat от оси дороги маршрута. Тот же профиль, что у ленты откоса.
- * Набережная справа: пологая пешеходная зона и спуск к воде вместо откоса.
- */
-function groundOffset(lat, s) {
-  // На вантовом мосту под полотном вода: декор стоит на уровне полотна.
-  if (G.roads.onBridge(s)) return 0;
-  // В развязке земля ровная, на нуле: у горба моста декор стоит внизу, а не на высоте полотна.
-  if (G.roads.nearJunction(s, 200)) return -G.roads.y(s) + SHOULDER.lipY;
-  const side = lat >= 0 ? 1 : -1;
-  const half = Math.abs(G.roads.edge(s, side));
-  const lats = shoulderLats(half, SHOULDER.cityEdge * G.roads.cityWeight(s), SHOULDER);
-  const embW = side > 0 ? smooth01((G.roads.embankmentWeight(s) - 0.02) / 0.4) : 0;
-  if (embW > 0.01) {
-    const mix = (a, b) => G.lerp(a, b, embW);
-    const eLats = { lip: mix(lats.lip, half), berm: mix(lats.berm, 17), far: mix(lats.far, 30) };
-    const eShoulder = Object.assign({}, SHOULDER, {
-      lipY: mix(SHOULDER.lipY, 0.08),
-      bermY: mix(SHOULDER.bermY, 0.08),
-      farY: mix(SHOULDER.farY, -6),
-    });
-    return shoulderHeight(lat, eLats, eShoulder);
-  }
-  return shoulderHeight(lat, lats, SHOULDER);
-}
 
 /* ---------- Баннеры и HUD ---------- */
 let bannerTimer = 0;
@@ -284,7 +250,6 @@ function biomePauseValue() {
 /* ---------- Инициализация ---------- */
 export function initBiome() {
   G.shoulder = SHOULDER;
-  G.groundOffset = groundOffset;
   G.biomeState = null;
   G.junctionView = 0;
   G.biomeTransition = { active: false, from: 0, to: 0, t: 0 };
