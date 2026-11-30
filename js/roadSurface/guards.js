@@ -6,15 +6,13 @@
  * и на МКАД: толщина и высота гаснут вместе с весом биома.
  * ========================================================================= */
 import * as THREE from 'three';
+import { GUARD, guardHeights } from '../engine/road/dressing.js';
 import { stripSeam } from '../engine/road/shoulder.js';
 import { G } from '../state.js';
 import { RIBBON_BEHIND, RIBBON_LEN, ROW, dummy, pinchRow, rowEdge, sampleS, sampleY, seamAt } from './rows.js';
 
-const GUARD_OFFSET = 0.55;
-const GUARD_HALF = 0.09;
-const GUARD_MID = 0.52;
-const GUARD_LOW = 0.40;
-const GUARD_HIGH = 0.64;
+// Размеры отбойника — js/engine/road/dressing.ts, те же у дорог вне маршрута.
+const GUARD_OFFSET = GUARD.offset;
 const GUARD_POST_STEP = 8;
 const MAX_GUARD_POSTS = 128;
 
@@ -81,9 +79,7 @@ export function initGuards() {
       prevEdge = edge;
       const vis = jumped ? 0 : (weight > 0.02 ? weight : 0);
       const lat = edge + (side < 0 ? -GUARD_OFFSET : GUARD_OFFSET);
-      const half = GUARD_HALF * vis;
-      const low = GUARD_MID + (GUARD_LOW - GUARD_MID) * vis;
-      const high = GUARD_MID + (GUARD_HIGH - GUARD_MID) * vis;
+      const { half, low, high } = guardHeights(vis);
       const cy = sampleY[r];
       const left = G.roads.embed(s, lat - half);
       const right = G.roads.embed(s, lat + half);

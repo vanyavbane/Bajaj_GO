@@ -6,6 +6,9 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
+import {
+  CURB_Y_M, DRESS_MIN_WEIGHT, SIDEWALK_Y_M, cityWeightOf, curbSpan, guardHeights, guardLat, metroWeightOf, sidewalkSpan
+} from '../engine/road/dressing.js';
 import { dashOn, markingsOf } from '../engine/road/marking.js';
 import { G } from '../state.js';
 import { RIBBON_BEHIND, RIBBON_LEN } from './rows.js';
@@ -15,6 +18,8 @@ const NETWORK_VIEW_M = 650;
 const NETWORK_ROW = 2;
 /** Сеть пересобирается, когда байк проехал столько метров. */
 const REDRAW_M = 60;
+/** Шаг проверки свободного места под тротуар и отбойник, метры. */
+const FREE_STEP_M = 6;
 
 function ribbonMesh(rows, material, group, receive = true) {
   if (rows.length < 2) return;
@@ -44,12 +49,20 @@ function ribbonMesh(rows, material, group, receive = true) {
 export function initNetwork(sideRoadMat) {
   const deckMat = G.M.concrete.clone();
   deckMat.side = THREE.DoubleSide;
+  const guardMat = G.M.chrome.clone();
+  guardMat.side = THREE.DoubleSide;
   const networkGroup = new THREE.Group();
   networkGroup.name = 'roadNetwork';
   G.scene.add(networkGroup);
   let networkKey = '';
 
-  /** Кусок дороги вне маршрута: асфальт, кромки, двойная сплошная, штрихи, насыпь под горбом. */
+  /**
+   * Кусок дороги вне маршрута: асфальт, разметка, бордюр, тротуар и отбойник,
+   * насыпь под горбом. Разметка и обстановка — те же, что у ленты маршрута
+   * (marking.ts, dressing.ts): дорога выглядит одинаково, едешь ли по ней или
+   * видишь её со съезда. Тротуар и отбойник обрываются там, где легли бы
+   * на чужой асфальт (у въезда съезда, у клина).
+   */
   function drawRoadPiece(road, from, to, here) {
     const asphalt = [];
     const lines = new Map();
@@ -61,6 +74,26 @@ export function initNetwork(sideRoadMat) {
     };
     const bridged = (s) => road.overpassAt(s, SPAN_MARGIN_M) != null;
     const lift = (p, dy) => ({ x: p.x, y: p.y + dy, z: p.z });
+    /** Ряд ленты с ключом: пропущенный ряд рвёт ленту. */
+    const put = (key, mat, row, s, receive = true) => {
+      let run = lines.get(key);
+      if (!run) lines.set(key, (run = { mat, rows: [], lastS: s, receive }));
+      if (s - run.lastS > NETWORK_ROW + 1e-6) run.rows.push(null);
+      run.lastS = s;
+      run.rows.push(row);
+    };
+    // Свободно ли место у кромки — раз в FREE_STEP_M: проверка по всем дорогам сети дорогая.
+    const freeCache = new Map();
+    const free = (s, lat, key) => {
+      const cell = `${key}|${Math.floor(s / FREE_STEP_M)}`;
+      let ok = freeCache.get(cell);
+      if (ok == null) {
+        const q = road.embed(s, lat);
+        ok = G.roads.clear(q.x, q.z, 0.2, road);
+        freeCache.set(cell, ok);
+      }
+      return ok;
+    };
     for (let s = from; s <= to + 1e-6; s += NETWORK_ROW) {
       const p = road.pose(s);
       if (Math.hypot(p.x - here.x, p.z - here.z) > NETWORK_VIEW_M) {
@@ -73,13 +106,34 @@ export function initNetwork(sideRoadMat) {
       asphalt.push([road.embed(s, sec.left), road.embed(s, sec.right)]);
       // Та же разметка, что у маршрута (marking.ts): линии склеиваются по ключу, штрих — по s дороги.
       for (const m of markingsOf(sec).lines) {
-        let run = lines.get(m.key);
-        if (!run) lines.set(m.key, (run = { mat: m.color === 'yellow' ? G.M.lineYellow : G.M.lineWhite, rows: [], lastS: s }));
-        if (s - run.lastS > NETWORK_ROW + 1e-6) run.rows.push(null);
-        run.lastS = s;
         const half = m.width * 0.5;
         const on = !m.dash || dashOn(s);
-        run.rows.push(on ? [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)] : null);
+        const mat = m.color === 'yellow' ? G.M.lineYellow : G.M.lineWhite;
+        put(m.key, mat, on ? [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)] : null, s, false);
+      }
+      // Бордюр, тротуар и отбойник — по биому самой дороги в этой точке.
+      const mix = road.biome(s);
+      const cw = cityWeightOf(mix);
+      const mw = metroWeightOf(mix);
+      for (const side of /** @type {(-1 | 1)[]} */ ([-1, 1])) {
+        const edge = side < 0 ? sec.left : sec.right;
+        const tag = side < 0 ? 'L' : 'R';
+        if (cw > DRESS_MIN_WEIGHT) {
+          const walk = sidewalkSpan(edge, side, cw);
+          if (free(s, side < 0 ? walk.from : walk.to, 'walk' + tag)) {
+            const curb = curbSpan(edge, side, cw);
+            put('curb' + tag, G.M.curbWhite, [lift(road.embed(s, curb.from), CURB_Y_M), lift(road.embed(s, curb.to), CURB_Y_M)], s, false);
+            put('walk' + tag, G.M.sidewalk, [lift(road.embed(s, walk.from), SIDEWALK_Y_M), lift(road.embed(s, walk.to), SIDEWALK_Y_M)], s, false);
+          }
+        }
+        if (mw > DRESS_MIN_WEIGHT) {
+          const lat = guardLat(edge, side);
+          if (free(s, lat, 'guard' + tag)) {
+            const g = guardHeights(mw);
+            const q = road.embed(s, lat);
+            put('guard' + tag, guardMat, [lift(q, g.low), lift(q, g.high)], s, false);
+          }
+        }
       }
       // Насыпь под горбом моста; под пролётом её нет.
       const y = p.y;
@@ -99,11 +153,11 @@ export function initNetwork(sideRoadMat) {
       for (const row of run.rows) {
         if (row) piece.push(row);
         else {
-          ribbonMesh(piece, run.mat, networkGroup, false);
+          ribbonMesh(piece, run.mat, networkGroup, run.receive);
           piece = [];
         }
       }
-      ribbonMesh(piece, run.mat, networkGroup, false);
+      ribbonMesh(piece, run.mat, networkGroup, run.receive);
     }
   }
 

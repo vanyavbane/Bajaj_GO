@@ -127,6 +127,16 @@ const SMOKE = `async () => {
         const ds = e.s - G.playerS;
         if (ds > 150 && G.roads.nearJunction(e.s, 0)) issues.push('остановка в развязке на ' + Math.round(ds) + ' м: ' + G.roads.locate(e.s).road.kind);
       }
+      // Дороги вне маршрута (продолжение прямо слева, шоссе B до въезда) одеты так же,
+      // как маршрут: в городе у них тротуар и отбойник, а не голый асфальт на траве.
+      const netLayer = G.scene.getObjectByName('roadNetwork');
+      const cityPiece = (G.networkDrawn ? G.networkDrawn.pieces : []).some((p) => {
+        const mix = G.roads.net.get(p.roadId).biome((p.from + p.to) / 2);
+        return (mix.from === 0 ? 1 - mix.t : 0) + (mix.to === 0 ? mix.t : 0) > 0.5;
+      });
+      let walks = 0;
+      if (netLayer) netLayer.traverse((o) => { if (o.isMesh && o.material === G.M.sidewalk) walks++; });
+      if (cityPiece && walks === 0) issues.push('дороги вне маршрута в городе без тротуара: сеть рисует голый асфальт');
     }
     if (mode === 'straight' && road.id !== before) issues.push('из своей полосы байк ушёл с шоссе (' + road.id + ')');
     if (!finite()) issues.push('NaN в позе на клине (' + mode + ')');

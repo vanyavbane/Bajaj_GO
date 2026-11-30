@@ -6,6 +6,7 @@
  * (G.shoulder); у развязки обрезаются у чужого асфальта.
  * ========================================================================= */
 import * as THREE from 'three';
+import { CURB_WIDTH_M, CURB_Y_M, SIDEWALK_WIDTH_M, SIDEWALK_Y_M } from '../engine/road/dressing.js';
 import { AXIS_WIDTH_M, LINE_WIDTH_M } from '../engine/road/marking.js';
 import { shoulderLats, stripSeam } from '../engine/road/shoulder.js';
 import { G } from '../state.js';
@@ -111,10 +112,10 @@ function makeSlope() {
 /** Создаёт ленты маршрута. Возвращает обновление на кадр. */
 export function initRouteStrips() {
   const roadMesh = makeRibbon(1, G.M.road);
-  const sidewalkLeftMesh = makeRibbon(3.2, G.M.sidewalk);
-  const sidewalkRightMesh = makeRibbon(3.2, G.M.sidewalk);
-  const curbLeftMesh = makeRibbon(0.35, G.M.curbWhite);
-  const curbRightMesh = makeRibbon(0.35, G.M.curbWhite);
+  const sidewalkLeftMesh = makeRibbon(SIDEWALK_WIDTH_M, G.M.sidewalk);
+  const sidewalkRightMesh = makeRibbon(SIDEWALK_WIDTH_M, G.M.sidewalk);
+  const curbLeftMesh = makeRibbon(CURB_WIDTH_M, G.M.curbWhite);
+  const curbRightMesh = makeRibbon(CURB_WIDTH_M, G.M.curbWhite);
   const centerDoubleLine1 = makeRibbon(AXIS_WIDTH_M, G.M.lineYellow);
   const centerDoubleLine2 = makeRibbon(AXIS_WIDTH_M, G.M.lineYellow);
   const edgeLineLeft = makeRibbon(LINE_WIDTH_M, G.M.lineWhite);
@@ -213,10 +214,11 @@ export function initRouteStrips() {
     updateRoadRibbon();
 
     // Тротуары и бордюры существуют только в городе.
-    updateCityStrip(curbLeftMesh, -1, 0.0, 0.35, 0.12);
-    updateCityStrip(curbRightMesh, 1, 0.0, 0.35, 0.12);
-    updateCityStrip(sidewalkLeftMesh, -1, 0.35, 3.2, 0.11);
-    updateCityStrip(sidewalkRightMesh, 1, 0.35, 3.2, 0.11);
+    // Размеры — js/engine/road/dressing.ts, те же у дорог вне маршрута.
+    updateCityStrip(curbLeftMesh, -1, 0.0, CURB_WIDTH_M, CURB_Y_M);
+    updateCityStrip(curbRightMesh, 1, 0.0, CURB_WIDTH_M, CURB_Y_M);
+    updateCityStrip(sidewalkLeftMesh, -1, CURB_WIDTH_M, SIDEWALK_WIDTH_M, SIDEWALK_Y_M);
+    updateCityStrip(sidewalkRightMesh, 1, CURB_WIDTH_M, SIDEWALK_WIDTH_M, SIDEWALK_Y_M);
 
     // Линии — из разметки ряда (js/engine/road/marking.ts), тот же источник, что у дорог вне маршрута.
     updateLateralStrip(centerDoubleLine1, (r) => rowLine(r, 'axisL'), AXIS_WIDTH_M, 0.08);
