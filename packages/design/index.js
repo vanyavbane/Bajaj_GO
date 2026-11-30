@@ -1,15 +1,15 @@
 import { icon, iconPaths } from './icons.js';
 
 export { icon, iconPaths };
-import '@shoelace-style/shoelace/dist/components/alert/alert.js';
-import '@shoelace-style/shoelace/dist/components/badge/badge.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/card/card.js';
-import '@shoelace-style/shoelace/dist/components/checkbox/checkbox.js';
-import '@shoelace-style/shoelace/dist/components/range/range.js';
-import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
-import '@shoelace-style/shoelace/dist/components/tab-panel/tab-panel.js';
-import '@shoelace-style/shoelace/dist/components/tab/tab.js';
+import '@awesome.me/webawesome/dist/components/badge/badge.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/callout/callout.js';
+import '@awesome.me/webawesome/dist/components/card/card.js';
+import '@awesome.me/webawesome/dist/components/checkbox/checkbox.js';
+import '@awesome.me/webawesome/dist/components/slider/slider.js';
+import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
+import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
+import '@awesome.me/webawesome/dist/components/tab/tab.js';
 
 function esc(value) {
   return String(value ?? '')
@@ -28,23 +28,23 @@ function dataAttrs(data) {
 export function button(options) {
   const variant = options.variant || 'ghost';
   const solid = options.pressed || variant === 'primary';
-  const slVariant = solid ? 'primary' : variant === 'danger' ? 'danger' : 'neutral';
-  const outline = solid ? '' : ' outline';
-  const size = variant === 'compact' || variant === 'choice' ? 'small' : 'medium';
+  const waVariant = solid ? 'brand' : variant === 'danger' ? 'danger' : 'neutral';
+  const appearance = solid ? 'accent' : 'outlined';
+  const size = variant === 'compact' || variant === 'choice' ? 's' : 'm';
   const id = options.id ? ` id="${esc(options.id)}"` : '';
   const title = options.title ? ` title="${esc(options.title)}"` : '';
   const disabled = options.disabled ? ' disabled' : '';
   const pressed = options.pressed === undefined ? '' : ` aria-pressed="${options.pressed ? 'true' : 'false'}"`;
-  const glyph = options.icon ? `<span slot="prefix" class="ds-button-icon">${icon(options.icon)}</span>` : '';
+  const glyph = options.icon ? `<span slot="start" class="ds-button-icon">${icon(options.icon)}</span>` : '';
   const trail = options.trail
-    ? `<sl-badge slot="suffix" variant="${options.trailOn ? 'primary' : 'neutral'}">${esc(options.trail)}</sl-badge>`
+    ? `<wa-badge slot="end" variant="${options.trailOn ? 'brand' : 'neutral'}" appearance="outlined">${esc(options.trail)}</wa-badge>`
     : '';
-  return `<sl-button variant="${slVariant}"${outline} size="${size}" class="ds-button ds-button-${variant}"${id}${title}${disabled}${pressed}${dataAttrs(options.data)}>${glyph}${esc(options.label)}${trail}</sl-button>`;
+  return `<wa-button variant="${waVariant}" appearance="${appearance}" size="${size}" class="ds-button ds-button-${variant}"${id}${title}${disabled}${pressed}${dataAttrs(options.data)}>${glyph}${esc(options.label)}${trail}</wa-button>`;
 }
 
 /** @param {{ id?: string, icon: string, title: string }} options */
 export function iconButton(options) {
-  return `<sl-button variant="neutral" size="medium" class="ds-icon-button" id="${esc(options.id)}" title="${esc(options.title)}" aria-label="${esc(options.title)}">${icon(options.icon)}</sl-button>`;
+  return `<wa-button variant="neutral" appearance="filled-outlined" size="m" class="ds-icon-button" id="${esc(options.id)}" title="${esc(options.title)}" aria-label="${esc(options.title)}">${icon(options.icon)}</wa-button>`;
 }
 
 /** @param {string} label @param {string} body */
@@ -62,16 +62,14 @@ export function tabs(items, active, body = '') {
     ? (id) => (id === active ? body : '')
     : (id) => (body && body[id]) || '';
   const nav = items.map(([id, label]) => {
-    const on = id === active;
-    return `<sl-tab slot="nav" class="ds-tab" panel="${esc(id)}" data-tab="${esc(id)}"${on ? ' active' : ''}>${esc(label)}</sl-tab>`;
+    return `<wa-tab slot="nav" class="ds-tab" panel="${esc(id)}" data-tab="${esc(id)}">${esc(label)}</wa-tab>`;
   }).join('');
   const panels = items.map(([id]) => {
     const content = bodyFor(id);
     const inner = content ? `<div class="ds-tab-body">${content}</div>` : '';
-    const on = id === active ? ' active' : '';
-    return `<sl-tab-panel name="${esc(id)}"${on}>${inner}</sl-tab-panel>`;
+    return `<wa-tab-panel name="${esc(id)}">${inner}</wa-tab-panel>`;
   }).join('');
-  return `<sl-tab-group class="ds-tabs">${nav}${panels}</sl-tab-group>`;
+  return `<wa-tab-group class="ds-tabs" active="${esc(active)}">${nav}${panels}</wa-tab-group>`;
 }
 
 /**
@@ -88,7 +86,7 @@ export function slider(options) {
       <span>${esc(options.label)}</span>
       <b><span${valueId}>${esc(options.value)}</span>${suffix}</b>
     </div>
-    <sl-range class="ds-range" tooltip="none"${id} min="${esc(options.min)}" max="${esc(options.max)}"${step} value="${esc(options.value)}"></sl-range>
+    <wa-slider class="ds-range"${id}${Number(options.min) < 0 ? ' indicator-offset="0"' : ''} min="${esc(options.min)}" max="${esc(options.max)}"${step} value="${esc(options.value)}"></wa-slider>
     ${hint}
   </div>`;
 }
@@ -96,7 +94,7 @@ export function slider(options) {
 /** @param {{ id: string, label: string, checked?: boolean }} options */
 export function check(options) {
   const checked = options.checked ? ' checked' : '';
-  return `<sl-checkbox class="ds-check" id="${esc(options.id)}"${checked}>${esc(options.label)}</sl-checkbox>`;
+  return `<wa-checkbox class="ds-check" id="${esc(options.id)}"${checked}>${esc(options.label)}</wa-checkbox>`;
 }
 
 /**
@@ -108,23 +106,30 @@ export function choiceGrid(title, cards) {
     const on = card.on ? ' ds-choice-on' : '';
     const disabled = card.disabled ? ' disabled' : '';
     const pressed = card.on ? 'true' : 'false';
-    const face = card.on ? 'variant="primary"' : 'variant="neutral" outline';
-    return `<sl-button ${face} size="medium" class="ds-choice${on}" aria-pressed="${pressed}"${disabled}${dataAttrs(card.data)}>
+    const face = card.on ? 'variant="brand" appearance="accent"' : 'variant="neutral" appearance="outlined"';
+    return `<wa-button ${face} size="m" class="ds-choice${on}" aria-pressed="${pressed}"${disabled}${dataAttrs(card.data)}>
       <span class="ds-choice-preview">${card.preview || ''}</span>
       <span class="ds-choice-copy">
         <span class="ds-choice-label">${esc(card.label)}</span>
         <span class="ds-choice-desc">${esc(card.detail)}</span>
       </span>
-    </sl-button>`;
+    </wa-button>`;
   }).join('');
   const legend = title ? `<legend class="ds-choice-title">${esc(title)}</legend>` : '';
   return `<fieldset class="ds-choices">${legend}<div class="ds-choice-grid" role="radiogroup"${title ? ` aria-label="${esc(title)}"` : ''}>${items}</div></fieldset>`;
 }
 
-/** @param {string} title @param {string} [kicker] @param {string} [iconName] */
-export function heading(title, kicker, iconName) {
+/**
+ * Шапка экрана — одна на всю игру: надзаголовок (что это за место), под ним
+ * заголовок экрана прописными; справа — кнопки или баланс (`aside`, готовая
+ * разметка). Регистр задаёт CSS, строки можно писать как угодно.
+ * @param {string} title @param {string} [kicker] @param {string} [iconName] @param {string} [aside]
+ */
+export function heading(title, kicker, iconName, aside = '') {
   const mark = iconName ? icon(iconName) : '';
-  return `<h2 class="ds-title">${mark}${esc(title)}</h2>${kicker ? `<p class="ds-kicker">${esc(kicker)}</p>` : ''}`;
+  const top = kicker ? `<p class="ds-kicker">${esc(kicker)}</p>` : '';
+  const side = aside ? `<div class="ds-head-aside">${aside}</div>` : '';
+  return `<header class="ds-head"><div class="ds-head-text">${top}<h2 class="ds-title">${mark}${esc(title)}</h2></div>${side}</header>`;
 }
 
 /** @param {string} message */
@@ -135,8 +140,8 @@ export function note(message) {
 /** @param {string} message @param {'ok'|'err'|''} [tone] */
 export function callout(message, tone) {
   const name = tone ? ` ds-callout-${tone}` : '';
-  const variant = tone === 'ok' ? 'success' : tone === 'err' ? 'danger' : 'primary';
-  return `<sl-alert class="ds-callout${name}" variant="${variant}" open>${message}</sl-alert>`;
+  const variant = tone === 'ok' ? 'success' : tone === 'err' ? 'danger' : 'brand';
+  return `<wa-callout class="ds-callout${name}" variant="${variant}" appearance="filled-outlined">${message}</wa-callout>`;
 }
 
 /** @param {{ id?: string, label: string, value: string }} options */
@@ -171,7 +176,7 @@ export function panel(inner, options = {}) {
   const size = options.size === 'narrow' ? ' ds-panel-narrow' : '';
   const tone = options.tone === 'danger' ? ' ds-panel-danger' : '';
   const extra = options.className ? ` ${options.className}` : '';
-  return `<sl-card class="ds-panel${size}${tone}${extra}">${inner}</sl-card>`;
+  return `<wa-card appearance="filled-outlined" class="ds-panel${size}${tone}${extra}">${inner}</wa-card>`;
 }
 
 /** @param {{ left?: string, right?: string, compact?: boolean }} [options] */
@@ -189,7 +194,7 @@ export function logo(options = {}) {
 export function tag(label, tone) {
   const name = tone && tone !== 'plain' ? ` ds-tag-${tone}` : '';
   const variant = tone === 'good' ? 'success' : tone === 'warn' ? 'danger' : tone === 'warm' ? 'warning' : 'neutral';
-  return `<sl-badge class="ds-tag${name}" variant="${variant}">${esc(label)}</sl-badge>`;
+  return `<wa-badge class="ds-tag${name}" variant="${variant}" appearance="outlined">${esc(label)}</wa-badge>`;
 }
 
 /** @param {{ color: string, title: string, on?: boolean, data?: Record<string, string|number> }} options */
@@ -213,7 +218,7 @@ export function card(options) {
   const detail = options.detail ? `<small>${esc(options.detail)}</small>` : '';
   const aside = options.aside ? `<div class="ds-card-aside">${options.aside}</div>` : '';
   const footer = options.footer ? `<div class="ds-card-footer">${options.footer}</div>` : '';
-  return `<li><sl-card class="ds-card${on}">${mark}<div class="ds-card-main"><header><b>${esc(options.title)}</b>${meta}</header>${detail}${options.extra || ''}${footer}</div>${aside}</sl-card></li>`;
+  return `<li><wa-card class="ds-card${on}">${mark}<div class="ds-card-main"><header><b>${esc(options.title)}</b>${meta}</header>${detail}${options.extra || ''}${footer}</div>${aside}</wa-card></li>`;
 }
 
 /** @param {string} inner */
@@ -224,11 +229,11 @@ export function rows(inner) {
 /** @param {{ icon: string, title: string, detail: string, price: string, disabled?: boolean, data?: Record<string, string|number> }} options */
 export function listItem(options) {
   const disabled = options.disabled ? ' disabled' : '';
-  return `<li><sl-button variant="neutral" outline class="ds-list"${disabled}${dataAttrs(options.data)}>
-    <span slot="prefix" class="ds-list-icon">${icon(options.icon)}</span>
+  return `<li><wa-button variant="neutral" appearance="outlined" class="ds-list"${disabled}${dataAttrs(options.data)}>
+    <span slot="start" class="ds-list-icon">${icon(options.icon)}</span>
     <span class="ds-list-body"><b>${esc(options.title)}</b><small>${esc(options.detail)}</small></span>
-    <span slot="suffix" class="ds-list-price">${esc(options.price)}</span>
-  </sl-button></li>`;
+    <span slot="end" class="ds-list-price">${esc(options.price)}</span>
+  </wa-button></li>`;
 }
 
 /**
@@ -250,4 +255,29 @@ export function menuScreen(parts) {
       <div class="ds-tools">${parts.tools}</div>
     </footer>
   </div>`;
+}
+
+/* ---------- Шрифт: интерфейс и надписи на канвасе ---------- */
+
+/** Семейство интерфейса (то же, что --ds-font в design.css). Есть 400, 600 и 700. */
+export const UI_FONT = '"Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
+
+/**
+ * `ctx.font` для надписей в мире и на приборной панели: тот же шрифт, что и в
+ * интерфейсе. Вес выше 700 сводится к 700 — других начертаний в сборке нет.
+ * @param {number} weight @param {number} px
+ */
+export function canvasFont(weight, px) {
+  return `${Math.min(700, Math.round(weight / 100) * 100)} ${px}px ${UI_FONT}`;
+}
+
+/**
+ * Ждёт, пока загрузятся начертания интерфейса: текстуры с надписями рисуются один
+ * раз при старте, и без шрифта они остались бы с запасным. Не дольше maxMs.
+ */
+export function fontsReady(maxMs = 1500) {
+  const fonts = typeof document !== 'undefined' ? document.fonts : null;
+  if (!fonts) return Promise.resolve();
+  const load = Promise.all([400, 600, 700].map((w) => fonts.load(`${w} 16px "Fira Sans Condensed"`, 'Аа Zz 09')));
+  return Promise.race([load, new Promise((r) => setTimeout(r, maxMs))]).catch(() => {});
 }

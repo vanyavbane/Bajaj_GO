@@ -25,7 +25,7 @@ function fxOpenModal(render) {
 
 export function renderSettings(tab = 'graphics', from = 'menu') {
   const overlay = $('overlay');
-  const tabGroup = overlay.querySelector('sl-tab-group.ds-tabs');
+  const tabGroup = overlay.querySelector('wa-tab-group.ds-tabs');
   const stay = G.currentScreen === 'settings'
     && overlay.classList.contains('mode-shop')
     && !!tabGroup
@@ -62,7 +62,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   ];
 
   const settingsMarkup = () => panel(`
-      ${heading('НАСТРОЙКИ', 'ГРАФИКА · ОСВЕЩЕНИЕ · КАМЕРА · УПРАВЛЕНИЕ · ЗВУК · ОТЛАДКА')}
+      ${heading('Настройки', 'Параметры игры')}
       ${tabs(tabItems, tab, {
         graphics: settingsTabBody('graphics', g, v, option),
         lighting: settingsTabBody('lighting', g, v, option),
@@ -79,14 +79,14 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     overlay.innerHTML = settingsMarkup();
     $('settings-back').addEventListener('click', () => G.leaveSettings());
   } else {
-    const card = overlay.querySelector('sl-card.ds-panel');
+    const card = overlay.querySelector('wa-card.ds-panel');
     const scroll = card ? card.scrollTop : 0;
-    const host = overlay.querySelector(`sl-tab-panel[name="${tab}"] .ds-tab-body`);
+    const host = overlay.querySelector(`wa-tab-panel[name="${tab}"] .ds-tab-body`);
     if (host) host.innerHTML = settingsTabBody(tab, g, v, option);
     else overlay.innerHTML = settingsMarkup();
     root = /** @type {HTMLElement} */ (host) || overlay;
     const tabs = /** @type {any} */ (tabGroup);
-    if (host && tabs && typeof tabs.show === 'function') tabs.show(tab);
+    if (host && tabs) tabs.active = tab;
     if (card) card.scrollTop = scroll;
     if (!host) $('settings-back').addEventListener('click', () => G.leaveSettings());
   }
@@ -134,7 +134,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const sharpRange = /** @type {HTMLInputElement|null} */ (owned('gfx-sharp-range'));
   if (sharpRange) {
     const valEl = owned('gfx-sharp-val');
-    sharpRange.addEventListener('sl-input', () => {
+    sharpRange.addEventListener('input', () => {
       const v = G.clamp(Number(sharpRange.value), -100, 100);
       if (valEl) valEl.textContent = String(Math.round(v));
       if (G.setGraphicsValue) G.setGraphicsValue('sharpness', v);
@@ -150,7 +150,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const brightRange = /** @type {HTMLInputElement|null} */ (owned('gfx-bright-range'));
   if (brightRange) {
     const valEl = owned('gfx-bright-val');
-    brightRange.addEventListener('sl-input', () => {
+    brightRange.addEventListener('input', () => {
       const v = G.clamp(Number(brightRange.value), -100, 100);
       if (valEl) valEl.textContent = String(Math.round(v));
       if (G.setGraphicsValue) G.setGraphicsValue('brightness', v);
@@ -211,8 +211,8 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
         return;
       }
       if (!(G.started && !G.ended)) G.stopTilt();
-      const activeTab = overlay.querySelector('sl-tab[active]');
-      if (G.currentScreen === 'settings' && activeTab instanceof HTMLElement && activeTab.dataset.tab === 'controls') {
+      const group = /** @type {any} */ (overlay.querySelector('wa-tab-group.ds-tabs'));
+      if (G.currentScreen === 'settings' && group && group.active === 'controls') {
         renderSettings('controls', from);
       }
     });
@@ -272,7 +272,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const tiltRange = /** @type {HTMLInputElement} */ (owned('tilt-sens-range'));
   if (tiltRange) {
     const valueEl = document.getElementById('tilt-sens-val');
-    tiltRange.addEventListener('sl-input', () => {
+    tiltRange.addEventListener('input', () => {
       const percent = G.clamp(Number(tiltRange.value), 50, 200);
       G.setTiltSensitivity(percent / 100);
       if (valueEl) valueEl.textContent = String(Math.round(percent));

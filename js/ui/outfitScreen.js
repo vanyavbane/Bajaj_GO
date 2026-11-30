@@ -4,7 +4,7 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, iconButton, note, swatch } from '@bajajgo/design';
+import { button, heading, iconButton, note, swatch } from '@bajajgo/design';
 import { G } from '../state.js';
 import { applyOutfit, clampOutfitToAchievements, loadOutfit, normalizeOutfit, OUTFIT_COLORS, resetOutfit, saveOutfit } from '../outfit.js';
 import { buildDetailedRider } from '../outfitRig.js';
@@ -183,17 +183,8 @@ export function renderOutfit() {
   ];
 
   overlay.innerHTML = `
-    <sl-card class="outfit-shell">
-      <header class="outfit-head">
-        <div>
-          <p class="ds-kicker">КАСТОМИЗАЦИЯ</p>
-          <h2 class="ds-title">Экипировка</h2>
-        </div>
-        <div class="outfit-head-actions">
-          ${button({ id: 'outfit-reset', variant: 'compact', label: 'Сбросить' })}
-          ${iconButton({ id: 'outfit-close', icon: 'x-lg', title: 'Закрыть' })}
-        </div>
-      </header>
+    <wa-card class="outfit-shell">
+      <div class="outfit-head">${heading('Экипировка', 'Кастомизация', '', button({ id: 'outfit-reset', variant: 'compact', label: 'Сбросить' }) + iconButton({ id: 'outfit-close', icon: 'x-lg', title: 'Закрыть' }))}</div>
       <div class="outfit-body">
         <div class="outfit-left">
           ${cats.map(cat => {
@@ -227,7 +218,7 @@ export function renderOutfit() {
           </div>
         </div>
       </div>
-    </sl-card>`;
+    </wa-card>`;
 
   overlay.querySelectorAll('.outfit-swatch').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -169,7 +169,7 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
           </div>
           <div class="cam-settings-col cam-preview-col">
             <div class="cam-preview-wrap">
-              <sl-badge class="cam-preview-tag" variant="primary">LIVE · КОКПИТ</sl-badge>
+              <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · КОКПИТ</wa-badge>
               <div id="cam-preview"></div>
               <div class="cam-preview-note">Предпросмотр обновляется сразу при движении ползунков</div>
             </div>
@@ -183,14 +183,14 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
     const heightEl = /** @type {HTMLInputElement} */ ($('cam-height'));
     const statusEl = $('cam-status');
 
-    fovEl.addEventListener('sl-input', () => {
+    fovEl.addEventListener('input', () => {
       draftCamFov = clamp(Number(fovEl.value), CAM_FOV_MIN, CAM_FOV_MAX);
       $('cam-fov-val').textContent = String(Math.round(draftCamFov));
       statusEl.textContent = '';
       statusEl.className = 'cam-status';
     });
 
-    heightEl.addEventListener('sl-input', () => {
+    heightEl.addEventListener('input', () => {
       draftCamHeight = clamp(Number(heightEl.value), CAM_HEIGHT_MIN, CAM_HEIGHT_MAX);
       $('cam-height-val').textContent = draftCamHeight.toFixed(2);
       statusEl.textContent = '';

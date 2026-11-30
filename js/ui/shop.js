@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
-import { button, check, currency, logo, panel, stats, swatch, swatchRow, tag } from '@bajajgo/design';
+import { button, heading, check, currency, panel, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.ts';
@@ -81,12 +81,12 @@ export function renderShop() {
     else if (missing <= 0) side = tag(rubles(b.price), 'warm');
     else side = tag(`не хватает ${rubles(missing)}`, 'warn');
     const mark = selected ? tag('Выбран', 'good') : '';
-    const face = previewing ? 'variant="primary"' : 'variant="neutral" outline';
+    const face = previewing ? 'variant="brand" appearance="accent"' : 'variant="neutral" appearance="outlined"';
 
-    return `<li><sl-button ${face} class="shop-row${lockReason ? ' is-locked-bike' : ''}" data-preview="${b.id}"${previewing ? ' aria-current="true"' : ''}>
+    return `<li><wa-button ${face} class="shop-row${lockReason ? ' is-locked-bike' : ''}" data-preview="${b.id}"${previewing ? ' aria-current="true"' : ''}>
       <span class="shop-row-main"><b>${b.name}</b><small>${b.typeLabel}</small></span>
-      <span slot="suffix" class="shop-row-side">${side}${mark}</span>
-    </sl-button></li>`;
+      <span slot="end" class="shop-row-side">${side}${mark}</span>
+    </wa-button></li>`;
   }).join('');
 
   /* ---------- правая колонка: характеристики и действие ---------- */
@@ -151,13 +151,7 @@ export function renderShop() {
   }
 
   overlay.innerHTML = panel(`
-    <div class="shop-head">
-      <div class="shop-brand">
-        ${logo({ left: 'ГАРАЖ', right: 'GO', compact: true })}
-        <span class="shop-brand-sub">Магазин мотоциклов</span>
-      </div>
-      ${currency({ id: 'shop-balance', label: 'Баланс', value: rubles(G.bankPoints) })}
-    </div>
+    ${heading('Гараж', 'Магазин мотоциклов', '', currency({ id: 'shop-balance', label: 'Баланс', value: rubles(G.bankPoints) }))}
     <div class="shop-grid">
       <div class="shop-list-col">
         <h3 class="shop-col-title">Список мотоциклов</h3>
@@ -166,7 +160,7 @@ export function renderShop() {
       <div class="shop-side">
         <div class="shop-preview-wrap">
           <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
-          <sl-badge class="shop-preview-tag" variant="neutral">Просмотр</sl-badge>
+          <wa-badge class="shop-preview-tag" variant="neutral" appearance="outlined">Просмотр</wa-badge>
         </div>
         <div class="shop-model">
           <b>${previewBike.name}</b>

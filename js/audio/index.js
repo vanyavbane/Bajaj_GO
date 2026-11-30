@@ -224,7 +224,7 @@ export function initAudio() {
   document.addEventListener('click', (event) => {
     const target = event.target;
     if (!target || !(target instanceof Element)) return;
-    const el = target.closest('sl-button, button, [role="button"], .ctrl');
+    const el = target.closest('wa-button, button, [role="button"], .ctrl');
     if (!el) return;
     if (el.closest('[data-buy], [data-buy-upg], [data-toggle-upg], #fuel-fill, [data-service]')) return;
     playSfx('click');

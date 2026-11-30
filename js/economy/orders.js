@@ -5,6 +5,7 @@
  * Награда зачисляется сразу при доставке. Просрочка — штраф 25% базы
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
+import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import { latePenalty, rubles } from '../engine/economy/money.js';
 import { placeIfMoved } from '../engine/world/stream.js';
@@ -32,7 +33,7 @@ export function buildDeliveryMarker() {
     ctx.lineWidth = 7;
     ctx.strokeRect(4, 4, w - 8, h - 8);
     ctx.fillStyle = '#ffe0a8';
-    ctx.font = '900 40px system-ui,Segoe UI,Arial';
+    ctx.font = canvasFont(900, 40);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ЗАКАЗ', w / 2, h / 2 + 2);

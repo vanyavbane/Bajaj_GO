@@ -15,14 +15,17 @@
     "longrun": "node scripts/longrun.mjs",
     "probe": "node scripts/probe.mjs",
     "perf": "node scripts/perf.mjs",
+    "shots": "node scripts/shots.mjs",
     "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs"
   },
   "workspaces": [
     "packages/*"
   ],
   "dependencies": {
+    "@awesome.me/webawesome": "3.14.0",
     "@bajajgo/design": "1.0.0",
-    "@shoelace-style/shoelace": "^2.20.1",
+    "@fontsource/fira-sans-condensed": "5.3.0",
+    "bootstrap-icons": "1.13.2",
     "three": "0.160.0"
   },
   "devDependencies": {

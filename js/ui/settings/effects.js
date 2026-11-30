@@ -43,7 +43,7 @@ export function renderMotionBlurSettings(backFn, fromPause) {
 
   const range = /** @type {HTMLInputElement} */ ($('mb-range'));
   const valueEl = $('mb-val');
-  range.addEventListener('sl-input', () => {
+  range.addEventListener('input', () => {
     v.motionBlurIntensity = G.clamp(Number(range.value), 0, 100);
     valueEl.textContent = String(Math.round(v.motionBlurIntensity));
     saveVisual();
@@ -56,7 +56,7 @@ export function renderMotionBlurSettings(backFn, fromPause) {
   });
 
   const comfort = /** @type {HTMLInputElement} */ ($('mb-comfort'));
-  comfort.addEventListener('sl-change', () => {
+  comfort.addEventListener('change', () => {
     v.motionBlurComfort = !!comfort.checked;
     saveVisual();
   });
@@ -113,7 +113,7 @@ export function renderGodRaysSettings(backFn, fromPause) {
 
   const range = /** @type {HTMLInputElement} */ ($('gr-range'));
   const valueEl = $('gr-val');
-  range.addEventListener('sl-input', () => {
+  range.addEventListener('input', () => {
     v.godRaysIntensity = G.clamp(Number(range.value), 0, 100);
     valueEl.textContent = String(Math.round(v.godRaysIntensity));
     saveVisual();
@@ -121,7 +121,7 @@ export function renderGodRaysSettings(backFn, fromPause) {
 
   const lenRange = /** @type {HTMLInputElement} */ ($('gr-len'));
   const lenValueEl = $('gr-len-val');
-  lenRange.addEventListener('sl-input', () => {
+  lenRange.addEventListener('input', () => {
     v.godRaysLength = G.clamp(Number(lenRange.value), 0, 100);
     lenValueEl.textContent = String(Math.round(v.godRaysLength));
     saveVisual();

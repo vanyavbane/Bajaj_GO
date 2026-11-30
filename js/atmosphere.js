@@ -285,7 +285,7 @@ export function initAtmosphere() {
 
     const badgeTod = $('badge-tod');
     if (badgeTod) {
-      const ico = badgeTod.querySelector('sl-icon');
+      const ico = badgeTod.querySelector('wa-icon');
       const text = badgeTod.querySelector('span');
       if (ico) ico.setAttribute('name', inTunnel ? 'train-front' : mark);
       if (text) text.textContent = inTunnel ? 'ТОННЕЛЬ' : label;

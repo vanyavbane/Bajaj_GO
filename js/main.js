@@ -1,3 +1,4 @@
+import { fontsReady } from '@bajajgo/design';
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
 import { initAtmosphere } from './atmosphere.js';
@@ -39,50 +40,56 @@ import { initTraffic } from './traffic/index.js';
 import { initUi } from './ui/index.js';
 import { initWeather } from './weather.js';
 
-// AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
-initAudio();
-initGraphics();
-initCatalog();
-initMileage();
+/** Запуск игры. Ждёт шрифт интерфейса: надписи на текстурах рисуются один раз. */
+function boot() {
+  // AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
+  initAudio();
+  initGraphics();
+  initCatalog();
+  initMileage();
 
-// Сеть дорог первой: биом, полотно и декор читают маршрут.
-initRoads();
-initBiome();
-initPlayerStats();
-initScene();
-initRoad();
-initSceneryDecor();
-initLiveDecor();
-initForestDecor();
-initMountainDecor();
-initEmbankmentDecor();
-initCableBridgeDecor();
-initSky();
-initWeather();
-initRoadSurface();
-// Реклама стартует до roadside: модуль уже существует, а файлы догружаются
-// асинхронно и в любой момент увеличивают version — слоты перевыберут баннер.
-initAdManager();
-initRoadside();
-initStructures();
-initEffects();
-initPedestrians();
+  // Сеть дорог первой: биом, полотно и декор читают маршрут.
+  initRoads();
+  initBiome();
+  initPlayerStats();
+  initScene();
+  initRoad();
+  initSceneryDecor();
+  initLiveDecor();
+  initForestDecor();
+  initMountainDecor();
+  initEmbankmentDecor();
+  initCableBridgeDecor();
+  initSky();
+  initWeather();
+  initRoadSurface();
+  // Реклама стартует до roadside: модуль уже существует, а файлы догружаются
+  // асинхронно и в любой момент увеличивают version — слоты перевыберут баннер.
+  initAdManager();
+  initRoadside();
+  initStructures();
+  initEffects();
+  initPedestrians();
 
-initTraffic();
-initBike();
-initOutfit();
-initShopPreview();
-initCamera();
-initPostFx();
-initAtmosphere();
-initLighting();
-initHighbeam();
+  initTraffic();
+  initBike();
+  initOutfit();
+  initShopPreview();
+  initCamera();
+  initPostFx();
+  initAtmosphere();
+  initLighting();
+  initHighbeam();
 
-initUi();
-initControls();
-initInput();
-initEconomy();
-initRepair();
-initLoop();
-initDebug();
-initLocationEditor();
+  initUi();
+  initControls();
+  initInput();
+  initEconomy();
+  initRepair();
+  initLoop();
+  initDebug();
+  initLocationEditor();
+}
+
+// setTimeout: ошибка запуска — обычная ошибка страницы, а не отклонённый промис.
+fontsReady().then(() => setTimeout(boot));

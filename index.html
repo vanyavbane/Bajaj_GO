@@ -1,22 +1,28 @@
 <!doctype html>
-<html lang="ru" class="sl-theme-dark">
+<html lang="ru" class="wa-dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>bajaj GO</title>
 <link rel="stylesheet" href="./node_modules/@bajajgo/design/design.css">
 <link rel="stylesheet" href="./css/game.css">
+<link rel="stylesheet" href="./css/hud.css">
 </head>
 <body>
 <div id="view"></div>
 
 <!-- ИГРОВОЙ ИНТЕРФЕЙС -->
+<div id="slowmo-vignette"></div>
+<div id="lightning-flash"></div>
+
+<!-- РАМКА HUD: одна сетка на экран (css/hud.css). Порядок в разметке не важен — место задаёт сетка. -->
+<div id="hud-frame">
 <div id="hud" hidden>
   <header id="hud-top">
-    <button type="button" id="btn-pause" class="ds-icon-button" title="Пауза (Esc / P)" aria-label="Пауза"><sl-icon name="pause-fill"></sl-icon></button>
+    <button type="button" id="btn-pause" class="ds-icon-button" title="Пауза (Esc / P)" aria-label="Пауза"><wa-icon name="pause-fill"></wa-icon></button>
 
     <section id="order-hud" aria-label="Активный заказ" hidden>
-      <div class="order-title"><sl-icon name="basket"></sl-icon><span id="order-title">ЗАКАЗ</span></div>
+      <div class="order-title"><wa-icon name="basket"></wa-icon><span id="order-title">ЗАКАЗ</span></div>
       <p class="order-row">
         <span class="t" id="order-time">2:00</span>
         <span id="order-dist">— м</span>
@@ -29,10 +35,10 @@
   <div id="hud-feedzone">
     <div id="status-badges">
       <div class="badge build" id="badge-build"></div>
-      <div class="badge" id="badge-tod"><sl-icon name="sun"></sl-icon><span>ДЕНЬ</span></div>
-      <div class="badge cam" id="badge-cam"><sl-icon name="camera-video"></sl-icon><span>КОКПИТ (T/C)</span></div>
-      <div class="badge x2" id="badge-oncoming" hidden><sl-icon name="exclamation-triangle-fill"></sl-icon>ВСТРЕЧКА ×2 РУБЛЕЙ</div>
-      <div class="badge beam" id="badge-beam" hidden><sl-icon name="lightbulb-fill"></sl-icon>ДАЛЬНИЙ СВЕТ</div>
+      <div class="badge" id="badge-tod"><wa-icon name="sun"></wa-icon><span>ДЕНЬ</span></div>
+      <div class="badge cam" id="badge-cam"><wa-icon name="camera-video"></wa-icon><span>КОКПИТ (T/C)</span></div>
+      <div class="badge x2" id="badge-oncoming" hidden><wa-icon name="exclamation-triangle-fill"></wa-icon>ВСТРЕЧКА ×2 РУБЛЕЙ</div>
+      <div class="badge beam" id="badge-beam" hidden><wa-icon name="lightbulb-fill"></wa-icon>ДАЛЬНИЙ СВЕТ</div>
     </div>
 
     <!-- ВЫБОР ПУТИ НА РАЗВИЛКЕ -->
@@ -41,12 +47,12 @@
       <div class="split-row">
         <div class="split-opt left">
           <span class="split-key">ПРЯМО</span>
-          <sl-icon class="split-ico" name="tree"></sl-icon>
+          <wa-icon class="split-ico" name="tree"></wa-icon>
           <span class="split-name">Лес</span>
         </div>
         <div class="split-opt right">
           <span class="split-key">СЪЕЗД</span>
-          <sl-icon class="split-ico" name="geo-alt"></sl-icon>
+          <wa-icon class="split-ico" name="geo-alt"></wa-icon>
           <span class="split-name">Горы</span>
         </div>
       </div>
@@ -56,14 +62,14 @@
     <!-- УВЕДОМЛЕНИЯ: ЛЕВЫЙ ВЕРХНИЙ УГОЛ, СТЕК С ОГРАНИЧЕНИЕМ ВЫСОТЫ -->
     <div id="notice-stack" aria-live="polite">
       <div id="biome-banner">
-        <sl-icon class="biome-ico" name="buildings"></sl-icon>
+        <wa-icon class="biome-ico" name="buildings"></wa-icon>
         <span class="biome-copy">
           <b class="biome-name">ГОРОД</b>
           <small class="biome-sub">МНОГОЭТАЖКИ · ВЫВЕСКИ · ПЕШЕХОДЫ</small>
         </span>
       </div>
       <div id="exit-hint">
-        <sl-icon id="exit-hint-ico" name="basket"></sl-icon>
+        <wa-icon id="exit-hint-ico" name="basket"></wa-icon>
         <span class="exit-copy">
           <b id="exit-hint-text">РЕСТОРАН · СПРАВА</b>
           <small id="exit-hint-how">Сбрось ниже 50 км/ч и заезжай в коробку</small>
@@ -71,9 +77,9 @@
       </div>
       <!-- ИНДИКАТОРЫ ПРЫЖКА С ТРАМПЛИНА -->
       <div id="jump-live" hidden>
-        <div class="jl-title"><sl-icon name="rocket-takeoff"></sl-icon> ПОЛЁТ НАД ПОТОКОМ</div>
+        <div class="jl-title"><wa-icon name="rocket-takeoff"></wa-icon> ПОЛЁТ НАД ПОТОКОМ</div>
         <div class="jl-stats" id="jump-live-text">Машин: 0 · Бонус: +0 ₽</div>
-        <div id="slowmo-badge" hidden><sl-icon name="hourglass-split"></sl-icon> SLOW-MO</div>
+        <div id="slowmo-badge" hidden><wa-icon name="hourglass-split"></wa-icon> SLOW-MO</div>
       </div>
       <div id="event-feed"></div>
     </div>
@@ -89,15 +95,15 @@
 
   <aside id="eco-hud" aria-label="Состояние мотоцикла">
     <div id="biome-chip" title="Текущая локация">
-      <sl-icon class="chip-ico" name="buildings"></sl-icon>
+      <wa-icon class="chip-ico" name="buildings"></wa-icon>
       <span class="chip-name">Город</span>
     </div>
-    <div class="eco-row"><span><sl-icon name="fuel-pump"></sl-icon> ТОПЛИВО</span><b id="eco-fuel-val">100%</b></div>
+    <div class="eco-row"><span><wa-icon name="fuel-pump"></wa-icon> ТОПЛИВО</span><b id="eco-fuel-val">100%</b></div>
     <div class="eco-bar" role="meter" aria-label="Топливо" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
     <div class="eco-wear">
-      <div><span><sl-icon name="stop-circle"></sl-icon> <span id="wear-pads-val">100%</span></span><div class="wbar" role="meter" aria-label="Колодки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
-      <div><span><sl-icon name="droplet"></sl-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" aria-label="Масло" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
-      <div><span><sl-icon name="lightning-charge"></sl-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" aria-label="Свечи" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
+      <div><span><wa-icon name="stop-circle"></wa-icon> <span id="wear-pads-val">100%</span></span><div class="wbar" role="meter" aria-label="Колодки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
+      <div><span><wa-icon name="droplet"></wa-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" aria-label="Масло" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
+      <div><span><wa-icon name="lightning-charge"></wa-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" aria-label="Свечи" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
     </div>
     <p class="eco-bank"><span>БАЛАНС</span><b id="eco-bank">0 ₽</b></p>
   </aside>
@@ -121,8 +127,7 @@
   <div class="tp-extra" id="tp-extra"></div>
 </aside>
 
-<div id="slowmo-vignette"></div>
-<div id="lightning-flash"></div>
+
 
 <!-- МОБИЛЬНЫЕ И ЭКРАННЫЕ КНОПКИ -->
 <div id="stick" hidden>
@@ -132,26 +137,28 @@
 </div>
 
 <nav id="controls" aria-label="Управление" hidden>
-  <button type="button" class="ctrl ds-icon-button" data-key="left" title="Влево" aria-label="Влево"><sl-icon name="arrow-left"></sl-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="brake" title="Тормоз" aria-label="Тормоз"><sl-icon name="arrow-down"></sl-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="gas" title="Газ" aria-label="Газ"><sl-icon name="arrow-up"></sl-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="right" title="Вправо" aria-label="Вправо"><sl-icon name="arrow-right"></sl-icon></button>
-  <button type="button" class="ctrl ds-icon-button" id="btn-flash" title="Дальний свет (F)" aria-label="Дальний свет"><sl-icon name="lightbulb-fill"></sl-icon></button>
-  <button type="button" class="ctrl ds-icon-button" id="btn-camera" title="Камера (T / C / V)" aria-label="Камера"><sl-icon name="camera-video"></sl-icon></button>
+  <button type="button" class="ctrl ds-icon-button" data-key="left" title="Влево" aria-label="Влево"><wa-icon name="arrow-left"></wa-icon></button>
+  <button type="button" class="ctrl ds-icon-button" data-key="brake" title="Тормоз" aria-label="Тормоз"><wa-icon name="arrow-down"></wa-icon></button>
+  <button type="button" class="ctrl ds-icon-button" data-key="gas" title="Газ" aria-label="Газ"><wa-icon name="arrow-up"></wa-icon></button>
+  <button type="button" class="ctrl ds-icon-button" data-key="right" title="Вправо" aria-label="Вправо"><wa-icon name="arrow-right"></wa-icon></button>
+  <button type="button" class="ctrl ds-icon-button" id="btn-flash" title="Дальний свет (F)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon></button>
+  <button type="button" class="ctrl ds-icon-button" id="btn-camera" title="Камера (T / C / V)" aria-label="Камера"><wa-icon name="camera-video"></wa-icon></button>
 </nav>
+</div>
+
 
 <!-- УПРАВЛЕНИЕ НАКЛОНОМ: ПРОЗРАЧНЫЕ ЗОНЫ ГАЗА/ТОРМОЗА И СИГНАЛ -->
 <div id="tilt-overlay" hidden>
   <div class="tilt-zone tilt-zone-gas" id="tilt-zone-gas">
-    <span class="tilt-zone-hint"><sl-icon name="arrow-up"></sl-icon> ГАЗ</span>
+    <span class="tilt-zone-hint"><wa-icon name="arrow-up"></wa-icon> ГАЗ</span>
   </div>
   <div class="tilt-zone tilt-zone-brake" id="tilt-zone-brake">
-    <span class="tilt-zone-hint"><sl-icon name="arrow-down"></sl-icon> ТОРМОЗ</span>
+    <span class="tilt-zone-hint"><wa-icon name="arrow-down"></wa-icon> ТОРМОЗ</span>
   </div>
   <button type="button" id="btn-flash-tilt" class="tilt-flash-btn" title="Дальний свет (сигнал)" aria-label="Дальний свет">
-    <span class="tilt-flash-icon"><sl-icon name="lightbulb-fill"></sl-icon></span>
+    <span class="tilt-flash-icon"><wa-icon name="lightbulb-fill"></wa-icon></span>
   </button>
-  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button tilt-camera-btn" title="Камера (1-е лицо ↔ 3-е лицо)" aria-label="Переключить камеру"><sl-icon name="camera-video"></sl-icon></button>
+  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button tilt-camera-btn" title="Камера (1-е лицо ↔ 3-е лицо)" aria-label="Переключить камеру"><wa-icon name="camera-video"></wa-icon></button>
 </div>
 
 <main id="overlay" class="mode-main"></main>

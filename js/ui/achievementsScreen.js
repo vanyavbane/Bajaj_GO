@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { button, iconButton, stats } from '@bajajgo/design';
+import { button, heading, iconButton, stats } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
@@ -70,17 +70,11 @@ export function renderAchievements() {
   }).join('');
 
   overlay.innerHTML = `
-    <sl-card class="ach-shell">
-      <header class="ach-head">
-        <div>
-          <p class="ds-kicker">ПРОГРЕСС</p>
-          <h2 class="ds-title">Достижения</h2>
-        </div>
-        ${iconButton({ id: 'ach-close', icon: 'x-lg', title: 'Закрыть' })}
-      </header>
+    <wa-card class="ach-shell">
+      <div class="ach-head">${heading('Достижения', 'Прогресс', '', iconButton({ id: 'ach-close', icon: 'x-lg', title: 'Закрыть' }))}</div>
       <div class="ach-grid">${tiles}</div>
       <footer class="ach-foot">${button({ id: 'ach-back', icon: 'arrow-left', label: 'Назад в меню' })}</footer>
-    </sl-card>`;
+    </wa-card>`;
 
   $('ach-close').addEventListener('click', G.renderMainMenu);
   $('ach-back').addEventListener('click', G.renderMainMenu);
