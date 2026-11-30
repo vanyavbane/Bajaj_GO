@@ -40,7 +40,7 @@
 |   | `js/effects.js` | частицы прыжка, фид комбо и улучшений со стороной события (слева/справа/центр), звуки прыжка, фида и маркерной зоны, slow-mo (`triggerSlowMo` / `updateSlowMo` / `endSlowMo`, виньетка и бейдж) |
 | 8 | `js/pedestrians.js` | пешеходы идут по своей дороге и s на ней (не по маршруту); новое место — только когда ушли из вида; вне города скрываются по весу города дороги |
 | 9 | `js/traffic/` | `index.js` (кадр `updateTraffic`), `fleet.js` (пул, `activeMask`), `spawn.js` (где появляется машина, `resetTrafficVehicle`), `drive.js` (полоса, съезд, очередь у ремонта, `moveAlongNetwork`), `contact.js` (`meetBike`: перелёт, ДТП, near miss), `look.js` (мигалка, LOD). пул из 36 машин 11 типов, маски активности по биомам (лимиты 18/12/9/10/36) с гарантией тяжёлой машины. Машина едет по своей дороге сети `{roadId, roadS, lateralOffset}` и проходит стыки через `RoadNetwork.advance`, как байк; часть машин уходит на съезд. `resetTrafficVehicle`, `updateTraffic`, мигание поворотников по `flashReactTimer`, запуск slow-mo на третьей перелетённой машине |
-|   | `js/models/vehicles.js` | `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex` |
+|   | `js/models/vehicles/` | `kit.js` (материалы и общие детали), `passenger.js`, `gazelle.js`, `kamaz.js`, `truck.js`, `bus.js`, `qute.js`, `index.js` — `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex` |
 |   | `js/geom.js` | общий кэш `BoxGeometry` / `CylinderGeometry` / `PlaneGeometry` |
 |   | `js/mergeStatic.js` | `mergeStatic(root, { keep })`: склеивает неподвижные видимые меши модели в один меш на материал. Дома, фонари, машины (кроме колёс, поворотников, метки), облака, слой дорог вне маршрута |
 | 10 | `js/bike.js` | сборка байка: материалы, фары, `applyBikeVariant` (Pulsar / Boxer / Avenger), `applyVisualTuningToModel` |
@@ -740,7 +740,7 @@ overheads показывают постер. Загрузка асинхронн
   тоннель 0.3–0.5 с) и так же плавно возвращаются. Настройки: включение,
   интенсивность 0–100 %, длина лучей 0–100 %.
 - **Блики фар.** Чтобы встречные машины не потеряли свет вместе с лучами,
-  `addHeadlight` в `js/models/vehicles.js` добавляет каждой фаре отдельный
+  `addHeadlight` в `js/models/vehicles/` добавляет каждой фаре отдельный
   additive-спрайт `G.glowTex` (общий ленивый материал `getHeadGlowMat`).
   Блик не зависит от God Rays и от настроек постобработки.
 - **Авто-качество.** Скользящее среднее FPS за 60 кадров: ниже 34 —
@@ -761,7 +761,7 @@ overheads показывают постер. Загрузка асинхронн
 | Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/world/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
 | Трафик по биомам | `traffic` и `speeds` в `BIOMES`, `activeMask` и `POOL_SIZE` в `js/traffic/fleet.js` |
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
-| Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles.js` + `vehicleTypes` в `js/traffic/fleet.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
+| Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles/` + `vehicleTypes` в `js/traffic/fleet.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
 | Общая геометрия кузовов | `box` / `cylinder` / `plane` в `js/geom.js`. Геометрию после выдачи не крутить |
 | Новая воксельная модель | собрать из `box`/`cylinder`, затем `mergeStatic(group, { keep: [то, что крутится, прячется или ищется по ссылке] })`. Без склейки каждая коробка — отдельный вызов отрисовки. Скрытые ветки и `keep` не склеиваются; видимая группа, которую потом прячут, склеится в корень — её передавайте в `keep` или склеивайте отдельно |
 | Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalog.js` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle/` (`specs.js` и `parts.js`) + `applyBikeVariant` в `js/bike.js` |
@@ -799,7 +799,7 @@ overheads показывают постер. Загрузка асинхронн
   |---|---|---|---|
   | `npm test` | после правки движка | <1 с | каждый `js/engine/*.check.ts` отдельным процессом. Новую проверку достаточно положить рядом — `scripts/test.mjs` найдёт её сам. `npm test -- route` — одна |
   | `npm run check` | после каждой правки | ~5 с | `typecheck` (0 ошибок — любая новая сразу видна) + `npm test` + `build`. То же в CI до выкладки на сайт |
-  | `npm run smoke` | перед коммитом | ~10 с (7 с с `--no-build`) | `scripts/smoke.mjs`: собирает игру, открывает `dist/` в безголовом Chrome через `vite preview` (`BAJAJ_BUILT=1`, правки исходников прогону не мешают). Старт и езда, трафик, обочина, площадка ремонта, клин развязки из полосы торможения — на съезд, из своей полосы — прямо, звук (двигатель на старте, тон под газом, громкость, глушение), управление (наклон рулит по знаку, инверсия, газ касанием, без датчиков наклон не включается), NaN в позе, ошибки страницы, `__bajaj.roads()`. Если страница повисла — пишет, на каком шаге |
+  | `npm run smoke` | перед коммитом | ~10 с (7 с с `--no-build`) | `scripts/smoke.mjs` и сценарии `scripts/smoke/*.mjs` (по файлу на тему: старт, ремонт, трамплин, декор, клин, звук, управление, снимок; `npm run smoke -- клин` — только старт и этот): собирает игру, открывает `dist/` в безголовом Chrome через `vite preview` (`BAJAJ_BUILT=1`, правки исходников прогону не мешают). Старт и езда, трафик, обочина, площадка ремонта, клин развязки из полосы торможения — на съезд, из своей полосы — прямо, звук (двигатель на старте, тон под газом, громкость, глушение), управление (наклон рулит по знаку, инверсия, газ касанием, без датчиков наклон не включается), NaN в позе, ошибки страницы, `__bajaj.roads()`. Если страница повисла — пишет, на каком шаге |
 
   Что проверяет движок: `network` — сеть, узлы в дорогах, чистка, переходы;
   `route` — маршрут по одометру: стыки участков, `carry`, точка байка на маршруте

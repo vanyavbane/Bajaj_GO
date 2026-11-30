@@ -7,7 +7,7 @@
  * предпочтительные типы, затем остальные до лимита. Тяжёлые машины
  * гарантированно есть в каждом биоме, даже если предпочтения заняли все слоты.
  * ========================================================================= */
-import { createVehicleModel } from '../models/vehicles.js';
+import { createVehicleModel } from '../models/vehicles/index.js';
 import { G } from '../state.js';
 import { parkedTraffic } from './spawn.js';
 
