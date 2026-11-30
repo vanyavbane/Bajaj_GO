@@ -10,6 +10,7 @@ import {
   CURB_Y_M, DRESS_MIN_WEIGHT, SIDEWALK_Y_M, cityWeightOf, curbSpan, guardHeights, guardLat, metroWeightOf, sidewalkSpan
 } from '../engine/road/dressing.js';
 import { dashOn, markingsOf } from '../engine/road/marking.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 import { RIBBON_BEHIND, RIBBON_LEN } from './rows.js';
 
@@ -235,5 +236,7 @@ export function initNetwork(sideRoadMat) {
       drawCrossing(j);
       drawJunctionGround(j);
     }
+    // Ленты, перила и опоры — сотни мешей: склеиваем по материалу, их геометрии больше не нужны.
+    mergeStatic(networkGroup, { disposeSources: true });
   };
 }

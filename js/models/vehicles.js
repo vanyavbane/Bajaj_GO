@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { isTrafficModel } from '../engine/world/biomes.js';
 import { G } from '../state.js';
 import { box, cylinder } from '../geom.js';
+import { mergeStatic } from '../mergeStatic.js';
 
 /* =========================================================================
  * МОДЕЛИ ТРАФИКА
@@ -880,6 +881,14 @@ export function createVehicleModel(type, colorHex, variant = 0) {
 
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;
+
+  // Кузов неподвижен относительно машины: склеиваем по материалу. Колёса крутятся
+  // и поворачивают, поворотники мигают — они остаются отдельными, но внутри
+  // каждого колеса детали тоже склеиваются.
+  const moving = [...wheels, ...frontPivots, ...blinkers, alertSprite];
+  mergeStatic(hiDetail, { keep: moving });
+  mergeStatic(loDetail, { keep: moving });
+  for (const spin of wheels) mergeStatic(spin);
 
   return {
     root,

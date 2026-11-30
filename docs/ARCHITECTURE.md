@@ -41,6 +41,7 @@
 | 9 | `js/traffic/` | `index.js` (кадр `updateTraffic`), `fleet.js` (пул, `activeMask`), `spawn.js` (где появляется машина, `resetTrafficVehicle`), `drive.js` (полоса, съезд, очередь у ремонта, `moveAlongNetwork`), `contact.js` (`meetBike`: перелёт, ДТП, near miss), `look.js` (мигалка, LOD). пул из 36 машин 11 типов, маски активности по биомам (лимиты 18/12/9/10/36) с гарантией тяжёлой машины. Машина едет по своей дороге сети `{roadId, roadS, lateralOffset}` и проходит стыки через `RoadNetwork.advance`, как байк; часть машин уходит на съезд. `resetTrafficVehicle`, `updateTraffic`, мигание поворотников по `flashReactTimer`, запуск slow-mo на третьей перелетённой машине |
 |   | `js/models/vehicles.js` | `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex` |
 |   | `js/geom.js` | общий кэш `BoxGeometry` / `CylinderGeometry` / `PlaneGeometry` |
+|   | `js/mergeStatic.js` | `mergeStatic(root, { keep })`: склеивает неподвижные видимые меши модели в один меш на материал. Дома, фонари, машины (кроме колёс, поворотников, метки), облака, слой дорог вне маршрута |
 | 10 | `js/bike.js` | сборка байка: материалы, фары, `applyBikeVariant` (Pulsar / Boxer / Avenger), `applyVisualTuningToModel` |
 |   | `js/models/motorcycle/` | `specs.js` — пропорции 12 версий, `parts.js` — рама и обвес, `kit.js` — примитивы, `index.js` — сборка, колёса, тюнинг и райдер |
 |   | `js/models/qute.js` | Bajaj Qute и обвес Юры. Пропорции не менять |
@@ -736,6 +737,7 @@ overheads показывают постер. Загрузка асинхронн
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
 | Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles.js` + `vehicleTypes` в `js/traffic/fleet.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
 | Общая геометрия кузовов | `box` / `cylinder` / `plane` в `js/geom.js`. Геометрию после выдачи не крутить |
+| Новая воксельная модель | собрать из `box`/`cylinder`, затем `mergeStatic(group, { keep: [то, что крутится, прячется или ищется по ссылке] })`. Без склейки каждая коробка — отдельный вызов отрисовки. Скрытые ветки и `keep` не склеиваются; видимая группа, которую потом прячут, склеится в корень — её передавайте в `keep` или склеивайте отдельно |
 | Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalog.js` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle/` (`specs.js` и `parts.js`) + `applyBikeVariant` в `js/bike.js` |
 | Добавить улучшение тюнинга | `tuningCatalog` в `js/catalog.js` |
 | Цвета неба, тумана, света | `todPalettes` + `updateAtmosphereAndTimeOfDay` в `js/atmosphere.js` |
