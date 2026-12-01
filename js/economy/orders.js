@@ -5,6 +5,7 @@
  * Награда зачисляется сразу при доставке. Просрочка — штраф 25% базы
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
+import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import { latePenalty, rubles } from '../engine/economy/money.js';
 import { placeIfMoved } from '../engine/world/stream.js';
@@ -32,7 +33,7 @@ export function buildDeliveryMarker() {
     ctx.lineWidth = 7;
     ctx.strokeRect(4, 4, w - 8, h - 8);
     ctx.fillStyle = '#ffe0a8';
-    ctx.font = '900 40px system-ui,Segoe UI,Arial';
+    ctx.font = canvasFont(900, 40);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ЗАКАЗ', w / 2, h / 2 + 2);
@@ -102,7 +103,7 @@ export function tickOrder(dt) {
     if (G.audio) G.audio.playSfx('order_fail');
     G.saveGarage();
     saveEco();
-    showEcoToast(`⏱ ПРОСРОЧКА! Штраф −${rubles(penalty)} · заказ всё равно нужно доставить`, true);
+    showEcoToast(`−${rubles(penalty)}`, true, 'просрочка · всё равно доставь');
   }
 
   order.remainingM = Math.max(0, order.targetS - G.playerS);
@@ -125,7 +126,7 @@ function deliverOrder() {
   if (G.audio) G.audio.playSfx('order_deliver');
   G.saveGarage();
   saveEco();
-  showEcoToast(`Заказ «${name}» доставлен · +${rubles(reward)} на баланс`);
+  showEcoToast(`+${rubles(reward)}`, false, 'заказ доставлен');
 }
 
 /** Новый заезд: точка заказа встаёт впереди на оставшееся расстояние. */

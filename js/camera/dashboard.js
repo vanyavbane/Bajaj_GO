@@ -1,3 +1,4 @@
+import { canvasFont } from '@bajajgo/design';
 import { grouped, rubles, runDistance } from '../engine/economy/money.js';
 import { WALKER_NO_GEAR_TEXT, isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
@@ -52,7 +53,7 @@ export function createDashboard() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffd54f';
-    ctx.font = '900 14px system-ui,Arial';
+    ctx.font = canvasFont(900, 14);
     ctx.fillText((gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT) ? gearText : 'G' + gearText, 256, 34);
 
     const accent = '#' + G.accentMat.color.getHexString();
@@ -97,7 +98,7 @@ export function createDashboard() {
       if (major) {
         const rt = R - 40;
         ctx.fillStyle = '#d8d8d8';
-        ctx.font = '700 12px system-ui,Arial';
+        ctx.font = canvasFont(700, 12);
         ctx.fillText(String(v), cx + Math.cos(a) * rt, cy + Math.sin(a) * rt);
       }
     }
@@ -135,10 +136,10 @@ export function createDashboard() {
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 40px system-ui,Segoe UI,Arial';
+    ctx.font = canvasFont(900, 40);
     ctx.fillText(String(Math.round(speedVal)), cx, cy + 32);
     ctx.fillStyle = '#bdbdbd';
-    ctx.font = '700 12px system-ui,Arial';
+    ctx.font = canvasFont(700, 12);
     ctx.fillText('км/ч', cx, cy + 56);
 
     if (highBeamActive) {
@@ -189,27 +190,27 @@ export function createDashboard() {
     ctx.font = '900 26px Consolas,monospace';
     ctx.fillText((distVal || 0).toFixed(2).padStart(6, '0'), ox, oy - 4);
     ctx.fillStyle = '#9e9e9e';
-    ctx.font = '700 10px system-ui,Arial';
+    ctx.font = canvasFont(700, 10);
     ctx.fillText('ОБЩИЙ ПРОБЕГ', ox, oy + 30);
 
     /* --- Баланс и множитель встречки --- */
     const scoreText = `${grouped(scoreVal)} ₽`;
     const multLabel = multVal > 1 ? ` ×${multVal}` : '';
-    ctx.font = '800 15px system-ui,Arial';
+    ctx.font = canvasFont(800, 15);
     const wScore = ctx.measureText(scoreText).width;
     let wMult = 0;
     if (multLabel) {
-      ctx.font = '900 16px system-ui,Arial';
+      ctx.font = canvasFont(900, 16);
       wMult = ctx.measureText(multLabel).width;
     }
     let sx = 256 - (wScore + wMult) / 2;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffcc80';
-    ctx.font = '800 15px system-ui,Arial';
+    ctx.font = canvasFont(800, 15);
     ctx.fillText(scoreText, sx, 242);
     if (multLabel) {
       ctx.fillStyle = '#ff1744';
-      ctx.font = '900 16px system-ui,Arial';
+      ctx.font = canvasFont(900, 16);
       ctx.fillText(multLabel, sx + wScore, 242);
     }
   }
@@ -287,37 +288,37 @@ export function createDashboard() {
     G.dashCtx.arc(470, 46, 16, 0, Math.PI * 2);
     G.dashCtx.fill();
     G.dashCtx.fillStyle = highBeamActive ? '#ffffff' : '#375368';
-    G.dashCtx.font = '900 15px Arial';
+    G.dashCtx.font = canvasFont(900, 15);
     G.dashCtx.textAlign = 'center';
     G.dashCtx.fillText('HI', 470, 51);
 
     G.dashCtx.fillStyle = '#ffffff';
-    G.dashCtx.font = '900 96px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(900, 96);
     G.dashCtx.textAlign = 'right';
     G.dashCtx.fillText(String(Math.round(speedVal)), 248, 142);
 
     G.dashCtx.textAlign = 'left';
     G.dashCtx.fillStyle = '#4fc3f7';
-    G.dashCtx.font = '900 20px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(900, 20);
     G.dashCtx.fillText('КМ/Ч', 264, 86);
     G.dashCtx.fillText('MAX ' + Math.round(maxSpd), 264, 112);
 
     G.dashCtx.fillStyle = '#ffd54f';
-    G.dashCtx.font = '900 28px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(900, 28);
     G.dashCtx.fillText('GEAR ' + gearText, 264, 148);
 
     G.dashCtx.fillStyle = '#90caf9';
-    G.dashCtx.font = '800 16px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(800, 16);
     G.dashCtx.fillText('ДИСТАНЦИЯ', 24, 178);
     G.dashCtx.fillStyle = '#ffffff';
-    G.dashCtx.font = '900 26px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(900, 26);
     G.dashCtx.fillText(distText, 24, 208);
 
     G.dashCtx.fillStyle = '#ffcc80';
-    G.dashCtx.font = '800 16px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(800, 16);
     G.dashCtx.fillText('РУБЛИ' + (multVal > 1 ? ' ×' + multVal : ''), 264, 178);
     G.dashCtx.fillStyle = '#ffb64e';
-    G.dashCtx.font = '900 26px system-ui,Segoe UI,Arial';
+    G.dashCtx.font = canvasFont(900, 26);
     G.dashCtx.fillText(grouped(scoreVal), 264, 208);
 
     G.dashTex.needsUpdate = true;

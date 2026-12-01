@@ -47,6 +47,8 @@ assert(SHADOW_SIZES.includes(4096) && DRAW_DISTANCES.includes(1500), 'новые
 const s = copyPreset('ultra');
 assert(applyGraphicsValue(s, 'preset', 'auto'), 'авто меняет настройки');
 assert(s.auto === true, 'авто помечается');
+const autoStrong = copyPreset('low');
+assert(applyGraphicsValue(autoStrong, 'preset', 'auto', { cores: 8, dpr: 1, webgl2: true }) && autoStrong.preset === 'high', 'авто учитывает устройство');
 assert(applyGraphicsValue(s, 'reflectionMode', 'off') && s.reflections === false, 'отражения выключаются парой');
 assert(!applyGraphicsValue(s, 'reflectionMode', 'off'), 'повторное применение ничего не меняет');
 assert(applyGraphicsValue(s, 'lodDistance', 9999) && s.lodDistance === 320, 'дистанция LOD ограничивается');

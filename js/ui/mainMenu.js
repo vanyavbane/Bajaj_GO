@@ -4,13 +4,14 @@
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
  * и настройки. Остальные экраны возвращаются сюда через G.renderMainMenu.
  * ========================================================================= */
-import { button, currency, iconButton, menuScreen } from '@bajajgo/design';
-import { rubles } from '../engine/economy/money.js';
+import { chip, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
+import { rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
 import { renderSettings } from './settings/index.js';
+import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
 
 const $ = G.$;
@@ -56,43 +57,44 @@ export function renderMainMenu() {
   if (G.resetWeather) G.resetWeather();
   if (G.audio) G.audio.stopRun();
 
-  const overlay = $('overlay');
-  overlay.style.display = 'block';
-  overlay.className = 'mode-main';
-
   const b = G.selectedBike();
   const eff = G.getBikeEffectiveStats(b.id);
-  const deltaSign = eff.speedDelta > 0 ? `+${eff.speedDelta}` : (eff.speedDelta < 0 ? `${eff.speedDelta}` : '');
+  const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
+  const mileage = G.getBikeMileage ? G.getBikeMileage(b.id) : 0;
+  const pStats = G.getPlayerStats ? G.getPlayerStats() : {};
+  const achList = Array.isArray(pStats.achievements) ? pStats.achievements : [];
+  const achOpen = achList.filter((a) => (Number(a.level) || 0) > 0).length;
 
-  const badge = `Выбран: <b>${b.name}</b> · <b>${eff.maxSpeed} км/ч</b>${deltaSign ? ` (${deltaSign})` : ''} (${b.typeLabel})`;
-  overlay.innerHTML = menuScreen({
-    badge,
-    biome: G.biomeMenuMarkup ? G.biomeMenuMarkup() : '',
-    actions: [
-      button({ id: 'mm-start', variant: 'primary', icon: 'play-fill', label: 'Начать заезд' }),
-      button({ id: 'mm-shop', icon: 'cart3', label: 'Магазин мотоциклов', trail: `${G.bikeCatalog.length} ед.` }),
-      button({ id: 'mm-outfit', icon: 'backpack', label: 'Экипировка' }),
-      button({ id: 'mm-achievements', icon: 'trophy', label: 'Достижения' }),
-      button({
-        id: 'mm-settings',
-        icon: 'gear',
-        label: 'Настройки',
-        trail: G.graphicsLabel,
-        trailOn: G.graphics.preset === 'sharp'
-      })
+  showScreen('main', hubScreen({
+    start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: G.biomeRouteText ? G.biomeRouteText() : '' }),
+    items: [
+      hubItem({ id: 'mm-shop', index: 1, label: 'Гараж', meta: `${G.bikeCatalog.length} мотоциклов` }),
+      hubItem({ id: 'mm-outfit', index: 2, label: 'Экипировка' }),
+      hubItem({ id: 'mm-achievements', index: 3, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
+      hubItem({ id: 'mm-settings', index: 4, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
     ].join(''),
-    balance: currency({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
-    footer: `bajaj GO · Voxel Traffic & Jump Simulator · Game by a fan · ${builtAt}`,
+    status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
+    bike: hubBike({
+      name: b.name,
+      linkId: 'mm-change-bike',
+      facts: [
+        ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
+        ['Тюнинг', `${eff.installedCount} / ${G.tuningCatalog.length}`],
+        ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—']
+      ]
+    }),
+    footer: builtAt,
     tools: [
       iconButton({ id: 'mm-cam-settings', icon: 'camera-video', title: 'Настройки камеры от первого лица (FOV, высота)' }),
       iconButton({ id: 'mm-fs-btn', icon: 'arrows-fullscreen', title: 'Полный экран' })
     ].join('')
-  });
+  }));
 
   G.syncVehicleAndCameraVisibility(true);
 
   $('mm-start').addEventListener('click', startGame);
   $('mm-shop').addEventListener('click', renderShop);
+  $('mm-change-bike').addEventListener('click', renderShop);
   $('mm-outfit').addEventListener('click', renderOutfit);
   $('mm-achievements').addEventListener('click', renderAchievements);
   $('mm-settings').addEventListener('click', () => renderSettings('graphics', 'menu'));

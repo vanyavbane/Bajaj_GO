@@ -6,18 +6,20 @@
  * ========================================================================= */
 import { button } from '@bajajgo/design';
 import { G } from '../state.js';
+import { showScreen } from '../ui/screen.js';
 
 const $ = G.$;
 let toastTimer = null;
 
-/** Открывает окно поверх заезда. `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак. */
-export function openModal(html, kind) {
+/**
+ * Открывает шторку поверх заезда (разметка — sheet() пакета).
+ * `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак.
+ * @param {string} html @param {'exit'|'critical'} [kind] @param {{ tone?: 'danger' }} [opts]
+ */
+export function openModal(html, kind, opts = {}) {
   G.uiModal = true;
   G.modalKind = kind || 'exit';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
-  overlay.innerHTML = html;
+  showScreen('sheet', html, opts);
 }
 
 /** Закрывает окно и возвращает HUD заезда. */
@@ -36,7 +38,7 @@ export function closeOverlayToGame() {
 
 /** Кнопка «Продолжить путь» в меню остановки. Слушатель вешает bindExitClose. */
 export function exitMenuBackButton() {
-  return button({ id: 'poi-close', icon: 'arrow-left', label: 'ПРОДОЛЖИТЬ ПУТЬ' });
+  return button({ id: 'poi-close', icon: 'arrow-left', label: 'Продолжить путь' });
 }
 
 export function bindExitClose() {
@@ -44,14 +46,26 @@ export function bindExitClose() {
   if (btn) btn.addEventListener('click', () => closeOverlayToGame());
 }
 
-/** Сообщение в HUD на 3.2 с. `bad` — красное. */
-export function showEcoToast(text, bad = false) {
+/**
+ * Сообщение экономики в HUD на 4.5 с: крупное значение («+340 ₽», «2:00») и
+ * короткая подпись. `bad` — красное.
+ * @param {string} value @param {boolean} [bad] @param {string} [label]
+ */
+export function showEcoToast(value, bad = false, label = '') {
   const el = $('eco-toast');
   if (!el) return;
-  el.textContent = text;
+  el.replaceChildren();
+  const b = document.createElement('b');
+  b.textContent = value;
+  el.appendChild(b);
+  if (label) {
+    const span = document.createElement('span');
+    span.textContent = label;
+    el.appendChild(span);
+  }
   el.className = 'show' + (bad ? ' bad' : '');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+  toastTimer = setTimeout(() => { el.className = ''; }, 4500);
 }
 
 export function hideEcoToast() {

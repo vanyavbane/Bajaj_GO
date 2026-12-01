@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { button, callout, heading, panel, slider } from '@bajajgo/design';
+import { button, page, slider } from '@bajajgo/design';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
+import { showScreen } from '../ui/screen.js';
 import {
   CAM_FOV_DEFAULT, CAM_FOV_MAX, CAM_FOV_MIN,
   CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MAX, CAM_HEIGHT_MIN
@@ -131,15 +132,16 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
     draftCamFov = profile.fov;
     draftCamHeight = profile.height;
 
-    const overlay = $('overlay');
-    overlay.style.display = 'flex';
-    overlay.className = 'mode-shop';
-
-    overlay.innerHTML = panel(`
-        ${heading('КАМЕРА · ПЕРВОЕ ЛИЦО', `ПРОФИЛЬ: ${b.name} · НАСТРОЙКИ ТОЛЬКО ДЛЯ КОКПИТА`)}
+    showScreen('page', page({
+      title: 'Камера · первое лицо',
+      crumb: 'Меню',
+      backId: 'cam-back',
+      note: `Профиль: <b>${b.name}</b> · только для кокпита`,
+      actions: button({ id: 'cam-reset', icon: 'arrow-counterclockwise', label: 'По умолчанию' })
+        + button({ id: 'cam-apply', variant: 'primary', icon: 'check-lg', label: 'Применить' }),
+      body: `
         <div class="cam-settings-body">
           <div class="cam-settings-col">
-            ${callout('Профиль камеры хранится отдельно для каждого мотоцикла и восстанавливается при его выборе. Вид от третьего лица фиксированный.')}
             ${slider({
               id: 'cam-fov',
               valueId: 'cam-fov-val',
@@ -163,34 +165,28 @@ export function createCameraSettings({ camProfiles, getCamProfile, saveCamProfil
               hint: `${CAM_HEIGHT_MIN.toFixed(2)} м — ниже · +${CAM_HEIGHT_MAX.toFixed(2)} м — выше`
             })}
             <div class="cam-status" id="cam-status"></div>
-            ${button({ id: 'cam-apply', variant: 'primary', icon: 'check-lg', label: 'ПРИМЕНИТЬ' })}
-            ${button({ id: 'cam-reset', icon: 'arrow-counterclockwise', label: 'СБРОСИТЬ ПО УМОЛЧАНИЮ' })}
-            ${button({ id: 'cam-back', icon: 'arrow-left', label: 'НАЗАД' })}
           </div>
           <div class="cam-settings-col cam-preview-col">
             <div class="cam-preview-wrap">
-              <sl-badge class="cam-preview-tag" variant="primary">LIVE · КОКПИТ</sl-badge>
+              <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · КОКПИТ</wa-badge>
               <div id="cam-preview"></div>
-              <div class="cam-preview-note">Предпросмотр обновляется сразу при движении ползунков</div>
             </div>
           </div>
-        </div>
-    `);
-    const card = overlay.querySelector('.ds-panel');
-    if (card) card.classList.add('cam-settings-card');
+        </div>`
+    }));
 
     const fovEl = /** @type {HTMLInputElement} */ ($('cam-fov'));
     const heightEl = /** @type {HTMLInputElement} */ ($('cam-height'));
     const statusEl = $('cam-status');
 
-    fovEl.addEventListener('sl-input', () => {
+    fovEl.addEventListener('input', () => {
       draftCamFov = clamp(Number(fovEl.value), CAM_FOV_MIN, CAM_FOV_MAX);
       $('cam-fov-val').textContent = String(Math.round(draftCamFov));
       statusEl.textContent = '';
       statusEl.className = 'cam-status';
     });
 
-    heightEl.addEventListener('sl-input', () => {
+    heightEl.addEventListener('input', () => {
       draftCamHeight = clamp(Number(heightEl.value), CAM_HEIGHT_MIN, CAM_HEIGHT_MAX);
       $('cam-height-val').textContent = draftCamHeight.toFixed(2);
       statusEl.textContent = '';

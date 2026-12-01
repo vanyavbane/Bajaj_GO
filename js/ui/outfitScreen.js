@@ -4,8 +4,9 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, iconButton, note, swatch } from '@bajajgo/design';
+import { button, page } from '@bajajgo/design';
 import { G } from '../state.js';
+import { showScreen } from './screen.js';
 import { applyOutfit, clampOutfitToAchievements, loadOutfit, normalizeOutfit, OUTFIT_COLORS, resetOutfit, saveOutfit } from '../outfit.js';
 import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
@@ -161,9 +162,6 @@ function startOutfitPreview(canvas) {
 export function renderOutfit() {
   disposeOutfitPreview();
   G.currentScreen = 'outfit';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-outfit';
   const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
   const current = clampOutfitToAchievements(rawOutfit);
   if (current.helmet !== rawOutfit.helmet || current.jacket !== rawOutfit.jacket || current.pants !== rawOutfit.pants || current.boots !== rawOutfit.boots) {
@@ -182,18 +180,13 @@ export function renderOutfit() {
     { id: 'boots',  label: 'Ботинки',ach: 'mkadWarrior',  achName: 'МКАД-ый воин' },
   ];
 
-  overlay.innerHTML = `
-    <sl-card class="outfit-shell">
-      <header class="outfit-head">
-        <div>
-          <p class="ds-kicker">КАСТОМИЗАЦИЯ</p>
-          <h2 class="ds-title">Экипировка</h2>
-        </div>
-        <div class="outfit-head-actions">
-          ${button({ id: 'outfit-reset', variant: 'compact', label: 'Сбросить' })}
-          ${iconButton({ id: 'outfit-close', icon: 'x-lg', title: 'Закрыть' })}
-        </div>
-      </header>
+  const overlay = showScreen('page', page({
+    title: 'Экипировка',
+    backId: 'outfit-back',
+    pad: false,
+    note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
+    actions: button({ id: 'outfit-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' }),
+    body: `
       <div class="outfit-body">
         <div class="outfit-left">
           ${cats.map(cat => {
@@ -218,16 +211,14 @@ export function renderOutfit() {
               </div>
             </fieldset>`;
           }).join('')}
-          <div class="outfit-hint ds-note">Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.</div>
-          ${button({ id: 'outfit-back', icon: 'arrow-left', label: 'Назад в меню' })}
         </div>
         <div class="outfit-right">
           <div class="outfit-preview-wrap">
             <canvas id="outfit-preview-canvas" class="outfit-preview-canvas"></canvas>
           </div>
         </div>
-      </div>
-    </sl-card>`;
+      </div>`
+  }));
 
   overlay.querySelectorAll('.outfit-swatch').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -242,7 +233,6 @@ export function renderOutfit() {
     });
   });
 
-  $('outfit-close').addEventListener('click', () => { disposeOutfitPreview(); G.renderMainMenu(); });
   $('outfit-back').addEventListener('click', () => { disposeOutfitPreview(); G.renderMainMenu(); });
   $('outfit-reset').addEventListener('click', () => {
     resetOutfit();

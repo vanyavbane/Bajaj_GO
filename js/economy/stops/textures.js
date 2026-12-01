@@ -4,6 +4,7 @@
  * Щит у обочины, иконка и подпись над зоной, сама светящаяся зона. Рисуются
  * на canvas один раз при загрузке (buildStopTextures).
  * ========================================================================= */
+import { canvasFont } from '@bajajgo/design';
 import { iconPaths } from '@bajajgo/design';
 import { G } from '../../state.js';
 import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_META, EXIT_TYPES, isRestaurantExit } from '../catalog.js';
@@ -19,7 +20,7 @@ export function stopTextures() {
 function fitFontSize(ctx, text, maxWidth, start, min, weight) {
   let size = start;
   while (size > min) {
-    ctx.font = `${weight} ${size}px system-ui,Segoe UI,Arial`;
+    ctx.font = canvasFont(weight, size);
     if (ctx.measureText(text).width <= maxWidth) break;
     size -= 2;
   }
@@ -64,7 +65,7 @@ function buildExitSignTexture(type, side) {
     ctx.fillRect(20, 20, 96, 120);
     ctx.fillStyle = '#101620';
     const badgeSize = fitFontSize(ctx, meta.badge, 82, 26, 16, '900');
-    ctx.font = `900 ${badgeSize}px system-ui,Segoe UI,Arial`;
+    ctx.font = canvasFont(900, badgeSize);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(meta.badge, 68, 82);
@@ -73,14 +74,14 @@ function buildExitSignTexture(type, side) {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#e8eef5';
     const titleSize = fitFontSize(ctx, meta.title, 346, 42, 22, '900');
-    ctx.font = `900 ${titleSize}px system-ui,Segoe UI,Arial`;
+    ctx.font = canvasFont(900, titleSize);
     ctx.fillText(meta.title, 136, 68);
     ctx.fillStyle = meta.color || '#9cb8d8';
-    ctx.font = '800 23px system-ui,Segoe UI,Arial';
+    ctx.font = canvasFont(800, 23);
     ctx.fillText(meta.sub, 136, 108);
 
     ctx.fillStyle = '#d6e2f1';
-    ctx.font = '900 62px system-ui,Segoe UI,Arial';
+    ctx.font = canvasFont(900, 62);
     ctx.textAlign = 'right';
     ctx.fillText(side > 0 ? '→' : '←', w - 26, 104);
   });
@@ -170,12 +171,12 @@ function buildExitLabelTexture(type) {
     ctx.stroke();
     ctx.fillStyle = '#eef7f2';
     const titleSize = fitFontSize(ctx, title, w - 44, 46, 20, '900');
-    ctx.font = `900 ${titleSize}px system-ui,"Segoe UI",Arial`;
+    ctx.font = canvasFont(900, titleSize);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, w / 2, h / 2 - 16);
     ctx.fillStyle = color;
-    ctx.font = '800 26px system-ui,"Segoe UI",Arial';
+    ctx.font = canvasFont(800, 26);
     ctx.fillText('ДО 50 КМ/Ч', w / 2, h / 2 + 28);
   });
 }

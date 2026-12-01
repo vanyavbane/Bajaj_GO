@@ -150,14 +150,14 @@ export function initGraphics() {
   }
 
   function chooseGraphics(key, raw) {
-    const changed = applyGraphicsValue(graphics, key, raw);
+    const changed = applyGraphicsValue(graphics, key, raw, deviceHint());
     if (!changed && key !== 'preset') return;
     applyGraphics();
     G.saveGarage();
   }
 
   function setGraphicsValue(key, value) {
-    if (!applyGraphicsValue(graphics, key, value)) return;
+    if (!applyGraphicsValue(graphics, key, value, deviceHint())) return;
     applyGraphics();
     G.saveGarage();
   }

@@ -148,22 +148,16 @@ export function initAtmosphere() {
       G.todCycleTime = (G.todCycleTime + dt * 0.0085) % 1;
     }
 
-    let pA, pB, t, label, mark;
+    let pA, pB, t;
     if (G.todCycleTime < 0.4) {
       pA = todPalettes.day; pB = todPalettes.sunset;
       t = smoothstep(0.25, 0.4, G.todCycleTime);
-      mark = t < 0.5 ? 'sun' : 'sunset';
-      label = t < 0.5 ? 'ДЕНЬ' : 'ЗАКАТ';
     } else if (G.todCycleTime < 0.7) {
       pA = todPalettes.sunset; pB = todPalettes.night;
       t = smoothstep(0.4, 0.55, G.todCycleTime);
-      mark = t < 0.5 ? 'sunset' : 'moon';
-      label = t < 0.5 ? 'ЗАКАТ' : 'НОЧЬ';
     } else {
       pA = todPalettes.night; pB = todPalettes.day;
       t = smoothstep(0.82, 0.98, G.todCycleTime);
-      mark = t < 0.5 ? 'moon' : 'sun';
-      label = t < 0.5 ? 'НОЧЬ' : 'ДЕНЬ';
     }
     // Звуковое окружение читает тот же флаг, что и иконка времени суток.
     G.todIsNight = isNightish(G.todCycleTime);
@@ -284,13 +278,6 @@ export function initAtmosphere() {
       }
     }
 
-    const badgeTod = $('badge-tod');
-    if (badgeTod) {
-      const ico = badgeTod.querySelector('sl-icon');
-      const text = badgeTod.querySelector('span');
-      if (ico) ico.setAttribute('name', inTunnel ? 'train-front' : mark);
-      if (text) text.textContent = inTunnel ? 'ТОННЕЛЬ' : label;
-    }
   }
   G.updateAtmosphereAndTimeOfDay = updateAtmosphereAndTimeOfDay;
 }

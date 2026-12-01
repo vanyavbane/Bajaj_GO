@@ -4,9 +4,10 @@
  * Общий экран с вкладками. Разметка вкладок — tabs.js, подэкраны эффектов —
  * effects.js, возврат и сообщения — chrome.js.
  * ========================================================================= */
-import { button, heading, panel, tabs } from '@bajajgo/design';
+import { button, page, tabs } from '@bajajgo/design';
 import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
 import { G } from '../../state.js';
+import { showScreen } from '../screen.js';
 import {
   bindOpenSettings,
   setControlsInfo,
@@ -25,9 +26,9 @@ function fxOpenModal(render) {
 
 export function renderSettings(tab = 'graphics', from = 'menu') {
   const overlay = $('overlay');
-  const tabGroup = overlay.querySelector('sl-tab-group.ds-tabs');
+  const tabGroup = overlay.querySelector('wa-tab-group.ds-tabs');
   const stay = G.currentScreen === 'settings'
-    && overlay.classList.contains('mode-shop')
+    && overlay.classList.contains('mode-page')
     && !!tabGroup
     && !!overlay.querySelector('#settings-back');
 
@@ -37,10 +38,6 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     else G.renderMainMenu();
   });
 
-  if (!stay) {
-    overlay.style.display = 'flex';
-    overlay.className = 'mode-shop';
-  }
 
   const g = G.graphics;
   const v = G.visual;
@@ -61,32 +58,34 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     ['debug', 'Отладка']
   ];
 
-  const settingsMarkup = () => panel(`
-      ${heading('НАСТРОЙКИ', 'ГРАФИКА · ОСВЕЩЕНИЕ · КАМЕРА · УПРАВЛЕНИЕ · ЗВУК · ОТЛАДКА')}
-      ${tabs(tabItems, tab, {
-        graphics: settingsTabBody('graphics', g, v, option),
-        lighting: settingsTabBody('lighting', g, v, option),
-        camera: settingsTabBody('camera', g, v, option),
-        controls: settingsTabBody('controls', g, v, option),
-        sound: settingsTabBody('sound', g, v, option),
-        debug: settingsTabBody('debug', g, v, option)
-      })}
-      ${button({ id: 'settings-back', icon: 'arrow-left', label: 'НАЗАД' })}
-  `, { size: 'narrow' });
+  const settingsMarkup = () => page({
+    title: 'Настройки',
+    crumb: from === 'pause' ? 'Пауза' : 'Меню',
+    backId: 'settings-back',
+    pad: false,
+    body: tabs(tabItems, tab, {
+      graphics: settingsTabBody('graphics', g, v, option),
+      lighting: settingsTabBody('lighting', g, v, option),
+      camera: settingsTabBody('camera', g, v, option),
+      controls: settingsTabBody('controls', g, v, option),
+      sound: settingsTabBody('sound', g, v, option),
+      debug: settingsTabBody('debug', g, v, option)
+    })
+  });
 
   let root = overlay;
   if (!stay) {
-    overlay.innerHTML = settingsMarkup();
+    showScreen('page', settingsMarkup());
     $('settings-back').addEventListener('click', () => G.leaveSettings());
   } else {
-    const card = overlay.querySelector('sl-card.ds-panel');
+    const card = overlay.querySelector('.ds-page-body');
     const scroll = card ? card.scrollTop : 0;
-    const host = overlay.querySelector(`sl-tab-panel[name="${tab}"] .ds-tab-body`);
+    const host = overlay.querySelector(`wa-tab-panel[name="${tab}"] .ds-tab-body`);
     if (host) host.innerHTML = settingsTabBody(tab, g, v, option);
-    else overlay.innerHTML = settingsMarkup();
+    else showScreen('page', settingsMarkup());
     root = /** @type {HTMLElement} */ (host) || overlay;
     const tabs = /** @type {any} */ (tabGroup);
-    if (host && tabs && typeof tabs.show === 'function') tabs.show(tab);
+    if (host && tabs) tabs.active = tab;
     if (card) card.scrollTop = scroll;
     if (!host) $('settings-back').addEventListener('click', () => G.leaveSettings());
   }
@@ -142,7 +141,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     const range = /** @type {HTMLInputElement|null} */ (owned(id));
     if (!range) return;
     const valEl = owned(valId);
-    range.addEventListener('sl-input', () => {
+    range.addEventListener('input', () => {
       const v = G.clamp(Number(range.value), min, max);
       if (valEl) valEl.textContent = String(Math.round(v));
       if (onChange) onChange(v);
@@ -226,8 +225,8 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
         return;
       }
       if (!(G.started && !G.ended)) G.stopTilt();
-      const activeTab = overlay.querySelector('sl-tab[active]');
-      if (G.currentScreen === 'settings' && activeTab instanceof HTMLElement && activeTab.dataset.tab === 'controls') {
+      const group = /** @type {any} */ (overlay.querySelector('wa-tab-group.ds-tabs'));
+      if (G.currentScreen === 'settings' && group && group.active === 'controls') {
         renderSettings('controls', from);
       }
     });
@@ -287,7 +286,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const tiltRange = /** @type {HTMLInputElement} */ (owned('tilt-sens-range'));
   if (tiltRange) {
     const valueEl = document.getElementById('tilt-sens-val');
-    tiltRange.addEventListener('sl-input', () => {
+    tiltRange.addEventListener('input', () => {
       const percent = G.clamp(Number(tiltRange.value), 50, 200);
       G.setTiltSensitivity(percent / 100);
       if (valueEl) valueEl.textContent = String(Math.round(percent));

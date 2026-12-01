@@ -62,8 +62,17 @@ export function initEffects() {
   }
   G.playExitChime = playExitChime;
 
-  const FEED_LIFE = 2.6;
-  const FEED_MAX = 4;
+  /*
+   * Лента событий заезда. Событие — одна плашка «значение + подпись»: крупное
+   * значение («+120 ₽», «×5») читается краем глаза, подпись — не больше двух
+   * слов. Плашка висит FEED_LIFE секунд (важные — дольше); событие с тем же
+   * `key` не добавляет новую плашку, а обновляет старую и продлевает её.
+   */
+  const FEED_LIFE = 3.6;
+  const FEED_LIFE_LONG = 5;
+  const FEED_OUT = 0.35;
+  const FEED_MAX = 3;
+  /** @type {{ el: HTMLElement, life: number, key: string }[]} */
   const feedItems = [];
 
   function feedTone(freq, dur, type, level, delay) {
@@ -99,29 +108,55 @@ export function initEffects() {
     feedTone(360 + Math.min(level, 6) * 70, 0.12, 'triangle', 0.07);
   }
 
-  function pushFeed(text, tone, level, side = 'center') {
-    const kind = tone || 'combo';
-    const place = side === 'left' || side === 'right' ? side : 'center';
-    playFeedSound(kind, level || 1);
+  /**
+   * @param {{ kind?: string, value: string, label?: string, key?: string, level?: number, long?: boolean, silent?: boolean }} ev
+   */
+  function pushEvent(ev) {
+    const kind = ev.kind || 'combo';
+    if (!ev.silent) playFeedSound(kind, ev.level || 1);
     const feed = $('event-feed');
-    if (G.uiModal || G.paused) feed.classList.add('frozen');
-    const el = document.createElement('div');
-    el.className = 'feed-item ' + kind + ' side-' + place;
-    el.textContent = text;
-    feed.appendChild(el);
-    feedItems.push({ el, life: FEED_LIFE });
-    while (feedItems.length > FEED_MAX) feedItems.shift().el.remove();
+    const life = ev.long ? FEED_LIFE_LONG : FEED_LIFE;
+    const key = ev.key || '';
+    let item = key ? feedItems.find((it) => it.key === key) : null;
+    if (!item) {
+      const el = document.createElement('div');
+      el.className = 'feed-item ' + kind;
+      feed.appendChild(el);
+      item = { el, life, key };
+      feedItems.push(item);
+      while (feedItems.length > FEED_MAX) feedItems.shift().el.remove();
+      requestAnimationFrame(() => el.classList.add('in'));
+    } else {
+      item.life = life;
+      item.el.className = 'feed-item in ' + kind;
+      item.el.classList.remove('bump');
+      void item.el.offsetWidth;
+      item.el.classList.add('bump');
+    }
+    item.el.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = ev.value;
+    item.el.appendChild(b);
+    if (ev.label) {
+      const span = document.createElement('span');
+      span.textContent = ev.label;
+      item.el.appendChild(span);
+    }
+  }
+
+  /** Старый вызов (отладка): текст целиком — как подпись без значения. */
+  function pushFeed(text, tone, level) {
+    pushEvent({ kind: tone, value: String(text), level });
   }
 
   function tickFeed(dt) {
-    const feed = $('event-feed');
-    const frozen = !!(G.uiModal || G.paused);
-    feed.classList.toggle('frozen', frozen);
-    if (frozen) return;
+    if (G.uiModal || G.paused) return;
     for (let i = feedItems.length - 1; i >= 0; i--) {
-      feedItems[i].life -= dt;
-      if (feedItems[i].life > 0) continue;
-      feedItems[i].el.remove();
+      const it = feedItems[i];
+      it.life -= dt;
+      if (it.life <= FEED_OUT) it.el.classList.remove('in');
+      if (it.life > 0) continue;
+      it.el.remove();
       feedItems.splice(i, 1);
     }
   }
@@ -129,10 +164,10 @@ export function initEffects() {
   function clearFeed() {
     feedItems.length = 0;
     $('event-feed').replaceChildren();
-    $('event-feed').classList.remove('frozen');
   }
 
   G.pushFeed = pushFeed;
+  G.pushEvent = pushEvent;
   G.tickFeed = tickFeed;
   G.clearFeed = clearFeed;
 

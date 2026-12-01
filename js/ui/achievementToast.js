@@ -1,7 +1,7 @@
 /* =========================================================================
  * UI: ТОСТ ДОСТИЖЕНИЯ
  * -------------------------------------------------------------------------
- * Фанфара и плашка с флагами поверх любого экрана.
+ * Фанфара и компактная плашка сверху по центру: дорогу не закрывает.
  * ========================================================================= */
 import { G } from '../state.js';
 
@@ -14,13 +14,8 @@ function ensureAchEl() {
   achEl = document.createElement('div');
   achEl.className = 'ach-toast';
   achEl.innerHTML = `
-    <div class="ach-toast-rays" aria-hidden="true"></div>
-    <div class="ach-toast-flags" aria-hidden="true">
-      <svg class="ach-flag ach-flag-l" viewBox="0 0 64 96"><defs><pattern id="achChkL" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#fff"/><rect width="8" height="8" fill="#111"/><rect x="8" y="8" width="8" height="8" fill="#111"/></pattern></defs><rect x="6" y="8" width="6" height="84" fill="#d0d4dc"/><path d="M12 10 L58 22 L12 38 Z" fill="url(#achChkL)" stroke="#e8ecf2" stroke-width="2"/></svg>
-      <svg class="ach-flag ach-flag-r" viewBox="0 0 64 96"><defs><pattern id="achChkR" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#fff"/><rect width="8" height="8" fill="#111"/><rect x="8" y="8" width="8" height="8" fill="#111"/></pattern></defs><rect x="52" y="8" width="6" height="84" fill="#d0d4dc"/><path d="M52 10 L6 22 L52 38 Z" fill="url(#achChkR)" stroke="#e8ecf2" stroke-width="2"/></svg>
-    </div>
-    <div class="ach-toast-cup" aria-hidden="true">🏆</div>
-    <div class="ach-toast-title"></div>
+    <span class="ach-toast-cup" aria-hidden="true">🏆</span>
+    <span class="ach-toast-copy"><small>Достижение</small><b class="ach-toast-title"></b></span>
   `;
   document.body.appendChild(achEl);
   return achEl;
@@ -46,6 +41,7 @@ function showNextAchievement() {
   const item = achQueue.shift();
   const el = ensureAchEl();
   el.querySelector('.ach-toast-title').textContent = item.title || 'Достижение';
+  el.querySelector('.ach-toast-cup').textContent = item.icon || '🏆';
   el.classList.remove('is-in', 'is-out');
   // перезапуск анимации
   void el.offsetWidth; // eslint-disable-line no-unused-expressions
@@ -56,12 +52,12 @@ function showNextAchievement() {
   el._hideTimer = setTimeout(() => {
     el.classList.remove('is-in');
     el.classList.add('is-out');
-  }, 2500);
+  }, 4000);
   el._doneTimer = setTimeout(() => {
     el.classList.remove('is-out');
     achShowing = false;
     showNextAchievement();
-  }, 3100);
+  }, 4500);
 }
 
 /** Очередь тостов: каждое новое достижение ждёт, пока уйдёт предыдущее. */

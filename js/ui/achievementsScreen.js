@@ -3,9 +3,10 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { button, iconButton, stats } from '@bajajgo/design';
+import { chip, page } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
+import { showScreen } from './screen.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 
 const $ = G.$;
@@ -23,9 +24,6 @@ function achievementValueText(def, value) {
 
 export function renderAchievements() {
   G.currentScreen = 'achievements';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-achievements';
 
   const stats = G.getPlayerStats ? G.getPlayerStats() : {};
   const progress = Array.isArray(stats.achievements) ? stats.achievements : [];
@@ -52,8 +50,9 @@ export function renderAchievements() {
       const valueText = level >= 5
         ? `${achievementValueText(def, cur)} · макс.`
         : `${achievementValueText(def, cur)} / ${achievementValueText(def, next)}`;
+      // Уровень — только когда он есть: «Уровень —» на каждой плитке ничего не говорит.
       progressHtml = `
-        <div class="ach-level">Уровень ${levelText}</div>
+        ${level > 0 ? `<div class="ach-level">Уровень ${levelText}</div>` : ''}
         <div class="ach-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
         <div class="ach-value">${valueText}</div>`;
     }
@@ -69,19 +68,13 @@ export function renderAchievements() {
       </article>`;
   }).join('');
 
-  overlay.innerHTML = `
-    <sl-card class="ach-shell">
-      <header class="ach-head">
-        <div>
-          <p class="ds-kicker">ПРОГРЕСС</p>
-          <h2 class="ds-title">Достижения</h2>
-        </div>
-        ${iconButton({ id: 'ach-close', icon: 'x-lg', title: 'Закрыть' })}
-      </header>
-      <div class="ach-grid">${tiles}</div>
-      <footer class="ach-foot">${button({ id: 'ach-back', icon: 'arrow-left', label: 'Назад в меню' })}</footer>
-    </sl-card>`;
+  const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
+  showScreen('page', page({
+    title: 'Достижения',
+    backId: 'ach-back',
+    aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
+    body: `<div class="ach-grid">${tiles}</div>`
+  }));
 
-  $('ach-close').addEventListener('click', G.renderMainMenu);
   $('ach-back').addEventListener('click', G.renderMainMenu);
 }

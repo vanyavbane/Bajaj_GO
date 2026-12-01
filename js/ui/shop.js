@@ -3,19 +3,17 @@
  * -------------------------------------------------------------------------
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
-import { button, check, currency, logo, panel, stats, swatch, swatchRow, tag } from '@bajajgo/design';
+import { button, chip, page, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
+import { showScreen } from './screen.js';
 
 const $ = G.$;
 
 export function renderShop() {
   G.currentScreen = 'shop';
-  const overlay = $('overlay');
-  overlay.style.display = 'flex';
-  overlay.className = 'mode-shop';
 
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
   // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
@@ -79,14 +77,16 @@ export function renderShop() {
     else if (lockReason) side = tag('Закрыт', 'warn');
     else if (b.price === 0) side = tag('Бесплатно');
     else if (missing <= 0) side = tag(rubles(b.price), 'warm');
-    else side = tag(`не хватает ${rubles(missing)}`, 'warn');
+    else side = tag(rubles(b.price));
     const mark = selected ? tag('Выбран', 'good') : '';
-    const face = previewing ? 'variant="primary"' : 'variant="neutral" outline';
-
-    return `<li><sl-button ${face} class="shop-row${lockReason ? ' is-locked-bike' : ''}" data-preview="${b.id}"${previewing ? ' aria-current="true"' : ''}>
-      <span class="shop-row-main"><b>${b.name}</b><small>${b.typeLabel}</small></span>
-      <span slot="suffix" class="shop-row-side">${side}${mark}</span>
-    </sl-button></li>`;
+    return selectRow({
+      on: previewing,
+      locked: !!lockReason,
+      title: b.name,
+      sub: `${b.typeLabel} · ${b.maxSpeed} км/ч`,
+      side: selected ? mark : side,
+      data: { preview: b.id }
+    });
   }).join('');
 
   /* ---------- правая колонка: характеристики и действие ---------- */
@@ -96,48 +96,36 @@ export function renderShop() {
     : `${previewEff.maxSpeed} км/ч`;
   const accelValue = `${Math.round(previewEff.accel)}${previewEff.accelBonusPct > 0 ? ` (+${previewEff.accelBonusPct}%)` : ''}`;
   const mileage = previewOwned && G.getBikeMileage ? G.getBikeMileage(previewBike.id) : 0;
-  const mileageRow = previewOwned
-    ? `<div class="shop-mileage${mileage > 0 ? '' : ' shop-mileage-empty'}">
-        <span>Пробег</span>
-        <b>${mileage > 0 ? runDistance(mileage / 1000) : 'ещё не ездили'}</b>
-      </div>`
-    : '';
 
   let actionBtn = '';
-  let missingLine = '';
   let statusLine = '';
-  const tuningLine = isWalkerBike(previewBike) ? 'без тюнинга и передач' : `тюнинг ${previewEff.installedCount}/${G.tuningCatalog.length}`;
   if (previewSelected) {
-    actionBtn = button({ variant: 'primary', icon: 'check-lg', label: 'ВЫБРАН', disabled: true, data: { state: 'selected' } });
-    statusLine = `Выбран для заезда · ${tuningLine}`;
+    actionBtn = button({ variant: 'primary', icon: 'check-lg', label: 'Выбран', disabled: true, data: { state: 'selected' } });
+    statusLine = '';
   } else if (previewOwned) {
-    actionBtn = button({ variant: 'primary', label: 'ВЫБРАТЬ', data: { state: 'select', select: previewBike.id } });
-    statusLine = `В гараже · ${tuningLine}`;
+    actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', select: previewBike.id } });
+    statusLine = '';
   } else if (previewLockReason) {
-    actionBtn = button({ variant: 'primary', label: 'НЕДОСТУПЕН', disabled: true, data: { state: 'locked' } });
-    missingLine = `<div class="shop-missing">${previewLockReason}</div>`;
+    actionBtn = button({ variant: 'primary', label: 'Недоступен', disabled: true, data: { state: 'locked' } });
     statusLine = previewLockReason;
   } else if (previewBike.price === 0) {
-    actionBtn = button({ variant: 'primary', label: 'ВЫБРАТЬ', data: { state: 'select', buy: previewBike.id } });
-    statusLine = isWalkerBike(previewBike)
-      ? 'Бесплатно · после отказа от эвакуатора'
-      : 'Стартовый мотоцикл · бесплатно';
+    actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', buy: previewBike.id } });
+    statusLine = '';
   } else if (previewMissing <= 0) {
     actionBtn = button({
       variant: 'primary',
-      label: `КУПИТЬ ЗА ${rubles(previewBike.price)}`,
+      label: `Купить за ${rubles(previewBike.price)}`,
       data: { state: 'buy', buy: previewBike.id }
     });
-    statusLine = `После покупки останется ${rubles(G.bankPoints - previewBike.price)}`;
+    statusLine = `Останется <b>${rubles(G.bankPoints - previewBike.price)}</b>`;
   } else {
     actionBtn = button({
       variant: 'primary',
-      label: `НУЖНО ${rubles(previewBike.price)}`,
+      label: `Нужно ${rubles(previewBike.price)}`,
       disabled: true,
       data: { state: 'missing' }
     });
-    missingLine = `<div class="shop-missing">Не хватает ${rubles(previewMissing)}</div>`;
-    statusLine = `Заработайте ещё ${rubles(previewMissing)} в заезде`;
+    statusLine = `Не хватает <b>${rubles(previewMissing)}</b>`;
   }
 
   let paint = '';
@@ -150,45 +138,34 @@ export function renderShop() {
     })).join(''))}</div>`;
   }
 
-  overlay.innerHTML = panel(`
-    <div class="shop-head">
-      <div class="shop-brand">
-        ${logo({ left: 'ГАРАЖ', right: 'GO', compact: true })}
-        <span class="shop-brand-sub">Магазин мотоциклов</span>
-      </div>
-      ${currency({ id: 'shop-balance', label: 'Баланс', value: rubles(G.bankPoints) })}
-    </div>
-    <div class="shop-grid">
-      <div class="shop-list-col">
-        <h3 class="shop-col-title">Список мотоциклов</h3>
-        <ul class="shop-list">${rows}</ul>
-      </div>
+  const overlay = showScreen('page', page({
+    title: 'Гараж',
+    backId: 'shop-back',
+    aside: chip({ id: 'shop-balance', label: 'Баланс', value: rubles(G.bankPoints) }),
+    pad: false,
+    className: 'shop-page',
+    body: `<div class="shop-grid">
+      <ul class="ds-select-list shop-list" aria-label="Мотоциклы">${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
           <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
-          <sl-badge class="shop-preview-tag" variant="neutral">Просмотр</sl-badge>
         </div>
         <div class="shop-model">
-          <b>${previewBike.name}</b>
-          <span>${previewBike.typeLabel}</span>
+          <div><p class="ds-kicker">${previewBike.typeLabel}${previewOwned ? ' · в гараже' : ''}</p><h3>${previewBike.name}</h3></div>
+          ${previewOwned ? '' : (previewLockReason ? tag('Закрыт', 'warn') : tag(previewBike.price === 0 ? 'Бесплатно' : rubles(previewBike.price), 'warm'))}
         </div>
         ${stats([
           { label: 'Макс. скорость', value: speedValue, tone: 'signal' },
           { label: 'Разгон', value: accelValue },
           { label: 'Тюнинг', value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${G.tuningCatalog.length}` },
-          { label: 'Тип', value: previewBike.typeLabel }
+          { label: 'Пробег', value: previewOwned ? (mileage > 0 ? runDistance(mileage / 1000) : '—') : '—' }
         ])}
-        ${mileageRow}
-        <div class="shop-action">
-          ${actionBtn}
-          ${missingLine}
-          <div class="shop-status">${statusLine}</div>
-        </div>
         ${paint}
       </div>
-    </div>
-    <div class="shop-foot">${button({ id: 'shop-back', icon: 'arrow-left', label: 'НАЗАД В ГЛАВНОЕ МЕНЮ' })}</div>
-  `, { className: 'shop-panel' });
+    </div>`,
+    note: statusLine,
+    actions: actionBtn
+  }));
 
   // Клик по строке только меняет витрину: selectedBikeId не трогаем.
   overlay.querySelectorAll('[data-preview]').forEach(btn => {

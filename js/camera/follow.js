@@ -59,25 +59,29 @@ export function createFollow(getCamProfile) {
       if (badgeCam) {
         const camLabel = badgeCam.querySelector('span');
         if (camLabel) {
-          camLabel.textContent = isWalker ? '3-Е ЛИЦО (БЕГ)'
-            : bodycam ? 'BODYCAM (T/C)'
-            : (effectiveThirdPerson ? '3-Е ЛИЦО (T/C)' : 'КОКПИТ (T/C)');
+          camLabel.textContent = isWalker ? 'Бег'
+            : bodycam ? 'Bodycam'
+            : (effectiveThirdPerson ? '3-е лицо' : 'Кокпит');
         }
       }
       if (hintSub) {
-        if (isWalker) {
-          hintSub.textContent = 'Пеший заезд · вид от третьего лица';
-        } else if (bodycam) {
-          hintSub.textContent = 'Bodycam · вид от первого лица · T / C / V — в меню камеры';
-        } else {
-          hintSub.textContent = effectiveThirdPerson
-            ? 'Показатели выведены слева снизу · T / C / V — переключить в кокпит'
-            : 'Скорость, пробег и рубли на приборной панели · T / C / V — вид от 3-го лица';
-        }
+        hintSub.textContent = isWalker ? 'Пешком · вид от третьего лица'
+          : bodycam ? 'Bodycam · вид от первого лица'
+          : 'T — сменить вид';
       }
     } else {
       tpHud.hidden = true;
     }
+  }
+
+  /** Бейдж вида камеры: только на 2.5 с после переключения, не висит постоянно. */
+  let camBadgeTimer = 0;
+  function flashCamBadge() {
+    const badge = $('badge-cam');
+    if (!badge || !G.started || G.ended) return;
+    badge.hidden = false;
+    clearTimeout(camBadgeTimer);
+    camBadgeTimer = setTimeout(() => { badge.hidden = true; }, 2500);
   }
 
   function toggleCameraMode() {
@@ -94,6 +98,7 @@ export function createFollow(getCamProfile) {
     G.cameraMode = (G.cameraMode === 'cockpit') ? 'third' : 'cockpit';
     G.saveGarage();
     syncVehicleAndCameraVisibility(!G.started || G.ended);
+    flashCamBadge();
   }
 
   let camBiomeRoll = 0;

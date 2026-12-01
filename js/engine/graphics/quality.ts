@@ -168,12 +168,12 @@ function bool(value: unknown): boolean {
 }
 
 /** Обработчик всех ключей UI. Возвращает true, если значение действительно изменилось. */
-export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknown): boolean {
+export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknown, hint: DeviceHint = {}): boolean {
   const before = JSON.stringify(s);
   if (key === 'preset') {
     const text = String(raw);
     if (text === 'auto') {
-      Object.assign(s, copyPreset(detectAutoPreset(), true));
+      Object.assign(s, copyPreset(detectAutoPreset(hint), true));
     } else if (text === 'low' || text === 'medium' || text === 'high' || text === 'ultra') {
       Object.assign(s, copyPreset(text));
     }

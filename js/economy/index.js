@@ -110,7 +110,6 @@ export function initEconomy() {
       }
     }
 
-    $('eco-bank').textContent = rubles(G.bankPoints);
 
     const orderHud = $('order-hud');
     const order = eco.order;
@@ -134,7 +133,7 @@ export function initEconomy() {
     lastEcoHudDraw = 0;
     updateEcoHud(performance.now());
     if (G.uiModal && G.modalKind === 'critical') closeOverlayToGame();
-    showEcoToast('Бак полный, колодки, масло и свечи как новые');
+    showEcoToast('Как новый', false, 'бак и детали');
     return {
       fuel: Math.round(fuelPercent()),
       pads: Math.round(wearLeftPct('pads')),
@@ -155,6 +154,7 @@ export function initEconomy() {
   G.handleAccident = handleAccident;
   G.closeOverlayToGame = closeOverlayToGame;
   G.renderPauseMenu = renderPauseMenu;
+  G.showEcoToast = showEcoToast;
   G.togglePause = togglePause;
   G.resumeGame = resumeGame;
   G.debugStampExitTrack = syncStopTrack;
@@ -162,6 +162,8 @@ export function initEconomy() {
   G.debugRestoreStats = restoreStats;
   /** Активный заказ для проверок: с ним ДТП открывает окно лекарств, а не кончает заезд. */
   G.debugCreateOrder = (name = 'Проверка') => createOrder(name);
+  /** Меню остановки по типу (fuel, sto, tuning, rest_N) — для снимков интерфейса. */
+  G.debugOpenStop = (type) => openStopMenu({ type });
 
   $('btn-pause').addEventListener('click', e => {
     e.preventDefault();

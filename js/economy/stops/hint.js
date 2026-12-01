@@ -4,7 +4,6 @@
  * Подсказка о ближайшей остановке впереди (быстро/медленно) и въезд в зону:
  * медленнее 50 км/ч через неё — меню остановки (onStopEntered).
  * ========================================================================= */
-import { meters } from '../../engine/economy/money.js';
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
 import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
@@ -72,13 +71,13 @@ export function refreshExitHint() {
     return;
   }
   const exit = ahead.exit;
-  const sideWord = exit.side > 0 ? 'справа' : 'слева';
-  const title = `${EXIT_HINT_LABELS[exit.type]} · ${sideWord.toUpperCase()} · ${meters(Math.max(0, ahead.dist))}`;
+  // Глазом: что, где и сколько; ниже — одно действие. Скорость — на спидометре.
+  const arrow = exit.side > 0 ? '→' : '←';
+  const dist = Math.max(0, Math.round(ahead.dist / 10) * 10);
+  const title = `${EXIT_HINT_LABELS[exit.type]} ${arrow} ${dist} м`;
   const slow = G.speed < EXIT_ENTER_SPEED;
-  const how = slow
-    ? `${Math.round(G.speed)} км/ч · можно съехать`
-    : `${Math.round(G.speed)} км/ч · сбрось ниже ${EXIT_ENTER_SPEED}`;
-  const key = `${exit.type}|${title}|${slow ? 1 : 0}|${Math.round(G.speed)}`;
+  const how = slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
+  const key = `${exit.type}|${title}|${slow ? 1 : 0}`;
   if (key === exitHintKey) return;
   exitHintKey = key;
   $('exit-hint-ico').setAttribute('name', EXIT_HINT_ICONS[exit.type]);

@@ -6,6 +6,7 @@
  * стоят низкие кусты. В городе сразу за носом клина поперёк съезда
  * лежит пешеходный переход.
  * ========================================================================= */
+import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import { G } from '../state.js';
 
@@ -80,10 +81,10 @@ export function initGore() {
     ctx.strokeRect(6, 6, w - 12, h - 12);
     const half = (x0, arrow, biome) => {
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 84px sans-serif';
+      ctx.font = canvasFont(700, 84);
       ctx.textAlign = 'center';
       ctx.fillText(arrow, x0 + w / 4, 100);
-      ctx.font = 'bold 40px sans-serif';
+      ctx.font = canvasFont(700, 40);
       ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 190);
     };
     half(0, '↑', G.BIOMES[straight]);

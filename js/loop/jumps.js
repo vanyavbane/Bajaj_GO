@@ -4,7 +4,7 @@
  * Взлёт с трамплина (от 60 км/ч), живая строка бонуса в полёте и посадка:
  * мягкая даёт полный бонус, жёсткая режет скорость и раскачивает байк.
  * ========================================================================= */
-import { jumpBonus, HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, overflyMultiplier } from '../engine/ride/rules.js';
+import { jumpBonus, HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed } from '../engine/ride/rules.js';
 import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engine/ride/bike.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import { G } from '../state.js';
@@ -34,12 +34,13 @@ function finishJumpLanding() {
 
     const flown = meters(jumpDist);
     const pay = rubles(totalBonus);
-    const text = hardPitch
-      ? `Жёсткая посадка · ${flown} · +${pay}`
-      : (count > 0
-        ? `Прыжок ${flown} · перелёт ×${count} · мягкая посадка · +${pay}`
-        : `Прыжок ${flown} · +${pay}`);
-    G.pushFeed(text, hardPitch ? 'hard' : 'land', count);
+    G.pushEvent({
+      kind: hardPitch ? 'hard' : (count > 0 ? 'money' : 'land'),
+      value: `+${pay}`,
+      label: hardPitch ? `жёсткая посадка · ${flown}` : `прыжок ${flown}${count > 0 ? ` · ×${count}` : ''}`,
+      level: count,
+      long: count >= 3
+    });
   }
 
   G.jumpState.airborne = false;
@@ -84,7 +85,7 @@ export function rideRamps(prevS, bike) {
         G.resetSlowMoJump();
         for (const c of G.trafficPool) c.jumpedInCurrentJump = false;
         $('jump-live').hidden = false;
-        jumpLineShown = 'Машин: 0 · Бонус: +0 ₽';
+        jumpLineShown = '+0 ₽';
         $('jump-live-text').textContent = jumpLineShown;
         G.playJumpSound('launch', 1);
       }
@@ -107,7 +108,7 @@ export function stepAirOrGround(dt, surfaceRampHeight) {
       const jumpDistNow = Math.max(0, G.playerS - G.jumpState.startS);
       const count = G.jumpState.carsJumped;
       G.jumpState.liveBonus = jumpBonus(count, jumpDistNow, false);
-      const jumpLine = `Машин: ${count} (×${overflyMultiplier(count)}) · Дист: ${meters(jumpDistNow)} · +${rubles(G.jumpState.liveBonus)}`;
+      const jumpLine = `+${rubles(G.jumpState.liveBonus)}${count > 0 ? ` · ×${count}` : ''}`;
       if (jumpLine !== jumpLineShown) {
         jumpLineShown = jumpLine;
         $('jump-live-text').textContent = jumpLine;

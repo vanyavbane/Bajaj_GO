@@ -37,14 +37,18 @@ function bannerEls() {
 }
 
 function showBiomeBanner(biome) {
+  // Въезд в локацию — обычная плашка ленты по центру, а не отдельный баннер.
+  if (G.pushEvent) {
+    G.pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
+    return;
+  }
   const els = bannerEls();
   if (!els) return;
   if (els.icon) els.icon.setAttribute('name', biome.icon);
   if (els.name) els.name.textContent = biome.name;
-  if (els.sub) els.sub.textContent = biome.sub;
   els.root.style.setProperty('--biome-accent', hexColor(biome.accent));
   els.root.classList.add('show');
-  bannerTimer = 2.1;
+  bannerTimer = 3.8;
 }
 
 function hexColor(value) {
@@ -78,7 +82,7 @@ function updateBiomeChip(biomeIndexValue) {
   chip.style.setProperty('--chip-accent', hexColor(biome.accent));
 }
 
-/** @type {{root: HTMLElement, head: HTMLElement|null, hint: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null|undefined} */
+/** @type {{root: HTMLElement, head: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null|undefined} */
 let splitDom;
 
 /** Элементы баннера «прямо / съезд». Разметка статична, поэтому ищем один раз. */
@@ -90,7 +94,6 @@ function splitEls() {
   splitDom = {
     root,
     head: q('.split-head'),
-    hint: q('.split-hint'),
     left: q('.split-opt.left'),
     right: q('.split-opt.right'),
     leftIco: q('.split-opt.left .split-ico'),
@@ -132,12 +135,7 @@ function updateSplitBanner(info) {
     els.right.style.setProperty('--opt-accent', hexColor(exitBiome.accent));
     els.right.classList.toggle('active', info.exiting);
   }
-  if (els.head) els.head.textContent = info.decided ? 'ПУТЬ ВЫБРАН' : 'ВЫБОР ПУТИ';
-  if (els.hint) {
-    els.hint.textContent = info.decided
-      ? (info.exiting ? `Съезд · ${exitBiome.short}` : `Прямо · ${straightBiome.short}`)
-      : 'Правая полоса — съезд. Остаёшься в своей — едешь прямо.';
-  }
+  if (els.head) els.head.textContent = info.decided ? 'Путь выбран' : 'Развилка';
   els.root.hidden = false;
   els.root.classList.toggle('decided', info.decided);
 }
@@ -242,6 +240,13 @@ function biomeMenuMarkup() {
   </div>`;
 }
 
+/** «Город · дальше Горы или МКАД» — подпись под кнопкой старта. */
+function biomeRouteText() {
+  const info = biomeDisplayInfo();
+  const next = info.choices.map((b) => BIOMES[b].short).join(' или ');
+  return next ? `${info.biome.short} → ${next} · ${(info.leftM / 1000).toFixed(1)} км` : info.biome.short;
+}
+
 function biomePauseValue() {
   const info = biomeDisplayInfo();
   return info.biome.short;
@@ -258,6 +263,7 @@ export function initBiome() {
   G.resetBiomeRun = resetBiomeRun;
   G.persistBiome = () => G.roads.persist();
   G.biomeMenuMarkup = biomeMenuMarkup;
+  G.biomeRouteText = biomeRouteText;
   G.biomePauseValue = biomePauseValue;
   G.hideBiomeBanner = hideBiomeBanner;
   G.showBiomeBanner = (biomeIndexValue) => showBiomeBanner(BIOMES[biomeIndexValue] || BIOMES[0]);
