@@ -65,10 +65,10 @@ export function initRoad() {
    * Объект на конкретной дороге сети, не на маршруте: машина на шоссе B,
    * которое видно с моста, или на продолжении A после съезда.
    */
-  function placeOnNetwork(obj, road, s, lat = 0, heightOffset = 0, extraYaw = 0) {
+  function placeOnNetwork(obj, road, s, lat = 0, heightOffset = 0, extraYaw = 0, extraPitch = 0, extraRoll = 0) {
     const p = road.pose(s);
     const slope = road.path.y(s + 0.5) - road.path.y(s - 0.5);
-    orient(obj, p.fx, slope, p.fz, p.rx, p.rz, extraYaw, 0, 0);
+    orient(obj, p.fx, slope, p.fz, p.rx, p.rz, extraYaw, extraPitch, extraRoll);
     obj.position.set(p.x + p.rx * lat, p.y + heightOffset, p.z + p.rz * lat);
   }
   G.placeOnNetwork = placeOnNetwork;

@@ -4,6 +4,8 @@
  * На маршруте — в точке одометра, в случайной полосе. Часть машин — на видимом
  * шоссе вне маршрута (шоссе B под мостом не пустое). У ремонта — в полосе ремонта.
  * ========================================================================= */
+import { createOncomingState, resetOncomingState } from '../engine/traffic/oncoming.js';
+import { clearHeadGlow, clearOncomingBlinker } from './look.js';
 import { G } from '../state.js';
 
 export const QUTE_TRAFFIC_SPEED = 50;
@@ -104,6 +106,7 @@ export function parkedTraffic(model, s0) {
     steerAngle: 0,
     nearMissAwarded: false,
     jumpedInCurrentJump: false,
+    oncoming: createOncomingState(),
     active: true,
     retiring: false,
     repairQueued: false
@@ -206,13 +209,16 @@ export function resetTrafficVehicle(car, newS, lat = null) {
     }
   }
   car.model.alertSprite.visible = false;
-  if (car.model.blinkers) {
-    for (const blinker of car.model.blinkers) blinker.visible = false;
-  }
+  clearOncomingBlinker(car);
+  resetOncomingState(car.oncoming);
+  clearHeadGlow(car);
   car.model.root.visible = true;
 }
 export function hide(car) {
   car.active = false;
   car.retiring = false;
+  clearOncomingBlinker(car);
+  resetOncomingState(car.oncoming);
+  clearHeadGlow(car);
   car.model.root.visible = false;
 }

@@ -15,13 +15,45 @@
  *   look.js    — мигалка, LOD, колёса
  * ========================================================================= */
 import { playerHalfWidth } from '../engine/ride/bike.js';
+import {
+  ONCOMING_PARAMS,
+  beginOncomingManeuver,
+  chooseOncomingLane,
+  inFlashRange,
+  inReactionRange,
+  rollOncoming,
+  stepOncomingDown,
+  stepOncomingFlash,
+  stepOncomingManeuver,
+  stepOncomingTumble,
+} from '../engine/traffic/oncoming.js';
 import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
+import { riderDirection } from '../loop/ride.js';
 import { G } from '../state.js';
 import { meetBike } from './contact.js';
-import { considerExit, considerMerge, faceTraffic, holdForRepair, leaderOf, moveAlongNetwork, settleCarLane } from './drive.js';
+import { considerExit, considerMerge, faceTraffic, holdForRepair, laneFree, leaderOf, moveAlongNetwork, settleCarLane } from './drive.js';
 import { activeMask, buildFleet } from './fleet.js';
-import { blinkAlert, showDetail } from './look.js';
+import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
+
+/** Ближайшие встречные, которым включено моргание в этом кадре. */
+function flashersOf(playerOnOncoming) {
+  const found = [];
+  if (!playerOnOncoming) return new Set();
+  for (const car of G.trafficPool) {
+    if (!car.active || car.s == null) continue;
+    if (car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down') continue;
+    const lane = lanesOf(car)[car.laneIdx];
+    if (!lane || lane.direction !== 'against' || car.heading <= Math.PI / 2) continue;
+    const ahead = car.s - G.playerS;
+    if (!inFlashRange(ahead)) continue;
+    found.push({ car, ahead });
+  }
+  found.sort((a, b) => a.ahead - b.ahead);
+  const chosen = new Set();
+  for (const entry of found.slice(0, ONCOMING_PARAMS.maxFlashers)) chosen.add(entry.car);
+  return chosen;
+}
 
 function updateTraffic(dt, now, isQute) {
   const playerHalfW = playerHalfWidth(isQute);
@@ -30,6 +62,12 @@ function updateTraffic(dt, now, isQute) {
   const net = G.roads.net;
   const here = G.roads.embed(G.playerS, G.laneOffset);
   seedOffRoute(dt);
+
+  // Поведения не запускаются в меню, на паузе и в модальном окне.
+  const reactionActive = !!(G.started && !G.ended && !G.paused && !G.uiModal);
+  const playerOnOncoming = reactionActive && riderDirection() === 'against';
+  const flashers = flashersOf(playerOnOncoming);
+
   for (let i = 0; i < G.trafficPool.length; i++) {
     const car = G.trafficPool[i];
     if (car.active && !net.has(car.roadId)) hide(car);
@@ -51,63 +89,115 @@ function updateTraffic(dt, now, isQute) {
       car.retiring = true;
     }
 
+    // Кувыркающуюся машину не трогает обычная логика полос: она уже вне потока.
+    const frozen = car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down';
+    const blinkerWasOn = car.oncoming.phase === 'maneuver';
+    let maneuverEnded = false;
     let lanes = lanesOf(car);
-    settleCarLane(car, lanes);
-    considerExit(car, lanes);
-    const squeezed = considerMerge(car, lanes);
-    const lane = lanes[car.laneIdx];
-    const laneSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : car.speedKmh);
-    // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
-    const ahead = leaderOf(car, lane && lane.direction === 'against' ? -1 : 1);
-    let targetSpeed = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
-    // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
-    if (squeezed) targetSpeed = Math.min(targetSpeed, laneSpeed * 0.6);
-    car.speedKmh += (targetSpeed - car.speedKmh) * Math.min(1, dt * 1.6);
-    if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, targetSpeed);
-
-    const wasFlashing = car.flashReactTimer > 0;
-    const target = lanes[car.targetLaneIdx];
-    const flow = (car.changingLane && target ? target.direction : lane?.direction) === 'against' ? -1 : 1;
-    const step = stepTrafficCar({ ...car, s: car.roadS }, dt, lanes, flow);
-    faceTraffic(car, flow, dt);
-    car.lateralOffset = step.lateralOffset;
-    car.steerAngle = step.steerAngle;
-    car.laneIdx = step.laneIdx;
-    car.changingLane = step.changingLane;
-    car.flashReactTimer = step.flashReactTimer;
-    if (!moveAlongNetwork(car, step.s - car.roadS)) {
-      hide(car);
-      continue;
+    let squeezed = false;
+    if (!frozen) {
+      settleCarLane(car, lanes);
+      considerExit(car, lanes);
+      squeezed = considerMerge(car, lanes);
     }
-    lanes = lanesOf(car);
-    if (car.laneIdx < 0) settleCarLane(car, lanes);
-    car.s = G.roads.odoOf(car.roadId, car.roadS);
+    const lane = lanes[car.laneIdx];
+    const target = lanes[car.targetLaneIdx];
+    const flow = (!frozen && car.changingLane && target ? target.direction : lane?.direction) === 'against' ? -1 : 1;
+    const oncoming = flow < 0;
+    const aheadOdo = car.s == null ? Infinity : car.s - G.playerS;
 
-    if (wasFlashing) blinkAlert(car, now);
+    // Моргание — только визуал. Общий glow-материал не трогаем, меняем scale спрайтов.
+    const canFlash = playerOnOncoming && oncoming && flashers.has(car)
+      && car.oncoming.phase !== 'tumble' && car.oncoming.phase !== 'down';
+    setHeadGlow(car, stepOncomingFlash(car.oncoming, dt, canFlash && inFlashRange(aheadOdo)));
 
-    // На маршруте — привычное окно вокруг байка. Вне маршрута — пока машину видно.
-    const road = net.get(car.roadId);
-    if (car.s != null) {
-      const recycle = trafficRecycle(car.s, G.playerS);
-      if (recycle) {
-        resetTrafficVehicle(car, recycle.base + Math.random() * recycle.spread);
+    // Один бросок 2% за жизнь машины, в момент входа в зону реакции.
+    if (reactionActive && playerOnOncoming && oncoming && !car.changingLane
+        && car.oncoming.phase === 'idle' && !car.oncoming.rolled && inReactionRange(aheadOdo)) {
+      if (rollOncoming(car.oncoming)) {
+        const alt = chooseOncomingLane(lanes, car.laneIdx, (candidate) => laneFree(car, candidate, lanes));
+        const toLat = alt == null ? car.lateralOffset : (lanes[alt]?.offset ?? car.lateralOffset);
+        beginOncomingManeuver(car.oncoming, alt, car.lateralOffset, toLat);
+        if (alt != null) {
+          car.targetLaneIdx = alt;
+          car.changingLane = true;
+        }
+      }
+    }
+
+    // Кувырок и лежание: обычное движение выключено, но машина остаётся активной
+    // и твёрдой для существующей коллизии meetBike.
+    /** @type {ReturnType<typeof stepTrafficCar>} */
+    let step;
+    if (frozen) {
+      car.speedKmh = 0;
+      step = stepTrafficCar({ ...car, s: car.roadS }, 0, lanes, flow);
+      stepOncomingTumble(car.oncoming, dt);
+      if (car.oncoming.phase === 'down' && stepOncomingDown(car.oncoming, dt)) {
+        hide(car);
         continue;
       }
     } else {
-      const p = road.pose(car.roadS);
-      if (Math.hypot(p.x - here.x, p.z - here.z) > OFF_ROUTE_KEEP_M) {
-        resetTrafficVehicle(car, G.playerS + 230 + Math.random() * 130);
+      const laneSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : car.speedKmh);
+      // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
+      const ahead = leaderOf(car, oncoming ? -1 : 1);
+      let targetSpeed = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
+      // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
+      if (squeezed) targetSpeed = Math.min(targetSpeed, laneSpeed * 0.6);
+      car.speedKmh += (targetSpeed - car.speedKmh) * Math.min(1, dt * 1.6);
+      if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, targetSpeed);
+
+      const wasFlashing = car.flashReactTimer > 0;
+      step = stepTrafficCar({ ...car, s: car.roadS }, dt, lanes, flow);
+      faceTraffic(car, flow, dt);
+      car.lateralOffset = step.lateralOffset;
+      car.steerAngle = step.steerAngle;
+      car.laneIdx = step.laneIdx;
+      car.changingLane = step.changingLane;
+      car.flashReactTimer = step.flashReactTimer;
+      if (!moveAlongNetwork(car, step.s - car.roadS)) {
+        hide(car);
         continue;
       }
+      lanes = lanesOf(car);
+      if (car.laneIdx < 0) settleCarLane(car, lanes);
+      car.s = G.roads.odoOf(car.roadId, car.roadS);
+
+      if (wasFlashing) blinkAlert(car, now);
+
+      // На маршруте — привычное окно вокруг байка. Вне маршрута — пока машину видно.
+      const recycledRoad = net.get(car.roadId);
+      if (car.s != null) {
+        const recycle = trafficRecycle(car.s, G.playerS);
+        if (recycle) {
+          resetTrafficVehicle(car, recycle.base + Math.random() * recycle.spread);
+          continue;
+        }
+      } else {
+        const rp = recycledRoad.pose(car.roadS);
+        if (Math.hypot(rp.x - here.x, rp.z - here.z) > OFF_ROUTE_KEEP_M) {
+          resetTrafficVehicle(car, G.playerS + 230 + Math.random() * 130);
+          continue;
+        }
+      }
+
+      const end = stepOncomingManeuver(car.oncoming, dt, car.changingLane, playerOnOncoming);
+      maneuverEnded = end !== 'none';
+      if (end === 'tumble') car.speedKmh = Math.min(car.speedKmh, 24);
     }
 
-    const oncoming = flow < 0;
-    holdForRepair(car, oncoming, lanes);
+    if (car.oncoming.phase === 'maneuver') setOncomingBlinker(car, true, now);
+    else if ((maneuverEnded || blinkerWasOn) && car.flashReactTimer <= 0) clearOncomingBlinker(car);
 
+    const tumbling = car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down';
+    if (!tumbling) holdForRepair(car, oncoming, lanes);
+
+    const road = net.get(car.roadId);
     // Lat машины в кадре дороги байка: только так их можно сравнить.
     const odo = car.s;
-    const carLat = odo == null ? NaN : G.roads.carry(car.lateralOffset, G.playerS, odo);
-    if (odo != null) {
+    const carVisualLat = car.lateralOffset + car.oncoming.lateral;
+    const carLat = odo == null ? NaN : G.roads.carry(carVisualLat, G.playerS, odo);
+    if (odo != null && !tumbling) {
       const nudge = menuTrafficNudge(odo, carLat, G.playerS, G.laneOffset, menuDemo);
       if (nudge != null) {
         car.roadS += nudge - odo;
@@ -116,7 +206,10 @@ function updateTraffic(dt, now, isQute) {
     }
 
     const vehicleYaw = car.heading - car.steerAngle * 0.45;
-    G.placeOnNetwork(car.model.root, road, car.roadS, car.lateralOffset, 0, vehicleYaw);
+    G.placeOnNetwork(
+      car.model.root, road, car.roadS, carVisualLat,
+      car.oncoming.height, vehicleYaw, car.oncoming.pitch, car.oncoming.roll,
+    );
     car.model.root.visible = true;
 
     const p = car.model.root.position;

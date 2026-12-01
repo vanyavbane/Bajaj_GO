@@ -4,7 +4,40 @@
  * Мигалка и поворотники, пока машина реагирует на дальний свет; LOD вдали;
  * колёса и руль вблизи.
  * ========================================================================= */
+import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import { G } from '../state.js';
+
+/** Вспышка дальнего: только scale своих спрайтов, общий материал не трогаем. */
+export function setHeadGlow(car, on) {
+  const glows = car.model.headGlows;
+  if (!glows) return;
+  const base = glows[0] && glows[0].userData.baseGlowScale;
+  const k = on && base ? ONCOMING_PARAMS.flashScale : 1;
+  for (const glow of glows) {
+    const own = glow.userData.baseGlowScale || base;
+    if (!own) continue;
+    const x = own[0] * k;
+    const y = own[1] * k;
+    if (glow.scale.x !== x || glow.scale.y !== y) glow.scale.set(x, y, 1);
+  }
+}
+
+/** Быстрый сброс при спавне, hide и уходе со встречки. */
+export function clearHeadGlow(car) {
+  setHeadGlow(car, false);
+}
+
+/** Поворотник во время манёвра встречки; общий amber-материал не трогаем. */
+export function setOncomingBlinker(car, on, now) {
+  if (!car.model.blinkers) return;
+  const visible = on && Math.floor(now / 120) % 2 === 0;
+  for (const blinker of car.model.blinkers) blinker.visible = visible;
+}
+
+export function clearOncomingBlinker(car) {
+  if (!car.model.blinkers) return;
+  for (const blinker of car.model.blinkers) blinker.visible = false;
+}
 
 /** Мигает, пока идёт реакция на дальний свет; по её концу гаснет. */
 export function blinkAlert(car, now) {

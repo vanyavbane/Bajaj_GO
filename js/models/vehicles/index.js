@@ -92,6 +92,13 @@ export function createVehicleModel(type, colorHex, variant = 0) {
   mergeStatic(loDetail, { keep: moving });
   for (const spin of wheels) mergeStatic(spin);
 
+  // Спрайты фар не склеиваются: яркость встречки меняется на каждую машину
+  // своим scale, общий glow-материал из lighting.js остаётся нетронутым.
+  const headGlows = [];
+  root.traverse((obj) => {
+    if (obj.userData.headGlow) headGlows.push(obj);
+  });
+
   return {
     root,
     hiDetail,
@@ -100,6 +107,7 @@ export function createVehicleModel(type, colorHex, variant = 0) {
     frontPivots,
     alertSprite,
     blinkers,
+    headGlows,
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,

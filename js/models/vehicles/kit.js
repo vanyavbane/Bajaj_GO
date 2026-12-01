@@ -258,6 +258,8 @@ export function addHeadlight(parent, x, y, z, w, h) {
   const glare = new THREE.Sprite(getHeadGlowMat());
   glare.position.set(x, y, z - 0.07);
   glare.scale.set(0.95, 0.95, 1);
+  glare.userData.headGlow = true;
+  glare.userData.baseGlowScale = [glare.scale.x, glare.scale.y];
   parent.add(glare);
 }
 

@@ -4,6 +4,7 @@ import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { WalkerStepState } from './engine/ride/walker.ts';
 import type { BiomeDef, TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
+import type { OncomingState } from './engine/traffic/oncoming.js';
 import type { HandoffEvent, Ride, RoadNetwork } from './engine/road/network.js';
 import type { BiomeMix, Road, RoadLane, Section } from './engine/road/road.js';
 import type { RouteView } from './engine/road/route.js';
@@ -179,6 +180,7 @@ export interface TrafficCar {
     frontPivots: Array<{ rotation: THREE.Euler }>;
     alertSprite: THREE.Object3D;
     blinkers?: THREE.Object3D[];
+    headGlows: THREE.Sprite[];
     halfWidth: number;
     halfLength: number;
     roofHeight: number;
@@ -203,6 +205,8 @@ export interface TrafficCar {
   steerAngle: number;
   nearMissAwarded: boolean;
   jumpedInCurrentJump: boolean;
+  /** Реакция на игрока, поехавшего по встречке: моргание, манёвр, кувырок. */
+  oncoming: OncomingState;
   active: boolean;
   retiring: boolean;
   /** Машина стоит в очереди перед ремонтом и не рециклится. */
@@ -408,7 +412,16 @@ export interface GameState {
   junctionView: 0 | 1;
   /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads/. */
   roads: RoadsApi;
-  placeOnNetwork: (obj: THREE.Object3D, road: Road, s: number, lat?: number, heightOffset?: number, extraYaw?: number) => void;
+  placeOnNetwork: (
+    obj: THREE.Object3D,
+    road: Road,
+    s: number,
+    lat?: number,
+    heightOffset?: number,
+    extraYaw?: number,
+    extraPitch?: number,
+    extraRoll?: number,
+  ) => void;
   onRoadHandoff?: (event: HandoffEvent) => void;
   onBiomeEntered?: (biome: number) => void;
   medianBlocksBike: (s: number, lat: number, halfPlayer: number) => { lat: number; clear: number } | null;

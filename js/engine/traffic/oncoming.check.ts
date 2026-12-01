@@ -1,0 +1,91 @@
+/** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
+import {
+  ONCOMING_PARAMS,
+  beginOncomingManeuver,
+  chooseOncomingLane,
+  createOncomingState,
+  inFlashRange,
+  inReactionRange,
+  resetOncomingState,
+  rollOncoming,
+  stepOncomingDown,
+  stepOncomingFlash,
+  stepOncomingManeuver,
+  stepOncomingTumble,
+} from './oncoming.ts';
+
+function assert(cond: boolean, message: string): void {
+  if (!cond) throw new Error(message);
+}
+
+const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
+
+/* ---------- Дистанции ---------- */
+assert(!inFlashRange(19) && inFlashRange(20) && inFlashRange(80) && !inFlashRange(81), 'окно моргания 20–80 м');
+assert(!inReactionRange(29) && inReactionRange(30) && inReactionRange(60) && !inReactionRange(61), 'окно броска 30–60 м');
+assert(!inFlashRange(Number.NaN) && !inReactionRange(Infinity), 'нечисловая дистанция не реакция');
+
+/* ---------- Моргание: три вспышки, пауза, сброс ---------- */
+const flash = createOncomingState();
+const pulses: boolean[] = [];
+for (let i = 0; i < 600; i++) pulses.push(stepOncomingFlash(flash, 1 / 60, true));
+const starts: number[] = [];
+for (let i = 1; i < pulses.length; i++) if (pulses[i] && !pulses[i - 1]) starts.push(i);
+assert(starts.length >= 9 && starts.length <= 12, `за 10 с должно быть около трёх серий по 3 вспышки, получено ${starts.length}`);
+assert(starts[2] - starts[1] > starts[3] - starts[2] + 40, 'между сериями пауза длиннее интервала вспышек');
+assert(stepOncomingFlash(flash, 1 / 60, false) === false && !flash.flashOn && flash.flashTimer === 0, 'снятие условия гасит моргание сразу');
+
+/* ---------- Шанс 2% один раз на машину ---------- */
+const miss = createOncomingState();
+assert(rollOncoming(miss, () => 0.5) === false && miss.rolled, 'не выпало — машина едет дальше');
+let calls = 0;
+const counting = () => { calls++; return 0; };
+assert(rollOncoming(miss, counting) === false && calls === 0, 'шанс не перебрасывается после неудачи');
+const hit = createOncomingState();
+assert(rollOncoming(hit, () => 0.01) === true, '2% сработало');
+assert(rollOncoming(hit, () => 0) === false, 'повторного срабатывания нет');
+
+/* ---------- Выбор полосы того же направления ---------- */
+const lanes = [
+  { index: 0, offset: -7, speed: 45, direction: 'against' as const, side: 'left' as const },
+  { index: 1, offset: -2, speed: 55, direction: 'against' as const, side: 'left' as const },
+  { index: 2, offset: 3, speed: 60, direction: 'with' as const, side: 'right' as const },
+];
+assert(chooseOncomingLane(lanes, 1, () => true) === 0, 'уход в соседнюю встречную полосу');
+assert(chooseOncomingLane(lanes, 1, () => false) === null, 'занято — перестроения нет');
+assert(chooseOncomingLane(lanes, 2, () => true) === null, 'попутная машина не участвует');
+
+/* ---------- Конец перестроения: кувырок только на встречке ---------- */
+const calm = createOncomingState();
+beginOncomingManeuver(calm, 0, -2, -7);
+assert(stepOncomingManeuver(calm, 0.1, true, false) === 'none', 'перестроение ещё идёт');
+assert(stepOncomingManeuver(calm, 0.1, false, false) === 'settle' && calm.phase === 'idle', 'ушёл со встречки — кувырка нет');
+assert(stepOncomingManeuver(calm, 0.1, false, true) === 'none', 'завершённый манёвр не повторяется');
+
+const spin = createOncomingState();
+beginOncomingManeuver(spin, 0, -2, -7);
+let ended = 'none';
+for (let i = 0; i < 120 && ended === 'none'; i++) ended = stepOncomingManeuver(spin, 1 / 60, true, true);
+assert(ended === 'tumble' && spin.phase === 'tumble', 'страховочный таймер тоже доводит до кувырка');
+
+/* ---------- Кувырок и лежание ---------- */
+let maxHeight = 0;
+for (let i = 0; i < 200; i++) {
+  stepOncomingTumble(spin, 1 / 60);
+  maxHeight = Math.max(maxHeight, spin.height);
+  if (spin.phase !== 'tumble') break;
+}
+assert(maxHeight > 1, 'кувырок с подскоком читается визуально');
+assert(spin.phase === 'down' && Math.abs(spin.roll) > 1.4 && spin.pitch > 6, 'машина легла на бок после оборота');
+assert(!stepOncomingDown(spin, 0.1), 'лежит ещё DOWN_S');
+let removed = false;
+for (let i = 0; i < 300; i++) if (stepOncomingDown(spin, 1 / 60)) { removed = true; break; }
+assert(removed, 'после лежания машина уходит в пул');
+
+const reused = createOncomingState();
+beginOncomingManeuver(reused, 0, -2, -7);
+stepOncomingTumble(reused, ONCOMING_PARAMS.tumbleS + 1);
+resetOncomingState(reused);
+assert(reused.phase === 'idle' && reused.roll === 0 && reused.height === 0 && !reused.rolled, 'сброс чистит позу и шанс');
+
+log?.('oncoming ok');
