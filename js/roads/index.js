@@ -21,7 +21,7 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import { anchorAt, anchorOdo, anchorPoint, anchorRoad, placeAtAnchor } from './anchor.js';
-import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, mkadWeight, weight, weights } from './biomes.js';
+import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, hospitalAllowed, mkadWeight, weight, weights } from './biomes.js';
 import { pruneLog, snapshot } from './debug.js';
 import { reset, step } from './drive.js';
 import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry.js';
@@ -61,6 +61,7 @@ export function initRoads() {
     weights,
     weight,
     dominant,
+    hospitalAllowed,
     cityWeight,
     mkadWeight,
     embankmentWeight,

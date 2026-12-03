@@ -38,6 +38,7 @@ export function startGame() {
   if (G.audio) G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
+  if (G.resetAmbulance) G.resetAmbulance();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
@@ -120,6 +121,7 @@ export function crashGame() {
   }
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
+  if (G.resetAmbulance) G.resetAmbulance();
   if (G.stopTilt) G.stopTilt();
   if (navigator.vibrate) navigator.vibrate(40);
 

@@ -55,6 +55,7 @@ export function renderMainMenu() {
   if (G.clearFeed) G.clearFeed();
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
+  if (G.resetAmbulance) G.resetAmbulance();
   if (G.audio) G.audio.stopRun();
 
   const b = G.selectedBike();

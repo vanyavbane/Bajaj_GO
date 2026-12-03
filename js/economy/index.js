@@ -14,7 +14,7 @@
 import { rubles, meters } from '../engine/economy/money.js';
 import { isWalkerBike } from '../engine/ride/walker.ts';
 import { G } from '../state.js';
-import { LIMP_MAX_SPEED, formatClock, orderPayout } from './catalog.js';
+import { LIMP_MAX_SPEED, formatClock, isHospitalExit, orderPayout } from './catalog.js';
 import { clearAccident, handleAccident } from './accident.js';
 import { openFuelEmpty, openStopMenu } from './menus.js';
 import { buildDeliveryMarker, createOrder, placeOrderForRun, tickOrder, updateDeliveryMarker } from './orders.js';
@@ -39,7 +39,13 @@ export function initEconomy() {
 
   buildStopTextures();
   buildDeliveryMarker();
-  onStopEntered(openStopMenu);
+  onStopEntered((exit) => {
+    if (isHospitalExit(exit && exit.type) && G.startAmbulance) {
+      G.startAmbulance(exit);
+      return;
+    }
+    openStopMenu(exit);
+  });
 
   let ecoSaveTimer = 0;
   let lastEcoHudDraw = 0;
@@ -51,6 +57,7 @@ export function initEconomy() {
     G.modalKind = '';
     G.accidentCooldown = 0;
     clearAccident();
+    if (G.resetAmbulance) G.resetAmbulance();
     ecoSaveTimer = 0;
     G.bankedOrderRun = 0;
     hideEcoToast();

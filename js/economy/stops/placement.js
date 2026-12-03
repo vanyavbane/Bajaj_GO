@@ -7,7 +7,7 @@
 import { outerLane } from '../../engine/road/lanes.js';
 import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
-import { EXIT_MAX_GAP, EXIT_MIN_GAP, RESTAURANT_EXIT_TYPES, SERVICE_EXIT_TYPES, isRestaurantExit } from '../catalog.js';
+import { EXIT_MAX_GAP, EXIT_MIN_GAP, HOSPITAL_EXIT_TYPE, RESTAURANT_EXIT_TYPES, SERVICE_EXIT_TYPES, isRestaurantExit } from '../catalog.js';
 import { eco } from '../store.js';
 import { exitPool, updateExitSign } from './models.js';
 
@@ -45,6 +45,12 @@ export const OFF_ROUTE_S = -1e9;
  * За концом известной дороги не встаёт (false): ждёт, пока сеть дорастёт.
  */
 export function seatStop(e, odo) {
+  // Остановка могла ждать места или переехать вперёд: проверяем биом уже
+  // в точке установки, а не только там, где тип выбирали.
+  if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(odo)) {
+    e.type = randomRestaurantType();
+    updateExitSign(e);
+  }
   const at = G.roads.locate(odo);
   if (at.s > at.road.length) {
     e.anchor = null;
@@ -76,10 +82,11 @@ function randomRestaurantType() {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-/** Приоритет: АЗС → ресторан (если нет заказа) → СТО → тюнинг. */
-export function chooseExitType() {
+/** Приоритет: АЗС → больница (где биом разрешает) → ресторан (если нет заказа) → СТО → тюнинг. */
+export function chooseExitType(s = G.playerS + 600) {
   const ahead = exitPool.filter(o => o.s > G.playerS - 10).map(o => o.type);
   if (!ahead.includes('fuel')) return 'fuel';
+  if (G.roads.hospitalAllowed(s) && !ahead.includes(HOSPITAL_EXIT_TYPE)) return HOSPITAL_EXIT_TYPE;
   if (!eco.order && !ahead.some(isRestaurantExit)) return randomRestaurantType();
   if (!ahead.includes('sto')) return 'sto';
   if (!ahead.includes('tuning')) return 'tuning';
@@ -89,14 +96,22 @@ export function chooseExitType() {
   return SERVICE_EXIT_TYPES[Math.floor(Math.random() * SERVICE_EXIT_TYPES.length)];
 }
 
-/** Начало заезда: три сервиса и два разных ресторана впереди. */
+/** Начало заезда: сервисы, больница (где можно) и рестораны впереди. */
 export function resetStops() {
   let s = G.playerS + 360;
   const restOrder = RESTAURANT_EXIT_TYPES.slice().sort(() => Math.random() - 0.5);
-  const rotation = ['fuel', restOrder[0], 'sto', restOrder[1], 'tuning'];
+  // Больница не встаёт в поле, горах и на вантовом мосту: там её место
+  // занимает второй ресторан, как было до неё.
+  const rotation = G.roads.hospitalAllowed(s)
+    ? ['fuel', HOSPITAL_EXIT_TYPE, 'sto', restOrder[0], 'tuning']
+    : ['fuel', restOrder[0], 'sto', restOrder[1], 'tuning'];
   for (let i = 0; i < exitPool.length; i++) {
     const e = exitPool[i];
-    e.type = rotation[i % rotation.length];
+    let type = rotation[i % rotation.length];
+    // Больница не встаёт в поле, горы или на вантовый мост: место остановки
+    // может оказаться в запрещённом биоме уже после первого шага ротации.
+    if (type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(s)) type = restOrder[1];
+    e.type = type;
     e.side = exitSideAt(s);
     e.used = false;
     e.zoneFlash = 0;

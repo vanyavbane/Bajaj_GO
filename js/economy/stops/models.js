@@ -6,11 +6,11 @@
 import * as THREE from 'three';
 import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
-import { EXIT_COUNT, isRestaurantExit } from '../catalog.js';
+import { EXIT_COUNT, isHospitalExit, isRestaurantExit } from '../catalog.js';
 import { stopTextures } from './textures.js';
 
-/** Зелёный — еда/заказы, жёлтый — сервис (АЗС, СТО, тюнинг). */
-const EXIT_MARKER_COLORS = { food: 0x3ce07d, service: 0xffd24a };
+/** Зелёный — еда/заказы, жёлтый — сервис, красный — больница. */
+const EXIT_MARKER_COLORS = { food: 0x3ce07d, service: 0xffd24a, hospital: 0xe53935 };
 
 /** Пул остановок. Лежит и на G.exitPool: его читают ремонт и отладка. */
 export const exitPool = [];
@@ -123,8 +123,10 @@ export function updateExitSign(exit) {
   exit.signMat.needsUpdate = true;
 
   // Маркерная зона: цвет по типу точки интереса + своя иконка и подпись
-  const isFood = isRestaurantExit(exit.type);
-  exit.zoneMat.color.setHex(isFood ? EXIT_MARKER_COLORS.food : EXIT_MARKER_COLORS.service);
+  const color = isRestaurantExit(exit.type)
+    ? EXIT_MARKER_COLORS.food
+    : (isHospitalExit(exit.type) ? EXIT_MARKER_COLORS.hospital : EXIT_MARKER_COLORS.service);
+  exit.zoneMat.color.setHex(color);
   exit.iconSprite.material.map = stopTextures().icons[exit.type];
   exit.iconSprite.material.needsUpdate = true;
   exit.labelSprite.material.map = stopTextures().labels[exit.type];

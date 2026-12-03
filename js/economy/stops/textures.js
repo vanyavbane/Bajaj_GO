@@ -7,7 +7,7 @@
 import { canvasFont } from '@bajajgo/design';
 import { iconPaths } from '@bajajgo/design';
 import { G } from '../../state.js';
-import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_META, EXIT_TYPES, isRestaurantExit } from '../catalog.js';
+import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_META, EXIT_TYPES, isHospitalExit, isRestaurantExit } from '../catalog.js';
 
 let textures = null;
 
@@ -132,10 +132,15 @@ function buildExitZoneTexture() {
   });
 }
 
-function buildExitIconTexture(type) {
-  const isFood = isRestaurantExit(type);
+function exitAccent(type) {
   const meta = EXIT_META[type];
-  const color = isFood ? (meta.color || '#3ce07d') : '#ffd24a';
+  if (isRestaurantExit(type)) return meta.color || '#3ce07d';
+  if (isHospitalExit(type)) return meta.color || '#e53935';
+  return '#ffd24a';
+}
+
+function buildExitIconTexture(type) {
+  const color = exitAccent(type);
   const glyph = EXIT_HINT_ICONS[type];
   return G.createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
@@ -156,9 +161,7 @@ function buildExitIconTexture(type) {
 }
 
 function buildExitLabelTexture(type) {
-  const isFood = isRestaurantExit(type);
-  const meta = EXIT_META[type];
-  const color = isFood ? (meta.color || '#3ce07d') : '#ffd24a';
+  const color = exitAccent(type);
   const title = EXIT_HINT_LABELS[type];
   return G.createCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);

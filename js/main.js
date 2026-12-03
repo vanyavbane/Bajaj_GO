@@ -1,5 +1,6 @@
 import { fontsReady } from '@bajajgo/design';
 import { initAdManager } from './ads/index.js';
+import { initAmbulance } from './ambulance/index.js';
 import { initAudio } from './audio/index.js';
 import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
@@ -73,6 +74,7 @@ function boot() {
   initPedestrians();
 
   initTraffic();
+  initAmbulance();
   initBike();
   initOutfit();
   initShopPreview();

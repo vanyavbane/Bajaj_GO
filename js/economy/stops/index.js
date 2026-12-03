@@ -56,7 +56,7 @@ export function updateStops(dt = 0) {
       // Остановка не встаёт в развязку: там полоса торможения и съезд.
       for (let tries = 0; tries < 25 && G.roads.nearJunction(maxS, 80); tries++) maxS += 120;
       e.side = exitSideAt(maxS);
-      e.type = chooseExitType();
+      e.type = chooseExitType(maxS);
       e.used = false;
       e.zoneFlash = 0;
       e.pulsePhase = Math.random() * Math.PI * 2;

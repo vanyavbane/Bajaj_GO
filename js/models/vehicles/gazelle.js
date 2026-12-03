@@ -54,7 +54,7 @@ export function buildGazelleCab(hiDetail, bodyMat, blinkers, idx, w, cabFront, c
   return { cabZ, cabLen, cabTop: cabBottom + cabHeight };
 }
 
-export function buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, isVan) {
+export function buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, isVan, roofMarkers = true) {
   const w = 3.84;
   const halfW = w / 2;
   const L = 6.1;
@@ -116,9 +116,11 @@ export function buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, b
 
   addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.0, 1.65, 0.46, 0.3, { heavy: true, dualRear: true, caliper: true });
 
-  // Маркеры на крыше кабины.
-  for (let i = -2; i <= 2; i += 1) {
-    b(hiDetail, 0.12, 0.07, 0.08, amberMat, i * 0.42, cab.cabTop + 0.03, cabFront + 0.45);
+  // Маркеры на крыше кабины. У скорой на их месте синие маячки.
+  if (roofMarkers) {
+    for (let i = -2; i <= 2; i += 1) {
+      b(hiDetail, 0.12, 0.07, 0.08, amberMat, i * 0.42, cab.cabTop + 0.03, cabFront + 0.45);
+    }
   }
 
   // LOD.

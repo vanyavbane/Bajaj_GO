@@ -144,6 +144,8 @@ function updateTraffic(dt, now, isQute) {
       let targetSpeed = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
       // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
       if (squeezed) targetSpeed = Math.min(targetSpeed, laneSpeed * 0.6);
+      // Скорая просит полосу, а соседняя занята: притормозить и пропустить.
+      if (car.ambulanceYield && !car.changingLane) targetSpeed = Math.min(targetSpeed, Math.max(0, car.speedKmh - 8));
       car.speedKmh += (targetSpeed - car.speedKmh) * Math.min(1, dt * 1.6);
       if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, targetSpeed);
 

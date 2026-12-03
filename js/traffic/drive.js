@@ -63,7 +63,7 @@ export function laneFree(car, lane, lanes) {
  * сеть тянет машину обратно к ходу, и она гналась бы за полосой до клина.
  */
 export function considerExit(car, lanes) {
-  if (!car.wantsExit || car.changingLane) return;
+  if (!car.wantsExit || car.changingLane || car.ambulanceYield) return;
   const aux = lanes.find((lane) => lane.aux === 'decel');
   if (!aux) return;
   const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);

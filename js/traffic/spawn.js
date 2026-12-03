@@ -209,6 +209,7 @@ export function resetTrafficVehicle(car, newS, lat = null) {
     }
   }
   car.model.alertSprite.visible = false;
+  car.ambulanceYield = false;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);
   clearHeadGlow(car);

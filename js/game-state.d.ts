@@ -211,6 +211,8 @@ export interface TrafficCar {
   retiring: boolean;
   /** Машина стоит в очереди перед ремонтом и не рециклится. */
   repairQueued?: boolean;
+  /** Скорая просит уступить: соседняя полоса занята — притормозить. */
+  ambulanceYield?: boolean;
 }
 
 /** Активный участок дорожных работ. */
@@ -526,6 +528,10 @@ export interface GameState {
   accidentCooldown: number;
   handleAccident: (car: TrafficCar | null) => void;
   resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
+  /** Скорая после «Больницы»: старт, кадр и сброс на выходе/аварии. js/ambulance/. */
+  startAmbulance: (exit?: { type?: string } | null) => void;
+  updateAmbulance: (dt: number, now: number) => void;
+  resetAmbulance: () => void;
   repairEvent: RepairEvent;
   repairPool: RepairSlot[];
   repairProgress: number;
@@ -608,6 +614,8 @@ export interface RoadsApi {
   weights: (s: number) => number[];
   weight: (s: number, biome: number) => number;
   dominant: (s: number) => number;
+  /** Можно ли поставить «Больницу» в точке: поля, горы и вантовый мост не подходят. */
+  hospitalAllowed: (s: number) => boolean;
   cityWeight: (s: number) => number;
   mkadWeight: (s: number) => number;
   embankmentWeight: (s: number) => number;

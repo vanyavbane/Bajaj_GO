@@ -27,6 +27,7 @@ interface Window {
     forceRepair: (...args: unknown[]) => unknown;
     repairApproach: (offset?: number, lane?: number) => unknown;
     repairSnapshot: () => unknown;
+    ambulance: () => unknown;
     roads: () => { text: string; [key: string]: unknown };
     restoreStats: () => unknown;
     G?: unknown;

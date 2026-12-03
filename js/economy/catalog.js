@@ -43,13 +43,15 @@ export const RESTAURANTS = [
 // Каждый ресторан — отдельная остановка со своим типом rest_0…rest_6.
 export const RESTAURANT_EXIT_TYPES = RESTAURANTS.map((_, i) => 'rest_' + i);
 export const SERVICE_EXIT_TYPES = ['fuel', 'sto', 'tuning'];
-export const EXIT_TYPES = [...SERVICE_EXIT_TYPES, ...RESTAURANT_EXIT_TYPES];
+export const HOSPITAL_EXIT_TYPE = 'hospital';
+export const EXIT_TYPES = [...SERVICE_EXIT_TYPES, HOSPITAL_EXIT_TYPE, ...RESTAURANT_EXIT_TYPES];
 
 /** Щит остановки: заголовок, подпись, плашка и цвет. */
 export const EXIT_META = {
-  fuel:   { title: 'АЗС',    sub: 'ДО 50 КМ/Ч',    badge: 'FUEL' },
-  sto:    { title: 'СТО',    sub: 'ДО 50 КМ/Ч',    badge: 'STO' },
-  tuning: { title: 'ТЮНИНГ', sub: 'ДО 50 КМ/Ч',    badge: 'TUNE' }
+  fuel:     { title: 'АЗС',      sub: 'ДО 50 КМ/Ч',    badge: 'FUEL' },
+  sto:      { title: 'СТО',      sub: 'ДО 50 КМ/Ч',    badge: 'STO' },
+  tuning:   { title: 'ТЮНИНГ',   sub: 'ДО 50 КМ/Ч',    badge: 'TUNE' },
+  hospital: { title: 'БОЛЬНИЦА', sub: 'ДО 50 КМ/Ч',    badge: 'СКОРАЯ', color: '#e53935' }
 };
 for (let i = 0; i < RESTAURANTS.length; i++) {
   const r = RESTAURANTS[i];
@@ -62,8 +64,8 @@ for (let i = 0; i < RESTAURANTS.length; i++) {
 }
 
 /** Иконка и подпись остановки в подсказке и над маркерной зоной. */
-export const EXIT_HINT_ICONS = { fuel: 'fuel-pump', sto: 'wrench', tuning: 'tools' };
-export const EXIT_HINT_LABELS = { fuel: 'АЗС', sto: 'СТО', tuning: 'ТЮНИНГ' };
+export const EXIT_HINT_ICONS = { fuel: 'fuel-pump', sto: 'wrench', tuning: 'tools', hospital: 'hospital' };
+export const EXIT_HINT_LABELS = { fuel: 'АЗС', sto: 'СТО', tuning: 'ТЮНИНГ', hospital: 'БОЛЬНИЦА' };
 for (let i = 0; i < RESTAURANTS.length; i++) {
   EXIT_HINT_ICONS['rest_' + i] = RESTAURANTS[i].icon;
   EXIT_HINT_LABELS['rest_' + i] = RESTAURANTS[i].name;
@@ -71,6 +73,10 @@ for (let i = 0; i < RESTAURANTS.length; i++) {
 
 export function isRestaurantExit(type) {
   return typeof type === 'string' && type.startsWith('rest_');
+}
+
+export function isHospitalExit(type) {
+  return type === HOSPITAL_EXIT_TYPE;
 }
 
 export function restaurantIndex(type) {

@@ -10,6 +10,8 @@ import { world } from './world.js';
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
+/** Больницу не ставим в полях, горах и на вантовом мосту. */
+const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), biomeIndexOf('cable_bridge')]);
 
 export function weights(s) {
   const mix = world.route.biome(s);
@@ -30,6 +32,11 @@ export function weight(s, biome) {
 export function dominant(s) {
   const mix = world.route.biome(s);
   return mix.t < 0.5 ? mix.from : mix.to;
+}
+
+/** Можно ли поставить больницу в точке маршрута. Проверка при выборе места, не в кадре. */
+export function hospitalAllowed(s) {
+  return !HOSPITAL_FORBIDDEN.has(dominant(s));
 }
 
 export const cityWeight = (s) => weight(s, CITY);
