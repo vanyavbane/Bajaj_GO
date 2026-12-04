@@ -30,7 +30,7 @@ const VIEWPORTS = [
 /** Экран: что сделать в странице, чтобы он открылся. Перед каждым — главное меню. */
 const SCREENS = [
   ['menu', ``],
-  ['shop', `document.getElementById('mm-shop').click();`],
+  ['shop', `document.getElementById('mm-change-bike').click();`],
   ['settings', `document.getElementById('mm-settings').click();`],
   ['outfit', `document.getElementById('mm-outfit').click();`],
   ['achievements', `document.getElementById('mm-achievements').click();`],

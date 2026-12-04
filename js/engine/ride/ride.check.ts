@@ -54,6 +54,44 @@ const DT = 1 / 60;
   assert(Math.abs(hard.laneOffset - full.laneOffset) < 1e-12, 'наклон обрезается до ±1');
 }
 
+/* ---------- Руль на высокой скорости: резче, но без рывка ---------- */
+{
+  const baseHigh: SteerSpec = {
+    left: false, right: true, steer: 1, brake: false, speed: 160, airborne: false, curvature: 0.012,
+    isYura: false, wideTires: false, upgradedBrakes: false, roadEdge: 20, roadEdgeMin: -20, roadEdgeMax: 20,
+  };
+  const run = (spec: SteerSpec): SteerBody => {
+    let b: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 };
+    for (let i = 0; i < 60; i++) b = stepSteer(b, DT, i * 16, spec);
+    return b;
+  };
+
+  // Шпилька на 160: полный руль уверенно вводит в поворот, полруля держит дугу.
+  const full = run(baseHigh);
+  assert(full.laneOffset > 2, `на 160 км/ч полный руль входит в дугу (${full.laneOffset.toFixed(2)} м)`);
+  const half = run({ ...baseHigh, steer: 0.5 });
+  assert(half.laneOffset > -1, `на 160 км/ч полруля удерживает дугу (${half.laneOffset.toFixed(2)} м)`);
+  // Без руля байк по-прежнему выносит наружу — руль обязателен.
+  const none = run({ ...baseHigh, steer: 0 });
+  assert(none.laneOffset < -1, `без руля на 160 км/ч байк выносит наружу (${none.laneOffset.toFixed(2)} м)`);
+  // И на 200 руль остаётся рабочим, а не «ватным».
+  const fast = run({ ...baseHigh, speed: 200 });
+  assert(fast.laneOffset > 2, `на 200 км/ч руль закладывает дугу (${fast.laneOffset.toFixed(2)} м)`);
+
+  // Формулы непрерывны: на границах режимов нет скачка отклика.
+  const step = (speed: number): SteerBody => stepSteer(
+    { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 },
+    DT, 0, { ...baseHigh, speed, curvature: 0.01, steer: 0.6 },
+  );
+  for (const edge of [40, 90, 180]) {
+    const lo = step(edge - 0.01);
+    const hi = step(edge + 0.01);
+    assert(Math.abs(lo.lateralVelocity - hi.lateralVelocity) < 0.01,
+      `руль не прыгает на ${edge} км/ч (${lo.lateralVelocity.toFixed(3)} / ${hi.lateralVelocity.toFixed(3)})`);
+    assert(Math.abs(lo.steerVisual - hi.steerVisual) < 0.001, `визуальный руль не прыгает на ${edge} км/ч`);
+  }
+}
+
 /* ---------- Скорость: газ, тормоз, накат ---------- */
 {
   const spec = { gas: true, brake: false, maxSpeed: 140, accel: 40, brakeDecel: 90, isQute: false };

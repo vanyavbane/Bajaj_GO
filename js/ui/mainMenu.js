@@ -69,10 +69,9 @@ export function renderMainMenu() {
   showScreen('main', hubScreen({
     start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: G.biomeRouteText ? G.biomeRouteText() : '' }),
     items: [
-      hubItem({ id: 'mm-shop', index: 1, label: 'Гараж', meta: `${G.bikeCatalog.length} мотоциклов` }),
-      hubItem({ id: 'mm-outfit', index: 2, label: 'Экипировка' }),
-      hubItem({ id: 'mm-achievements', index: 3, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
-      hubItem({ id: 'mm-settings', index: 4, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
+      hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
+      hubItem({ id: 'mm-achievements', index: 2, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
+      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
     ].join(''),
     status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
     bike: hubBike({
@@ -94,7 +93,6 @@ export function renderMainMenu() {
   G.syncVehicleAndCameraVisibility(true);
 
   $('mm-start').addEventListener('click', startGame);
-  $('mm-shop').addEventListener('click', renderShop);
   $('mm-change-bike').addEventListener('click', renderShop);
   $('mm-outfit').addEventListener('click', renderOutfit);
   $('mm-achievements').addEventListener('click', renderAchievements);

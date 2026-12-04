@@ -13,12 +13,12 @@
  *
  * Компьютер и телефон в ландшафте — три колонки:
  *   ┌────────────┬────────────────┬────────────┐
- *   │            │ заказ          │      пауза │ 1 верх
- *   │ лента      │ развилка       │    бейджи  │ 2 середина (1fr)
- *   │ состояние  │ подсказка      │            │ 3
- *   │ байка      │ тост           │            │ 4
- *   │            │ клавиши        │ (кнопки*)  │ 5
- *   │ спидометр  │                │ кнопки     │ 6 низ
+ *   │ лента      │ заказ          │      пауза │ 1 верх
+ *   │            │ развилка       │    бейджи  │ 2 середина (1fr)
+ *   │            │ подсказка      │            │ 3
+ *   │            │ тост           │            │ 4
+ *   │ спидометр  │ клавиши        │ (кнопки*)  │ 5
+ *   │ байк       │                │ кнопки     │ 6 низ
  *   └────────────┴────────────────┴────────────┘
  *   * в режиме джойстика: джойстик внизу, кнопки над ним.
  * Телефон в портрете — две колонки, всё друг под другом (см. ниже).
@@ -83,20 +83,20 @@
 #hud-frame #order-hud { grid-area: 1 / 2; justify-self: center; align-self: start; }
 #hud-frame #btn-pause { grid-area: 1 / 3; justify-self: end; align-self: start; }
 
-/* ---------- Середина ---------- */
-/* События — по центру, над мотоциклом: туда смотрят на ходу, а не в угол.
- * Колонка фиксированной ширины прижата к низу: новое событие — ближе к байку. */
+/* ---------- Верх слева ---------- */
+/* События — в левом верхнем углу, вне дороги: прыжки, достижения и лента
+ * не закрывают вид на шпильку и не спорят с заказом по центру. */
 #hud-frame #notice-stack {
-  grid-area: 2 / 2;
-  align-self: end;
-  justify-self: center;
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  justify-self: start;
   width: min(340px, 100%);
   max-height: 100%;
-  align-items: stretch;
+  align-items: flex-start;
 }
 #hud-frame #notice-stack > *,
 #hud-frame #notice-stack .feed-item { width: 100%; align-self: stretch; }
-#hud-frame #notice-stack .feed-item { justify-content: center; }
+#hud-frame #notice-stack .feed-item { justify-content: flex-start; }
 #hud-frame #notice-stack > #event-feed { align-items: stretch; }
 /* Баннер локации заменён плашкой ленты (biome.js). */
 #hud-frame #biome-banner { display: none; }
@@ -109,11 +109,10 @@
 #hud-frame #bottom { grid-area: 5 / 2; justify-self: center; align-self: end; }
 
 /* ---------- Низ: левая колонка ---------- */
-/* Третье лицо: состояние байка над спидометром. Кокпит: спидометра нет —
- * состояние опускается до самого низа. */
-#hud-frame #eco-hud { grid-column: 1; grid-row: 3 / 6; align-self: end; justify-self: start; }
-#hud-frame #hud:not(.third-person) #eco-hud { grid-row: 3 / 7; }
-#hud-frame #tp-hud { grid-area: 6 / 1; align-self: end; justify-self: start; }
+/* Состояние байка — в самом левом нижнем углу, чтобы не закрывать дорогу.
+ * Спидометр стоит над ним; в кокпите его нет — состояние остаётся внизу. */
+#hud-frame #eco-hud { grid-area: 6 / 1; align-self: end; justify-self: start; }
+#hud-frame #tp-hud { grid-area: 5 / 1; align-self: end; justify-self: start; }
 
 /* ---------- Низ: правая колонка ---------- */
 #hud-frame #controls { grid-area: 6 / 3; justify-self: end; align-self: end; }
@@ -130,11 +129,12 @@
 /* =========================================================================
  * ТЕЛЕФОН В ПОРТРЕТЕ: всё друг под другом, низ — одной строкой
  *   заказ                  │ пауза
- *   бейджи · развилка · лента (1fr) · подсказка · тост
- *   спидометр │ состояние байка           ← одна строка, по половине
+ *   бейджи · развилка
+ *   лента (1fr, сверху слева) · подсказка · тост
+ *   состояние байка │ спидометр   ← одна строка, по половине
  *   кнопки (справа)  или  свет+камера │ джойстик
- * В кокпите спидометр — на приборке, а состояние байка уходит наверх, под
- * паузу: низ экрана занят 3D-приборкой, на неё ничего не кладём.
+ * В кокпите спидометр скрыт, а состояние байка остаётся слева внизу — на
+ * приборной панели, как и просит вид от первого лица.
  * ========================================================================= */
 @media (max-width: 680px) and (orientation: portrait) {
   #hud-frame {
@@ -149,14 +149,15 @@
   #hud-frame #btn-pause { grid-area: 1 / 3; }
   #hud-frame #status-badges { grid-area: 2 / 1 / 3 / 4; }
   #hud-frame #split-banner { grid-area: 3 / 1 / 4 / 4; justify-self: stretch; }
-  #hud-frame #notice-stack { grid-area: 4 / 1 / 5 / 4; justify-self: center; }
+  #hud-frame #notice-stack { grid-area: 4 / 1 / 5 / 4; justify-self: start; align-self: start; }
   #hud-frame #hint { grid-area: 5 / 1 / 6 / 4; }
   #hud-frame #eco-toast { grid-area: 6 / 1 / 7 / 4; }
   #hud-frame #bottom { display: none; }
 
-  #hud-frame #tp-hud { grid-area: 7 / 1; justify-self: stretch; }
-  #hud-frame #eco-hud { grid-area: 7 / 2 / 8 / 4; justify-self: stretch; align-self: stretch; width: auto; }
-  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 2 / 2 / 3 / 4; align-self: start; }
+  /* Топливо и техсостояние — влево вниз, спидометр — справа от него. */
+  #hud-frame #tp-hud { grid-area: 7 / 2 / 8 / 4; justify-self: stretch; }
+  #hud-frame #eco-hud { grid-area: 7 / 1; justify-self: stretch; align-self: stretch; width: auto; }
+  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 7 / 1; align-self: stretch; }
 
   #hud-frame #controls { grid-area: 8 / 1 / 9 / 4; }
   #hud-frame #controls.stick-mode { grid-area: 8 / 1; justify-self: start; align-self: end; }
@@ -182,7 +183,8 @@
   }
   #hud-frame #hint,
   #hud-frame #bottom { display: none; }
-  #hud-frame #notice-stack { grid-area: 2 / 2; }
+  #hud-frame #notice-stack { grid-area: 1 / 1 / 3 / 2; justify-self: start; align-self: start; }
+  #hud-frame #tp-hud { grid-area: 5 / 1; justify-self: start; align-self: end; }
   #hud-frame #eco-hud,
-  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 6 / 2; justify-self: center; align-self: end; width: min(260px, 100%); }
+  #hud-frame #hud:not(.third-person) #eco-hud { grid-area: 6 / 1; justify-self: start; align-self: end; width: min(260px, 100%); }
 }

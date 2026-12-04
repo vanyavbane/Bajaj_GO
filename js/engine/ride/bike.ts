@@ -87,17 +87,28 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const wobblePenalty = wobbleTimer > 0 ? Math.sin(now * 0.045) * 2.4 : 0;
   if (wobbleTimer > 0) wobbleTimer -= dt;
 
-  const low = spec.speed < 90;
-  const lowFactor = clamp((90 - spec.speed) / 90, 0, 1);
-  const steerResp = low ? (7.5 + lowFactor * 4.5) : clamp(4.2 - (spec.speed - 90) / 140, 1.85, 4.2);
+  // Отклик руля не падает до «ватного» на скорости: кривая плавно переходит
+  // от 9.2 на малой к 5.2 на высокой, без скачка на 90 км/ч. Боковая скорость
+  // тоже растёт со скоростью, поэтому байк успевает заложить шпильку.
+  const fast = clamp((spec.speed - 40) / 140, 0, 1);
+  const slow = 1 - fast;
+  const steerResp = 9.2 * slow + 5.2 * fast;
   const steerVisual = body.steerVisual + (dir - body.steerVisual) * Math.min(1, dt * steerResp);
 
-  const targetLat = dir * (low ? (6.4 + lowFactor * 2.2) : (5.4 + spec.speed * 0.014)) * air;
-  const latInertia = low ? 11 : clamp(6.2 - (spec.speed - 90) / 95, 2.1, 6.2);
+  const targetLat = dir * (6.8 * slow + (9.4 + spec.speed * 0.024) * fast) * air;
+  // Инерция руля снижается мягко: на скорости байк отзывается быстрее, но
+  // остаётся предсказуемым и не дёргается от каждого кадра.
+  const latInertia = 10.4 * slow + 7.4 * fast;
   const lateralVelocity = body.lateralVelocity + (targetLat - body.lateralVelocity) * Math.min(1, dt * latInertia);
 
   const grip = (spec.wideTires ? 0.82 : 1) * (spec.brake && spec.upgradedBrakes ? 0.65 : 1);
-  const centrifugal = -spec.curvature * spec.speed * spec.speed * (spec.isYura ? 0.055 : 0.042) * grip;
+  // Центробежная сила растёт медленнее квадрата скорости: на 120+ км/ч она
+  // больше не пересиливает руль. Наклон в сторону поворота (|steer|) ещё и
+  // гасит её — чем активнее вход в дугу, тем увереннее байк держит шпильку.
+  const speedCurve = spec.speed * (spec.speed * 0.5 + 45);
+  const intoCurve = Math.sign(spec.curvature) * dir > 0 ? Math.abs(dir) : 0;
+  const centrifugal = -spec.curvature * speedCurve * (spec.isYura ? 0.050 : 0.038)
+    * grip * (1 - 0.6 * intoCurve);
   const slip = (spec.speed > 140 && Math.abs(dir - steerVisual) > 0.32)
     ? dir * (spec.speed - 140) * (spec.isYura ? 0.025 : 0.018) * grip
     : 0;
