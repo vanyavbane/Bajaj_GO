@@ -10,21 +10,23 @@ import {
   AMBULANCE_SPAWN_AHEAD_MAX_M,
   AMBULANCE_SPAWN_AHEAD_MIN_M,
   ambulanceBeacon,
+  ambulanceContact,
+  ambulanceKnockOffset,
   ambulanceLeadCorridor,
+  ambulanceShouldKnock,
   ambulanceShouldYield,
   ambulanceStopSpeedKmh,
   ambulanceTargetSpeedKmh,
   createAmbulanceState,
   stepAmbulance,
 } from '../engine/traffic/ambulance.js';
-import { worldMeters } from '../engine/ride/bike.js';
+import { playerHalfWidth, worldMeters } from '../engine/ride/bike.js';
+import { beginKnockedTumble } from '../engine/traffic/oncoming.js';
 import { besideWithLane, outerLane } from '../engine/road/lanes.js';
 import { G } from '../state.js';
 import { ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
 
-/** Ближе этого к машине впереди скорая уже тормозит, метры между бамперами. */
-const FOLLOW_GAP_M = 4;
 const BLOCK_LOOK_M = 34;
 const LANE_CHANGE_SPEED = 3.4;
 const SHOULDER_OFFSET_M = 1.1;
@@ -113,6 +115,8 @@ function blockerAhead() {
   let bestGap = Infinity;
   for (const car of G.trafficPool) {
     if (!car.active || car.roadId !== amb.roadId) continue;
+    // Уже сбитая машина не блокер: она летит на обочину и там остаётся.
+    if (car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down') continue;
     if (Math.abs(car.lateralOffset - amb.lateralOffset) > SAME_LANE_M) continue;
     const ahead = car.roadS - amb.roadS;
     if (ahead <= 0 || ahead > BLOCK_LOOK_M + car.model.halfLength) continue;
@@ -123,6 +127,22 @@ function blockerAhead() {
     }
   }
   return best;
+}
+
+/** Выбивает блокера с полосы: кувырок на обочину, машина остаётся лежать. */
+function knockBlocker(car) {
+  const road = roadOf(car.roadId);
+  if (!road) return;
+  const sec = road.section(car.roadS);
+  const shoulderLat = sec.right + SHOULDER_OFFSET_M + 0.3;
+  const { dir, distanceM } = ambulanceKnockOffset(car.lateralOffset, shoulderLat);
+  beginKnockedTumble(car.oncoming, dir, distanceM);
+  car.speedKmh = 0;
+  car.changingLane = false;
+  car.targetLaneIdx = car.laneIdx;
+  car.ambulanceYield = false;
+  if (car.model.alertSprite) car.model.alertSprite.visible = false;
+  if (car.model.blinkers) for (const blinker of car.model.blinkers) blinker.visible = false;
 }
 
 /** Трафик впереди на полосе скорой просит соседнюю попутную полосу. */
@@ -257,13 +277,9 @@ export function updateAmbulance(dt, _now) {
     return;
   }
 
-  // Игрок ушёл на другой сегмент: дороги скорой больше нет на его маршруте.
-  const odoNow = G.roads.odoOf(amb.roadId, amb.roadS);
-  if (odoNow == null) {
-    finishAmbulance();
-    return;
-  }
-  amb.s = odoNow;
+  // Дорога скорой может на время выпасть из прогноза маршрута — узел,
+  // развязка, смена биома. Это не конец: скорая продолжает ехать по сети.
+  amb.s = G.roads.odoOf(amb.roadId, amb.roadS);
 
   const road = roadOf(amb.roadId);
   const lanes = coreLanes(road, amb.roadS);
@@ -307,10 +323,15 @@ export function updateAmbulance(dt, _now) {
   } else {
     targetSpeed = ambulanceTargetSpeedKmh(G.speed);
     if (blocker) {
-      const room = Math.max(0, blocker.gap - FOLLOW_GAP_M);
-      if (room < 1) targetSpeed = Math.min(targetSpeed, 0);
-      else targetSpeed = Math.min(targetSpeed, Math.max(0, blocker.car.speedKmh - 6));
-      if (targetSpeed < ambulanceTargetSpeedKmh(G.speed) * 0.75) tryChangeLane();
+      // Свободная соседняя полоса — перестраиваемся. Если её нет, скорая
+      // не встаёт за блокером, а догоняет и выбивает его на обочину.
+      const laneFree = amb.changingLane || tryChangeLane();
+      if (laneFree) {
+        targetSpeed = Math.min(targetSpeed, Math.max(0, blocker.car.speedKmh + 4));
+      } else {
+        targetSpeed = Math.max(targetSpeed, blocker.car.speedKmh + 12);
+        if (ambulanceShouldKnock(blocker.gap, false)) knockBlocker(blocker.car);
+      }
     }
   }
 
@@ -335,15 +356,28 @@ export function updateAmbulance(dt, _now) {
     amb.lateralOffset = moved.ride.lat;
     amb.s = G.roads.odoOf(amb.roadId, amb.roadS);
     for (const wheel of amb.model.wheels) wheel.rotation.x -= move * 1.7;
-    // Ушла на дорогу, которой нет на маршруте игрока — значит, разъехались.
-    if (amb.s == null) {
-      finishAmbulance();
-      return;
-    }
   }
 
   // Одометр скорой считает только фактически пройденный путь.
   amb.state = stepAmbulance(amb.state, dt, move, amb.speedKmh);
+
+  // Байк задел скорую — смерть сразу, без окна лекарств и продолжения заезда.
+  if (amb.s != null) {
+    const hitLat = G.roads.carry(amb.lateralOffset, G.playerS, amb.s);
+    if (ambulanceContact({
+      dS: Math.abs(amb.s - G.playerS),
+      dLat: Math.abs(hitLat - G.laneOffset),
+      airborne: G.jumpState.airborne,
+      height: G.jumpState.height,
+      halfLength: amb.model.halfLength,
+      halfWidth: amb.model.halfWidth,
+      roofHeight: amb.model.roofHeight,
+      playerHalfW: playerHalfWidth(!!(G.frameStats && G.frameStats.isQute)),
+    })) {
+      G.crashGame();
+      return;
+    }
+  }
 
   // На остановке мигалки и сирена гаснут, объект ещё стоит 3–5 с.
   const lightsOn = amb.state.phase === 'approach' || amb.state.phase === 'stopping';
@@ -384,6 +418,13 @@ export function updateAmbulance(dt, _now) {
     amb.model.root, nowRoad, amb.roadS, amb.lateralOffset, 0.02,
     amb.steerAngle * 0.25, 0, -amb.steerAngle * 0.08,
   );
+
+  // Ушла на дорогу вне маршрута и скрылась из виду — только тогда заканчиваем.
+  if (amb.s == null) {
+    const here = G.roads.embed(G.playerS, G.laneOffset);
+    const p = amb.model.root.position;
+    if (Math.hypot(p.x - here.x, p.z - here.z) > 360) finishAmbulance();
+  }
 }
 
 /** Снимок для отладки и проверок: фаза, одометр, полоса и дистанция до байка. */

@@ -1,4 +1,5 @@
 /** Чистая логика скорой: параметры, фазы, одометр, мигалки. Без Three.js/DOM. */
+import { crashOverlap } from './contact.ts';
 
 export const AMBULANCE_MIN_SPEED_KMH = 55;
 export const AMBULANCE_RUN_M = 1500;
@@ -11,6 +12,11 @@ export const AMBULANCE_YIELD_LOOK_MIN_M = 6;
 export const AMBULANCE_YIELD_LOOK_MAX_M = 60;
 export const AMBULANCE_PLAYER_CORRIDOR_MIN_M = 8;
 export const AMBULANCE_PLAYER_CORRIDOR_MAX_M = 15;
+/** Бампер скорой почти коснулся блокера — пора выбивать его с полосы. */
+export const AMBULANCE_RAM_GAP_M = 1.2;
+/** Сбитая машина улетает вбок не меньше и не дальше этого, метры. */
+export const AMBULANCE_KNOCK_MIN_M = 2.4;
+export const AMBULANCE_KNOCK_MAX_M = 8;
 
 export type AmbulancePhase = 'approach' | 'stopping' | 'lingering' | 'done';
 
@@ -102,4 +108,51 @@ export function ambulanceShouldYield(
 export function ambulanceLeadCorridor(playerS: number, ambulanceS: number): boolean {
   const distAhead = ambulanceS - playerS;
   return distAhead >= AMBULANCE_PLAYER_CORRIDOR_MIN_M && distAhead <= AMBULANCE_PLAYER_CORRIDOR_MAX_M;
+}
+
+/**
+ * Пора выбивать блокера: соседняя полоса занята, машина ещё не в кувырке,
+ * а зазор между бамперами уже почти нулевой. `laneFree` — перестроение
+ * началось или свободная полоса есть.
+ */
+export function ambulanceShouldKnock(
+  gapM: number,
+  laneFree: boolean,
+  blockerTumbling = false,
+): boolean {
+  if (laneFree || blockerTumbling) return false;
+  return Number.isFinite(gapM) && gapM <= AMBULANCE_RAM_GAP_M;
+}
+
+/**
+ * Куда и насколько унести сбитую машину: знак — сторона обочины,
+ * расстояние ограничено, чтобы кузов не улетел через всю карту.
+ */
+export function ambulanceKnockOffset(
+  fromLat: number,
+  toLat: number,
+): { dir: 1 | -1; distanceM: number } {
+  const delta = (Number.isFinite(toLat) ? toLat : 0) - (Number.isFinite(fromLat) ? fromLat : 0);
+  const distanceM = Math.max(AMBULANCE_KNOCK_MIN_M, Math.min(AMBULANCE_KNOCK_MAX_M, Math.abs(delta)));
+  return { dir: delta < 0 ? -1 : 1, distanceM };
+}
+
+export interface AmbulanceContact {
+  dS: number;
+  dLat: number;
+  airborne: boolean;
+  height: number;
+  halfLength: number;
+  halfWidth: number;
+  roofHeight: number;
+  playerHalfW: number;
+}
+
+/**
+ * Байк задел скорую. Высокий прыжок над крышей — не удар; всё остальное —
+ * смертельное столкновение, без окна выбора лекарств.
+ */
+export function ambulanceContact(hit: AmbulanceContact): boolean {
+  if (hit.airborne && hit.height >= hit.roofHeight * 0.58) return false;
+  return crashOverlap(hit.dS, hit.dLat, hit.halfLength, hit.halfWidth, hit.playerHalfW);
 }

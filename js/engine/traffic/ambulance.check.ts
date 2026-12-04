@@ -1,10 +1,16 @@
 /** Проверки скорой: скорость, дистанции, фазы, мигалки и уступка. */
 import {
   AMBULANCE_BEACON_HZ,
+  AMBULANCE_KNOCK_MAX_M,
+  AMBULANCE_KNOCK_MIN_M,
   AMBULANCE_LINGER_S,
+  AMBULANCE_RAM_GAP_M,
   AMBULANCE_RUN_M,
   ambulanceBeacon,
+  ambulanceContact,
+  ambulanceKnockOffset,
   ambulanceLeadCorridor,
+  ambulanceShouldKnock,
   ambulanceShouldYield,
   ambulanceStopSpeedKmh,
   ambulanceTargetSpeedKmh,
@@ -56,3 +62,34 @@ for (let i = 0; i < 120; i++) {
 assert(left.filter((v) => v > 0.2).length > 10 && right.filter((v) => v > 0.2).length > 10, 'обе мигалки вспыхивают');
 assert(AMBULANCE_BEACON_HZ === 3, 'частота 3 Гц');
 assert(left.every((v, i) => !(v > 0.5 && right[i] > 0.5)), 'мигалки не горят одновременно');
+
+/* ---------- Выбивание блокера с полосы ---------- */
+assert(AMBULANCE_RAM_GAP_M > 0, 'зазор удара задан');
+assert(ambulanceShouldKnock(1.0, false) && !ambulanceShouldKnock(1.4, false), 'бьёт только вплотную');
+assert(!ambulanceShouldKnock(1.0, true), 'есть свободная полоса — не бьёт');
+assert(!ambulanceShouldKnock(1.0, false, true), 'уже кувыркается — повторно не бьёт');
+assert(!ambulanceShouldKnock(Number.NaN, false), 'нечисловой зазор не бьёт');
+
+const knockRight = ambulanceKnockOffset(2, 6.5);
+assert(knockRight.dir === 1 && knockRight.distanceM === 4.5, 'уносит вправо на обочину');
+const knockLeft = ambulanceKnockOffset(2, -8);
+assert(knockLeft.dir === -1 && knockLeft.distanceM === AMBULANCE_KNOCK_MAX_M, 'влево и не дальше предела');
+const knockNear = ambulanceKnockOffset(4, 4.5);
+assert(knockNear.distanceM === AMBULANCE_KNOCK_MIN_M, 'минимальный разлёт у самой обочины');
+
+/* ---------- Байк задел скорую — смерть ---------- */
+const contact = {
+  dS: 1,
+  dLat: 0.5,
+  airborne: false,
+  height: 0,
+  halfLength: 2.7,
+  halfWidth: 1.1,
+  roofHeight: 2.4,
+  playerHalfW: 0.38,
+};
+assert(ambulanceContact(contact), 'контакт с корпусом скорой — смерть');
+assert(!ambulanceContact({ ...contact, dS: 6 }), 'далеко — не контакт');
+assert(!ambulanceContact({ ...contact, dLat: 3 }), 'мимо — не контакт');
+assert(!ambulanceContact({ ...contact, airborne: true, height: 2.0 }), 'высокий прыжок над крышей не убивает');
+assert(ambulanceContact({ ...contact, airborne: true, height: 0.5 }), 'низкий полёт всё равно удар');

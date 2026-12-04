@@ -25,6 +25,10 @@ export const ONCOMING_PARAMS = Object.freeze({
   /** Кинематический кувырок и время «лежания» перед уходом в пул. */
   tumbleS: 2.6,
   downS: 3.5,
+  /** Сбитая скорой машина лежит на обочине дольше: игрок успевает проехать мимо. */
+  knockedDownS: 60,
+  /** Разлёт кувырка по умолчанию, метры от прежней оси. */
+  tumbleLateral: 1.1,
   chance: 0.02,
 } as const);
 
@@ -50,6 +54,10 @@ export interface OncomingState {
   roll: number;
   height: number;
   lateral: number;
+  /** На сколько метров кузов улетает вбок за кувырок. */
+  tumbleLateral: number;
+  /** Сбита скорой: улетает на обочину и лежит там долго. */
+  knocked: boolean;
 }
 
 export function createOncomingState(): OncomingState {
@@ -69,6 +77,8 @@ export function createOncomingState(): OncomingState {
     roll: 0,
     height: 0,
     lateral: 0,
+    tumbleLateral: ONCOMING_PARAMS.tumbleLateral,
+    knocked: false,
   };
 }
 
@@ -163,6 +173,30 @@ export function beginOncomingManeuver(
   state.roll = 0;
   state.height = 0;
   state.lateral = 0;
+  state.tumbleLateral = ONCOMING_PARAMS.tumbleLateral;
+  state.knocked = false;
+}
+
+/**
+ * Сбитая скорой машина: сразу кувырок, без манёвра и поворотника.
+ * `lateralM` — на сколько метров её уносит вбок (к обочине).
+ */
+export function beginKnockedTumble(
+  state: OncomingState,
+  dir: 1 | -1,
+  lateralM: number,
+): void {
+  state.phase = 'tumble';
+  state.targetLaneIdx = null;
+  state.wasChanging = false;
+  state.tumbleDir = dir;
+  state.tumbleTimer = ONCOMING_PARAMS.tumbleS;
+  state.tumbleLateral = Math.max(0.6, Number.isFinite(lateralM) ? Math.abs(lateralM) : ONCOMING_PARAMS.tumbleLateral);
+  state.knocked = true;
+  state.pitch = 0;
+  state.roll = 0;
+  state.height = 0;
+  state.lateral = 0;
 }
 
 export type ManeuverEnd = 'none' | 'settle' | 'tumble';
@@ -201,13 +235,13 @@ export function stepOncomingTumble(state: OncomingState, dt: number): void {
   const ease = 1 - (1 - t) * (1 - t);
   state.pitch = Math.PI * 2 * ease;
   state.roll = Math.PI * 0.5 * state.tumbleDir * ease;
-  state.height = Math.sin(Math.PI * ease) * 1.5;
-  state.lateral = Math.sin(Math.PI * ease) * 1.1 * state.tumbleDir;
+  state.height = Math.sin(Math.PI * ease) * (state.knocked ? 2.2 : 1.5);
+  state.lateral = Math.sin(Math.PI * ease) * state.tumbleLateral * state.tumbleDir;
   if (state.tumbleTimer <= 0) {
     state.phase = 'down';
-    state.downTimer = ONCOMING_PARAMS.downS;
+    state.downTimer = state.knocked ? ONCOMING_PARAMS.knockedDownS : ONCOMING_PARAMS.downS;
     state.height = 0.18;
-    state.lateral = 1.1 * state.tumbleDir;
+    state.lateral = state.tumbleLateral * state.tumbleDir;
   }
 }
 

@@ -1,6 +1,7 @@
 /** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
 import {
   ONCOMING_PARAMS,
+  beginKnockedTumble,
   beginOncomingManeuver,
   chooseOncomingLane,
   createOncomingState,
@@ -82,10 +83,27 @@ let removed = false;
 for (let i = 0; i < 300; i++) if (stepOncomingDown(spin, 1 / 60)) { removed = true; break; }
 assert(removed, 'после лежания машина уходит в пул');
 
+/* ---------- Сбитая скорой машина: сразу кувырок, обочина и долгое лежание ---------- */
+const knocked = createOncomingState();
+beginKnockedTumble(knocked, 1, 5);
+assert(knocked.phase === 'tumble' && knocked.knocked && knocked.tumbleLateral === 5, 'сбитая машина сразу кувыркается на 5 м вбок');
+for (let i = 0; i < 400 && knocked.phase === 'tumble'; i++) stepOncomingTumble(knocked, 1 / 60);
+assert(knocked.phase === 'down' && Math.abs(knocked.lateral - 5) < 1e-6, 'после кувырка кузов лежит на обочине');
+let downSteps = 0;
+let knockedGone = false;
+while (downSteps < 5000) {
+  downSteps += 1;
+  if (stepOncomingDown(knocked, 1 / 60)) { knockedGone = true; break; }
+}
+assert(knockedGone, 'сбитая машина в конце концов уходит в пул');
+assert(downSteps > ONCOMING_PARAMS.downS * 60, 'лежит на обочине дольше обычного кувырка');
+assert(downSteps <= ONCOMING_PARAMS.knockedDownS * 60 + 2, 'но не остаётся навсегда');
+
 const reused = createOncomingState();
 beginOncomingManeuver(reused, 0, -2, -7);
 stepOncomingTumble(reused, ONCOMING_PARAMS.tumbleS + 1);
 resetOncomingState(reused);
 assert(reused.phase === 'idle' && reused.roll === 0 && reused.height === 0 && !reused.rolled, 'сброс чистит позу и шанс');
+assert(!reused.knocked && reused.tumbleLateral === ONCOMING_PARAMS.tumbleLateral, 'сброс чистит следы удара скорой');
 
 log?.('oncoming ok');

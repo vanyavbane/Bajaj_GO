@@ -29,7 +29,7 @@
 | 1 | `js/catalog.js` | `bikeCatalog` (14 моделей, поля `variant` и `hudStyle`), `tuningCatalog`, цены, характеристики, свотчи, `purchaseUpgrade` и `toggleUpgrade` |
 | 2 | `js/scene.js` | `scene`, `camera`, `renderer`, `createCanvasTexture`, PBR-генераторы асфальта и тротуара, объект материалов `M` |
 | 3 | `js/road.js` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
-|   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `aux` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Continue`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — шоссе и его развязка, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
+|   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `aux` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Continue`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — шоссе и его развязка, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss), `oncoming` (встречка, кувырок), `ambulance` (скорость, уступка, выбивание блокера, смертельный контакт). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
 | 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
 | 5 | `js/roadSurface/` | каждая дорога сети рисует себя сама: `chunks.js` (какие куски каких дорог нужны, очередь сборки, `G.roadChunks`), `chunk.js` (кусок 100 м: асфальт, разметка, бордюр, тротуар, отбойник, разделитель МКАД, штриховка клина, откосы), `barrier.js` (проезды разделителя МКАД, `G.medianBlocksBike`), `crossings.js` (мост развязки и земля вокруг), `gore.js` (указатель на носу клина, кусты, зебра через съезд) |
 | 6 | `js/decor/` | декор принадлежит дороге: `place.js` (место у дороги по дороге и s на ней: полоса под декор, свободно до чужого асфальта, высота земли, случайность от места в мире), `instanced.js` (экземпляры одного вида со всех видимых кусков — один InstancedMesh на вид), `city.js` (дома, фонари, деревья города и МКАД), `forest.js`, `mountain.js`, `scenery.js` (поле и МКАД), `embankment.js` (набережная), `signs.js` (точки щитов и порталов), `live.js` (крутящиеся мельницы), `cableBridge.js` (вантовый мост) |
@@ -348,6 +348,19 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   Машины пробки у ремонта берутся из того же пула (3–5 штук), стоят с нулевой
   скоростью и не уходят по маске биома (`repairQueued`), пока не проедут зону;
   затем перестраиваются в соседнюю попутную полосу.
+- **Скорая.** После «Больницы» (`G.startAmbulance`) она рождается в 10–20 м впереди,
+  едет по попутным полосам 1500 м и встаёт у обочины. Дорога скорой может на время
+  выпасть из прогноза маршрута (`odoOf` вернул null на узле, развязке или смене
+  биома) — это не конец: скорая продолжает ехать по сети и завершается только когда
+  дороги нет в сети или она скрылась дальше 360 м от игрока.
+  Если свободной соседней попутной полосы нет, скорая не встаёт за блокером:
+  при зазоре между бамперами ≤ `AMBULANCE_RAM_GAP_M` (1.2 м) она выбивает его
+  (`beginKnockedTumble`). Машина кувыркается 2.6 с, улетает на обочину
+  (`sec.right + 1.1 + 0.3`), лежит `ONCOMING_PARAMS.knockedDownS` (60 с).
+  После приземления её смещение переносится в `car.lateralOffset`, поэтому она
+  не считается блокером полосы; из пула уходит по таймеру или когда игрок проехал
+  её на 220 м. Контакт байка со скорой — сразу `G.crashGame()`; высокий прыжок
+  над крышей (`height ≥ roofHeight · 0.58`) ударом не считается.
 - **Ремонт дороги.** Правила в `js/engine/world/repair.ts`, площадка — `js/repair/site.js`, событие и пул — `js/repair/index.js`.
   Отметка 3500±500 м тикает только в городе и на МКАД; площадка 6–10 м
   ищется вперёд с запасом до развязки, моста, трамплина, съезда и чужого
@@ -771,6 +784,7 @@ overheads показывают постер. Загрузка асинхронн
 | Объект на дороге (трамплин, эстакада, остановка) | якорь `G.roads.anchorAt(odo, lat)` → `{roadId, s, lat}`, поставить — `placeAtAnchor`, одометр для игры — `anchorOdo` (null, если дорога якоря не на маршруте). Ушёл из вида или позади — переставить вперёд. Пример — `seatRamp` в `js/structures.js`, `seatStop` в `js/economy/stops/placement.js` |
 | Оттенки неба и облака по биомам | поле `sky` записи в `js/engine/world/biomes.ts`. Смешивание — `blendBiomeAtmosphere` в `js/atmosphere.js` |
 | Трафик по биомам | `traffic` и `speeds` в `BIOMES`, `activeMask` и `POOL_SIZE` в `js/traffic/fleet.js` |
+| Скорая: погоня, выбивание блокера, смертельный контакт | `js/ambulance/index.js` (кадр), `js/engine/traffic/ambulance.ts` (`AMBULANCE_RAM_GAP_M`, `ambulanceShouldKnock`, `ambulanceKnockOffset`, `ambulanceContact`); кувырок — `beginKnockedTumble` в `js/engine/traffic/oncoming.ts`; перенос смещения и скрытие — `js/traffic/index.js` |
 | Баннер, развилка, меню | `showBiomeBanner`, `updateSplitBanner`, `biomeMenuMarkup` в `js/biome.js`; развязка впереди — `G.roads.interchange()`; сохранение — `persist` в `js/roads/index.js` |
 | Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles/` + `vehicleTypes` в `js/traffic/fleet.js`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
 | Общая геометрия кузовов | `box` / `cylinder` / `plane` в `js/geom.js`. Геометрию после выдачи не крутить |

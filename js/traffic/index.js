@@ -132,8 +132,22 @@ function updateTraffic(dt, now, isQute) {
     if (frozen) {
       car.speedKmh = 0;
       step = stepTrafficCar({ ...car, s: car.roadS }, 0, lanes, flow);
+      const wasTumbling = car.oncoming.phase === 'tumble';
       stepOncomingTumble(car.oncoming, dt);
+      if (wasTumbling && car.oncoming.phase === 'down' && car.oncoming.knocked) {
+        // Приземлилась на обочине: переносим смещение в саму машину, чтобы
+        // обычный трафик больше не считал её блокером полосы.
+        car.lateralOffset += car.oncoming.lateral;
+        car.oncoming.lateral = 0;
+        car.changingLane = false;
+        car.targetLaneIdx = car.laneIdx;
+      }
       if (car.oncoming.phase === 'down' && stepOncomingDown(car.oncoming, dt)) {
+        hide(car);
+        continue;
+      }
+      // Сбитая скорая-жертва лежит, пока игрок не проедет мимо.
+      if (car.oncoming.knocked && car.s != null && car.s < G.playerS - 220) {
         hide(car);
         continue;
       }
