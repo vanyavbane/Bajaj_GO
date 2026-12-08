@@ -53,6 +53,10 @@ assert(applyGraphicsValue(s, 'reflectionMode', 'off') && s.reflections === false
 assert(!applyGraphicsValue(s, 'reflectionMode', 'off'), 'повторное применение ничего не меняет');
 assert(applyGraphicsValue(s, 'lodDistance', 9999) && s.lodDistance === 320, 'дистанция LOD ограничивается');
 assert(!applyGraphicsValue(s, 'unknownKey', 1), 'неизвестный ключ игнорируется');
+assert(low.trafficExhaust && high.trafficExhaust, 'выхлоп трафика включён по умолчанию');
+assert(sanitizeGraphics({}).trafficExhaust === true, 'старые сохранения получают включённый выхлоп');
+assert(applyGraphicsValue(s, 'trafficExhaust', 'false') && s.trafficExhaust === false, 'выхлоп трафика выключается');
+assert(applyGraphicsValue(s, 'trafficExhaust', 'true') && s.trafficExhaust === true, 'выхлоп трафика включается обратно');
 
 const half = effectiveGraphics(copyPreset('ultra'), 0.5);
 assert(half.shadows === 'high' && half.shadowSize === 1024, 'половинный уровень снижает тени');

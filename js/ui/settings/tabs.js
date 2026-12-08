@@ -19,6 +19,7 @@ export function settingsTabBody(tab, g, v, option) {
       ${field('Дальность прорисовки', option('drawDistance', 300, '300 м') + option('drawDistance', 600, '600 м') + option('drawDistance', 1000, '1000 м') + option('drawDistance', 1500, '1500 м'))}
       ${field('LOD', option('lod', 'true', 'Вкл') + option('lod', 'false', 'Выкл'))}
       ${field('Дистанция LOD', option('lodDistance', 110, '110 м') + option('lodDistance', 145, '145 м') + option('lodDistance', 200, '200 м') + option('lodDistance', 260, '260 м'))}
+      ${field('Выхлоп трафика', option('trafficExhaust', true, 'Вкл') + option('trafficExhaust', false, 'Выкл'))}
       ${field('Плотность декора', option('density', 'low', 'Низк.') + option('density', 'medium', 'Средняя') + option('density', 'high', 'Высокая'))}
       ${field('Pixel Ratio', option('pixelRatio', 1, '1') + option('pixelRatio', 1.5, '1.5') + option('pixelRatio', 2, '2'))}
       ${field('Фонари', option('lamps', 0, '0') + option('lamps', 2, '2') + option('lamps', 4, '4') + option('lamps', 6, '6'))}

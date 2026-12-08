@@ -34,6 +34,8 @@ export interface GraphicsSettings {
   bloom: boolean;
   vignette: number;
   colorGrade: number;
+  /** Дым из выхлопных труб трафика. */
+  trafficExhaust: boolean;
 }
 
 export interface DeviceHint {
@@ -48,25 +50,29 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     shadows: 'off', shadowSize: 512, shadowDistance: 60,
     reflections: false, reflectionMode: 'static', drawDistance: 300,
     lod: true, lodDistance: 110, density: 'low', pixelRatio: 1, lamps: 2, exposure: 1,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0
+    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
+    trafficExhaust: true
   },
   medium: {
     shadows: 'low', shadowSize: 1024, shadowDistance: 90,
     reflections: true, reflectionMode: 'static', drawDistance: 600,
     lod: true, lodDistance: 145, density: 'medium', pixelRatio: 1.5, lamps: 4, exposure: 1,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0
+    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
+    trafficExhaust: true
   },
   high: {
     shadows: 'high', shadowSize: 2048, shadowDistance: 140,
     reflections: true, reflectionMode: 'pmrem', drawDistance: 1000,
     lod: true, lodDistance: 200, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 14, colorGrade: 20
+    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 14, colorGrade: 20,
+    trafficExhaust: true
   },
   ultra: {
     shadows: 'ultra', shadowSize: 4096, shadowDistance: 200,
     reflections: true, reflectionMode: 'pmrem', drawDistance: 1500,
     lod: true, lodDistance: 260, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 20, colorGrade: 30
+    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 20, colorGrade: 30,
+    trafficExhaust: true
   }
 };
 
@@ -143,7 +149,8 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
     brightness: num(src.brightness, 0, -100, 100),
     bloom: src.bloom === undefined ? base.bloom : !!src.bloom,
     vignette: num(src.vignette, base.vignette, 0, 100),
-    colorGrade: num(src.colorGrade, base.colorGrade, 0, 100)
+    colorGrade: num(src.colorGrade, base.colorGrade, 0, 100),
+    trafficExhaust: src.trafficExhaust === undefined ? base.trafficExhaust : bool(src.trafficExhaust)
   };
   if (out.reflectionMode === 'off' && out.reflections) out.reflectionMode = 'static';
   out.preset = detectPreset(out);
@@ -215,6 +222,8 @@ export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknow
     s.vignette = num(raw, s.vignette, 0, 100);
   } else if (key === 'colorGrade') {
     s.colorGrade = num(raw, s.colorGrade, 0, 100);
+  } else if (key === 'trafficExhaust') {
+    s.trafficExhaust = bool(raw);
   } else {
     return false;
   }

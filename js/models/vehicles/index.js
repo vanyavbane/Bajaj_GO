@@ -55,6 +55,32 @@ function trailerColor(variant) {
   return [0xe8e8e8, 0xd8dee0, 0xf0efe8][Math.abs(variant | 0) % 3];
 }
 
+/**
+ * Локальные точки выхлопа: дым рождается в мировых координатах машины.
+ * У фуры и КАМАЗа это реальные трубы за кабиной, у остальных — низ заднего
+ * бампера, где у воксельной модели нет отдельной трубы.
+ */
+function exhaustPoints(type, bounds) {
+  const hw = bounds.halfWidth;
+  const hl = bounds.halfLength;
+  const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  switch (type) {
+    case 'truck':
+      return [v(-(hw - 0.1), 3.25, -hl + 2.4), v(hw - 0.1, 3.25, -hl + 2.4)];
+    case 'kamaz':
+      return [v(-hw + 0.3, 2.85, -hl + 2.6)];
+    case 'bus':
+      return [v(-hw + 0.25, 0.35, hl + 0.08)];
+    case 'gazelle_flatbed':
+    case 'gazelle_van':
+      return [v(-hw + 0.22, 0.32, hl + 0.06)];
+    case 'qute_traffic':
+      return [v(-hw + 0.14, 0.26, hl + 0.03)];
+    default:
+      return [v(-hw + 0.22, 0.28, hl - 0.04)];
+  }
+}
+
 export function createVehicleModel(type, colorHex, variant = 0) {
   if (!isTrafficModel(type)) {
     console.warn('bajaj GO: неизвестный тип трафика «' + type + '», показан седан');
@@ -111,6 +137,7 @@ export function createVehicleModel(type, colorHex, variant = 0) {
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,
+    exhaust: exhaustPoints(type, bounds),
     type
   };
 }

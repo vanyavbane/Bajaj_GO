@@ -4,7 +4,9 @@
  * На маршруте — в точке одометра, в случайной полосе. Часть машин — на видимом
  * шоссе вне маршрута (шоссе B под мостом не пустое). У ремонта — в полосе ремонта.
  * ========================================================================= */
+import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
 import { createOncomingState, resetOncomingState } from '../engine/traffic/oncoming.js';
+import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
 import { G } from '../state.js';
 
@@ -107,6 +109,8 @@ export function parkedTraffic(model, s0) {
     nearMissAwarded: false,
     jumpedInCurrentJump: false,
     oncoming: createOncomingState(),
+    smokes: rollTrafficSmoke(model.type, Math.random()),
+    smokeTimer: 0,
     active: true,
     retiring: false,
     repairQueued: false
@@ -181,6 +185,7 @@ export function seedOffRoute(dt) {
   }
   const spot = far ? offRouteSpot() : null;
   if (!far || !spot) return;
+  releaseTrafficExhaust(far);
   Object.assign(far, parkedOnRoad(far.model, spot.road, spot.s));
   far.model.alertSprite.visible = false;
   far.model.root.visible = true;
@@ -192,6 +197,7 @@ export function seedOffRoute(dt) {
  * а часть машин уходит на видимое шоссе вне маршрута.
  */
 export function resetTrafficVehicle(car, newS, lat = null) {
+  releaseTrafficExhaust(car);
   const spot = lat == null && G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
   Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
   if (lat != null && Number.isFinite(lat)) {
@@ -216,6 +222,7 @@ export function resetTrafficVehicle(car, newS, lat = null) {
   car.model.root.visible = true;
 }
 export function hide(car) {
+  releaseTrafficExhaust(car);
   car.active = false;
   car.retiring = false;
   clearOncomingBlinker(car);

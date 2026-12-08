@@ -172,6 +172,7 @@ function frame(now, realDt, draw) {
   G.updatePedestrians(dt, now);
   if (G.updateAmbulance) G.updateAmbulance(dt, now);
   G.updateTraffic(dt, now, isQute);
+  if (G.updateTrafficExhaust) G.updateTrafficExhaust(dt, now);
   if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
   if (!draw) return;
   updateHud(now);

@@ -32,6 +32,7 @@ import { riderDirection } from '../loop/ride.js';
 import { G } from '../state.js';
 import { meetBike } from './contact.js';
 import { considerExit, considerMerge, faceTraffic, holdForRepair, laneFree, leaderOf, moveAlongNetwork, settleCarLane } from './drive.js';
+import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
@@ -247,6 +248,7 @@ function updateTraffic(dt, now, isQute) {
 
 export function initTraffic() {
   buildFleet();
+  initTrafficExhaust();
   G.resetTrafficVehicle = resetTrafficVehicle;
   G.updateTraffic = updateTraffic;
 }

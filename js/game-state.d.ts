@@ -184,6 +184,8 @@ export interface TrafficCar {
     halfWidth: number;
     halfLength: number;
     roofHeight: number;
+    /** Локальные точки выхлопа для дыма. */
+    exhaust: THREE.Vector3[];
   };
   /** Дорога сети, по которой машина едет, и s на ней. */
   roadId: string;
@@ -209,6 +211,10 @@ export interface TrafficCar {
   oncoming: OncomingState;
   active: boolean;
   retiring: boolean;
+  /** Машина дымит из выхлопа; бросок делается при каждом рождении из пула. */
+  smokes?: boolean;
+  /** Таймер до следующей частицы дыма, секунды. */
+  smokeTimer?: number;
   /** Машина стоит в очереди перед ремонтом и не рециклится. */
   repairQueued?: boolean;
   /** Скорая просит уступить: соседняя полоса занята — притормозить. */
