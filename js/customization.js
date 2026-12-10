@@ -31,14 +31,62 @@ export const CUSTOM_COLORS = [
   { id: 'crimson', name: 'Багровый', hex: 0xb71c1c, unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' } }
 ];
 
+// Сезонная палитра: любой оттенок и эти свотчи доступны только с пропуском.
+const SEASON_COLOR_DEFS = /** @type {[string, string, number][]} */ ([
+  ['sp_mint', 'Мята', 0x26e0b0],
+  ['sp_aqua', 'Аква', 0x00d4ff],
+  ['sp_sky', 'Небо', 0x64b5f6],
+  ['sp_indigo', 'Индиго', 0x3949ab],
+  ['sp_violet', 'Фиолет', 0x8e24aa],
+  ['sp_magenta', 'Маджента', 0xe91e8c],
+  ['sp_pink', 'Розовый', 0xff80ab],
+  ['sp_rose', 'Роза', 0xff5252],
+  ['sp_red', 'Алый', 0xe53935],
+  ['sp_rust', 'Ржавый', 0xb44a2a],
+  ['sp_sand', 'Песок', 0xd7b26b],
+  ['sp_cream', 'Крем', 0xfff1c1],
+  ['sp_olive', 'Олива', 0x8b9a2b],
+  ['sp_forest', 'Хвоя', 0x1b5e20],
+  ['sp_teal', 'Бирюза', 0x00796b],
+  ['sp_steel', 'Сталь', 0x78909c],
+  ['sp_graphite', 'Графит', 0x37474f],
+  ['sp_silver', 'Серебро', 0xc9d1d9],
+  ['sp_copper', 'Медь', 0xc06a3a],
+  ['sp_bronze', 'Бронза', 0x8d6e3a],
+  ['sp_champagne', 'Шампань', 0xe6d3a3],
+  ['sp_acid', 'Кислота', 0xccff00],
+  ['sp_cyan', 'Циан', 0x18ffff],
+  ['sp_tangerine', 'Мандарин', 0xff6d00]
+]);
+
+export const SEASON_COLORS = SEASON_COLOR_DEFS.map(([id, name, hex]) => ({
+  id,
+  name,
+  hex,
+  season: true,
+  unlock: { seasonPass: true, label: 'Сезонный пропуск' }
+}));
+
 export const STICKERS = [
-  { id: 'none', name: 'Нет', unlock: null },
-  { id: 'heart', name: 'В сердечке', unlock: null },
+  { id: 'none', name: 'Нет', group: 'basic', unlock: null },
+  { id: 'heart', name: 'В сердечке', group: 'basic', unlock: null },
   // TODO: уточнить условия/набор наклеек.
-  { id: 'sela_dala', name: 'Села-дала', unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' } },
-  { id: 'motocentrik', name: 'Мотоцентрик', unlock: { achievement: 'collector', level: 1, label: '«Коллекционер» I' } },
-  { id: 'speed', name: 'Скорость', unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' } },
-  { id: 'mountain', name: 'Горы', unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' } }
+  { id: 'sela_dala', name: 'Села-дала', group: 'basic', unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' } },
+  { id: 'motocentrik', name: 'Мотоцентрик', group: 'basic', unlock: { achievement: 'collector', level: 1, label: '«Коллекционер» I' } },
+  { id: 'speed', name: 'Скорость', group: 'basic', unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' } },
+  // Биомы: набор расширяем, условия пока свободные (TODO: привязать к достижениям).
+  { id: 'mountain', name: 'Горы', group: 'biome', unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' } },
+  { id: 'desert', name: 'Пустыня', group: 'biome', unlock: null },
+  { id: 'forest', name: 'Лес', group: 'biome', unlock: null },
+  { id: 'city', name: 'Город', group: 'biome', unlock: null },
+  { id: 'sea', name: 'Море', group: 'biome', unlock: null },
+  // Слоганы: короткие надписи на кузов.
+  { id: 'turn_away', name: 'Отвернись', group: 'slogan', unlock: null },
+  { id: 'smile', name: 'Улыбнись', group: 'slogan', unlock: null },
+  { id: 'flip', name: 'Перевернись', group: 'slogan', unlock: null },
+  { id: 'not_critical', name: '#Затоневкритит', group: 'slogan', unlock: null },
+  { id: '4k', name: '4K', group: 'slogan', unlock: null },
+  { id: 'dolbit_normalno', name: 'Dolbit normalno', group: 'slogan', unlock: null }
 ];
 
 export const EXHAUST_OPTIONS = [
@@ -70,7 +118,7 @@ export const SMOKE_COLORS = [
 
 // TODO: уточнить финальные условия/наборы разблокировок.
 export const CUSTOMIZATION_UNLOCKS = {
-  color: CUSTOM_COLORS,
+  color: [...CUSTOM_COLORS, ...SEASON_COLORS],
   sticker: STICKERS,
   exhaust: EXHAUST_OPTIONS,
   headlight: HEADLIGHT_OPTIONS,
@@ -98,6 +146,10 @@ export function normalizeBikeCustomization(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const color = src.color;
   d.color = (typeof color === 'number' && Number.isFinite(color)) ? (color & 0xffffff) : null;
+  // Сезонная палитра и произвольные оттенки живут только при активном пропуске.
+  if (d.color !== null && !G.seasonPassActive && !CUSTOM_COLORS.some(c => c.hex === d.color)) {
+    d.color = null;
+  }
   d.sticker = findById(STICKERS, src.sticker ?? src.stickers, 'none').id;
   const exhaustRaw = src.exhaust;
   const exhaustId = exhaustRaw && typeof exhaustRaw === 'object' ? exhaustRaw.type : exhaustRaw;
@@ -146,10 +198,11 @@ export function getBikeCustomization(bikeId = G.selectedBikeId) {
 function sanitizeColorForBike(bikeId, color) {
   if (color === null) return null;
   if (typeof color !== 'number' || !Number.isFinite(color)) return null;
-  const option = CUSTOM_COLORS.find(c => c.hex === (color & 0xffffff));
-  if (option) return isCustomizationUnlocked(option) ? option.hex : null;
-  // Разрешаем и старый/произвольный цвет, если он уже сохранён.
-  return color & 0xffffff;
+  const hex = color & 0xffffff;
+  const option = [...CUSTOM_COLORS, ...SEASON_COLORS].find(c => c.hex === hex);
+  if (option) return isCustomizationUnlocked(option) ? hex : null;
+  // Любой оттенок вне базового набора — только с сезонным пропуском.
+  return G.seasonPassActive ? hex : null;
 }
 
 export function setBikeCustomization(bikeId, patch) {
@@ -256,8 +309,19 @@ function drawStickerArt(ctx, w, h, stickerId) {
       ctx.stroke();
       ctx.restore();
     };
-    const label = (text, y, size, fill = '#11161d', stroke = 'rgba(255,255,255,0.9)') => {
-      ctx.font = `800 ${size}px Impact, "Arial Black", sans-serif`;
+    // maxWidth поджимает шрифт, чтобы длинные слоганы влезли в наклейку.
+    const label = (text, y, size, fill = '#11161d', stroke = 'rgba(255,255,255,0.9)', maxWidth = 0, rotate = 0) => {
+      ctx.save();
+      if (rotate) ctx.rotate(rotate);
+      let fontSize = size;
+      const font = () => `800 ${fontSize}px Impact, "Arial Black", sans-serif`;
+      ctx.font = font();
+      if (maxWidth > 0) {
+        while (fontSize > 9 && ctx.measureText(text).width > maxWidth) {
+          fontSize -= 2;
+          ctx.font = font();
+        }
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
@@ -266,6 +330,7 @@ function drawStickerArt(ctx, w, h, stickerId) {
       ctx.strokeText(text, 0, y);
       ctx.fillStyle = fill;
       ctx.fillText(text, 0, y);
+      ctx.restore();
     };
 
     if (stickerId === 'heart') {
@@ -312,19 +377,160 @@ function drawStickerArt(ctx, w, h, stickerId) {
       ctx.beginPath(); ctx.moveTo(-28, -40); ctx.lineTo(-4, -2); ctx.lineTo(-48, 2); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(42, -24); ctx.lineTo(60, 2); ctx.lineTo(26, 4); ctx.closePath(); ctx.fill();
       label('MOUNTAIN', 84, 24, '#f5f7fa', 'rgba(0,0,0,0.28)');
+    } else if (stickerId === 'desert') {
+      ctx.fillStyle = '#ffca28';
+      ctx.beginPath(); ctx.arc(48, -52, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Барханы.
+      ctx.fillStyle = '#c98a3d';
+      ctx.beginPath();
+      ctx.moveTo(-108, 62); ctx.quadraticCurveTo(-42, 6, 24, 58);
+      ctx.quadraticCurveTo(70, 90, 108, 60); ctx.lineTo(108, 88); ctx.lineTo(-108, 88);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2b06e';
+      ctx.beginPath();
+      ctx.moveTo(-108, 78); ctx.quadraticCurveTo(-28, 34, 46, 76);
+      ctx.quadraticCurveTo(80, 92, 108, 78); ctx.lineTo(108, 92); ctx.lineTo(-108, 92);
+      ctx.closePath(); ctx.fill();
+      // Кактус.
+      ctx.fillStyle = '#2e7d32';
+      roundRect(ctx, -76, -34, 18, 72, 8); ctx.fill(); ctx.stroke();
+      roundRect(ctx, -100, -12, 26, 14, 6); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-100, -34, 9, 28);
+      roundRect(ctx, -68, -50, 12, 22, 5); ctx.fill();
+      label('DESERT', 98, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
+    } else if (stickerId === 'forest') {
+      const pine = (x, baseY, h, w, fill) => {
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(x - 4, baseY - 4, 8, 16);
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(x, baseY - h);
+        ctx.lineTo(x - w, baseY);
+        ctx.lineTo(x + w, baseY);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      };
+      pine(-60, 64, 92, 34, '#2e7d32');
+      pine(-6, 76, 118, 42, '#43a047');
+      pine(54, 66, 86, 30, '#1b5e20');
+      ctx.fillStyle = '#1b5e20';
+      ctx.beginPath(); ctx.moveTo(-108, 80); ctx.quadraticCurveTo(0, 42, 108, 80);
+      ctx.lineTo(108, 94); ctx.lineTo(-108, 94); ctx.closePath(); ctx.fill();
+      label('FOREST', 100, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
+    } else if (stickerId === 'city') {
+      ctx.fillStyle = '#ffb74d';
+      ctx.beginPath(); ctx.arc(56, -62, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const building = (x, w, h, fill) => {
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, 76 - h, w, h);
+        ctx.strokeRect(x, 76 - h, w, h);
+        ctx.fillStyle = '#ffd54f';
+        for (let wy = 76 - h + 10; wy < 62; wy += 16) {
+          for (let wx = x + 7; wx < x + w - 8; wx += 14) {
+            if ((wx + wy) % 3 === 0) ctx.fillRect(wx, wy, 7, 9);
+          }
+        }
+      };
+      building(-96, 34, 74, '#37474f');
+      building(-54, 40, 108, '#263238');
+      building(-6, 30, 62, '#455a64');
+      building(32, 44, 92, '#263238');
+      building(84, 24, 56, '#37474f');
+      ctx.fillStyle = '#1b1f24';
+      ctx.fillRect(-108, 76, 216, 4);
+      label('CITY', 100, 22, '#f5f7fa', 'rgba(0,0,0,0.35)', 190);
+    } else if (stickerId === 'sea') {
+      ctx.fillStyle = '#ffcc33';
+      ctx.beginPath(); ctx.arc(46, -54, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Чайки.
+      ctx.strokeStyle = '#f5f7fa'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(-58, -50, 12, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-28, -62, 9, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      // Волны.
+      for (let i = 0; i < 3; i++) {
+        const y = 20 + i * 24;
+        ctx.strokeStyle = i === 1 ? '#0288d1' : '#4fc3f7';
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(-100, y);
+        ctx.quadraticCurveTo(-50, y - 18, 0, y);
+        ctx.quadraticCurveTo(50, y + 18, 100, y);
+        ctx.stroke();
+      }
+      label('SEA', 100, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
+    } else if (stickerId === 'turn_away') {
+      ctx.fillStyle = '#ffd600';
+      roundRect(ctx, -108, -66, 216, 132, 18); ctx.fill();
+      ctx.strokeStyle = '#11161d'; ctx.lineWidth = 8; ctx.stroke();
+      // Стрелка «в сторону».
+      ctx.strokeStyle = '#11161d'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(60, -44); ctx.lineTo(84, -30); ctx.lineTo(58, -18); ctx.stroke();
+      label('ОТВЕРНИСЬ', -2, 44, '#11161d', 'rgba(255,255,255,0)', 190);
+      label('НЕ ПОДГЛЯДЫВАЙ', 38, 18, '#6b5200', 'rgba(255,255,255,0)', 180);
+    } else if (stickerId === 'smile') {
+      ctx.fillStyle = '#ffcc33';
+      ctx.beginPath(); ctx.arc(0, -38, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#11161d';
+      ctx.beginPath(); ctx.arc(-20, -48, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(20, -48, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#11161d'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, -30, 30, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+      label('УЛЫБНИСЬ', 66, 32, '#11161d', 'rgba(255,255,255,0.9)', 200);
+    } else if (stickerId === 'flip') {
+      // Надпись перевёрнута: её читают, наклонив голову.
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-84, -58); ctx.lineTo(-84, -20); ctx.lineTo(-96, -32); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-72, -58); ctx.lineTo(-72, -20); ctx.lineTo(-60, -32); ctx.stroke();
+      label('ПЕРЕВЕРНИСЬ', 6, 38, '#ffffff', 'rgba(0,0,0,0.55)', 198, Math.PI);
+    } else if (stickerId === 'not_critical') {
+      ctx.fillStyle = '#11161d';
+      roundRect(ctx, -112, -52, 224, 104, 14); ctx.fill();
+      ctx.strokeStyle = '#c6ff00'; ctx.lineWidth = 5; ctx.stroke();
+      label('#ЗАТОНЕВКРИТИТ', -8, 30, '#c6ff00', 'rgba(0,0,0,0)', 202);
+      label('ВСЁ НОРМАЛЬНО', 32, 16, '#f5f7fa', 'rgba(0,0,0,0)', 188);
+    } else if (stickerId === '4k') {
+      // Глитч-двойник: красный и голубой сдвиги под белой надписью.
+      ctx.save(); ctx.translate(-7, -5);
+      label('4K', -4, 96, '#e53935', 'rgba(0,0,0,0)', 200);
+      ctx.restore();
+      ctx.save(); ctx.translate(7, 5);
+      label('4K', -4, 96, '#00e5ff', 'rgba(0,0,0,0)', 200);
+      ctx.restore();
+      label('4K', -4, 96, '#ffffff', 'rgba(0,0,0,0.6)', 200);
+      label('ULTRA HD', 66, 20, '#11161d', 'rgba(255,255,255,0.85)', 170);
+    } else if (stickerId === 'dolbit_normalno') {
+      ctx.fillStyle = '#11161d';
+      roundRect(ctx, -112, -58, 224, 116, 12); ctx.fill();
+      // Жёлто-чёрная предупреждающая окантовка.
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 14;
+      for (let x = -160; x < 160; x += 34) {
+        ctx.beginPath(); ctx.moveTo(x, -80); ctx.lineTo(x + 70, 80); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(17,22,29,0.93)';
+      roundRect(ctx, -100, -34, 200, 68, 8); ctx.fill();
+      label('DOLBIT', -8, 40, '#ffd600', 'rgba(0,0,0,0)', 188);
+      label('NORMALNO', 24, 22, '#f5f7fa', 'rgba(0,0,0,0)', 188);
     }
     ctx.restore();
 }
 
+const stickerDataUrlCache = new Map();
+
 /** Превью наклейки для плитки в интерфейсе: тот же рисунок, без текстурной обёртки. */
 export function stickerDataUrl(stickerId, size = 96) {
+  const key = `${stickerId || 'none'}:${size}`;
+  if (stickerDataUrlCache.has(key)) return stickerDataUrlCache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
   drawStickerArt(ctx, size, size, stickerId || 'none');
-  return canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  stickerDataUrlCache.set(key, url);
+  return url;
 }
 
 function makeStickerTexture(stickerId) {

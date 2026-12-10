@@ -10,6 +10,7 @@ import {
   CUSTOM_COLORS,
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
+  SEASON_COLORS,
   SMOKE_COLORS,
   STICKERS,
   TIRE_OPTIONS,
@@ -64,6 +65,43 @@ function smokePreview(option, unlocked) {
   return `<span class="customize-art"><span class="customize-chip customize-chip-sm" style="background:${colorCss(option.hex)}"></span>${lockBadge(unlocked)}</span>`;
 }
 
+function parseHex(value) {
+  const parsed = parseInt(String(value || '').replace('#', ''), 16);
+  return Number.isFinite(parsed) ? (parsed & 0xffffff) : null;
+}
+
+/** Сезонная палитра: свотчи и пипетка. Без пропуска всё показывается закрытым. */
+function seasonPalette(currentHex) {
+  const unlocked = !!G.seasonPassActive;
+  const activeHex = currentHex === null ? null : (currentHex & 0xffffff);
+  const swatches = SEASON_COLORS.map(option => {
+    const on = activeHex === option.hex;
+    const lock = unlocked
+      ? ''
+      : `<span class="customize-swatch-lock" aria-hidden="true">${icon('lock-fill')}</span>`;
+    return `<button type="button" class="customize-swatch${on ? ' is-on' : ''}${unlocked ? '' : ' is-locked'}"
+      style="background:${colorCss(option.hex)}"
+      title="${option.name}${unlocked ? '' : ' · Сезонный пропуск'}"
+      data-customize-color="${colorCss(option.hex)}"${unlocked ? '' : ' aria-disabled="true"'}>${lock}</button>`;
+  }).join('');
+  const isCustom = activeHex !== null
+    && !CUSTOM_COLORS.some(c => c.hex === activeHex)
+    && !SEASON_COLORS.some(c => c.hex === activeHex);
+  const pickerValue = isCustom ? colorCss(/** @type {number} */ (activeHex)) : '#7a5cff';
+  const pickerLabel = isCustom ? `Свой цвет: ${colorCss(/** @type {number} */ (activeHex))}` : 'Выбрать любой цвет';
+  return `<fieldset class="ds-choices customize-palette">
+    <legend class="ds-choice-title">Своя палитра</legend>
+    <p class="customize-palette-status">${tag('Сезонный пропуск', 'warm')}
+      <span>${unlocked ? 'Любой оттенок и расширенный набор цветов.' : 'Палитра откроется вместе с пропуском.'}</span>
+    </p>
+    <div class="customize-swatches" role="group" aria-label="Сезонная палитра">${swatches}</div>
+    <label class="customize-picker${unlocked ? '' : ' is-locked'}">
+      <input type="color" value="${pickerValue}" data-customize-picker${unlocked ? '' : ' disabled'} aria-label="Выбрать любой цвет">
+      <span class="customize-picker-label">${pickerLabel}</span>
+    </label>
+  </fieldset>`;
+}
+
 function cards(list, activeId, kind, preview) {
   return list.map(option => {
     const unlocked = isCustomizationUnlocked(option);
@@ -100,12 +138,22 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const activeColorId = (() => {
     if (current.color === null) return 'default';
     const found = CUSTOM_COLORS.find(c => c.hex === current.color);
-    return found ? found.id : 'default';
+    // Свой/сезонный цвет не должен подсвечивать «Заводской».
+    return found ? found.id : '__custom__';
   })();
 
+  const stickerGroups = /** @type {[string, typeof STICKERS][]} */ ([
+    ['Наклейки', STICKERS.filter(s => (s.group || 'basic') === 'basic')],
+    ['Биомы', STICKERS.filter(s => s.group === 'biome')],
+    ['Слоганы', STICKERS.filter(s => s.group === 'slogan')]
+  ]);
+
   const bodies = {
-    color: choiceGrid('Цвет кузова', cards(CUSTOM_COLORS, activeColorId, 'color', colorPreview)),
-    sticker: choiceGrid('Наклейки', cards(STICKERS, current.sticker, 'sticker', stickerPreview)),
+    color: choiceGrid('Цвет кузова', cards(CUSTOM_COLORS, activeColorId, 'color', colorPreview))
+      + seasonPalette(current.color),
+    sticker: stickerGroups
+      .map(([title, list]) => choiceGrid(title, cards(list, current.sticker, 'sticker', stickerPreview)))
+      .join(''),
     exhaust: choiceGrid('Выхлоп', cards(EXHAUST_OPTIONS, current.exhaust, 'exhaust', (o, u) => glyphPreview('wind', null, u)))
       + choiceGrid('Цвет дыма', cards(SMOKE_COLORS, current.smokeColor, 'smokeColor', smokePreview))
       + `<p class="customize-hint">${G.seasonPassActive
@@ -142,6 +190,16 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
     });
   }
 
+  const commit = (patch) => {
+    if (G.setBikeCustomization) G.setBikeCustomization(bike.id, patch);
+    if (G.saveBikeCustomization) G.saveBikeCustomization();
+    if (bike.id === G.selectedBikeId) {
+      if (G.applyBikeCustomization) G.applyBikeCustomization(bike.id);
+      if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(true);
+    }
+    renderBikeCustomization(bike.id, activeTab);
+  };
+
   overlay.querySelectorAll('[data-customize-kind]').forEach(el => {
     if (!(el instanceof HTMLElement)) return;
     el.addEventListener('click', () => {
@@ -156,15 +214,30 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
       } else {
         patch[kind] = value;
       }
-      if (G.setBikeCustomization) G.setBikeCustomization(bike.id, patch);
-      if (G.saveBikeCustomization) G.saveBikeCustomization();
-      if (bike.id === G.selectedBikeId) {
-        if (G.applyBikeCustomization) G.applyBikeCustomization(bike.id);
-        if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(true);
-      }
-      renderBikeCustomization(bike.id, activeTab);
+      commit(patch);
     });
   });
+
+  // Свотчи сезонной палитры.
+  overlay.querySelectorAll('[data-customize-color]').forEach(el => {
+    if (!(el instanceof HTMLElement)) return;
+    el.addEventListener('click', () => {
+      if (!G.seasonPassActive || el.getAttribute('aria-disabled') === 'true') return;
+      const hex = parseHex(el.dataset.customizeColor);
+      if (hex !== null) commit({ color: hex });
+    });
+  });
+
+  // Пипетка: change срабатывает после закрытия системного палитра, поэтому
+  // перерисовка экрана не рвёт выбор.
+  const picker = overlay.querySelector('[data-customize-picker]');
+  if (picker instanceof HTMLInputElement) {
+    picker.addEventListener('change', () => {
+      if (!G.seasonPassActive) return;
+      const hex = parseHex(picker.value);
+      if (hex !== null) commit({ color: hex });
+    });
+  }
 
   const back = () => {
     if (G.renderShop) G.renderShop();
