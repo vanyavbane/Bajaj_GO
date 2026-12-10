@@ -13,13 +13,22 @@ export interface PaintBike {
   color: number;
 }
 
+export interface PaintCustomization {
+  color?: number | null;
+}
+
 /** Заводской цвет каталога остаётся на месте. Выбранная окраска только перекрывает его. */
 export function bikePaint(
   bike: PaintBike | null | undefined,
   customColors: Record<string, number> | null | undefined,
+  customization?: PaintCustomization | null,
 ): number {
   if (!bike) return 0;
-  const custom = customColors?.[bike.id];
+  // Кастомизация хранит цвет на байк; null — «заводской», тогда работает
+  // старое сохранение customColors.
+  const custom = customization?.color;
   if (typeof custom === 'number' && Number.isFinite(custom)) return custom;
+  const legacy = customColors?.[bike.id];
+  if (typeof legacy === 'number' && Number.isFinite(legacy)) return legacy;
   return bike.color;
 }

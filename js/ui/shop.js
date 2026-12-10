@@ -7,7 +7,9 @@ import { button, chip, page, selectRow, stats, swatch, swatchRow, tag } from '@b
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.ts';
+import { canCustomizeBike } from '../customization.js';
 import { G } from '../state.js';
+import { renderBikeCustomization } from './customizeBike.js';
 import { showScreen } from './screen.js';
 
 const $ = G.$;
@@ -42,7 +44,8 @@ export function renderShop() {
   const previewOwned = G.ownedBikes.includes(previewBike.id);
   const previewSelected = G.selectedBikeId === previewBike.id;
   const previewEff = G.getBikeEffectiveStats(previewBike.id);
-  const previewColor = bikePaint(previewBike, G.customColors);
+  const previewCustom = G.getBikeCustomization ? G.getBikeCustomization(previewBike.id) : null;
+  const previewColor = bikePaint(previewBike, G.customColors, previewCustom);
   const previewMissing = shortfall(previewBike.price, G.bankPoints);
   const pStats = G.getPlayerStats ? G.getPlayerStats() : {};
   const courierLevel = Array.isArray(pStats.achievements)
@@ -128,6 +131,19 @@ export function renderShop() {
     statusLine = `Не хватает <b>${rubles(previewMissing)}</b>`;
   }
 
+  let customizeBtn = '';
+  if (canCustomizeBike(previewBike)) {
+    customizeBtn = button({
+      variant: 'ghost',
+      icon: 'tools',
+      label: 'Кастомизация',
+      disabled: !previewOwned,
+      title: previewOwned ? 'Цвет, наклейки, выхлоп, фары и шины' : 'Купите мотоцикл',
+      data: previewOwned ? { customize: previewBike.id } : {}
+    });
+  }
+  const actions = `<div class="shop-actions">${actionBtn}${customizeBtn}</div>`;
+
   let paint = '';
   if (previewBike.swatches && previewBike.swatches.length) {
     paint = `<div class="shop-paint">${swatchRow('Окраска', previewBike.swatches.map(s => swatch({
@@ -164,7 +180,7 @@ export function renderShop() {
       </div>
     </div>`,
     note: statusLine,
-    actions: actionBtn
+    actions
   }));
 
   // Клик по строке только меняет витрину: selectedBikeId не трогаем.
@@ -203,12 +219,19 @@ export function renderShop() {
       renderShop();
     });
   });
+  overlay.querySelectorAll('[data-customize]').forEach(btn => {
+    if (!(btn instanceof HTMLElement)) return;
+    btn.addEventListener('click', () => {
+      renderBikeCustomization(btn.dataset.customize);
+    });
+  });
   overlay.querySelectorAll('[data-swatch-bike]').forEach(btn => {
     if (!(btn instanceof HTMLElement)) return;
     btn.addEventListener('click', () => {
       const bId = btn.dataset.swatchBike;
       const hex = Number(btn.dataset.swatchHex);
       G.customColors[bId] = hex;
+      if (G.setBikeCustomization) G.setBikeCustomization(bId, { color: hex });
       G.saveGarage();
       G.syncVehicleAndCameraVisibility(true);
       renderShop();
@@ -218,3 +241,5 @@ export function renderShop() {
 
   if (G.openShopPreview) G.openShopPreview(previewBike.id);
 }
+
+G.renderShop = renderShop;

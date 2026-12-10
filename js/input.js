@@ -44,6 +44,8 @@ export function initInput() {
         if (e.key === 'Escape') { e.preventDefault(); G.renderMainMenu(); return; }
       } else if (G.currentScreen === 'shop') {
         if (e.key === 'Escape') { e.preventDefault(); G.renderMainMenu(); return; }
+      } else if (G.currentScreen === 'customize') {
+        if (e.key === 'Escape') { e.preventDefault(); if (G.renderShop) G.renderShop(); else G.renderMainMenu(); return; }
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
@@ -52,7 +54,7 @@ export function initInput() {
         e.preventDefault();
         return;
       }
-      const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
+      const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop' && G.currentScreen !== 'customize' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
       if (cameraOpen && isCameraKey(e)) {
         G.toggleCameraMode();
         e.preventDefault();

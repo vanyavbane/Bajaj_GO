@@ -16,6 +16,16 @@ export interface ColorSwatch {
   hex: number;
 }
 
+/** Сохранённый кастом мотоцикла: цвет кузова, наклейка, выхлоп, фары и шины. */
+export interface BikeCustomization {
+  color: number | null;
+  sticker: string;
+  exhaust: string;
+  headlight: string;
+  tires: string;
+  smokeColor: string;
+}
+
 export type VehicleKind = 'bike' | 'qute' | 'yura';
 
 /** Анимации райдера: посадка на байк и бег без мотоцикла. */
@@ -147,6 +157,10 @@ export interface EffectiveStats {
   noGearbox: boolean;
   wideTires: boolean;
   upgradedBrakes: boolean;
+  /** Множитель сцепления шин кастомизации (1 — сток). */
+  tireGripMult: number;
+  /** id выбранных шин. */
+  tireType: string;
   installedCount: number;
   ownedCount: number;
   wearBrakePct?: number;
@@ -462,6 +476,37 @@ export interface GameState {
   getUpgradePrice: (bike: BikeStats | null | undefined, upgrade: TuningUpgrade) => number;
   getBikeTuningRecord: (bikeId: string) => TuningRecord;
   customColors: Record<string, number>;
+  /** Кастомизация по каждому купленному мотоциклу. */
+  bikeCustomization: Record<string, BikeCustomization>;
+  getBikeCustomization: (bikeId?: string) => BikeCustomization;
+  setBikeCustomization: (bikeId: string, patch: Partial<BikeCustomization>) => BikeCustomization;
+  saveBikeCustomization: () => void;
+  getTireGripMult: (bikeId?: string) => number;
+  getTireType: (bikeId?: string) => string;
+  applyBikeCustomization: (bikeId?: string) => BikeCustomization;
+  resetPlayerCustomization: () => void;
+  updateBikeStickerVisibility: (visible: boolean) => void;
+  /** Заглушка сезонного пропуска: цветной дым пока недоступен. */
+  seasonPassActive: boolean;
+  headlightGlowScale?: number;
+  headlightBeam?: { intensityMult?: number; distanceMult?: number; color?: number };
+  headlightVersion?: number;
+  playerExhaustSmoke?: {
+    active: boolean;
+    interval: number;
+    size: number;
+    colorHex: number;
+    timer: number;
+  };
+  playerTireMat?: THREE.Material;
+  playerTreadMat?: THREE.Material;
+  bikeChassisGroup?: THREE.Group;
+  bikeStickerGroup?: THREE.Group;
+  shopPreviewActive?: boolean;
+  shopPreviewId?: string | null;
+  renderShop?: () => void;
+  renderBikeCustomization?: (bikeId?: string, tab?: string) => void;
+  renderMainMenu?: () => void;
   bankPoints: number;
   ownedBikes: string[];
   cameraMode: 'cockpit' | 'third';

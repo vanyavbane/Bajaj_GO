@@ -20,7 +20,7 @@ export function buildMotorcycle() {
 
   G.frontWheelGroup = new THREE.Group();
   G.frontWheelGroup.position.set(0, 0.34, FRONT_Z);
-  const fTire = new THREE.Mesh(cylinder(0.33, 0.33, 0.16, 16), G.M.rubber);
+  const fTire = new THREE.Mesh(cylinder(0.33, 0.33, 0.16, 16), G.playerTireMat);
   fTire.rotation.z = Math.PI / 2;
   fTire.castShadow = true;
   const fRim = new THREE.Mesh(cylinder(0.19, 0.19, 0.17, 12), G.M.metalDark);
@@ -38,7 +38,7 @@ export function buildMotorcycle() {
     G.frontWheelGroup.add(lip);
   }
   // Центральная протекторная лента и кольцевая канавка.
-  const fTread = new THREE.Mesh(cylinder(0.335, 0.335, 0.1, 16), G.M.rubberDark);
+  const fTread = new THREE.Mesh(cylinder(0.335, 0.335, 0.1, 16), G.playerTreadMat);
   fTread.rotation.z = Math.PI / 2;
   G.frontWheelGroup.add(fTread);
   for (const gx of [-0.03, 0.03]) {
@@ -49,7 +49,7 @@ export function buildMotorcycle() {
   }
   for (let i = 0; i < 24; i += 1) {
     const a = (i / 24) * Math.PI * 2;
-    const block = new THREE.Mesh(box(0.085, 0.012, 0.03), G.M.rubberDark);
+    const block = new THREE.Mesh(box(0.085, 0.012, 0.03), G.playerTreadMat);
     block.position.set(0, Math.cos(a) * 0.335, Math.sin(a) * 0.335);
     block.rotation.x = a;
     G.frontWheelGroup.add(block);
@@ -58,7 +58,7 @@ export function buildMotorcycle() {
 
   G.rearWheelGroup = new THREE.Group();
   G.rearWheelGroup.position.set(0, 0.34, REAR_Z);
-  const rTire = new THREE.Mesh(cylinder(0.34, 0.34, 0.22, 16), G.M.rubber);
+  const rTire = new THREE.Mesh(cylinder(0.34, 0.34, 0.22, 16), G.playerTireMat);
   rTire.rotation.z = Math.PI / 2;
   rTire.castShadow = true;
   const rRim = new THREE.Mesh(cylinder(0.2, 0.2, 0.23, 12), G.M.metalDark);
@@ -74,7 +74,7 @@ export function buildMotorcycle() {
     lip.position.x = side * 0.118;
     G.rearWheelGroup.add(lip);
   }
-  const rTread = new THREE.Mesh(cylinder(0.345, 0.345, 0.13, 16), G.M.rubberDark);
+  const rTread = new THREE.Mesh(cylinder(0.345, 0.345, 0.13, 16), G.playerTreadMat);
   rTread.rotation.z = Math.PI / 2;
   G.rearWheelGroup.add(rTread);
   for (const gx of [-0.045, 0.045]) {
@@ -85,7 +85,7 @@ export function buildMotorcycle() {
   }
   for (let i = 0; i < 28; i += 1) {
     const a = (i / 28) * Math.PI * 2;
-    const block = new THREE.Mesh(box(0.11, 0.012, 0.03), G.M.rubberDark);
+    const block = new THREE.Mesh(box(0.11, 0.012, 0.03), G.playerTreadMat);
     block.position.set(0, Math.cos(a) * 0.345, Math.sin(a) * 0.345);
     block.rotation.x = a;
     G.rearWheelGroup.add(block);

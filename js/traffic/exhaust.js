@@ -18,13 +18,24 @@ let geometry = null;
 let material = null;
 const sizes = new Float32Array(MAX);
 const opacities = new Float32Array(MAX);
+const colors = new Float32Array(MAX * 3);
 const particles = [];
 let cursor = 0;
+
+const TRAFFIC_SMOKE_COLOR = 0x34383c;
 
 const _local = new THREE.Vector3();
 const _world = new THREE.Vector3();
 const _back = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _color = new THREE.Color();
+
+function setParticleColor(p, hex) {
+  _color.setHex(hex & 0xffffff);
+  p.cr = _color.r;
+  p.cg = _color.g;
+  p.cb = _color.b;
+}
 
 function makeSmokeTexture() {
   return G.createCanvasTexture(64, 64, (ctx, w, h) => {
@@ -45,21 +56,24 @@ function ensureSystem() {
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('aOpacity', new THREE.BufferAttribute(opacities, 1).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3).setUsage(THREE.DynamicDrawUsage));
 
   const uPixelScale = { value: 800 };
   material = new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: makeSmokeTexture() },
-      uColor: { value: new THREE.Color(0x34383c) },
       uPixelScale,
     },
     vertexShader: `
       attribute float aSize;
       attribute float aOpacity;
+      attribute vec3 aColor;
       uniform float uPixelScale;
       varying float vOpacity;
+      varying vec3 vColor;
       void main() {
         vOpacity = aOpacity;
+        vColor = aColor;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = clamp(aSize * uPixelScale / max(0.5, -mv.z), 0.0, 96.0);
         gl_Position = projectionMatrix * mv;
@@ -67,12 +81,12 @@ function ensureSystem() {
     `,
     fragmentShader: `
       uniform sampler2D uMap;
-      uniform vec3 uColor;
       varying float vOpacity;
+      varying vec3 vColor;
       void main() {
         float alpha = texture2D(uMap, gl_PointCoord).a * vOpacity;
         if (alpha < 0.004) discard;
-        gl_FragColor = vec4(uColor, alpha);
+        gl_FragColor = vec4(vColor, alpha);
         #include <colorspace_fragment>
       }
     `,
@@ -103,6 +117,7 @@ function ensureSystem() {
       size0: 0,
       opacity: 0,
       opacity0: 0,
+      cr: 0.2, cg: 0.22, cb: 0.24,
     });
   }
 }
@@ -162,6 +177,38 @@ function spawnOne(car) {
   p.size = p.size0;
   p.opacity0 = P.startOpacityMin + Math.random() * (P.startOpacityMax - P.startOpacityMin);
   p.opacity = p.opacity0;
+  setParticleColor(p, TRAFFIC_SMOKE_COLOR);
+}
+
+/** Дым из выхлопа игрока: тот же пул, но цвет и частота — из кастомизации. */
+function spawnPlayerSmoke(config) {
+  const root = G.bikeRoot;
+  if (!root) return;
+  const p = claimParticle();
+  _local.set(0.29, 0.36, 0.78);
+  _world.copy(_local).applyQuaternion(root.quaternion).add(root.position);
+
+  p.active = true;
+  p.car = null;
+  p.x = _world.x + (Math.random() - 0.5) * 0.06;
+  p.y = _world.y + (Math.random() - 0.5) * 0.06;
+  p.z = _world.z + (Math.random() - 0.5) * 0.06;
+
+  _back.set(0, 0, 1).applyQuaternion(root.quaternion);
+  _side.set(1, 0, 0).applyQuaternion(root.quaternion);
+  const backSpeed = 1.1 + Math.random() * 1.4;
+  const sideSpeed = (Math.random() - 0.5) * 0.35;
+  p.vx = _back.x * backSpeed + _side.x * sideSpeed;
+  p.vy = 0.55 + Math.random() * 0.5;
+  p.vz = _back.z * backSpeed + _side.z * sideSpeed;
+
+  p.maxLife = 0.75 + Math.random() * 0.6;
+  p.life = p.maxLife;
+  p.size0 = Math.max(0.08, Number(config.size) || 0.22) * (0.85 + Math.random() * 0.3);
+  p.size = p.size0;
+  p.opacity0 = 0.46 + Math.random() * 0.14;
+  p.opacity = p.opacity0;
+  setParticleColor(p, Number(config.colorHex) || TRAFFIC_SMOKE_COLOR);
 }
 
 /** Отпустить все частицы конкретной машины: машина ушла в пул или родилась заново. */
@@ -206,6 +253,9 @@ function writeAttributes() {
       pos[i * 3 + 2] = p.z;
       sizes[i] = p.size;
       opacities[i] = p.opacity;
+      colors[i * 3] = p.cr;
+      colors[i * 3 + 1] = p.cg;
+      colors[i * 3 + 2] = p.cb;
       live++;
     } else {
       sizes[i] = 0;
@@ -215,6 +265,7 @@ function writeAttributes() {
   geometry.attributes.position.needsUpdate = true;
   geometry.attributes.aSize.needsUpdate = true;
   geometry.attributes.aOpacity.needsUpdate = true;
+  geometry.attributes.aColor.needsUpdate = true;
   points.visible = live > 0;
   return live;
 }
@@ -259,6 +310,22 @@ export function updateTrafficExhaust(dt, _now) {
         if (Math.hypot(pos.x - player.x, pos.z - player.z) > P.nearPlayerM) continue;
       }
       spawnOne(car);
+    }
+  }
+
+  // Дым игрока: активен только при выбранном «спортивном» выхлопе.
+  const playerSmoke = G.playerExhaustSmoke;
+  if (canSpawn && playerSmoke && playerSmoke.active) {
+    const speed = Number(G.speed) || 0;
+    if (speed > 1.5) {
+      const timer = (playerSmoke.timer || 0) - dt;
+      playerSmoke.timer = timer;
+      if (timer <= 0) {
+        playerSmoke.timer = Math.max(0.08, Number(playerSmoke.interval) || 0.32);
+        spawnPlayerSmoke(playerSmoke);
+      }
+    } else {
+      playerSmoke.timer = 0;
     }
   }
 

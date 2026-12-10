@@ -178,6 +178,7 @@ function steer(dt, now, effStats) {
     isYura: effStats.isYura,
     wideTires: effStats.wideTires,
     upgradedBrakes: effStats.upgradedBrakes,
+    tireGrip: effStats.tireGripMult,
     roadEdge: G.ROAD_EDGE,
     roadEdgeMin: G.roadEdgeMin,
     roadEdgeMax: G.roadEdgeMax

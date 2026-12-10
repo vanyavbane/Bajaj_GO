@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { bikePaint } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.ts';
+import {
+  getTreadTexture,
+  headlightOption,
+  layoutStickerGroup,
+  setStickerGroupSticker,
+  tireOption
+} from './customization.js';
 
 /**
  * Витрина магазина: отдельная мини-сцена на своём WebGLRenderer.
@@ -17,6 +24,9 @@ export function initShopPreview() {
   let stage = null;
   let previewTank = null;
   let previewAccent = null;
+  let previewTire = null;
+  let previewTread = null;
+  let previewHeadlight = null;
   let lastTime = 0;
   let sizeW = 0;
   let sizeH = 0;
@@ -128,6 +138,10 @@ export function initShopPreview() {
 
     previewTank = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.2 });
     previewAccent = new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 });
+    // Свои материалы шин и фар, чтобы кастомизация превью не трогала игрока.
+    previewTire = (G.playerTireMat || G.M.rubber).clone();
+    previewTread = (G.playerTreadMat || G.M.rubberDark).clone();
+    previewHeadlight = G.M.headlightMat.clone();
 
     stage = new THREE.Group();
     scene.add(stage);
@@ -238,17 +252,44 @@ export function initShopPreview() {
     }
   }
 
-  function rebuild(bike, color) {
+  function rebuild(bike, color, customization) {
     ensureScene();
     const root = cloneVehicle(bike);
+    const cfg = customization || { sticker: 'none', headlight: 'halogen', tires: 'road' };
+    const customizable = !isWalkerBike(bike) && bike.vType !== 'qute' && bike.vType !== 'yura';
 
     if (previewTank) previewTank.color.setHex(color);
     if (previewAccent) previewAccent.color.setHex(bike.accent);
+
+    let tread = null;
+    if (customizable) {
+      const tire = tireOption(cfg.tires);
+      tread = getTreadTexture(tire.tread);
+      const hl = headlightOption(cfg.headlight);
+      if (previewHeadlight) {
+        previewHeadlight.color.setHex(hl.color);
+        previewHeadlight.emissive.setHex(hl.emissive);
+      }
+      if (previewTire) { previewTire.map = tread; previewTire.needsUpdate = true; }
+      if (previewTread) { previewTread.map = tread; previewTread.needsUpdate = true; }
+    }
+
     root.traverse(obj => {
       if (!obj.isMesh) return;
       if (obj.material === G.tankMat) obj.material = previewTank;
       else if (obj.material === G.accentMat) obj.material = previewAccent;
+      else if (obj.material === G.playerTireMat) obj.material = previewTire;
+      else if (obj.material === G.playerTreadMat) obj.material = previewTread;
+      else if (obj.material === G.M.headlightMat) obj.material = previewHeadlight;
     });
+
+    if (customizable) {
+      const stickerGroup = root.getObjectByName('bikeStickers');
+      if (stickerGroup) {
+        setStickerGroupSticker(stickerGroup, cfg.sticker);
+        layoutStickerGroup(stickerGroup, bike.id, cfg.sticker);
+      }
+    }
 
     const box = new THREE.Box3().setFromObject(root);
     const size = box.getSize(new THREE.Vector3());
@@ -274,15 +315,16 @@ export function initShopPreview() {
 
   function openShopPreview(bikeId) {
     const bike = G.bikeCatalog.find(b => b.id === bikeId) || G.selectedBike();
-    const color = bikePaint(bike, G.customColors);
-    const key = `${bike.id}:${color}`;
+    const customization = G.getBikeCustomization ? G.getBikeCustomization(bike.id) : null;
+    const color = bikePaint(bike, G.customColors, customization);
+    const key = `${bike.id}:${color}:${customization ? customization.sticker : 'none'}:${customization ? customization.headlight : 'halogen'}:${customization ? customization.tires : 'road'}`;
     active = true;
     G.shopPreviewActive = true;
     G.shopPreviewId = bike.id;
     ensureScene();
     if (key !== builtKey) {
       builtKey = key;
-      rebuild(bike, color);
+      rebuild(bike, color, customization);
     }
   }
 

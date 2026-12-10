@@ -270,6 +270,9 @@ export function initCatalog() {
   // Итоговые характеристики мотоцикла с учётом установленного тюнинга
   function getBikeEffectiveStats(bikeId = G.selectedBikeId) {
     const base = G.bikeCatalog.find(x => x.id === bikeId) || G.bikeCatalog[0];
+    // Шины кастомизации влияют только множителем сцепления/отклика.
+    const tireGripMult = (typeof G.getTireGripMult === 'function') ? G.getTireGripMult(base.id) : 1;
+    const tireType = (typeof G.getTireType === 'function') ? G.getTireType(base.id) : 'road';
 
     // Пеший вариант не тюнингуют: ни двигателя, ни коробки, ни колёс.
     // Обычный потолок 60 км/ч и износ тоже к нему не применяются.
@@ -291,6 +294,8 @@ export function initCatalog() {
         noGearbox: true,
         wideTires: false,
         upgradedBrakes: false,
+        tireGripMult: 1,
+        tireType: 'road',
         installedCount: 0,
         ownedCount: 0
       };
@@ -333,6 +338,8 @@ export function initCatalog() {
       noGearbox: false,
       wideTires,
       upgradedBrakes,
+      tireGripMult,
+      tireType,
       installedCount: rec.installed.length,
       ownedCount: rec.owned.length
     };
@@ -356,6 +363,9 @@ export function initCatalog() {
     localStorage.setItem('bajajGO_camera', G.cameraMode);
     localStorage.setItem('bajajGO_colors', JSON.stringify(G.customColors));
     localStorage.setItem('bajajGO_tuning', JSON.stringify(bikeTuningData));
+    if (G.bikeCustomization && typeof G.bikeCustomization === 'object') {
+      localStorage.setItem('bajajGO_customization', JSON.stringify({ bikeCustomization: G.bikeCustomization }));
+    }
   }
   G.saveGarage = saveGarage;
 }

@@ -67,6 +67,8 @@ export interface SteerSpec {
   isYura: boolean;
   wideTires: boolean;
   upgradedBrakes: boolean;
+  /** Множитель сцепления шин (кастомизация): 1 — сток, >1 — лучше держит. */
+  tireGrip?: number;
   roadEdge: number;
   roadEdgeMin?: number;
   roadEdgeMax?: number;
@@ -92,7 +94,8 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   // тоже растёт со скоростью, поэтому байк успевает заложить шпильку.
   const fast = clamp((spec.speed - 40) / 140, 0, 1);
   const slow = 1 - fast;
-  const steerResp = 9.2 * slow + 5.2 * fast;
+  const tireGrip = clamp(Number(spec.tireGrip) || 1, 0.5, 2);
+  const steerResp = (9.2 * slow + 5.2 * fast) * tireGrip;
   const steerVisual = body.steerVisual + (dir - body.steerVisual) * Math.min(1, dt * steerResp);
 
   const targetLat = dir * (6.8 * slow + (9.4 + spec.speed * 0.024) * fast) * air;
@@ -101,7 +104,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const latInertia = 10.4 * slow + 7.4 * fast;
   const lateralVelocity = body.lateralVelocity + (targetLat - body.lateralVelocity) * Math.min(1, dt * latInertia);
 
-  const grip = (spec.wideTires ? 0.82 : 1) * (spec.brake && spec.upgradedBrakes ? 0.65 : 1);
+  const grip = (spec.wideTires ? 0.82 : 1) * (spec.brake && spec.upgradedBrakes ? 0.65 : 1) / tireGrip;
   // Центробежная сила растёт медленнее квадрата скорости: на 120+ км/ч она
   // больше не пересиливает руль. Наклон в сторону поворота (|steer|) ещё и
   // гасит её — чем активнее вход в дугу, тем увереннее байк держит шпильку.

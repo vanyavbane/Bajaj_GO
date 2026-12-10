@@ -4,6 +4,7 @@ import { initAmbulance } from './ambulance/index.js';
 import { initAudio } from './audio/index.js';
 import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
+import { initBikeCustomization } from './customization.js';
 import { initBiome } from './biome.js';
 import { initLiveDecor } from './decor/live.js';
 import { initSceneryDecor } from './decor/scenery.js';
@@ -76,6 +77,7 @@ function boot() {
   initTraffic();
   initAmbulance();
   initBike();
+  initBikeCustomization();
   initOutfit();
   initShopPreview();
   initCamera();

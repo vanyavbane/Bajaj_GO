@@ -33,7 +33,8 @@ export function initLighting() {
     fadeEmissive(G.mkadGlassMat, 0.04, 0.9, glow);
     fadeEmissive(G.quayLampMat, 0.04, 0.9, glow);
     if (G.M) {
-      fadeEmissive(G.M.headlightMat, 0.12, 1.55, glow);
+      const headScale = G.headlightGlowScale || 1;
+      fadeEmissive(G.M.headlightMat, 0.12 * headScale, 1.55 * headScale, glow);
       fadeEmissive(G.M.drlMat, 0.45, 1.6, glow);
       fadeEmissive(G.M.amberMat, 0.16, 1.15, glow);
     }
@@ -53,24 +54,31 @@ export function initLighting() {
   let beamNight = NaN;
   let beamHigh = false;
   let beamTunnel = false;
+  let beamVersion = -1;
 
   function applyHeadlights(nightGlow) {
     if (!G.bikeSpotLights) return;
     const wet = G.weather ? Math.min(1, Math.max(0, G.weather.wet || 0)) : 0;
     const highOn = G.highBeamTimer > 0;
     const inTunnel = !!G.inTunnel;
-    if (wet === beamWet && nightGlow === beamNight && highOn === beamHigh && inTunnel === beamTunnel) return;
+    const version = G.headlightVersion || 0;
+    if (wet === beamWet && nightGlow === beamNight && highOn === beamHigh && inTunnel === beamTunnel && version === beamVersion) return;
     beamWet = wet;
     beamNight = nightGlow;
     beamHigh = highOn;
     beamTunnel = inTunnel;
+    beamVersion = version;
+    const spec = G.headlightBeam || {};
+    const intensityMult = Number(spec.intensityMult) || 1;
+    const distanceMult = Number(spec.distanceMult) || 1;
     const beam = inTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * nightGlow;
     const wetBoost = 1 + 0.45 * wet * nightGlow;
     const high = highOn ? 3.8 : 1;
-    const distance = highOn ? 135 : 92;
+    const distance = (highOn ? 135 : 92) * distanceMult;
     for (const sp of G.bikeSpotLights) {
-      sp.intensity = beam * wetBoost * high * BEAM_SCALE;
+      sp.intensity = beam * wetBoost * high * BEAM_SCALE * intensityMult;
       sp.distance = distance;
+      if (typeof spec.color === 'number') sp.color.setHex(spec.color);
     }
   }
 
@@ -142,15 +150,18 @@ export function initLighting() {
 
   let litGlow = -1;
   let litBrake = false;
+  let litHeadVersion = -1;
 
   function updateFrameLighting() {
     const sunY = G.sunBody ? G.sunBody.position.y : 40;
     const nightGlow = G.inTunnel ? 1 : 1 - G.smoothstep(20, 100, sunY);
     G.nightGlow = nightGlow;
     const braking = !!(G.keys && (G.keys.brake || G.stickBrake));
-    if (nightGlow !== litGlow || braking !== litBrake) {
+    const headVersion = G.headlightVersion || 0;
+    if (nightGlow !== litGlow || braking !== litBrake || headVersion !== litHeadVersion) {
       litGlow = nightGlow;
       litBrake = braking;
+      litHeadVersion = headVersion;
       applyNightLights(nightGlow);
     }
     applyHeadlights(nightGlow);

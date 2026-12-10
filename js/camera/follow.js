@@ -22,14 +22,19 @@ export function createFollow(getCamProfile) {
     const isYura = isYuraType(b.vType);
     const isWalker = isWalkerBike(b);
     const bodycam = bodycamActive(isWalker);
+    const customization = G.getBikeCustomization ? G.getBikeCustomization(b.id) : null;
 
-    G.tankMat.color.setHex(bikePaint(b, G.customColors));
+    G.tankMat.color.setHex(bikePaint(b, G.customColors, customization));
     G.accentMat.color.setHex(b.accent);
 
     G.applyVisualTuningToModel();
+    if (G.applyBikeCustomization) G.applyBikeCustomization(b.id);
 
     // Бодикам — это первое лицо даже если глобально выбран режим third.
     const effectiveThirdPerson = bodycam ? false : (isWalker || forceMenuThirdPerson || (G.cameraMode === 'third'));
+    if (G.updateBikeStickerVisibility) {
+      G.updateBikeStickerVisibility(effectiveThirdPerson && !isQute && !isWalker);
+    }
 
     if (isQute) {
       G.bikeChassisGroup.visible = false;

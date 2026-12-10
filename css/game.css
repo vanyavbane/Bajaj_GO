@@ -921,6 +921,51 @@ body:has(#hud:not([hidden])) #debug-dock{display:none}
 .shop-side .ds-stats dd{font-size:var(--t-title)}
 .shop-missing{color:var(--bf-danger);font-size:var(--t-small)}
 .shop-paint{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shop-actions{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;justify-content:flex-end}
+
+/* =========================================================================
+ * КАСТОМИЗАЦИЯ: превью слева, вкладки с плитками справа
+ * ========================================================================= */
+.customize-grid{display:grid;grid-template-columns:minmax(280px,0.9fr) minmax(0,1.1fr);height:100%;min-height:0}
+.customize-stage{
+  position:relative;min-height:320px;overflow:hidden;border-right:1px solid var(--bf-line);
+  background:radial-gradient(ellipse at 50% 82%,rgba(111,195,232,.2),transparent 62%),rgba(5,8,12,.65);
+}
+.customize-stage .shop-preview{position:absolute;inset:0}
+.customize-stage-note{
+  position:absolute;left:var(--sp-4);bottom:var(--sp-3);margin:0;
+  font-size:var(--t-small);letter-spacing:.08em;text-transform:uppercase;color:var(--bf-text-dim);
+}
+.customize-panel{min-height:0;overflow-y:auto;scrollbar-width:thin}
+.customize-panel wa-tab-group.ds-tabs{margin:0}
+.customize-panel wa-tab-panel{--padding:var(--sp-4) var(--ds-pad) var(--sp-6)}
+.customize-panel .ds-tab-body{max-width:none}
+.customize-panel .ds-choice-grid{grid-template-columns:1fr 1fr}
+.customize-chip{
+  position:relative;display:block;width:44px;height:44px;border-radius:3px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.35);
+}
+.customize-chip-sm{width:30px;height:30px;border-radius:999px}
+.customize-art{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px}
+.customize-sticker{width:44px;height:44px;object-fit:contain;display:block}
+.customize-glyph{display:flex;align-items:center;justify-content:center;width:44px;height:44px;font-size:26px;color:var(--bf-text)}
+.customize-lock{
+  position:absolute;right:-5px;bottom:-5px;display:flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:999px;background:rgba(8,11,16,.92);
+  color:var(--bf-text-dim);font-size:12px;box-shadow:0 0 0 1px var(--bf-line);
+}
+.customize-hint{margin:0 0 8px;color:var(--bf-text-dim);font-size:var(--t-small)}
+
+@media (max-width: 860px){
+  .customize-grid{display:flex;flex-direction:column;height:auto}
+  .customize-stage{order:-1;min-height:0;height:clamp(180px,30vh,260px);border-right:0;border-bottom:1px solid var(--bf-line)}
+  .customize-panel{overflow:visible}
+  .customize-panel .ds-choice-grid{grid-template-columns:1fr}
+  .shop-actions{justify-content:stretch}
+}
+@media (orientation: landscape) and (max-height: 480px){
+  .customize-stage{height:150px}
+}
 
 @media (max-width: 860px){
   .shop-grid{display:flex;flex-direction:column;height:auto}

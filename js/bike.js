@@ -16,6 +16,11 @@ export function initBike() {
   G.accentMat = new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 });
   G.tailLightBrakeMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.4 });
 
+  // Отдельные материалы шин игрока: кастомизация меняет им map протектора,
+  // не задевая колёса трафика, кокпита и кузова.
+  G.playerTireMat = G.M.rubber.clone();
+  G.playerTreadMat = G.M.rubberDark.clone();
+
   const dashCanvas = document.createElement('canvas');
   dashCanvas.width = 512;
   dashCanvas.height = 256;
