@@ -955,6 +955,21 @@ body:has(#hud:not([hidden])) #debug-dock{display:none}
   color:var(--bf-text-dim);font-size:12px;box-shadow:0 0 0 1px var(--bf-line);
 }
 .customize-hint{margin:0 0 8px;color:var(--bf-text-dim);font-size:var(--t-small)}
+.customize-stage .shop-preview canvas{touch-action:none;cursor:grab}
+.customize-sticker-panel{
+  margin-top:var(--sp-4);padding:12px 14px;border:1px solid var(--bf-line);border-radius:4px;
+  background:rgba(8,11,16,.45);
+}
+.customize-sticker-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:0 0 8px;font-size:var(--t-small);color:var(--bf-text-dim);
+}
+.customize-sticker-head b{color:var(--bf-text)}
+.customize-sticker-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.customize-message{
+  min-height:1.2em;margin:8px 0 0;color:var(--bf-signal);
+  font-size:var(--t-small);line-height:1.35;
+}
 .customize-palette{margin-top:var(--sp-4)}
 .customize-palette-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:var(--bf-text-dim);font-size:var(--t-small)}
 .customize-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:8px;margin:0 0 12px;max-width:420px}

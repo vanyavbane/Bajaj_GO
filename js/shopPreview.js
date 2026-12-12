@@ -3,10 +3,14 @@ import { G } from './state.js';
 import { bikePaint } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.ts';
 import {
+  getSelectedStickerUid,
+  getStickerPlacements,
   getTreadTexture,
   headlightOption,
-  layoutStickerGroup,
-  setStickerGroupSticker,
+  isStickerEditing,
+  moveBikeSticker,
+  selectBikeSticker,
+  syncStickerGroup,
   tireOption
 } from './customization.js';
 
@@ -31,6 +35,12 @@ export function initShopPreview() {
   let sizeW = 0;
   let sizeH = 0;
   let paths = null;
+  let previewRoot = null;
+  let previewStickerGroup = null;
+  let dragging = false;
+  let dragPointerId = null;
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
 
   G.shopPreviewActive = false;
   G.shopPreviewId = null;
@@ -155,10 +165,137 @@ export function initShopPreview() {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = false;
+      const canvas = renderer.domElement;
+      canvas.style.touchAction = 'none';
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
     } catch {
       renderer = null;
     }
     return renderer;
+  }
+
+  /* ---------- наклейки: выделение и перетаскивание ---------- */
+
+  function syncPreviewStickers() {
+    const group = previewStickerGroup;
+    if (!group) return;
+    const bikeId = G.shopPreviewId || G.selectedBikeId;
+    const placements = G.getStickerPlacements ? G.getStickerPlacements(bikeId) : [];
+    const selected = G.getSelectedStickerUid ? G.getSelectedStickerUid() : null;
+    syncStickerGroup(group, placements, bikeId, selected);
+  }
+
+  function pointerNdc(event) {
+    const canvas = renderer && renderer.domElement;
+    if (!canvas) return false;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return false;
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    return true;
+  }
+
+  function visibleInPreview(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      if (cur === previewRoot) return true;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  function pickBody() {
+    if (!previewRoot || !camera) return null;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(previewRoot, true);
+    for (const hit of hits) {
+      if (!hit.object || !hit.object.isMesh || !hit.face) continue;
+      if (!visibleInPreview(hit.object)) continue;
+      if (hit.object.userData && hit.object.userData.stickerUid) continue;
+      return hit;
+    }
+    return null;
+  }
+
+  function pickSticker() {
+    if (!previewStickerGroup) return null;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(previewStickerGroup, true);
+    for (const hit of hits) {
+      if (!visibleInPreview(hit.object)) continue;
+      const uid = hit.object && hit.object.userData && hit.object.userData.stickerUid;
+      if (uid) return uid;
+    }
+    return null;
+  }
+
+  function placeSelectedAt(hit) {
+    if (!hit || !previewStickerGroup || !previewStickerGroup.parent) return;
+    const uid = G.getSelectedStickerUid ? G.getSelectedStickerUid() : null;
+    if (!uid) return;
+    const parent = previewStickerGroup.parent;
+    parent.updateWorldMatrix(true, false);
+    hit.object.updateWorldMatrix(true, false);
+    const local = parent.worldToLocal(hit.point.clone());
+    // Нормаль грани → мировые координаты → локальные координаты шасси.
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+    const normal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+    const parentQuat = new THREE.Quaternion();
+    parent.getWorldQuaternion(parentQuat);
+    normal.applyQuaternion(parentQuat.invert()).normalize();
+    if (G.moveBikeSticker) {
+      G.moveBikeSticker(uid, local.x, local.y, local.z, normal.x, normal.y, normal.z);
+    }
+  }
+
+  function startDrag(event) {
+    dragging = true;
+    dragPointerId = event.pointerId;
+    const canvas = renderer && renderer.domElement;
+    if (canvas) {
+      try { canvas.setPointerCapture(event.pointerId); } catch { /* не критично */ }
+    }
+    event.preventDefault();
+  }
+
+  function onPointerDown(event) {
+    if (!active || !previewStickerGroup || !previewRoot) return;
+    if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
+    if (!G.isStickerEditing || !G.isStickerEditing()) return;
+    if (!pointerNdc(event)) return;
+    const stickerUid = pickSticker();
+    if (stickerUid) {
+      if (G.selectBikeSticker) G.selectBikeSticker(stickerUid);
+      startDrag(event);
+      return;
+    }
+    if (!G.getSelectedStickerUid || !G.getSelectedStickerUid()) return;
+    const hit = pickBody();
+    if (!hit) return;
+    placeSelectedAt(hit);
+    startDrag(event);
+  }
+
+  function onPointerMove(event) {
+    if (!dragging || event.pointerId !== dragPointerId) return;
+    if (!pointerNdc(event)) return;
+    const hit = pickBody();
+    if (hit) placeSelectedAt(hit);
+    event.preventDefault();
+  }
+
+  function onPointerUp(event) {
+    if (!dragging || (event && event.pointerId !== dragPointerId)) return;
+    dragging = false;
+    dragPointerId = null;
+    const canvas = renderer && renderer.domElement;
+    if (canvas) {
+      try { canvas.releasePointerCapture(event.pointerId); } catch { /* уже отпущен */ }
+    }
   }
 
   function makePodium(radius) {
@@ -284,11 +421,12 @@ export function initShopPreview() {
     });
 
     if (customizable) {
-      const stickerGroup = root.getObjectByName('bikeStickers');
-      if (stickerGroup) {
-        setStickerGroupSticker(stickerGroup, cfg.sticker);
-        layoutStickerGroup(stickerGroup, bike.id, cfg.sticker);
-      }
+      previewStickerGroup = root.getObjectByName('bikeStickers') || null;
+      G.shopPreviewStickerGroup = previewStickerGroup;
+      syncPreviewStickers();
+    } else {
+      previewStickerGroup = null;
+      G.shopPreviewStickerGroup = null;
     }
 
     const box = new THREE.Box3().setFromObject(root);
@@ -299,6 +437,7 @@ export function initShopPreview() {
     root.position.y -= box.min.y;
 
     stage.clear();
+    previewRoot = root;
     stage.add(root);
 
     const radius = Math.max(size.x, size.z) * 0.66 + 0.18;
@@ -317,7 +456,8 @@ export function initShopPreview() {
     const bike = G.bikeCatalog.find(b => b.id === bikeId) || G.selectedBike();
     const customization = G.getBikeCustomization ? G.getBikeCustomization(bike.id) : null;
     const color = bikePaint(bike, G.customColors, customization);
-    const key = `${bike.id}:${color}:${customization ? customization.sticker : 'none'}:${customization ? customization.headlight : 'halogen'}:${customization ? customization.tires : 'road'}`;
+    // Позиции наклеек в ключ не входят: их двигают на месте, без пересборки сцены.
+    const key = `${bike.id}:${color}:${customization ? customization.headlight : 'halogen'}:${customization ? customization.tires : 'road'}`;
     active = true;
     G.shopPreviewActive = true;
     G.shopPreviewId = bike.id;
@@ -325,13 +465,22 @@ export function initShopPreview() {
     if (key !== builtKey) {
       builtKey = key;
       rebuild(bike, color, customization);
+    } else {
+      syncPreviewStickers();
     }
   }
 
   function closeShopPreview() {
+    // Уход из витрины без «Сохранить» откатывает несохранённую расстановку.
+    if (G.cancelStickerEdit) G.cancelStickerEdit();
     active = false;
     G.shopPreviewActive = false;
     G.shopPreviewId = null;
+    G.shopPreviewStickerGroup = null;
+    previewStickerGroup = null;
+    previewRoot = null;
+    dragging = false;
+    dragPointerId = null;
     builtKey = '';
     lastTime = 0;
     if (renderer && renderer.domElement.parentElement) {
@@ -365,7 +514,10 @@ export function initShopPreview() {
     // Вращение не зависит от FPS: оборот идёт по реальному времени.
     const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
     lastTime = now;
-    if (stage) stage.rotation.y += dt * 0.35;
+    if (stage) {
+      if (!dragging) stage.rotation.y += dt * 0.35;
+      stage.updateMatrixWorld();
+    }
 
     pr.render(scene, camera);
   }

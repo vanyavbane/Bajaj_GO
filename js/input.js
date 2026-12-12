@@ -45,7 +45,13 @@ export function initInput() {
       } else if (G.currentScreen === 'shop') {
         if (e.key === 'Escape') { e.preventDefault(); G.renderMainMenu(); return; }
       } else if (G.currentScreen === 'customize') {
-        if (e.key === 'Escape') { e.preventDefault(); if (G.renderShop) G.renderShop(); else G.renderMainMenu(); return; }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (G.leaveBikeCustomization) G.leaveBikeCustomization();
+          else if (G.renderShop) G.renderShop();
+          else G.renderMainMenu();
+          return;
+        }
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;

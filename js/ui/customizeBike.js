@@ -2,10 +2,12 @@
  * UI: КАСТОМИЗАЦИЯ МОТОЦИКЛА
  * -------------------------------------------------------------------------
  * Экран с вращающимся превью и вкладками: цвет, наклейки, выхлоп, фары,
- * шины. Изменение сохраняется сразу и перестраивает только превью.
- * Заблокированные варианты показываются с замком и условием открытия.
+ * шины. Цвет и остальные настройки сохраняются сразу. Наклейки живут в
+ * pending-состоянии: их можно добавлять, двигать и удалять, а «Сохранить»
+ * фиксирует расстановку. «Отмена»/Escape/уход возвращают прежнюю.
  * ========================================================================= */
-import { button, choiceGrid, icon, page, tabs, tag } from '@bajajgo/design';
+import { button, choiceGrid, chip, icon, page, tabs, tag } from '@bajajgo/design';
+import { rubles } from '../engine/economy/money.js';
 import {
   CUSTOM_COLORS,
   EXHAUST_OPTIONS,
@@ -13,8 +15,12 @@ import {
   SEASON_COLORS,
   SMOKE_COLORS,
   STICKERS,
+  STICKER_LIMIT,
+  STICKER_PRICE,
   TIRE_OPTIONS,
   isCustomizationUnlocked,
+  isStickerOwned,
+  purchaseSticker,
   stickerDataUrl,
   unlockLabel
 } from '../customization.js';
@@ -118,6 +124,56 @@ function cards(list, activeId, kind, preview) {
 }
 
 /**
+ * Карточки наклеек: цена у некупленных, «Куплено» у приобретённых.
+ * Заблокированные достижением/пропуском показываются с замком.
+ */
+function stickerCards(list, placements, selectedId) {
+  return list.filter(option => option.id !== 'none').map(option => {
+    const unlocked = isCustomizationUnlocked(option);
+    const owned = isStickerOwned(option.id);
+    const count = placements.filter(item => item.id === option.id).length;
+    let detail = '';
+    if (!unlocked) detail = unlockLabel(option);
+    else if (!owned) detail = `Купить за ${rubles(STICKER_PRICE)}`;
+    else detail = count ? `На мотоцикле: ${count}` : 'Куплено';
+    return {
+      on: owned && option.id === selectedId,
+      disabled: !unlocked,
+      label: option.name,
+      detail,
+      preview: stickerPreview(option, unlocked),
+      data: { 'customize-kind': 'sticker', 'customize-option': option.id }
+    };
+  });
+}
+
+function selectedStickerPanel(placements, selected) {
+  const name = selected
+    ? ((STICKERS.find(item => item.id === selected.id) || {}).name || selected.id)
+    : '';
+  const actions = selected
+    ? `<div class="customize-sticker-actions">
+        ${button({ variant: 'danger', icon: 'x-lg', label: 'Удалить', data: { 'customize-remove-sticker': selected.uid } })}
+        ${button({ variant: 'ghost', label: 'Снять выделение', data: { 'customize-deselect': '1' } })}
+      </div>`
+    : '';
+  return `<div class="customize-sticker-panel">
+    <div class="customize-sticker-head">
+      <span>Наклеек: <b>${placements.length}</b> / ${STICKER_LIMIT}</span>
+      <span>${selected ? `Выбрана: <b>${name}</b>` : 'Нажмите на наклейку на мотоцикле'}</span>
+    </div>
+    <p class="customize-hint">Выберите наклейку — она появится на мотоцикле. Затем перетащите её мышью или пальцем.</p>
+    ${actions}
+    <p class="customize-message" id="customize-message" role="status"></p>
+  </div>`;
+}
+
+function showMessage(text) {
+  const node = document.getElementById('customize-message');
+  if (node) node.textContent = text;
+}
+
+/**
  * @param {string} [bikeId]
  * @param {string} [tab]
  */
@@ -131,8 +187,15 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   G.currentScreen = 'customize';
   G.shopPreviewId = bike.id;
 
+  // Расстановка наклеек редактируется отдельно от сохранения: уход без
+  // «Сохранить» вернёт прежнюю.
+  if (G.beginStickerEdit) G.beginStickerEdit(bike.id);
+
   const cfg = G.getBikeCustomization ? G.getBikeCustomization(bike.id) : null;
-  const current = cfg || { color: null, sticker: 'none', exhaust: 'stock', headlight: 'halogen', tires: 'road', smokeColor: 'gray' };
+  const current = cfg || { color: null, sticker: 'none', stickers: [], exhaust: 'stock', headlight: 'halogen', tires: 'road', smokeColor: 'gray' };
+  const placements = G.getStickerPlacements ? G.getStickerPlacements(bike.id) : current.stickers;
+  const selectedUid = G.getSelectedStickerUid ? G.getSelectedStickerUid() : null;
+  const selected = placements.find(item => item.uid === selectedUid) || null;
   const owned = G.ownedBikes.includes(bike.id);
 
   const activeColorId = (() => {
@@ -151,9 +214,10 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const bodies = {
     color: choiceGrid('Цвет кузова', cards(CUSTOM_COLORS, activeColorId, 'color', colorPreview))
       + seasonPalette(current.color),
-    sticker: stickerGroups
-      .map(([title, list]) => choiceGrid(title, cards(list, current.sticker, 'sticker', stickerPreview)))
-      .join(''),
+    sticker: selectedStickerPanel(placements, selected)
+      + stickerGroups
+        .map(([title, list]) => choiceGrid(title, stickerCards(list, placements, selected ? selected.id : '')))
+        .join(''),
     exhaust: choiceGrid('Выхлоп', cards(EXHAUST_OPTIONS, current.exhaust, 'exhaust', (o, u) => glyphPreview('wind', null, u)))
       + choiceGrid('Цвет дыма', cards(SMOKE_COLORS, current.smokeColor, 'smokeColor', smokePreview))
       + `<p class="customize-hint">${G.seasonPassActive
@@ -172,6 +236,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
     backId: 'customize-back',
     pad: false,
     className: 'customize-page',
+    aside: chip({ id: 'customize-bank', label: 'Баланс', value: rubles(G.bankPoints) }),
     body: `<div class="customize-grid">
       <div class="customize-stage">
         <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
@@ -179,7 +244,8 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
       </div>
       <div class="customize-panel">${tabs(TAB_ITEMS, activeTab, bodies)}</div>
     </div>`,
-    actions: button({ variant: 'primary', icon: 'check-lg', label: 'Готово', data: { 'customize-done': '1' } })
+    actions: button({ variant: 'ghost', label: 'Отмена', data: { 'customize-cancel': '1' } })
+      + button({ variant: 'primary', icon: 'check-lg', label: 'Сохранить', data: { 'customize-save': '1' } })
   }));
 
   const tabGroup = overlay.querySelector('wa-tab-group.ds-tabs');
@@ -190,6 +256,8 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
     });
   }
 
+  const rerender = () => renderBikeCustomization(bike.id, activeTab);
+
   const commit = (patch) => {
     if (G.setBikeCustomization) G.setBikeCustomization(bike.id, patch);
     if (G.saveBikeCustomization) G.saveBikeCustomization();
@@ -197,7 +265,38 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
       if (G.applyBikeCustomization) G.applyBikeCustomization(bike.id);
       if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(true);
     }
-    renderBikeCustomization(bike.id, activeTab);
+    rerender();
+  };
+
+  const addSticker = (stickerId) => {
+    const option = STICKERS.find(item => item.id === stickerId);
+    if (!option || option.id === 'none') return;
+    if (!isCustomizationUnlocked(option)) {
+      showMessage(unlockLabel(option));
+      return;
+    }
+    const list = G.getStickerPlacements ? G.getStickerPlacements(bike.id) : placements;
+    if (list.length >= STICKER_LIMIT) {
+      showMessage(`Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`);
+      return;
+    }
+    if (!isStickerOwned(option.id)) {
+      const purchase = purchaseSticker(option.id);
+      if (!purchase.ok) {
+        showMessage(purchase.reason === 'money'
+          ? `Недостаточно средств. Нужно ${rubles(STICKER_PRICE)}.`
+          : 'Наклейка пока недоступна.');
+        return;
+      }
+    }
+    const added = G.addBikeSticker ? G.addBikeSticker(option.id) : { ok: false, reason: 'api' };
+    if (!added.ok) {
+      showMessage(added.reason === 'limit'
+        ? `Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`
+        : 'Не удалось добавить наклейку.');
+      return;
+    }
+    rerender();
   };
 
   overlay.querySelectorAll('[data-customize-kind]').forEach(el => {
@@ -207,6 +306,10 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
       const kind = el.dataset.customizeKind;
       const value = el.dataset.customizeOption;
       if (!kind || value == null) return;
+      if (kind === 'sticker') {
+        addSticker(value);
+        return;
+      }
       const patch = {};
       if (kind === 'color') {
         const option = CUSTOM_COLORS.find(c => c.id === value);
@@ -215,6 +318,23 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
         patch[kind] = value;
       }
       commit(patch);
+    });
+  });
+
+  overlay.querySelectorAll('[data-customize-remove-sticker]').forEach(el => {
+    if (!(el instanceof HTMLElement)) return;
+    el.addEventListener('click', () => {
+      const uid = el.dataset.customizeRemoveSticker;
+      if (uid && G.removeBikeSticker) G.removeBikeSticker(uid);
+      rerender();
+    });
+  });
+
+  overlay.querySelectorAll('[data-customize-deselect]').forEach(el => {
+    if (!(el instanceof HTMLElement)) return;
+    el.addEventListener('click', () => {
+      if (G.selectBikeSticker) G.selectBikeSticker(null);
+      rerender();
     });
   });
 
@@ -239,13 +359,25 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
     });
   }
 
-  const back = () => {
+  const finish = (save) => {
+    if (save) {
+      if (G.saveStickerEdit) G.saveStickerEdit();
+    } else if (G.cancelStickerEdit) {
+      G.cancelStickerEdit();
+    }
     if (G.renderShop) G.renderShop();
     else if (G.renderMainMenu) G.renderMainMenu();
   };
+
+  // Escape и системная кнопка «Назад» работают как «Отмена».
+  G.leaveBikeCustomization = () => finish(false);
+
+  const back = () => finish(false);
   $('customize-back').addEventListener('click', back);
-  const done = overlay.querySelector('[data-customize-done]');
-  if (done) done.addEventListener('click', back);
+  const cancel = overlay.querySelector('[data-customize-cancel]');
+  if (cancel) cancel.addEventListener('click', back);
+  const save = overlay.querySelector('[data-customize-save]');
+  if (save) save.addEventListener('click', () => finish(true));
 
   if (G.openShopPreview) G.openShopPreview(bike.id);
 }

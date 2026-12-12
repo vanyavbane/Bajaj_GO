@@ -16,7 +16,12 @@ const STORE_KEY = 'bajajGO_customization';
 // Заглушка: сезонный пропуск позже будет подключён к реальному состоянию.
 export const SEASON_PASS_ACTIVE = false;
 
-/** @typedef {{color:number|null,sticker:string,exhaust:string,headlight:string,tires:string,smokeColor:string}} BikeCustomization */
+/** Одна наклейка на мотоцикле: тип, точка на поверхности и нормаль. */
+export const STICKER_PRICE = 250;
+export const STICKER_LIMIT = 30;
+
+/** @typedef {{uid:string,id:string,x:number,y:number,z:number,nx:number,ny:number,nz:number}} StickerPlacement */
+/** @typedef {{color:number|null,sticker:string,stickers:StickerPlacement[],exhaust:string,headlight:string,tires:string,smokeColor:string}} BikeCustomization */
 
 export const CUSTOM_COLORS = [
   { id: 'default', name: 'Заводской', hex: null, unlock: null },
@@ -130,10 +135,81 @@ function findById(list, id, fallbackId) {
   return list.find(item => item.id === id) || list.find(item => item.id === fallbackId) || list[0];
 }
 
+function numberOr(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+let stickerUidSeq = 0;
+function nextStickerUid() {
+  stickerUidSeq += 1;
+  return `st${Date.now().toString(36)}${stickerUidSeq}`;
+}
+
+/** Точка по умолчанию на боку бака: новая наклейка сразу видна и её можно тянуть. */
+function defaultStickerPlacement(bikeId, index, stickerId, forcedUid) {
+  const spec = getBikeSpec(bikeId);
+  const tank = (spec && spec.tank) || {};
+  const w = numberOr(tank.w, 0.52);
+  const h = numberOr(tank.h, 0.36);
+  const y = numberOr(tank.y, 0.95);
+  const z = numberOr(tank.z, -0.52);
+  const len = numberOr(tank.len, 0.7);
+  const side = index % 2 === 0 ? 1 : -1;
+  const spreadZ = ((index % 3) - 1) * Math.min(0.12, len * 0.18);
+  const spreadY = (Math.floor(index / 6) % 2) * Math.min(0.05, h * 0.16);
+  return {
+    uid: forcedUid || nextStickerUid(),
+    id: stickerId,
+    x: side * (w / 2),
+    y: y + spreadY,
+    z: z + spreadZ,
+    nx: side,
+    ny: 0,
+    nz: 0
+  };
+}
+
+function normalizeStickerPlacement(raw, index) {
+  if (!raw || typeof raw !== 'object') return null;
+  const option = findById(STICKERS, raw.id ?? raw.sticker, 'none');
+  if (option.id === 'none') return null;
+  const pos = raw.position && typeof raw.position === 'object' ? raw.position : raw;
+  const uid = typeof raw.uid === 'string' && raw.uid ? raw.uid : `p${index}`;
+  const nx = numberOr(raw.nx, 1);
+  const ny = numberOr(raw.ny, 0);
+  const nz = numberOr(raw.nz, 0);
+  return {
+    uid,
+    id: option.id,
+    x: numberOr(pos.x, 0),
+    y: numberOr(pos.y, 0),
+    z: numberOr(pos.z, 0),
+    nx,
+    ny,
+    nz
+  };
+}
+
+function normalizeStickerList(raw, bikeId) {
+  if (!raw) {
+    // Старый формат: одна наклейка в cfg.sticker. Переносим её в массив.
+    const legacy = findById(STICKERS, raw === undefined ? 'none' : raw, 'none');
+    return legacy.id === 'none'
+      ? []
+      : [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, index) => normalizeStickerPlacement(item, index))
+    .filter(Boolean)
+    .slice(0, STICKER_LIMIT);
+}
+
 export function defaultBikeCustomization() {
   return {
     color: null,
     sticker: 'none',
+    stickers: [],
     exhaust: 'stock',
     headlight: 'halogen',
     tires: 'road',
@@ -141,7 +217,7 @@ export function defaultBikeCustomization() {
   };
 }
 
-export function normalizeBikeCustomization(raw) {
+export function normalizeBikeCustomization(raw, bikeId = G.selectedBikeId) {
   const d = defaultBikeCustomization();
   const src = raw && typeof raw === 'object' ? raw : {};
   const color = src.color;
@@ -150,7 +226,18 @@ export function normalizeBikeCustomization(raw) {
   if (d.color !== null && !G.seasonPassActive && !CUSTOM_COLORS.some(c => c.hex === d.color)) {
     d.color = null;
   }
-  d.sticker = findById(STICKERS, src.sticker ?? src.stickers, 'none').id;
+  d.stickers = normalizeStickerList(
+    Array.isArray(src.stickers) ? src.stickers : undefined,
+    bikeId
+  );
+  // Старый cfg.sticker мог сохраниться без массива — тогда мигрируем только его.
+  if (!Array.isArray(src.stickers) && src.sticker && src.sticker !== 'none') {
+    const legacy = findById(STICKERS, src.sticker, 'none');
+    if (legacy.id !== 'none') {
+      d.stickers = [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
+    }
+  }
+  d.sticker = d.stickers.length ? d.stickers[d.stickers.length - 1].id : 'none';
   const exhaustRaw = src.exhaust;
   const exhaustId = exhaustRaw && typeof exhaustRaw === 'object' ? exhaustRaw.type : exhaustRaw;
   d.exhaust = findById(EXHAUST_OPTIONS, exhaustId, 'stock').id;
@@ -191,8 +278,36 @@ function storageObj() {
   return (G.bikeCustomization && typeof G.bikeCustomization === 'object') ? G.bikeCustomization : {};
 }
 
+function ownedStickerList() {
+  if (!Array.isArray(G.ownedStickers)) G.ownedStickers = [];
+  return G.ownedStickers;
+}
+
+export function isStickerOwned(stickerId) {
+  const option = findById(STICKERS, stickerId, 'none');
+  if (option.id === 'none') return true;
+  // Достижения и пропуск сразу дают наклейку бесплатно, магазинные — после покупки.
+  if (option.unlock) return isCustomizationUnlocked(option);
+  return ownedStickerList().includes(option.id);
+}
+
+export function purchaseSticker(stickerId) {
+  const option = findById(STICKERS, stickerId, 'none');
+  if (option.id === 'none') return { ok: false, reason: 'none' };
+  if (isStickerOwned(option.id)) return { ok: true, owned: true };
+  if (!isCustomizationUnlocked(option)) return { ok: false, reason: 'locked' };
+  if (!Number.isFinite(G.bankPoints) || G.bankPoints < STICKER_PRICE) {
+    return { ok: false, reason: 'money' };
+  }
+  G.bankPoints -= STICKER_PRICE;
+  ownedStickerList().push(option.id);
+  saveBikeCustomization();
+  if (G.audio) G.audio.playSfx('purchase');
+  return { ok: true, owned: true };
+}
+
 export function getBikeCustomization(bikeId = G.selectedBikeId) {
-  return normalizeBikeCustomization(storageObj()[bikeId]);
+  return normalizeBikeCustomization(storageObj()[bikeId], bikeId);
 }
 
 function sanitizeColorForBike(bikeId, color) {
@@ -207,7 +322,7 @@ function sanitizeColorForBike(bikeId, color) {
 
 export function setBikeCustomization(bikeId, patch) {
   const current = getBikeCustomization(bikeId);
-  const next = normalizeBikeCustomization({ ...current, ...(patch || {}) });
+  const next = normalizeBikeCustomization({ ...current, ...(patch || {}) }, bikeId);
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'color')) {
     next.color = sanitizeColorForBike(bikeId, patch.color);
     // «Заводской» должен вернуть именно заводской цвет, даже если в старом
@@ -217,7 +332,6 @@ export function setBikeCustomization(bikeId, patch) {
     }
   }
   // Не даём выбрать заблокированное.
-  if (!isCustomizationUnlocked(findById(STICKERS, next.sticker, 'none'))) next.sticker = 'none';
   if (!isCustomizationUnlocked(findById(EXHAUST_OPTIONS, next.exhaust, 'stock'))) next.exhaust = 'stock';
   if (!isCustomizationUnlocked(findById(HEADLIGHT_OPTIONS, next.headlight, 'halogen'))) next.headlight = 'halogen';
   if (!isCustomizationUnlocked(findById(TIRE_OPTIONS, next.tires, 'road'))) next.tires = 'road';
@@ -228,7 +342,10 @@ export function setBikeCustomization(bikeId, patch) {
 
 export function saveBikeCustomization() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ bikeCustomization: storageObj() }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      bikeCustomization: storageObj(),
+      ownedStickers: ownedStickerList().slice()
+    }));
   } catch {
     // localStorage может быть недоступен.
   }
@@ -248,8 +365,25 @@ export function loadBikeCustomization() {
     : {};
   // Флаг сезонного пропуска нужен нормализации раньше, чем читаются записи.
   G.seasonPassActive = SEASON_PASS_ACTIVE;
+  const knownSticker = (id) => STICKERS.some(s => s.id === id && s.id !== 'none');
+  G.ownedStickers = parsed && Array.isArray(parsed.ownedStickers)
+    ? parsed.ownedStickers.filter(knownSticker)
+    : [];
+  // Совместимость с задачей 22: наклейки тогда были бесплатными, поэтому
+  // всё, что уже стоит на байках, считаем купленным.
+  for (const raw of Object.values(src)) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (Array.isArray(raw.stickers)) {
+      for (const item of raw.stickers) {
+        const id = item && typeof item === 'object' ? item.id || item.sticker : null;
+        if (knownSticker(id) && !G.ownedStickers.includes(id)) G.ownedStickers.push(id);
+      }
+    } else if (knownSticker(raw.sticker)) {
+      if (!G.ownedStickers.includes(raw.sticker)) G.ownedStickers.push(raw.sticker);
+    }
+  }
   const out = /** @type {Record<string, BikeCustomization>} */ ({});
-  for (const [bikeId, raw] of Object.entries(src)) out[bikeId] = normalizeBikeCustomization(raw);
+  for (const [bikeId, raw] of Object.entries(src)) out[bikeId] = normalizeBikeCustomization(raw, bikeId);
   G.bikeCustomization = out;
   return out;
 }
@@ -619,59 +753,148 @@ function getBikeSpec(bikeId) {
   return BIKE_SPECS[bikeId] || null;
 }
 
-export function layoutStickerGroup(group, bikeId, stickerId) {
-  if (!group) return;
+/** Общий размер наклейки: чуть меньше бака, чтобы читалась и не вылезала. */
+export function stickerSize(bikeId) {
   const spec = getBikeSpec(bikeId);
   const tank = (spec && spec.tank) || {};
-  const tankY = Number(tank.y ?? 0.95);
-  const tankZ = Number(tank.z ?? -0.52);
-  const tankW = Number(tank.w ?? 0.56);
-  const tankH = Number(tank.h ?? 0.36);
-  const tankLen = Number(tank.len ?? 0.72);
-  const decalW = Math.max(0.2, tankLen * 0.36);
-  const decalH = Math.max(0.14, tankH * 0.42);
-  const x = tankW / 2 + 0.075;
-  const y = tankY - tankH * 0.02;
-  const z = tankZ + tankLen * 0.02;
-  const left = group.getObjectByName('stickerLeft');
-  const right = group.getObjectByName('stickerRight');
-  if (left) { left.position.set(-x, y, z); left.rotation.set(0, -Math.PI / 2, 0); left.scale.set(decalW, decalH, 1); left.visible = stickerId !== 'none'; }
-  if (right) { right.position.set(x, y, z); right.rotation.set(0, Math.PI / 2, 0); right.scale.set(decalW, decalH, 1); right.visible = stickerId !== 'none'; }
-  group.visible = !!(spec && stickerId && stickerId !== 'none');
+  const len = numberOr(tank.len, 0.72);
+  const h = numberOr(tank.h, 0.36);
+  return Math.max(0.13, Math.min(0.26, Math.min(len * 0.3, h * 0.55)));
+}
+
+let stickerGeometry = null;
+function getStickerGeometry() {
+  if (!stickerGeometry) stickerGeometry = new THREE.PlaneGeometry(1, 1);
+  return stickerGeometry;
+}
+
+const stickerMaterialCache = new Map();
+
+function getStickerMaterial(stickerId) {
+  if (!stickerId || stickerId === 'none') return null;
+  if (!stickerMaterialCache.has(stickerId)) {
+    stickerMaterialCache.set(stickerId, new THREE.MeshBasicMaterial({
+      map: makeStickerTexture(stickerId),
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+      side: THREE.FrontSide
+    }));
+  }
+  return stickerMaterialCache.get(stickerId);
+}
+
+const FLAT_NORMAL = new THREE.Vector3(0, 0, 1);
+
+// Обводка выбранной наклейки: тонкое кольцо по краю плоскости.
+let stickerRingGeometry = null;
+let stickerRingMaterial = null;
+
+function ensureSelectionRing(mesh) {
+  let ring = mesh.getObjectByName('stickerSelection');
+  if (ring) return ring;
+  if (!stickerRingGeometry) stickerRingGeometry = new THREE.RingGeometry(0.43, 0.5, 40);
+  if (!stickerRingMaterial) {
+    stickerRingMaterial = new THREE.MeshBasicMaterial({
+      color: 0x6fc3e8,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false
+    });
+  }
+  ring = new THREE.Mesh(stickerRingGeometry, stickerRingMaterial);
+  ring.name = 'stickerSelection';
+  ring.position.z = 0.002;
+  ring.renderOrder = 31;
+  // Кольцо — часть наклейки: клик по нему тоже выделяет наклейку.
+  ring.userData.stickerUid = mesh.userData.stickerUid;
+  mesh.add(ring);
+  return ring;
+}
+
+function stickerMeshMap(group) {
+  const cached = group.userData.meshes;
+  if (cached instanceof Map) return cached;
+  const map = new Map();
+  for (const child of group.children) {
+    const uid = child && child.userData && child.userData.stickerUid;
+    if (uid) map.set(uid, child);
+  }
+  group.userData.meshes = map;
+  return map;
+}
+
+export function applyStickerTransform(mesh, placement, bikeId, selected) {
+  if (!mesh || !placement) return;
+  const nx = numberOr(placement.nx, 1);
+  const ny = numberOr(placement.ny, 0);
+  const nz = numberOr(placement.nz, 0);
+  const normal = new THREE.Vector3(nx, ny, nz);
+  if (normal.lengthSq() < 1e-6) normal.set(1, 0, 0);
+  normal.normalize();
+  const size = stickerSize(bikeId) * (selected ? 1.12 : 1);
+  // Небольшой отступ по нормали: наклейка лежит на поверхности без мерцания.
+  mesh.position.set(
+    numberOr(placement.x, 0) + normal.x * 0.004,
+    numberOr(placement.y, 0) + normal.y * 0.004,
+    numberOr(placement.z, 0) + normal.z * 0.004
+  );
+  mesh.quaternion.setFromUnitVectors(FLAT_NORMAL, normal);
+  mesh.scale.set(size, size, 1);
+  mesh.visible = true;
+  ensureSelectionRing(mesh).visible = !!selected;
+}
+
+/**
+ * Приводит группу плоскостей к списку наклеек. Меши переиспользуются по uid,
+ * поэтому перетаскивание не создаёт мусор и не дёргает сцену.
+ * @param {THREE.Group | null | undefined} group
+ * @param {StickerPlacement[] | null | undefined} placements
+ * @param {string} bikeId
+ * @param {string | null} [selectedUid]
+ */
+export function syncStickerGroup(group, placements, bikeId, selectedUid = null) {
+  if (!group) return;
+  const list = Array.isArray(placements) ? placements : [];
+  const byUid = new Map();
+  for (const item of list) {
+    if (item && typeof item.uid === 'string' && item.uid) byUid.set(item.uid, item);
+  }
+  const meshes = stickerMeshMap(group);
+  for (const [uid, mesh] of Array.from(meshes.entries())) {
+    if (byUid.has(uid)) continue;
+    group.remove(mesh);
+    meshes.delete(uid);
+  }
+  for (const placement of list) {
+    const material = getStickerMaterial(placement.id);
+    if (!material) continue;
+    let mesh = meshes.get(placement.uid);
+    if (!mesh) {
+      mesh = new THREE.Mesh(getStickerGeometry(), material);
+      mesh.name = `bikeSticker-${placement.uid}`;
+      mesh.userData.stickerUid = placement.uid;
+      group.add(mesh);
+      meshes.set(placement.uid, mesh);
+    }
+    if (mesh.material !== material) mesh.material = material;
+    mesh.renderOrder = 30;
+    applyStickerTransform(mesh, placement, bikeId, placement.uid === selectedUid);
+  }
+  group.userData.placements = list.map(item => ({ ...item }));
+  group.userData.placementCount = list.length;
+  group.userData.stickerId = list.length ? list[list.length - 1].id : 'none';
+  group.visible = list.length > 0;
 }
 
 export function createBikeStickerGroup() {
   const group = new THREE.Group();
   group.name = 'bikeStickers';
-  const geom = new THREE.PlaneGeometry(1, 1);
-  const left = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-  const right = new THREE.Mesh(geom, left.material.clone());
-  left.name = 'stickerLeft';
-  right.name = 'stickerRight';
-  left.visible = false;
-  right.visible = false;
-  group.add(left, right);
-  group.userData = { stickerId: 'none' };
+  group.userData = { stickerId: 'none', placementCount: 0, meshes: new Map() };
   return group;
-}
-
-export function setStickerGroupSticker(group, stickerId) {
-  if (!group || !group.userData) return;
-  const id = stickerId || 'none';
-  if (group.userData.stickerId === id) return;
-  group.userData.stickerId = id;
-  const mat = createStickerDecalMaterial(id);
-  const apply = (mesh) => {
-    if (!mesh) return;
-    if (!mat) {
-      mesh.visible = false;
-      return;
-    }
-    mesh.material = mat;
-    mesh.visible = true;
-  };
-  apply(group.getObjectByName('stickerLeft'));
-  apply(group.getObjectByName('stickerRight'));
 }
 
 /* =========================================================================
@@ -711,7 +934,7 @@ export function ensurePlayerStickerGroup() {
 export function updateBikeStickerVisibility(visible) {
   const group = G.bikeStickerGroup;
   if (!group) return;
-  group.visible = !!visible && group.userData && group.userData.stickerId !== 'none';
+  group.visible = !!visible && (group.userData.placementCount || 0) > 0;
 }
 
 function applyHeadlight(cfg) {
@@ -757,8 +980,7 @@ function applyExhaust(cfg) {
 function applyStickers(cfg, bikeId) {
   const group = ensurePlayerStickerGroup();
   if (!group) return;
-  setStickerGroupSticker(group, cfg.sticker);
-  layoutStickerGroup(group, bikeId, cfg.sticker);
+  syncStickerGroup(group, cfg.stickers, bikeId, null);
 }
 
 /** Сброс к заводскому виду: qute/Юра/пеший и выход в меню без кастома. */
@@ -780,7 +1002,7 @@ export function resetPlayerCustomization() {
   G.playerExhaustSmoke = { active: false, interval: 0, size: 0, colorHex: 0x3a3f45, timer: 0 };
   const group = G.bikeStickerGroup;
   if (group) {
-    setStickerGroupSticker(group, 'none');
+    syncStickerGroup(group, [], G.selectedBikeId, null);
     group.visible = false;
   }
 }
@@ -797,6 +1019,118 @@ export function applyBikeCustomization(bikeId = G.selectedBikeId) {
   applyExhaust(cfg);
   applyStickers(cfg, bikeId);
   return cfg;
+}
+
+/* =========================================================================
+ * РЕДАКТИРОВАНИЕ НАКЛЕЕК В ВИТРИНЕ
+ * -------------------------------------------------------------------------
+ * Пока открыт экран кастомизации, наклейки живут в pending-массиве. Это
+ * позволяет двигать/добавлять их без записи в сохранение: «Сохранить»
+ * переносит pending в конфиг байка, «Отмена»/Escape/уход — откатывают.
+ * ========================================================================= */
+
+/** @type {{bikeId:string, placements:StickerPlacement[], selectedUid:string|null} | null} */
+let stickerEdit = null;
+
+function syncEditingPreview() {
+  if (!stickerEdit) return;
+  const group = G.shopPreviewStickerGroup;
+  if (!group) return;
+  syncStickerGroup(group, stickerEdit.placements, stickerEdit.bikeId, stickerEdit.selectedUid);
+}
+
+export function beginStickerEdit(bikeId = G.selectedBikeId) {
+  if (stickerEdit && stickerEdit.bikeId === bikeId) return stickerEdit.placements;
+  const cfg = getBikeCustomization(bikeId);
+  stickerEdit = {
+    bikeId,
+    placements: cfg.stickers.map(item => ({ ...item })),
+    selectedUid: null
+  };
+  return stickerEdit.placements;
+}
+
+export function isStickerEditing(bikeId) {
+  return !!stickerEdit && (!bikeId || stickerEdit.bikeId === bikeId);
+}
+
+export function getStickerPlacements(bikeId = G.selectedBikeId) {
+  if (stickerEdit && stickerEdit.bikeId === bikeId) return stickerEdit.placements;
+  return getBikeCustomization(bikeId).stickers;
+}
+
+export function getSelectedStickerUid() {
+  return stickerEdit ? stickerEdit.selectedUid : null;
+}
+
+export function selectBikeSticker(uid) {
+  if (!stickerEdit) return;
+  stickerEdit.selectedUid = uid || null;
+  syncEditingPreview();
+}
+
+export function addBikeSticker(stickerId) {
+  if (!stickerEdit) return { ok: false, reason: 'not-editing' };
+  if (stickerEdit.placements.length >= STICKER_LIMIT) return { ok: false, reason: 'limit' };
+  const option = findById(STICKERS, stickerId, 'none');
+  if (option.id === 'none') return { ok: false, reason: 'none' };
+  if (!isStickerOwned(option.id)) return { ok: false, reason: 'locked' };
+  const placement = defaultStickerPlacement(
+    stickerEdit.bikeId,
+    stickerEdit.placements.length,
+    option.id
+  );
+  stickerEdit.placements.push(placement);
+  stickerEdit.selectedUid = placement.uid;
+  syncEditingPreview();
+  return { ok: true, placement };
+}
+
+export function moveBikeSticker(uid, x, y, z, nx, ny, nz) {
+  if (!stickerEdit) return false;
+  const placement = stickerEdit.placements.find(item => item.uid === uid);
+  if (!placement) return false;
+  placement.x = numberOr(x, placement.x);
+  placement.y = numberOr(y, placement.y);
+  placement.z = numberOr(z, placement.z);
+  placement.nx = numberOr(nx, placement.nx);
+  placement.ny = numberOr(ny, placement.ny);
+  placement.nz = numberOr(nz, placement.nz);
+  syncEditingPreview();
+  return true;
+}
+
+export function removeBikeSticker(uid) {
+  if (!stickerEdit) return false;
+  const before = stickerEdit.placements.length;
+  stickerEdit.placements = stickerEdit.placements.filter(item => item.uid !== uid);
+  if (stickerEdit.selectedUid === uid) stickerEdit.selectedUid = null;
+  if (stickerEdit.placements.length === before) return false;
+  syncEditingPreview();
+  return true;
+}
+
+export function saveStickerEdit() {
+  if (!stickerEdit) return false;
+  const bikeId = stickerEdit.bikeId;
+  const stickers = stickerEdit.placements.map(item => ({ ...item }));
+  setBikeCustomization(bikeId, {
+    stickers,
+    sticker: stickers.length ? stickers[stickers.length - 1].id : 'none'
+  });
+  stickerEdit = null;
+  saveBikeCustomization();
+  if (bikeId === G.selectedBikeId) applyBikeCustomization(bikeId);
+  return true;
+}
+
+export function cancelStickerEdit() {
+  if (!stickerEdit) return false;
+  const bikeId = stickerEdit.bikeId;
+  stickerEdit = null;
+  const group = G.shopPreviewStickerGroup;
+  if (group) syncStickerGroup(group, getBikeCustomization(bikeId).stickers, bikeId, null);
+  return true;
 }
 
 export function initBikeCustomization() {
@@ -821,6 +1155,18 @@ export function initBikeCustomization() {
   G.applyBikeCustomization = applyBikeCustomization;
   G.resetPlayerCustomization = resetPlayerCustomization;
   G.updateBikeStickerVisibility = updateBikeStickerVisibility;
+  G.beginStickerEdit = beginStickerEdit;
+  G.isStickerEditing = isStickerEditing;
+  G.getStickerPlacements = getStickerPlacements;
+  G.getSelectedStickerUid = getSelectedStickerUid;
+  G.selectBikeSticker = selectBikeSticker;
+  G.addBikeSticker = addBikeSticker;
+  G.moveBikeSticker = moveBikeSticker;
+  G.removeBikeSticker = removeBikeSticker;
+  G.saveStickerEdit = saveStickerEdit;
+  G.cancelStickerEdit = cancelStickerEdit;
+  G.purchaseSticker = purchaseSticker;
+  G.isStickerOwned = isStickerOwned;
 
   ensurePlayerStickerGroup();
   applyBikeCustomization(G.selectedBikeId);

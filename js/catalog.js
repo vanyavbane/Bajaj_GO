@@ -364,7 +364,10 @@ export function initCatalog() {
     localStorage.setItem('bajajGO_colors', JSON.stringify(G.customColors));
     localStorage.setItem('bajajGO_tuning', JSON.stringify(bikeTuningData));
     if (G.bikeCustomization && typeof G.bikeCustomization === 'object') {
-      localStorage.setItem('bajajGO_customization', JSON.stringify({ bikeCustomization: G.bikeCustomization }));
+      localStorage.setItem('bajajGO_customization', JSON.stringify({
+        bikeCustomization: G.bikeCustomization,
+        ownedStickers: Array.isArray(G.ownedStickers) ? G.ownedStickers : []
+      }));
     }
   }
   G.saveGarage = saveGarage;

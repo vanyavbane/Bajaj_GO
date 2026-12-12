@@ -16,10 +16,23 @@ export interface ColorSwatch {
   hex: number;
 }
 
-/** Сохранённый кастом мотоцикла: цвет кузова, наклейка, выхлоп, фары и шины. */
+/** Наклейка на поверхности мотоцикла: точка и нормаль в локальных координатах. */
+export interface StickerPlacement {
+  uid: string;
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+}
+
+/** Сохранённый кастом мотоцикла: цвет кузова, наклейки, выхлоп, фары и шины. */
 export interface BikeCustomization {
   color: number | null;
   sticker: string;
+  stickers: StickerPlacement[];
   exhaust: string;
   headlight: string;
   tires: string;
@@ -478,9 +491,24 @@ export interface GameState {
   customColors: Record<string, number>;
   /** Кастомизация по каждому купленному мотоциклу. */
   bikeCustomization: Record<string, BikeCustomization>;
+  /** Купленные наклейки (достижения/пропуск дают свои бесплатно). */
+  ownedStickers?: string[];
   getBikeCustomization: (bikeId?: string) => BikeCustomization;
   setBikeCustomization: (bikeId: string, patch: Partial<BikeCustomization>) => BikeCustomization;
   saveBikeCustomization: () => void;
+  isStickerOwned?: (stickerId: string) => boolean;
+  purchaseSticker?: (stickerId: string) => { ok: boolean; owned?: boolean; reason?: string };
+  beginStickerEdit?: (bikeId?: string) => StickerPlacement[];
+  isStickerEditing?: (bikeId?: string) => boolean;
+  getStickerPlacements?: (bikeId?: string) => StickerPlacement[];
+  getSelectedStickerUid?: () => string | null;
+  selectBikeSticker?: (uid: string | null) => void;
+  addBikeSticker?: (stickerId: string) => { ok: boolean; placement?: StickerPlacement; reason?: string };
+  moveBikeSticker?: (uid: string, x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean;
+  removeBikeSticker?: (uid: string) => boolean;
+  saveStickerEdit?: () => boolean;
+  cancelStickerEdit?: () => boolean;
+  leaveBikeCustomization?: () => void;
   getTireGripMult: (bikeId?: string) => number;
   getTireType: (bikeId?: string) => string;
   applyBikeCustomization: (bikeId?: string) => BikeCustomization;
@@ -502,6 +530,7 @@ export interface GameState {
   playerTreadMat?: THREE.Material;
   bikeChassisGroup?: THREE.Group;
   bikeStickerGroup?: THREE.Group;
+  shopPreviewStickerGroup?: THREE.Group | null;
   shopPreviewActive?: boolean;
   shopPreviewId?: string | null;
   renderShop?: () => void;
@@ -509,6 +538,7 @@ export interface GameState {
   renderMainMenu?: () => void;
   bankPoints: number;
   ownedBikes: string[];
+  saveGarage?: () => void;
   cameraMode: 'cockpit' | 'third';
   started: boolean;
   ended: boolean;
