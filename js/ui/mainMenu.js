@@ -10,6 +10,7 @@ import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
+import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
@@ -38,6 +39,7 @@ export function renderMainMenu() {
   // в меню, и в аварии: оба пути ведут сюда.
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
   if (G.savePlayerStats) G.savePlayerStats(true);
   if (G.closeShopPreview) G.closeShopPreview();
   disposeOutfitPreview();
@@ -65,6 +67,7 @@ export function renderMainMenu() {
   const pStats = G.getPlayerStats ? G.getPlayerStats() : {};
   const achList = Array.isArray(pStats.achievements) ? pStats.achievements : [];
   const achOpen = achList.filter((a) => (Number(a.level) || 0) > 0).length;
+  const season = G.getSeasonPass ? G.getSeasonPass() : null;
 
   showScreen('main', hubScreen({
     start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: G.biomeRouteText ? G.biomeRouteText() : '' }),
@@ -73,7 +76,12 @@ export function renderMainMenu() {
       hubItem({ id: 'mm-achievements', index: 2, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
       hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
     ].join(''),
-    status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }),
+    status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) })
+      + `<button type="button" class="mm-season" id="mm-season" title="Сезонный пропуск: 21 уровень за пробег">
+          <span class="mm-season-tag">Сезон</span>
+          <span class="mm-season-label">Сезонный пропуск</span>
+          <b class="mm-season-level">${season ? `${season.level}/${21}` : '21'}</b>
+        </button>`,
     bike: hubBike({
       name: b.name,
       linkId: 'mm-change-bike',
@@ -96,6 +104,7 @@ export function renderMainMenu() {
   $('mm-change-bike').addEventListener('click', renderShop);
   $('mm-outfit').addEventListener('click', renderOutfit);
   $('mm-achievements').addEventListener('click', renderAchievements);
+  $('mm-season').addEventListener('click', renderSeasonPass);
   $('mm-settings').addEventListener('click', () => renderSettings('graphics', 'menu'));
   $('mm-cam-settings').addEventListener('click', () => {
     G.renderCameraSettings(renderMainMenu);

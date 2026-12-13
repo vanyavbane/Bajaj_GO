@@ -245,12 +245,26 @@ export function initCatalog() {
   G.hasUpgradeOwned = hasUpgradeOwned;
 
   function purchaseUpgrade(bike, upg) {
+    const rec = getBikeTuningRecord(bike.id);
+    // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
+    if (rec.owned.includes(upg.id)) {
+      if (!rec.installed.includes(upg.id)) rec.installed.push(upg.id);
+      G.saveGarage();
+      return { ok: true, owned: true };
+    }
+    // Бесплатный тюнинг из сезонного пропуска: одноразовый токен важнее денег.
+    const freeTokens = typeof G.getFreeTuningTokens === 'function' ? G.getFreeTuningTokens() : 0;
+    if (freeTokens > 0 && typeof G.consumeFreeTuningToken === 'function' && G.consumeFreeTuningToken()) {
+      rec.owned.push(upg.id);
+      rec.installed.push(upg.id);
+      G.saveGarage();
+      return { ok: true, free: true };
+    }
     const price = getUpgradePrice(bike, upg);
     if (G.bankPoints < price) return { ok: false, missing: shortfall(price, G.bankPoints) };
     G.bankPoints -= price;
-    const rec = getBikeTuningRecord(bike.id);
-    if (!rec.owned.includes(upg.id)) rec.owned.push(upg.id);
-    if (!rec.installed.includes(upg.id)) rec.installed.push(upg.id);
+    rec.owned.push(upg.id);
+    rec.installed.push(upg.id);
     G.saveGarage();
     return { ok: true };
   }

@@ -10,11 +10,14 @@ import { G } from './state.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.ts';
 import { BIKE_SPECS } from './models/motorcycle/specs.js';
+import { SEASON_STICKERS, getSeasonSticker } from './seasonCosmetics.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
-// Заглушка: сезонный пропуск позже будет подключён к реальному состоянию.
-export const SEASON_PASS_ACTIVE = false;
+// Сезонный пропуск доступен всем и не сгорает при месячном сбросе. Флаг
+// открывает расширенную палитру и цветной дым; прогресс пропуска живёт
+// отдельно в js/seasonPass.js.
+export const SEASON_PASS_ACTIVE = true;
 
 /** Одна наклейка на мотоцикле: тип, точка на поверхности и нормаль. */
 export const STICKER_PRICE = 250;
@@ -91,7 +94,10 @@ export const STICKERS = [
   { id: 'flip', name: 'Перевернись', group: 'slogan', unlock: null },
   { id: 'not_critical', name: '#Затоневкритит', group: 'slogan', unlock: null },
   { id: '4k', name: '4K', group: 'slogan', unlock: null },
-  { id: 'dolbit_normalno', name: 'Dolbit normalno', group: 'slogan', unlock: null }
+  { id: 'dolbit_normalno', name: 'Dolbit normalno', group: 'slogan', unlock: null },
+  // Процедурный пул сезонного пропуска: 300 наклеек, скрытых до получения
+  // награды. Генератор и данные — js/seasonCosmetics.js.
+  ...SEASON_STICKERS
 ];
 
 export const EXHAUST_OPTIONS = [
@@ -257,9 +263,18 @@ export function getAchievementLevel(id) {
   return found ? Math.max(0, Number(found.level) || 0) : 0;
 }
 
+/** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
+export function isSeasonRewardUnlocked(option) {
+  const id = option && typeof option === 'object' ? option.id : option;
+  if (!id) return false;
+  const unlocked = Array.isArray(G.seasonPassUnlockedCosmetics) ? G.seasonPassUnlockedCosmetics : [];
+  return unlocked.includes(id);
+}
+
 export function isCustomizationUnlocked(option) {
   const unlock = option && option.unlock;
   if (!unlock) return true;
+  if (unlock.reward) return isSeasonRewardUnlocked(option);
   if (unlock.seasonPass) return !!G.seasonPassActive;
   if (unlock.achievement) return getAchievementLevel(unlock.achievement) >= (Number(unlock.level) || 1);
   return true;
@@ -268,6 +283,7 @@ export function isCustomizationUnlocked(option) {
 export function unlockLabel(option) {
   const unlock = option && option.unlock;
   if (!unlock) return '';
+  if (unlock.reward) return 'Награда сезонного пропуска';
   if (unlock.seasonPass) return 'Сезонный пропуск';
   if (unlock.label) return `Открывается: ${unlock.label}`;
   if (unlock.achievement) return `Открывается за достижение (${unlock.achievement})`;
@@ -286,9 +302,10 @@ function ownedStickerList() {
 export function isStickerOwned(stickerId) {
   const option = findById(STICKERS, stickerId, 'none');
   if (option.id === 'none') return true;
+  if (ownedStickerList().includes(option.id)) return true;
   // Достижения и пропуск сразу дают наклейку бесплатно, магазинные — после покупки.
   if (option.unlock) return isCustomizationUnlocked(option);
-  return ownedStickerList().includes(option.id);
+  return false;
 }
 
 export function purchaseSticker(stickerId) {
@@ -422,6 +439,10 @@ function drawStickerArt(ctx, w, h, stickerId) {
     // Общая подложка-ореол, чтобы наклейка читалась на любом цвете.
     ctx.save();
     ctx.translate(w / 2, h / 2);
+    // Рисунок описан в координатах текстуры 256×256. Превью в списке
+    // (96 px) масштабируется, иначе края наклейки обрезались бы.
+    const artScale = Math.min(w, h) / 256;
+    if (artScale > 0 && artScale !== 1) ctx.scale(artScale, artScale);
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     ctx.lineWidth = 8;
@@ -646,12 +667,269 @@ function drawStickerArt(ctx, w, h, stickerId) {
       roundRect(ctx, -100, -34, 200, 68, 8); ctx.fill();
       label('DOLBIT', -8, 40, '#ffd600', 'rgba(0,0,0,0)', 188);
       label('NORMALNO', 24, 22, '#f5f7fa', 'rgba(0,0,0,0)', 188);
+    } else if (stickerId.startsWith('sp_')) {
+      // Сезонная награда: тема + форма. Данные — js/seasonCosmetics.js.
+      const season = getSeasonSticker(stickerId);
+      if (season) {
+        drawSeasonEmblem(ctx, season);
+        label(season.word || 'SEASON', 88, 20, '#f5f7fa', 'rgba(0,0,0,0.35)', 190);
+      }
     }
     ctx.restore();
 }
 
-const stickerDataUrlCache = new Map();
+/**
+ * Плашка сезонной наклейки: тёмная тема, цветная окантовка и силуэт формы.
+ * Цвет и форма берутся из js/seasonCosmetics.js, поэтому 300 предметов
+ * рисуются одним кодом без отдельных ассетов.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ color?: string, bg?: string, shapeId?: string }} sticker
+ */
+function drawSeasonEmblem(ctx, sticker) {
+  const color = sticker.color || '#00e5ff';
+  const bg = sticker.bg || '#11161d';
+  // Плашка под наклейку.
+  ctx.fillStyle = bg;
+  roundRect(ctx, -104, -104, 208, 200, 28);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  // Мягкое свечение за силуэтом.
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, -12, 72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
+  ctx.save();
+  ctx.translate(0, -12);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  switch (sticker.shapeId) {
+    case 'star': {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 70 : 30;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'shield': {
+      ctx.beginPath();
+      ctx.moveTo(-58, -64);
+      ctx.lineTo(58, -64);
+      ctx.lineTo(58, 8);
+      ctx.quadraticCurveTo(58, 52, 0, 72);
+      ctx.quadraticCurveTo(-58, 52, -58, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'bolt': {
+      ctx.beginPath();
+      ctx.moveTo(18, -74);
+      ctx.lineTo(-46, 12);
+      ctx.lineTo(-6, 12);
+      ctx.lineTo(-20, 74);
+      ctx.lineTo(48, -14);
+      ctx.lineTo(8, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'circle': {
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.arc(0, 0, 54, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'diamond': {
+      ctx.beginPath();
+      ctx.moveTo(0, -72);
+      ctx.lineTo(64, 0);
+      ctx.lineTo(0, 72);
+      ctx.lineTo(-64, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'wing': {
+      ctx.beginPath();
+      ctx.moveTo(-8, 28);
+      ctx.quadraticCurveTo(-74, -32, -96, -60);
+      ctx.quadraticCurveTo(-52, -48, -8, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(8, 28);
+      ctx.quadraticCurveTo(74, -32, 96, -60);
+      ctx.quadraticCurveTo(52, -48, 8, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'flame': {
+      ctx.beginPath();
+      ctx.moveTo(0, -76);
+      ctx.quadraticCurveTo(34, -34, 22, 4);
+      ctx.quadraticCurveTo(54, -6, 48, 30);
+      ctx.quadraticCurveTo(42, 70, 0, 76);
+      ctx.quadraticCurveTo(-42, 70, -48, 30);
+      ctx.quadraticCurveTo(-54, -6, -22, 4);
+      ctx.quadraticCurveTo(-34, -34, 0, -76);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'wave': {
+      ctx.lineWidth = 14;
+      for (let i = -1; i <= 1; i++) {
+        const y = i * 34;
+        ctx.beginPath();
+        ctx.moveTo(-76, y);
+        ctx.quadraticCurveTo(-38, y - 30, 0, y);
+        ctx.quadraticCurveTo(38, y + 30, 76, y);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'mountain': {
+      ctx.beginPath();
+      ctx.moveTo(-80, 58);
+      ctx.lineTo(-18, -54);
+      ctx.lineTo(18, 10);
+      ctx.lineTo(46, -30);
+      ctx.lineTo(84, 58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'arrow': {
+      ctx.beginPath();
+      ctx.moveTo(-74, -8);
+      ctx.lineTo(6, -8);
+      ctx.lineTo(6, -48);
+      ctx.lineTo(78, 0);
+      ctx.lineTo(6, 48);
+      ctx.lineTo(6, 8);
+      ctx.lineTo(-74, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'skull': {
+      ctx.beginPath();
+      ctx.arc(0, -18, 54, Math.PI, 0);
+      ctx.lineTo(42, 24);
+      ctx.lineTo(22, 24);
+      ctx.lineTo(16, 56);
+      ctx.lineTo(-16, 56);
+      ctx.lineTo(-22, 24);
+      ctx.lineTo(-42, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#11161d';
+      ctx.beginPath();
+      ctx.arc(-20, -16, 12, 0, Math.PI * 2);
+      ctx.arc(20, -16, 12, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'crown': {
+      ctx.beginPath();
+      ctx.moveTo(-70, 42);
+      ctx.lineTo(-58, -48);
+      ctx.lineTo(-22, -6);
+      ctx.lineTo(0, -62);
+      ctx.lineTo(22, -6);
+      ctx.lineTo(58, -48);
+      ctx.lineTo(70, 42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      for (const x of [-44, 0, 44]) {
+        ctx.beginPath();
+        ctx.arc(x, 18, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'pixel': {
+      const cell = 24;
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          if ((row * 4 + col) % 3 === 1) continue;
+          ctx.fillRect(-48 + col * cell, -48 + row * cell, cell - 3, cell - 3);
+        }
+      }
+      break;
+    }
+    case 'gear': {
+      for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 4);
+        ctx.fillRect(-9, -76, 18, 24);
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#11161d';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'claw': {
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 34 - 16, -72);
+        ctx.quadraticCurveTo(i * 34 + 28, -8, i * 34 + 6, 72);
+        ctx.quadraticCurveTo(i * 34 - 6, 6, i * 34 - 28, -66);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      break;
+    }
+    default: {
+      ctx.beginPath();
+      ctx.arc(0, 0, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+const stickerDataUrlCache = new Map();
 /** Превью наклейки для плитки в интерфейсе: тот же рисунок, без текстурной обёртки. */
 export function stickerDataUrl(stickerId, size = 96) {
   const key = `${stickerId || 'none'}:${size}`;

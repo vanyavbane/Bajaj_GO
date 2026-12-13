@@ -2,7 +2,8 @@
  * ЭКОНОМИКА: МЕНЮ ОСТАНОВОК И ПУСТОЙ БАК
  * -------------------------------------------------------------------------
  * Ресторан (заказ на доставку), АЗС, СТО (замена деталей), тюнинг на
- * остановке. Пустой бак: эвакуатор до АЗС за 1000 ₽ или «своим ходом» 5 км/ч.
+ * остановке. Пустой бак: эвакуатор до АЗС за 1000 ₽, жетон эвакуатора или
+ * «своим ходом» 5 км/ч.
  * ========================================================================= */
 import { actionRow, button, callout, chip, meterRow, note as noteText, sheet, stats, tag } from '@bajajgo/design';
 import { meters, rubles, shortfall } from '../engine/economy/money.js';
@@ -132,12 +133,28 @@ function renderFuelMenu(opts = {}) {
   });
 }
 
-/** Бензин кончился посреди заезда: эвакуатор или «своим ходом». */
+/** Эвакуатор уже оплачен (деньгами или жетоном): переносим байк к АЗС. */
+function towToFuelStop() {
+  if (G.trackFuelTowCall) G.trackFuelTowCall();
+  G.playerS += 120;
+  // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
+  G.roads.step(0);
+  G.laneOffset = stopLane(G.playerS, 1);
+  G.lateralVelocity = 0;
+  syncStopTrack();
+  G.speed = 0;
+  G.accidentCooldown = 2.0;
+  saveEco();
+  renderFuelMenu({ viaTow: true });
+}
+
+/** Бензин кончился посреди заезда: эвакуатор, жетон или «своим ходом». */
 export function openFuelEmpty() {
   if (G.uiModal || G.ended) return;
   G.speed = 0;
   G.keys.gas = false;
   const canPay = G.bankPoints >= TOW_PRICE;
+  const towTokens = G.getTowTokens ? G.getTowTokens() : 0;
 
   openModal(sheet({
     title: 'Бензин закончился',
@@ -145,6 +162,7 @@ export function openFuelEmpty() {
     icon: 'fuel-pump',
     aside: bank(),
     body: noteText(`Заправка на АЗС — ещё ${REFUEL_PRICE} ₽`)
+      + (towTokens > 0 ? callout(`Жетон эвакуатора: ${towTokens} · вызов бесплатно`, 'ok') : '')
       + (canPay ? '' : callout(`На эвакуатор не хватает ${rubles(shortfall(TOW_PRICE, G.bankPoints))}`, 'err')),
     actions: button({
       id: 'fuel-tow',
@@ -152,25 +170,26 @@ export function openFuelEmpty() {
       icon: 'truck-front',
       label: `Эвакуатор до АЗС — ${TOW_PRICE} ₽`,
       disabled: !canPay
-    }) + button({ id: 'fuel-selftow', label: `Отказаться · своим ходом (${LIMP_MAX_SPEED} км/ч)` })
+    })
+      + (towTokens > 0
+        ? button({ id: 'fuel-tow-token', icon: 'truck-front', label: 'Жетон эвакуатора · бесплатно' })
+        : '')
+      + button({ id: 'fuel-selftow', label: `Отказаться · своим ходом (${LIMP_MAX_SPEED} км/ч)` })
   }), 'critical');
 
   $('fuel-tow').addEventListener('click', () => {
     if (G.bankPoints < TOW_PRICE) return;
     G.bankPoints -= TOW_PRICE;
-    G.saveGarage();
-    if (G.trackFuelTowCall) G.trackFuelTowCall();
-    G.playerS += 120;
-    // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
-    G.roads.step(0);
-    G.laneOffset = stopLane(G.playerS, 1);
-    G.lateralVelocity = 0;
-    syncStopTrack();
-    G.speed = 0;
-    G.accidentCooldown = 2.0;
-    saveEco();
-    renderFuelMenu({ viaTow: true });
+    if (G.saveGarage) G.saveGarage();
+    towToFuelStop();
   });
+
+  if (towTokens > 0) {
+    $('fuel-tow-token').addEventListener('click', () => {
+      if (!G.consumeTowToken || !G.consumeTowToken()) return;
+      towToFuelStop();
+    });
+  }
 
   $('fuel-selftow').addEventListener('click', () => {
     if (G.trackFuelTowRefusal) G.trackFuelTowRefusal();
@@ -230,6 +249,10 @@ function renderServiceMenu(message = '') {
 function renderStopTuning(message = '', statusType = '') {
   const bike = G.selectedBike();
   const eff = G.getBikeEffectiveStats(bike.id);
+  const freeTokens = typeof G.getFreeTuningTokens === 'function' ? G.getFreeTuningTokens() : 0;
+  const tokenNote = freeTokens > 0
+    ? callout(`Бесплатный тюнинг из сезонного пропуска: ${freeTokens}. Следующая установка спишется токеном, а не деньгами.`, 'ok')
+    : '';
 
   const cardsHtml = G.tuningCatalog.map(upg => {
     const price = G.getUpgradePrice(bike, upg);
@@ -239,14 +262,23 @@ function renderStopTuning(message = '', statusType = '') {
       ? button({ variant: 'compact', label: 'Снять', data: { 'toggle-upg': upg.id } })
       : owned
         ? button({ variant: 'compact', label: 'Поставить', data: { 'toggle-upg': upg.id } })
-        : button({ variant: 'compact', label: 'Купить', disabled: G.bankPoints < price, data: { 'buy-upg': upg.id } });
+        : freeTokens > 0
+          ? button({ variant: 'compact', label: 'Бесплатно', data: { 'buy-upg': upg.id } })
+          : button({ variant: 'compact', label: 'Купить', disabled: G.bankPoints < price, data: { 'buy-upg': upg.id } });
+    const side = installed
+      ? tag('Стоит', 'good')
+      : owned
+        ? tag('Куплено')
+        : freeTokens > 0
+          ? tag('Токен', 'good')
+          : tag(rubles(price), G.bankPoints >= price ? 'warm' : 'plain');
     return actionRow({
       on: installed,
       icon: upg.icon,
       title: upg.shortName || upg.name,
       sub: upg.effectShort || upg.effectLabel,
       hint: upg.desc,
-      side: installed ? tag('Стоит', 'good') : owned ? tag('Куплено') : tag(rubles(price), G.bankPoints >= price ? 'warm' : 'plain'),
+      side,
       action
     });
   }).join('');
@@ -257,6 +289,7 @@ function renderStopTuning(message = '', statusType = '') {
     icon: 'tools',
     aside: bank(),
     body: (message ? callout(message, statusType === 'err' ? 'err' : 'ok') : '')
+      + tokenNote
       + `<ul class="ds-acts">${cardsHtml}</ul>`,
     actions: exitMenuBackButton()
   }), 'exit');
@@ -274,7 +307,12 @@ function renderStopTuning(message = '', statusType = '') {
         return;
       }
       G.syncVehicleAndCameraVisibility(true);
-      renderStopTuning(`«${upg.shortName}» куплено и установлено!`, 'ok');
+      renderStopTuning(
+        bought.free
+          ? `«${upg.shortName}» установлено бесплатно по пропуску!`
+          : `«${upg.shortName}» куплено и установлено!`,
+        'ok'
+      );
     });
   });
 

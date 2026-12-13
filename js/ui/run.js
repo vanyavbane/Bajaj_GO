@@ -47,9 +47,11 @@ export function startGame() {
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.resetRunMileage) G.resetRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
   if (G.resetRunPlayerStats) G.resetRunPlayerStats();
   if (G.resetDriftSmoke) G.resetDriftSmoke();
   resetRun(G, G.START_LANE);
+  if (G.resetRunSeasonPass) G.resetRunSeasonPass();
   G.laneAssistTarget = null;
   if (G.updateBiome) G.updateBiome(0);
   if (G.biomeState && G.showBiomeBanner) G.showBiomeBanner(G.biomeState.dominant);
@@ -127,6 +129,7 @@ export function crashGame() {
 
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
   if (G.savePlayerStats) G.savePlayerStats(true);
   const earned = creditRun(G.score, G.bankedOrderRun);
   G.bankPoints += earned;

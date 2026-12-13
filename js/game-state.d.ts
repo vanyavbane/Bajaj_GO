@@ -39,6 +39,38 @@ export interface BikeCustomization {
   smokeColor: string;
 }
 
+/** Награда уровня сезонного пропуска. */
+export type SeasonPassRewardItem =
+  | { kind: 'sticker'; id: string; name: string }
+  | { kind: 'money'; amount: number }
+  | { kind: 'tuning'; count: number }
+  | { kind: 'tow'; count: number };
+
+export interface SeasonPassReward {
+  month: number;
+  level: number;
+  key: string;
+  claimed: boolean;
+  items: SeasonPassRewardItem[];
+}
+
+/** Снимок пропуска для экрана: прогресс месяца и все 21 награда. */
+export interface SeasonPassSnapshot {
+  level: number;
+  distanceM: number;
+  nextThresholdM: number | null;
+  toNextM: number;
+  progressPct: number;
+  monthIndex: number;
+  monthKey: string;
+  resetLabel: string;
+  freeTuningTokens: number;
+  towTokens: number;
+  unlockedCosmetics: string[];
+  claimedKeys: string[];
+  rewards: SeasonPassReward[];
+}
+
 export type VehicleKind = 'bike' | 'qute' | 'yura';
 
 /** Анимации райдера: посадка на байк и бег без мотоцикла. */
@@ -514,8 +546,20 @@ export interface GameState {
   applyBikeCustomization: (bikeId?: string) => BikeCustomization;
   resetPlayerCustomization: () => void;
   updateBikeStickerVisibility: (visible: boolean) => void;
-  /** Заглушка сезонного пропуска: цветной дым пока недоступен. */
+  /** Сезонный пропуск активен: палитра и цветной дым доступны всем. */
   seasonPassActive: boolean;
+  /** Наклейки, полученные как награды пропуска: остаются навсегда. */
+  seasonPassUnlockedCosmetics?: string[];
+  getSeasonPass?: () => SeasonPassSnapshot;
+  syncSeasonPass?: () => void;
+  creditSeasonPassDistance?: () => number;
+  resetRunSeasonPass?: () => void;
+  tickSeasonPass?: (dt: number) => void;
+  getFreeTuningTokens?: () => number;
+  consumeFreeTuningToken?: () => boolean;
+  getTowTokens?: () => number;
+  consumeTowToken?: () => boolean;
+  leaveSeasonPass?: () => void;
   headlightGlowScale?: number;
   headlightBeam?: { intensityMult?: number; distanceMult?: number; color?: number };
   headlightVersion?: number;

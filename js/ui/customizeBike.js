@@ -124,11 +124,20 @@ function cards(list, activeId, kind, preview) {
 }
 
 /**
+ * Наклейки, которые вообще можно показать: заблокированные достижением или
+ * ещё не полученной наградой пропуска скрыты, а не висят серыми с замком.
+ * Магазинные наклейки без условия видны всегда — их можно купить.
+ */
+function visibleStickerOptions(list) {
+  return list.filter(option => option.id !== 'none'
+    && (isCustomizationUnlocked(option) || !option.unlock));
+}
+
+/**
  * Карточки наклеек: цена у некупленных, «Куплено» у приобретённых.
- * Заблокированные достижением/пропуском показываются с замком.
  */
 function stickerCards(list, placements, selectedId) {
-  return list.filter(option => option.id !== 'none').map(option => {
+  return visibleStickerOptions(list).map(option => {
     const unlocked = isCustomizationUnlocked(option);
     const owned = isStickerOwned(option.id);
     const count = placements.filter(item => item.id === option.id).length;
@@ -208,7 +217,8 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const stickerGroups = /** @type {[string, typeof STICKERS][]} */ ([
     ['Наклейки', STICKERS.filter(s => (s.group || 'basic') === 'basic')],
     ['Биомы', STICKERS.filter(s => s.group === 'biome')],
-    ['Слоганы', STICKERS.filter(s => s.group === 'slogan')]
+    ['Слоганы', STICKERS.filter(s => s.group === 'slogan')],
+    ['Сезонные', STICKERS.filter(s => s.group === 'season')]
   ]);
 
   const bodies = {
@@ -216,7 +226,12 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
       + seasonPalette(current.color),
     sticker: selectedStickerPanel(placements, selected)
       + stickerGroups
-        .map(([title, list]) => choiceGrid(title, stickerCards(list, placements, selected ? selected.id : '')))
+        .map(([title, list]) => {
+          const visible = visibleStickerOptions(list);
+          return visible.length
+            ? choiceGrid(title, stickerCards(visible, placements, selected ? selected.id : ''))
+            : '';
+        })
         .join(''),
     exhaust: choiceGrid('Выхлоп', cards(EXHAUST_OPTIONS, current.exhaust, 'exhaust', (o, u) => glyphPreview('wind', null, u)))
       + choiceGrid('Цвет дыма', cards(SMOKE_COLORS, current.smokeColor, 'smokeColor', smokePreview))

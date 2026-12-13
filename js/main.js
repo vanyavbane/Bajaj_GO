@@ -36,6 +36,7 @@ import { initRoads } from './roads/index.js';
 import { initRoadside } from './roadside/index.js';
 import { initRoadSurface } from './roadSurface/index.js';
 import { initScene } from './scene.js';
+import { initSeasonPass } from './seasonPass.js';
 import { initShopPreview } from './shopPreview.js';
 import { initSky } from './sky.js';
 import { initStructures } from './structures.js';
@@ -78,6 +79,9 @@ function boot() {
   initAmbulance();
   initBike();
   initBikeCustomization();
+  // Пропуск после кастомизации: награды пишутся в уже загруженный список
+  // купленных наклеек и не затирают его пустым массивом.
+  initSeasonPass();
   initOutfit();
   initShopPreview();
   initCamera();

@@ -127,6 +127,7 @@ export function simulateRun(dt, now, bike, effStats) {
   G.tickEconomy(dt, forwardMeters);
   G.tickOrder(dt);
   if (G.tickPlayerStats) G.tickPlayerStats(dt);
+  if (G.tickSeasonPass) G.tickSeasonPass(dt);
 
   // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.
   const surfaceRampHeight = isWalker ? 0 : rideRamps(prevS, bike);

@@ -52,6 +52,13 @@ export function initInput() {
           else G.renderMainMenu();
           return;
         }
+      } else if (G.currentScreen === 'seasonPass') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (G.leaveSeasonPass) G.leaveSeasonPass();
+          else G.renderMainMenu();
+          return;
+        }
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
