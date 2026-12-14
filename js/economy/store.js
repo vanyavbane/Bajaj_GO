@@ -107,7 +107,7 @@ export function applyWearToStats(stats) {
 /** Цена замены детали: дороже у дорогих мотоциклов, кратно 50 ₽. */
 export function servicePrice(part) {
   const bike = G.selectedBike();
-  const factor = 1 + (bike.price > 0 ? bike.price / 12000 : 0);
+  const factor = 1 + (bike.price > 0 ? bike.price / 24000 : 0);
   return Math.round(SERVICE_BASE_PRICE[part] * factor / 50) * 50;
 }
 

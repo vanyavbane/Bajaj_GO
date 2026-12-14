@@ -27,13 +27,13 @@ export function runDistance(km: number): string {
 
 /** Сколько из заезда ещё не положено в банк. Заказ уже зачислен отдельно. */
 export function creditRun(score: number, alreadyBanked: number): number {
-  return Math.max(0, Math.floor(Number(score) || 0) - (Number(alreadyBanked) || 0));
+  return Math.max(0, Math.floor((Number(score) || 0) * 0.4) - (Number(alreadyBanked) || 0));
 }
 
-/** Штраф за просроченный заказ: четверть базы, не меньше 100 и не больше банка. */
+/** Штраф за просроченный заказ: 35% базы, не меньше 100 и не больше банка. */
 export function latePenalty(bank: number, baseReward: number): number {
-  const quarter = Math.round((Number(baseReward) || 0) * 0.25);
-  return Math.min(Math.floor(Number(bank) || 0), Math.max(100, quarter));
+  const penalty = Math.round((Number(baseReward) || 0) * 0.35);
+  return Math.min(Math.floor(Number(bank) || 0), Math.max(100, penalty));
 }
 
 export function shortfall(price: number, bank: number): number {

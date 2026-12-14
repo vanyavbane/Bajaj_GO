@@ -28,9 +28,9 @@ export function crossedExitBox(fromS: number, toS: number, lane: number, exitS: 
   return along && across;
 }
 
-/** Двойные очки, пока байк на встречном направлении этой дороги. */
+/** Бонус за встречку: заметный, но не удваивающий весь заработок. */
 export function oncomingMultiplier(direction: LaneDirection): number {
-  return direction === 'against' ? 2 : 1;
+  return direction === 'against' ? 1.3 : 1;
 }
 
 export function comboDistanceMultiplier(comboCount: number): number {
@@ -52,10 +52,10 @@ export function hardLandingSpeed(speed: number): number {
 }
 
 export function jumpBonus(count: number, jumpDist: number, softLanding: boolean): number {
-  const base = count * 50 * overflyMultiplier(count);
-  const distBonus = Math.max(0, Math.floor((jumpDist - 12) / 10) * 20);
+  const base = count * 25 * overflyMultiplier(count);
+  const distBonus = Math.max(0, Math.floor((jumpDist - 12) / 10) * 10);
   let total = base + distBonus;
-  if (softLanding && count > 0) total = Math.round(total * 1.1);
+  if (softLanding && count > 0) total = Math.round(total * 1.05);
   return total;
 }
 
@@ -66,7 +66,7 @@ export function distancePoints(speed: number, dt: number, direction: LaneDirecti
 export const COMBO_WINDOW = 4;
 
 export function nearMissPoints(comboCount: number, direction: LaneDirection): number {
-  return 25 * comboCount * oncomingMultiplier(direction);
+  return 12 * comboCount * oncomingMultiplier(direction);
 }
 
 export function scrapeSpeed(speed: number, dt: number): number {

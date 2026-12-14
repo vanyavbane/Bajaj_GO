@@ -23,12 +23,13 @@ export function initCatalog() {
 
   // Фиксированные цены и характеристики.
   //
-  // Ценовая шкала:
+  // Ценовая шкала (задача 25, ребаланс экономики):
   //  • Boxer 100 ES — бесплатный стартовый мотоцикл новичка (0 ₽).
-  //  • Boxer 125 — 700 ₽, Boxer 150 — 850 ₽.
-  //  • Pulsar 125 NS — 850 ₽, Pulsar 150 NS — 900 ₽, Pulsar 180 NS — 950 ₽,
-  //    Pulsar 200 NS — 1200 ₽.
-  //  • Avenger 220 — 1020 ₽, Dominar 250 — 1600 ₽.
+  //  • Boxer 125 — 3000 ₽, Boxer 150 — 4000 ₽.
+  //  • Pulsar NS125 — 4500 ₽, Pulsar 150 NS — 5000 ₽, Pulsar 180 NS — 5500 ₽,
+  //    Pulsar 200 NS — 8000 ₽, Pulsar N250 — 11000 ₽.
+  //  • Avenger 220 — 6500 ₽, Dominar 250 — 13000 ₽, Dominar 400 — 25000 ₽.
+  //  • Qute — 15000 ₽, Dominar 1000RR — 80000 ₽, Qute Юры Волкова — 120000 ₽.
   //  • variant — какую внешнюю модель строить: 'pulsar' | 'boxer' | 'avenger'.
   //  • hudStyle — 'round' рисует аналоговый спидометр + одометр, 'digital' — штатную панель.
   //
@@ -36,25 +37,25 @@ export function initCatalog() {
   // карточки по maxSpeed (от низкой к высокой), затем по цене. Поле shopAfter
   // принудительно ставит карточку сразу после нужной модели.
   G.bikeCatalog = [
-    { id: 'ns125',      name: 'Bajaj Pulsar NS125',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 127, price: 850,   color: 0xcbd0d6, accent: 0xd9363e, accel: 26, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'ns200',      name: 'Bajaj Pulsar NS200',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 140, price: 1200,  color: 0xc62832, accent: 0xff5252, accel: 31, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'n250',       name: 'Bajaj Pulsar N250',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 155, price: 1500,  color: 0x17191d, accent: 0xe53935, accel: 36, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'dominar400', name: 'Bajaj Dominar 400',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 180, price: 3000,  color: 0x1b5e3a, accent: 0x69f0ae, accel: 44, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'dominar1000',name: 'Bajaj Dominar 1000RR',     vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 380, price: 10000, color: 0x10141d, accent: 0xffab00, accel: 82, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'qute',       name: 'Bajaj Qute',               vType: 'qute', typeLabel: 'Квадрицикл',             maxSpeed: 120, price: 1800,  color: 0xffca28, accent: 0x263238, accel: 22, massFactor: 0.84, variant: 'pulsar',  hudStyle: 'digital', swatches: quteColorSwatches },
-    { id: 'qute_yura',  name: 'Bajaj Qute ЮРЫ ВОЛКОВА',   vType: 'yura', typeLabel: 'Квадрицикл (заряженный)',maxSpeed: 350, price: 15000, color: 0x161224, accent: 0x00e5ff, accel: 78, massFactor: 1.08, variant: 'pulsar',  hudStyle: 'digital', swatches: yuraColorSwatches },
+    { id: 'ns125',      name: 'Bajaj Pulsar NS125',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 127, price: 4500,   color: 0xcbd0d6, accent: 0xd9363e, accel: 26, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'ns200',      name: 'Bajaj Pulsar NS200',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 140, price: 8000,   color: 0xc62832, accent: 0xff5252, accel: 31, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'n250',       name: 'Bajaj Pulsar N250',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 155, price: 11000,  color: 0x17191d, accent: 0xe53935, accel: 36, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'dominar400', name: 'Bajaj Dominar 400',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 180, price: 25000,  color: 0x1b5e3a, accent: 0x69f0ae, accel: 44, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'dominar1000',name: 'Bajaj Dominar 1000RR',     vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 380, price: 80000,  color: 0x10141d, accent: 0xffab00, accel: 82, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'qute',       name: 'Bajaj Qute',               vType: 'qute', typeLabel: 'Квадрицикл',             maxSpeed: 120, price: 15000,  color: 0xffca28, accent: 0x263238, accel: 22, massFactor: 0.84, variant: 'pulsar',  hudStyle: 'digital', swatches: quteColorSwatches },
+    { id: 'qute_yura',  name: 'Bajaj Qute ЮРЫ ВОЛКОВА',   vType: 'yura', typeLabel: 'Квадрицикл (заряженный)',maxSpeed: 350, price: 120000, color: 0x161224, accent: 0x00e5ff, accel: 78, massFactor: 1.08, variant: 'pulsar',  hudStyle: 'digital', swatches: yuraColorSwatches },
     // Бесплатный пеший вариант: открывается после первого отказа от эвакуатора.
     // В магазине принудительно ставится сразу под Qute Юры Волкова.
     { id: WALKER_ID,    name: 'Мотоциклист без мотоцикла', vType: 'bike', typeLabel: 'Бег',                    maxSpeed: WALKER_MAX_SPEED_KMH, price: 0, color: 0x263238, accent: 0xffca28, accel: 6, massFactor: 0.8, variant: 'pulsar', hudStyle: 'digital', isWalker: true, noGearbox: true, shopAfter: 'qute_yura' },
 
     // --- 7 новых мотоциклов (ТЗ v19) ---
     { id: 'boxer100es', name: 'Bajaj Boxer 100 ES',       vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 90,  price: 0,     color: 0x1a1a1a, accent: 0xd4a017, accel: 18, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
-    { id: 'boxer125',   name: 'Bajaj Boxer 125',          vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 110, price: 700,   color: 0x1c2b3a, accent: 0xd4a017, accel: 22, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
-    { id: 'boxer150',   name: 'Bajaj Boxer 150',          vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 127, price: 850,   color: 0x5a1b1b, accent: 0xc9a227, accel: 26, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
-    { id: 'pulsar150ns',name: 'Bajaj Pulsar 150 NS',      vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 130, price: 900,   color: 0x1f2f4a, accent: 0xff5252, accel: 27, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'pulsar180',  name: 'Bajaj Pulsar 180 NS',      vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 132, price: 950,   color: 0x2a1a2e, accent: 0xffb300, accel: 28, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
-    { id: 'avenger220', name: 'Bajaj Avenger 220',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 135, price: 1020,  color: 0x0a0a0a, accent: 0x8b0000, accel: 30, massFactor: 1.0,  variant: 'avenger', hudStyle: 'round'   },
-    { id: 'dominar250', name: 'Bajaj Dominar 250',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 155, price: 1600,  color: 0xa5d6a7, accent: 0x66bb6a, accel: 36, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' }
+    { id: 'boxer125',   name: 'Bajaj Boxer 125',          vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 110, price: 3000,  color: 0x1c2b3a, accent: 0xd4a017, accel: 22, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
+    { id: 'boxer150',   name: 'Bajaj Boxer 150',          vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 127, price: 4000,  color: 0x5a1b1b, accent: 0xc9a227, accel: 26, massFactor: 1.0,  variant: 'boxer',   hudStyle: 'round'   },
+    { id: 'pulsar150ns',name: 'Bajaj Pulsar 150 NS',      vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 130, price: 5000,  color: 0x1f2f4a, accent: 0xff5252, accel: 27, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'pulsar180',  name: 'Bajaj Pulsar 180 NS',      vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 132, price: 5500,  color: 0x2a1a2e, accent: 0xffb300, accel: 28, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' },
+    { id: 'avenger220', name: 'Bajaj Avenger 220',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 135, price: 6500,  color: 0x0a0a0a, accent: 0x8b0000, accel: 30, massFactor: 1.0,  variant: 'avenger', hudStyle: 'round'   },
+    { id: 'dominar250', name: 'Bajaj Dominar 250',        vType: 'bike', typeLabel: 'Мотоцикл',               maxSpeed: 155, price: 13000, color: 0xa5d6a7, accent: 0x66bb6a, accel: 36, massFactor: 1.0,  variant: 'pulsar',  hudStyle: 'digital' }
   ];
 
   // Каталог из 8 улучшений тюнинга (базовые эталонные цены указаны для Bajaj Pulsar NS125)
@@ -64,7 +65,7 @@ export function initCatalog() {
       name: 'Установить нулевик (фильтр нулевого сопротивления)',
       shortName: 'Фильтр-нулевик',
       icon: 'funnel',
-      basePrice: 500,
+      basePrice: 250,
       speedBonus: 5,
       accelMult: 0,
       brakeMult: 0,
@@ -78,7 +79,7 @@ export function initCatalog() {
       name: 'Заменить карбюратор',
       shortName: 'Спортивный карбюратор',
       icon: 'gear',
-      basePrice: 3000,
+      basePrice: 1500,
       speedBonus: 10,
       accelMult: 0,
       brakeMult: 0,
@@ -92,7 +93,7 @@ export function initCatalog() {
       name: 'Подкрутить карбюратор',
       shortName: 'Настройка карбюратора',
       icon: 'screwdriver',
-      basePrice: 300,
+      basePrice: 150,
       speedBonus: 5,
       accelMult: 0,
       brakeMult: 0,
@@ -106,7 +107,7 @@ export function initCatalog() {
       name: 'Поставить иридиевые свечи',
       shortName: 'Иридиевые свечи',
       icon: 'lightning-charge',
-      basePrice: 800,
+      basePrice: 400,
       speedBonus: 2,
       accelMult: 0,
       brakeMult: 0,
@@ -120,7 +121,7 @@ export function initCatalog() {
       name: 'Поставить скоростную звезду',
       shortName: 'Скоростная звезда',
       icon: 'link-45deg',
-      basePrice: 1500,
+      basePrice: 750,
       speedBonus: 15,
       accelMult: 0,
       brakeMult: 0,
@@ -134,7 +135,7 @@ export function initCatalog() {
       name: 'Поставить более широкую резину',
       shortName: 'Широкая резина',
       icon: 'vinyl',
-      basePrice: 2500,
+      basePrice: 1250,
       speedBonus: 0,
       accelMult: 0.24,
       brakeMult: 0,
@@ -148,7 +149,7 @@ export function initCatalog() {
       name: 'Поставить ветровое стекло',
       shortName: 'Дымчатое ветровое стекло',
       icon: 'moisture',
-      basePrice: 1200,
+      basePrice: 600,
       speedBonus: -2,
       accelMult: 0,
       brakeMult: 0,
@@ -163,7 +164,7 @@ export function initCatalog() {
       name: 'Поставить новые тормоза',
       shortName: 'Усиленные тормоза',
       icon: 'stop-circle',
-      basePrice: 900,
+      basePrice: 450,
       speedBonus: 0,
       accelMult: 0,
       brakeMult: 0.42,
@@ -174,12 +175,12 @@ export function initCatalog() {
     }
   ];
 
-  // Историческая эталонная цена NS125 для пропорции тюнинга остальных байков.
-  // Для самого NS125 и бесплатного Boxer 100 ES действуют базовые цены.
-  const NS125_REF_PRICE = 750;
+  // Эталон цены для пропорции тюнинга: base * (bike.price / 1500), округление как раньше.
+  // Для бесплатных байков действуют базовые цены.
+  const NS125_REF_PRICE = 1500;
 
   function getUpgradePrice(bike, upgrade) {
-    if (!bike || bike.id === 'ns125' || bike.price <= 0) {
+    if (!bike || bike.price <= 0) {
       return upgrade.basePrice;
     }
     const ratio = bike.price / NS125_REF_PRICE;

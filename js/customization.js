@@ -20,7 +20,7 @@ const STORE_KEY = 'bajajGO_customization';
 export const SEASON_PASS_ACTIVE = true;
 
 /** Одна наклейка на мотоцикле: тип, точка на поверхности и нормаль. */
-export const STICKER_PRICE = 250;
+export const STICKER_PRICE = 100;
 export const STICKER_LIMIT = 30;
 
 /** @typedef {{uid:string,id:string,x:number,y:number,z:number,nx:number,ny:number,nz:number}} StickerPlacement */

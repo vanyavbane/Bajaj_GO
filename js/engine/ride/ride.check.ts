@@ -128,15 +128,15 @@ const DT = 1 / 60;
 
 /* ---------- Очки и деньги ---------- */
 {
-  assert(oncomingMultiplier('against') === 2 && oncomingMultiplier('with') === 1, 'встречка удваивает очки');
+  assert(Math.abs(oncomingMultiplier('against') - 1.3) < 1e-9 && oncomingMultiplier('with') === 1, 'встречка даёт бонус x1.3');
   const withP = distancePoints(120, 1, 'with', 0);
-  assert(distancePoints(120, 1, 'against', 0) === withP * 2, 'очки за дистанцию на встречке ×2');
+  assert(Math.abs(distancePoints(120, 1, 'against', 0) - withP * 1.3) < 1e-9, 'очки за дистанцию на встречке ×1.3');
   assert(distancePoints(120, 1, 'with', 3) > withP && distancePoints(120, 1, 'with', 99) === distancePoints(120, 1, 'with', 5), 'комбо растит очки до потолка ×5');
   assert(jumpBonus(2, 30, true) > jumpBonus(2, 30, false), 'мягкая посадка выгоднее жёсткой');
   assert(jumpBonus(0, 10, true) === 0, 'короткий прыжок без машин — без бонуса');
-  assert(jumpBonus(3, 12, false) === 3 * 50 * 2, 'три машины — двойной множитель');
+  assert(jumpBonus(3, 12, false) === 3 * 25 * 2, 'три машины — двойной множитель');
   assert(hardLandingSpeed(100) < 100, 'жёсткая посадка режет скорость');
-  assert(creditRun(1234.9, 200) === 1034 && creditRun(100, 500) === 0, 'в банк — заработанное за вычетом зачисленного, не в минус');
+  assert(creditRun(1234.9, 200) === 293 && creditRun(100, 500) === 0, 'в банк — заработанное (x0.4) за вычетом зачисленного, не в минус');
   assert(latePenalty(50, 1000) === 50 && latePenalty(10000, 200) === 100, 'штраф за опоздание: не больше банка и не меньше 100');
   assert(shortfall(250, 300) === 0 && shortfall(250, 100.5) === 150, 'нехватка денег округляется вверх');
 }

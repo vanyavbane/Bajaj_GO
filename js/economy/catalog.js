@@ -7,9 +7,9 @@
 
 /** Полного бака хватает на столько метров. */
 export const FUEL_RANGE_M = 25000;
-export const REFUEL_PRICE = 500;
-export const TOW_PRICE = 1000;
-export const MEDKIT_PRICE = 250;
+export const REFUEL_PRICE = 250;
+export const TOW_PRICE = 400;
+export const MEDKIT_PRICE = 120;
 /** Скорость «своим ходом» с пустым баком, км/ч. */
 export const LIMP_MAX_SPEED = 5;
 
@@ -28,7 +28,7 @@ export const WEAR_LIMITS = { pads: 60000, oil: 40000, plugs: 100000 };
 export const WEAR_CAP = 3;
 export const WEAR_LABELS = { pads: 'Колодки', oil: 'Масло', plugs: 'Свечи' };
 export const WEAR_ICONS = { pads: 'stop-circle', oil: 'droplet', plugs: 'lightning-charge' };
-export const SERVICE_BASE_PRICE = { pads: 400, oil: 600, plugs: 500 };
+export const SERVICE_BASE_PRICE = { pads: 200, oil: 300, plugs: 250 };
 
 export const RESTAURANTS = [
   { name: "McDonald's", badge: 'MCD', icon: 'basket', color: '#ffcc00' },
@@ -85,10 +85,10 @@ export function restaurantIndex(type) {
   return Number.isInteger(i) && i >= 0 && i < RESTAURANTS.length ? i : -1;
 }
 
-/** Награда за заказ: база × (0.45 + 0.55 × доля оставшегося времени). */
+/** Награда за заказ: база × (0.30 + 0.45 × доля оставшегося времени). */
 export function orderPayout(order) {
   const frac = Math.max(0, Math.min(1, order.timeLeft / order.timeLimit));
-  return Math.round(order.baseReward * (0.45 + 0.55 * frac));
+  return Math.round(order.baseReward * (0.30 + 0.45 * frac));
 }
 
 export function formatClock(sec) {

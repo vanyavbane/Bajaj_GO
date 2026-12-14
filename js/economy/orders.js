@@ -1,8 +1,8 @@
 /* =========================================================================
  * ЭКОНОМИКА: ЗАКАЗЫ НА ДОСТАВКУ
  * -------------------------------------------------------------------------
- * Заказ берут в ресторане: 150–760 м, 30–120 с, база 300–1000 ₽.
- * Награда зачисляется сразу при доставке. Просрочка — штраф 25% базы
+ * Заказ берут в ресторане: 150–760 м, 30–120 с, база 200–650 ₽.
+ * Награда зачисляется сразу при доставке. Просрочка — штраф 35% базы
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
 import { canvasFont } from '@bajajgo/design';
@@ -75,7 +75,7 @@ export function createOrder(restaurantName) {
   const dist = Math.round(ORDER_MIN_M + Math.random() * (ORDER_MAX_M - ORDER_MIN_M));
   const ratio = (dist - ORDER_MIN_M) / (ORDER_MAX_M - ORDER_MIN_M);
   const timeLimit = Math.round(ORDER_MIN_TIME + ratio * (ORDER_MAX_TIME - ORDER_MIN_TIME));
-  const baseReward = Math.round(300 + ratio * 700);
+  const baseReward = Math.round(200 + ratio * 450);
   eco.order = {
     restaurant: restaurantName,
     targetS: G.playerS + dist,

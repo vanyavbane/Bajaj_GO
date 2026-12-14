@@ -41,11 +41,11 @@ const BASE_REWARD_PATTERN = [
 const MONTHS_IN_YEAR = 12;
 
 function moneyFor(month, level) {
-  return Math.max(100, Math.round((150 + level * 55 + month * 40) / 10) * 10);
+  return Math.max(100, Math.round((75 + level * 28 + month * 20) / 10) * 10);
 }
 
 function jackpotMoney(month) {
-  return 1500 + month * 100;
+  return 800 + month * 50;
 }
 
 /**
@@ -233,7 +233,7 @@ function grantReward(reward) {
     } else if (item.kind === 'sticker') {
       if (state.unlockedCosmetics.includes(item.id)) {
         // Повтор через год (или ручная правка): компенсируем деньгами.
-        G.bankPoints = (Number(G.bankPoints) || 0) + 150;
+        G.bankPoints = (Number(G.bankPoints) || 0) + 100;
         if (typeof G.saveGarage === 'function') G.saveGarage();
       } else {
         state.unlockedCosmetics.push(item.id);
