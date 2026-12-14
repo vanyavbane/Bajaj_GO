@@ -54,8 +54,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     ['lighting', 'Освещение'],
     ['camera', 'Вид камеры'],
     ['controls', 'Управление'],
-    ['sound', 'Звук'],
-    ['debug', 'Отладка']
+    ['sound', 'Звук']
   ];
 
   const settingsMarkup = () => page({
@@ -68,8 +67,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
       lighting: settingsTabBody('lighting', g, v, option),
       camera: settingsTabBody('camera', g, v, option),
       controls: settingsTabBody('controls', g, v, option),
-      sound: settingsTabBody('sound', g, v, option),
-      debug: settingsTabBody('debug', g, v, option)
+      sound: settingsTabBody('sound', g, v, option)
     })
   });
 

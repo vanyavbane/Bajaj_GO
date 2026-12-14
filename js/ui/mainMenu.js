@@ -5,6 +5,7 @@
  * и настройки. Остальные экраны возвращаются сюда через G.renderMainMenu.
  * ========================================================================= */
 import { chip, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
+import { debugRestorePanel } from '../debug.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
@@ -77,11 +78,14 @@ export function renderMainMenu() {
       hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
     ].join(''),
     status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) })
-      + `<button type="button" class="mm-season" id="mm-season" title="Сезонный пропуск: 21 уровень за пробег">
-          <span class="mm-season-tag">Сезон</span>
-          <span class="mm-season-label">Сезонный пропуск</span>
-          <b class="mm-season-level">${season ? `${season.level}/${21}` : '21'}</b>
-        </button>`,
+      + `<div class="mm-side">
+          <button type="button" class="mm-season" id="mm-season" title="Сезонный пропуск: 21 уровень за пробег">
+            <span class="mm-season-tag">Сезон</span>
+            <span class="mm-season-label">Сезонный пропуск</span>
+            <b class="mm-season-level">${season ? `${season.level}/${21}` : '21'}</b>
+          </button>
+          ${debugRestorePanel()}
+        </div>`,
     bike: hubBike({
       name: b.name,
       linkId: 'mm-change-bike',
@@ -105,6 +109,12 @@ export function renderMainMenu() {
   $('mm-outfit').addEventListener('click', renderOutfit);
   $('mm-achievements').addEventListener('click', renderAchievements);
   $('mm-season').addEventListener('click', renderSeasonPass);
+  const restoreStats = document.getElementById('debug-restore-stats');
+  if (restoreStats) {
+    restoreStats.addEventListener('click', () => {
+      if (G.debugRestoreStats) G.debugRestoreStats();
+    });
+  }
   $('mm-settings').addEventListener('click', () => renderSettings('graphics', 'menu'));
   $('mm-cam-settings').addEventListener('click', () => {
     G.renderCameraSettings(renderMainMenu);

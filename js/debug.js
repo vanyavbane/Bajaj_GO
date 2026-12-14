@@ -15,25 +15,19 @@ function vec(v) {
   return { x: round(v.x), y: round(v.y), z: round(v.z) };
 }
 
-function mountRestoreDock() {
-  const dock = document.createElement('div');
-  dock.id = 'debug-dock';
-  dock.innerHTML = `
+/** Плашка отладки в главном меню — под сезонным пропуском. */
+export function debugRestorePanel() {
+  return `<div class="mm-debug" id="debug-dock">
     <div class="debug-dock-title">ОТЛАДКА</div>
     ${button({ id: 'debug-restore-stats', variant: 'compact', label: 'Восстановить статы' })}
-  `;
-  document.body.appendChild(dock);
-  document.getElementById('debug-restore-stats').addEventListener('click', () => {
-    if (G.debugRestoreStats) G.debugRestoreStats();
-  });
+  </div>`;
 }
 
 /**
- * Кнопка восстановления статов есть всегда.
  * Снимок сцены на window.__bajaj — только в разработке и по `?debug`.
+ * Кнопка восстановления статов живёт в главном меню (debugRestorePanel).
  */
 export function initDebug() {
-  mountRestoreDock();
   if (!devToolsEnabled()) return;
 
   const errors = [];
