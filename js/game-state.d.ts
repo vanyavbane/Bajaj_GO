@@ -51,13 +51,17 @@ export interface SeasonPassReward {
   level: number;
   key: string;
   claimed: boolean;
+  claimable?: boolean;
   items: SeasonPassRewardItem[];
 }
 
 /** Снимок пропуска для экрана: прогресс месяца и все 21 награда. */
 export interface SeasonPassSnapshot {
   level: number;
+  nextLevel: number | null;
   distanceM: number;
+  progressM: number;
+  levelNeedM: number;
   nextThresholdM: number | null;
   toNextM: number;
   progressPct: number;
@@ -68,6 +72,7 @@ export interface SeasonPassSnapshot {
   towTokens: number;
   unlockedCosmetics: string[];
   claimedKeys: string[];
+  claimableCount: number;
   rewards: SeasonPassReward[];
 }
 
@@ -551,6 +556,7 @@ export interface GameState {
   /** Наклейки, полученные как награды пропуска: остаются навсегда. */
   seasonPassUnlockedCosmetics?: string[];
   getSeasonPass?: () => SeasonPassSnapshot;
+  claimSeasonReward?: (levelOrKey: number | string) => boolean;
   syncSeasonPass?: () => void;
   creditSeasonPassDistance?: () => number;
   resetRunSeasonPass?: () => void;

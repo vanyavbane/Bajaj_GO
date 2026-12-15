@@ -2,13 +2,12 @@
  * UI: СЕЗОННЫЙ ПРОПУСК
  * -------------------------------------------------------------------------
  * 21 уровень за пробег сезона, сетка наград месяца и прогресс до
- * следующего. Награды уже выданы автоматически: экран только показывает
- * состояние и напоминает про месячный сброс.
+ * следующего. Достигнутые награды нужно забрать вручную нажатием.
  * ========================================================================= */
 import { chip, icon, page, tag } from '@bajajgo/design';
 import { meters, rubles } from '../engine/economy/money.js';
 import { stickerDataUrl } from '../customization.js';
-import { SEASON_PASS_LEVELS, SEASON_PASS_THRESHOLDS } from '../seasonPass.js';
+import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES } from '../seasonPass.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 
@@ -49,14 +48,6 @@ function rewardItem(item) {
   </span>`;
 }
 
-/** Прогресс внутри текущего уровня, а не по всей шкале: так виднее шаг. */
-function levelProgress(data) {
-  if (data.level >= SEASON_PASS_LEVELS || data.nextThresholdM == null) return 100;
-  const prev = data.level > 0 ? SEASON_PASS_THRESHOLDS[data.level - 1] : 0;
-  const span = Math.max(1, data.nextThresholdM - prev);
-  return Math.max(0, Math.min(100, ((data.distanceM - prev) / span) * 100));
-}
-
 export function renderSeasonPass() {
   G.currentScreen = 'seasonPass';
   G.leaveSeasonPass = G.renderMainMenu;
@@ -73,10 +64,14 @@ export function renderSeasonPass() {
     return;
   }
 
-  const pct = levelProgress(data);
-  const nextText = data.nextThresholdM == null
+  const pct = data.progressPct;
+  const nextLevel = data.nextLevel;
+  const nextText = nextLevel == null
     ? 'Максимальный уровень'
-    : `${meters(data.toNextM)} до следующего`;
+    : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
+  const leftLabel = String(data.level);
+  const rightLabel = nextLevel == null ? 'MAX' : String(nextLevel);
+
   const bonuses = [];
   if (data.freeTuningTokens > 0) {
     bonuses.push(`<span class="sp-bonus">${tag('Тюнинг', 'good')} бесплатных: <b>${data.freeTuningTokens}</b></span>`);
@@ -89,14 +84,18 @@ export function renderSeasonPass() {
   const cards = data.rewards.map((reward) => {
     const reached = data.level >= reward.level;
     const claimed = !!reward.claimed;
-    const stateClass = claimed ? 'is-done' : (reached ? 'is-ready' : 'is-locked');
+    const claimable = reached && !claimed;
+    const stateClass = claimed ? 'is-done' : (claimable ? 'is-ready' : 'is-locked');
     const status = claimed
       ? 'Получено'
-      : reached
-        ? 'Готово'
-        : meters(SEASON_PASS_THRESHOLDS[reward.level - 1]);
+      : claimable
+        ? 'Забрать'
+        : meters(SEASON_PASS_LEVEL_DISTANCES[reward.level - 1] || 0);
     const items = reward.items.map(rewardItem).join('');
-    return `<article class="sp-level ${stateClass}">
+    const attrs = claimable
+      ? ` role="button" tabindex="0" data-claim-level="${reward.level}" title="Нажмите, чтобы забрать награду"`
+      : '';
+    return `<article class="sp-level ${stateClass}"${attrs}>
       <header class="sp-level-head">
         <span class="sp-level-num">Уровень ${reward.level}</span>
         <span class="sp-level-status">${status}</span>
@@ -114,19 +113,42 @@ export function renderSeasonPass() {
       <div class="sp-hero-main">
         <p class="ds-kicker">Пробег сезона</p>
         <div class="sp-hero-level"><b>${data.level}</b><span>из ${SEASON_PASS_LEVELS}</span></div>
-        <p class="sp-hero-dist">${meters(data.distanceM)} · ${nextText}</p>
-        <div class="sp-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <p class="sp-hero-dist">${nextText}</p>
+        <div class="sp-track" aria-label="Прогресс уровня">
+          <span class="sp-track-edge">${leftLabel}</span>
+          <div class="sp-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+          <span class="sp-track-edge">${rightLabel}</span>
+        </div>
         <div class="sp-hero-foot">
           <span>Сброс: <b>${esc(data.resetLabel)}</b></span>
           ${tokenText}
         </div>
       </div>
-      <p class="sp-note">Награды выдаются автоматически за пройденный пробег.
-        Наклейки, бесплатный тюнинг и жетоны эвакуатора остаются навсегда,
-        даже после месячного сброса.</p>
+      <p class="sp-note">Нажмите на награду, чтобы забрать её. Каждый уровень набирается
+        отдельно с нуля. Наклейки, бесплатный тюнинг и жетоны эвакуатора остаются
+        навсегда, даже после месячного сброса.</p>
     </section>
     <div class="sp-grid">${cards}</div>`
   }));
 
   $('season-back').addEventListener('click', G.renderMainMenu);
+
+  // Ручной сбор награды по нажатию на уровень.
+  const claimLevel = (level) => {
+    if (!G.claimSeasonReward) return;
+    const ok = G.claimSeasonReward(level);
+    if (ok) renderSeasonPass();
+  };
+  document.querySelectorAll('[data-claim-level]').forEach((el) => {
+    const level = Number(el.getAttribute('data-claim-level'));
+    if (!Number.isFinite(level)) return;
+    el.addEventListener('click', () => claimLevel(level));
+    el.addEventListener('keydown', (e) => {
+      const key = /** @type {KeyboardEvent} */ (e).key;
+      if (key === 'Enter' || key === ' ') {
+        e.preventDefault();
+        claimLevel(level);
+      }
+    });
+  });
 }

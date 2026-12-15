@@ -1,10 +1,11 @@
 /* =========================================================================
  * СЕЗОННЫЙ ПРОПУСК
  * -------------------------------------------------------------------------
- * 21 уровень за суммарный пробег сезона: L1 — 5 000 м, L21 — 15 000 м,
- * шаг 500 м. Пробег копится отдельно от общего одометра и сбрасывается
- * раз в календарный месяц. Награды (наклейки, деньги, бесплатный тюнинг,
- * жетон эвакуатора) выдаются автоматически и не отбираются при сбросе.
+ * 21 уровень за суммарный пробег сезона. Каждый уровень набирается отдельно
+ * с нуля: L1 — 5 000 м, L2 — 5 500 м, ..., L21 — 15 000 м (шаг 500 м).
+ * Пробег сезона сбрасывается раз в календарный месяц. Награды (наклейки,
+ * деньги, бесплатный тюнинг, жетон эвакуатора) нужно забирать вручную
+ * нажатием на награду и они не отбираются при сбросе.
  * ========================================================================= */
 import { G } from './state.js';
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
@@ -16,15 +17,18 @@ export const SEASON_PASS_START_M = 5000;
 export const SEASON_PASS_STEP_M = 500;
 export const SEASON_PASS_END_M = SEASON_PASS_START_M + (SEASON_PASS_LEVELS - 1) * SEASON_PASS_STEP_M;
 
-/** threshold(N) = 5000 + (N − 1) × 500. */
-export const SEASON_PASS_THRESHOLDS = Array.from(
+/** Сколько метров нужно проехать для каждого уровня (каждый — с нуля). */
+export const SEASON_PASS_LEVEL_DISTANCES = Array.from(
   { length: SEASON_PASS_LEVELS },
   (_, index) => SEASON_PASS_START_M + index * SEASON_PASS_STEP_M
 );
 
+/** Совместимость: те же значения, что и дистанция уровня. */
+export const SEASON_PASS_THRESHOLDS = SEASON_PASS_LEVEL_DISTANCES;
+
 /** @typedef {{ kind: 'sticker', id: string, name: string } | { kind: 'money', amount: number } | { kind: 'tuning', count: number } | { kind: 'tow', count: number }} SeasonRewardItem */
 /** @typedef {{ month: number, level: number, key: string, items: SeasonRewardItem[] }} SeasonReward */
-/** @typedef {{ version: number, distanceM: number, lastResetMonth: string, claimed: Record<string, boolean>, unlockedCosmetics: string[], freeTuningTokens: number, towTokens: number }} SeasonPassState */
+/** @typedef {{ version: number, level: number, progressM: number, lastResetMonth: string, claimed: Record<string, boolean>, unlockedCosmetics: string[], freeTuningTokens: number, towTokens: number }} SeasonPassState */
 
 /** Жетон эвакуатора: бесплатный вызов при пустом баке. */
 export const TOW_TOKEN_LEVEL = 10;
@@ -127,6 +131,21 @@ function clampNumber(value, min, max) {
   return Math.max(min, Math.min(max, n));
 }
 
+function levelNeedM(level) {
+  if (level >= SEASON_PASS_LEVELS) return SEASON_PASS_LEVEL_DISTANCES[SEASON_PASS_LEVELS - 1];
+  return SEASON_PASS_LEVEL_DISTANCES[Math.max(0, level)];
+}
+
+/** Старые кумулятивные пороги (v1): 5000, 5500, 6000... */
+function oldLevelForDistance(distanceM) {
+  let level = 0;
+  for (let i = 0; i < SEASON_PASS_LEVEL_DISTANCES.length; i++) {
+    if (distanceM >= SEASON_PASS_LEVEL_DISTANCES[i]) level = i + 1;
+    else break;
+  }
+  return level;
+}
+
 /** @param {unknown} raw @returns {SeasonPassState} */
 function normalizeState(raw) {
   const src = raw && typeof raw === 'object' ? /** @type {any} */ (raw) : {};
@@ -156,9 +175,26 @@ function normalizeState(raw) {
     }
   }
 
+  // Миграция v1 (кумулятивный distanceM) -> v2 (прогресс внутри уровня).
+  // Сохраняем достигнутый уровень, но текущий уровень начинаем с нуля.
+  let level = Math.floor(clampNumber(src.level, 0, SEASON_PASS_LEVELS));
+  let progressM = clampNumber(src.progressM, 0, 100_000_000);
+  if (src.version !== 2) {
+    const oldDistanceM = clampNumber(src.distanceM, 0, 100_000_000);
+    level = oldLevelForDistance(oldDistanceM);
+    progressM = 0;
+  }
+  if (level >= SEASON_PASS_LEVELS) {
+    level = SEASON_PASS_LEVELS;
+    progressM = 0;
+  } else {
+    progressM = Math.min(progressM, levelNeedM(level));
+  }
+
   return {
-    version: 1,
-    distanceM: clampNumber(src.distanceM, 0, 100_000_000),
+    version: 2,
+    level,
+    progressM,
     lastResetMonth,
     claimed,
     unlockedCosmetics,
@@ -181,19 +217,10 @@ function saveState() {
   }
 }
 
-function getLevelForDistance(distanceM) {
-  let level = 0;
-  for (let i = 0; i < SEASON_PASS_THRESHOLDS.length; i++) {
-    if (distanceM >= SEASON_PASS_THRESHOLDS[i]) level = i + 1;
-    else break;
-  }
-  return level;
-}
-
 let seasonToastEl = null;
 let seasonToastTimer = null;
 
-/** Небольшая плашка в стиле тоста достижений: «уровень N · награды получены». */
+/** Небольшая плашка в стиле тоста достижений. */
 function showSeasonToast(title) {
   if (typeof document === 'undefined' || !title) return;
   if (!seasonToastEl) {
@@ -247,35 +274,42 @@ function grantReward(reward) {
   syncUnlockedCosmetics();
 }
 
-/**
- * Выдаёт все награды достигнутых уровней текущего сезона. Повторно ничего
- * не начисляется: ключи лежат в claimed.
- * @param {boolean} silent
- */
-function claimAvailable(silent) {
-  const level = getLevelForDistance(state.distanceM);
+function rewardForLevel(level) {
   const rewards = SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || [];
-  const newly = [];
-  for (let i = 0; i < level; i++) {
-    const reward = rewards[i];
-    if (!reward || state.claimed[reward.key]) continue;
-    state.claimed[reward.key] = true;
-    grantReward(reward);
-    newly.push(reward.level);
+  return rewards[level - 1] || null;
+}
+
+/**
+ * Забрать награду уровня вручную (нажатием в UI). Награда доступна только
+ * когда уровень достигнут и ещё не забран.
+ * @param {number|string} levelOrKey
+ */
+function claimSeasonReward(levelOrKey) {
+  checkMonthlyReset(true);
+  let reward = null;
+  if (typeof levelOrKey === 'number') {
+    reward = rewardForLevel(levelOrKey);
+  } else if (typeof levelOrKey === 'string') {
+    const rewards = SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || [];
+    reward = rewards.find((r) => r.key === levelOrKey) || null;
   }
-  if (newly.length) {
-    saveState();
-    if (!silent) showSeasonToast(`Уровень ${Math.max(...newly)} · награды получены`);
-  }
-  return newly;
+  if (!reward) return false;
+  if (state.level < reward.level) return false;
+  if (state.claimed[reward.key]) return false;
+  state.claimed[reward.key] = true;
+  grantReward(reward);
+  saveState();
+  showSeasonToast(`Уровень ${reward.level} · награда получена`);
+  return true;
 }
 
 /** Сброс раз в календарный месяц. Косметика и токены остаются у игрока. */
 function checkMonthlyReset(silent = false) {
   const now = currentMonthKey();
   if (state.lastResetMonth === now) return false;
-  const hadProgress = state.distanceM > 0 || Object.keys(state.claimed).length > 0;
-  state.distanceM = 0;
+  const hadProgress = state.level > 0 || state.progressM > 0 || Object.keys(state.claimed).length > 0;
+  state.level = 0;
+  state.progressM = 0;
   state.claimed = {};
   state.lastResetMonth = now;
   saveState();
@@ -287,10 +321,28 @@ function addSeasonMeters(meters) {
   const delta = Number(meters);
   if (!Number.isFinite(delta) || delta <= 0) return 0;
   checkMonthlyReset(false);
-  const beforeLevel = getLevelForDistance(state.distanceM);
-  state.distanceM += delta;
-  const afterLevel = getLevelForDistance(state.distanceM);
-  if (afterLevel > beforeLevel) claimAvailable(false);
+  if (state.level >= SEASON_PASS_LEVELS) return 0;
+
+  let remaining = delta;
+  let opened = 0;
+  while (remaining > 0 && state.level < SEASON_PASS_LEVELS) {
+    const need = levelNeedM(state.level);
+    const left = Math.max(0, need - state.progressM);
+    if (remaining >= left) {
+      remaining -= left;
+      state.level += 1;
+      state.progressM = 0;
+      opened += 1;
+    } else {
+      state.progressM += remaining;
+      remaining = 0;
+    }
+  }
+  if (state.level >= SEASON_PASS_LEVELS) {
+    state.level = SEASON_PASS_LEVELS;
+    state.progressM = 0;
+  }
+  if (opened > 0) showSeasonToast(`Уровень ${state.level} открыт`);
   saveState();
   return delta;
 }
@@ -326,19 +378,25 @@ function tickSeasonPass(dt) {
   }
 }
 
-/** Снимок для экрана пропуска: уровень, пробег, награды месяца. */
+/** Снимок для экрана пропуска: уровень, прогресс уровня, награды месяца. */
 function getSeasonPass() {
   const monthIndex = monthIndexFromKey(state.lastResetMonth);
   const rewards = SEASON_PASS_REWARDS[monthIndex] || [];
-  const level = getLevelForDistance(state.distanceM);
-  const nextThresholdM = level >= SEASON_PASS_LEVELS ? null : SEASON_PASS_THRESHOLDS[level];
-  const toNextM = nextThresholdM === null ? 0 : Math.max(0, nextThresholdM - state.distanceM);
+  const level = state.level;
+  const nextLevel = level < SEASON_PASS_LEVELS ? level + 1 : null;
+  const levelNeed = level >= SEASON_PASS_LEVELS ? levelNeedM(SEASON_PASS_LEVELS - 1) : levelNeedM(level);
+  const progressM = level >= SEASON_PASS_LEVELS ? levelNeed : Math.min(state.progressM, levelNeed);
+  const toNextM = level >= SEASON_PASS_LEVELS ? 0 : Math.max(0, levelNeed - progressM);
+  const claimableCount = rewards.filter((r) => level >= r.level && !state.claimed[r.key]).length;
   return {
     level,
-    distanceM: state.distanceM,
-    nextThresholdM,
+    nextLevel,
+    distanceM: progressM,
+    progressM,
+    levelNeedM: levelNeed,
+    nextThresholdM: level >= SEASON_PASS_LEVELS ? null : levelNeed,
     toNextM,
-    progressPct: clampNumber((state.distanceM / SEASON_PASS_END_M) * 100, 0, 100),
+    progressPct: clampNumber((progressM / Math.max(1, levelNeed)) * 100, 0, 100),
     monthIndex,
     monthKey: state.lastResetMonth,
     resetLabel: nextResetLabel(state.lastResetMonth),
@@ -346,17 +404,19 @@ function getSeasonPass() {
     towTokens: state.towTokens,
     unlockedCosmetics: state.unlockedCosmetics.slice(),
     claimedKeys: Object.keys(state.claimed),
+    claimableCount,
     rewards: rewards.map((reward) => ({
       ...reward,
       items: reward.items.map((item) => ({ ...item })),
-      claimed: !!state.claimed[reward.key]
+      claimed: !!state.claimed[reward.key],
+      claimable: level >= reward.level && !state.claimed[reward.key]
     }))
   };
 }
 
 function syncSeasonPass() {
   checkMonthlyReset(false);
-  claimAvailable(false);
+  // Награды выдаются вручную по нажатию (claimSeasonReward).
 }
 
 function getFreeTuningTokens() {
@@ -397,18 +457,17 @@ export function initSeasonPass() {
   G.seasonPassActive = true;
 
   // Сначала месяц: прогресс прошлого сезона не должен приносить награды
-  // нового. Оба шага на загрузке молчаливые, чтобы не спорить с меню.
+  // нового. Молча, чтобы не спорить с меню.
   checkMonthlyReset(true);
 
-  // Награды за уже достигнутые уровни (например, после сбоя перед
-  // сохранением) выдаём молча, чтобы они не терялись.
-  claimAvailable(true);
+  // Награды не забираются автоматически: игрок забирает их вручную в UI.
 
   G.getSeasonPass = getSeasonPass;
   G.syncSeasonPass = syncSeasonPass;
   G.creditSeasonPassDistance = creditSeasonPassDistance;
   G.resetRunSeasonPass = resetRunSeasonPass;
   G.tickSeasonPass = tickSeasonPass;
+  G.claimSeasonReward = claimSeasonReward;
   G.getFreeTuningTokens = getFreeTuningTokens;
   G.consumeFreeTuningToken = consumeFreeTuningToken;
   G.getTowTokens = getTowTokens;
