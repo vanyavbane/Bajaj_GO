@@ -22,6 +22,35 @@ export function settingsTabBody(tab, g, v, option) {
       ${field('Выхлоп трафика', option('trafficExhaust', true, 'Вкл') + option('trafficExhaust', false, 'Выкл'))}
       ${field('Плотность декора', option('density', 'low', 'Низк.') + option('density', 'medium', 'Средняя') + option('density', 'high', 'Высокая'))}
       ${field('Pixel Ratio', option('pixelRatio', 1, '1') + option('pixelRatio', 1.5, '1.5') + option('pixelRatio', 2, '2'))}
+      ${inline('Отражения на дороге', button({
+        id: 'fx-toggle-road-reflections',
+        variant: 'compact',
+        label: fxState(!!g.roadReflections),
+        pressed: !!g.roadReflections,
+        disabled: g.reflectionMode !== 'pmrem'
+      }))}
+      ${slider({
+        id: 'gfx-reflection-range',
+        valueId: 'gfx-reflection-val',
+        label: 'Сила отражения',
+        min: 0,
+        max: 100,
+        step: 5,
+        value: Math.round(g.reflectionStrength ?? 0),
+        hint: '0 — выкл · 60 — мокрый асфальт · 75 — ультра'
+      })}
+      ${slider({
+        id: 'gfx-ripple-range',
+        valueId: 'gfx-ripple-val',
+        label: 'Рябь на лужах',
+        min: 0,
+        max: 100,
+        step: 5,
+        value: Math.round(g.puddleRipple ?? 0),
+        hint: '0 — гладко · 50 — высокое · 60 — ультра'
+      })}
+      ${field('Частота отражения', option('reflectionEvery', 1, 'Каждый кадр') + option('reflectionEvery', 2, 'Каждый 2-й') + option('reflectionEvery', 3, 'Каждый 3-й'))}
+      ${note('Planar-отражения доступны только на High/Ultra (режим отражений PMREM).')}
       ${field('Фонари', option('lamps', 0, '0') + option('lamps', 2, '2') + option('lamps', 4, '4') + option('lamps', 6, '6'))}
       ${field('Тонмаппинг', option('toneMapping', 'aces', 'ACES') + option('toneMapping', 'linear', 'Linear') + option('toneMapping', 'off', 'Выкл'))}
       ${slider({
@@ -70,7 +99,7 @@ export function settingsTabBody(tab, g, v, option) {
         value: Math.round(g.brightness || 0),
         hint: '0 — как сейчас · мягкая регулировка · двойной тап — 0'
       })}
-      ${note('Отражения дороги и HDR+ — во вкладке «Освещение». При просадке FPS игра сама снижает тяжёлые фичи.')}
+      ${note('HDR+ и тонмаппинг — здесь; planar-отражения дороги — во вкладке «Графика». При просадке FPS игра сама снижает тяжёлые фичи.')}
     `;
   } else if (tab === 'lighting') {
     body = `

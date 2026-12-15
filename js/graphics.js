@@ -151,6 +151,7 @@ export function initGraphics() {
 
     // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
     if (G.applyPostFxSize) G.applyPostFxSize();
+    if (G.resizeRoadReflection) G.resizeRoadReflection();
 
     if (G.postFx) {
       const postfxOn = draw.postfx !== false;

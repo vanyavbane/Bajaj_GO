@@ -155,6 +155,13 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
       renderSettings('lighting', from);
     });
   }
+  const toggleRoadReflections = owned('fx-toggle-road-reflections');
+  if (toggleRoadReflections) {
+    toggleRoadReflections.addEventListener('click', () => {
+      G.chooseGraphics('roadReflections', g.roadReflections ? 'false' : 'true');
+      renderSettings('graphics', from);
+    });
+  }
 
   const bindRange = (id, valId, key, min, max, reset, onChange) => {
     const range = /** @type {HTMLInputElement|null} */ (owned(id));
@@ -180,6 +187,8 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   bindRange('fx-colorgrade-range', 'fx-colorgrade-val', 'colorGrade', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('colorGrade', v));
   bindRange('gfx-env-range', 'gfx-env-val', 'envIntensity', 0, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('envIntensity', v));
   bindRange('gfx-fog-range', 'gfx-fog-val', 'fogDensity', 50, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('fogDensity', v));
+  bindRange('gfx-reflection-range', 'gfx-reflection-val', 'reflectionStrength', 0, 100, 60, (v) => G.setGraphicsValue && G.setGraphicsValue('reflectionStrength', v));
+  bindRange('gfx-ripple-range', 'gfx-ripple-val', 'puddleRipple', 0, 100, 50, (v) => G.setGraphicsValue && G.setGraphicsValue('puddleRipple', v));
   const cam = owned('settings-cam');
   if (cam) {
     cam.addEventListener('click', () => {

@@ -188,6 +188,7 @@ export function initPostFx() {
 
     if (next !== autoLevel) {
       autoLevel = next;
+      G._gfxAutoLevel = autoLevel;
       godRaysPass.setLowQuality(autoLevel < 1);
       if (G.setGraphicsLoad) G.setGraphicsLoad(autoLevel);
     }
@@ -315,6 +316,9 @@ export function initPostFx() {
         bodycamPass.uniforms.uStrength.value = 1;
       }
     }
+
+    /* ---------- Планарные отражения мокрой дороги (до основного рендера) ---------- */
+    if (G.updateRoadReflection) G.updateRoadReflection(dt);
 
     /* ---------- Мир и байк в один кадр, затем постобработка ---------- */
     const worldStill = !!(G.paused || G.uiModal);

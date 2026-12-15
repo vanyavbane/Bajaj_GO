@@ -180,6 +180,17 @@ export function initWeather() {
       mat.envMapIntensity = baseEnv * (1 + 0.8 * w);
       mat.color.copy(baseColor).multiplyScalar(1 - 0.35 * w);
     }
+
+    // Тротуар мочится тем же источником влаги, без второго блока в атмосфере.
+    const walk = G.M && G.M.sidewalk;
+    if (walk && walk.isMeshStandardMaterial) {
+      if (walk.userData.baseRoughness == null) walk.userData.baseRoughness = walk.roughness;
+      if (!walk.userData.baseColor) walk.userData.baseColor = walk.color.clone();
+      const walkWet = Math.max(w, state.rain * 0.85);
+      const baseWalkRough = walk.userData.baseRoughness;
+      walk.roughness = baseWalkRough - (baseWalkRough - 0.45) * walkWet * 0.7;
+      walk.color.copy(walk.userData.baseColor).multiplyScalar(1 - 0.12 * walkWet);
+    }
   }
 
   /* ---------- Капли вокруг игрока ---------- */

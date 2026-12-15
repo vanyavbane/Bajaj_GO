@@ -25,6 +25,9 @@ assert(high.reflectionMode === 'pmrem' && high.shadowSize === 2048, 'высок�
 assert(ultra.shadowSize === 4096 && ultra.drawDistance === 1500, 'ультра получает максимум');
 assert(high.drawDistance > medium.drawDistance && medium.drawDistance > low.drawDistance, 'дальность растёт по пресетам');
 assert(ultra.shadowSize > high.shadowSize, 'размер карты теней растёт');
+assert(!low.roadReflections && !medium.roadReflections, 'planar reflection не включается на Low/Medium');
+assert(high.roadReflections && ultra.roadReflections, 'planar reflection доступна на High/Ultra');
+assert(ultra.reflectionEvery === 1 && high.reflectionEvery === 2, 'Ultra обновляет отражение чаще High');
 
 assert(detectPreset(low) === 'low', 'низкий пресет узнаётся');
 assert(detectPreset({ ...high, sharpness: 10 }) === 'high', 'резкость не делает пресет своим');
@@ -62,8 +65,10 @@ const half = effectiveGraphics(copyPreset('ultra'), 0.5);
 assert(half.shadows === 'high' && half.shadowSize === 1024, 'половинный уровень снижает тени');
 assert(half.reflectionMode === 'static' && half.bloom === false, 'половинный уровень снимает PMREM и bloom');
 assert(half.drawDistance <= 600 && half.pixelRatio <= 1.5, 'половинный уровень снижает дальность и DPR');
+assert(half.roadReflections === false && half.puddleRipple <= 25, 'половинный уровень убирает зеркальную камеру');
 
 const zero = effectiveGraphics(copyPreset('ultra'), 0);
 assert(zero.shadows === 'off' && zero.drawDistance === 300, 'нулевой уровень — запасной режим');
 assert(zero.reflectionMode === 'off' && zero.pixelRatio === 1, 'нулевой уровень выключает отражения');
+assert(zero.roadReflections === false && zero.puddleRipple === 0, 'нулевой уровень выключает рябь и planar');
 assert(effectiveGraphics(copyPreset('low'), 0.5).drawDistance === 300, 'низкий пресет не повышается');

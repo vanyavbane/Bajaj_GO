@@ -228,30 +228,6 @@ export function initAtmosphere() {
 
     G.inTunnel = inTunnel;
 
-    // Мокрая дорога/тротуар под дождём (PBR-полировка): темнее, глаже, сильнее отражения.
-    const wet = weather ? clamp(weather.wet || 0, 0, 1) : 0;
-    const rain = weather ? clamp(weather.rain || 0, 0, 1) : 0;
-    const wetK = clamp(Math.max(wet, rain * 0.85), 0, 1);
-    const roadMat = G.M && G.M.road;
-    if (roadMat) {
-      if (roadMat.userData.baseRoughness == null) roadMat.userData.baseRoughness = roadMat.roughness;
-      if (roadMat.userData.baseMetalness == null) roadMat.userData.baseMetalness = roadMat.metalness;
-      if (roadMat.userData.baseColor == null) roadMat.userData.baseColor = roadMat.color.clone();
-      roadMat.roughness = lerp(roadMat.userData.baseRoughness, 0.18, wetK);
-      roadMat.metalness = lerp(roadMat.userData.baseMetalness, 0.06, wetK);
-      roadMat.color.copy(roadMat.userData.baseColor).multiplyScalar(1 - wetK * 0.28);
-      // envMapIntensity базовый хранится в graphics.js (baseEnvIntensity); усиливаем при влаге.
-      const baseEnv = roadMat.userData.baseEnvIntensity ?? roadMat.envMapIntensity;
-      roadMat.envMapIntensity = baseEnv * (1 + wetK * 1.4);
-    }
-    const sidewalkMat = G.M && G.M.sidewalk;
-    if (sidewalkMat && sidewalkMat.isMeshStandardMaterial) {
-      if (sidewalkMat.userData.baseRoughness == null) sidewalkMat.userData.baseRoughness = sidewalkMat.roughness;
-      if (sidewalkMat.userData.baseColor == null) sidewalkMat.userData.baseColor = sidewalkMat.color.clone();
-      sidewalkMat.roughness = lerp(sidewalkMat.userData.baseRoughness, 0.45, wetK * 0.7);
-      sidewalkMat.color.copy(sidewalkMat.userData.baseColor).multiplyScalar(1 - wetK * 0.12);
-    }
-
     const px = G.bikeRoot.position.x, pz = G.bikeRoot.position.z;
     G.skyDome.position.set(px, 0, pz);
     // Облака лежат впереди по курсу маршрута. После поворота на съезде поле облаков

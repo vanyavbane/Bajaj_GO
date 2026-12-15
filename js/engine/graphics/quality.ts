@@ -49,6 +49,14 @@ export interface GraphicsSettings {
   fxaa: boolean;
   /** Общий тумблер постобработки. */
   postfx: boolean;
+  /** Планарные отражения мокрой дороги (RT зеркальной камеры). */
+  roadReflections: boolean;
+  /** Сила отражений на мокрой дороге, %. */
+  reflectionStrength: number;
+  /** Рябь/круги на лужах, %. */
+  puddleRipple: number;
+  /** Обновлять отражение каждый N-й кадр. */
+  reflectionEvery: 1 | 2 | 3;
 }
 
 export interface DeviceHint {
@@ -65,7 +73,8 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     lod: true, lodDistance: 110, density: 'low', pixelRatio: 1, lamps: 2, exposure: 1,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
     trafficExhaust: true,
-    toneMapping: 'linear', envIntensity: 60, fog: true, fogDensity: 120, fxaa: false, postfx: true
+    toneMapping: 'linear', envIntensity: 60, fog: true, fogDensity: 120, fxaa: false, postfx: true,
+    roadReflections: false, reflectionStrength: 0, puddleRipple: 0, reflectionEvery: 3
   },
   medium: {
     shadows: 'low', shadowSize: 1024, shadowDistance: 90,
@@ -73,7 +82,8 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     lod: true, lodDistance: 145, density: 'medium', pixelRatio: 1.5, lamps: 4, exposure: 1,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 85, fog: true, fogDensity: 100, fxaa: false, postfx: true
+    toneMapping: 'aces', envIntensity: 85, fog: true, fogDensity: 100, fxaa: false, postfx: true,
+    roadReflections: false, reflectionStrength: 45, puddleRipple: 35, reflectionEvery: 2
   },
   high: {
     shadows: 'high', shadowSize: 2048, shadowDistance: 140,
@@ -81,7 +91,8 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     lod: true, lodDistance: 200, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 14, colorGrade: 20,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 100, fog: true, fogDensity: 100, fxaa: true, postfx: true
+    toneMapping: 'aces', envIntensity: 100, fog: true, fogDensity: 100, fxaa: true, postfx: true,
+    roadReflections: true, reflectionStrength: 60, puddleRipple: 50, reflectionEvery: 2
   },
   ultra: {
     shadows: 'ultra', shadowSize: 4096, shadowDistance: 200,
@@ -89,7 +100,8 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     lod: true, lodDistance: 260, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 20, colorGrade: 30,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 115, fog: true, fogDensity: 90, fxaa: true, postfx: true
+    toneMapping: 'aces', envIntensity: 115, fog: true, fogDensity: 90, fxaa: true, postfx: true,
+    roadReflections: true, reflectionStrength: 75, puddleRipple: 60, reflectionEvery: 1
   }
 };
 
@@ -173,7 +185,11 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
     fog: src.fog === undefined ? base.fog : bool(src.fog),
     fogDensity: num(src.fogDensity, base.fogDensity, 50, 200),
     fxaa: src.fxaa === undefined ? base.fxaa : bool(src.fxaa),
-    postfx: src.postfx === undefined ? base.postfx : bool(src.postfx)
+    postfx: src.postfx === undefined ? base.postfx : bool(src.postfx),
+    roadReflections: src.roadReflections === undefined ? base.roadReflections : bool(src.roadReflections),
+    reflectionStrength: num(src.reflectionStrength, base.reflectionStrength, 0, 100),
+    puddleRipple: num(src.puddleRipple, base.puddleRipple, 0, 100),
+    reflectionEvery: oneOf(Number(src.reflectionEvery), [1, 2, 3] as const, base.reflectionEvery)
   };
   if (out.reflectionMode === 'off' && out.reflections) out.reflectionMode = 'static';
   out.preset = detectPreset(out);
@@ -191,7 +207,9 @@ export function detectPreset(s: GraphicsSettings): GraphicsPreset {
       && s.pixelRatio === p.pixelRatio && s.exposure === p.exposure
       && s.toneMapping === p.toneMapping && s.envIntensity === p.envIntensity
       && s.fog === p.fog && s.fogDensity === p.fogDensity
-      && s.fxaa === p.fxaa && s.postfx === p.postfx) return name;
+      && s.fxaa === p.fxaa && s.postfx === p.postfx
+      && s.roadReflections === p.roadReflections && s.reflectionStrength === p.reflectionStrength
+      && s.puddleRipple === p.puddleRipple && s.reflectionEvery === p.reflectionEvery) return name;
   }
   return 'custom';
 }
@@ -262,6 +280,14 @@ export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknow
     s.fxaa = bool(raw);
   } else if (key === 'postfx') {
     s.postfx = bool(raw);
+  } else if (key === 'roadReflections') {
+    s.roadReflections = bool(raw);
+  } else if (key === 'reflectionStrength') {
+    s.reflectionStrength = num(raw, s.reflectionStrength, 0, 100);
+  } else if (key === 'puddleRipple') {
+    s.puddleRipple = num(raw, s.puddleRipple, 0, 100);
+  } else if (key === 'reflectionEvery') {
+    s.reflectionEvery = oneOf(Number(raw), [1, 2, 3] as const, s.reflectionEvery);
   } else {
     return false;
   }
@@ -295,6 +321,8 @@ export function effectiveGraphics(s: GraphicsSettings, level: number): GraphicsS
     out.fogDensity = Math.max(out.fogDensity, 130);
     out.fxaa = false;
     out.postfx = false;
+    out.roadReflections = false;
+    out.puddleRipple = 0;
   } else {
     if (out.shadows === 'ultra') out.shadows = 'high';
     out.shadowSize = Math.min(out.shadowSize, 1024) as GraphicsSettings['shadowSize'];
@@ -308,6 +336,8 @@ export function effectiveGraphics(s: GraphicsSettings, level: number): GraphicsS
     out.bloom = false;
     out.envIntensity = Math.min(out.envIntensity, 80);
     out.fxaa = false;
+    out.roadReflections = false;
+    out.puddleRipple = Math.min(out.puddleRipple, 25);
   }
   return out;
 }

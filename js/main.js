@@ -43,6 +43,7 @@ import { initStructures } from './structures.js';
 import { initTraffic } from './traffic/index.js';
 import { initUi } from './ui/index.js';
 import { initWeather } from './weather.js';
+import { initRoadReflection } from './roadReflection.js';
 
 /** Запуск игры. Ждёт шрифт интерфейса: надписи на текстурах рисуются один раз. */
 function boot() {
@@ -67,6 +68,7 @@ function boot() {
   initSky();
   initWeather();
   initRoadSurface();
+  initRoadReflection();
   // Реклама стартует до roadside: модуль уже существует, а файлы догружаются
   // асинхронно и в любой момент увеличивают version — слоты перевыберут баннер.
   initAdManager();
