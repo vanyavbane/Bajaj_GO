@@ -201,11 +201,14 @@ export function initAtmosphere() {
     G.scene.fog.color.copy(_fogCol);
     const junction = G.junctionView ? 0.62 : 1;
     const rangeScale = G.fogRangeScale || 1;
-    G.scene.fog.density = FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction;
+    const fogOn = G.fogEnabled !== false;
+    G.scene.fog.density = fogOn ? FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction : 0.00001;
     if (G.skyDomeMat.uniforms.fogColor) {
       G.skyDomeMat.uniforms.fogColor.value.copy(_fogCol);
-      G.skyDomeMat.uniforms.fogDensity.value = G.scene.fog.density;
+      G.skyDomeMat.uniforms.fogDensity.value = fogOn ? G.scene.fog.density : 0;
     }
+    const envMul = Math.max(0, ((G.graphics && G.graphics.envIntensity) ?? 100) / 100);
+    if ('environmentIntensity' in G.scene) G.scene.environmentIntensity = envMul;
 
     _cloudBase.copy(pA.cloud).lerp(pB.cloud, t);
     _stormCol.copy(pA.storm).lerp(pB.storm, t);
@@ -224,6 +227,30 @@ export function initAtmosphere() {
     G.hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
 
     G.inTunnel = inTunnel;
+
+    // Мокрая дорога/тротуар под дождём (PBR-полировка): темнее, глаже, сильнее отражения.
+    const wet = weather ? clamp(weather.wet || 0, 0, 1) : 0;
+    const rain = weather ? clamp(weather.rain || 0, 0, 1) : 0;
+    const wetK = clamp(Math.max(wet, rain * 0.85), 0, 1);
+    const roadMat = G.M && G.M.road;
+    if (roadMat) {
+      if (roadMat.userData.baseRoughness == null) roadMat.userData.baseRoughness = roadMat.roughness;
+      if (roadMat.userData.baseMetalness == null) roadMat.userData.baseMetalness = roadMat.metalness;
+      if (roadMat.userData.baseColor == null) roadMat.userData.baseColor = roadMat.color.clone();
+      roadMat.roughness = lerp(roadMat.userData.baseRoughness, 0.18, wetK);
+      roadMat.metalness = lerp(roadMat.userData.baseMetalness, 0.06, wetK);
+      roadMat.color.copy(roadMat.userData.baseColor).multiplyScalar(1 - wetK * 0.28);
+      // envMapIntensity базовый хранится в graphics.js (baseEnvIntensity); усиливаем при влаге.
+      const baseEnv = roadMat.userData.baseEnvIntensity ?? roadMat.envMapIntensity;
+      roadMat.envMapIntensity = baseEnv * (1 + wetK * 1.4);
+    }
+    const sidewalkMat = G.M && G.M.sidewalk;
+    if (sidewalkMat && sidewalkMat.isMeshStandardMaterial) {
+      if (sidewalkMat.userData.baseRoughness == null) sidewalkMat.userData.baseRoughness = sidewalkMat.roughness;
+      if (sidewalkMat.userData.baseColor == null) sidewalkMat.userData.baseColor = sidewalkMat.color.clone();
+      sidewalkMat.roughness = lerp(sidewalkMat.userData.baseRoughness, 0.45, wetK * 0.7);
+      sidewalkMat.color.copy(sidewalkMat.userData.baseColor).multiplyScalar(1 - wetK * 0.12);
+    }
 
     const px = G.bikeRoot.position.x, pz = G.bikeRoot.position.z;
     G.skyDome.position.set(px, 0, pz);

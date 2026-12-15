@@ -23,6 +23,33 @@ export function settingsTabBody(tab, g, v, option) {
       ${field('Плотность декора', option('density', 'low', 'Низк.') + option('density', 'medium', 'Средняя') + option('density', 'high', 'Высокая'))}
       ${field('Pixel Ratio', option('pixelRatio', 1, '1') + option('pixelRatio', 1.5, '1.5') + option('pixelRatio', 2, '2'))}
       ${field('Фонари', option('lamps', 0, '0') + option('lamps', 2, '2') + option('lamps', 4, '4') + option('lamps', 6, '6'))}
+      ${field('Тонмаппинг', option('toneMapping', 'aces', 'ACES') + option('toneMapping', 'linear', 'Linear') + option('toneMapping', 'off', 'Выкл'))}
+      ${slider({
+        id: 'gfx-env-range',
+        valueId: 'gfx-env-val',
+        label: 'Интенсивность окружения',
+        min: 0,
+        max: 200,
+        step: 5,
+        value: Math.round(g.envIntensity ?? 100),
+        hint: 'IBL/отражения окружения · 100 — как в пресете'
+      })}
+      ${inline('Туман', button({
+        id: 'fx-toggle-fog',
+        variant: 'compact',
+        label: fxState(g.fog !== false),
+        pressed: g.fog !== false
+      }))}
+      ${slider({
+        id: 'gfx-fog-range',
+        valueId: 'gfx-fog-val',
+        label: 'Плотность тумана',
+        min: 50,
+        max: 200,
+        step: 5,
+        value: Math.round(g.fogDensity ?? 100),
+        hint: '100 — базовая · больше = гуще'
+      })}
       ${slider({
         id: 'gfx-sharp-range',
         valueId: 'gfx-sharp-val',
@@ -53,11 +80,23 @@ export function settingsTabBody(tab, g, v, option) {
         label: fxState(!!g.hdrPlus),
         pressed: !!g.hdrPlus
       }))}
+      ${inline('Постобработка', button({
+        id: 'fx-toggle-postfx',
+        variant: 'compact',
+        label: fxState(g.postfx !== false),
+        pressed: g.postfx !== false
+      }))}
       ${inline('Отражения дороги', button({
         id: 'fx-toggle-reflections',
         variant: 'compact',
         label: fxState(g.reflections),
         pressed: !!g.reflections
+      }))}
+      ${inline('FXAA', button({
+        id: 'fx-toggle-fxaa',
+        variant: 'compact',
+        label: fxState(!!g.fxaa),
+        pressed: !!g.fxaa
       }))}
       ${inline('Bloom', button({
         id: 'fx-toggle-bloom',

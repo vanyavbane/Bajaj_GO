@@ -7,6 +7,7 @@ export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
 export type ShadowQuality = 'off' | 'low' | 'high' | 'ultra';
 export type ReflectionMode = 'off' | 'static' | 'pmrem';
 export type DetailDensity = 'low' | 'medium' | 'high';
+export type ToneMappingMode = 'aces' | 'linear' | 'off';
 
 export interface GraphicsSettings {
   preset: GraphicsPreset;
@@ -36,6 +37,18 @@ export interface GraphicsSettings {
   colorGrade: number;
   /** Дым из выхлопных труб трафика. */
   trafficExhaust: boolean;
+  /** Тонмаппинг: ACES (кинематограф), linear или выкл. */
+  toneMapping: ToneMappingMode;
+  /** Интенсивность IBL/окружения, %. */
+  envIntensity: number;
+  /** Атмосферный туман. */
+  fog: boolean;
+  /** Плотность тумана относительно базовой, %. */
+  fogDensity: number;
+  /** Лёгкое FXAA-сглаживание (через пост-цепочку). */
+  fxaa: boolean;
+  /** Общий тумблер постобработки. */
+  postfx: boolean;
 }
 
 export interface DeviceHint {
@@ -51,28 +64,32 @@ const PRESET_DEFS: Record<Exclude<GraphicsPreset, 'custom'>, Omit<GraphicsSettin
     reflections: false, reflectionMode: 'static', drawDistance: 300,
     lod: true, lodDistance: 110, density: 'low', pixelRatio: 1, lamps: 2, exposure: 1,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
-    trafficExhaust: true
+    trafficExhaust: true,
+    toneMapping: 'linear', envIntensity: 60, fog: true, fogDensity: 120, fxaa: false, postfx: true
   },
   medium: {
     shadows: 'low', shadowSize: 1024, shadowDistance: 90,
     reflections: true, reflectionMode: 'static', drawDistance: 600,
     lod: true, lodDistance: 145, density: 'medium', pixelRatio: 1.5, lamps: 4, exposure: 1,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
-    trafficExhaust: true
+    trafficExhaust: true,
+    toneMapping: 'aces', envIntensity: 85, fog: true, fogDensity: 100, fxaa: false, postfx: true
   },
   high: {
     shadows: 'high', shadowSize: 2048, shadowDistance: 140,
     reflections: true, reflectionMode: 'pmrem', drawDistance: 1000,
     lod: true, lodDistance: 200, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 14, colorGrade: 20,
-    trafficExhaust: true
+    trafficExhaust: true,
+    toneMapping: 'aces', envIntensity: 100, fog: true, fogDensity: 100, fxaa: true, postfx: true
   },
   ultra: {
     shadows: 'ultra', shadowSize: 4096, shadowDistance: 200,
     reflections: true, reflectionMode: 'pmrem', drawDistance: 1500,
     lod: true, lodDistance: 260, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
     hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 20, colorGrade: 30,
-    trafficExhaust: true
+    trafficExhaust: true,
+    toneMapping: 'aces', envIntensity: 115, fog: true, fogDensity: 90, fxaa: true, postfx: true
   }
 };
 
@@ -150,7 +167,13 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
     bloom: src.bloom === undefined ? base.bloom : !!src.bloom,
     vignette: num(src.vignette, base.vignette, 0, 100),
     colorGrade: num(src.colorGrade, base.colorGrade, 0, 100),
-    trafficExhaust: src.trafficExhaust === undefined ? base.trafficExhaust : bool(src.trafficExhaust)
+    trafficExhaust: src.trafficExhaust === undefined ? base.trafficExhaust : bool(src.trafficExhaust),
+    toneMapping: oneOf(src.toneMapping, ['aces', 'linear', 'off'] as const, base.toneMapping),
+    envIntensity: num(src.envIntensity, base.envIntensity, 0, 200),
+    fog: src.fog === undefined ? base.fog : bool(src.fog),
+    fogDensity: num(src.fogDensity, base.fogDensity, 50, 200),
+    fxaa: src.fxaa === undefined ? base.fxaa : bool(src.fxaa),
+    postfx: src.postfx === undefined ? base.postfx : bool(src.postfx)
   };
   if (out.reflectionMode === 'off' && out.reflections) out.reflectionMode = 'static';
   out.preset = detectPreset(out);
@@ -165,7 +188,10 @@ export function detectPreset(s: GraphicsSettings): GraphicsPreset {
       && s.shadowDistance === p.shadowDistance && s.reflectionMode === p.reflectionMode
       && s.drawDistance === p.drawDistance && s.lod === p.lod
       && s.lodDistance === p.lodDistance && s.density === p.density
-      && s.pixelRatio === p.pixelRatio && s.exposure === p.exposure) return name;
+      && s.pixelRatio === p.pixelRatio && s.exposure === p.exposure
+      && s.toneMapping === p.toneMapping && s.envIntensity === p.envIntensity
+      && s.fog === p.fog && s.fogDensity === p.fogDensity
+      && s.fxaa === p.fxaa && s.postfx === p.postfx) return name;
   }
   return 'custom';
 }
@@ -224,6 +250,18 @@ export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknow
     s.colorGrade = num(raw, s.colorGrade, 0, 100);
   } else if (key === 'trafficExhaust') {
     s.trafficExhaust = bool(raw);
+  } else if (key === 'toneMapping') {
+    s.toneMapping = oneOf(raw, ['aces', 'linear', 'off'] as const, s.toneMapping);
+  } else if (key === 'envIntensity') {
+    s.envIntensity = num(raw, s.envIntensity, 0, 200);
+  } else if (key === 'fog') {
+    s.fog = bool(raw);
+  } else if (key === 'fogDensity') {
+    s.fogDensity = num(raw, s.fogDensity, 50, 200);
+  } else if (key === 'fxaa') {
+    s.fxaa = bool(raw);
+  } else if (key === 'postfx') {
+    s.postfx = bool(raw);
   } else {
     return false;
   }
@@ -253,6 +291,10 @@ export function effectiveGraphics(s: GraphicsSettings, level: number): GraphicsS
     out.bloom = false;
     out.vignette = 0;
     out.colorGrade = 0;
+    out.envIntensity = Math.min(out.envIntensity, 40);
+    out.fogDensity = Math.max(out.fogDensity, 130);
+    out.fxaa = false;
+    out.postfx = false;
   } else {
     if (out.shadows === 'ultra') out.shadows = 'high';
     out.shadowSize = Math.min(out.shadowSize, 1024) as GraphicsSettings['shadowSize'];
@@ -264,6 +306,8 @@ export function effectiveGraphics(s: GraphicsSettings, level: number): GraphicsS
     out.pixelRatio = Math.min(out.pixelRatio, 1.5) as GraphicsSettings['pixelRatio'];
     out.lamps = Math.min(out.lamps, 4);
     out.bloom = false;
+    out.envIntensity = Math.min(out.envIntensity, 80);
+    out.fxaa = false;
   }
   return out;
 }

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { G } from '../state.js';
@@ -111,6 +113,8 @@ export function initPostFx() {
   const godRaysPass = new GodRaysPass();
   const motionBlurPass = new MotionBlurPass();
   const sharpenPass = new SharpenPass();
+  const fxaaPass = new ShaderPass(FXAAShader);
+  fxaaPass.enabled = false;
   const bodycamPass = new BodycamPass();
   const outputPass = new OutputPass();
 
@@ -122,12 +126,13 @@ export function initPostFx() {
   composer.addPass(godRaysPass);
   composer.addPass(motionBlurPass);
   composer.addPass(bodycamPass);
+  composer.addPass(fxaaPass);
   composer.addPass(outputPass);
 
   motionBlurPass.uniforms.tMask.value = maskRT.texture;
   godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
 
-  G.postFx = { composer, scenePass, brightnessPass, hdrPlusPass, bloomPass, godRaysPass, motionBlurPass, sharpenPass, bodycamPass, outputPass };
+  G.postFx = { composer, scenePass, brightnessPass, hdrPlusPass, bloomPass, godRaysPass, motionBlurPass, sharpenPass, fxaaPass, bodycamPass, outputPass };
   let sceneReady = false;
 
   function applySize() {
@@ -146,6 +151,9 @@ export function initPostFx() {
     else depthBlitMat.uniforms.tDepth.value = sceneRT.depthTexture;
     bloomPass.setSize(width, height);
     bodycamPass.setSize(width, height);
+    if (fxaaPass.material && fxaaPass.material.uniforms && fxaaPass.material.uniforms.resolution) {
+      fxaaPass.material.uniforms.resolution.value.set(1 / width, 1 / height);
+    }
     motionBlurPass.uniforms.tMask.value = maskRT.texture;
     godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
   }
@@ -254,7 +262,8 @@ export function initPostFx() {
       gr.uIntensity.value = (G.visual.godRaysIntensity / 100) * autoLevel;
       gr.uLength.value = G.visual.godRaysLength / 100;
       gr.uSunVisible.value = sunVisible;
-      godRaysPass.enabled = !!G.visual.godRays
+      const postfxOnEarly = (G.graphics && G.graphics.postfx) !== false;
+      godRaysPass.enabled = postfxOnEarly && !!G.visual.godRays
         && G.visual.godRaysIntensity > 0.01
         && autoLevel > 0
         && sunVisible > 0.01
@@ -267,24 +276,35 @@ export function initPostFx() {
       mb.uSpeedRatio.value = speedRatio;
       mb.uIntensity.value = (G.visual.motionBlurIntensity / 100) * autoLevel;
       mb.uComfort.value = G.visual.motionBlurComfort ? 1 : 0;
-      motionBlurPass.enabled = !!G.visual.motionBlur
+      motionBlurPass.enabled = postfxOnEarly && !!G.visual.motionBlur
         && G.visual.motionBlurIntensity > 0.01
         && autoLevel > 0
         && speedRatio > 0.01;
 
       /* ---------- Bloom / vignette / color grade ---------- */
       const g = G.graphics || {};
-      bloomPass.enabled = !!g.bloom && autoLevel >= 1;
+      const postfxOn = g.postfx !== false;
+      bloomPass.enabled = postfxOn && !!g.bloom && autoLevel >= 1;
       if (bloomPass.enabled) {
         bloomPass.strength = 0.16 + (g.bloom ? 0.1 : 0);
         bloomPass.radius = 0.55;
         bloomPass.threshold = 0.82;
       }
+      fxaaPass.enabled = postfxOn && !!g.fxaa && autoLevel >= 0.5;
+      // Мастер-тумблер постобработки: оставляем только базовый рендер.
+      if (!postfxOn) {
+        if (G.postFx && G.postFx.brightnessPass) G.postFx.brightnessPass.enabled = false;
+        if (G.postFx && G.postFx.hdrPlusPass) G.postFx.hdrPlusPass.enabled = false;
+        if (G.postFx && G.postFx.sharpenPass) G.postFx.sharpenPass.enabled = false;
+        godRaysPass.enabled = false;
+        motionBlurPass.enabled = false;
+        bodycamPass.enabled = false;
+      }
 
       /* ---------- Bodycam ---------- */
       const bc = G.bodycam;
       const walker = !!(G.selectedBike && isWalkerBike(G.selectedBike()));
-      const bcOn = !!(bc && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit'));
+      const bcOn = postfxOn && !!(bc && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit'));
       bodycamPass.enabled = bcOn;
       if (bcOn) {
         bodycamPass.uniforms.uTime.value += dt;

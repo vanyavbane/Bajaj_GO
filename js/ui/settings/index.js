@@ -134,6 +134,27 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
       renderSettings('lighting', from);
     });
   }
+  const toggleFog = owned('fx-toggle-fog');
+  if (toggleFog) {
+    toggleFog.addEventListener('click', () => {
+      G.chooseGraphics('fog', g.fog ? 'false' : 'true');
+      renderSettings('graphics', from);
+    });
+  }
+  const toggleFxaa = owned('fx-toggle-fxaa');
+  if (toggleFxaa) {
+    toggleFxaa.addEventListener('click', () => {
+      G.chooseGraphics('fxaa', g.fxaa ? 'false' : 'true');
+      renderSettings('lighting', from);
+    });
+  }
+  const togglePostfx = owned('fx-toggle-postfx');
+  if (togglePostfx) {
+    togglePostfx.addEventListener('click', () => {
+      G.chooseGraphics('postfx', g.postfx ? 'false' : 'true');
+      renderSettings('lighting', from);
+    });
+  }
 
   const bindRange = (id, valId, key, min, max, reset, onChange) => {
     const range = /** @type {HTMLInputElement|null} */ (owned(id));
@@ -157,6 +178,8 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   bindRange('gfx-bright-range', 'gfx-bright-val', 'brightness', -100, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('brightness', v));
   bindRange('fx-vignette-range', 'fx-vignette-val', 'vignette', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('vignette', v));
   bindRange('fx-colorgrade-range', 'fx-colorgrade-val', 'colorGrade', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('colorGrade', v));
+  bindRange('gfx-env-range', 'gfx-env-val', 'envIntensity', 0, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('envIntensity', v));
+  bindRange('gfx-fog-range', 'gfx-fog-val', 'fogDensity', 50, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('fogDensity', v));
   const cam = owned('settings-cam');
   if (cam) {
     cam.addEventListener('click', () => {

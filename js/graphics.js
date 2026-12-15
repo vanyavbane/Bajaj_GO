@@ -72,7 +72,10 @@ export function initGraphics() {
     G.lodDistance = draw.lodDistance;
     G.drawDistanceMeters = draw.drawDistance;
     // Процедурный туман скрывает границу: чем дальше обзор, тем реже дымка.
-    G.fogRangeScale = 560 / draw.drawDistance;
+    const fogMul = (draw.fogDensity || 100) / 100;
+    G.fogRangeScale = (draw.fog ? (560 / draw.drawDistance) * fogMul : 1000);
+    G.fogEnabled = !!draw.fog;
+    G.fogDensityMul = fogMul;
     G.decorDensityFactor = draw.density === 'low' ? 0.55 : draw.density === 'medium' ? 0.8 : 1;
     graphicsLabel = GRAPHICS_LABELS[graphics.preset] + (graphics.auto && graphics.preset !== 'custom' ? ' · авто' : '');
     G.graphicsLabel = graphicsLabel;
@@ -86,6 +89,13 @@ export function initGraphics() {
     const dpr = window.devicePixelRatio || 1;
     G.renderer.setPixelRatio(Math.min(dpr, draw.pixelRatio));
     G.renderer.setSize(innerWidth, innerHeight);
+
+    // Тонмаппинг/экспозиция (задача 26).
+    const tone = draw.toneMapping || 'aces';
+    const toneMap = tone === 'linear' ? THREE.LinearToneMapping
+      : tone === 'off' ? THREE.NoToneMapping
+      : THREE.ACESFilmicToneMapping;
+    if (G.renderer.toneMapping !== toneMap) G.renderer.toneMapping = toneMap;
     G.renderer.toneMappingExposure = graphics.exposure;
 
     const shadowsOn = draw.shadows !== 'off';
@@ -94,12 +104,20 @@ export function initGraphics() {
     const shadowType = (draw.shadows === 'high' || draw.shadows === 'ultra')
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
-    const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}`;
+    const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}:${draw.shadowDistance}`;
     if (key !== shadowKey) {
       shadowKey = key;
       G.renderer.shadowMap.type = shadowType;
       G.sunLight.shadow.mapSize.set(draw.shadowSize, draw.shadowSize);
-      G.sunLight.shadow.camera.far = Math.max(120, draw.shadowDistance * 1.6);
+      const d = Math.max(60, draw.shadowDistance);
+      G.sunLight.shadow.camera.left = -d;
+      G.sunLight.shadow.camera.right = d;
+      G.sunLight.shadow.camera.top = d;
+      G.sunLight.shadow.camera.bottom = -d;
+      G.sunLight.shadow.camera.near = 0.5;
+      G.sunLight.shadow.camera.far = Math.max(180, d * 2.2);
+      G.sunLight.shadow.bias = draw.shadows === 'ultra' ? -0.00025 : -0.0005;
+      G.sunLight.shadow.normalBias = draw.shadows === 'off' ? 0 : 0.02;
       G.sunLight.shadow.camera.updateProjectionMatrix();
       if (G.sunLight.shadow.map) {
         G.sunLight.shadow.map.dispose();
@@ -107,6 +125,7 @@ export function initGraphics() {
       }
     }
     if (G.renderer.shadowMap.type !== shadowType) G.renderer.shadowMap.type = shadowType;
+    G.sunLight.shadow.radius = draw.shadows === 'ultra' ? 2 : draw.shadows === 'high' ? 1.5 : 1;
 
     // Дальность мира и туман меняются вместе, чтобы не было «стены» на краю.
     if (G.camera && Math.abs(G.camera.far - draw.drawDistance) > 0.5) {
@@ -117,20 +136,24 @@ export function initGraphics() {
       const skyScale = (draw.drawDistance * 0.95) / 490;
       G.skyDome.scale.setScalar(skyScale);
     }
+    // Туман/окружение применяются через атмосферу (учитывает fog toggle и плотность).
+    if (G.paintEnvironment) G.paintEnvironment();
 
     if (G.setEnvironmentMode) G.setEnvironmentMode(draw.reflectionMode);
     const crisp = graphics.exposure === 1.18;
     const boost = draw.reflectionMode === 'pmrem' ? 1.25 : draw.reflectionMode === 'static' ? 1 : 0.65;
-    const roadEnv = graphics.reflections ? (crisp ? 1.15 : 0.7) * boost : 0.45;
+    const envMul = Math.max(0, (draw.envIntensity ?? 100) / 100);
+    const roadEnv = (graphics.reflections ? (crisp ? 1.15 : 0.7) * boost : 0.45) * envMul;
     G.M.road.envMapIntensity = roadEnv;
     G.M.road.userData.baseEnvIntensity = roadEnv;
-    G.M.chrome.envMapIntensity = graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8;
-    G.M.glass.envMapIntensity = graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85;
+    G.M.chrome.envMapIntensity = (graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8) * envMul;
+    G.M.glass.envMapIntensity = (graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85) * envMul;
 
     // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
     if (G.applyPostFxSize) G.applyPostFxSize();
 
     if (G.postFx) {
+      const postfxOn = draw.postfx !== false;
       const b = (graphics.brightness || 0) / 100;
       const vignette = (draw.vignette || 0) / 100;
       const colorGrade = (draw.colorGrade || 0) / 100;
@@ -138,13 +161,19 @@ export function initGraphics() {
         G.postFx.brightnessPass.uniforms.uAmount.value = b;
         G.postFx.brightnessPass.uniforms.uVignette.value = vignette;
         G.postFx.brightnessPass.uniforms.uColorGrade.value = colorGrade;
-        G.postFx.brightnessPass.enabled = Math.abs(b) > 0.001 || vignette > 0.001 || colorGrade > 0.001;
+        G.postFx.brightnessPass.enabled = postfxOn && (Math.abs(b) > 0.001 || vignette > 0.001 || colorGrade > 0.001);
       }
-      if (G.postFx.hdrPlusPass) G.postFx.hdrPlusPass.enabled = !!graphics.hdrPlus;
+      if (G.postFx.hdrPlusPass) G.postFx.hdrPlusPass.enabled = postfxOn && !!graphics.hdrPlus;
       const sh = (graphics.sharpness || 0) / 100;
       if (G.postFx.sharpenPass) {
         G.postFx.sharpenPass.uniforms.uAmount.value = sh;
-        G.postFx.sharpenPass.enabled = Math.abs(sh) > 0.001;
+        G.postFx.sharpenPass.enabled = postfxOn && Math.abs(sh) > 0.001;
+      }
+      if (G.postFx.fxaaPass) {
+        G.postFx.fxaaPass.enabled = postfxOn && !!draw.fxaa;
+      }
+      if (G.postFx.bloomPass) {
+        G.postFx.bloomPass.enabled = postfxOn && !!draw.bloom;
       }
     }
   }
