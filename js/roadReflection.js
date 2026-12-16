@@ -271,7 +271,9 @@ export function initRoadReflection() {
     uniforms.uRippleStrength.value = Math.max(0, Math.min(1, (draw.puddleRipple ?? 0) / 100));
     uniforms.uReflectionStrength.value = Math.max(0, Math.min(1, (draw.reflectionStrength ?? 0) / 100));
     uniforms.uReflectionSharpness.value = draw.reflectionEvery === 1 ? 0.6 : 0.4;
-    uniforms.uCamPos.value.copy(camera.position);
+    camera.updateMatrixWorld();
+    camera.getWorldPosition(_pos);
+    uniforms.uCamPos.value.copy(_pos);
 
     ensurePatched();
 
@@ -294,14 +296,17 @@ export function initRoadReflection() {
     resizeForQuality(draw);
 
     // Зеркальная камера: отражаем позицию и ориентацию относительно y=ROAD_Y.
-    camera.updateMatrixWorld();
-    _pos.copy(camera.position);
-    _pos.y = 2 * ROAD_Y - _pos.y;
+    // Важно: world-позиция, а не local (в кокпите камера — child riderPivot).
+    camera.getWorldPosition(_pos);
+    const camWorldY = _pos.y;
+    _pos.y = 2 * ROAD_Y - camWorldY;
     mirrorCamera.position.copy(_pos);
 
     // Отражаем направление взгляда и up (иначе отражение перевернётся).
     camera.getWorldQuaternion(_q);
-    _target.set(0, 0, -1).applyQuaternion(_q).add(camera.position);
+    camera.getWorldPosition(_target);
+    const targetOffset = _up.set(0, 0, -1).applyQuaternion(_q);
+    _target.add(targetOffset);
     _target.y = 2 * ROAD_Y - _target.y;
     _up.set(0, 1, 0).applyQuaternion(_q);
     _up.y = -_up.y;
