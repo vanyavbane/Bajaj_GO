@@ -112,6 +112,7 @@ export function initGore() {
   }
 
   const crossMat = G.M.lineWhite.clone();
+  crossMat.userData._rrRoadMark = true;
   crossMat.polygonOffset = true;
   crossMat.polygonOffsetFactor = -2;
   crossMat.polygonOffsetUnits = -2;

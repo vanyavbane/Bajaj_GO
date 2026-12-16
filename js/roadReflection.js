@@ -182,16 +182,23 @@ export function initRoadReflection() {
               vec3 viewDir = normalize(vRoadWorldPos - uCamPos);
               vec3 reflDir = reflect(viewDir, vec3(0.0, 1.0, 0.0));
               float skyT = clamp(reflDir.y * 0.5 + 0.5, 0.0, 1.0);
-              vec3 skyRefl = mix(vec3(0.10, 0.13, 0.18), vec3(0.24, 0.29, 0.36), skyT);
-              skyRefl *= mix(1.0, 0.82, uWetness);
+              // Тёмный fill: даёт зеркальность, но не выбеливает ночную дорогу.
+              vec3 skyRefl = mix(vec3(0.02, 0.028, 0.04), vec3(0.09, 0.12, 0.16), skyT);
+              skyRefl *= mix(0.55, 0.38, uWetness);
+
+              // Fresnel: на скользящем угле (1-е лицо / даль) отражение сильнее,
+              // сверху (3-е лицо) слабее — иначе дорога белеет.
+              float NdotV = max(dot(vec3(0.0, 1.0, 0.0), -viewDir), 0.0);
+              float fresnel = pow(1.0 - NdotV, 2.0);
 
               // Усиление ярких источников (фары/неон/мигалки) без выжигания.
               float rawLuma = dot(refl, vec3(0.2126, 0.7152, 0.0722));
-              float boost = 1.0 + pow(clamp(rawLuma, 0.0, 1.0), 0.5) * 1.4
-                + smoothstep(0.35, 0.9, rawLuma) * 1.6;
-              // Тёмные участок RT подсвечиваем небом, яркие оставляем как есть.
-              refl = refl * 1.35 + skyRefl * (1.0 - smoothstep(0.0, 0.32, rawLuma));
+              float boost = 1.0 + pow(clamp(rawLuma, 0.0, 1.0), 0.5) * 1.25
+                + smoothstep(0.35, 0.9, rawLuma) * 1.8;
+              // Тёмные участки RT подсвечиваем небом, яркие оставляем как есть.
+              refl = refl * 1.25 + skyRefl * (1.0 - smoothstep(0.0, 0.28, rawLuma));
               float reflMask = (1.0 - roughnessFactor) * uReflectionStrength * wet * distFade * boost;
+              reflMask *= mix(0.28, 1.0, fresnel);
               reflMask *= mix(0.75, 1.0, puddleMask);
               totalEmissiveRadiance += refl * reflMask;
             }
@@ -251,11 +258,17 @@ export function initRoadReflection() {
   }
 
   function setRoadVisible(visible) {
-    // Скрываем меши дороги по материалу (road + ramp clone).
-    const mats = roadMats();
+    // Скрываем меши дороги по материалу (road + ramp) и разметку: иначе
+    // в зеркальном RT остаются «плавающие» полосы, которые мерцают на дороге.
+    const mats = roadMats().slice();
+    const M = G.M || {};
+    for (const m of [M.lineWhite, M.lineYellow]) {
+      if (m && !mats.includes(m)) mats.push(m);
+    }
     if (!mats.length) return;
     scene.traverse((obj) => {
-      if (obj.isMesh && mats.includes(obj.material)) {
+      if (obj.isMesh && (mats.includes(obj.material)
+        || (obj.material && obj.material.userData && obj.material.userData._rrRoadMark))) {
         if (obj.userData._rrVisSaved === undefined) obj.userData._rrVisSaved = obj.visible;
         obj.visible = visible ? obj.userData._rrVisSaved : false;
         if (visible) delete obj.userData._rrVisSaved;
@@ -270,7 +283,8 @@ export function initRoadReflection() {
     uniforms.uWetness.value = wet;
     uniforms.uRippleStrength.value = Math.max(0, Math.min(1, (draw.puddleRipple ?? 0) / 100));
     uniforms.uReflectionStrength.value = Math.max(0, Math.min(1, (draw.reflectionStrength ?? 0) / 100));
-    uniforms.uReflectionSharpness.value = draw.reflectionEvery === 1 ? 0.6 : 0.4;
+    // Лёгкая резкость только для Ultra/full-rate; агрессивный unsharp даёт мерцание.
+    uniforms.uReflectionSharpness.value = draw.reflectionEvery === 1 ? 0.25 : 0.1;
     camera.updateMatrixWorld();
     camera.getWorldPosition(_pos);
     uniforms.uCamPos.value.copy(_pos);
@@ -291,7 +305,6 @@ export function initRoadReflection() {
 
     frame++;
     const every = Math.max(1, Math.min(3, Number(draw.reflectionEvery) || 2));
-    if (frame % every !== 0) return;
 
     resizeForQuality(draw);
 
@@ -328,6 +341,10 @@ export function initRoadReflection() {
 
     mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
     updateReflectionMatrix();
+
+    // Матрицу обновляем каждый кадр, рендер RT можно пропускать по настройке.
+    // Так отражение не "плывёт" при движении камеры.
+    if (frame % every !== 0) return;
 
     const prevRT = renderer.getRenderTarget();
     const prevXr = renderer.xr.enabled;

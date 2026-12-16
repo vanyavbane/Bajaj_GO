@@ -174,10 +174,10 @@ export function initWeather() {
     envPaint = baseEnv;
     for (const mat of mats) {
       mat.roughness = baseRough - 0.44 * w;
-      mat.metalness = baseMetal + 0.32 * w;
+      mat.metalness = baseMetal + 0.22 * w;
       // Еле заметное отражение неба: умеренный буст плюс затемнение цвета,
       // иначе полотно просто белеет.
-      mat.envMapIntensity = baseEnv * (1 + 0.8 * w);
+      mat.envMapIntensity = baseEnv * (1 + 0.45 * w);
       mat.color.copy(baseColor).multiplyScalar(1 - 0.35 * w);
     }
 
