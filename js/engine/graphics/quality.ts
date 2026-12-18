@@ -297,47 +297,110 @@ export function applyGraphicsValue(s: GraphicsSettings, key: string, raw: unknow
 }
 
 /**
- * Уровень адаптивного качества: 1 — как выбрано, 0.5 и 0 — сбрасываем самые
- * дорогие фичи. Пользовательские настройки при этом не перезаписываются.
+ * Уровень адаптивного качества: 1 — как выбрано, 0.5 и 0 — снижаем нагрузку.
+ *
+ * Снижение трогает ТОЛЬКО то, что меняется на ходу без пересборки шейдеров и
+ * без заметной смены картинки: разрешение кадра, bloom, FXAA, частоту
+ * обновления зеркала дороги и дальность LOD трафика. Тени, окружение (PMREM),
+ * туман, дальность, лампы и сами отражения остаются как выбрал игрок: их
+ * переключение компилирует шейдеры заново (фриз до 1.5 с на первом разе) и
+ * выглядит как мигание — так было до 12.2026.
  */
 export function effectiveGraphics(s: GraphicsSettings, level: number): GraphicsSettings {
   const out: GraphicsSettings = { ...s };
   if (level >= 1) return out;
+  out.bloom = false;
   if (level <= 0) {
-    out.shadows = 'off';
-    out.shadowSize = 512;
-    out.reflectionMode = 'off';
-    out.reflections = false;
-    out.drawDistance = Math.min(out.drawDistance, 300);
-    out.lod = true;
-    out.lodDistance = Math.min(out.lodDistance, 110);
-    out.density = 'low';
     out.pixelRatio = 1;
-    out.lamps = Math.min(out.lamps, 2);
-    out.bloom = false;
-    out.vignette = 0;
-    out.colorGrade = 0;
-    out.envIntensity = Math.min(out.envIntensity, 40);
-    out.fogDensity = Math.max(out.fogDensity, 130);
     out.fxaa = false;
-    out.postfx = false;
-    out.roadReflections = false;
-    out.puddleRipple = 0;
+    out.reflectionEvery = 3;
+    out.lodDistance = Math.min(out.lodDistance, 110);
   } else {
-    if (out.shadows === 'ultra') out.shadows = 'high';
-    out.shadowSize = Math.min(out.shadowSize, 1024) as GraphicsSettings['shadowSize'];
-    out.shadowDistance = Math.min(out.shadowDistance, 90);
-    if (out.reflectionMode === 'pmrem') out.reflectionMode = 'static';
-    out.drawDistance = Math.min(out.drawDistance, 600);
-    out.lodDistance = Math.min(out.lodDistance, 145);
-    out.density = out.density === 'high' ? 'medium' : out.density;
     out.pixelRatio = Math.min(out.pixelRatio, 1.5) as GraphicsSettings['pixelRatio'];
-    out.lamps = Math.min(out.lamps, 4);
-    out.bloom = false;
-    out.envIntensity = Math.min(out.envIntensity, 80);
-    out.fxaa = false;
-    out.roadReflections = false;
-    out.puddleRipple = Math.min(out.puddleRipple, 25);
+    out.reflectionEvery = Math.max(out.reflectionEvery, 2) as GraphicsSettings['reflectionEvery'];
+    out.lodDistance = Math.min(out.lodDistance, 145);
   }
   return out;
+}
+
+/* ---------- Ярус материалов ---------- */
+
+export type MaterialTier = 'lite' | 'pbr';
+
+/**
+ * Какие материалы у дорожного окружения (тротуар, бордюр, разметка, бетон,
+ * сталь мостов). 'lite' — Lambert: свет по вершинам, без окружения, в разы
+ * дешевле на пиксель. 'pbr' — MeshStandard с шероховатостью и отражением неба.
+ * PBR имеет смысл, только когда есть что отражать и чем затенять: без теней
+ * и без PMREM (пресет «Низкое» и такие же свои наборы) он почти не виден,
+ * а платим за него каждым пикселем. Зависит от выбора игрока, не от
+ * регулятора: смена яруса — новые шейдеры, на ходу её не делаем.
+ */
+export function materialTier(s: GraphicsSettings): MaterialTier {
+  return s.shadows === 'off' && s.reflectionMode !== 'pmrem' ? 'lite' : 'pbr';
+}
+
+/* ---------- Регулятор нагрузки (автокачество) ---------- */
+
+/** Окно замера FPS, с. */
+export const GOVERNOR_WINDOW_S = 2;
+/** Ниже — окно «плохое», выше — «хорошее». Между ними — ничего не делаем. */
+export const GOVERNOR_LOW_FPS = 40;
+export const GOVERNOR_HIGH_FPS = 55;
+/** Сколько плохих окон подряд до снижения и хороших — до повышения. */
+export const GOVERNOR_DOWN_AFTER = 2;
+export const GOVERNOR_UP_AFTER = 5;
+/** После любой смены уровня столько секунд уровень не трогаем. */
+export const GOVERNOR_COOLDOWN_S = 8;
+/** Кадр длиннее — разовая заминка (загрузка, сборка куска), в FPS не идёт. */
+export const GOVERNOR_HITCH_S = 0.25;
+
+export type LoadLevel = 0 | 0.5 | 1;
+
+export interface GovernorState {
+  level: LoadLevel;
+  time: number;
+  frames: number;
+  low: number;
+  high: number;
+  cooldown: number;
+}
+
+export function createGovernor(level: LoadLevel = 1): GovernorState {
+  return { level, time: 0, frames: 0, low: 0, high: 0, cooldown: GOVERNOR_COOLDOWN_S };
+}
+
+/**
+ * Шаг регулятора на кадр. Возвращает новый уровень, если его пора сменить,
+ * иначе null. Решение — по средним FPS за окна, с гистерезисом и паузой после
+ * смены: уровень не прыгает туда-обратно каждую секунду.
+ */
+export function stepGovernor(g: GovernorState, dt: number): LoadLevel | null {
+  if (!(dt > 0) || dt > GOVERNOR_HITCH_S) return null;
+  g.time += dt;
+  g.frames += 1;
+  if (g.cooldown > 0) g.cooldown -= dt;
+  if (g.time < GOVERNOR_WINDOW_S) return null;
+  const fps = g.frames / g.time;
+  g.time = 0;
+  g.frames = 0;
+  if (fps < GOVERNOR_LOW_FPS) { g.low += 1; g.high = 0; }
+  else if (fps > GOVERNOR_HIGH_FPS) { g.high += 1; g.low = 0; }
+  else { g.low = 0; g.high = 0; }
+  if (g.cooldown > 0) return null;
+  let next: LoadLevel | null = null;
+  if (g.low >= GOVERNOR_DOWN_AFTER && g.level > 0) next = g.level === 1 ? 0.5 : 0;
+  else if (g.high >= GOVERNOR_UP_AFTER && g.level < 1) next = g.level === 0 ? 0.5 : 1;
+  if (next == null) return null;
+  g.level = next;
+  g.low = 0;
+  g.high = 0;
+  g.cooldown = GOVERNOR_COOLDOWN_S;
+  return next;
+}
+
+/** Сброс замера (пауза, меню, вкладка скрыта): старые кадры не в счёт. */
+export function resetGovernorWindow(g: GovernorState): void {
+  g.time = 0;
+  g.frames = 0;
 }

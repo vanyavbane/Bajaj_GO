@@ -6,7 +6,10 @@ import {
   copyPreset,
   detectAutoPreset,
   detectPreset,
+  createGovernor,
+  materialTier,
   effectiveGraphics,
+  stepGovernor,
   sanitizeGraphics
 } from './quality.ts';
 
@@ -61,14 +64,53 @@ assert(sanitizeGraphics({}).trafficExhaust === true, 'старые сохран�
 assert(applyGraphicsValue(s, 'trafficExhaust', 'false') && s.trafficExhaust === false, 'выхлоп трафика выключается');
 assert(applyGraphicsValue(s, 'trafficExhaust', 'true') && s.trafficExhaust === true, 'выхлоп трафика включается обратно');
 
-const half = effectiveGraphics(copyPreset('ultra'), 0.5);
-assert(half.shadows === 'high' && half.shadowSize === 1024, 'половинный уровень снижает тени');
-assert(half.reflectionMode === 'static' && half.bloom === false, 'половинный уровень снимает PMREM и bloom');
-assert(half.drawDistance <= 600 && half.pixelRatio <= 1.5, 'половинный уровень снижает дальность и DPR');
-assert(half.roadReflections === false && half.puddleRipple <= 25, 'половинный уровень убирает зеркальную камеру');
+const ultraSet = copyPreset('ultra');
+const half = effectiveGraphics(ultraSet, 0.5);
+assert(half.pixelRatio <= 1.5 && half.bloom === false && half.reflectionEvery >= 2, 'половинный уровень снижает разрешение, bloom и частоту зеркала');
+const zero = effectiveGraphics(ultraSet, 0);
+assert(zero.pixelRatio === 1 && zero.fxaa === false && zero.reflectionEvery === 3, 'нулевой уровень — минимум разрешения и обновлений');
+// То, что пересобирает шейдеры или меняет картинку, автоснижение не трогает.
+for (const lvl of [0.5, 0]) {
+  const e = effectiveGraphics(ultraSet, lvl);
+  for (const key of ['shadows', 'shadowSize', 'shadowDistance', 'reflectionMode', 'reflections', 'roadReflections', 'fog', 'fogDensity', 'drawDistance', 'lamps', 'toneMapping', 'density', 'postfx', 'envIntensity'] as const) {
+    assert(e[key] === ultraSet[key], `уровень ${lvl} не меняет ${key}`);
+  }
+}
 
-const zero = effectiveGraphics(copyPreset('ultra'), 0);
-assert(zero.shadows === 'off' && zero.drawDistance === 300, 'нулевой уровень — запасной режим');
-assert(zero.reflectionMode === 'off' && zero.pixelRatio === 1, 'нулевой уровень выключает отражения');
-assert(zero.roadReflections === false && zero.puddleRipple === 0, 'нулевой уровень выключает рябь и planar');
-assert(effectiveGraphics(copyPreset('low'), 0.5).drawDistance === 300, 'низкий пресет не повышается');
+// Регулятор: не дёргается от разовой заминки, снижает после устойчивой просадки,
+// повышает не сразу и держит паузу после смены.
+const gov = createGovernor(1);
+const run = (fps: number, seconds: number) => {
+  const changes: number[] = [];
+  for (let t = 0; t < seconds; t += 1 / fps) {
+    const next = stepGovernor(gov, 1 / fps);
+    if (next != null) changes.push(next);
+  }
+  return changes;
+};
+assert(run(60, 10).length === 0, 'на 60 FPS уровень не меняется');
+assert(stepGovernor(gov, 1.4) === null, 'одиночный долгий кадр не считается');
+const drop = run(25, 6);
+assert(drop.length === 1 && drop[0] === 0.5, 'устойчивые 25 FPS снижают на один шаг');
+assert(run(25, 6).length === 0, 'пауза после смены: второго шага сразу нет');
+const drop2 = run(25, 8);
+assert(drop2.length === 1 && drop2[0] === 0, 'после паузы — следующий шаг');
+assert(run(60, 9).length === 0, 'хорошие окна копятся, а не поднимают сразу');
+assert(run(60, 4).length === 1 && gov.level === 0.5, 'после 5 хороших окон — шаг вверх');
+const flap = createGovernor(1);
+let flaps = 0;
+for (let i = 0; i < 60; i++) {
+  // Чередование 30/60 FPS каждые 2 с: старая логика переключалась бы каждый раз.
+  const fps = i % 2 ? 30 : 60;
+  for (let t = 0; t < 2; t += 1 / fps) if (stepGovernor(flap, 1 / fps) != null) flaps += 1;
+}
+assert(flaps <= 1, 'пилообразный FPS не раскачивает уровень');
+
+// Ярус материалов: дешёвый Lambert там, где PBR не виден.
+assert(materialTier(copyPreset('low')) === 'lite', 'низкий пресет — дешёвые материалы');
+assert(materialTier(copyPreset('medium')) === 'pbr', 'средний (с тенями) — PBR');
+assert(materialTier(copyPreset('high')) === 'pbr' && materialTier(copyPreset('ultra')) === 'pbr', 'высокий и ультра — PBR');
+assert(materialTier({ ...copyPreset('low'), shadows: 'low' }) === 'pbr', 'свой набор с тенями — PBR');
+for (const lvl of [0.5, 0]) {
+  assert(materialTier(effectiveGraphics(copyPreset('high'), lvl)) === 'pbr', 'регулятор не меняет ярус материалов');
+}

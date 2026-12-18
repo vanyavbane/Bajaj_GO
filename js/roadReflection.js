@@ -257,27 +257,52 @@ export function initRoadReflection() {
     proj.elements[14] = _clipPlane.constant * scale - 1.0;
   }
 
-  function setRoadVisible(visible) {
-    // Скрываем меши дороги по материалу (road + ramp) и разметку: иначе
-    // в зеркальном RT остаются «плавающие» полосы, которые мерцают на дороге.
-    const mats = roadMats().slice();
+  /*
+   * Меши дороги и разметки, которые прячем на время зеркального прохода.
+   * Раньше каждый проход дважды обходил всю сцену (тысячи мешей) с поиском
+   * материала в массиве. Теперь список собирается один раз и пересобирается
+   * только когда сменился состав сцены (счётчики roadChunks.stats и число
+   * детей сцены), а не каждый кадр.
+   */
+  /** @type {THREE.Object3D[]} */
+  let roadMeshes = [];
+  let roadMeshesKey = '';
+
+  function collectRoadMeshes() {
+    const chunks = G.roadChunks;
+    // Состав сцены: куски дорог пересобираются, развязки и мосты приходят и уходят.
+    const key = `${chunks ? `${chunks.stats.built}|${chunks.stats.decorBuilt}|${chunks.group.children.length}` : ''}|${scene.children.length}`;
+    if (key === roadMeshesKey) return roadMeshes;
+    roadMeshesKey = key;
+    const mats = new Set(roadMats());
     const M = G.M || {};
-    for (const m of [M.lineWhite, M.lineYellow]) {
-      if (m && !mats.includes(m)) mats.push(m);
-    }
-    if (!mats.length) return;
+    if (M.lineWhite) mats.add(M.lineWhite);
+    if (M.lineYellow) mats.add(M.lineYellow);
+    const list = [];
     scene.traverse((obj) => {
-      if (obj.isMesh && (mats.includes(obj.material)
-        || (obj.material && obj.material.userData && obj.material.userData._rrRoadMark))) {
-        if (obj.userData._rrVisSaved === undefined) obj.userData._rrVisSaved = obj.visible;
-        obj.visible = visible ? obj.userData._rrVisSaved : false;
-        if (visible) delete obj.userData._rrVisSaved;
-      }
+      if (!obj.isMesh || !obj.material) return;
+      if (mats.has(obj.material) || (obj.material.userData && obj.material.userData._rrRoadMark)) list.push(obj);
     });
+    roadMeshes = list;
+    return list;
+  }
+
+  function setRoadVisible(visible) {
+    // Прячем дорогу и разметку: иначе в зеркальном RT остаются «плавающие»
+    // полосы, которые мерцают на дороге.
+    for (const obj of collectRoadMeshes()) {
+      if (!visible) {
+        obj.userData._rrVisSaved = obj.visible;
+        obj.visible = false;
+      } else if (obj.userData._rrVisSaved !== undefined) {
+        obj.visible = obj.userData._rrVisSaved;
+        delete obj.userData._rrVisSaved;
+      }
+    }
   }
 
   function update(dt) {
-    const draw = G.graphics ? effectiveGraphics(G.graphics, G._gfxAutoLevel ?? 1) : {};
+    const draw = G.graphics ? effectiveGraphics(G.graphics, G.loadLevel ?? 1) : {};
     const wet = G.weather ? (G.weather.wet || 0) : 0;
     uniforms.uTime.value += dt || 0;
     uniforms.uWetness.value = wet;
@@ -371,7 +396,7 @@ export function initRoadReflection() {
   }
 
   G.updateRoadReflection = update;
-  G.resizeRoadReflection = () => { lastW = 0; lastH = 0; resizeForQuality(G.graphics ? effectiveGraphics(G.graphics, G._gfxAutoLevel ?? 1) : {}); };
+  G.resizeRoadReflection = () => { lastW = 0; lastH = 0; resizeForQuality(G.graphics ? effectiveGraphics(G.graphics, G.loadLevel ?? 1) : {}); };
 
   // Патчим материалы сразу, если они уже есть.
   ensurePatched();

@@ -111,11 +111,13 @@ export function initGore() {
     goreSign.visible = true;
   }
 
-  const crossMat = G.M.lineWhite.clone();
-  crossMat.userData._rrRoadMark = true;
-  crossMat.polygonOffset = true;
-  crossMat.polygonOffsetFactor = -2;
-  crossMat.polygonOffsetUnits = -2;
+  // Клон яруса: переключается между PBR и Lambert вместе с остальной разметкой.
+  const crossMat = G.tierClone('lineWhite', (m) => {
+    m.userData._rrRoadMark = true;
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -2;
+    m.polygonOffsetUnits = -2;
+  });
   const crossMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 0.48), crossMat, CROSS_BARS);
   crossMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   crossMesh.frustumCulled = false;

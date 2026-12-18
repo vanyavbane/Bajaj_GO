@@ -32,8 +32,8 @@ function ribbonMesh(rows, material, group) {
 }
 
 export function initCrossings() {
-  const deckMat = G.M.concrete.clone();
-  deckMat.side = THREE.DoubleSide;
+  // Клон яруса: настил переключается между PBR и Lambert вместе с бетоном.
+  const deckMat = G.tierClone('concrete', (m) => { m.side = THREE.DoubleSide; });
   const group = new THREE.Group();
   group.name = 'roadCrossings';
   G.scene.add(group);

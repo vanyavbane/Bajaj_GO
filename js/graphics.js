@@ -6,6 +6,7 @@ import {
   copyPreset,
   detectAutoPreset,
   effectiveGraphics,
+  materialTier,
   sanitizeGraphics
 } from './engine/graphics/quality.ts';
 import { G } from './state.js';
@@ -140,6 +141,8 @@ export function initGraphics() {
     if (G.paintEnvironment) G.paintEnvironment();
 
     if (G.setEnvironmentMode) G.setEnvironmentMode(draw.reflectionMode);
+    // Ярус материалов — по выбору игрока (graphics), не по уровню регулятора.
+    if (G.applyMaterialTier) G.applyMaterialTier(materialTier(graphics));
     const crisp = graphics.exposure === 1.18;
     const boost = draw.reflectionMode === 'pmrem' ? 1.25 : draw.reflectionMode === 'static' ? 1 : 0.65;
     const envMul = Math.max(0, (draw.envIntensity ?? 100) / 100);
@@ -183,6 +186,8 @@ export function initGraphics() {
     const changed = applyGraphicsValue(graphics, key, raw, deviceHint());
     if (!changed && key !== 'preset') return;
     applyGraphics();
+    // Новые тени/окружение — новые варианты шейдеров: собрать сейчас, в меню.
+    if (G.warmShaders) G.warmShaders();
     G.saveGarage();
   }
 

@@ -15,6 +15,7 @@
     "longrun": "node scripts/longrun.mjs",
     "probe": "node scripts/probe.mjs",
     "perf": "node scripts/perf.mjs",
+    "frames": "node scripts/frames.mjs",
     "shots": "node scripts/shots.mjs",
     "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs"
   },

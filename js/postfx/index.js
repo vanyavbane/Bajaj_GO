@@ -15,6 +15,7 @@ import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { SharpenPass } from './sharpen.js';
 import { isWalkerBike } from '../engine/ride/walker.ts';
+import { initGovernor } from '../render/governor.js';
 import { detectWeakDevice, loadVisualSettings, saveVisualSettings } from './visual.js';
 
 
@@ -159,40 +160,12 @@ export function initPostFx() {
   }
   G.applyPostFxSize = applySize;
 
-  /* ---------- Авто-качество по FPS (скользящее среднее за 60 кадров) ---------- */
-  let autoLevel = weak ? 0.5 : 1;
-  let fpsAccum = 0;
-  let fpsFrames = 0;
-  godRaysPass.setLowQuality(autoLevel < 1);
-  if (G.setGraphicsLoad) G.setGraphicsLoad(autoLevel);
-  // Слабый уровень уже применил графику. Обычный уровень её ещё не трогал.
-  if (autoLevel === 1 && G.applyGraphics) G.applyGraphics();
-
-  function updateAutoQuality(dt) {
-    if (G.paused || G.uiModal || document.hidden) {
-      fpsAccum = 0;
-      fpsFrames = 0;
-      return;
-    }
-    fpsAccum += dt;
-    fpsFrames++;
-    if (fpsFrames < 60) return;
-    const fps = fpsFrames / Math.max(0.0001, fpsAccum);
-    fpsAccum = 0;
-    fpsFrames = 0;
-
-    let next = autoLevel;
-    if (fps < 34) next = 0;
-    else if (fps < 42) next = 0.5;
-    else if (fps > 50) next = 1;
-
-    if (next !== autoLevel) {
-      autoLevel = next;
-      G._gfxAutoLevel = autoLevel;
-      godRaysPass.setLowQuality(autoLevel < 1);
-      if (G.setGraphicsLoad) G.setGraphicsLoad(autoLevel);
-    }
-  }
+  /* ---------- Регулятор нагрузки (render/governor.js) ---------- */
+  // Уровень 1 / 0.5 / 0 решает регулятор; здесь он только смягчает эффекты.
+  G.onLoadLevel = (level) => godRaysPass.setLowQuality(level < 1);
+  initGovernor({ weak });
+  godRaysPass.setLowQuality((G.loadLevel ?? 1) < 1);
+  if ((G.loadLevel ?? 1) === 1 && G.applyGraphics) G.applyGraphics();
 
   /* ---------- Видимость солнца и плавное появление лучей ---------- */
   const sunWorld = new THREE.Vector3();
@@ -245,9 +218,9 @@ export function initPostFx() {
     maskSaved.length = 0;
   }
 
-  function updateRenderFrame(dt) {
-    updateAutoQuality(dt);
-
+  /** Пасы постобработки под текущий кадр: включены ли и с какими параметрами. */
+  function updatePasses(dt) {
+    const autoLevel = G.loadLevel ?? 1;
     if (G.visual) {
       const paused = G.paused || G.uiModal;
 
@@ -317,10 +290,10 @@ export function initPostFx() {
       }
     }
 
-    /* ---------- Планарные отражения мокрой дороги (до основного рендера) ---------- */
-    if (G.updateRoadReflection) G.updateRoadReflection(dt);
+  }
 
-    /* ---------- Мир и байк в один кадр, затем постобработка ---------- */
+  /** Мир и байк в один буфер, маска байка, затем цепочка постобработки. */
+  function renderComposited() {
     const worldStill = !!(G.paused || G.uiModal);
     const shadowReady = !renderer.shadowMap.enabled || !!(G.sunLight && G.sunLight.shadow.map);
     if (worldStill && sceneReady && shadowReady) {
@@ -374,6 +347,23 @@ export function initPostFx() {
     camera.layers.set(0);
   }
 
-  G.renderFrame = updateRenderFrame;
+  G.postFx.updatePasses = updatePasses;
+  G.postFx.renderComposited = renderComposited;
+
+  /**
+   * Прогрев: все пасы один раз включены и прогнаны, чтобы их шейдеры
+   * скомпилировались при загрузке, а не на первом кадре заезда (motion blur
+   * включается от скорости, лучи — от солнца: раньше это был фриз в езде).
+   */
+  G.postFx.warmUp = () => {
+    const passes = composer.passes;
+    const was = passes.map((pass) => pass.enabled);
+    try {
+      for (const pass of passes) pass.enabled = true;
+      composer.render(0);
+    } finally {
+      passes.forEach((pass, i) => { pass.enabled = was[i]; });
+    }
+  };
 }
 

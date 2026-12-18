@@ -31,6 +31,7 @@ import { initOutfit } from './outfit.js';
 import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx/index.js';
+import { initFrame } from './render/frame.js';
 import { initRepair } from './repair/index.js';
 import { initRoad } from './road.js';
 import { initRoads } from './roads/index.js';
@@ -90,6 +91,7 @@ function boot() {
   initShopPreview();
   initCamera();
   initPostFx();
+  initFrame();
   if (G.applyGraphics) G.applyGraphics();
   initAtmosphere();
   initLighting();

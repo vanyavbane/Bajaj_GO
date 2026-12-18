@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { devToolsEnabled } from './dev-flag.js';
+import { initEnvironment } from './render/environment.js';
+import { initMaterialTier } from './render/materialTier.js';
 import { G } from './state.js';
 
 export function initScene() {
@@ -79,71 +81,8 @@ export function initScene() {
     }, 1, 40, true);
   }
 
-  const envCanvas = document.createElement('canvas');
-  envCanvas.width = 256;
-  envCanvas.height = 128;
-  const envCtx = envCanvas.getContext('2d');
-  const envMapTex = new THREE.CanvasTexture(envCanvas);
-  envMapTex.mapping = THREE.EquirectangularReflectionMapping;
-  envMapTex.colorSpace = THREE.SRGBColorSpace;
-  G.scene.environment = envMapTex;
-
-  const envHold = {
-    top: new THREE.Color(),
-    mid: new THREE.Color(),
-    bot: new THREE.Color(),
-    ground: new THREE.Color(),
-    key: ''
-  };
-
-  function paintEnvironment(top, mid, bot) {
-    if (!envCtx || !top || !mid || !bot) return;
-    const key = `${top.r.toFixed(3)}:${top.g.toFixed(3)}:${top.b.toFixed(3)}|${mid.r.toFixed(3)}:${mid.g.toFixed(3)}:${mid.b.toFixed(3)}|${bot.r.toFixed(3)}:${bot.g.toFixed(3)}:${bot.b.toFixed(3)}`;
-    if (key === envHold.key) return;
-    envHold.key = key;
-    envHold.top.copy(top);
-    envHold.mid.copy(mid);
-    envHold.bot.copy(bot);
-    envHold.ground.copy(bot).multiplyScalar(0.28);
-    const g = envCtx.createLinearGradient(0, 0, 0, envCanvas.height);
-    g.addColorStop(0, envHold.top.getStyle());
-    g.addColorStop(0.4, envHold.mid.getStyle());
-    g.addColorStop(0.5, envHold.bot.getStyle());
-    g.addColorStop(0.56, envHold.ground.getStyle());
-    g.addColorStop(1, '#0b0e14');
-    envCtx.fillStyle = g;
-    envCtx.fillRect(0, 0, envCanvas.width, envCanvas.height);
-    envMapTex.needsUpdate = true;
-    if (pmrem && envMode === 'pmrem') {
-      pmrem.dispose();
-      pmrem = null;
-      setEnvironmentMode('pmrem');
-    }
-  }
-  G.paintEnvironment = paintEnvironment;
-
-  // Отражения: один процедурный equirect на все качества; PMREM строится один
-  // раз и пересобирается только когда сменился градиент неба (биом/время).
-  let pmrem = null;
-  let envMode = 'static';
-
-  function setEnvironmentMode(mode) {
-    const next = mode === 'pmrem' ? 'pmrem' : 'static';
-    if (next === 'pmrem' && !pmrem) {
-      try {
-        const generator = new THREE.PMREMGenerator(G.renderer);
-        pmrem = generator.fromEquirectangular(envMapTex);
-        generator.dispose();
-      } catch {
-        pmrem = null;
-      }
-    }
-    envMode = next;
-    G.scene.environment = next === 'pmrem' && pmrem ? pmrem.texture : envMapTex;
-  }
-  G.setEnvironmentMode = setEnvironmentMode;
-
-  paintEnvironment(new THREE.Color(0x121a30), new THREE.Color(0x1e2a44), new THREE.Color(0x2c3a58));
+  // Окружение (equirect неба и PMREM) — render/environment.js.
+  initEnvironment();
 
   G.glowTex = createCanvasTexture(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
@@ -229,4 +168,7 @@ export function initScene() {
     }
     return mat;
   };
+
+  // Пары PBR/Lambert для дорожного окружения (render/materialTier.js).
+  initMaterialTier();
 }
