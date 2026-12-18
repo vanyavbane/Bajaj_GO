@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeStatic } from './mergeStatic.js';
+import { initClouds } from './clouds.js';
 import { G } from './state.js';
 
 export function initSky() {
@@ -80,70 +80,7 @@ export function initSky() {
   G.moonBody.add(moonGlow);
   celestialGroup.add(G.moonBody);
 
-  const cloudGroup = new THREE.Group();
-  G.scene.add(cloudGroup);
-  G.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  G.clouds = [];
-  for (let i = 0; i < 34; i++) {
-    const cg = new THREE.Group();
-    const layer = i % 3;
-    const scale = 0.8 + layer * 0.45 + Math.random() * 0.4;
-    const blocks = 3 + (i % 4);
-    for (let b = 0; b < blocks; b++) {
-      const bw = (9 + Math.random() * 10) * scale;
-      const bh = (2.4 + Math.random() * 2.2) * scale;
-      const bd = (7 + Math.random() * 8) * scale;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), G.cloudMat);
-      m.position.set((b - blocks / 2) * 5.5 * scale, (b % 2) * 1.4 * scale, (Math.random() - 0.5) * 4 * scale);
-      cg.add(m);
-    }
-    cg.userData = {
-      ox: (Math.random() - 0.5) * 440,
-      oy: 46 + layer * 22 + Math.random() * 12,
-      oz: -40 - Math.random() * 380,
-      driftSpeed: 1.6 + layer * 0.9 + Math.random() * 0.8
-    };
-    // Облако двигается целиком, коробки внутри неподвижны: один меш на облако.
-    mergeStatic(cg);
-    cloudGroup.add(cg);
-    G.clouds.push(cg);
-  }
-
-  // Грозовой слой: предсозданные voxel-тучи, проявляются только в дождь.
-  G.stormCloudMat = new THREE.MeshLambertMaterial({
-    color: 0x2a3140,
-    flatShading: true,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false
-  });
-  G.stormCloudGroup = new THREE.Group();
-  G.stormCloudGroup.visible = false;
-  G.scene.add(G.stormCloudGroup);
-  G.stormClouds = [];
-  for (let i = 0; i < 26; i++) {
-    const cg = new THREE.Group();
-    const layer = i % 3;
-    const scale = 1.15 + layer * 0.42 + Math.random() * 0.55;
-    const blocks = 4 + (i % 4);
-    for (let b = 0; b < blocks; b++) {
-      const bw = (12 + Math.random() * 14) * scale;
-      const bh = (3.2 + Math.random() * 3.0) * scale;
-      const bd = (9 + Math.random() * 11) * scale;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), G.stormCloudMat);
-      m.position.set((b - blocks / 2) * 7.2 * scale, (b % 2) * 1.8 * scale, (Math.random() - 0.5) * 5 * scale);
-      cg.add(m);
-    }
-    cg.userData = {
-      ox: (Math.random() - 0.5) * 460,
-      oy: 50 + layer * 18 + Math.random() * 14,
-      oz: -30 - Math.random() * 390,
-      driftSpeed: 2.0 + layer * 1.0 + Math.random() * 1.0
-    };
-    mergeStatic(cg);
-    G.stormCloudGroup.add(cg);
-    G.stormClouds.push(cg);
-  }
+  initClouds();
 
   // Пул фонарей рассчитан на МКАД: шесть ближайших источников, вне его
   // бюджет урезается настройками графики до 4.

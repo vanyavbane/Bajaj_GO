@@ -49,7 +49,9 @@ export function initMaterialTier() {
   let tier = 'pbr';
 
   function pair(pbr) {
+    pbr.userData.tier = true;
     const lite = liteOf(pbr);
+    lite.userData.tier = true;
     toLite.set(pbr, lite);
     toPbr.set(lite, pbr);
     return lite;

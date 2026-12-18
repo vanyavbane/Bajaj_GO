@@ -3,6 +3,7 @@ import { cityWeightOf, mixWeight } from './engine/road/dressing.js';
 import { biomeIndexOf } from './engine/world/biomes.js';
 
 const MKAD = biomeIndexOf('mkad');
+import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
 
 export function initStructures() {
@@ -52,6 +53,9 @@ export function initStructures() {
       decoCars.push({ mesh: dc, dir: c === 0 ? 1 : -1 });
     }
     g.userData = { type: 'bridge', decoCars };
+    // Опоры, настил, балка и съезды неподвижны: по мешу на материал (было 8).
+    // Машинки на настиле ездят — остаются отдельными.
+    mergeStatic(g, { keep: decoCars.map((c) => c.mesh) });
     return g;
   }
 
@@ -79,6 +83,8 @@ export function initStructures() {
       }
     }
     g.userData = { type: 'tunnel', length: len };
+    // Стены, крыша и 10 светильников: по мешу на материал (было 13).
+    mergeStatic(g);
     return g;
   }
 
@@ -152,6 +158,9 @@ export function initStructures() {
       g.add(beacon);
     }
 
+    // 12 коробок трамплина → по мешу на материал. Материалы те же объекты:
+    // ярус (сталь) и мигание неона продолжают работать.
+    mergeStatic(g);
     return { group: g, width, length, height };
   }
 

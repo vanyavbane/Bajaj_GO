@@ -289,6 +289,7 @@ export function initAtmosphere() {
         }
       }
     }
+    if (G.syncCloudInstances) G.syncCloudInstances();
 
   }
   G.updateAtmosphereAndTimeOfDay = updateAtmosphereAndTimeOfDay;

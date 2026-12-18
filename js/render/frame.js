@@ -9,7 +9,7 @@
  *   4. мир + байк + пост    — postfx/index.js renderComposited.
  *
  * Окружение (PMREM) обновляет атмосфера через render/environment.js — не
- * чаще раза в пару секунд. Если что-то тормозит, смотреть по шагам:
+ * чаще раза в пару секунд. Шейдеры компилируются заранее — render/warmup.js. Если что-то тормозит, смотреть по шагам:
  * G.frameProfile держит время каждого шага последнего кадра.
  * ========================================================================= */
 import { G } from '../state.js';
@@ -36,30 +36,4 @@ export function initFrame() {
   }
 
   G.renderFrame = renderFrame;
-
-  /**
-   * Компиляция шейдеров заранее. При загрузке — материалы сцены и все пасы
-   * постобработки; после смены настроек графики (тени, окружение) — сцена
-   * асинхронно, пока игрок в меню. Иначе первый кадр с новым набором
-   * определений компилируется прямо в езде: замер дал 1.45 с на один кадр.
-   */
-  let warming = false;
-  function warmShaders() {
-    const r = G.renderer;
-    if (!r || warming) return;
-    if (typeof r.compileAsync === 'function') {
-      warming = true;
-      r.compileAsync(G.scene, G.camera).catch(() => {}).finally(() => { warming = false; });
-    } else {
-      r.compile(G.scene, G.camera);
-    }
-  }
-  G.warmShaders = warmShaders;
-
-  try {
-    G.renderer.compile(G.scene, G.camera);
-    if (G.postFx && G.postFx.warmUp) G.postFx.warmUp();
-  } catch {
-    // Прогрев — только ускорение: без него игра работает, просто компилирует позже.
-  }
 }

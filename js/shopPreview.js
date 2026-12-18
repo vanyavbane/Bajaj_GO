@@ -166,7 +166,8 @@ export function initShopPreview() {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = false;
       const canvas = renderer.domElement;
-      canvas.style.touchAction = 'none';
+      // Прокрутка страницы по превью разрешена; 'none' — только пока двигают наклейки.
+      canvas.style.touchAction = 'pan-y';
       canvas.addEventListener('pointerdown', onPointerDown);
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerup', onPointerUp);
@@ -503,6 +504,10 @@ export function initShopPreview() {
     }
 
     if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
+    // Свайп по превью листает страницу (гараж на телефоне), а в режиме наклеек
+    // жест нужен для перетаскивания — тогда браузер его не забирает.
+    const touch = G.isStickerEditing && G.isStickerEditing() ? 'none' : 'pan-y';
+    if (pr.domElement.style.touchAction !== touch) pr.domElement.style.touchAction = touch;
     if (w !== sizeW || h !== sizeH) {
       sizeW = w;
       sizeH = h;

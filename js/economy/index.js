@@ -13,6 +13,7 @@
  * ========================================================================= */
 import { rubles, meters } from '../engine/economy/money.js';
 import { isWalkerBike } from '../engine/ride/walker.ts';
+import { devToolsEnabled } from '../dev-flag.js';
 import { G } from '../state.js';
 import { LIMP_MAX_SPEED, formatClock, isHospitalExit, orderPayout } from './catalog.js';
 import { clearAccident, handleAccident } from './accident.js';
@@ -38,6 +39,8 @@ export function initEconomy() {
   loadEco();
 
   buildStopTextures();
+  // Пул съездов — при загрузке, чтобы прогрев шейдеров (render/frame.js) их видел.
+  ensureStopPool();
   buildDeliveryMarker();
   onStopEntered((exit) => {
     if (isHospitalExit(exit && exit.type) && G.startAmbulance) {
@@ -166,7 +169,8 @@ export function initEconomy() {
   G.resumeGame = resumeGame;
   G.debugStampExitTrack = syncStopTrack;
   G.debugPlaceAtExit = (inside) => placeAtStop(inside, closeOverlayToGame);
-  G.debugRestoreStats = restoreStats;
+  // Бесплатный ремонт — только инструмент отладки (dev или ?debug).
+  if (devToolsEnabled()) G.debugRestoreStats = restoreStats;
   /** Активный заказ для проверок: с ним ДТП открывает окно лекарств, а не кончает заезд. */
   G.debugCreateOrder = (name = 'Проверка') => createOrder(name);
   /** Меню остановки по типу (fuel, sto, tuning, rest_N) — для снимков интерфейса. */

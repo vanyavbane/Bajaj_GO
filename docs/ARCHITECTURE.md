@@ -30,7 +30,7 @@
 | 2 | `js/scene.js` | `scene`, `camera`, `renderer`, `createCanvasTexture`, PBR-генераторы асфальта и тротуара, объект материалов `M` |
 | 3 | `js/road.js` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
 |   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `aux` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Continue`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — шоссе и его развязка, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss), `oncoming` (встречка, кувырок), `ambulance` (скорость, уступка, выбивание блокера, смертельный контакт), `exhaust` (доли дыма 30/10, классификация грузовиков, параметры частиц). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
-| 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, воксельные облака, пул фонарных `PointLight` |
+| 4 | `js/sky.js` | `skyDome` (шейдер), `FogExp2`, `hemiLight`, `sunLight`, солнце/луна, пул фонарных `PointLight`; облака — `js/clouds.js` (`initClouds`, по `InstancedMesh` на слой) |
 | 5 | `js/roadSurface/` | каждая дорога сети рисует себя сама: `chunks.js` (какие куски каких дорог нужны, очередь сборки, `G.roadChunks`), `chunk.js` (кусок 100 м: асфальт, разметка, бордюр, тротуар, отбойник, разделитель МКАД, штриховка клина, откосы), `barrier.js` (проезды разделителя МКАД, `G.medianBlocksBike`), `crossings.js` (мост развязки и земля вокруг), `gore.js` (указатель на носу клина, кусты, зебра через съезд) |
 | 6 | `js/decor/` | декор принадлежит дороге: `place.js` (место у дороги по дороге и s на ней: полоса под декор, свободно до чужого асфальта, высота земли, случайность от места в мире), `instanced.js` (экземпляры одного вида со всех видимых кусков — один InstancedMesh на вид), `city.js` (дома, фонари, деревья города и МКАД), `forest.js`, `mountain.js`, `scenery.js` (поле и МКАД), `embankment.js` (набережная), `signs.js` (точки щитов и порталов), `live.js` (крутящиеся мельницы), `cableBridge.js` (вантовый мост) |
 |   | `js/roadside/` | щиты и порталы (реклама AdManager, указатели биомов) встают на точки `js/decor/signs.js`; свет фонарей — на головы фонарей из кусков; `textures.js`, `models.js` (модели домов, щитов, фонарей), `slots.js` |
@@ -648,7 +648,7 @@ overheads показывают постер. Загрузка асинхронн
   `Object3D`. Капли живут в мире вокруг байка, при вылете из зоны
   переиспользуются. Число активных инстансов = `MAX_DROPS × rain`. Материал
   общий, `depthWrite: false`, наклон геометрии задан один раз.
-- **Тучи.** `G.stormClouds` — предсозданный слой из 26 voxel-групп в `sky.js`
+- **Тучи.** `G.stormClouds` — предсозданный слой из 26 voxel-групп в `clouds.js`
   с общим `G.stormCloudMat` (transparent). Плотность проявляется через
   `opacity`, обычные `G.clouds` темнеют и опускаются на `12 × cloud`.
   Цвет берётся из `todPalettes[*].storm`: день — серо-синий, закат — тёмный
@@ -733,9 +733,11 @@ overheads показывают постер. Загрузка асинхронн
 
 ## Рендер: кадр, автокачество, окружение
 
-Как устроен кадр (`js/render/frame.js`), регулятор нагрузки
+Как устроен кадр (`js/render/frame.js`), прогрев шейдеров
+(`js/render/warmup.js`), палитра склейки (`js/render/palette.js`), регулятор нагрузки
 (`js/render/governor.js`), окружение и PMREM (`js/render/environment.js`),
-правила, которые нельзя нарушать, и как искать фризы (`npm run frames`) —
+правила, которые нельзя нарушать, как искать фризы (`npm run frames`) и
+лишние вызовы отрисовки (`npm run calls`) —
 в [GRAPHICS.md](GRAPHICS.md).
 
 ## Пост-эффекты: Motion Blur и God Rays
@@ -818,7 +820,7 @@ overheads показывают постер. Загрузка асинхронн
 | Пауза | `togglePause`, `renderPauseMenu`, `resumeGame` в `js/economy/pause.js` |
 | Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.js`; вызов в `overfly` (`js/traffic/contact.js`); `dt` в `js/loop/index.js`; тон через `G.audio.setPitch` |
 | Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.js`, `thunderDelay()` в `js/engine/sound/audio.ts`, шина `weather` в `js/audio/` |
-| Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.js`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/sky.js` |
+| Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.js`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/clouds.js` |
 | Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles` в `js/camera/profile.js`, экран в `js/camera/settings.js` |
 | Motion Blur и God Rays | `MotionBlurPass` и `GodRaysPass` в `js/postfx/`, `initPostFx` и `G.renderFrame` в `js/postfx/index.js`, сохранение в `js/postfx/visual.js` |
 | Экран настроек с вкладками | `renderSettings` в `js/ui/settings/index.js`, вкладки в `tabs.js`, подэкраны в `effects.js`; стили `.ds-tab*`, `.fx-check` в `css/game.css` |

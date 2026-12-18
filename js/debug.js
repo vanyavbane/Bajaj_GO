@@ -15,8 +15,13 @@ function vec(v) {
   return { x: round(v.x), y: round(v.y), z: round(v.z) };
 }
 
-/** Плашка отладки в главном меню — под сезонным пропуском. */
+/**
+ * Плашка отладки в главном меню — под сезонным пропуском. Только в разработке
+ * и по `?debug`: «Восстановить статы» бесплатно заправляет и чинит байк, у
+ * игроков её быть не должно.
+ */
 export function debugRestorePanel() {
+  if (!devToolsEnabled()) return '';
   return `<div class="mm-debug" id="debug-dock">
     <div class="debug-dock-title">ОТЛАДКА</div>
     ${button({ id: 'debug-restore-stats', variant: 'compact', label: 'Восстановить статы' })}

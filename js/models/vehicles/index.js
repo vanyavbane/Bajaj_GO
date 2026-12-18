@@ -113,10 +113,31 @@ export function createVehicleModel(type, colorHex, variant = 0) {
   // Кузов неподвижен относительно машины: склеиваем по материалу. Колёса крутятся
   // и поворачивают, поворотники мигают — они остаются отдельными, но внутри
   // каждого колеса детали тоже склеиваются.
+  // Поворотники мигают все разом (traffic/look.js) — один меш на машину
+  // вместо 4–6: собираем их в группу и мигаем группой.
+  if (blinkers.length > 1) {
+    const blinkGroup = new THREE.Group();
+    blinkGroup.name = 'blinkers';
+    hiDetail.add(blinkGroup);
+    for (const blinker of blinkers) {
+      blinker.visible = true;
+      blinkGroup.attach(blinker);
+    }
+    mergeStatic(blinkGroup);
+    blinkGroup.visible = false;
+    blinkers.length = 0;
+    blinkers.push(blinkGroup);
+  }
   const moving = [...wheels, ...frontPivots, ...blinkers, alertSprite];
-  mergeStatic(hiDetail, { keep: moving });
-  mergeStatic(loDetail, { keep: moving });
-  for (const spin of wheels) mergeStatic(spin);
+  // palette: детали одного вида поверхности — один меш с цветом в вершинах
+  // (кузов ближней машины 14 → ~10 вызовов, колесо 3–5 → 1).
+  // glow: фары, габариты и стопы — общие материалы, их яркость одна на все
+  // машины (lighting.js) — в один меш с каналами яркости.
+  mergeStatic(hiDetail, { keep: moving, palette: true, glow: true });
+  mergeStatic(loDetail, { keep: moving, palette: true, glow: true });
+  for (const spin of wheels) mergeStatic(spin, { palette: 'one' });
+  // Поворотный узел переднего колеса: неподвижные относительно него детали.
+  for (const pivot of frontPivots) mergeStatic(pivot, { keep: wheels, palette: 'one' });
 
   // Спрайты фар не склеиваются: яркость встречки меняется на каждую машину
   // своим scale, общий glow-материал из lighting.js остаётся нетронутым.

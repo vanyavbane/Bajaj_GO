@@ -5,6 +5,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
+import { mergeStatic } from '../../mergeStatic.js';
 import { G } from '../../state.js';
 import { EXIT_COUNT, isHospitalExit, isRestaurantExit } from '../catalog.js';
 import { stopTextures } from './textures.js';
@@ -113,7 +114,13 @@ function createExitObject() {
   lamp.position.set(0, 5.25, 5.5);
   group.add(lamp);
 
+  // Полоса, столб и щит неподвижны: палитра + по мешу на остальные материалы
+  // (10 → 6). Табличка (текстура меняется в updateExitSign) остаётся своей.
+  mergeStatic(group, { palette: true });
+
   const markerParts = createExitMarker();
+  // Показывает placement.js, когда съезд встаёт на трассу.
+  group.visible = false;
   G.scene.add(group);
   return { group, signMat, ...markerParts };
 }

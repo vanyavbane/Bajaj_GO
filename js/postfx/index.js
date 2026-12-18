@@ -133,7 +133,7 @@ export function initPostFx() {
   motionBlurPass.uniforms.tMask.value = maskRT.texture;
   godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
 
-  G.postFx = { composer, scenePass, brightnessPass, hdrPlusPass, bloomPass, godRaysPass, motionBlurPass, sharpenPass, fxaaPass, bodycamPass, outputPass };
+  G.postFx = { sceneRT, composer, scenePass, brightnessPass, hdrPlusPass, bloomPass, godRaysPass, motionBlurPass, sharpenPass, fxaaPass, bodycamPass, outputPass };
   let sceneReady = false;
 
   function applySize() {

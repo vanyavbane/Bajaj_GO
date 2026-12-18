@@ -314,7 +314,9 @@ export function buildChunk(road, from, to) {
   if (boxes.children.length) group.add(boxes);
 
   // Сырые ленты склеиваются по материалу; общие геометрии столбиков и блоков не освобождаем.
-  mergeStatic(group);
+  // shadowUnion: сплошная разметка и лента отбойника (без флагов теней) — в один
+  // меш со штрихами и столбиками; иначе 2 вызова на материал в каждом куске.
+  mergeStatic(group, { shadowUnion: true });
 
   return group;
 }
@@ -334,7 +336,9 @@ export function buildDecor(road, from, to) {
   let group = null;
   if (decor.children.length) {
     decor.updateMatrixWorld(true);
-    mergeStatic(decor);
+    // palette: дома, деревья и детали разных цветов — один меш на вид поверхности;
+    // glow: фонари и окна (яркость общая, по времени суток — lighting.js).
+    mergeStatic(decor, { palette: true, glow: true });
     group = decor;
   }
   return { group, lamps: ctx.lamps, sites: ctx.sites, instances: sink.out };

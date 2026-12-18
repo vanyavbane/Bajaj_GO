@@ -308,6 +308,15 @@ function checkMonthlyReset(silent = false) {
   const now = currentMonthKey();
   if (state.lastResetMonth === now) return false;
   const hadProgress = state.level > 0 || state.progressM > 0 || Object.keys(state.claimed).length > 0;
+  // Достигнутые, но не забранные награды прошлого месяца не сгорают: выдаём
+  // их перед сбросом. Таблица — ещё прошлого месяца (lastResetMonth не сменён).
+  const pending = (SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || [])
+    .filter((reward) => state.level >= reward.level && !state.claimed[reward.key]);
+  for (const reward of pending) {
+    state.claimed[reward.key] = true;
+    grantReward(reward);
+  }
+  if (pending.length) showSeasonToast(`Награды прошлого сезона: ${pending.length} · выданы`);
   state.level = 0;
   state.progressM = 0;
   state.claimed = {};

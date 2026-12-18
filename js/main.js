@@ -32,6 +32,7 @@ import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx/index.js';
 import { initFrame } from './render/frame.js';
+import { initWarmup } from './render/warmup.js';
 import { initRepair } from './repair/index.js';
 import { initRoad } from './road.js';
 import { initRoads } from './roads/index.js';
@@ -92,6 +93,7 @@ function boot() {
   initCamera();
   initPostFx();
   initFrame();
+  initWarmup();
   if (G.applyGraphics) G.applyGraphics();
   initAtmosphere();
   initLighting();
@@ -105,6 +107,8 @@ function boot() {
   initLoop();
   initDebug();
   initLocationEditor();
+  // Последним: сцена собрана целиком (свет, пулы, съезды) — компилируем всё.
+  G.warmAll();
 }
 
 // setTimeout: ошибка запуска — обычная ошибка страницы, а не отклонённый промис.

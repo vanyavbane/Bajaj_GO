@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cityWeightOf } from './engine/road/dressing.js';
+import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
 
 export function initPedestrians() {
@@ -27,6 +28,8 @@ export function initPedestrians() {
     head.position.set(0, 1.62, 0);
 
     pg.add(legL, legR, torso, head);
+    // Туловище и голова — один меш (ноги машут, остаются отдельными): 4 → 3 вызова.
+    mergeStatic(pg, { keep: [legL, legR], palette: 'one' });
     pg.scale.set(1, scaleH, 1);
     G.scene.add(pg);
 
