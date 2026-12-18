@@ -13,7 +13,7 @@ import type { BiomeDef, BiomeId, BiomeSign, LaneLayout, TrafficModel } from './b
 
 export * from './biomeTypes.ts';
 
-const BIOME_IDS = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment', 'cable_bridge'] as const satisfies readonly BiomeId[];
+const BIOME_IDS = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment', 'cable_bridge', 'tunnel'] as const satisfies readonly BiomeId[];
 
 const ALL_BOARDS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -225,6 +225,37 @@ export const BIOMES: readonly BiomeDef[] = [
       pref: ['sedan', 'taxi', 'hatchback', 'crossover', 'bus', 'suv', 'gazelle_van', 'gazelle_flatbed', 'kamaz', 'truck', 'qute_traffic'],
     },
   }),
+  defineBiome({
+    id: 'tunnel',
+    name: 'ТОННЕЛЬ',
+    icon: 'signpost-2',
+    sub: 'НАТРИЙ · БЕТОН · 4 ПОЛОСЫ',
+    short: 'Тоннель',
+    accent: 0xffb35a,
+    lanes: 4,
+    oncoming: 2,
+    laneWidth: 4.75,
+    speeds: [45, 60, 70, 60],
+    sceneryScale: 1,
+    decor: 'tunnel',
+    // Тёмный бетон/асфальт вокруг — внутри тоннеля земля не видна, но значение нужно каталогу.
+    ground: 0x2a2a2c,
+    road: {
+      // Почти прямой тоннель с очень плавным изгибом (TODO: подобрать).
+      x: [sin(8, 0.0018)],
+      y: [sin(0, 0.0001)],
+    },
+    // Тёплый оранжевый «натриевый» туман и тёмное небо внутри.
+    sky: { top: 0x2a1a12, mid: 0x3a2418, bot: 0x4a2e1c, fog: 0x6a3e24, cloud: 0x3a2a20, fogMul: 2.4, cloudY: 0, cloudScale: 0.6 },
+    signArrows: 1,
+    signs: [{ title: 'ТОННЕЛЬ', subtitle: 'ОГРАНИЧЕНИЕ ВЫСОТЫ 4.0 М' }],
+    boards: [0, 2],
+    route: true,
+    traffic: {
+      count: 20,
+      pref: ['sedan', 'taxi', 'hatchback', 'crossover', 'bus', 'suv', 'gazelle_van', 'gazelle_flatbed', 'kamaz', 'truck', 'qute_traffic'],
+    },
+  }),
 ];
 
 /** Куда ведёт развилка: левый слот и правый. Свой биом в паре не стоит. */
@@ -232,10 +263,12 @@ export const BIOME_NEXT: Record<BiomeId, readonly [BiomeId, BiomeId]> = {
   city: ['mountain', 'mkad'],
   field: ['city', 'forest'],
   forest: ['field', 'mountain'],
-  mountain: ['embankment', 'forest'],
+  // TODO: подобрать связи тоннеля. Портал в скале логичен из гор; выезд — к набережной/полю.
+  mountain: ['tunnel', 'forest'],
   mkad: ['city', 'embankment'],
   embankment: ['city', 'cable_bridge'],
   cable_bridge: ['embankment', 'field'],
+  tunnel: ['embankment', 'field'],
 };
 
 function assertCatalog(): void {

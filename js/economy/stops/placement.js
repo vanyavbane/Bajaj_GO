@@ -45,6 +45,15 @@ export const OFF_ROUTE_S = -1e9;
  * За концом известной дороги не встаёт (false): ждёт, пока сеть дорастёт.
  */
 export function seatStop(e, odo) {
+  // Тоннель/запрещённые биомы: POI не ставим, откладываем вперёд.
+  if (G.roads.poiAllowed && !G.roads.poiAllowed(odo)) {
+    e.anchor = null;
+    e.pendingS = odo + 80;
+    e.s = OFF_ROUTE_S;
+    e.group.visible = false;
+    e.marker.visible = false;
+    return false;
+  }
   // Остановка могла ждать места или переехать вперёд: проверяем биом уже
   // в точке установки, а не только там, где тип выбирали.
   if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(odo)) {

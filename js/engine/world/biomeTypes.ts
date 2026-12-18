@@ -19,10 +19,10 @@ export const TRAFFIC_MODELS = [
 
 export type TrafficModel = (typeof TRAFFIC_MODELS)[number];
 
-export type BiomeId = 'city' | 'field' | 'forest' | 'mountain' | 'mkad' | 'embankment' | 'cable_bridge';
+export type BiomeId = 'city' | 'field' | 'forest' | 'mountain' | 'mkad' | 'embankment' | 'cable_bridge' | 'tunnel';
 
 /** Кто рисует локацию. `slots` — общий пул в biome.js, остальные — свой модуль. */
-export const BIOME_DECORS = ['roadside', 'slots', 'forest', 'mountain', 'embankment', 'cable_bridge'] as const;
+export const BIOME_DECORS = ['roadside', 'slots', 'forest', 'mountain', 'embankment', 'cable_bridge', 'tunnel'] as const;
 export type BiomeDecor = (typeof BIOME_DECORS)[number];
 
 export interface BiomeTraffic {

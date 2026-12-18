@@ -747,6 +747,7 @@ export interface RoadsApi {
   dominant: (s: number) => number;
   /** Можно ли поставить «Больницу» в точке: поля, горы и вантовый мост не подходят. */
   hospitalAllowed: (s: number) => boolean;
+  poiAllowed: (s: number) => boolean;
   cityWeight: (s: number) => number;
   mkadWeight: (s: number) => number;
   embankmentWeight: (s: number) => number;

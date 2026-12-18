@@ -20,6 +20,7 @@ import { initForestDecor } from './decor/forest.js';
 import { initMountainDecor } from './decor/mountain.js';
 import { initCableBridgeDecor } from './decor/cableBridge.js';
 import { initEmbankmentDecor } from './decor/embankment.js';
+import { initTunnelDecor } from './decor/tunnel.js';
 import { initGraphics } from './graphics.js';
 import { initHighbeam } from './highbeam.js';
 import { initInput } from './input.js';
@@ -65,6 +66,7 @@ function boot() {
   initMountainDecor();
   initEmbankmentDecor();
   initCableBridgeDecor();
+  initTunnelDecor();
   initSky();
   initWeather();
   initRoadSurface();

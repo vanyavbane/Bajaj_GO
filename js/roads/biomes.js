@@ -10,8 +10,11 @@ import { world } from './world.js';
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
-/** Больницу не ставим в полях, горах и на вантовом мосту. */
-const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), biomeIndexOf('cable_bridge')]);
+const TUNNEL = biomeIndexOf('tunnel');
+/** Больницу не ставим в полях, горах, на вантовом мосту и в тоннеле. */
+const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), biomeIndexOf('cable_bridge'), TUNNEL]);
+/** В тоннеле нет обочины/места для POI — по умолчанию запрещаем все остановки. */
+const POI_FORBIDDEN = new Set([TUNNEL]);
 
 export function weights(s) {
   const mix = world.route.biome(s);
@@ -34,9 +37,14 @@ export function dominant(s) {
   return mix.t < 0.5 ? mix.from : mix.to;
 }
 
+/** Можно ли ставить POI/остановки в точке маршрута. */
+export function poiAllowed(s) {
+  return !POI_FORBIDDEN.has(dominant(s));
+}
+
 /** Можно ли поставить больницу в точке маршрута. Проверка при выборе места, не в кадре. */
 export function hospitalAllowed(s) {
-  return !HOSPITAL_FORBIDDEN.has(dominant(s));
+  return poiAllowed(s) && !HOSPITAL_FORBIDDEN.has(dominant(s));
 }
 
 export const cityWeight = (s) => weight(s, CITY);

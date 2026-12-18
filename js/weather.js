@@ -278,31 +278,36 @@ export function initWeather() {
     }
 
     // Расписание и молнии живут только в активном заезде.
+    const inTunnel = !!(G.inTunnel || ((G.tunnelBiomeWeight || 0) > 0.45));
+
+    // В тоннеле дождь и молнии не запускаются, а дорога постепенно подсыхает.
     if (G.started && !G.ended && !G.paused && !G.uiModal) {
       state.elapsed += dt;
 
-      if (!state.raining && state.elapsed >= state.nextRainAt) beginRain();
+      if (!state.raining && !inTunnel && state.elapsed >= state.nextRainAt) beginRain();
 
       if (state.raining) {
-        for (const f of state.flashes) {
-          if (!f.fired && state.elapsed >= f.at) {
-            f.fired = true;
-            triggerFlash();
+        if (!inTunnel) {
+          for (const f of state.flashes) {
+            if (!f.fired && state.elapsed >= f.at) {
+              f.fired = true;
+              triggerFlash();
+            }
           }
         }
         if (state.elapsed >= state.rainEndsAt) endRain();
       }
     }
-
-    // Плавные переходы (3–5 сек), дорога сохнет медленнее.
-    const target = state.raining ? 1 : 0;
+    const target = (state.raining && !inTunnel) ? 1 : 0;
     const rainStep = dt / FADE_IN;
     const cloudStep = dt / CLOUD_FADE;
     const wetStep = dt / (target > state.wet ? FADE_IN : DRY_RATE);
 
     state.rain = approach(state.rain, target, rainStep);
-    state.cloud = approach(state.cloud, target, cloudStep);
-    state.wet = approach(state.wet, target, wetStep);
+    state.cloud = approach(state.cloud, inTunnel ? Math.min(state.cloud, 0.25) : target, cloudStep);
+    // Внутри тоннеля дорога постепенно подсыхает (крыша), снаружи — обычная логика.
+    const wetTarget = inTunnel ? 0 : target;
+    state.wet = approach(state.wet, wetTarget, wetStep);
 
     updateDrops(dt);
     updateFlash(dt);

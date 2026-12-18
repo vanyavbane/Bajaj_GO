@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { isNightish } from './engine/sound/audio.ts';
-import { BIOMES } from './engine/world/biomes.js';
+import { BIOMES, biomeIndexOf } from './engine/world/biomes.js';
 import { G } from './state.js';
+
+const TUNNEL_BIOME = biomeIndexOf('tunnel');
 
 export function initAtmosphere() {
   const $ = G.$;
@@ -170,9 +172,14 @@ export function initAtmosphere() {
         break;
       }
     }
+    // Биом «Тоннель» — полноценный закрытый тоннель (не короткая структура).
+    const tunnelW = (G.biomeState && G.biomeState.weights) ? (G.biomeState.weights[TUNNEL_BIOME] || 0) : 0;
+    if (tunnelW > 0.45) inTunnel = true;
 
     const weather = G.weather;
-    const wc = weather ? clamp(weather.cloud || 0, 0, 1) : 0;
+    // В тоннеле дождь не идёт (крыша/потолок), но влажность на выезде гасим плавно через weather.
+    const wcRaw = weather ? clamp(weather.cloud || 0, 0, 1) : 0;
+    const wc = wcRaw * (1 - clamp((tunnelW - 0.1) / 0.5, 0, 1));
 
     _skyTop.copy(pA.top).lerp(pB.top, t);
     _skyMid.copy(pA.mid).lerp(pB.mid, t);
@@ -227,6 +234,7 @@ export function initAtmosphere() {
     G.hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
 
     G.inTunnel = inTunnel;
+    G.tunnelBiomeWeight = tunnelW;
 
     const px = G.bikeRoot.position.x, pz = G.bikeRoot.position.z;
     G.skyDome.position.set(px, 0, pz);
@@ -249,17 +257,18 @@ export function initAtmosphere() {
     const sunAngle = (G.todCycleTime + 0.115) * Math.PI * 2;
     const sunLift = Math.sin(sunAngle) * 140 + 35;
     const moonLift = -Math.sin(sunAngle) * 140 + 35;
+    const tunnelHide = clamp((tunnelW - 0.2) / 0.5, 0, 1);
     G.sunBody.position.set(px + Math.cos(sunAngle) * 180, sunLift, pz - 260);
-    G.sunBody.visible = sunLift > -10;
+    G.sunBody.visible = sunLift > -10 && tunnelHide < 0.98;
     G.moonBody.position.set(px - Math.cos(sunAngle) * 180, moonLift, pz - 260);
-    G.moonBody.visible = moonLift > -10;
+    G.moonBody.visible = moonLift > -10 && tunnelHide < 0.98;
 
     for (let ci = 0; ci < G.clouds.length; ci++) {
       const c = G.clouds[ci];
       c.userData.ox += c.userData.driftSpeed * dt;
       if (c.userData.ox > 230) c.userData.ox = -230;
       // В поле облака реже: половина слоёв скрывается.
-      c.visible = _biomeField < 0.55 || ci % 2 === 0;
+      c.visible = (_biomeField < 0.55 || ci % 2 === 0) && tunnelHide < 0.98;
       const [cx, cz] = cloudAt(c.userData.ox, c.userData.oz);
       c.position.set(cx, c.userData.oy - 12 * wc + _biomeCloudY, cz);
       c.rotation.y = -cloudHeading;
