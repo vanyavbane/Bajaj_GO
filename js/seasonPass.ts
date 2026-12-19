@@ -170,7 +170,7 @@ function addSeasonMeters(meters: number): number {
 }
 
 /** Дописывает в сезон только новый кусок текущего заезда. */
-function creditSeasonPassDistance(): number {
+export function creditSeasonPassDistance(): number {
   const totalM = Number(G.distance) * 1000;
   if (!Number.isFinite(totalM) || totalM < 0) {
     runCreditedM = 0;
@@ -182,12 +182,12 @@ function creditSeasonPassDistance(): number {
   return addSeasonMeters(delta);
 }
 
-function resetRunSeasonPass(): void {
+export function resetRunSeasonPass(): void {
   runCreditedM = 0;
   tickTimer = 0;
 }
 
-function tickSeasonPass(dt: number): void {
+export function tickSeasonPass(dt: number): void {
   if (!G.started || G.ended) return;
   tickTimer += Number(dt) || 0;
   saveTimer += Number(dt) || 0;

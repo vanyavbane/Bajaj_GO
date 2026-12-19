@@ -3,6 +3,7 @@ import {
   clamp
 } from './patch.js';
 import { G } from '../state.js';
+import { updateBiome } from '../biome.js';
 
 export function attachView(ed) {
   function findBiomeS(biomeId) {
@@ -58,7 +59,7 @@ export function attachView(ed) {
 
     ed.editorS = ed.nearestSForPoint(ed.camTarget.x, ed.camTarget.z);
     const savedS = G.playerS; G.playerS = ed.editorS;
-    if (G.updateBiome) G.updateBiome(0);
+    updateBiome(0);
     if (G.updateRoadSurface) G.updateRoadSurface(ed.editorS);
     if (G.updateAtmosphereAndTimeOfDay) G.updateAtmosphereAndTimeOfDay(0, ed.editorS);
     if (G.updateRoadside) G.updateRoadside();

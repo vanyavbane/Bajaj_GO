@@ -2,12 +2,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { bikePaint } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
-import {
-  getTreadTexture,
-  headlightOption,
-  syncStickerGroup,
-  tireOption
-} from './customization/index.js';
+import { cancelStickerEdit, getTreadTexture, headlightOption, isStickerEditing, selectBikeSticker, syncStickerGroup, tireOption } from './customization/index.js';
 
 /**
  * Витрина магазина: отдельная мини-сцена на своём WebGLRenderer.
@@ -265,7 +260,7 @@ export function initShopPreview() {
     if (!pointerNdc(event)) return;
     const stickerUid = pickSticker();
     if (stickerUid) {
-      if (G.selectBikeSticker) G.selectBikeSticker(stickerUid);
+      selectBikeSticker(stickerUid);
       startDrag(event);
       return;
     }
@@ -468,7 +463,7 @@ export function initShopPreview() {
 
   function closeShopPreview() {
     // Уход из витрины без «Сохранить» откатывает несохранённую расстановку.
-    if (G.cancelStickerEdit) G.cancelStickerEdit();
+    cancelStickerEdit();
     active = false;
     G.shopPreviewActive = false;
     G.shopPreviewId = null;
@@ -501,7 +496,7 @@ export function initShopPreview() {
     if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
     // Свайп по превью листает страницу (гараж на телефоне), а в режиме наклеек
     // жест нужен для перетаскивания — тогда браузер его не забирает.
-    const touch = G.isStickerEditing && G.isStickerEditing() ? 'none' : 'pan-y';
+    const touch = isStickerEditing() ? 'none' : 'pan-y';
     if (pr.domElement.style.touchAction !== touch) pr.domElement.style.touchAction = touch;
     if (w !== sizeW || h !== sizeH) {
       sizeW = w;

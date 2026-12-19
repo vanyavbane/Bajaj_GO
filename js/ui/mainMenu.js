@@ -15,6 +15,9 @@ import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
+import { creditSeasonPassDistance } from '../seasonPass.js';
+import { hideBiomeBanner } from '../biome.js';
+import { resetAmbulance } from '../ambulance/index.js';
 
 const $ = G.$;
 
@@ -40,7 +43,7 @@ export function renderMainMenu() {
   // в меню, и в аварии: оба пути ведут сюда.
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
-  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
+  creditSeasonPassDistance();
   if (G.savePlayerStats) G.savePlayerStats(true);
   if (G.closeShopPreview) G.closeShopPreview();
   disposeOutfitPreview();
@@ -54,11 +57,11 @@ export function renderMainMenu() {
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  if (G.hideBiomeBanner) G.hideBiomeBanner();
+  hideBiomeBanner();
   if (G.clearFeed) G.clearFeed();
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
-  if (G.resetAmbulance) G.resetAmbulance();
+  resetAmbulance();
   if (G.audio) G.audio.stopRun();
 
   const b = G.selectedBike();

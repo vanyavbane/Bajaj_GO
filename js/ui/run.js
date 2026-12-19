@@ -14,6 +14,9 @@ import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
+import { resetAmbulance } from '../ambulance/index.js';
+import { resetBiomeRun, updateBiome } from '../biome.js';
+import { creditSeasonPassDistance, resetRunSeasonPass } from '../seasonPass.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -49,22 +52,22 @@ export function startGame() {
   if (G.audio) G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
-  if (G.resetAmbulance) G.resetAmbulance();
+  resetAmbulance();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
-  if (G.resetBiomeRun) G.resetBiomeRun();
+  resetBiomeRun();
   // Кусок, не дописанный до аварии/выхода, зачисляем до обнуления заезда.
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.resetRunMileage) G.resetRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
-  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
+  creditSeasonPassDistance();
   if (G.resetRunPlayerStats) G.resetRunPlayerStats();
   if (G.resetDriftSmoke) G.resetDriftSmoke();
   resetRun(G, G.START_LANE);
-  if (G.resetRunSeasonPass) G.resetRunSeasonPass();
+  resetRunSeasonPass();
   G.laneAssistTarget = null;
-  if (G.updateBiome) G.updateBiome(0);
+  updateBiome(0);
   if (G.biomeState && G.showBiomeBanner) G.showBiomeBanner(G.biomeState.dominant);
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
@@ -138,13 +141,13 @@ export function crashGame() {
   }
   G.resetSlowMo();
   if (G.resetWeather) G.resetWeather();
-  if (G.resetAmbulance) G.resetAmbulance();
+  resetAmbulance();
   if (G.stopTilt) G.stopTilt();
   if (navigator.vibrate) navigator.vibrate(40);
 
   if (G.creditRunMileage) G.creditRunMileage();
   if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
-  if (G.creditSeasonPassDistance) G.creditSeasonPassDistance();
+  creditSeasonPassDistance();
   if (G.savePlayerStats) G.savePlayerStats(true);
   const earned = creditRun(G.score, G.bankedOrderRun);
   G.bankPoints += earned;

@@ -8,24 +8,10 @@
  * ========================================================================= */
 import { button, choiceGrid, chip, icon, page, tabs, tag } from '@bajajgo/design';
 import { rubles } from '../engine/economy/money.js';
-import {
-  CUSTOM_COLORS,
-  EXHAUST_OPTIONS,
-  HEADLIGHT_OPTIONS,
-  SEASON_COLORS,
-  SMOKE_COLORS,
-  STICKERS,
-  STICKER_LIMIT,
-  STICKER_PRICE,
-  TIRE_OPTIONS,
-  isCustomizationUnlocked,
-  isStickerOwned,
-  purchaseSticker,
-  stickerDataUrl,
-  unlockLabel
-} from '../customization/index.js';
+import { CUSTOM_COLORS, EXHAUST_OPTIONS, HEADLIGHT_OPTIONS, SEASON_COLORS, SMOKE_COLORS, STICKERS, STICKER_LIMIT, STICKER_PRICE, TIRE_OPTIONS, applyBikeCustomization, beginStickerEdit, cancelStickerEdit, isCustomizationUnlocked, isStickerOwned, purchaseSticker, saveStickerEdit, selectBikeSticker, stickerDataUrl, unlockLabel } from '../customization/index.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
+import { renderShop } from './shop.js';
 
 const $ = G.$;
 
@@ -189,7 +175,7 @@ function showMessage(text) {
 export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBikeId, tab = activeTab) {
   const bike = (G.bikeCatalog || []).find(b => b.id === bikeId);
   if (!bike) {
-    if (G.renderShop) G.renderShop();
+    renderShop();
     return;
   }
   activeTab = tab;
@@ -198,7 +184,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
 
   // Расстановка наклеек редактируется отдельно от сохранения: уход без
   // «Сохранить» вернёт прежнюю.
-  if (G.beginStickerEdit) G.beginStickerEdit(bike.id);
+  beginStickerEdit(bike.id);
 
   const cfg = G.getBikeCustomization ? G.getBikeCustomization(bike.id) : null;
   const current = cfg || { color: null, sticker: 'none', stickers: [], exhaust: 'stock', headlight: 'halogen', tires: 'road', smokeColor: 'gray' };
@@ -279,7 +265,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
     if (G.setBikeCustomization) G.setBikeCustomization(bike.id, patch);
     if (G.saveBikeCustomization) G.saveBikeCustomization();
     if (bike.id === G.selectedBikeId) {
-      if (G.applyBikeCustomization) G.applyBikeCustomization(bike.id);
+      applyBikeCustomization(bike.id);
       if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(true);
     }
     rerender();
@@ -350,7 +336,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   overlay.querySelectorAll('[data-customize-deselect]').forEach(el => {
     if (!(el instanceof HTMLElement)) return;
     el.addEventListener('click', () => {
-      if (G.selectBikeSticker) G.selectBikeSticker(null);
+      selectBikeSticker(null);
       rerender();
     });
   });
@@ -378,12 +364,11 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
 
   const finish = (save) => {
     if (save) {
-      if (G.saveStickerEdit) G.saveStickerEdit();
-    } else if (G.cancelStickerEdit) {
-      G.cancelStickerEdit();
+      saveStickerEdit();
+    } else {
+      cancelStickerEdit();
     }
-    if (G.renderShop) G.renderShop();
-    else if (G.renderMainMenu) G.renderMainMenu();
+    renderShop();
   };
 
   // Escape и системная кнопка «Назад» работают как «Отмена».

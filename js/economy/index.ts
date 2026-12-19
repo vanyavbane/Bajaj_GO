@@ -26,6 +26,7 @@ import {
   spawnEmergencyFuelStop, syncStopTrack, updateStops
 } from './stops/index.js';
 import { applyWearToStats, eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
+import { resetAmbulance } from '../ambulance/index.js';
 
 const $ = G.$;
 
@@ -60,7 +61,7 @@ export function initEconomy(): void {
     G.modalKind = '';
     G.accidentCooldown = 0;
     clearAccident();
-    if (G.resetAmbulance) G.resetAmbulance();
+    resetAmbulance();
     ecoSaveTimer = 0;
     G.bankedOrderRun = 0;
     hideEcoToast();

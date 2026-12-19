@@ -56,7 +56,7 @@ function hexColor(value) {
   return '#' + n.toString(16).padStart(6, '0');
 }
 
-function hideBiomeBanner() {
+export function hideBiomeBanner() {
   const els = bannerEls();
   if (els) els.root.classList.remove('show');
   bannerTimer = 0;
@@ -163,7 +163,7 @@ function splitInfo() {
   return { straight: ix.straight, exit: ix.exit, exiting: !!ix.exiting, decided: ix.goreIn < 0 };
 }
 
-function updateBiome(dt) {
+export function updateBiome(dt) {
   G.roads.step(dt);
   const weights = G.roads.weights(G.playerS);
   const mix = G.roads.route.biome(G.playerS);
@@ -201,7 +201,7 @@ function updateBiome(dt) {
 }
 
 /** Сброс мира на старте заезда: новая сеть дорог в биоме, где остановились. */
-function resetBiomeRun() {
+export function resetBiomeRun() {
   // Метры прошлого заезда идут в общий пробег до того, как одометр обнулится.
   if (G.distance > 0) G.roads.creditRun();
   G.roads.reset();

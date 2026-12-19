@@ -1,5 +1,6 @@
 import { G } from './state.js';
 import { DRIVE_KEYS, isCameraKey, isCameraLetter, isHighBeamKey, isPauseKey } from './shortcuts.js';
+import { renderShop } from './ui/shop.js';
 
 export function initInput() {
   const $ = G.$;
@@ -48,8 +49,7 @@ export function initInput() {
         if (e.key === 'Escape') {
           e.preventDefault();
           if (G.leaveBikeCustomization) G.leaveBikeCustomization();
-          else if (G.renderShop) G.renderShop();
-          else G.renderMainMenu();
+          else renderShop();
           return;
         }
       } else if (G.currentScreen === 'seasonPass') {

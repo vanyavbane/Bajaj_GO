@@ -18,6 +18,9 @@ import { resetDriftSmoke } from './driftSmoke.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
 import { riderDirection, simulateRun } from './ride.js';
+import { updateAmbulance } from '../ambulance/index.js';
+import { updateBiome } from '../biome.js';
+import { updateTrafficExhaust } from '../traffic/exhaust.js';
 
 const $ = G.$;
 
@@ -117,7 +120,7 @@ function frame(now, realDt, draw) {
     if (G.audio) G.audio.setGameplayActive(false);
     if (G.setRainSound) G.setRainSound(0);
     // Скорая замирает вместе с заездом: мигалки и сирена гаснут, таймеры стоят.
-    if (G.updateAmbulance) G.updateAmbulance(0, now);
+    updateAmbulance(0, now);
     if (!draw) return;
     if (G.renderFrame) G.renderFrame(realDt);
     else G.renderer.render(G.scene, G.camera);
@@ -159,7 +162,7 @@ function frame(now, realDt, draw) {
 
   // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо
   // в одном кадре видят одну и ту же точку маршрута.
-  if (G.updateBiome) G.updateBiome(dt);
+  updateBiome(dt);
   placePlayer(isQute, dt);
   if (G.updateWeather) G.updateWeather(dt);
   G.updateFollowCamera(dt, isQute);
@@ -175,9 +178,9 @@ function frame(now, realDt, draw) {
   G.updateExitWorld(dt);
   G.updateDeliveryMarker();
   G.updatePedestrians(dt, now);
-  if (G.updateAmbulance) G.updateAmbulance(dt, now);
+  updateAmbulance(dt, now);
   G.updateTraffic(dt, now, isQute);
-  if (G.updateTrafficExhaust) G.updateTrafficExhaust(dt, now);
+  updateTrafficExhaust(dt, now);
   if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
   if (!draw) return;
   updateHud(now);

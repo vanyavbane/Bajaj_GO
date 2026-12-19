@@ -3,6 +3,7 @@ import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
 import type { CamProfile } from './profile.js';
+import { applyBikeCustomization } from '../customization/index.js';
 
 export interface FollowCameraApi {
   syncVehicleAndCameraVisibility: (forceMenuThirdPerson?: boolean) => void;
@@ -32,7 +33,7 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
     G.accentMat.color.setHex(b.accent);
 
     G.applyVisualTuningToModel();
-    if (G.applyBikeCustomization) G.applyBikeCustomization(b.id);
+    applyBikeCustomization(b.id);
 
     // Бодикам — это первое лицо даже если глобально выбран режим third.
     const effectiveThirdPerson = bodycam ? false : (isWalker || forceMenuThirdPerson || (G.cameraMode === 'third'));
