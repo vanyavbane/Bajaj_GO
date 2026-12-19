@@ -1,5 +1,6 @@
 /** Чистая логика звуковой системы: настройки, шины, кривые и ограничение SFX. */
 
+import { fxRandom } from '../random.ts';
 export const AUDIO_BUS_KEYS = ['engine', 'ambient', 'weather', 'sfx', 'ui', 'master'] as const;
 export type AudioBus = (typeof AUDIO_BUS_KEYS)[number];
 
@@ -189,17 +190,17 @@ export function sfxRate(combo = 1, pitch = 1): number {
   return Math.min(1.5, (1 + Math.min(n, 8) * 0.08) * p);
 }
 
-export function thunderDelay(roll = Math.random()): number {
+export function thunderDelay(roll = fxRandom()): number {
   const r = Math.max(0, Math.min(1, finite(roll, 0.5)));
   return 1 + r * 0.5;
 }
 
-export function thunderRate(roll = Math.random()): number {
+export function thunderRate(roll = fxRandom()): number {
   const r = Math.max(0, Math.min(1, finite(roll, 0.5)));
   return 0.9 + r * 0.2;
 }
 
-export function thunderFile(roll = Math.random()): string {
+export function thunderFile(roll = fxRandom()): string {
   const r = Math.max(0, Math.min(1, finite(roll, 0)));
   return `thunder_0${1 + Math.min(2, Math.floor(r * 3))}`;
 }

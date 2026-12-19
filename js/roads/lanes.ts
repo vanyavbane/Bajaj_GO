@@ -8,6 +8,10 @@ import type { LaneDirection } from '../engine/road/lanes.js';
 import { type Markings, markingsOf } from '../engine/road/marking.js';
 import type { RoadLane, Section } from '../engine/road/road.js';
 import { section } from './geometry.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
+const trafficRandom = runStream('traffic');
 
 /** Направление полосы под lat: 'with' или 'against'. Вне полос — по стороне от двойной сплошной. */
 export function directionAt(s: number, lat: number): LaneDirection {
@@ -35,7 +39,7 @@ export function rightmostWith(sec: Section): RoadLane {
 }
 
 /** Случайная попутная полоса: смещение её оси. */
-export function randomWithLane(s: number, roll = Math.random()): number {
+export function randomWithLane(s: number, roll = trafficRandom()): number {
   const lanes = withLanes(s);
   const lane = lanes[Math.min(lanes.length - 1, Math.floor(roll * lanes.length))];
   return lane ? lane.offset : 0;

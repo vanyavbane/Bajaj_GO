@@ -9,6 +9,10 @@ import { createOncomingState, resetOncomingState } from '../engine/traffic/oncom
 import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
 import { G } from '../state.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
+const trafficRandom = runStream('traffic');
 
 export const QUTE_TRAFFIC_SPEED = 50;
 /** Доля машин крайней правой попутной, которые уходят на съезд. */
@@ -65,7 +69,7 @@ function quteLane(lanes) {
 function pickLane(lanes, model) {
   if (model.type === 'qute_traffic') return quteLane(lanes);
   const core = lanes.filter((lane) => lane.aux == null);
-  const lane = core[Math.floor(Math.random() * core.length)];
+  const lane = core[Math.floor(trafficRandom() * core.length)];
   return lane ? lane.index : 0;
 }
 
@@ -102,14 +106,14 @@ export function parkedTraffic(model, s0) {
     lateralOffset: lane ? lane.offset : 0,
     speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : (lane ? lane.speed : 60),
     changingLane: false,
-    wantsExit: Math.random() < EXIT_SHARE,
+    wantsExit: trafficRandom() < EXIT_SHARE,
     heading: lane && lane.direction === 'against' ? Math.PI : 0,
     flashReactTimer: 0,
     steerAngle: 0,
     nearMissAwarded: false,
     jumpedInCurrentJump: false,
     oncoming: createOncomingState(),
-    smokes: rollTrafficSmoke(model.type, Math.random()),
+    smokes: rollTrafficSmoke(model.type, trafficRandom()),
     smokeTimer: 0,
     active: true,
     retiring: false,
@@ -130,12 +134,12 @@ function offRouteSpot() {
     const hit = piece.road.path.project(here.x, here.z);
     if (hit.dist > OFF_ROUTE_SPAWN_M) continue;
     // У дальнего края круга: машина въезжает в вид издалека, туман прячет её рождение.
-    const reach = Math.sqrt(OFF_ROUTE_SPAWN_M ** 2 - hit.dist ** 2) * (0.85 + Math.random() * 0.15);
-    const s = hit.s + (Math.random() < 0.5 ? -reach : reach);
+    const reach = Math.sqrt(OFF_ROUTE_SPAWN_M ** 2 - hit.dist ** 2) * (0.85 + trafficRandom() * 0.15);
+    const s = hit.s + (trafficRandom() < 0.5 ? -reach : reach);
     if (s < piece.from || s > piece.to) continue;
     spots.push({ road: piece.road, s });
   }
-  return spots.length ? spots[Math.floor(Math.random() * spots.length)] : null;
+  return spots.length ? spots[Math.floor(trafficRandom() * spots.length)] : null;
 }
 
 /** Новая машина на дороге сети, которой нет на маршруте. */
@@ -198,7 +202,7 @@ export function seedOffRoute(dt) {
  */
 export function resetTrafficVehicle(car, newS, lat = null) {
   releaseTrafficExhaust(car);
-  const spot = lat == null && G.started && Math.random() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
+  const spot = lat == null && G.started && trafficRandom() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
   Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
   if (lat != null && Number.isFinite(lat)) {
     const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;

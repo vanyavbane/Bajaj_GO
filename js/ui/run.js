@@ -13,6 +13,7 @@ import { resetRun } from '../engine/ride/rules.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
+import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -27,7 +28,15 @@ function writeHintRuns(n) {
 
 const $ = G.$;
 
+/** Зерно заезда: `?seed=123` повторяет заезд, иначе новое. */
+function nextRunSeed() {
+  const fromUrl = Number(new URLSearchParams(location.search).get('seed'));
+  return Number.isFinite(fromUrl) && fromUrl > 0 ? fromUrl : freshSeed();
+}
+
 export function startGame() {
+  seedRun(nextRunSeed());
+  G.runSeed = currentRunSeed();
   if (G.closeShopPreview) G.closeShopPreview();
   G.currentScreen = 'playing';
   G.started = true;
@@ -71,6 +80,10 @@ export function startGame() {
   for (let i = 0; i < G.pedestrians.length; i++) {
     G.pedestrians[i].roadId = null;
   }
+  // Сначала все машины с дороги: иначе проверка «место занято» при расстановке
+  // видит машины, ещё стоящие там, где их оставило меню (реальное время), и
+  // заезд с тем же seed начинался бы с другим трафиком.
+  for (const car of G.trafficPool) car.active = false;
   for (let i = 0; i < G.trafficPool.length; i++) {
     // Полосу выбирает пул под текущий биом; жёсткий i % 4 оставлял
     // машины вне массива полос на горной дороге и на МКАД.

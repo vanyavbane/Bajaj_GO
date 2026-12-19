@@ -15,6 +15,7 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
+import { makeRandom } from '../engine/random.js';
 
 export const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72,      // деревьев на метр дороги с каждой стороны
@@ -36,16 +37,6 @@ export const FOREST_CFG = {
 const FOREST = biomeIndexOf('forest');
 
 /** Детерминированный ГПСЧ от целого зерна. */
-function makeRandom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export function initForestDecor() {
   const CFG = FOREST_CFG;

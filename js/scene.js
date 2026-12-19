@@ -3,6 +3,7 @@ import { devToolsEnabled } from './dev-flag.js';
 import { initEnvironment } from './render/environment.js';
 import { initMaterialTier } from './render/materialTier.js';
 import { G } from './state.js';
+import { fxRandom } from './engine/random.js';
 
 export function initScene() {
   const $ = G.$;
@@ -58,8 +59,8 @@ export function initScene() {
       ctx.fillStyle = '#222733';
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 4500; i++) {
-        const x = Math.random() * w, y = Math.random() * h;
-        const v = 28 + Math.floor(Math.random() * 26);
+        const x = fxRandom() * w, y = fxRandom() * h;
+        const v = 28 + Math.floor(fxRandom() * 26);
         ctx.fillStyle = `rgb(${v},${v + 2},${v + 7})`;
         ctx.fillRect(x, y, 2, 2);
       }

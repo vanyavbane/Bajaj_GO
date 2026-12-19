@@ -11,6 +11,10 @@ import { G } from '../state.js';
 import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «accident»: свой поток от зерна заезда. */
+const accidentRandom = runStream('accident');
 
 const $ = G.$;
 /** Машина-виновник, пока открыто окно аварии. */
@@ -27,7 +31,7 @@ function clearAroundBike(): void {
     if (c.s == null || c === pendingAccidentCar) continue;
     const carLat = G.roads.carry(c.lateralOffset, G.playerS, c.s);
     if (Math.abs(c.s - G.playerS) < 32 && Math.abs(carLat - G.laneOffset) < 6) {
-      G.resetTrafficVehicle(c, G.playerS + 130 + Math.random() * 40);
+      G.resetTrafficVehicle(c, G.playerS + 130 + accidentRandom() * 40);
     }
   }
 }

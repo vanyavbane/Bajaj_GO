@@ -5,6 +5,7 @@
 import { SFX_KEYS, allowSfx, type AudioBus, type SfxKey } from '../engine/sound/audio.js';
 import { ensureContext, getNoise, load, warnOnce } from './core.js';
 import { st } from './state.js';
+import { fxRandom } from '../engine/random.js';
 
 export interface PlaySfxOptions {
   rate?: number;
@@ -74,7 +75,7 @@ export function playFootstep(side: 'L' | 'R' = 'L'): void {
   try {
     const source = audioCtx.createBufferSource();
     source.buffer = noiseBuffer;
-    source.playbackRate.value = (left ? 0.92 : 1.05) * (0.94 + Math.random() * 0.12);
+    source.playbackRate.value = (left ? 0.92 : 1.05) * (0.94 + fxRandom() * 0.12);
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = left ? 520 : 610;
@@ -86,7 +87,7 @@ export function playFootstep(side: 'L' | 'R' = 'L'): void {
     source.connect(filter);
     filter.connect(gain);
     gain.connect(st.buses.sfx);
-    source.start(t, Math.random() * 1.5);
+    source.start(t, fxRandom() * 1.5);
     source.stop(t + 0.14);
     source.onended = () => {
       try {

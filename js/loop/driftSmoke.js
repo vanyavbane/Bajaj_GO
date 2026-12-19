@@ -5,6 +5,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
+import { fxRandom } from '../engine/random.js';
 
 const _back = new THREE.Vector3();
 const _base = new THREE.Vector3();
@@ -31,15 +32,15 @@ function spawnDriftSmoke() {
   _base.copy(G.bikeRoot.position).add(_back);
   _base.y = Math.max(G.roadY(G.playerS) + 0.15, _base.y - 0.45);
   p.position.copy(_base);
-  p.position.x += (Math.random() - 0.5) * 0.5;
-  p.position.z += (Math.random() - 0.5) * 0.5;
-  p.scale.setScalar(0.4 + Math.random() * 0.4);
+  p.position.x += (fxRandom() - 0.5) * 0.5;
+  p.position.z += (fxRandom() - 0.5) * 0.5;
+  p.scale.setScalar(0.4 + fxRandom() * 0.4);
   p.material.opacity = 0.35;
   p.visible = true;
-  p.userData.life = 0.7 + Math.random() * 0.5;
-  p.userData.vy = 0.6 + Math.random() * 0.6;
-  p.userData.vx = (Math.random() - 0.5) * 0.8;
-  p.userData.vz = (Math.random() - 0.5) * 0.8;
+  p.userData.life = 0.7 + fxRandom() * 0.5;
+  p.userData.vy = 0.6 + fxRandom() * 0.6;
+  p.userData.vx = (fxRandom() - 0.5) * 0.8;
+  p.userData.vz = (fxRandom() - 0.5) * 0.8;
 }
 
 export function resetDriftSmoke() {
@@ -48,7 +49,7 @@ export function resetDriftSmoke() {
 
 export function updateDriftSmoke(dt, active) {
   if (!G.driftSmoke.length) { if (active) ensureDriftSmoke(); return; }
-  if (active && Math.random() < dt * 18) spawnDriftSmoke();
+  if (active && fxRandom() < dt * 18) spawnDriftSmoke();
   for (const p of G.driftSmoke) {
     if (p.userData.life <= 0) { p.visible = false; continue; }
     p.userData.life -= dt;

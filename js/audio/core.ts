@@ -13,6 +13,7 @@ import {
 import { G } from '../state.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { st } from './state.js';
+import { fxRandom } from '../engine/random.js';
 
 const GAMEPLAY_BUSES = new Set<string>(['engine', 'ambient', 'weather']);
 
@@ -142,6 +143,6 @@ export function getNoise(): AudioBuffer | null {
   const length = Math.floor(st.ctx.sampleRate * 2);
   st.noiseBuffer = st.ctx.createBuffer(1, length, st.ctx.sampleRate);
   const data = st.noiseBuffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < data.length; i++) data[i] = fxRandom() * 2 - 1;
   return st.noiseBuffer;
 }

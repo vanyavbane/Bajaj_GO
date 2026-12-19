@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { EXHAUST_PARAMS } from '../engine/traffic/exhaust.js';
 import { G } from '../state.js';
+import { fxRandom } from '../engine/random.js';
 
 const P = EXHAUST_PARAMS;
 const MAX = P.maxParticles;
@@ -151,31 +152,31 @@ function spawnOne(car) {
   const roots = model.exhaust;
   if (!roots || !roots.length) return;
   const root = model.root;
-  const local = roots.length === 1 ? roots[0] : roots[(Math.random() * roots.length) | 0];
+  const local = roots.length === 1 ? roots[0] : roots[(fxRandom() * roots.length) | 0];
   _local.copy(local);
   _world.copy(_local).applyQuaternion(root.quaternion).add(root.position);
 
   const p = claimParticle();
   p.active = true;
   p.car = car;
-  p.x = _world.x + (Math.random() - 0.5) * 0.08;
-  p.y = _world.y + (Math.random() - 0.5) * 0.08;
-  p.z = _world.z + (Math.random() - 0.5) * 0.08;
+  p.x = _world.x + (fxRandom() - 0.5) * 0.08;
+  p.y = _world.y + (fxRandom() - 0.5) * 0.08;
+  p.z = _world.z + (fxRandom() - 0.5) * 0.08;
 
   // Назад — локальная +Z модели, вбок — её локальная +X.
   _back.set(0, 0, 1).applyQuaternion(root.quaternion);
   _side.set(1, 0, 0).applyQuaternion(root.quaternion);
-  const backSpeed = P.backSpeedMinMps + Math.random() * (P.backSpeedMaxMps - P.backSpeedMinMps);
-  const sideSpeed = (Math.random() - 0.5) * P.sideSpeedMps;
+  const backSpeed = P.backSpeedMinMps + fxRandom() * (P.backSpeedMaxMps - P.backSpeedMinMps);
+  const sideSpeed = (fxRandom() - 0.5) * P.sideSpeedMps;
   p.vx = _back.x * backSpeed + _side.x * sideSpeed;
-  p.vy = P.upSpeedMinMps + Math.random() * (P.upSpeedMaxMps - P.upSpeedMinMps);
+  p.vy = P.upSpeedMinMps + fxRandom() * (P.upSpeedMaxMps - P.upSpeedMinMps);
   p.vz = _back.z * backSpeed + _side.z * sideSpeed;
 
-  p.maxLife = P.lifeMinS + Math.random() * (P.lifeMaxS - P.lifeMinS);
+  p.maxLife = P.lifeMinS + fxRandom() * (P.lifeMaxS - P.lifeMinS);
   p.life = p.maxLife;
-  p.size0 = P.startSizeMinM + Math.random() * (P.startSizeMaxM - P.startSizeMinM);
+  p.size0 = P.startSizeMinM + fxRandom() * (P.startSizeMaxM - P.startSizeMinM);
   p.size = p.size0;
-  p.opacity0 = P.startOpacityMin + Math.random() * (P.startOpacityMax - P.startOpacityMin);
+  p.opacity0 = P.startOpacityMin + fxRandom() * (P.startOpacityMax - P.startOpacityMin);
   p.opacity = p.opacity0;
   setParticleColor(p, TRAFFIC_SMOKE_COLOR);
 }
@@ -190,23 +191,23 @@ function spawnPlayerSmoke(config) {
 
   p.active = true;
   p.car = null;
-  p.x = _world.x + (Math.random() - 0.5) * 0.06;
-  p.y = _world.y + (Math.random() - 0.5) * 0.06;
-  p.z = _world.z + (Math.random() - 0.5) * 0.06;
+  p.x = _world.x + (fxRandom() - 0.5) * 0.06;
+  p.y = _world.y + (fxRandom() - 0.5) * 0.06;
+  p.z = _world.z + (fxRandom() - 0.5) * 0.06;
 
   _back.set(0, 0, 1).applyQuaternion(root.quaternion);
   _side.set(1, 0, 0).applyQuaternion(root.quaternion);
-  const backSpeed = 1.1 + Math.random() * 1.4;
-  const sideSpeed = (Math.random() - 0.5) * 0.35;
+  const backSpeed = 1.1 + fxRandom() * 1.4;
+  const sideSpeed = (fxRandom() - 0.5) * 0.35;
   p.vx = _back.x * backSpeed + _side.x * sideSpeed;
-  p.vy = 0.55 + Math.random() * 0.5;
+  p.vy = 0.55 + fxRandom() * 0.5;
   p.vz = _back.z * backSpeed + _side.z * sideSpeed;
 
-  p.maxLife = 0.75 + Math.random() * 0.6;
+  p.maxLife = 0.75 + fxRandom() * 0.6;
   p.life = p.maxLife;
-  p.size0 = Math.max(0.08, Number(config.size) || 0.22) * (0.85 + Math.random() * 0.3);
+  p.size0 = Math.max(0.08, Number(config.size) || 0.22) * (0.85 + fxRandom() * 0.3);
   p.size = p.size0;
-  p.opacity0 = 0.46 + Math.random() * 0.14;
+  p.opacity0 = 0.46 + fxRandom() * 0.14;
   p.opacity = p.opacity0;
   setParticleColor(p, Number(config.colorHex) || TRAFFIC_SMOKE_COLOR);
 }
@@ -304,7 +305,7 @@ export function updateTrafficExhaust(dt, _now) {
         continue;
       }
       if (timer > 0) continue;
-      car.smokeTimer = P.spawnMinS + Math.random() * (P.spawnMaxS - P.spawnMinS);
+      car.smokeTimer = P.spawnMinS + fxRandom() * (P.spawnMaxS - P.spawnMinS);
       if (player) {
         const pos = car.model.root.position;
         if (Math.hypot(pos.x - player.x, pos.z - player.z) > P.nearPlayerM) continue;

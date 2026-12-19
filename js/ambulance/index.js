@@ -26,6 +26,10 @@ import { besideWithLane, outerLane } from '../engine/road/lanes.js';
 import { G } from '../state.js';
 import { ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
+const ambulanceRandom = runStream('ambulance');
 
 const BLOCK_LOOK_M = 34;
 const LANE_CHANGE_SPEED = 3.4;
@@ -203,7 +207,7 @@ export function startAmbulance(_exit) {
   resetAmbulance();
   const model = ambulanceModel();
   let spawnS = G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M
-    + Math.random() * (AMBULANCE_SPAWN_AHEAD_MAX_M - AMBULANCE_SPAWN_AHEAD_MIN_M);
+    + ambulanceRandom() * (AMBULANCE_SPAWN_AHEAD_MAX_M - AMBULANCE_SPAWN_AHEAD_MIN_M);
   const at = G.roads.locate(spawnS);
   if (at.s > at.road.length) spawnS = G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M;
   const place = G.roads.locate(spawnS);

@@ -14,6 +14,10 @@ import { ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout }
 import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/index.js';
 import { eco, saveEco } from './store.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «orders»: свой поток от зерна заезда. */
+const ordersRandom = runStream('orders');
 
 const deliveryMarker = new THREE.Group();
 /** Ключ постановки маркера: s и смещение полосы, плюс версия маршрута. */
@@ -72,7 +76,7 @@ export function updateDeliveryMarker(): void {
 }
 
 export function createOrder(restaurantName: string): void {
-  const dist = Math.round(ORDER_MIN_M + Math.random() * (ORDER_MAX_M - ORDER_MIN_M));
+  const dist = Math.round(ORDER_MIN_M + ordersRandom() * (ORDER_MAX_M - ORDER_MIN_M));
   const ratio = (dist - ORDER_MIN_M) / (ORDER_MAX_M - ORDER_MIN_M);
   const timeLimit = Math.round(ORDER_MIN_TIME + ratio * (ORDER_MAX_TIME - ORDER_MIN_TIME));
   const baseReward = Math.round(200 + ratio * 450);

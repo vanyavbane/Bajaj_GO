@@ -1,5 +1,9 @@
 /** Стоппи, вили, дрифт: конфиг, состояние и чистый шаг без DOM/Three. */
 
+import { runStream } from '../random.ts';
+
+/** Случайность подсистемы «stunts»: свой поток от зерна заезда. */
+const stuntsRandom = runStream('stunts');
 export const STUNT = {
   STOPPIE_MIN_START_SPEED: 105,
   STOPPIE_HOLD_SPEED: 40,
@@ -82,7 +86,7 @@ function isYura(vType: string): boolean { return vType === 'yura'; }
 
 export function stepStunt(state: StuntState, input: StuntInput): StuntState {
   const { dt, speed, gas, brake, airborne, bike } = input;
-  const rand = input.rand || Math.random;
+  const rand = input.rand || stuntsRandom;
   const s: StuntState = { ...state };
 
   const stopped = speed < 0.5;

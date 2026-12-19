@@ -18,6 +18,7 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
+import { fxRandom, makeRandom } from '../engine/random.js';
 
 export const EMBANKMENT_CFG = {
   CHUNK_M: 50,
@@ -39,16 +40,6 @@ export const EMBANKMENT_CFG = {
   CAR_GAP: 1
 };
 
-function makeRandom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const EMBANKMENT = biomeIndexOf('embankment');
 /** Река, дальний берег и мосты видны дальше остального декора. */
@@ -149,12 +140,12 @@ export function initEmbankmentDecor() {
     ctx.fillStyle = '#1d3a5c';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 260; i++) {
-      const y = Math.random() * h;
-      const x = Math.random() * w;
-      const len = 8 + Math.random() * 30;
-      ctx.strokeStyle = `rgba(150,200,240,${0.05 + Math.random() * 0.16})`;
-      ctx.lineWidth = 1 + Math.random() * 2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (Math.random() - 0.5) * 3); ctx.stroke();
+      const y = fxRandom() * h;
+      const x = fxRandom() * w;
+      const len = 8 + fxRandom() * 30;
+      ctx.strokeStyle = `rgba(150,200,240,${0.05 + fxRandom() * 0.16})`;
+      ctx.lineWidth = 1 + fxRandom() * 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3); ctx.stroke();
     }
   }, 6, 6);
   waterTex.wrapS = THREE.RepeatWrapping;
@@ -166,7 +157,7 @@ export function initEmbankmentDecor() {
     for (let y = 0; y < h; y += 16) {
       for (let x = 0; x < w; x += 24) {
         const off = (y / 16) % 2 === 0 ? 0 : 12;
-        ctx.fillStyle = `rgb(${120 + Math.random() * 30},${124 + Math.random() * 30},${130 + Math.random() * 30})`;
+        ctx.fillStyle = `rgb(${120 + fxRandom() * 30},${124 + fxRandom() * 30},${130 + fxRandom() * 30})`;
         ctx.fillRect(x + off, y + 1, 22, 14);
       }
     }

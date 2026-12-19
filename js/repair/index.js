@@ -9,6 +9,10 @@ import {
 } from '../engine/world/repair.js';
 import { G } from '../state.js';
 import { buildRepairSlots } from './site.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «repair»: свой поток от зерна заезда. */
+const repairRandom = runStream('repair');
 
 /**
  * Ремонт дороги: один активный участок на попутной полосе города или МКАД.
@@ -120,7 +124,7 @@ export function initRepair() {
     // Полосы дороги маршрута в точке ремонта: только попутные основного хода.
     const withLanes = G.roads.withLanes(s);
     if (!withLanes.length) return false;
-    let laneIdx = withLanes[Math.floor(Math.random() * withLanes.length)].index;
+    let laneIdx = withLanes[Math.floor(repairRandom() * withLanes.length)].index;
     const forcedLane = opts.laneIdx == null ? NaN : Number(opts.laneIdx);
     if (Number.isInteger(forcedLane)) {
       const lane = withLanes.find((item) => item.index === forcedLane);
@@ -131,7 +135,7 @@ export function initRepair() {
     const forcedLength = opts.length == null ? NaN : Number(opts.length);
     const length = Number.isFinite(forcedLength)
       ? Math.max(6, Math.min(10, forcedLength))
-      : 6 + Math.random() * 4;
+      : 6 + repairRandom() * 4;
     const slot = G.repairPool.find((item) => !item.active);
     if (!slot) return false;
 

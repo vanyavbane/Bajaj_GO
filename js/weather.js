@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { thunderDelay } from './engine/sound/audio.js';
 import { G } from './state.js';
+import { fxRandom, runStream } from './engine/random.js';
+
+/** Случайность подсистемы «weather»: свой поток от зерна заезда. */
+const weatherRandom = runStream('weather');
 
 /* =========================================================================
  * 18. ДИНАМИЧЕСКАЯ ПОГОДА: ДОЖДЬ, ТУЧИ, МОКРАЯ ДОРОГА, МОЛНИИ
@@ -65,21 +69,21 @@ export function initWeather() {
 
   function seedDrops() {
     for (let i = 0; i < MAX_DROPS; i++) {
-      dropX[i] = (Math.random() - 0.5) * 100;
-      dropY[i] = Math.random() * 40;
-      dropZ[i] = 20 - Math.random() * 155;
-      dropVX[i] = (Math.random() - 0.5) * 2;
-      dropVY[i] = -50 - Math.random() * 20;
-      dropVZ[i] = -5 - Math.random() * 5;
-      dropLen[i] = 0.65 + Math.random() * 0.9;
+      dropX[i] = (fxRandom() - 0.5) * 100;
+      dropY[i] = fxRandom() * 40;
+      dropZ[i] = 20 - fxRandom() * 155;
+      dropVX[i] = (fxRandom() - 0.5) * 2;
+      dropVY[i] = -50 - fxRandom() * 20;
+      dropVZ[i] = -5 - fxRandom() * 5;
+      dropLen[i] = 0.65 + fxRandom() * 0.9;
     }
   }
   seedDrops();
 
   function respawnDrop(i, px, pz, groundY) {
-    dropX[i] = px + (Math.random() - 0.5) * 100;
-    dropY[i] = groundY + 20 + Math.random() * 26;
-    dropZ[i] = pz + 16 - Math.random() * 156;
+    dropX[i] = px + (fxRandom() - 0.5) * 100;
+    dropY[i] = groundY + 20 + fxRandom() * 26;
+    dropZ[i] = pz + 16 - fxRandom() * 156;
     // Скорость сохраняем, чтобы каждая капля падала стабильно.
   }
 
@@ -87,21 +91,21 @@ export function initWeather() {
 
   /* ---------- Расписание дождя ---------- */
   function scheduleFirst() {
-    state.nextRainAt = FIRST_MIN + Math.random() * (FIRST_MAX - FIRST_MIN);
+    state.nextRainAt = FIRST_MIN + weatherRandom() * (FIRST_MAX - FIRST_MIN);
   }
   scheduleFirst();
 
   function beginRain() {
     state.raining = true;
-    const duration = RAIN_MIN + Math.random() * (RAIN_MAX - RAIN_MIN);
+    const duration = RAIN_MIN + weatherRandom() * (RAIN_MAX - RAIN_MIN);
     state.rainEndsAt = state.elapsed + duration;
 
     // 1–2 редкие вспышки за эпизод, не в первые секунды.
     state.flashes.length = 0;
-    const count = Math.random() < 0.6 ? 1 : 2;
+    const count = weatherRandom() < 0.6 ? 1 : 2;
     for (let i = 0; i < count; i++) {
       state.flashes.push({
-        at: state.elapsed + 5 + Math.random() * Math.max(1, duration - 9),
+        at: state.elapsed + 5 + weatherRandom() * Math.max(1, duration - 9),
         fired: false
       });
     }
@@ -111,7 +115,7 @@ export function initWeather() {
   function endRain() {
     state.raining = false;
     // Не чаще, чем раз в 90 секунд после окончания предыдущего эпизода.
-    state.nextRainAt = state.elapsed + GAP_MIN + Math.random() * 25;
+    state.nextRainAt = state.elapsed + GAP_MIN + weatherRandom() * 25;
   }
 
   /* ---------- Молнии и гром ---------- */

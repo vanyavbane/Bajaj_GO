@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sfxRate } from './engine/sound/audio.js';
 import { G } from './state.js';
+import { fxRandom } from './engine/random.js';
 
 export function initEffects() {
   const $ = G.$;
@@ -25,9 +26,9 @@ export function initEffects() {
         p.mesh.visible = true;
         p.mesh.position.copy(worldPos);
         p.mesh.position.y += 1.6;
-        p.vx = (Math.random() - 0.5) * 9;
-        p.vy = 2.5 + Math.random() * 5.5;
-        p.vz = (Math.random() - 0.5) * 9;
+        p.vx = (fxRandom() - 0.5) * 9;
+        p.vy = 2.5 + fxRandom() * 5.5;
+        p.vz = (fxRandom() - 0.5) * 9;
         if (++spawned >= 8) break;
       }
     }

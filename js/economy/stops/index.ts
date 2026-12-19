@@ -18,6 +18,10 @@ import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
 import { OFF_ROUTE_S, chooseExitType, exitSideAt, seatStop, stopLane } from './placement.js';
+import { runStream } from '../../engine/random.js';
+
+/** Случайность подсистемы «stops»: свой поток от зерна заезда. */
+const stopsRandom = runStream('stops');
 
 const clamp = G.clamp;
 let exitPulseT = 0;
@@ -52,14 +56,14 @@ export function updateStops(dt = 0): void {
     // Осталась на дороге, куда байк не поехал, и ушла из вида — или позади.
     const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
     if (stranded || (odo != null && odo < G.playerS - 50)) {
-      maxS += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
+      maxS += EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
       // Остановка не встаёт в развязку: там полоса торможения и съезд.
       for (let tries = 0; tries < 25 && G.roads.nearJunction(maxS, 80); tries++) maxS += 120;
       e.side = exitSideAt(maxS);
       e.type = chooseExitType(maxS);
       e.used = false;
       e.zoneFlash = 0;
-      e.pulsePhase = Math.random() * Math.PI * 2;
+      e.pulsePhase = stopsRandom() * Math.PI * 2;
       updateExitSign(e);
       if (!seatStop(e, maxS)) continue;
     } else {

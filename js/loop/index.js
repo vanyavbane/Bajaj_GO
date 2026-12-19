@@ -58,15 +58,20 @@ function animate(browserNow) {
  */
 export function fastForward(seconds, step = 1 / 60) {
   fastForwarding = true;
+  // Часы перемотки идут строго по шагам симуляции: без performance.now(),
+  // иначе время в кадре зависело бы от скорости машины и заезд с тем же
+  // seed не повторялся бы. После перемотки обычное время продолжается отсюда.
+  const base = gameClock();
+  const steps = Math.max(1, Math.round(seconds / step));
+  let now = base;
   try {
-    const steps = Math.max(1, Math.round(seconds / step));
     for (let i = 0; i < steps; i++) {
-      clockOffset += step * 1000;
-      const now = performance.now() + clockOffset;
+      now = base + (i + 1) * step * 1000;
       G.lastTime = now;
       frame(now, step, false);
     }
   } finally {
+    clockOffset = now - performance.now();
     fastForwarding = false;
   }
 }

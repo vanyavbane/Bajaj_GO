@@ -7,6 +7,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from './state.js';
+import { fxRandom } from './engine/random.js';
 
 /*
  * Облака: каждое — 3–7 коробок случайного размера. Раньше облако было
@@ -32,7 +33,7 @@ function cloudLayer(count, material, shape) {
     const s = shape(i);
     const local = [];
     for (let b = 0; b < s.blocks; b++) {
-      _pos.set((b - s.blocks / 2) * s.stepX * s.scale, (b % 2) * s.stepY * s.scale, (Math.random() - 0.5) * s.jitterZ * s.scale);
+      _pos.set((b - s.blocks / 2) * s.stepX * s.scale, (b % 2) * s.stepY * s.scale, (fxRandom() - 0.5) * s.jitterZ * s.scale);
       _scl.set(s.w() * s.scale, s.h() * s.scale, s.d() * s.scale);
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
@@ -68,17 +69,17 @@ export function initClouds() {
   const clouds = cloudLayer(34, G.cloudMat, (i) => {
     const layer = i % 3;
     return {
-      scale: 0.8 + layer * 0.45 + Math.random() * 0.4,
+      scale: 0.8 + layer * 0.45 + fxRandom() * 0.4,
       blocks: 3 + (i % 4),
       stepX: 5.5, stepY: 1.4, jitterZ: 4,
-      w: () => 9 + Math.random() * 10,
-      h: () => 2.4 + Math.random() * 2.2,
-      d: () => 7 + Math.random() * 8,
+      w: () => 9 + fxRandom() * 10,
+      h: () => 2.4 + fxRandom() * 2.2,
+      d: () => 7 + fxRandom() * 8,
       drift: {
-        ox: (Math.random() - 0.5) * 440,
-        oy: 46 + layer * 22 + Math.random() * 12,
-        oz: -40 - Math.random() * 380,
-        driftSpeed: 1.6 + layer * 0.9 + Math.random() * 0.8
+        ox: (fxRandom() - 0.5) * 440,
+        oy: 46 + layer * 22 + fxRandom() * 12,
+        oz: -40 - fxRandom() * 380,
+        driftSpeed: 1.6 + layer * 0.9 + fxRandom() * 0.8
       }
     };
   });
@@ -99,17 +100,17 @@ export function initClouds() {
   const storm = cloudLayer(26, G.stormCloudMat, (i) => {
     const layer = i % 3;
     return {
-      scale: 1.15 + layer * 0.42 + Math.random() * 0.55,
+      scale: 1.15 + layer * 0.42 + fxRandom() * 0.55,
       blocks: 4 + (i % 4),
       stepX: 7.2, stepY: 1.8, jitterZ: 5,
-      w: () => 12 + Math.random() * 14,
-      h: () => 3.2 + Math.random() * 3.0,
-      d: () => 9 + Math.random() * 11,
+      w: () => 12 + fxRandom() * 14,
+      h: () => 3.2 + fxRandom() * 3.0,
+      d: () => 9 + fxRandom() * 11,
       drift: {
-        ox: (Math.random() - 0.5) * 460,
-        oy: 50 + layer * 18 + Math.random() * 14,
-        oz: -30 - Math.random() * 390,
-        driftSpeed: 2.0 + layer * 1.0 + Math.random() * 1.0
+        ox: (fxRandom() - 0.5) * 460,
+        oy: 50 + layer * 18 + fxRandom() * 14,
+        oz: -30 - fxRandom() * 390,
+        driftSpeed: 2.0 + layer * 1.0 + fxRandom() * 1.0
       }
     };
   });

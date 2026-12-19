@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G } from './state.js';
+import { fxRandom } from './engine/random.js';
 
 /**
  * Детализированная модель райдера: шлем, куртка, руки, ноги, ботинки.
@@ -283,8 +284,8 @@ export function buildDetailedRider(_mode = 'stand') {
     return o;
   };
   const anims = [
-    { name: 'idle', dur: () => 2.2 + Math.random() * 1.8, pose: idlePose },
-    { name: 'walk', dur: () => 2.8 + Math.random() * 1.8, pose: walkPose },
+    { name: 'idle', dur: () => 2.2 + fxRandom() * 1.8, pose: idlePose },
+    { name: 'walk', dur: () => 2.8 + fxRandom() * 1.8, pose: walkPose },
     { name: 'helmet', dur: () => 3.2, pose: helmetPose },
     { name: 'scratch', dur: () => 3.0, pose: scratchPose },
   ];
@@ -293,7 +294,7 @@ export function buildDetailedRider(_mode = 'stand') {
   let curPoseNow = pose();
   const pickNext = () => {
     const bag = [0, 1, 1, 2, 3];
-    let n = bag[Math.floor(Math.random() * bag.length)];
+    let n = bag[Math.floor(fxRandom() * bag.length)];
     if (n === cur) n = (cur + 1) % anims.length;
     next = n; fromPose = copyPose(curPoseNow); blend = 0; local = 0; dur = anims[next].dur(); cur = next;
   };

@@ -56,6 +56,9 @@ if (issues.length) {
 // 4. Проверка паттерна хранилища: прод-код в js/ ходит в localStorage только через js/storage.ts
 const storageIssues = [];
 const STORAGE_ALLOWED = new Set(['js/storage.ts']);
+// 5. Случайность: Math.random только в js/engine/random.ts — иначе заезд не повторить по seed.
+const randomIssues = [];
+const RANDOM_ALLOWED = new Set(['js/engine/random.ts']);
 function walkJs(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
@@ -64,11 +67,13 @@ function walkJs(dir) {
       walkJs(full);
     } else if (/\.(?:js|ts)$/.test(ent.name) && !ent.name.endsWith('.d.ts') && !ent.name.endsWith('.check.ts')) {
       const rel = path.relative(root, full).replace(/\\/g, '/');
-      if (STORAGE_ALLOWED.has(rel)) continue;
       const src = fs.readFileSync(full, 'utf8');
       src.split(/\r?\n/).forEach((line, i) => {
-        if (/\blocalStorage\./.test(line)) {
+        if (!STORAGE_ALLOWED.has(rel) && /\blocalStorage\./.test(line)) {
           storageIssues.push(`${rel}:${i + 1}: прямой вызов localStorage — используйте js/storage.ts`);
+        }
+        if (!RANDOM_ALLOWED.has(rel) && /\bMath\.random\b/.test(line)) {
+          randomIssues.push(`${rel}:${i + 1}: Math.random — runRandom() для игры, fxRandom() для эффектов (js/engine/random.ts)`);
         }
       });
     }
@@ -82,4 +87,10 @@ if (storageIssues.length) {
   process.exit(1);
 }
 
-console.log(`design ok (${files.length} css, storage guard ok)`);
+if (randomIssues.length) {
+  console.error('Нарушения правила случайности:');
+  for (const msg of randomIssues) console.error('  ' + msg);
+  process.exit(1);
+}
+
+console.log(`design ok (${files.length} css, storage guard ok, random guard ok)`);

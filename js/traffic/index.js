@@ -37,6 +37,10 @@ import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
+import { runStream } from '../engine/random.js';
+
+/** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
+const trafficRandom = runStream('traffic');
 
 /** Ближайшие встречные, которым включено моргание в этом кадре. */
 function flashersOf(playerOnOncoming) {
@@ -87,7 +91,7 @@ function updateTraffic(dt, now, isQute) {
       // Машина возвращается в биом далеко впереди, вне видимости игрока.
       car.active = true;
       car.retiring = false;
-      resetTrafficVehicle(car, G.playerS + 230 + Math.random() * 130);
+      resetTrafficVehicle(car, G.playerS + 230 + trafficRandom() * 130);
     } else if (!wantActive) {
       car.retiring = true;
     }
@@ -189,13 +193,13 @@ function updateTraffic(dt, now, isQute) {
       if (car.s != null) {
         const recycle = trafficRecycle(car.s, G.playerS);
         if (recycle) {
-          resetTrafficVehicle(car, recycle.base + Math.random() * recycle.spread);
+          resetTrafficVehicle(car, recycle.base + trafficRandom() * recycle.spread);
           continue;
         }
       } else {
         const rp = recycledRoad.pose(car.roadS);
         if (Math.hypot(rp.x - here.x, rp.z - here.z) > OFF_ROUTE_KEEP_M) {
-          resetTrafficVehicle(car, G.playerS + 230 + Math.random() * 130);
+          resetTrafficVehicle(car, G.playerS + 230 + trafficRandom() * 130);
           continue;
         }
       }

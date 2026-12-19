@@ -13,6 +13,7 @@ import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
+import { makeRandom } from '../engine/random.js';
 
 export const MOUNTAIN_CFG = {
   WALL_STEP: 7,
@@ -29,16 +30,6 @@ export const MOUNTAIN_CFG = {
   CHUNK_M: 50
 };
 
-function makeRandom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const SIDES = /** @type {Array<-1 | 1>} */ ([-1, 1]);
 const MOUNTAIN = biomeIndexOf('mountain');

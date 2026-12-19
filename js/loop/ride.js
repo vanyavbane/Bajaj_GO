@@ -22,6 +22,7 @@ import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
+import { fxRandom } from '../engine/random.js';
 
 const $ = G.$;
 const { clamp, lerp } = G;
@@ -131,7 +132,7 @@ export function simulateRun(dt, now, bike, effStats) {
 
   for (const fl of G.yuraFlames) {
     fl.visible = effStats.isYura && gasOn && G.speed > 40 && (Math.floor(now / 60) % 2 === 0);
-    fl.scale.z = 0.7 + Math.random() * 0.9;
+    fl.scale.z = 0.7 + fxRandom() * 0.9;
   }
 
   updateDriftSmoke(dt, G.stunt.mode === 'drift' && G.stunt.smoke > 0.05);

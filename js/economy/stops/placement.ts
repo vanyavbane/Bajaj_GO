@@ -13,6 +13,10 @@ import {
 } from '../catalog.js';
 import { eco } from '../store.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
+import { runStream } from '../../engine/random.js';
+
+/** Случайность подсистемы «stops»: свой поток от зерна заезда. */
+const stopsRandom = runStream('stops');
 
 type PoiSideMode = 'right' | 'left' | 'both';
 
@@ -25,7 +29,7 @@ const POI_SIDES: PoiSideMode = 'right';
 /** Сторона точки интереса. Съезд не переносит их на другую обочину. */
 export function exitSideAt(_s: number): 1 | -1 {
   if (POI_SIDES === 'left') return -1;
-  if (POI_SIDES !== 'right') return Math.random() < 0.5 ? 1 : -1;
+  if (POI_SIDES !== 'right') return stopsRandom() < 0.5 ? 1 : -1;
   return 1;
 }
 
@@ -92,7 +96,7 @@ function randomRestaurantType(): RestaurantExitType {
     .map(o => o.type);
   const free = RESTAURANT_EXIT_TYPES.filter(t => !ahead.includes(t));
   const pool = free.length ? free : RESTAURANT_EXIT_TYPES;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(stopsRandom() * pool.length)];
 }
 
 /** Приоритет: АЗС → больница (где биом разрешает) → ресторан (если нет заказа) → СТО → тюнинг. */
@@ -105,14 +109,14 @@ export function chooseExitType(s = G.playerS + 600): ExitType {
   if (!ahead.includes('tuning')) return 'tuning';
   // Когда все типы уже впереди, держим перевес в сторону сервиса,
   // но иногда подкидываем ещё один ресторан.
-  if (!eco.order && Math.random() < 0.45) return randomRestaurantType();
-  return SERVICE_EXIT_TYPES[Math.floor(Math.random() * SERVICE_EXIT_TYPES.length)];
+  if (!eco.order && stopsRandom() < 0.45) return randomRestaurantType();
+  return SERVICE_EXIT_TYPES[Math.floor(stopsRandom() * SERVICE_EXIT_TYPES.length)];
 }
 
 /** Начало заезда: сервисы, больница (где можно) и рестораны впереди. */
 export function resetStops(): void {
   let s = G.playerS + 360;
-  const restOrder = RESTAURANT_EXIT_TYPES.slice().sort(() => Math.random() - 0.5);
+  const restOrder = RESTAURANT_EXIT_TYPES.slice().sort(() => stopsRandom() - 0.5);
   // Больница не встаёт в поле, горах и на вантовом мосту: там её место
   // занимает второй ресторан, как было до неё.
   const rotation: ExitType[] = G.roads.hospitalAllowed(s)
@@ -128,10 +132,10 @@ export function resetStops(): void {
     e.side = exitSideAt(s);
     e.used = false;
     e.zoneFlash = 0;
-    e.pulsePhase = Math.random() * Math.PI * 2;
+    e.pulsePhase = stopsRandom() * Math.PI * 2;
     updateExitSign(e);
     seatStop(e, s);
-    s += EXIT_MIN_GAP + Math.random() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
+    s += EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
   }
 }
 

@@ -7,6 +7,7 @@ import {
   type AdAsset, type AdFolderKind, type VideoPlacement, state
 } from './store.js';
 import { placementKey, slotVisible, slotWorldS } from './track.js';
+import { fxRandom } from '../engine/random.js';
 
 /** Какой баннер встал на щит. Процедурный fallback — это null. */
 
@@ -47,9 +48,9 @@ function makeBanner(asset: AdAsset, texture: THREE.Texture, isVideo: boolean): A
 function pickRandomAsset(pool: AdAsset[], kind: AdFolderKind): AdAsset | null {
   if (!pool.length) return null;
   const lastName = kind === 'overheads' ? state.lastOverhead : state.lastBillboard;
-  let asset = pool[Math.floor(Math.random() * pool.length)];
+  let asset = pool[Math.floor(fxRandom() * pool.length)];
   for (let attempt = 0; attempt < 4 && pool.length > 1 && asset.file === lastName; attempt += 1) {
-    asset = pool[Math.floor(Math.random() * pool.length)];
+    asset = pool[Math.floor(fxRandom() * pool.length)];
   }
   if (kind === 'overheads') state.lastOverhead = asset.file;
   else state.lastBillboard = asset.file;
@@ -102,7 +103,7 @@ export function pickBannerForSlot(slot: AdManagerSlot): AdManagerBanner | null {
     return picked ? deliverAsset(picked, kind, slot, key) : null;
   }
 
-  if (Math.random() >= state.uploadedShare) {
+  if (fxRandom() >= state.uploadedShare) {
     releasePlacement(key);
     return null;
   }

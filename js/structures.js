@@ -5,6 +5,10 @@ import { biomeIndexOf } from './engine/world/biomes.js';
 const MKAD = biomeIndexOf('mkad');
 import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
+import { runStream } from './engine/random.js';
+
+/** Случайность подсистемы «structures»: свой поток от зерна заезда. */
+const structuresRandom = runStream('structures');
 
 export function initStructures() {
   /* =========================================================================
@@ -246,7 +250,7 @@ export function initStructures() {
       if (stranded || (odo != null && odo < G.playerS - 32)) {
         let maxRampS = G.playerS;
         for (const other of G.rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
-        seatRamp(ramp, maxRampS + 240 + Math.random() * 200);
+        seatRamp(ramp, maxRampS + 240 + structuresRandom() * 200);
         continue;
       }
       ramp.s = odo == null ? OFF_ROUTE_S : odo;

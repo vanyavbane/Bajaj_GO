@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { cityWeightOf } from './engine/road/dressing.js';
 import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
+import { runStream } from './engine/random.js';
+
+/** Случайность подсистемы «pedestrians»: свой поток от зерна заезда. */
+const pedestriansRandom = runStream('pedestrians');
 
 export function initPedestrians() {
   /* =========================================================================
@@ -55,7 +59,7 @@ export function initPedestrians() {
    */
   const PED_VIEW_M = 420;
   function respawn(ped, i) {
-    const odo = G.playerS + 30 + ((i * 97 + Math.floor(Math.random() * 1000)) % 360);
+    const odo = G.playerS + 30 + ((i * 97 + Math.floor(pedestriansRandom() * 1000)) % 360);
     const at = G.roads.locate(odo);
     ped.roadId = at.road.id;
     ped.roadS = at.s;

@@ -600,6 +600,8 @@ export interface GameState {
   saveGarage?: () => void;
   cameraMode: 'cockpit' | 'third';
   started: boolean;
+  /** Зерно текущего заезда (js/engine/random.ts): `?seed=…` повторяет заезд. */
+  runSeed?: number;
   ended: boolean;
   /** Ножная коробка: передача и обороты общие для тахометра и двигателя. */
   gearbox: GearboxState;

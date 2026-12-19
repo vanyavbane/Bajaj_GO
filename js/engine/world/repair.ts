@@ -1,5 +1,9 @@
 /** Чистая логика события «ремонт дороги»: отметки, площадка, пробка и попадание. */
 
+import { runStream } from '../random.ts';
+
+/** Случайность подсистемы «repair»: свой поток от зерна заезда. */
+const repairRandom = runStream('repair');
 export const REPAIR_MIN_DIST = 3500;
 export const REPAIR_SPREAD = 500;
 export const REPAIR_ALLOWED_BIOMES = ['city', 'mkad'] as const;
@@ -24,7 +28,7 @@ export interface RepairQueueTarget {
 }
 
 /** Случайная отметка следующего события в окне 3500 ± 500 м. */
-export function repairMark(roll = Math.random(), min = REPAIR_MIN_DIST, spread = REPAIR_SPREAD): number {
+export function repairMark(roll = repairRandom(), min = REPAIR_MIN_DIST, spread = REPAIR_SPREAD): number {
   const r = Math.max(0, Math.min(1, Number.isFinite(roll) ? roll : 0.5));
   return min + (r * 2 - 1) * spread;
 }
@@ -63,7 +67,7 @@ export function repairStopS(eventS: number, length: number, rank = 0): number {
 }
 
 /** От 3 до 5 машин перед ограждением. */
-export function repairQueueCount(roll = Math.random()): number {
+export function repairQueueCount(roll = repairRandom()): number {
   const r = Math.max(0, Math.min(1, Number.isFinite(roll) ? roll : 0.5));
   return 3 + Math.min(2, Math.floor(r * 3));
 }

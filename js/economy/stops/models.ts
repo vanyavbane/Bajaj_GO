@@ -10,6 +10,7 @@ import { mergeStatic } from '../../mergeStatic.js';
 import { G } from '../../state.js';
 import { EXIT_COUNT, type ExitType, isHospitalExit, isRestaurantExit } from '../catalog.js';
 import { stopTextures } from './textures.js';
+import { fxRandom } from '../../engine/random.js';
 
 export interface ExitStop {
   group: THREE.Group;
@@ -177,7 +178,7 @@ export function ensureStopPool(): void {
       type: 'fuel',
       used: false,
       zoneFlash: 0,
-      pulsePhase: Math.random() * Math.PI * 2,
+      pulsePhase: fxRandom() * Math.PI * 2,
       markerLat: 0
     });
   }

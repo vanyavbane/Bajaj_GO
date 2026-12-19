@@ -2,6 +2,10 @@
  *  Только правила и таймеры: Three.js, дороги и пул остаются в js/traffic/. */
 
 import type { Lane } from '../road/lanes.ts';
+import { runStream } from '../random.ts';
+
+/** Случайность подсистемы «oncoming»: свой поток от зерна заезда. */
+const oncomingRandom = runStream('oncoming');
 
 /** Всё подкручивается здесь.Дистанции — по одометру маршрута, секунды — реальное время. */
 export const ONCOMING_PARAMS = Object.freeze({
@@ -130,7 +134,7 @@ export function stepOncomingFlash(state: OncomingState, dt: number, allowed: boo
 }
 
 /** Один бросок на машину. Возвращает false и при повторном вызове: шанс не накапливается. */
-export function rollOncoming(state: OncomingState, rng: () => number = Math.random): boolean {
+export function rollOncoming(state: OncomingState, rng: () => number = oncomingRandom): boolean {
   if (state.rolled) return false;
   state.rolled = true;
   return rng() < ONCOMING_PARAMS.chance;

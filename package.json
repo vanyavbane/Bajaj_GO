@@ -28,7 +28,8 @@
     "frames": "node scripts/frames.mjs",
     "calls": "node scripts/calls.mjs",
     "shots": "node scripts/shots.mjs",
-    "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs",
+    "determinism": "node scripts/determinism.mjs",
+    "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs && BAJAJ_BUILT=1 node scripts/determinism.mjs",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "workspaces": [

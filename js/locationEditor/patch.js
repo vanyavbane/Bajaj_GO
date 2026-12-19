@@ -1,7 +1,8 @@
 /** Числа, текст и правка объекта карты без сцены. */
 import * as THREE from 'three';
+import { fxRandom } from '../engine/random.js';
 
-export function uid() { return 'le_' + Math.random().toString(36).slice(2, 10); }
+export function uid() { return 'le_' + fxRandom().toString(36).slice(2, 10); }
 
 export function clamp(v, a, b) { v = Number(v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a; }
 
