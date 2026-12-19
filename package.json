@@ -10,7 +10,7 @@
     "build": "vite build && node scripts/sync-admanager.mjs",
     "build:web": "vite build --mode web && node scripts/sync-admanager.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.engine.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json --noEmit && tsc -p tsconfig.engine.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "lint": "biome lint",
     "lint:fix": "biome lint --write",
     "format": "biome format --write",

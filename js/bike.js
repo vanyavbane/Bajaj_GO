@@ -24,7 +24,9 @@ export function initBike() {
   const dashCanvas = document.createElement('canvas');
   dashCanvas.width = 512;
   dashCanvas.height = 256;
-  G.dashCtx = dashCanvas.getContext('2d');
+  const dashCtx = dashCanvas.getContext('2d');
+  if (!dashCtx) throw new Error('Нет 2D-контекста для приборной панели');
+  G.dashCtx = dashCtx;
   G.dashTex = new THREE.CanvasTexture(dashCanvas);
   G.dashTex.colorSpace = THREE.SRGBColorSpace;
 

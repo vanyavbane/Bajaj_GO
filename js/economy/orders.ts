@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { latePenalty, rubles } from '../engine/economy/money.js';
 import { placeIfMoved } from '../engine/world/stream.js';
 import { G } from '../state.js';
-import { ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
+import { type DeliveryOrder, ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
 import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/index.js';
 import { eco, saveEco } from './store.js';
@@ -75,12 +75,12 @@ export function updateDeliveryMarker(): void {
   }
 }
 
-export function createOrder(restaurantName: string): void {
+export function createOrder(restaurantName: string): DeliveryOrder {
   const dist = Math.round(ORDER_MIN_M + ordersRandom() * (ORDER_MAX_M - ORDER_MIN_M));
   const ratio = (dist - ORDER_MIN_M) / (ORDER_MAX_M - ORDER_MIN_M);
   const timeLimit = Math.round(ORDER_MIN_TIME + ratio * (ORDER_MAX_TIME - ORDER_MIN_TIME));
   const baseReward = Math.round(200 + ratio * 450);
-  eco.order = {
+  const order: DeliveryOrder = {
     restaurant: restaurantName,
     targetS: G.playerS + dist,
     remainingM: dist,
@@ -89,8 +89,10 @@ export function createOrder(restaurantName: string): void {
     baseReward,
     penaltyApplied: false
   };
+  eco.order = order;
   if (G.audio) G.audio.playSfx('order_pickup');
   saveEco();
+  return order;
 }
 
 /** Таймер и расстояние заказа. На месте — доставка, по истечении времени — штраф. */

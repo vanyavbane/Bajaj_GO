@@ -93,4 +93,20 @@ if (randomIssues.length) {
   process.exit(1);
 }
 
-console.log(`design ok (${files.length} css, storage guard ok, random guard ok)`);
+// 6. Перевод на TypeScript: число JS-файлов в js/ только уменьшается. Новый код —
+// сразу .ts; перевели папку — опустите порог до нового значения.
+const MAX_JS_FILES = 106;
+let jsFiles = 0;
+(function countJs(dir) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) countJs(full);
+    else if (ent.name.endsWith('.js')) jsFiles += 1;
+  }
+})(path.join(root, 'js'));
+if (jsFiles > MAX_JS_FILES) {
+  console.error(`JS-файлов в js/: ${jsFiles}, допускается не больше ${MAX_JS_FILES}. Новый код пишите на TypeScript.`);
+  process.exit(1);
+}
+
+console.log(`design ok (${files.length} css, storage guard ok, random guard ok, js ${jsFiles}/${MAX_JS_FILES})`);

@@ -37,6 +37,7 @@ export function initScene() {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('Нет 2D-контекста для текстуры');
     drawFn(ctx, w, h);
     const tex = new THREE.CanvasTexture(c);
     tex.generateMipmaps = true;

@@ -1,0 +1,14 @@
+{
+  // Весь TypeScript проекта — в строгом режиме. JS-файлы ещё в переводе: их
+  // типы видны TS-коду, но ошибки в них здесь не проверяются (см. tsconfig.json).
+  // Цель — весь код на TS, и тогда строгим станет tsconfig.json.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "checkJs": false,
+    "noUnusedLocals": true
+  },
+  "include": ["js/**/*.ts", "js/**/*.d.ts"],
+  "exclude": ["js/**/*.check.ts"]
+}

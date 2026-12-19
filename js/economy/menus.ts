@@ -69,11 +69,9 @@ function renderRestaurantMenu(index: number): void {
   if (orderBtn && !busy) {
     orderBtn.addEventListener('click', () => {
       if (eco.order) return;
-      createOrder(r.name);
+      const order = createOrder(r.name);
       closeOverlayToGame();
-      if (eco.order) {
-        showEcoToast(formatClock(eco.order.timeLimit), false, `заказ · ${meters(eco.order.remainingM)}`);
-      }
+      showEcoToast(formatClock(order.timeLimit), false, `заказ · ${meters(order.remainingM)}`);
     });
   }
   bindExitClose();

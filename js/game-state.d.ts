@@ -571,12 +571,12 @@ export interface GameState {
   };
   playerTireMat?: THREE.MeshStandardMaterial;
   playerTreadMat?: THREE.MeshStandardMaterial;
-  bikeChassisGroup?: THREE.Group;
+  bikeChassisGroup: THREE.Group;
   bikeStickerGroup?: THREE.Group;
   shopPreviewStickerGroup?: THREE.Group | null;
   shopPreviewActive?: boolean;
   shopPreviewId?: string | null;
-  renderMainMenu?: () => void;
+  renderMainMenu: () => void;
   bankPoints: number;
   ownedBikes: string[];
   saveGarage: () => void;
@@ -728,9 +728,9 @@ export interface GameState {
   resumeGame: () => void;
   closeOverlayToGame: () => void;
   prepareRunEconomy: () => void;
-  tickEconomy: (dt: number, traveled?: number) => void;
+  tickEconomy: (dt: number, traveled: number) => void;
   tickOrder: (dt: number) => void;
-  updateEcoHud: (now?: number) => void;
+  updateEcoHud: (now: number) => void;
   updateExitWorld: (dt: number) => void;
   updateDeliveryMarker: () => void;
   showEcoToast: (text: string, bad?: boolean, sub?: string) => void;
@@ -865,11 +865,18 @@ export interface GameState {
   /** js/ui/settings/index.js */
   controlModeNotice?: string;
   /** js/scene.js */
-  createCanvasTexture: AnyFn;
+  createCanvasTexture: (
+    w: number,
+    h: number,
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+    repeatX?: number,
+    repeatY?: number,
+    isSRGB?: boolean
+  ) => THREE.CanvasTexture;
   /** js/playerStats.js */
   creditRunBiomeDistance: AnyFn;
   /** js/bike.js: dashCanvas.getContext('2d'); */
-  dashCtx: AnyValue;
+  dashCtx: CanvasRenderingContext2D;
   /** js/bike.js */
   dashTex: THREE.CanvasTexture;
   /** js/economy/index.ts */
@@ -1043,9 +1050,9 @@ export interface GameState {
   /** js/controls/tilt.ts */
   tiltCalibrationAutoStop?: AnyValue;
   /** js/controls/tilt.ts: []; */
-  tiltCalibrationSamples: AnyValue;
+  tiltCalibrationSamples: { beta: number; gamma: number }[];
   /** js/controls/tilt.ts */
-  tiltHandler: typeof import('./controls/tilt.js').tiltHandler;
+  tiltHandler: ((e: DeviceOrientationEvent) => void) | null;
   /** js/atmosphere.js */
   todCycleTime: number;
   /** Не найдено присваивание: кладётся в G иначе. */

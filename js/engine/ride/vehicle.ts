@@ -1,10 +1,10 @@
 /** Тип кузова. Qute и Юра делят кабину, Юра — отдельная ветка внутри неё. */
 
-export function isYuraType(vType: string): vType is 'yura' {
+export function isYuraType(vType: string | undefined): vType is 'yura' {
   return vType === 'yura';
 }
 
-export function isQuteBody(vType: string): vType is 'qute' | 'yura' {
+export function isQuteBody(vType: string | undefined): vType is 'qute' | 'yura' {
   return vType === 'qute' || vType === 'yura';
 }
 
