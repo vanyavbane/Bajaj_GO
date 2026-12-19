@@ -106,9 +106,10 @@ function boot() {
   initRepair();
   initLoop();
   initDebug();
-  // Редактор локаций только в разработке — в прод-сборку не попадает.
+  // Редактор локаций и отладочный стенд физики только в разработке — в прод-сборку не попадают.
   if (import.meta.env.DEV) {
     import('./locationEditor/index.js').then((m) => m.initLocationEditor());
+    import('./physicsLab/index.js').then((m) => m.initPhysicsLab());
   }
   // Последним: сцена собрана целиком (свет, пулы, съезды) — компилируем всё.
   G.warmAll();

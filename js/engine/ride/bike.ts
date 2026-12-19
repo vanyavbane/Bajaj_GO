@@ -143,6 +143,42 @@ export interface SteerStep extends SteerBody {
   sliding: boolean;
 }
 
+export interface SteerTuning {
+  /** Скорость нарастания наклона/руля на малой скорости (40 км/ч). */
+  respSlow: number;
+  /** Скорость нарастания наклона/руля на трассе (180 км/ч). */
+  respFast: number;
+  /** Максимальная боковая скорость перестроения на малой скорости, м/с. */
+  latSpeedSlow: number;
+  /** Максимальная боковая скорость перестроения на трассе, м/с. */
+  latSpeedFast: number;
+  /** Плавность (инерция) набора боковой скорости на малой скорости. */
+  latInertiaSlow: number;
+  /** Плавность (инерция) набора боковой скорости на трассе. */
+  latInertiaFast: number;
+  /** Нелинейность руля (>1 — мягкие микроправки в начале, уверенный заклад на удержании). */
+  nonlinearExp: number;
+  /** Глобальный множитель сцепления шин (для отладки в стенде). */
+  gripScale: number;
+  /** Порог загрузки круга сцепления, после которого начинается срыв заднего колеса. */
+  slideThreshold: number;
+}
+
+export const DEFAULT_STEER_TUNING: Readonly<SteerTuning> = Object.freeze({
+  respSlow: 5.6,
+  respFast: 5.0,
+  latSpeedSlow: 5.8,
+  latSpeedFast: 9.4,
+  latInertiaSlow: 6.8,
+  latInertiaFast: 6.6,
+  nonlinearExp: 1.06,
+  gripScale: 1.0,
+  slideThreshold: 0.95,
+});
+
+/** Живые параметры управления и сцепления: читаются stepSteer() и крутятся в отладочном стенде. */
+export const STEER_TUNING: SteerTuning = { ...DEFAULT_STEER_TUNING };
+
 export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerSpec): SteerStep {
   // В режиме наклона приходит готовое значение −1…1; кнопки и свайп дают
   // дискретные −1/0/1, поэтому старый расчёт остаётся запасным.
@@ -154,19 +190,18 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const wobblePenalty = wobbleTimer > 0 ? Math.sin(now * 0.045) * 2.4 : 0;
   if (wobbleTimer > 0) wobbleTimer -= dt;
 
-  // Отклик руля не падает до «ватного» на скорости: кривая плавно переходит
-  // от 9.2 на малой к 5.2 на высокой, без скачка на 90 км/ч. Боковая скорость
-  // тоже растёт со скоростью, поэтому байк успевает заложить шпильку.
+  // Плавный прогрессивный отклик руля: короткое нажатие даёт деликатную правку,
+  // а удержание уверенно закладывает байк в шпильку без рывка на первом кадре.
   const fast = clamp((spec.speed - 40) / 140, 0, 1);
   const slow = 1 - fast;
-  const tireGrip = clamp(Number(spec.tireGrip) || 1, 0.5, 2);
-  const steerResp = (9.2 * slow + 5.2 * fast) * tireGrip;
+  const tireGrip = clamp((Number(spec.tireGrip) || 1) * STEER_TUNING.gripScale, 0.4, 2.2);
+  const steerResp = (STEER_TUNING.respSlow * slow + STEER_TUNING.respFast * fast) * clamp(tireGrip, 0.75, 1.35);
   const steerVisual = body.steerVisual + (dir - body.steerVisual) * Math.min(1, dt * steerResp);
 
-  const targetLat = dir * (6.8 * slow + (9.4 + spec.speed * 0.024) * fast) * air;
-  // Инерция руля снижается мягко: на скорости байк отзывается быстрее, но
-  // остаётся предсказуемым и не дёргается от каждого кадра.
-  const latInertia = 10.4 * slow + 7.4 * fast;
+  // Боковая скорость питается от сглаженного прогрессивного steerVisual (а не скачком от бинарного dir).
+  const progSteer = Math.sign(steerVisual) * Math.abs(steerVisual) ** STEER_TUNING.nonlinearExp;
+  const targetLat = progSteer * (STEER_TUNING.latSpeedSlow * slow + (STEER_TUNING.latSpeedFast + spec.speed * 0.022) * fast) * air;
+  const latInertia = STEER_TUNING.latInertiaSlow * slow + STEER_TUNING.latInertiaFast * fast;
   const lateralVelocity = body.lateralVelocity + (targetLat - body.lateralVelocity) * Math.min(1, dt * latInertia);
 
   const wet = clamp(Number(spec.wet) || 0, 0, 1);
@@ -205,7 +240,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
 
   // Срыв сцепления (подскальзывание): возникает при переборе тормоза/заклада на мокром
   // асфальте, обочине или резком входе в поворот на высокой скорости.
-  const overLimit = Math.max(0, tractionRatio - 0.95);
+  const overLimit = Math.max(0, tractionRatio - STEER_TUNING.slideThreshold);
   const slipDir = Math.abs(aCentrip + aSteer) > 0.4
     ? Math.sign(aCentrip + aSteer)
     : (Math.abs(steerVisual) > 0.05 ? Math.sign(steerVisual) : Math.sign(prevRearSlip));
@@ -227,7 +262,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const speedCurve = spec.speed * (spec.speed * 0.5 + 45);
   const intoCurve = Math.sign(spec.curvature) * dir > 0 ? Math.abs(dir) : 0;
   const centrifugal = -spec.curvature * speedCurve * (spec.isYura ? 0.050 : 0.038)
-    * grip * (1 - 0.6 * intoCurve);
+    * grip * (1 - 0.66 * intoCurve);
   const slip = (spec.speed > 140 && Math.abs(dir - steerVisual) > 0.32)
     ? dir * (spec.speed - 140) * (spec.isYura ? 0.025 : 0.018) * grip
     : 0;
