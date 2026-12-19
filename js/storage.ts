@@ -4,6 +4,9 @@
  * Единая обёртка над localStorage: не роняет игру в приватном режиме,
  * при запрете хранилища в WebView или при переполнении квоты.
  * ========================================================================= */
+import type * as v from 'valibot';
+import { migrateSave } from './engine/save/migrations.ts';
+import { checkSave } from './engine/save/schemas.ts';
 
 export function readStorage(key: string): string | null {
   try {
@@ -48,4 +51,40 @@ export function writeJsonStorage(key: string, value: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+/** Сохранения, которые не подошли под схему при этой загрузке (для отладки и баг-репортов). */
+export const saveIssues: string[] = [];
+
+/**
+ * Читает сохранение и проверяет его по схеме (js/engine/save/schemas.ts).
+ * Нет записи — fallback. Запись битая или старого формата — fallback, а
+ * исходник копируется в `bajajGO_bad_<ключ>`: прогресс не пропадает молча,
+ * его можно восстановить миграцией.
+ */
+export function readSave<S extends v.GenericSchema>(key: string, schema: S, fallback: v.InferOutput<S>): v.InferOutput<S> {
+  const raw = readStorage(key);
+  if (raw === null) return fallback;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    reportBadSave(key, raw, 'не JSON');
+    return fallback;
+  }
+  const r = checkSave(schema, parsed);
+  if (r.ok) return r.value as v.InferOutput<S>;
+  reportBadSave(key, raw, r.reason ?? 'не подошло');
+  return fallback;
+}
+
+function reportBadSave(key: string, raw: string, reason: string): void {
+  writeStorage(`bajajGO_bad_${key.replace(/^bajajGO_/, '')}`, raw);
+  saveIssues.push(`${key}: ${reason}`);
+  console.warn(`[сохранение] ${key} не подошло под схему (${reason}); исходник в bajajGO_bad_*`);
+}
+
+/** Миграции сохранения до текущей версии. Вызывается при загрузке, до чтения данных. */
+export function runSaveMigrations(): string[] {
+  return migrateSave({ read: readStorage, write: writeStorage, remove: removeStorage });
 }

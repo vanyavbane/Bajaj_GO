@@ -40,7 +40,8 @@
     "@bajajgo/design": "1.0.0",
     "@fontsource/fira-sans-condensed": "5.3.1",
     "bootstrap-icons": "1.13.2",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

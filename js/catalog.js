@@ -2,7 +2,8 @@ import { shortfall } from './engine/economy/money.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { WALKER_ID, WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.js';
 import { G } from './state.js';
-import { readJsonStorage, readStorage, writeJsonStorage, writeStorage } from './storage.js';
+import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
+import { BikeColors, BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 
 export function initCatalog() {
 
@@ -196,8 +197,8 @@ export function initCatalog() {
   const STARTER_BIKE_ID = 'boxer100es';
   const storedBank = Number(readStorage('bajajGO_bank'));
   G.bankPoints = Number.isFinite(storedBank) && storedBank > 0 ? Math.floor(storedBank) : 0;
-  const rawOwned = readJsonStorage('bajajGO_owned', [STARTER_BIKE_ID]);
-  G.ownedBikes = Array.isArray(rawOwned) && rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
+  const rawOwned = readSave('bajajGO_owned', OwnedBikes, [STARTER_BIKE_ID]);
+  G.ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
   G.ownedBikes = G.ownedBikes.filter(id => G.bikeCatalog.some(b => b.id === id));
   if (!G.ownedBikes.length) G.ownedBikes = [STARTER_BIKE_ID];
@@ -206,12 +207,10 @@ export function initCatalog() {
     G.selectedBikeId = G.ownedBikes[0];
   }
 
-  const rawColors = readJsonStorage('bajajGO_colors', /** @type {Record<string, number>} */ ({}));
-  G.customColors = rawColors && typeof rawColors === 'object' ? rawColors : {};
+  G.customColors = readSave('bajajGO_colors', BikeColors, {});
 
   // Хранилище тюнинга по каждому мотоциклу отдельно: { ns125: { owned: [...], installed: [...] }, ... }
-  const rawTuning = readJsonStorage('bajajGO_tuning', {});
-  const bikeTuningData = rawTuning && typeof rawTuning === 'object' ? rawTuning : {};
+  const bikeTuningData = readSave('bajajGO_tuning', BikeTuning, {});
 
   function getBikeTuningRecord(bikeId) {
     if (!bikeTuningData[bikeId] || typeof bikeTuningData[bikeId] !== 'object') {

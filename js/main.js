@@ -1,4 +1,5 @@
 import { fontsReady } from '@bajajgo/design';
+import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
 import { initAmbulance } from './ambulance/index.js';
 import { initAudio } from './audio/index.js';
@@ -49,6 +50,8 @@ import { initRoadReflection } from './roadReflection.js';
 
 /** Запуск игры. Ждёт шрифт интерфейса: надписи на текстурах рисуются один раз. */
 function boot() {
+  // Сохранение приводится к текущей версии до того, как модули его прочтут.
+  runSaveMigrations();
   // AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
   initAudio();
   initGraphics();

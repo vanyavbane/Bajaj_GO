@@ -7,11 +7,12 @@
  * ========================================================================= */
 import type { EffectiveStats } from '../game-state.d.ts';
 import { G } from '../state.js';
-import { readJsonStorage, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
+import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
 import {
-  type DeliveryOrder, FUEL_RANGE_M, ORDER_MIN_TIME, SERVICE_BASE_PRICE,
+  type DeliveryOrder, FUEL_RANGE_M, SERVICE_BASE_PRICE,
   WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart
 } from './catalog.js';
+import { Order, Wear } from '../engine/save/schemas.js';
 
 const clamp = G.clamp;
 
@@ -40,29 +41,12 @@ export const eco: EconomyState = {
 /** Читает сохранение. Битые записи не роняют игру: детали новые, заказа нет. */
 export function loadEco(): void {
   G.fuelM = clamp(readStoredNumber('bajajGO_fuel', FUEL_RANGE_M), 0, FUEL_RANGE_M);
-  const w = readJsonStorage<Record<string, unknown>>('bajajGO_wear', {});
-  if (w && typeof w === 'object') {
-    for (const p of WEAR_PARTS) {
-      const v = Number(w[p]);
-      eco.wear[p] = Number.isFinite(v) ? clamp(v, 0, WEAR_LIMITS[p] * WEAR_CAP) : 0;
-    }
-  }
+  const w = readSave('bajajGO_wear', Wear, { pads: 0, oil: 0, plugs: 0 });
+  for (const p of WEAR_PARTS) eco.wear[p] = clamp(w[p], 0, WEAR_LIMITS[p] * WEAR_CAP);
 
   G.limpMode = readStorage('bajajGO_limp') === '1';
-  const o = readJsonStorage<Record<string, unknown> | null>('bajajGO_order', null);
-  if (o && typeof o === 'object' && o.restaurant) {
-    eco.order = {
-      restaurant: String(o.restaurant),
-      targetS: null,
-      remainingM: Math.max(0, Number(o.remainingM) || 0),
-      timeLimit: Math.max(1, Number(o.timeLimit) || ORDER_MIN_TIME),
-      timeLeft: Number(o.timeLeft) || 0,
-      baseReward: Math.max(1, Number(o.baseReward) || 100),
-      penaltyApplied: !!o.penaltyApplied
-    };
-  } else {
-    eco.order = null;
-  }
+  const o = readSave('bajajGO_order', Order, null);
+  eco.order = o ? { ...o, targetS: null } : null;
 }
 
 export function saveEco(): void {
