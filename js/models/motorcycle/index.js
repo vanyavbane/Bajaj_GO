@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
-import { mergeJoints, mergeStatic } from '../../mergeStatic.js';
+import { mergeStatic } from '../../mergeStatic.js';
 import { buildDetailedRider } from '../../outfitRig.js';
 import { bx, cl, FRONT_Z, REAR_Z } from './kit.js';
 import {
@@ -311,8 +311,6 @@ export function buildMotorcycle() {
   const wheelKeep = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...tuneUpgradedBrakesGroup.userData.discs, tuneSprocketMesh];
   mergeStatic(G.frontWheelGroup, { keep: wheelKeep });
   mergeStatic(G.rearWheelGroup, { keep: wheelKeep });
-  const rider = mergeJoints(riderGroup);
-  G.riderMergeStats = rider;
 
   return {
     fTire,

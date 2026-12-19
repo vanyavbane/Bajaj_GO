@@ -136,26 +136,3 @@ export function mergeStatic(root, opts = {}) {
   return { before, after };
 }
 
-/**
- * Склейка анимированной модели: внутри каждой группы-сустава склеиваются её
- * собственные меши, а сами суставы остаются — их можно крутить (райдер:
- * посадка, бег). Модель рисуется за вызов на материал на сустав, а не на коробку.
- * @param {THREE.Object3D} root
- * @param {{ keep?: Iterable<THREE.Object3D> }} [opts]
- */
-export function mergeJoints(root, opts = {}) {
-  const keep = new Set(opts.keep || []);
-  let before = 0;
-  let after = 0;
-  const visit = (node) => {
-    // Сначала дети-группы: склейка меняет состав детей, перебираем копию.
-    for (const child of [...node.children]) {
-      if (!keep.has(child) && !child.isMesh && child.children.length) visit(child);
-    }
-    const r = mergeStatic(node, { keep, directOnly: true });
-    before += r.before;
-    after += r.after;
-  };
-  visit(root);
-  return { before, after };
-}

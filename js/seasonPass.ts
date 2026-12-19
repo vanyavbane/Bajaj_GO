@@ -198,10 +198,6 @@ function getSeasonPass(): SeasonPassSnapshot {
   return seasonPassSnapshot(state, SEASON_PASS_REWARDS);
 }
 
-function syncSeasonPass(): void {
-  checkMonthlyReset(false);
-}
-
 function getFreeTuningTokens(): number {
   checkMonthlyReset(true);
   return state.freeTuningTokens;
@@ -237,10 +233,6 @@ export function initSeasonPass(): void {
   checkMonthlyReset(true);
 
   G.getSeasonPass = getSeasonPass;
-  G.syncSeasonPass = syncSeasonPass;
-  G.creditSeasonPassDistance = creditSeasonPassDistance;
-  G.resetRunSeasonPass = resetRunSeasonPass;
-  G.tickSeasonPass = tickSeasonPass;
   G.claimSeasonReward = claimSeasonReward;
   G.getFreeTuningTokens = getFreeTuningTokens;
   G.consumeFreeTuningToken = consumeFreeTuningToken;

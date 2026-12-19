@@ -299,21 +299,13 @@ export function initBikeCustomization(): void {
   G.saveBikeCustomization = saveBikeCustomization;
   G.getTireGripMult = getTireGripMult;
   G.getTireType = getTireType;
-  G.applyBikeCustomization = applyBikeCustomization;
-  G.resetPlayerCustomization = resetPlayerCustomization;
   G.updateBikeStickerVisibility = updateBikeStickerVisibility;
-  G.beginStickerEdit = beginStickerEdit;
   G.isStickerEditing = isStickerEditing;
   G.getStickerPlacements = getStickerPlacements;
   G.getSelectedStickerUid = getSelectedStickerUid;
-  G.selectBikeSticker = selectBikeSticker;
   G.addBikeSticker = addBikeSticker;
   G.moveBikeSticker = moveBikeSticker;
   G.removeBikeSticker = removeBikeSticker;
-  G.saveStickerEdit = saveStickerEdit;
-  G.cancelStickerEdit = cancelStickerEdit;
-  G.purchaseSticker = purchaseSticker;
-  G.isStickerOwned = isStickerOwned;
 
   ensurePlayerStickerGroup();
   applyBikeCustomization(G.selectedBikeId);

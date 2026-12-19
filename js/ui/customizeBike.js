@@ -384,4 +384,3 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   G.openShopPreview(bike.id);
 }
 
-G.renderBikeCustomization = renderBikeCustomization;

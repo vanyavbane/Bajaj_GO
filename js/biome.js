@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { icon } from '@bajajgo/design';
 import { BIOMES } from './engine/world/biomes.js';
 import { SHOULDER } from './engine/road/shoulder.js';
 import { G } from './state.js';
@@ -225,31 +224,11 @@ function biomeDisplayInfo() {
   };
 }
 
-function biomeMenuMarkup() {
-  const info = biomeDisplayInfo();
-  const visits = G.visitCounts || [];
-  const marks = info.choices.map((b) => {
-    const biome = BIOMES[b];
-    return `<span title="посещений: ${visits[b] || 0}/2">${icon(biome.icon)} ${biome.short}</span>`;
-  }).join('<i>·</i>');
-  return `<div class="biome-strip">
-    <span class="biome-strip-icon">${icon(info.biome.icon)}</span>
-    <div class="biome-strip-main">
-      <div class="biome-strip-row"><b>${info.biome.short}</b><span>развилка: ${marks} · ${(info.leftM / 1000).toFixed(1)} км</span></div>
-    </div>
-  </div>`;
-}
-
 /** «Город · дальше Горы или МКАД» — подпись под кнопкой старта. */
 function biomeRouteText() {
   const info = biomeDisplayInfo();
   const next = info.choices.map((b) => BIOMES[b].short).join(' или ');
   return next ? `${info.biome.short} → ${next} · ${(info.leftM / 1000).toFixed(1)} км` : info.biome.short;
-}
-
-function biomePauseValue() {
-  const info = biomeDisplayInfo();
-  return info.biome.short;
 }
 
 /* ---------- Инициализация ---------- */
@@ -259,13 +238,8 @@ export function initBiome() {
   G.junctionView = 0;
   G.biomeTransition = { active: false, from: 0, to: 0, t: 0 };
   G.laneAssistTarget = null;
-  G.updateBiome = updateBiome;
-  G.resetBiomeRun = resetBiomeRun;
   G.persistBiome = () => G.roads.persist();
-  G.biomeMenuMarkup = biomeMenuMarkup;
   G.biomeRouteText = biomeRouteText;
-  G.biomePauseValue = biomePauseValue;
-  G.hideBiomeBanner = hideBiomeBanner;
   G.showBiomeBanner = (biomeIndexValue) => showBiomeBanner(BIOMES[biomeIndexValue] || BIOMES[0]);
   // Дорога сама говорит, когда байк въехал в другой биом.
   G.onBiomeEntered = (biome) => {

@@ -486,15 +486,6 @@ export interface GameState {
     extraPitch?: number,
     extraRoll?: number,
   ) => void;
-  placeBeside: (
-    obj: THREE.Object3D,
-    s: number,
-    lat: number,
-    heightOffset?: number,
-    extraYaw?: number,
-    extraPitch?: number,
-    extraRoll?: number,
-  ) => void;
   ROAD_EDGE: number;
   START_LANE: number;
   frameStats: EffectiveStats | null;
@@ -527,15 +518,10 @@ export interface GameState {
   biomeTransition: BiomeTransition | null;
   BIOMES: readonly BiomeDef[];
   laneAssistTarget: number | null;
-  updateBiome: (dt: number) => void;
   updateGround: (playerS: number) => void;
-  resetBiomeRun: () => void;
   persistBiome: () => void;
-  biomeMenuMarkup: () => string;
   biomeRouteText: () => string;
-  biomePauseValue: () => string;
   showBiomeBanner: (biomeIndex: number) => void;
-  hideBiomeBanner: () => void;
 
   selectedBikeId: string;
   selectedBike: () => BikeStats;
@@ -552,23 +538,15 @@ export interface GameState {
   getBikeCustomization: (bikeId?: string) => BikeCustomization;
   setBikeCustomization: (bikeId: string, patch: Partial<BikeCustomization>) => BikeCustomization;
   saveBikeCustomization: () => void;
-  isStickerOwned?: (stickerId: string) => boolean;
-  purchaseSticker?: (stickerId: string) => { ok: boolean; owned?: boolean; reason?: string };
-  beginStickerEdit?: (bikeId?: string) => StickerPlacement[];
   isStickerEditing?: (bikeId?: string) => boolean;
   getStickerPlacements?: (bikeId?: string) => StickerPlacement[];
   getSelectedStickerUid?: () => string | null;
-  selectBikeSticker?: (uid: string | null) => void;
   addBikeSticker?: (stickerId: string) => { ok: boolean; placement?: StickerPlacement; reason?: string };
   moveBikeSticker?: (uid: string, x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean;
   removeBikeSticker?: (uid: string) => boolean;
-  saveStickerEdit?: () => boolean;
-  cancelStickerEdit?: () => boolean;
   leaveBikeCustomization?: () => void;
   getTireGripMult: (bikeId?: string) => number;
   getTireType: (bikeId?: string) => string;
-  applyBikeCustomization: (bikeId?: string) => BikeCustomization;
-  resetPlayerCustomization: () => void;
   updateBikeStickerVisibility: (visible: boolean) => void;
   /** Сезонный пропуск активен: палитра и цветной дым доступны всем. */
   seasonPassActive: boolean;
@@ -576,10 +554,6 @@ export interface GameState {
   seasonPassUnlockedCosmetics?: string[];
   getSeasonPass?: () => SeasonPassSnapshot;
   claimSeasonReward?: (levelOrKey: number | string) => boolean;
-  syncSeasonPass?: () => void;
-  creditSeasonPassDistance?: () => number;
-  resetRunSeasonPass?: () => void;
-  tickSeasonPass?: (dt: number) => void;
   getFreeTuningTokens?: () => number;
   consumeFreeTuningToken?: () => boolean;
   getTowTokens?: () => number;
@@ -602,8 +576,6 @@ export interface GameState {
   shopPreviewStickerGroup?: THREE.Group | null;
   shopPreviewActive?: boolean;
   shopPreviewId?: string | null;
-  renderShop?: () => void;
-  renderBikeCustomization?: (bikeId?: string, tab?: string) => void;
   renderMainMenu?: () => void;
   bankPoints: number;
   ownedBikes: string[];
@@ -624,8 +596,6 @@ export interface GameState {
   draftTarget?: number;
   isBraking?: boolean;
   frontSteerGroup?: THREE.Group;
-  loadExternalBikeModel?: (url: string, opts?: { targetLength?: number; targetHeight?: number }) => Promise<THREE.Group | null>;
-  clearExternalBikeModel: () => void;
   /** Фаза походки и число касаний дороги для пешего варианта. */
   walkerStep: WalkerStepState;
   bikeThirdPersonRider?: THREE.Group;
@@ -693,7 +663,6 @@ export interface GameState {
   resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
   /** Скорая после «Больницы»: старт, кадр и сброс на выходе/аварии. js/ambulance/. */
   startAmbulance: (exit?: { type?: string } | null) => void;
-  updateAmbulance: (dt: number, now: number) => void;
   resetAmbulance: () => void;
   repairEvent: RepairEvent;
   repairPool: RepairSlot[];
@@ -738,10 +707,6 @@ export interface GameState {
   seasonPassActive: boolean;
   seasonPassUnlockedCosmetics: string[];
   getSeasonPass: () => import('./engine/economy/seasonPass.js').SeasonPassSnapshot;
-  syncSeasonPass: () => void;
-  creditSeasonPassDistance: () => number;
-  resetRunSeasonPass: () => void;
-  tickSeasonPass: (dt: number) => void;
   claimSeasonReward: (levelOrKey: number | string) => boolean;
   getFreeTuningTokens: () => number;
   consumeFreeTuningToken: () => boolean;
@@ -773,7 +738,6 @@ export interface GameState {
   /** Рендер и графика (js/render/, js/graphics.js). */
   frameProfile: import('./render/frame.js').FrameProfile;
   environmentStats: import('./render/environment.js').EnvironmentStats;
-  governorState: () => Record<string, unknown>;
   tierClone: (key: string, patch?: (m: THREE.Material) => void) => THREE.Material;
   applyGraphics: () => void;
   warmAll: () => void;
@@ -782,13 +746,11 @@ export interface GameState {
   applyMaterialTier: (tier: 'pbr' | 'lite') => void;
   setEnvironmentMode: (mode: string) => void;
   updateGovernor: (dt: number) => void;
-  materialTierName: () => string;
   loadLevel: number;
   drawDistanceMeters: number;
   lodDistance: number;
   decorDensityFactor: number;
   fogEnabled: boolean;
-  fogDensityMul: number;
   fogRangeScale: number;
   activeLampBudget: number;
   saveBodycam: () => void;
@@ -934,8 +896,6 @@ export interface GameState {
   exitPool: AnyValue;
   /** js/loop/index.js */
   fastForward: typeof import('./loop/index.js').fastForward;
-  /** js/structures.js */
-  findSafeRampS: AnyFn;
   /** js/models/motorcycle/index.js */
   frontWheelGroup: THREE.Group;
   /** js/loop/index.js */
@@ -1016,8 +976,6 @@ export interface GameState {
   rearWheelGroup: THREE.Group;
   /** js/structures.js */
   recycleRamps: AnyFn;
-  /** js/traffic/exhaust.js */
-  releaseTrafficExhaust: typeof import('./traffic/exhaust.js').releaseTrafficExhaust;
   /** js/decor/cableBridge.js */
   resetCableBridge: AnyFn;
   /** js/loop/index.js */
@@ -1034,14 +992,10 @@ export interface GameState {
   resetSlowMoJump: AnyFn;
   /** js/roadReflection.js */
   resizeRoadReflection: AnyValue;
-  /** js/models/motorcycle/index.js */
-  riderMergeStats: AnyValue;
   /** js/models/cockpit.js */
   riderPivot: THREE.Group;
   /** js/roadSurface/chunks.js: { drawn, group, stats, lampsNear, sitesNear }; */
   roadChunks: AnyValue;
-  /** js/roadReflection.js: { rt, uniforms, camera: mirrorCamera, enabled: fal */
-  roadReflection: AnyValue;
   /** js/roadSurface/index.js: [G.M.road, rampMat]; */
   roadWetMats: AnyValue;
   /** js/roadside/index.js: []; */
@@ -1144,8 +1098,6 @@ export interface GameState {
   triggerSlowMo: AnyFn;
   /** js/atmosphere.js */
   tunnelBiomeWeight?: AnyValue;
-  /** js/decor/tunnel.js: mats.lamp; */
-  tunnelLampMat: AnyValue;
   /** js/atmosphere.js */
   updateAtmosphereAndTimeOfDay: AnyFn;
   /** js/decor/cableBridge.js */

@@ -337,5 +337,4 @@ export function updateTrafficExhaust(dt, _now) {
 export function initTrafficExhaust() {
   ensureSystem();
   G.updateTrafficExhaust = updateTrafficExhaust;
-  G.releaseTrafficExhaust = releaseTrafficExhaust;
 }

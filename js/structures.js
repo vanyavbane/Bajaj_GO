@@ -191,7 +191,6 @@ export function initStructures() {
     }
     return s;
   }
-  G.findSafeRampS = findSafeRampS;
 
   /**
    * Трамплин стоит на дороге (якорь), а не на маршруте: ушёл байк на съезд —

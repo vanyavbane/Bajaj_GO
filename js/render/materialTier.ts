@@ -81,5 +81,4 @@ export function initMaterialTier(): void {
 
   G.tierClone = tierClone;
   G.applyMaterialTier = applyMaterialTier;
-  G.materialTierName = () => tier;
 }

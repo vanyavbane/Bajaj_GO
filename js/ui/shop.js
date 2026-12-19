@@ -242,4 +242,3 @@ export function renderShop() {
   G.openShopPreview(previewBike.id);
 }
 
-G.renderShop = renderShop;

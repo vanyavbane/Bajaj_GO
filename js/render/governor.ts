@@ -29,6 +29,5 @@ export function initGovernor(opts: { weak?: boolean } = {}): (dt: number) => Loa
 
   G.updateGovernor = updateGovernor;
   /** Для отладки и проверок: текущее состояние регулятора. */
-  G.governorState = () => ({ ...gov });
   return updateGovernor;
 }

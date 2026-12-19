@@ -72,7 +72,6 @@ export function initRoadReflection() {
     uReflectionTexel: { value: new THREE.Vector2(0.5, 0.5) },
     uReflectionSharpness: { value: 0.0 }
   };
-  G.roadReflection = { rt, uniforms, camera: mirrorCamera, enabled: false };
 
   function roadMats() {
     const mats = (G.roadWetMats && G.roadWetMats.length) ? G.roadWetMats : (G.M && G.M.road ? [G.M.road] : []);

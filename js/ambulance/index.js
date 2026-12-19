@@ -454,6 +454,5 @@ export function ambulanceSnapshot() {
 
 export function initAmbulance() {
   G.startAmbulance = startAmbulance;
-  G.updateAmbulance = updateAmbulance;
   G.resetAmbulance = resetAmbulance;
 }

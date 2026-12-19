@@ -69,7 +69,6 @@ export function initGraphics() {
     const fogMul = (draw.fogDensity || 100) / 100;
     G.fogRangeScale = (draw.fog ? (560 / draw.drawDistance) * fogMul : 1000);
     G.fogEnabled = !!draw.fog;
-    G.fogDensityMul = fogMul;
     G.decorDensityFactor = draw.density === 'low' ? 0.55 : draw.density === 'medium' ? 0.8 : 1;
     graphicsLabel = GRAPHICS_LABELS[graphics.preset] + (graphics.auto && graphics.preset !== 'custom' ? ' · авто' : '');
     G.graphicsLabel = graphicsLabel;

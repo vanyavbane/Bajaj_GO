@@ -53,7 +53,6 @@ export function initRoad() {
   /**
    * Объект сбоку от дороги: псевдоним placeOnRoad (lat уже снаружи кромки).
    */
-  G.placeBeside = placeOnRoad;
 
   /**
    * Объект на конкретной дороге сети, не на маршруте: машина на шоссе B,

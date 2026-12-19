@@ -51,7 +51,6 @@ export function initTunnelDecor() {
     sign: mat(0xdde3ea, { roughness: 0.6, metalness: 0.1 }),
     signRed: mat(0xd84535, { roughness: 0.6 }),
   };
-  G.tunnelLampMat = mats.lamp;
 
   const unitBox = box(1, 1, 1);
   const kind = (name, material, max) => defineKind('tunnel:' + name, unitBox, material, { max, view: 900 });
