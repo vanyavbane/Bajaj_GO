@@ -26,11 +26,11 @@ export function initFrame(): void {
 
   function renderFrame(dt: number): void {
     const t0 = performance.now();
-    if (G.updateGovernor) G.updateGovernor(dt);
+    G.updateGovernor(dt);
     const t1 = performance.now();
     G.postFx.updatePasses(dt);
     const t2 = performance.now();
-    if (G.updateRoadReflection) G.updateRoadReflection(dt);
+    G.updateRoadReflection(dt);
     const t3 = performance.now();
     G.postFx.renderComposited();
     const t4 = performance.now();

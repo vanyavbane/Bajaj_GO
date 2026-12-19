@@ -42,7 +42,7 @@ export function clearControlNotices() {
 }
 
 export function saveVisual() {
-  if (G.saveVisualSettings) G.saveVisualSettings();
+  G.saveVisualSettings();
 }
 
 export function fxState(on) {

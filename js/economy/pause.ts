@@ -48,8 +48,8 @@ export function togglePause(): void {
   G.paused = true;
   if (G.audio) G.audio.setPaused(true);
   G.keys.gas = G.keys.brake = G.keys.left = G.keys.right = false;
-  if (G.releaseStick) G.releaseStick();
-  if (G.syncControlUi) G.syncControlUi();
+  G.releaseStick();
+  G.syncControlUi();
   renderPauseMenu();
 }
 
@@ -62,7 +62,7 @@ export function resumeGame(): void {
   overlay.innerHTML = '';
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
-  if (G.syncControlUi) G.syncControlUi();
+  G.syncControlUi();
   G.lastTime = performance.now();
 }
 
@@ -77,7 +77,7 @@ function exitToMenuFromPause(): void {
   G.speed = 0;
   G.saveGarage();
   saveEco();
-  if (G.persistBiome) G.persistBiome();
+  G.persistBiome();
   const overlay = $('overlay');
   overlay.style.display = 'none';
   overlay.innerHTML = '';

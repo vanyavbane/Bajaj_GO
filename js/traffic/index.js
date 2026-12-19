@@ -61,7 +61,7 @@ function flashersOf(playerOnOncoming) {
   return chosen;
 }
 
-function updateTraffic(dt, now, isQute) {
+export function updateTraffic(dt, now, isQute) {
   const playerHalfW = playerHalfWidth(isQute);
   const menuDemo = !G.started && !G.ended;
   const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];

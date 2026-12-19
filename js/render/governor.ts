@@ -11,7 +11,7 @@ import { G } from '../state.js';
 export function initGovernor(opts: { weak?: boolean } = {}): (dt: number) => LoadLevel | null {
   const gov = createGovernor(opts.weak ? 0.5 : 1);
   G.loadLevel = gov.level;
-  if (G.setGraphicsLoad) G.setGraphicsLoad(gov.level);
+  G.setGraphicsLoad(gov.level);
 
   /** Шаг на кадр. Возвращает новый уровень, если он сменился. */
   function updateGovernor(dt: number): LoadLevel | null {
@@ -22,8 +22,8 @@ export function initGovernor(opts: { weak?: boolean } = {}): (dt: number) => Loa
     const next = stepGovernor(gov, dt);
     if (next == null) return null;
     G.loadLevel = next;
-    if (G.setGraphicsLoad) G.setGraphicsLoad(next);
-    if (G.onLoadLevel) G.onLoadLevel(next);
+    G.setGraphicsLoad(next);
+    G.onLoadLevel(next);
     return next;
   }
 

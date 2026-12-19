@@ -23,7 +23,7 @@ export function initInput() {
       if (G.currentScreen === 'settings') {
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (G.leaveSettings) G.leaveSettings();
+          G.leaveSettings();
           return;
         }
       }

@@ -203,7 +203,7 @@ export function initAtmosphere() {
     G.skyDomeMat.uniforms.topColor.value.copy(_skyTop);
     G.skyDomeMat.uniforms.midColor.value.copy(_skyMid);
     G.skyDomeMat.uniforms.botColor.value.copy(_skyBot);
-    if (G.paintEnvironment) G.paintEnvironment(_skyTop, _skyMid, _skyBot);
+    G.paintEnvironment(_skyTop, _skyMid, _skyBot);
     const fog = /** @type {THREE.FogExp2} */ (G.scene.fog);
     fog.color.copy(_fogCol);
     const junction = G.junctionView ? 0.62 : 1;
@@ -289,7 +289,7 @@ export function initAtmosphere() {
         }
       }
     }
-    if (G.syncCloudInstances) G.syncCloudInstances();
+    G.syncCloudInstances();
 
   }
   G.updateAtmosphereAndTimeOfDay = updateAtmosphereAndTimeOfDay;

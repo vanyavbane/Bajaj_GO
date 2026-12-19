@@ -41,16 +41,16 @@ function buildStamp() {
 export function renderMainMenu() {
   // Пробег заезда дописывается в счётчик выбранного мотоцикла и на выходе
   // в меню, и в аварии: оба пути ведут сюда.
-  if (G.creditRunMileage) G.creditRunMileage();
-  if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  G.creditRunMileage();
+  G.creditRunBiomeDistance();
   creditSeasonPassDistance();
-  if (G.savePlayerStats) G.savePlayerStats(true);
-  if (G.closeShopPreview) G.closeShopPreview();
+  G.savePlayerStats(true);
+  G.closeShopPreview();
   disposeOutfitPreview();
   G.currentScreen = 'main';
   G.started = false;
   G.ended = false;
-  if (G.stopTilt) G.stopTilt();
+  G.stopTilt();
   $('hud').hidden = true;
   $('tp-hud').hidden = true;
   $('controls').hidden = true;
@@ -58,9 +58,9 @@ export function renderMainMenu() {
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
   hideBiomeBanner();
-  if (G.clearFeed) G.clearFeed();
+  G.clearFeed();
   G.resetSlowMo();
-  if (G.resetWeather) G.resetWeather();
+  G.resetWeather();
   resetAmbulance();
   if (G.audio) G.audio.stopRun();
 

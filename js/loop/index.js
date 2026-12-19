@@ -98,16 +98,16 @@ function frame(now, realDt, draw) {
   if (draw && G.camPreviewActive) G.renderCameraPreview(now);
   if (draw && G.shopPreviewActive) G.renderShopPreview(now);
 
-  if (G.tickFeed) G.tickFeed(dt);
+  G.tickFeed(dt);
 
   // Наклон устройства и видимость tilt-оверлея обновляются даже в паузе,
   // чтобы оверлей успевал скрыться вместе с открытием меню.
-  if (G.updateTilt) G.updateTilt(now);
+  G.updateTilt(now);
 
   // Редактор локаций: отдельный интерфейс, своя камера, симуляция не тикает.
   if (G.locationEditorActive) {
     if (G.audio) G.audio.setGameplayActive(false);
-    if (G.setRainSound) G.setRainSound(0);
+    G.setRainSound(0);
     if (G.updateLocationEditor) G.updateLocationEditor(realDt, now);
     if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
     const ecam = G.editorCamera || G.camera;
@@ -118,7 +118,7 @@ function frame(now, realDt, draw) {
   // Пауза и открытые модальные окна останавливают симуляцию целиком.
   if (G.paused || G.uiModal) {
     if (G.audio) G.audio.setGameplayActive(false);
-    if (G.setRainSound) G.setRainSound(0);
+    G.setRainSound(0);
     // Скорая замирает вместе с заездом: мигалки и сирена гаснут, таймеры стоят.
     updateAmbulance(0, now);
     if (!draw) return;
@@ -164,16 +164,16 @@ function frame(now, realDt, draw) {
   // в одном кадре видят одну и ту же точку маршрута.
   updateBiome(dt);
   placePlayer(isQute, dt);
-  if (G.updateWeather) G.updateWeather(dt);
+  G.updateWeather(dt);
   G.updateFollowCamera(dt, isQute);
   G.updateRoadSurface(G.playerS);
   G.updateAtmosphereAndTimeOfDay(dt, G.playerS);
-  if (G.updateFrameLighting) G.updateFrameLighting();
+  G.updateFrameLighting();
   G.recycleRamps();
-  if (G.updateRepair) G.updateRepair(dt, now);
+  G.updateRepair(dt, now);
   G.tickJumpParticles(dt);
   G.updateRoadside();
-  if (G.updateAdManager) G.updateAdManager(dt);
+  G.updateAdManager(dt);
   G.updateMegaStructures(dt);
   G.updateExitWorld(dt);
   G.updateDeliveryMarker();
@@ -206,7 +206,7 @@ export function initLoop() {
     }
     if (G.onEditorResize) G.onEditorResize(innerWidth, innerHeight);
     G.renderer.setSize(innerWidth, innerHeight);
-    if (G.applyPostFxSize) G.applyPostFxSize();
+    G.applyPostFxSize();
   });
 
   requestAnimationFrame(animate);

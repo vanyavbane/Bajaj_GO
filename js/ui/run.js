@@ -40,7 +40,7 @@ function nextRunSeed() {
 export function startGame() {
   seedRun(nextRunSeed());
   G.runSeed = currentRunSeed();
-  if (G.closeShopPreview) G.closeShopPreview();
+  G.closeShopPreview();
   G.currentScreen = 'playing';
   G.started = true;
   G.ended = false;
@@ -51,19 +51,19 @@ export function startGame() {
   }
   if (G.audio) G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
   G.resetSlowMo();
-  if (G.resetWeather) G.resetWeather();
+  G.resetWeather();
   resetAmbulance();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
   // Кусок, не дописанный до аварии/выхода, зачисляем до обнуления заезда.
-  if (G.creditRunMileage) G.creditRunMileage();
-  if (G.resetRunMileage) G.resetRunMileage();
-  if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  G.creditRunMileage();
+  G.resetRunMileage();
+  G.creditRunBiomeDistance();
   creditSeasonPassDistance();
-  if (G.resetRunPlayerStats) G.resetRunPlayerStats();
-  if (G.resetDriftSmoke) G.resetDriftSmoke();
+  G.resetRunPlayerStats();
+  G.resetDriftSmoke();
   resetRun(G, G.START_LANE);
   resetRunSeasonPass();
   G.laneAssistTarget = null;
@@ -72,14 +72,14 @@ export function startGame() {
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  if (G.clearFeed) G.clearFeed();
+  G.clearFeed();
 
   for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
     G.roadsideSlots[i].s = i * G.SLOT_STEP - 20;
   }
   // Трамплины и конструкции встают на дороги нового заезда (якоря).
-  if (G.resetMegaStructures) G.resetMegaStructures();
-  if (G.resetRamps) G.resetRamps();
+  G.resetMegaStructures();
+  G.resetRamps();
   for (let i = 0; i < G.pedestrians.length; i++) {
     G.pedestrians[i].roadId = null;
   }
@@ -94,7 +94,7 @@ export function startGame() {
   }
 
   G.prepareRunEconomy();
-  if (G.resetRepair) G.resetRepair();
+  G.resetRepair();
 
   // Меню гаснет под вуалью, экспозиция и камера догоняют уже в заезде.
   G.runIntro = 1;
@@ -109,8 +109,8 @@ export function startGame() {
   $('overlay').style.display = 'none';
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
-  if (G.startTiltSession) G.startTiltSession();
-  if (G.syncControlUi) G.syncControlUi();
+  G.startTiltSession();
+  G.syncControlUi();
   G.syncVehicleAndCameraVisibility(false);
 
   // Подсказки управления — только первые заезды: дальше игрок их знает.
@@ -140,20 +140,20 @@ export function crashGame() {
     G.audio.stopRun();
   }
   G.resetSlowMo();
-  if (G.resetWeather) G.resetWeather();
+  G.resetWeather();
   resetAmbulance();
-  if (G.stopTilt) G.stopTilt();
+  G.stopTilt();
   if (navigator.vibrate) navigator.vibrate(40);
 
-  if (G.creditRunMileage) G.creditRunMileage();
-  if (G.creditRunBiomeDistance) G.creditRunBiomeDistance();
+  G.creditRunMileage();
+  G.creditRunBiomeDistance();
   creditSeasonPassDistance();
-  if (G.savePlayerStats) G.savePlayerStats(true);
+  G.savePlayerStats(true);
   const earned = creditRun(G.score, G.bankedOrderRun);
   G.bankPoints += earned;
   G.bankedOrderRun = 0;
   G.saveGarage();
-  if (G.persistBiome) G.persistBiome();
+  G.persistBiome();
 
   $('hud').hidden = true;
   $('tp-hud').hidden = true;
@@ -161,7 +161,7 @@ export function crashGame() {
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  if (G.clearFeed) G.clearFeed();
+  G.clearFeed();
 
   showScreen('sheet', sheet({
     title: 'Авария',

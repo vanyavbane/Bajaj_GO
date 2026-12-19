@@ -262,11 +262,11 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const rerender = () => renderBikeCustomization(bike.id, activeTab);
 
   const commit = (patch) => {
-    if (G.setBikeCustomization) G.setBikeCustomization(bike.id, patch);
-    if (G.saveBikeCustomization) G.saveBikeCustomization();
+    G.setBikeCustomization(bike.id, patch);
+    G.saveBikeCustomization();
     if (bike.id === G.selectedBikeId) {
       applyBikeCustomization(bike.id);
-      if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(true);
+      G.syncVehicleAndCameraVisibility(true);
     }
     rerender();
   };
@@ -381,7 +381,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const save = overlay.querySelector('[data-customize-save]');
   if (save) save.addEventListener('click', () => finish(true));
 
-  if (G.openShopPreview) G.openShopPreview(bike.id);
+  G.openShopPreview(bike.id);
 }
 
 G.renderBikeCustomization = renderBikeCustomization;

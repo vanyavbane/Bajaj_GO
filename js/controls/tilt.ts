@@ -80,7 +80,7 @@ export function updateTiltOrientation(): boolean {
   return changed;
 }
 
-function tiltHandler(e: DeviceOrientationEvent): void {
+export function tiltHandler(e: DeviceOrientationEvent): void {
   if (e.beta == null && e.gamma == null) return;
   const beta = typeof e.beta === 'number' && Number.isFinite(e.beta) ? e.beta : 0;
   const gamma = typeof e.gamma === 'number' && Number.isFinite(e.gamma) ? e.gamma : 0;

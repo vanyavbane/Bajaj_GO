@@ -155,7 +155,7 @@ export function initRepair() {
       biome: biomeIdAt(s)
     };
     seedRepairQueue(s, length, laneIdx, laneOffset);
-    if (G.pushEvent) G.pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
+    G.pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
     return true;
   }
   G.spawnRepair = spawnRepair;
@@ -211,7 +211,7 @@ export function initRepair() {
     const half = playerHalfWidth(!!(G.frameStats && G.frameStats.isQute));
     if (!checkRepairCollision(G.playerS, bikeLat, 1.7 + half)) return;
     G.accidentCooldown = 2.5;
-    if (G.handleAccident) G.handleAccident(null);
+    G.handleAccident(null);
   }
   G.updateRepair = updateRepair;
 

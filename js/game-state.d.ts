@@ -1,4 +1,14 @@
 import type * as THREE from 'three';
+
+/**
+ * Временные «широкие» типы полей G, которые ещё не описаны точно. Имя поля
+ * уже проверяется (опечатка или несуществующая функция — ошибка компиляции),
+ * а тип уточняется по мере перевода модулей: grep AnyFn / AnyValue.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: переходный тип, см. комментарий выше.
+type AnyFn = (...args: any[]) => any;
+// biome-ignore lint/suspicious/noExplicitAny: переходный тип, см. комментарий выше.
+type AnyValue = any;
 import type { AudioSettings } from './engine/sound/audio.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
@@ -503,8 +513,8 @@ export interface GameState {
     extraPitch?: number,
     extraRoll?: number,
   ) => void;
-  onRoadHandoff?: (event: HandoffEvent) => void;
-  onBiomeEntered?: (biome: number) => void;
+  onRoadHandoff: (event: HandoffEvent) => void;
+  onBiomeEntered: (biome: number) => void;
   medianBlocksBike: (s: number, lat: number, halfPlayer: number) => { lat: number; clear: number } | null;
   roadEdgeMin: number;
   roadEdgeMax: number;
@@ -597,7 +607,7 @@ export interface GameState {
   renderMainMenu?: () => void;
   bankPoints: number;
   ownedBikes: string[];
-  saveGarage?: () => void;
+  saveGarage: () => void;
   cameraMode: 'cockpit' | 'third';
   started: boolean;
   /** Зерно текущего заезда (js/engine/random.ts): `?seed=…` повторяет заезд. */
@@ -615,7 +625,7 @@ export interface GameState {
   isBraking?: boolean;
   frontSteerGroup?: THREE.Group;
   loadExternalBikeModel?: (url: string, opts?: { targetLength?: number; targetHeight?: number }) => Promise<THREE.Group | null>;
-  clearExternalBikeModel?: () => void;
+  clearExternalBikeModel: () => void;
   /** Фаза походки и число касаний дороги для пешего варианта. */
   walkerStep: WalkerStepState;
   bikeThirdPersonRider?: THREE.Group;
@@ -828,8 +838,356 @@ export interface GameState {
   applyLocationEditorOverrides?: () => void;
   onEditorResize?: (w: number, h: number) => void;
 
-  // biome-ignore lint/suspicious/noExplicitAny: оставшиеся динамические поля G.* из JS-модулей переносятся в интерфейс постепенно.
-  [key: string]: any;
+
+  // ---- Поля G, найденные по присваиваниям (scripts: сгенерировано, уточнять по мере работы) ----
+  /** Не найдено присваивание: кладётся в G иначе. */
+  GameState?: AnyFn;
+  /** js/sky.js */
+  MAX_ACTIVE_LAMPS: number;
+  /** js/roadside/index.js */
+  NUM_ROADSIDE_SLOTS: number;
+  /** js/roadside/index.js */
+  SLOT_STEP: number;
+  /** js/bike.js */
+  accentMat: THREE.MeshStandardMaterial;
+  /** js/bike.js */
+  applyVisualTuningToModel: AnyFn;
+  /** js/economy/index.ts */
+  applyWearToStats: AnyFn;
+  /** js/models/cockpit.js */
+  avengerCockpitGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  avengerCockpitTankGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  bikeCockpitDashScreen: AnyValue;
+  /** js/models/cockpit.js */
+  bikeCockpitGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  bikeCockpitHandlebarGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  bikeCockpitTankGroup: THREE.Group;
+  /** js/bike.js */
+  bikeParts: AnyValue;
+  /** js/bike.js */
+  bikeRoot: THREE.Group;
+  /** js/bike.js: []; */
+  bikeSpotLights: AnyValue;
+  /** js/models/motorcycle/index.js */
+  bikeThirdPersonBody: THREE.Group;
+  /** js/models/motorcycle/index.js: { pulsar: pulsarTp, boxer: boxerTp, avenger: aveng */
+  bikeThirdPersonVariants: AnyValue;
+  /** js/models/motorcycle/index.js: { boxer: new THREE.Group(), avenger: new THREE.Gro */
+  bikeVariantGroups: AnyValue;
+  /** js/models/motorcycle/index.js: {}; */
+  bikeVersionGroups: AnyValue;
+  /** js/models/motorcycle/index.js: {}; */
+  bikeWheelStyles: AnyValue;
+  /** js/graphics.js: sanitizeBodycam((() => { */
+  bodycam: AnyValue;
+  /** js/models/cockpit.js */
+  boxerCockpitGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  boxerCockpitTankGroup: THREE.Group;
+  /** js/camera/index.ts: new THREE.Vector3(0, 1.2, -32); */
+  camLookSmooth: AnyValue;
+  /** js/camera/index.ts: new THREE.Vector3(0, 3.1, 6.4); */
+  camPosSmooth: AnyValue;
+  /** js/camera/settings.ts */
+  camPreviewActive: AnyValue;
+  /** js/effects.js */
+  clearFeed: AnyFn;
+  /** js/clouds.js */
+  cloudMat: THREE.MeshLambertMaterial;
+  /** js/clouds.js: clouds.list; */
+  clouds: AnyValue;
+  /** js/ui/settings/index.js */
+  controlModeNotice?: string;
+  /** js/scene.js */
+  createCanvasTexture: AnyFn;
+  /** js/playerStats.js */
+  creditRunBiomeDistance: AnyFn;
+  /** js/bike.js: dashCanvas.getContext('2d'); */
+  dashCtx: AnyValue;
+  /** js/bike.js */
+  dashTex: THREE.CanvasTexture;
+  /** js/economy/index.ts */
+  debugCreateOrder: AnyFn;
+  /** js/economy/index.ts */
+  debugOpenStop: AnyFn;
+  /** js/economy/index.ts */
+  debugPlaceAtExit: AnyFn;
+  /** Не найдено присваивание: кладётся в G иначе. */
+  debugRestoreStats?: AnyFn;
+  /** Не найдено присваивание: кладётся в G иначе. */
+  debugRoadRight?: AnyValue;
+  /** js/economy/index.ts */
+  debugStampExitTrack: AnyFn;
+  /** js/models/cockpit.js */
+  dominarCockpitGroup: THREE.Group;
+  /** js/models/cockpit.js */
+  dominarCockpitTankGroup: THREE.Group;
+  /** js/loop/index.js: G.driftSmoke || []; */
+  driftSmoke: AnyValue;
+  /** js/effects.js */
+  endSlowMo: AnyFn;
+  /** js/economy/index.ts */
+  exitPool: AnyValue;
+  /** js/loop/index.js */
+  fastForward: typeof import('./loop/index.js').fastForward;
+  /** js/structures.js */
+  findSafeRampS: AnyFn;
+  /** js/models/motorcycle/index.js */
+  frontWheelGroup: THREE.Group;
+  /** js/loop/index.js */
+  gameClock: typeof import('./loop/index.js').gameClock;
+  /** js/scene.js */
+  getPlateMat: AnyFn;
+  /** js/playerStats.js */
+  getPlayerStats: AnyFn;
+  /** js/scene.js: createCanvasTexture(128, 128, (ctx, w, h) => { */
+  glowTex: AnyValue;
+  /** js/graphics.js */
+  graphics: AnyValue;
+  /** js/catalog.js */
+  hasUpgradeInstalled: AnyFn;
+  /** js/catalog.js */
+  hasUpgradeOwned: AnyFn;
+  /** js/sky.js */
+  hemiLight: THREE.HemisphereLight;
+  /** js/effects.js: []; */
+  jumpParticles: AnyValue;
+  /** js/roadside/models.js */
+  lampHeadMat: AnyValue;
+  /** js/sky.js: []; */
+  lampLights: AnyValue;
+  /** js/ui/index.js: performance.now(); */
+  lastTime: AnyValue;
+  /** js/structures.js: []; */
+  megaStructures: AnyValue;
+  /** js/decor/scenery.js: MAT.mkadGlass; */
+  mkadGlassMat: AnyValue;
+  /** js/decor/scenery.js: MAT.mkadLight; */
+  mkadLightMat: AnyValue;
+  /** js/sky.js */
+  moonBody: THREE.Group;
+  /** js/lighting.js */
+  nightGlow?: AnyValue;
+  /** js/postfx/index.ts */
+  onLoadLevel: AnyFn;
+  /** js/pedestrians.js: []; */
+  pedestrians: AnyValue;
+  /** js/effects.js */
+  playExitChime: AnyFn;
+  /** js/effects.js */
+  playJumpSound: AnyFn;
+  /** js/postfx/index.ts: { */
+  postFx: AnyValue;
+  /** js/models/cockpit.js */
+  pulsarCockpitGroup: THREE.Group;
+  /** js/catalog.js */
+  purchaseUpgrade: AnyFn;
+  /** js/effects.js */
+  pushEvent: AnyFn;
+  /** js/effects.js */
+  pushFeed: AnyFn;
+  /** js/decor/embankment.js: mats.lampGlow; */
+  quayLampMat: AnyValue;
+  /** js/models/cockpit.js */
+  quteCockpitGroup: THREE.Group;
+  /** js/models/qute.js */
+  quteExteriorGroup: THREE.Group;
+  /** js/models/qute.js: []; */
+  quteFrontPivots: AnyValue;
+  /** js/models/cockpit.js: {}; */
+  qutePedals?: AnyValue;
+  /** js/models/cockpit.js */
+  quteSteeringWheelPivot: THREE.Group;
+  /** js/models/qute.js: []; */
+  quteWheels: AnyValue;
+  /** js/models/cockpit.js */
+  quteYuraInteriorNeon: THREE.Group;
+  /** js/weather.js */
+  rainMat: THREE.MeshBasicMaterial;
+  /** js/weather.js */
+  rainMesh: THREE.InstancedMesh;
+  /** js/structures.js: []; */
+  rampsPool: AnyValue;
+  /** js/models/motorcycle/index.js */
+  rearWheelGroup: THREE.Group;
+  /** js/structures.js */
+  recycleRamps: AnyFn;
+  /** js/traffic/exhaust.js */
+  releaseTrafficExhaust: typeof import('./traffic/exhaust.js').releaseTrafficExhaust;
+  /** js/decor/cableBridge.js */
+  resetCableBridge: AnyFn;
+  /** js/loop/index.js */
+  resetDriftSmoke: AnyFn;
+  /** js/structures.js */
+  resetMegaStructures: AnyFn;
+  /** js/structures.js */
+  resetRamps: AnyFn;
+  /** js/roadside/index.js */
+  resetRoadside: AnyFn;
+  /** js/effects.js */
+  resetSlowMo: AnyFn;
+  /** js/effects.js */
+  resetSlowMoJump: AnyFn;
+  /** js/roadReflection.js */
+  resizeRoadReflection: AnyValue;
+  /** js/models/motorcycle/index.js */
+  riderMergeStats: AnyValue;
+  /** js/models/cockpit.js */
+  riderPivot: THREE.Group;
+  /** js/roadSurface/chunks.js: { drawn, group, stats, lampsNear, sitesNear }; */
+  roadChunks: AnyValue;
+  /** js/roadReflection.js: { rt, uniforms, camera: mirrorCamera, enabled: fal */
+  roadReflection: AnyValue;
+  /** js/roadSurface/index.js: [G.M.road, rampMat]; */
+  roadWetMats: AnyValue;
+  /** js/roadside/index.js: []; */
+  roadsideSlots: AnyValue;
+  /** js/models/cockpit.js */
+  roundDashBezelGroup: THREE.Group;
+  /** js/ui/run.js */
+  runIntro: number;
+  /** js/graphics.js: draw.shadows; */
+  shadowQuality?: AnyValue;
+  /** js/sky.js */
+  skyDome: THREE.Mesh;
+  /** js/sky.js */
+  skyDomeMat: THREE.ShaderMaterial;
+  /** js/effects.js */
+  slowMoFactor: number;
+  /** js/effects.js */
+  spawnOverflyParticles: AnyFn;
+  /** js/clouds.js */
+  stormCloudGroup: THREE.Group;
+  /** js/clouds.js */
+  stormCloudMat: THREE.MeshLambertMaterial;
+  /** js/clouds.js: storm.list; */
+  stormClouds: AnyValue;
+  /** js/loop/index.js: G.stunt || blankStuntState(); */
+  stunt: AnyValue;
+  /** js/sky.js */
+  sunBody: THREE.Group;
+  /** js/sky.js */
+  sunLight: THREE.DirectionalLight;
+  /** js/clouds.js */
+  syncCloudInstances: AnyFn;
+  /** js/camera/index.ts: follow.syncVehicleAndCameraVisibility; */
+  syncVehicleAndCameraVisibility: AnyValue;
+  /** js/bike.js */
+  tailLightBrakeMat: THREE.MeshStandardMaterial;
+  /** js/bike.js */
+  tankMat: THREE.MeshStandardMaterial;
+  /** js/effects.js */
+  tickFeed: AnyFn;
+  /** js/effects.js */
+  tickJumpParticles: AnyFn;
+  /** js/controls/tilt.ts */
+  tiltCalibrationActive: AnyValue;
+  /** js/controls/tilt.ts */
+  tiltCalibrationAutoStop?: AnyValue;
+  /** js/controls/tilt.ts: []; */
+  tiltCalibrationSamples: AnyValue;
+  /** js/controls/tilt.ts */
+  tiltHandler: typeof import('./controls/tilt.js').tiltHandler;
+  /** js/atmosphere.js */
+  todCycleTime: number;
+  /** Не найдено присваивание: кладётся в G иначе. */
+  todHold?: AnyFn;
+  /** js/camera/index.ts: follow.toggleCameraMode; */
+  toggleCameraMode: AnyValue;
+  /** js/catalog.js */
+  toggleUpgrade: AnyFn;
+  /** js/playerStats.js */
+  trackBikeBought: AnyFn;
+  /** js/playerStats.js */
+  trackBiomeVisitByIndex: AnyFn;
+  /** js/playerStats.js */
+  trackFlightDistance: AnyFn;
+  /** js/playerStats.js */
+  trackFuelTowCall: AnyFn;
+  /** js/playerStats.js */
+  trackFuelTowRefusal: AnyFn;
+  /** js/playerStats.js */
+  trackMaxCombo: AnyFn;
+  /** js/playerStats.js */
+  trackMaxSpeed: AnyFn;
+  /** js/playerStats.js */
+  trackStoRepair: AnyFn;
+  /** js/playerStats.js */
+  trackStoppieDistance: AnyFn;
+  /** js/playerStats.js */
+  trackSuccessfulDelivery: AnyFn;
+  /** js/playerStats.js */
+  trackWheelieDistance: AnyFn;
+  /** js/models/vehicles/kit.js */
+  trafficAmberMat: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficBrakeMat: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficDrlMat: AnyValue;
+  /** js/traffic/exhaust.js: { points, particles, pixelScaleUniform: uPixelScal */
+  trafficExhaust: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficGlowMat?: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficHeadMat: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficReverseMat: AnyValue;
+  /** js/models/vehicles/kit.js */
+  trafficTailMat: AnyValue;
+  /** js/highbeam.js */
+  triggerHighBeam: AnyFn;
+  /** js/effects.js */
+  triggerSlowMo: AnyFn;
+  /** js/atmosphere.js */
+  tunnelBiomeWeight?: AnyValue;
+  /** js/decor/tunnel.js: mats.lamp; */
+  tunnelLampMat: AnyValue;
+  /** js/atmosphere.js */
+  updateAtmosphereAndTimeOfDay: AnyFn;
+  /** js/decor/cableBridge.js */
+  updateCableBridge: AnyFn;
+  /** js/camera/index.ts: createDashboard(); */
+  updateCockpitDashboard: AnyValue;
+  /** js/decor/embankment.js */
+  updateEmbankment: AnyFn;
+  /** js/camera/index.ts: follow.updateFollowCamera; */
+  updateFollowCamera: AnyValue;
+  /** js/lighting.js */
+  updateFrameLighting: AnyFn;
+  /** js/decor/live.js */
+  updateLiveDecor: AnyFn;
+  /** js/structures.js */
+  updateMegaStructures: AnyFn;
+  /** js/pedestrians.js */
+  updatePedestrians: AnyFn;
+  /** js/roadReflection.js */
+  updateRoadReflection: AnyFn;
+  /** js/roadSurface/index.js */
+  updateRoadSurface: AnyFn;
+  /** js/roadside/index.js */
+  updateRoadside: AnyFn;
+  /** js/effects.js */
+  updateSlowMo: AnyFn;
+  /** js/traffic/index.js */
+  updateTraffic: typeof import('./traffic/index.js').updateTraffic;
+  /** js/traffic/exhaust.js */
+  updateTrafficExhaust: typeof import('./traffic/exhaust.js').updateTrafficExhaust;
+  /** Отладка: зафиксировать погоду (выставляют проверки и консоль). */
+  weatherHold?: 'clear' | 'cloud' | 'rain' | null;
+  /** js/decor/scenery.js */
+  windmillHubTemplate: AnyFn;
+  /** js/roadside/models.js */
+  windowLitMat: THREE.MeshStandardMaterial;
+  /** js/models/qute.js: []; */
+  yuraFlames: AnyValue;
+  /** js/models/qute.js */
+  yuraTuningGroup: THREE.Group;
+  /** js/bike.js */
+  yuraUnderGlowLight: THREE.PointLight;
 }
 
 /** Ближайшая развязка впереди на маршруте. */

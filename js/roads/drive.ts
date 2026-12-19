@@ -117,7 +117,7 @@ export function step(dt = 0): void {
     trip.record(event);
     // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.
     if (G.laneAssistTarget != null) G.laneAssistTarget += event.shift;
-    if (G.onRoadHandoff) G.onRoadHandoff(event);
+    G.onRoadHandoff(event);
   }
   G.laneOffset = moved.ride.lat;
   world.ride = moved.ride;

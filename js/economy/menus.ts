@@ -141,7 +141,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
 
 /** Эвакуатор уже оплачен (деньгами или жетоном): переносим байк к АЗС. */
 function towToFuelStop(): void {
-  if (G.trackFuelTowCall) G.trackFuelTowCall();
+  G.trackFuelTowCall();
   G.playerS += 120;
   // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
   G.roads.step(0);
@@ -186,7 +186,7 @@ export function openFuelEmpty(): void {
   $('fuel-tow').addEventListener('click', () => {
     if (G.bankPoints < TOW_PRICE) return;
     G.bankPoints -= TOW_PRICE;
-    if (G.saveGarage) G.saveGarage();
+    G.saveGarage();
     towToFuelStop();
   });
 
@@ -198,7 +198,7 @@ export function openFuelEmpty(): void {
   }
 
   $('fuel-selftow').addEventListener('click', () => {
-    if (G.trackFuelTowRefusal) G.trackFuelTowRefusal();
+    G.trackFuelTowRefusal();
     goLimp('до АЗС');
   });
 }
@@ -243,7 +243,7 @@ function renderServiceMenu(message = ''): void {
       if (G.audio) G.audio.playSfx('repair');
       G.saveGarage();
       saveEco();
-      if (G.trackStoRepair) G.trackStoRepair();
+      G.trackStoRepair();
       renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
     });
   });

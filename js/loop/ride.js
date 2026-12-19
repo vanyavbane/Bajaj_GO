@@ -152,7 +152,7 @@ export function simulateRun(dt, now, bike, effStats) {
     if (G.stunt.mode === 'wheelie' && G.trackWheelieDistance) G.trackWheelieDistance(forwardMeters);
     if (G.stunt.mode === 'stoppie' && G.trackStoppieDistance) G.trackStoppieDistance(forwardMeters);
   }
-  if (G.trackMaxSpeed) G.trackMaxSpeed(G.speed);
+  G.trackMaxSpeed(G.speed);
 
   if (isWalker) {
     // Фаза бега привязана к пройденным метрам, а не к времени: шаг и звук
@@ -173,7 +173,7 @@ export function simulateRun(dt, now, bike, effStats) {
   // Экономика сама пропускает расход и износ для пешего варианта.
   G.tickEconomy(dt, forwardMeters);
   G.tickOrder(dt);
-  if (G.tickPlayerStats) G.tickPlayerStats(dt);
+  G.tickPlayerStats(dt);
   tickSeasonPass(dt);
 
   // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.

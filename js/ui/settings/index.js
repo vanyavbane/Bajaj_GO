@@ -181,14 +181,14 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     }
   };
 
-  bindRange('gfx-sharp-range', 'gfx-sharp-val', 'sharpness', -100, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('sharpness', v));
-  bindRange('gfx-bright-range', 'gfx-bright-val', 'brightness', -100, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('brightness', v));
-  bindRange('fx-vignette-range', 'fx-vignette-val', 'vignette', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('vignette', v));
-  bindRange('fx-colorgrade-range', 'fx-colorgrade-val', 'colorGrade', 0, 100, 0, (v) => G.setGraphicsValue && G.setGraphicsValue('colorGrade', v));
-  bindRange('gfx-env-range', 'gfx-env-val', 'envIntensity', 0, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('envIntensity', v));
-  bindRange('gfx-fog-range', 'gfx-fog-val', 'fogDensity', 50, 200, 100, (v) => G.setGraphicsValue && G.setGraphicsValue('fogDensity', v));
-  bindRange('gfx-reflection-range', 'gfx-reflection-val', 'reflectionStrength', 0, 100, 60, (v) => G.setGraphicsValue && G.setGraphicsValue('reflectionStrength', v));
-  bindRange('gfx-ripple-range', 'gfx-ripple-val', 'puddleRipple', 0, 100, 50, (v) => G.setGraphicsValue && G.setGraphicsValue('puddleRipple', v));
+  bindRange('gfx-sharp-range', 'gfx-sharp-val', 'sharpness', -100, 100, 0, (v) => G.setGraphicsValue('sharpness', v));
+  bindRange('gfx-bright-range', 'gfx-bright-val', 'brightness', -100, 100, 0, (v) => G.setGraphicsValue('brightness', v));
+  bindRange('fx-vignette-range', 'fx-vignette-val', 'vignette', 0, 100, 0, (v) => G.setGraphicsValue('vignette', v));
+  bindRange('fx-colorgrade-range', 'fx-colorgrade-val', 'colorGrade', 0, 100, 0, (v) => G.setGraphicsValue('colorGrade', v));
+  bindRange('gfx-env-range', 'gfx-env-val', 'envIntensity', 0, 200, 100, (v) => G.setGraphicsValue('envIntensity', v));
+  bindRange('gfx-fog-range', 'gfx-fog-val', 'fogDensity', 50, 200, 100, (v) => G.setGraphicsValue('fogDensity', v));
+  bindRange('gfx-reflection-range', 'gfx-reflection-val', 'reflectionStrength', 0, 100, 60, (v) => G.setGraphicsValue('reflectionStrength', v));
+  bindRange('gfx-ripple-range', 'gfx-ripple-val', 'puddleRipple', 0, 100, 50, (v) => G.setGraphicsValue('puddleRipple', v));
   const cam = owned('settings-cam');
   if (cam) {
     cam.addEventListener('click', () => {
@@ -206,20 +206,20 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   const bc = G.bodycam || {};
   const bcFirst = owned('bc-first');
   if (bcFirst) bcFirst.addEventListener('click', () => {
-    if (G.setBodycamValue) G.setBodycamValue('firstPerson', !bc.firstPerson);
+    G.setBodycamValue('firstPerson', !bc.firstPerson);
     renderSettings('camera', from);
   });
   const bcEnabled = owned('bc-enabled');
   if (bcEnabled) bcEnabled.addEventListener('click', () => {
-    if (G.setBodycamValue) G.setBodycamValue('enabled', !bc.enabled);
+    G.setBodycamValue('enabled', !bc.enabled);
     renderSettings('camera', from);
   });
-  bindRange('bc-fov-range', 'bc-fov-val', 'fov', 60, 160, 85, (v) => G.setBodycamValue && G.setBodycamValue('fov', v));
-  bindRange('bc-shake-range', 'bc-shake-val', 'shake', 0, 100, 28, (v) => G.setBodycamValue && G.setBodycamValue('shake', v));
-  bindRange('bc-grain-range', 'bc-grain-val', 'grain', 0, 100, 16, (v) => G.setBodycamValue && G.setBodycamValue('grain', v));
-  bindRange('bc-vignette-range', 'bc-vignette-val', 'vignette', 0, 100, 30, (v) => G.setBodycamValue && G.setBodycamValue('vignette', v));
-  bindRange('bc-distortion-range', 'bc-distortion-val', 'distortion', 0, 100, 18, (v) => G.setBodycamValue && G.setBodycamValue('distortion', v));
-  bindRange('bc-color-range', 'bc-color-val', 'color', 0, 100, 35, (v) => G.setBodycamValue && G.setBodycamValue('color', v));
+  bindRange('bc-fov-range', 'bc-fov-val', 'fov', 60, 160, 85, (v) => G.setBodycamValue('fov', v));
+  bindRange('bc-shake-range', 'bc-shake-val', 'shake', 0, 100, 28, (v) => G.setBodycamValue('shake', v));
+  bindRange('bc-grain-range', 'bc-grain-val', 'grain', 0, 100, 16, (v) => G.setBodycamValue('grain', v));
+  bindRange('bc-vignette-range', 'bc-vignette-val', 'vignette', 0, 100, 30, (v) => G.setBodycamValue('vignette', v));
+  bindRange('bc-distortion-range', 'bc-distortion-val', 'distortion', 0, 100, 18, (v) => G.setBodycamValue('distortion', v));
+  bindRange('bc-color-range', 'bc-color-val', 'color', 0, 100, 35, (v) => G.setBodycamValue('color', v));
 
   root.querySelectorAll('[data-ctrl-mode]').forEach(btn => {
     if (!(btn instanceof HTMLElement) || btn.hasAttribute('disabled')) return;
@@ -266,7 +266,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
   if (soundMute) {
     soundMute.addEventListener('click', () => {
       if (G.audio) G.audio.toggleSound();
-      else if (G.setSoundMuted) G.setSoundMuted(!G.soundMuted);
+      else G.setSoundMuted(!G.soundMuted);
       renderSettings('sound', from);
     });
   }

@@ -93,7 +93,7 @@ function boot() {
   initPostFx();
   initFrame();
   initWarmup();
-  if (G.applyGraphics) G.applyGraphics();
+  G.applyGraphics();
   initAtmosphere();
   initLighting();
   initHighbeam();

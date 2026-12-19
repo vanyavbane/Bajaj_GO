@@ -195,9 +195,9 @@ export function updateBiome(dt) {
   updateTerrainTint(weights);
   updateSplitBanner(splitInfo());
 
-  if (G.updateLiveDecor) G.updateLiveDecor(dt);
-  if (G.updateCableBridge) G.updateCableBridge(dt);
-  if (G.updateEmbankment) G.updateEmbankment(dt);
+  G.updateLiveDecor(dt);
+  G.updateCableBridge(dt);
+  G.updateEmbankment(dt);
 }
 
 /** Сброс мира на старте заезда: новая сеть дорог в биоме, где остановились. */
@@ -209,9 +209,9 @@ export function resetBiomeRun() {
   updateSplitBanner(null);
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.
-  if (G.resetCableBridge) G.resetCableBridge();
-  if (G.resetRoadside) G.resetRoadside();
-  if (G.resetMegaStructures) G.resetMegaStructures();
+  G.resetCableBridge();
+  G.resetRoadside();
+  G.resetMegaStructures();
 }
 
 /* ---------- Меню и пауза ---------- */
@@ -270,7 +270,7 @@ export function initBiome() {
   // Дорога сама говорит, когда байк въехал в другой биом.
   G.onBiomeEntered = (biome) => {
     updateBiomeChip(biome);
-    if (G.trackBiomeVisitByIndex) G.trackBiomeVisitByIndex(biome);
+    G.trackBiomeVisitByIndex(biome);
     if (G.started && !G.ended) showBiomeBanner(BIOMES[biome]);
   };
   G.BIOMES = BIOMES;

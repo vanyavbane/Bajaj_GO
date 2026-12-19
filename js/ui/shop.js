@@ -204,7 +204,7 @@ export function renderShop() {
       G.shopPreviewId = bike.id;
       if (G.audio) G.audio.playSfx('purchase');
       G.saveGarage();
-      if (G.trackBikeBought) G.trackBikeBought();
+      G.trackBikeBought();
       G.syncVehicleAndCameraVisibility(true);
       renderShop();
     });
@@ -231,7 +231,7 @@ export function renderShop() {
       const bId = btn.dataset.swatchBike;
       const hex = Number(btn.dataset.swatchHex);
       G.customColors[bId] = hex;
-      if (G.setBikeCustomization) G.setBikeCustomization(bId, { color: hex });
+      G.setBikeCustomization(bId, { color: hex });
       G.saveGarage();
       G.syncVehicleAndCameraVisibility(true);
       renderShop();
@@ -239,7 +239,7 @@ export function renderShop() {
   });
   $('shop-back').addEventListener('click', G.renderMainMenu);
 
-  if (G.openShopPreview) G.openShopPreview(previewBike.id);
+  G.openShopPreview(previewBike.id);
 }
 
 G.renderShop = renderShop;

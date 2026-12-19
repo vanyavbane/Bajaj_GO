@@ -145,7 +145,7 @@ export function initWeather() {
       thunderAt -= dt;
       if (thunderAt < 0) {
         thunderAt = -1;
-        if (G.playThunder) G.playThunder();
+        G.playThunder();
       }
     }
   }
@@ -250,7 +250,7 @@ export function initWeather() {
     if (G.stormCloudGroup) G.stormCloudGroup.visible = false;
     if (G.stormCloudMat) G.stormCloudMat.opacity = 0;
     applyRoadWetness();
-    if (G.setRainSound) G.setRainSound(0);
+    G.setRainSound(0);
   }
   G.resetWeather = resetWeather;
 
@@ -277,7 +277,7 @@ export function initWeather() {
     if (applyWeatherHold()) {
       updateDrops(dt);
       applyRoadWetness();
-      if (G.setRainSound) G.setRainSound(state.rain);
+      G.setRainSound(state.rain);
       return;
     }
 
@@ -317,7 +317,7 @@ export function initWeather() {
     updateFlash(dt);
     applyRoadWetness();
 
-    if (G.setRainSound) G.setRainSound(state.rain);
+    G.setRainSound(state.rain);
   }
   G.updateWeather = updateWeather;
 }

@@ -25,7 +25,7 @@ export function fallbackToButtons(message: string): void {
   stopTilt();
   clearTiltKeys();
   G.controlModeNotice = message;
-  if (G.showEcoToast) G.showEcoToast(message, true);
+  G.showEcoToast(message, true);
   syncControlUi();
   if (G.currentScreen === 'settings' && G.renderSettings) {
     G.renderSettings('controls', G.paused ? 'pause' : 'menu');
@@ -37,7 +37,7 @@ function leaveTilt(next: ControlMode): ControlModeResult {
   persistMode();
   stopTilt();
   clearTiltKeys();
-  if (G.releaseStick) G.releaseStick();
+  G.releaseStick();
   G.controlModeNotice = '';
   syncControlUi();
   return { ok: true };
@@ -56,7 +56,7 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
     return { ok: false, message: 'Доступ к датчикам отклонён. Остаёмся на кнопках.' };
   }
 
-  if (G.releaseStick) G.releaseStick();
+  G.releaseStick();
   G.controlMode = 'tilt';
   G.controlModeNotice = '';
   persistMode();

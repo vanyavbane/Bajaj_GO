@@ -55,7 +55,7 @@ export function noteBiome(here: number): void {
   plan.visits = visitAfter(plan.visits, here);
   G.currentBiome = here;
   G.visitCounts = plan.visits;
-  if (G.onBiomeEntered) G.onBiomeEntered(here);
+  G.onBiomeEntered(here);
   persist();
 }
 

@@ -123,7 +123,7 @@ function deliverOrder(): void {
   // bankedOrderRun не даёт зачислить её повторно в конце заезда.
   G.bankPoints += reward;
   G.bankedOrderRun += reward;
-  if (G.trackSuccessfulDelivery) G.trackSuccessfulDelivery();
+  G.trackSuccessfulDelivery();
   eco.order = null;
   deliveryMarker.visible = false;
   if (G.audio) G.audio.playSfx('order_deliver');

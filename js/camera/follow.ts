@@ -100,7 +100,7 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
     if (G.bodycam && G.bodycam.enabled && G.bodycam.firstPerson) {
       G.bodycam.firstPerson = false;
       G.cameraMode = 'third';
-      if (G.saveBodycam) G.saveBodycam();
+      G.saveBodycam();
       G.saveGarage();
       syncVehicleAndCameraVisibility(!G.started || G.ended);
       return;

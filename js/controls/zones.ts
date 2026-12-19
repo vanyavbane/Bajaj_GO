@@ -79,7 +79,7 @@ export function bindZones(): void {
   dom.flashBtn.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
-    if (G.triggerHighBeam) G.triggerHighBeam();
+    G.triggerHighBeam();
     dom.flashBtn.classList.add('on');
     window.setTimeout(() => dom.flashBtn.classList.remove('on'), 140);
   });

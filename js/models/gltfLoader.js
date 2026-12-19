@@ -122,14 +122,14 @@ export function initExternalModels() {
         targetHeight: opts.targetHeight ?? 1.18,
         layer: 1,
       });
-      G.clearExternalBikeModel?.();
+      G.clearExternalBikeModel();
       externalBikeGroup = model;
       if (G.bikeChassisGroup) G.bikeChassisGroup.visible = false;
       G.bikeRoot.add(model);
       return model;
     } catch (err) {
       console.warn('bajaj GO: не удалось загрузить GLB/GLTF модель', url, err);
-      G.clearExternalBikeModel?.();
+      G.clearExternalBikeModel();
       return null;
     }
   };

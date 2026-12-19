@@ -51,14 +51,14 @@ export function meetBike(car, odo, carLat, oncoming, playerHalfW) {
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
     G.accidentCooldown = 0.55;
     if (G.audio) G.audio.playSfx('scrape');
-    if (G.spawnOverflyParticles) G.spawnOverflyParticles(G.bikeRoot.position);
+    G.spawnOverflyParticles(G.bikeRoot.position);
     G.pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
     if (G.audio) G.audio.playSfx('near_miss');
     G.comboCount++;
     G.comboTimer = COMBO_WINDOW;
-    if (G.trackMaxCombo) G.trackMaxCombo(G.comboCount);
+    G.trackMaxCombo(G.comboCount);
     const pts = nearMissPoints(
       G.comboCount,
       G.roads.directionAt(G.playerS, G.laneOffset)

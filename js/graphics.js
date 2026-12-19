@@ -55,7 +55,7 @@ export function initGraphics() {
   function setBodycamValue(key, value) {
     if (!applyBodycamValue(G.bodycam, key, value)) return;
     saveBodycam();
-    if (G.syncVehicleAndCameraVisibility) G.syncVehicleAndCameraVisibility(!G.started || G.ended);
+    G.syncVehicleAndCameraVisibility(!G.started || G.ended);
     if (key === 'enabled' && G.applyGraphics) G.applyGraphics();
   }
 
@@ -129,11 +129,11 @@ export function initGraphics() {
       G.skyDome.scale.setScalar(skyScale);
     }
     // Туман/окружение применяются через атмосферу (учитывает fog toggle и плотность).
-    if (G.paintEnvironment) G.paintEnvironment();
+    G.paintEnvironment();
 
-    if (G.setEnvironmentMode) G.setEnvironmentMode(draw.reflectionMode);
+    G.setEnvironmentMode(draw.reflectionMode);
     // Ярус материалов — по выбору игрока (graphics), не по уровню регулятора.
-    if (G.applyMaterialTier) G.applyMaterialTier(materialTier(graphics));
+    G.applyMaterialTier(materialTier(graphics));
     const crisp = graphics.exposure === 1.18;
     const boost = draw.reflectionMode === 'pmrem' ? 1.25 : draw.reflectionMode === 'static' ? 1 : 0.65;
     const envMul = Math.max(0, (draw.envIntensity ?? 100) / 100);
@@ -144,8 +144,8 @@ export function initGraphics() {
     G.M.glass.envMapIntensity = (graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85) * envMul;
 
     // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
-    if (G.applyPostFxSize) G.applyPostFxSize();
-    if (G.resizeRoadReflection) G.resizeRoadReflection();
+    G.applyPostFxSize();
+    G.resizeRoadReflection();
 
     if (G.postFx) {
       const postfxOn = draw.postfx !== false;
@@ -178,7 +178,7 @@ export function initGraphics() {
     if (!changed && key !== 'preset') return;
     applyGraphics();
     // Новые тени/окружение — новые варианты шейдеров: собрать сейчас, в меню.
-    if (G.warmShaders) G.warmShaders();
+    G.warmShaders();
     G.saveGarage();
   }
 
