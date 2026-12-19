@@ -37,21 +37,35 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      # Сломанная игра не уезжает на сайт: типы, линтер, тесты движка и сборка идут параллельно.
+      # Полный гейт качества (typecheck, lint, design, knip, unit-тесты) + сборка веб-бандла параллельно.
       - name: Check and build
         shell: bash
         run: |
-          npm run typecheck & p1=$!
-          npm run lint & p2=$!
-          npm test & p3=$!
-          npm run build:web & p4=$!
+          set -u
+          declare -A pids
+          npm run typecheck & pids[typecheck]=$!
+          npm run lint      & pids[lint]=$!
+          npm run design    & pids[design]=$!
+          npm run knip      & pids[knip]=$!
+          npm test          & pids[test]=$!
+          npm run build:web & pids[build:web]=$!
           fail=0
-          for pid in $p1 $p2 $p3 $p4; do
-            wait "$pid" || fail=1
+          for name in "${!pids[@]}"; do
+            if ! wait "${pids[$name]}"; then
+              echo "::error::Step failed: $name"
+              fail=1
+            fi
           done
           exit "$fail"
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
       - name: Prepare Pages artifact
-        run: touch dist/.nojekyll
+        run: |
+          touch dist/.nojekyll
+          SIZE=$(du -sh dist | cut -f1)
+          echo "### Bajaj GO deploy" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Artifact size: **${SIZE}**" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
