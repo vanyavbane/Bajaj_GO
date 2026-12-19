@@ -885,7 +885,7 @@ export interface GameState {
   /** js/models/cockpit.js */
   avengerCockpitTankGroup: THREE.Group;
   /** js/models/cockpit.js */
-  bikeCockpitDashScreen: AnyValue;
+  bikeCockpitDashScreen: THREE.Mesh;
   /** js/models/cockpit.js */
   bikeCockpitGroup: THREE.Group;
   /** js/models/cockpit.js */
@@ -1028,13 +1028,12 @@ export interface GameState {
   /** js/models/qute.js */
   quteExteriorGroup: THREE.Group;
   /** js/models/qute.js: []; */
-  quteFrontPivots: AnyValue;
+  quteFrontPivots: THREE.Object3D[];
   /** js/models/cockpit.js: {}; */
-  qutePedals?: AnyValue;
   /** js/models/cockpit.js */
   quteSteeringWheelPivot: THREE.Group;
   /** js/models/qute.js: []; */
-  quteWheels: AnyValue;
+  quteWheels: THREE.Object3D[];
   /** js/models/cockpit.js */
   quteYuraInteriorNeon: THREE.Group;
   /** js/weather.js */

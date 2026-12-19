@@ -175,7 +175,7 @@ export function initBike() {
     if (G.dominarCockpitTankGroup) G.dominarCockpitTankGroup.visible = isDominar;
     // Приборка общая: и цифровая, и аналоговая рисуются в один G.dashTex,
     // поэтому экран не скрываем — переключается только стиль отрисовки в camera/dashboard.js.
-    if (G.bikeCockpitDashScreen) G.bikeCockpitDashScreen.visible = true;
+    G.bikeCockpitDashScreen.visible = true;
     if (G.roundDashBezelGroup) G.roundDashBezelGroup.visible = hudStyle === 'round';
   }
 

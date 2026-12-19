@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { G } from '../state.js';
 import { box, cylinder } from '../geom.js';
 
-function mesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+function mesh(
+  geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0
+): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);

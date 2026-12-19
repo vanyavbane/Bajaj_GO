@@ -95,7 +95,7 @@ if (randomIssues.length) {
 
 // 6. Перевод на TypeScript: число JS-файлов в js/ только уменьшается. Новый код —
 // сразу .ts; перевели папку — опустите порог до нового значения.
-const MAX_JS_FILES = 96;
+const MAX_JS_FILES = 94;
 let jsFiles = 0;
 (function countJs(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

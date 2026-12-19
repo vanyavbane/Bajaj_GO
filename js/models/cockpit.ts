@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { G } from '../state.js';
 import { box, cylinder, plane } from '../geom.js';
 
-function addBox(target, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+function addBox(
+  target: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material,
+  x: number, y: number, z: number, rx = 0, ry = 0, rz = 0
+): THREE.Mesh {
   const m = new THREE.Mesh(box(w, h, d), mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
@@ -10,7 +13,10 @@ function addBox(target, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   return m;
 }
 
-function addCyl(target, rt, rb, h, mat, x, y, z, rx = 0, rz = 0) {
+function addCyl(
+  target: THREE.Object3D, rt: number, rb: number, h: number, mat: THREE.Material,
+  x: number, y: number, z: number, rx = 0, rz = 0
+): THREE.Mesh {
   const m = new THREE.Mesh(cylinder(rt, rb, h, 10), mat);
   m.position.set(x, y, z);
   m.rotation.x = rx;
@@ -19,7 +25,10 @@ function addCyl(target, rt, rb, h, mat, x, y, z, rx = 0, rz = 0) {
   return m;
 }
 
-function addTorus(target, radius, tube, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+function addTorus(
+  target: THREE.Object3D, radius: number, tube: number, mat: THREE.Material,
+  x: number, y: number, z: number, rx = 0, ry = 0, rz = 0
+): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 5, 20), mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
@@ -301,11 +310,10 @@ export function buildCockpits() {
     addBox(G.quteCockpitGroup, 0.05, 0.02, 0.02, G.M.chrome, 0.42, -0.4, -0.78, 0, -0.2, 0);
 
     // Педали на полу, под приборкой, но в зоне видимости камеры.
-    G.qutePedals = {};
     const pedals = [
-      { id: 'gas', x: 0.34, w: 0.12, h: 0.13 },
-      { id: 'brake', x: 0.12, w: 0.11, h: 0.14 },
-      { id: 'clutch', x: -0.18, w: 0.11, h: 0.12 }
+      { x: 0.34, w: 0.12, h: 0.13 }, // газ
+      { x: 0.12, w: 0.11, h: 0.14 }, // тормоз
+      { x: -0.18, w: 0.11, h: 0.12 } // сцепление
     ];
     for (const p of pedals) {
       const pedal = new THREE.Group();
@@ -322,7 +330,6 @@ export function buildCockpits() {
       }
       addBox(pedal, p.w + 0.014, 0.012, 0.042, G.M.chrome, 0, 0.21 + p.h / 2, 0.02, 0.42);
       G.quteCockpitGroup.add(pedal);
-      G.qutePedals[p.id] = pedal;
     }
 
     const quteDashScreen = new THREE.Mesh(plane(0.52, 0.23), quteDashMat);
