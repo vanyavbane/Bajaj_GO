@@ -7,6 +7,7 @@ import {
   repairQueueTargets,
   repairSiteClear,
 } from '../engine/world/repair.js';
+import type { RepairEvent, RepairSpawnOptions, TrafficCar } from '../game-state.js';
 import { G } from '../state.js';
 import { buildRepairSlots } from './site.js';
 import { runStream } from '../engine/random.js';
@@ -29,39 +30,39 @@ export function initRepair() {
 
   G.repairPool.push(...buildRepairSlots(POOL));
 
-  function emptyEvent() {
+  function emptyEvent(): RepairEvent {
     return { active: false, s: 0, laneIdx: 0, length: 0, laneOffset: 0, biome: '' };
   }
 
-  function nextMark() {
+  function nextMark(): number {
     return repairMark();
   }
 
-  function biomeId() {
+  function biomeId(): string {
     const index = Number.isInteger(G.biomeDominant) ? G.biomeDominant : G.currentBiome;
     const biome = G.BIOMES && G.BIOMES[index];
     return biome ? biome.id : '';
   }
 
-  function biomeIdAt(s) {
+  function biomeIdAt(s: number): string {
     const biome = G.BIOMES[G.roads.dominant(s)];
     return biome ? biome.id : '';
   }
 
-  function allowedHere() {
+  function allowedHere(): boolean {
     return repairAllowed(biomeId());
   }
 
-  function allowedAt(s) {
+  function allowedAt(s: number): boolean {
     return repairAllowed(biomeIdAt(s));
   }
 
-  function siteBlocked(s) {
+  function siteBlocked(s: number): boolean {
     return !repairSiteClear(s, {
-      junctionAt: (at) => G.roads.nearJunction(at, 0),
+      junctionAt: (at: number) => G.roads.nearJunction(at, 0),
       allowedAt,
-      structures: (G.megaStructures || []).map((ms) => ({
-        s: ms.userData ? ms.userData.s : NaN,
+      structures: G.megaStructures.map((ms) => ({
+        s: Number(ms.userData.s ?? NaN),
         visible: ms.visible !== false,
       })),
       ramps: G.rampsPool || [],
@@ -71,18 +72,19 @@ export function initRepair() {
   }
 
   /** Машины пробки берутся из общего пула, а не создаются заново. */
-  function seedRepairQueue(s, length, laneIdx, laneOffset) {
-    if (!Array.isArray(G.trafficPool) || !G.resetTrafficVehicle) return 0;
+  function seedRepairQueue(s: number, length: number, laneIdx: number, laneOffset: number): number {
     const targets = repairQueueTargets(s, length, laneIdx, repairQueueCount());
     if (!targets.length) return 0;
-    const candidates = (G.trafficPool || []).filter((car) => {
-      if (!car || !car.model || car.repairQueued) return false;
+    const candidates = G.trafficPool.filter((car) => {
+      if (car.repairQueued) return false;
       if (car.model.type === 'qute_traffic') return false;
       // Не трогаем машины в кадре: только невидимые впереди или позади игрока.
-      return !car.active || car.s > G.playerS + 180 || car.s < G.playerS - 60;
+      return !car.active || (car.s != null && (car.s > G.playerS + 180 || car.s < G.playerS - 60));
     });
     const middle = s - 25;
-    candidates.sort((a, b) => Math.abs(a.s - middle) - Math.abs(b.s - middle));
+    // Машины без позиции (вне дороги) — в конец: с s = null сравнение давало NaN.
+    const away = (car: TrafficCar) => (car.s == null ? Infinity : Math.abs(car.s - middle));
+    candidates.sort((a, b) => away(a) - away(b));
     const used = Math.min(targets.length, candidates.length);
     for (let i = 0; i < used; i++) {
       const car = candidates[i];
@@ -100,14 +102,11 @@ export function initRepair() {
   }
 
   function releaseRepairQueue() {
-    for (const car of G.trafficPool || []) {
-      if (car) car.repairQueued = false;
-    }
+    for (const car of G.trafficPool) car.repairQueued = false;
   }
 
   /** options нужны только отладке: точная точка, полоса и длина зоны. */
-  function spawnRepair(options = {}) {
-    const opts = options || {};
+  function spawnRepair(opts: RepairSpawnOptions = {}): boolean {
     if (G.repairEvent.active) return false;
     const forcedS = Number(opts.s);
     const hasForcedS = Number.isFinite(forcedS) && forcedS > 0;
@@ -161,14 +160,14 @@ export function initRepair() {
   G.spawnRepair = spawnRepair;
 
   /** Попадание в яму в мировых метрах поперёк дороги, как и сама отрисовка. */
-  function checkRepairCollision(playerS, playerWorldLat, halfW = 1.7) {
+  function checkRepairCollision(playerS: number, playerWorldLat: number, halfW = 1.7): boolean {
     const ev = G.repairEvent;
     if (!ev || !ev.active) return false;
     const siteLat = G.roads.nearestLane(ev.s, ev.laneOffset);
     return repairCollision(playerS, playerWorldLat, ev.s, siteLat, ev.length, halfW);
   }
 
-  function updateRepair(dt, now) {
+  function updateRepair(dt: number, now: number): void {
     if (G.started && !G.ended && allowedHere()) {
       // Считаем те же метры, что проехал байк: со скоростью мира, а не спидометра.
       G.repairProgress += worldMeters(G.speed, dt);

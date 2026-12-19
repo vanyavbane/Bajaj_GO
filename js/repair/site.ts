@@ -7,10 +7,11 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { box, cylinder } from '../geom.js';
+import type { RepairSlot } from '../game-state.js';
 import { G } from '../state.js';
 
 /** Строит `count` площадок, скрытых до первого ремонта. */
-export function buildRepairSlots(count) {
+export function buildRepairSlots(count: number): RepairSlot[] {
   const stripeTex = G.createCanvasTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#f4f4f4';
     ctx.fillRect(0, 0, w, h);
@@ -68,7 +69,7 @@ export function buildRepairSlots(count) {
   tri.closePath();
   const triGeo = new THREE.ShapeGeometry(tri);
 
-  function add(parent, geometry, material, x, y, z) {
+  function add(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
@@ -76,7 +77,7 @@ export function buildRepairSlots(count) {
     return mesh;
   }
 
-  function makeCone(parent, x, z) {
+  function makeCone(parent: THREE.Object3D, x: number, z: number): THREE.Mesh {
     const c = add(parent, coneGeo, mat.cone, x, 0.3, z);
     c.receiveShadow = true;
     add(parent, cylinder(0.2, 0.2, 0.06, 6), mat.white, x, 0.04, z);
@@ -84,7 +85,7 @@ export function buildRepairSlots(count) {
     return c;
   }
 
-  function makeSign(parent, x, z) {
+  function makeSign(parent: THREE.Object3D, x: number, z: number): void {
     add(parent, cylinder(0.04, 0.04, 1.7, 6), mat.cloth, x, 0.85, z);
     const disc = add(parent, cylinder(0.34, 0.34, 0.06, 8), mat.red, x, 1.55, z);
     disc.rotation.x = Math.PI / 2;
@@ -94,7 +95,7 @@ export function buildRepairSlots(count) {
     board.castShadow = false;
   }
 
-  function makeWorker(parent, x, z, yaw) {
+  function makeWorker(parent: THREE.Object3D, x: number, z: number, yaw: number): RepairSlot['workers'][number] {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw;
@@ -113,7 +114,7 @@ export function buildRepairSlots(count) {
     return { head, arm };
   }
 
-  function makeExcavator(parent) {
+  function makeExcavator(parent: THREE.Object3D): RepairSlot['digger'] {
     const g = new THREE.Group();
     add(g, box(0.28, 0.22, 1.3), mat.cloth, -0.38, 0.18, 0);
     add(g, box(0.28, 0.22, 1.3), mat.cloth, 0.38, 0.18, 0);
@@ -132,7 +133,7 @@ export function buildRepairSlots(count) {
     return { boom, bucket };
   }
 
-  function buildSlot() {
+  function buildSlot(): RepairSlot {
     const group = new THREE.Group();
     const far = new THREE.Group();
     const near = new THREE.Group();

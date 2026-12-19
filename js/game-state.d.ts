@@ -305,6 +305,14 @@ export interface TrafficCar {
 }
 
 /** Активный участок дорожных работ. */
+/** Параметры ремонта для отладки: точная точка, полоса и длина зоны. */
+export interface RepairSpawnOptions {
+  s?: number;
+  laneIdx?: number;
+  length?: number;
+  force?: boolean;
+}
+
 export interface RepairEvent {
   active: boolean;
   s: number;
@@ -668,12 +676,7 @@ export interface GameState {
   repairPool: RepairSlot[];
   repairProgress: number;
   repairNextS: number;
-  spawnRepair: (options?: {
-    s?: number;
-    laneIdx?: number;
-    length?: number;
-    force?: boolean;
-  }) => boolean;
+  spawnRepair: (options?: RepairSpawnOptions) => boolean;
   updateRepair: (dt: number, now: number) => void;
   resetRepair: () => void;
   weather: WeatherState;
@@ -930,7 +933,7 @@ export interface GameState {
   /** js/ui/index.js: performance.now(); */
   lastTime: AnyValue;
   /** js/structures.js: []; */
-  megaStructures: AnyValue;
+  megaStructures: THREE.Object3D[];
   /** js/decor/scenery.js: MAT.mkadGlass; */
   mkadGlassMat: AnyValue;
   /** js/decor/scenery.js: MAT.mkadLight; */
