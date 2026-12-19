@@ -2,16 +2,11 @@
 // Функция выполняется в странице (fn.toString): только аргумент t, без замыканий модуля.
 /** @param {any} t */
 export default async function ambulance(t) {
-  const { B, G, play, issues, step, finite } = t;
+  const { B, play, issues, step, finite } = t;
   step('скорая');
-  if (typeof G.startAmbulance !== 'function') {
-    issues.push('нет G.startAmbulance');
-    return;
-  }
-  G.startAmbulance();
-  const s0 = B.ambulance();
+  const s0 = B.startAmbulance();
   if (!s0 || !s0.active) {
-    issues.push('скорая не запустилась после G.startAmbulance()');
+    issues.push('скорая не запустилась после __bajaj.startAmbulance()');
     return;
   }
   await play(1200);
@@ -22,5 +17,5 @@ export default async function ambulance(t) {
     issues.push('скорая не едет вперёд: ' + s0.s + ' -> ' + s1.s);
   }
   if (!finite()) issues.push('NaN в позе байка при активной скорой');
-  if (typeof G.resetAmbulance === 'function') G.resetAmbulance();
+  B.resetAmbulance();
 }

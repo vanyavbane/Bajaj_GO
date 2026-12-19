@@ -1,5 +1,5 @@
 import { button } from '@bajajgo/design';
-import { ambulanceSnapshot } from './ambulance/index.js';
+import { ambulanceSnapshot, resetAmbulance, startAmbulance } from './ambulance/index.js';
 import { devToolsEnabled } from './dev-flag.js';
 import { G } from './state.js';
 
@@ -375,6 +375,8 @@ export function initDebug() {
     forceRepair, repairApproach, repairSnapshot,
     // Скорая: активность, фаза, одометр и полоса — для проверок.
     ambulance: () => ambulanceSnapshot(),
+    startAmbulance: () => { startAmbulance(); return ambulanceSnapshot(); },
+    resetAmbulance: () => resetAmbulance(),
     /** Дороги: где байк, маршрут, развязка и вся сеть. console.log(__bajaj.roads().text) */
     roads: () => G.roads.snapshot(),
     restoreStats: () => (G.debugRestoreStats ? G.debugRestoreStats() : null),

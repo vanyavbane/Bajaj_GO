@@ -30,6 +30,8 @@ interface Window {
     repairApproach: (offset?: number, lane?: number) => unknown;
     repairSnapshot: () => unknown;
     ambulance: () => unknown;
+    startAmbulance: () => unknown;
+    resetAmbulance: () => void;
     roads: () => { text: string; [key: string]: unknown };
     restoreStats: () => unknown;
     G?: unknown;
