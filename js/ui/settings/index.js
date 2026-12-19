@@ -5,7 +5,7 @@
  * effects.js, возврат и сообщения — chrome.js.
  * ========================================================================= */
 import { button, page, tabs } from '@bajajgo/design';
-import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
+import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
 import {
@@ -82,7 +82,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     if (host) host.innerHTML = settingsTabBody(tab, g, v, option);
     else showScreen('page', settingsMarkup());
     root = /** @type {HTMLElement} */ (host) || overlay;
-    const tabs = /** @type {any} */ (tabGroup);
+    const tabs = /** @type {WaTabGroupElement | null} */ (tabGroup);
     if (host && tabs) tabs.active = tab;
     if (card) card.scrollTop = scroll;
     if (!host) $('settings-back').addEventListener('click', () => G.leaveSettings());
@@ -163,7 +163,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     });
   }
 
-  const bindRange = (id, valId, key, min, max, reset, onChange) => {
+  const bindRange = (id, valId, _key, min, max, reset, onChange) => {
     const range = /** @type {HTMLInputElement|null} */ (owned(id));
     if (!range) return;
     const valEl = owned(valId);
@@ -255,7 +255,7 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
         return;
       }
       if (!(G.started && !G.ended)) G.stopTilt();
-      const group = /** @type {any} */ (overlay.querySelector('wa-tab-group.ds-tabs'));
+      const group = /** @type {WaTabGroupElement | null} */ (overlay.querySelector('wa-tab-group.ds-tabs'));
       if (G.currentScreen === 'settings' && group && group.active === 'controls') {
         renderSettings('controls', from);
       }
@@ -292,24 +292,6 @@ export function renderSettings(tab = 'graphics', from = 'menu') {
     soundReset.addEventListener('click', () => {
       if (G.audio) G.audio.reset();
       renderSettings('sound', from);
-    });
-  }
-
-  const openLocEditor = owned('debug-open-loc-editor');
-  if (openLocEditor) {
-    openLocEditor.addEventListener('click', () => {
-      if (G.openLocationEditor) {
-        if (G.leaveSettings) G.leaveSettings();
-        else { const ov = $('overlay'); if (ov) ov.style.display = 'none'; }
-        G.openLocationEditor({ from });
-      } else alert('Редактор локаций не загружен.');
-    });
-  }
-
-  const openInterchange = owned('debug-open-interchange');
-  if (openInterchange) {
-    openInterchange.addEventListener('click', () => {
-      location.href = new URL('dev/interchange.html', location.href).toString();
     });
   }
 

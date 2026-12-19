@@ -1,67 +1,63 @@
 /* =========================================================================
- * ПОЛОТНО: КЛИН РАЗВЯЗКИ, УКАЗАТЕЛЬ И ЗЕБРА ЧЕРЕЗ СЪЕЗД
+ * ПОЛОТНО: КЛИН РАЗВЯЗКИ И УКАЗАТЕЛЬ НА ОСТРОВКЕ
  * -------------------------------------------------------------------------
  * Края и штриховку клина рисует кусок дороги (chunk.js) по разметке.
- * На носу — указатель «↑ прямо / ↗ съезд». Дальше, где клин стал травой,
- * стоят низкие кусты. В городе сразу за носом клина поперёк съезда
- * лежит пешеходный переход.
+ * На островке за носом клина стоит компактный дорожный щит «↑ прямо / ↗ съезд»,
+ * не свешивающийся над полосами, и сигнальная тумба на самом острие.
  * ========================================================================= */
 import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import { G } from '../state.js';
 
-const CROSS_BARS = 6;
-const dummy = new THREE.Object3D();
-const _right = new THREE.Vector3();
-const _up = new THREE.Vector3();
-const _z = new THREE.Vector3();
-const _basis = new THREE.Matrix4();
-
-/** Полоса между двумя точками асфальта. Длина — расстояние между кромками. */
-function placeEdgeToEdge(obj, a, b, yOffset) {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const len = Math.hypot(dx, dz);
-  if (len < 0.4) return false;
-  _right.set(dx / len, 0, dz / len);
-  _up.set(0, 1, 0);
-  _z.set(-_right.z, 0, _right.x);
-  _basis.makeBasis(_right, _up, _z);
-  obj.quaternion.setFromRotationMatrix(_basis);
-  obj.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + yOffset, (a.z + b.z) * 0.5);
-  obj.scale.set(len, 1, 1);
-  return true;
-}
-
 export function initGore() {
-  /* Указатель на носу клина: стрелка прямо и биом прямого хода, стрелка направо и биом съезда. */
+  /* Указатель на островке клина: компактный щит, чёткий текст без засвета, сигнальная тумба на носу. */
   const signTexCanvas = document.createElement('canvas');
   signTexCanvas.width = 512;
   signTexCanvas.height = 256;
   const signTex = new THREE.CanvasTexture(signTexCanvas);
   signTex.colorSpace = THREE.SRGBColorSpace;
+
   const goreSign = new THREE.Group();
   {
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+    const boardMat = new THREE.MeshStandardMaterial({
+      map: signTex,
+      roughness: 0.45,
+      metalness: 0.05,
+      emissiveMap: signTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.55,
+    });
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.55), boardMat);
     // Локальная +Z смотрит назад по ходу дороги — на подъезжающий байк.
-    board.position.y = 3.3;
+    board.position.set(0, 2.75, -5.0);
     goreSign.add(board);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.2, 0.08), G.M.concrete);
-    back.position.set(0, 3.3, -0.06);
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.65, 0.08), G.M.concrete);
+    back.position.set(0, 2.75, -5.06);
     goreSign.add(back);
-    for (const x of [-1.6, 1.6]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), G.M.chrome);
-      post.position.set(x, 1.15, -0.1);
+
+    for (const x of [-1.0, 1.0]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.0, 0.11), G.M.chrome);
+      post.position.set(x, 1.0, -5.08);
       goreSign.add(post);
     }
+
+    // Сигнальная тумба (буфер безопасности) на самом острие островка.
+    const bollard = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.34, 0.95, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.5 }),
+    );
+    bollard.position.set(0, 0.48, -0.5);
+    goreSign.add(bollard);
   }
   goreSign.visible = false;
+
   const shrubs = new THREE.Group();
-  // Локальная −Z уходит от байка, за нос клина, туда, где асфальт уже кончился.
-  [[-1.3, -3.4, 0.7], [0.5, -4.8, 0.95], [1.7, -3.9, 0.6], [-0.3, -6.4, 1.15], [1.2, -7.1, 0.75]].forEach((spot, i) => {
+  // Кусты стоят глубоко на травяном островке за щитом, не залезая на асфальт.
+  [[-0.8, -7.8, 0.65], [0.6, -9.2, 0.85], [0.0, -11.4, 0.95]].forEach((spot, i) => {
     const bush = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, spot[2], 0.75),
-      i % 2 ? G.M.tree2 : G.M.tree1
+      new THREE.BoxGeometry(0.7, spot[2], 0.7),
+      i % 2 ? G.M.tree2 : G.M.tree1,
     );
     bush.position.set(spot[0], spot[2] / 2, spot[1]);
     shrubs.add(bush);
@@ -74,23 +70,23 @@ export function initGore() {
     const ctx = signTexCanvas.getContext('2d');
     const w = signTexCanvas.width;
     const h = signTexCanvas.height;
-    ctx.fillStyle = '#1f5a34';
+    ctx.fillStyle = '#14532d';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.strokeRect(8, 8, w - 16, h - 16);
     const half = (x0, arrow, biome) => {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = canvasFont(700, 84);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = canvasFont(700, 82);
       ctx.textAlign = 'center';
-      ctx.fillText(arrow, x0 + w / 4, 100);
-      ctx.font = canvasFont(700, 40);
-      ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 190);
+      ctx.fillText(arrow, x0 + w / 4, 102);
+      ctx.font = canvasFont(700, 44);
+      ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 194);
     };
     half(0, '↑', G.BIOMES[straight]);
     half(w / 2, '↗', G.BIOMES[exit]);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(w / 2 - 3, 24, 6, h - 48);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(w / 2 - 2, 26, 4, h - 52);
     signTex.needsUpdate = true;
   }
 
@@ -104,46 +100,13 @@ export function initGore() {
     if (key !== signKey) {
       signKey = key;
       drawSign(ix.straight, ix.exit);
-      // Нос клина: середина зазора между ходом шоссе и съездом, чуть дальше конца асфальта.
       const nose = ix.zone.nose();
       G.placeOnNetwork(goreSign, ix.host, nose.s, nose.lat, 0, 0);
     }
     goreSign.visible = true;
   }
 
-  // Клон яруса: переключается между PBR и Lambert вместе с остальной разметкой.
-  const crossMat = G.tierClone('lineWhite', (m) => {
-    m.userData._rrRoadMark = true;
-    m.polygonOffset = true;
-    m.polygonOffsetFactor = -2;
-    m.polygonOffsetUnits = -2;
-  });
-  const crossMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 0.48), crossMat, CROSS_BARS);
-  crossMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  crossMesh.frustumCulled = false;
-  crossMesh.receiveShadow = false;
-  crossMesh.visible = false;
-  G.scene.add(crossMesh);
-
-  function updateCrosswalk() {
-    const ix = G.roads.interchange();
-    let used = 0;
-    if (ix && ix.ramp && ix.goreIn < 350 && ix.goreIn > -120 && G.roads.cityWeight(G.playerS + ix.goreIn) > 0.15) {
-      for (let i = 0; i < CROSS_BARS; i++) {
-        const s = ix.rampGoreS + 4 + i * 0.95;
-        const sec = ix.ramp.section(s);
-        if (!placeEdgeToEdge(dummy, ix.ramp.embed(s, sec.left), ix.ramp.embed(s, sec.right), 0.05)) continue;
-        dummy.updateMatrix();
-        crossMesh.setMatrixAt(used++, dummy.matrix);
-      }
-    }
-    crossMesh.count = used;
-    crossMesh.visible = used > 0;
-    if (used > 0) crossMesh.instanceMatrix.needsUpdate = true;
-  }
-
   return function updateGore() {
     updateGoreSign();
-    updateCrosswalk();
   };
 }

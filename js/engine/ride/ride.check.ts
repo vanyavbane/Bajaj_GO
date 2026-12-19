@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Физика байка и правила очков: то, что игрок чувствует руками.
  * Проверяются договорённости, а не формулы: руль не выводит за кромку,
@@ -11,9 +12,6 @@ import type { SteerBody, SteerSpec } from './bike.ts';
 import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
 import { distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const DT = 1 / 60;

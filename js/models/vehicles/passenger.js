@@ -27,7 +27,7 @@ export const PASSENGER_SPECS = {
   suv: { w: 2.08, L: 4.7, roof: 1.95, r: 0.48, ww: 0.32, zF: -1.46, zR: 1.42, cabH: 0.68, cabLen: 2.45, cabZ: 0.0, style: 'suv' }
 };
 
-export function buildPassenger(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, type, idx, spec) {
+export function buildPassenger(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, _type, idx, spec) {
   const { w, L, roof, r, ww, zF, zR, cabH, cabLen, cabZ, style } = spec;
   const halfW = w / 2;
   const halfL = L / 2;

@@ -3,6 +3,14 @@ name: Publish game
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'Enhancements/**'
+      - '.vscode/**'
+      - '.githooks/**'
+      - '.editorconfig'
+      - 'README.md'
+      - '*.txt'
   workflow_dispatch:
 
 permissions:
@@ -15,30 +23,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Сломанная игра не уезжает на сайт: типы и проверки движка до сборки.
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: cp dist/bajaj-go.html dist/index.html
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
   deploy:
-    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      # Сломанная игра не уезжает на сайт: типы, линтер, тесты движка и сборка идут параллельно.
+      - name: Check and build
+        shell: bash
+        run: |
+          npm run typecheck & p1=$!
+          npm run lint & p2=$!
+          npm test & p3=$!
+          npm run build:web & p4=$!
+          fail=0
+          for pid in $p1 $p2 $p3 $p4; do
+            wait "$pid" || fail=1
+          done
+          exit "$fail"
+      - name: Prepare Pages artifact
+        run: touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4

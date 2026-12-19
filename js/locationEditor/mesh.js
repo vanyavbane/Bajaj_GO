@@ -24,7 +24,6 @@ export function makeMesh(item) {
       group.userData.boardMat = mat;
       return group;
     }
-    case 'box':
     default: geo = new THREE.BoxGeometry(1.4, 1.4, 1.4); break;
   }
   const mesh = new THREE.Mesh(geo, mat);

@@ -12,7 +12,9 @@ keystore.properties
 Thumbs.db
 desktop.ini
 .DS_Store
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 
 # Временное
@@ -20,3 +22,4 @@ desktop.ini
 *.tmp
 .tmp-build/
 .tmp-verify/
+.tmp-inspect/

@@ -22,6 +22,12 @@ export interface SpeedSpec {
   accel: number;
   brakeDecel: number;
   isQute: boolean;
+  /** Множитель тяги от коробки передач (по умолчанию 1). */
+  torqueMult?: number;
+  /** Торможение двигателем при сбросе газа, км/ч в секунду (по умолчанию 0). */
+  engineBrake?: number;
+  /** Слипстрим в воздушном мешке за трафиком, 0…1 (снижает сопротивление и даёт прибавку к скорости). */
+  draft?: number;
 }
 
 export interface SpeedStep {
@@ -31,17 +37,23 @@ export interface SpeedStep {
 
 export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep {
   const { gas, brake, maxSpeed, accel, brakeDecel, isQute } = spec;
+  const torqueMult = clamp(typeof spec.torqueMult === 'number' && Number.isFinite(spec.torqueMult) ? spec.torqueMult : 1, 0.5, 1.5);
+  const engineBrake = Math.max(0, typeof spec.engineBrake === 'number' && Number.isFinite(spec.engineBrake) ? spec.engineBrake : 0);
+  const draft = clamp(typeof spec.draft === 'number' && Number.isFinite(spec.draft) ? spec.draft : 0, 0, 1);
+  // В воздушном мешке эффективная максималка чуть выше (+8%) и разгон бодрее (+18%).
+  const effMax = maxSpeed * (1 + 0.08 * draft);
   let next = speed;
   if (gas && !brake) {
-    const speedRatio = speed / maxSpeed;
-    const accelCurve = accel * (1.05 - 0.65 * speedRatio * speedRatio);
-    next = Math.min(maxSpeed, speed + accelCurve * dt);
+    const speedRatio = speed / Math.max(1, effMax);
+    const accelCurve = accel * torqueMult * (1 + 0.18 * draft) * (1.05 - 0.65 * speedRatio * speedRatio);
+    next = Math.min(effMax, speed + accelCurve * dt);
   } else {
-    const dragDecel = (isQute ? 7.2 : 8.5) + speed * 0.14;
+    const dragScale = 1 - 0.35 * draft;
+    const dragDecel = ((isQute ? 7.2 : 8.5) + speed * 0.14) * dragScale + engineBrake;
     next = Math.max(0, speed - dragDecel * dt);
   }
   if (brake) next = Math.max(0, next - brakeDecel * dt);
-  if (next > maxSpeed) next = Math.max(maxSpeed, next - 60 * dt);
+  if (next > effMax) next = Math.max(effMax, next - 60 * dt);
   return {
     speed: next,
     accelDelta: (next - speed) / Math.max(dt, 0.001),
@@ -69,6 +81,8 @@ export interface SteerSpec {
   upgradedBrakes: boolean;
   /** Множитель сцепления шин (кастомизация): 1 — сток, >1 — лучше держит. */
   tireGrip?: number;
+  /** Мокрый асфальт, 0…1: снижает боковое сцепление, усиливает занос. */
+  wet?: number;
   roadEdge: number;
   roadEdgeMin?: number;
   roadEdgeMax?: number;
@@ -104,7 +118,9 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const latInertia = 10.4 * slow + 7.4 * fast;
   const lateralVelocity = body.lateralVelocity + (targetLat - body.lateralVelocity) * Math.min(1, dt * latInertia);
 
-  const grip = (spec.wideTires ? 0.82 : 1) * (spec.brake && spec.upgradedBrakes ? 0.65 : 1) / tireGrip;
+  const wet = clamp(Number(spec.wet) || 0, 0, 1);
+  const wetSlip = 1 + wet * 0.45;
+  const grip = (spec.wideTires ? 0.82 : 1) * (spec.brake && spec.upgradedBrakes ? 0.65 : 1) * wetSlip / tireGrip;
   // Центробежная сила растёт медленнее квадрата скорости: на 120+ км/ч она
   // больше не пересиливает руль. Наклон в сторону поворота (|steer|) ещё и
   // гасит её — чем активнее вход в дугу, тем увереннее байк держит шпильку.
@@ -116,7 +132,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
     ? dir * (spec.speed - 140) * (spec.isYura ? 0.025 : 0.018) * grip
     : 0;
   const slipDriftVel = lerp(body.slipDriftVel, (centrifugal + slip) * air, dt * 4.5);
-  let laneOffset = body.laneOffset + (lateralVelocity + slipDriftVel + wobblePenalty) * dt;
+  const laneOffset = body.laneOffset + (lateralVelocity + slipDriftVel + wobblePenalty) * dt;
 
   const minGiven = spec.roadEdgeMin;
   const maxGiven = spec.roadEdgeMax;

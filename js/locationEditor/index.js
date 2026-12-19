@@ -4,6 +4,7 @@
  * мышь и панель лежат в соседних файлах и пишут в него.
  */
 import * as THREE from 'three';
+import './editor.css';
 import { G } from '../state.js';
 import { attachOverrides } from './overrides.js';
 import { attachPointer } from './pointer.js';

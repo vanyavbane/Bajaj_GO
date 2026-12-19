@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
 
@@ -72,12 +73,8 @@ export function initPlayerStats() {
   let ready = false;
   const prevAch = new Map();
 
-  try {
-    const saved = JSON.parse(localStorage.getItem(STATS_KEY) || 'null');
-    if (saved) stats = normalizeStats(saved);
-  } catch {
-    stats = normalizeStats(null);
-  }
+  const saved = readJsonStorage(STATS_KEY, null);
+  if (saved) stats = normalizeStats(saved);
 
   function snapshotStats() {
     const base = {
@@ -92,12 +89,7 @@ export function initPlayerStats() {
 
   function saveStats(force = false) {
     if (!force && !dirty) return;
-    try {
-      localStorage.setItem(STATS_KEY, JSON.stringify(snapshotStats()));
-      dirty = false;
-    } catch {
-      // Приватный режим: статистика живёт до перезагрузки.
-    }
+    if (writeJsonStorage(STATS_KEY, snapshotStats())) dirty = false;
   }
 
   function seedPrevAchievements(list) {

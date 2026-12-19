@@ -51,15 +51,9 @@ export function initRoad() {
   G.placeOnRoad = placeOnRoad;
 
   /**
-   * Объект сбоку от дороги: lat уже снаружи кромки (G.roads.edge + зазор).
-   * Курс и уклон — как у дороги в этой точке.
+   * Объект сбоку от дороги: псевдоним placeOnRoad (lat уже снаружи кромки).
    */
-  function placeBeside(obj, s, lat, heightOffset = 0, extraYaw = 0, extraPitch = 0, extraRoll = 0) {
-    const here = G.roads.embed(s, lat);
-    orient(obj, here.fx, G.roads.slope(s), here.fz, here.rx, here.rz, extraYaw, extraPitch, extraRoll);
-    obj.position.set(here.x, here.y + heightOffset, here.z);
-  }
-  G.placeBeside = placeBeside;
+  G.placeBeside = placeOnRoad;
 
   /**
    * Объект на конкретной дороге сети, не на маршруте: машина на шоссе B,

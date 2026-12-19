@@ -1,8 +1,5 @@
 import { playerHalfWidth, worldMeters } from '../engine/ride/bike.js';
 import {
-  REPAIR_ALLOWED_BIOMES,
-  REPAIR_MIN_DIST,
-  REPAIR_SPREAD,
   repairAllowed,
   repairCollision,
   repairMark,

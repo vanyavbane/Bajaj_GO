@@ -32,7 +32,7 @@ function bake(mesh, rootInv) {
   }
   if (geo.getAttribute('color') && !mesh.material.vertexColors) geo.deleteAttribute('color');
   const count = geo.getAttribute('position').count;
-  let index = src.index ? Array.from(src.index.array) : Array.from({ length: count }, (_, i) => i);
+  const index = src.index ? Array.from(src.index.array) : Array.from({ length: count }, (_, i) => i);
   // Зеркальный масштаб выворачивает треугольники: возвращаем обход, иначе грань пропадёт.
   if (_m.determinant() < 0) {
     for (let i = 0; i + 2 < index.length; i += 3) {

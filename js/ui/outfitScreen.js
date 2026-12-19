@@ -4,7 +4,7 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, page } from '@bajajgo/design';
+import { button, icon, page } from '@bajajgo/design';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { applyOutfit, clampOutfitToAchievements, loadOutfit, normalizeOutfit, OUTFIT_COLORS, resetOutfit, saveOutfit } from '../outfit.js';
@@ -50,9 +50,9 @@ function startOutfitPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(0x1a2636, 1);
+  renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1a2636);
+  scene.background = null;
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x556677, 1.7));
   const key = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -205,7 +205,7 @@ export function renderOutfit() {
                     data-part="${cat.id}" data-color="${c.hex}" data-locked="${unlocked ? '0' : '1'}"
                     title="${title}" aria-label="${title}" ${unlocked ? '' : 'disabled'}>
                     <span style="background:${c.hex}"></span>
-                    ${unlocked ? '' : '<i class="outfit-lock" aria-hidden="true">🔒</i>'}
+                    ${unlocked ? '' : `<i class="outfit-lock" aria-hidden="true">${icon('lock-fill')}</i>`}
                   </button>`;
                 }).join('')}
               </div>

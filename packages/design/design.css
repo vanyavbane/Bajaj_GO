@@ -27,21 +27,57 @@
   --bf-bg-overlay: rgba(10, 14, 20, 0.78);
   --bf-bg-overlay-blur: rgba(10, 14, 20, 0.62);
   --bf-line: rgba(120, 160, 190, 0.35);
+  --bf-line-soft: rgba(120, 160, 190, 0.24);
   --bf-line-strong: rgba(150, 200, 230, 0.65);
   --bf-accent: #6fc3e8;
   --bf-accent-dim: rgba(111, 195, 232, 0.18);
+  --bf-accent-line: rgba(111, 195, 232, 0.5);
   --bf-signal: #f0b429;
+  --bf-signal-dim: rgba(240, 180, 41, 0.16);
+  --bf-signal-line: rgba(240, 180, 41, 0.55);
   --bf-danger: #e15b55;
   --bf-ok: #7fc97f;
+  --bf-ok-dim: rgba(127, 201, 127, 0.12);
+  --bf-ok-line: rgba(127, 201, 127, 0.45);
   --bf-text: #e8eef5;
   --bf-text-dim: #8fa3b8;
   --bf-text-mute: #5d7186;
 
-  /* --- BF3: типографика и геометрия --- */
+  /* --- BF3: поверхности (контролируются централизованно) --- */
+  --bf-surface-subtle: rgba(255, 255, 255, 0.03);
+  --bf-surface-card: rgba(255, 255, 255, 0.05);
+  --bf-surface-hover: rgba(255, 255, 255, 0.08);
+  --bf-surface-glass: rgba(10, 14, 20, 0.82);
+  --bf-surface-glass-strong: rgba(10, 14, 20, 0.9);
+  --bf-surface-glass-soft: rgba(10, 14, 20, 0.62);
+  --bf-surface-inset: rgba(8, 11, 16, 0.48);
+  --bf-surface-well: rgba(18, 26, 36, 0.7);
+  --bf-surface-danger: rgba(30, 14, 16, 0.85);
+  --bf-stage-bg: radial-gradient(ellipse at 50% 84%, rgba(111, 195, 232, 0.18), transparent 62%), rgba(5, 8, 12, 0.62);
+  --bf-track-bg: rgba(120, 160, 190, 0.28);
+
+  /* --- BF3: типографика, геометрия и слои --- */
   --ds-font: "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --bf-mono: "JetBrains Mono", "Consolas", ui-monospace, monospace;
   --ds-radius: 2px;
+  --ds-radius-xs: 1px;
+  --ds-radius-round: 50%;
   --bf-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  --z-fx: 6;
+  --z-hud: 8;
+  --z-controls: 12;
+  --z-toast: 14;
+  --z-overlay: 15;
+  --z-veil: 20;
+  --z-fatal: 30;
+
+  /* --- Игровые эффекты (вынесены из правил UI) --- */
+  --fx-veil: #070b14;
+  --fx-cam-bg: #050b14;
+  --fx-lightning-core: #e8f2ff;
+  --fx-lightning-mid: #b9d4ff;
+  --fx-stick-knob: rgba(111, 195, 232, 0.92);
+  --fx-stick-border: #f4fbff;
 
   /* --- Совместимость со старыми именами пакета --- */
   --ds-ink: var(--bf-bg-panel);

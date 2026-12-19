@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyBodycamValue, sanitizeBodycam } from './engine/graphics/bodycam.ts';
+import { applyBodycamValue, sanitizeBodycam } from './engine/graphics/bodycam.js';
 import {
   GRAPHICS_LABELS,
   applyGraphicsValue,
@@ -8,19 +8,12 @@ import {
   effectiveGraphics,
   materialTier,
   sanitizeGraphics
-} from './engine/graphics/quality.ts';
+} from './engine/graphics/quality.js';
 import { G } from './state.js';
+import { readStorage as readStored, writeStorage as writeStored } from './storage.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
 const BODYCAM_KEY = 'bajajGO_bodycam';
-
-function readStored(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-
-function writeStored(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* приватный режим */ }
-}
 
 function deviceHint() {
   return {
@@ -102,9 +95,7 @@ export function initGraphics() {
     const shadowsOn = draw.shadows !== 'off';
     G.renderer.shadowMap.enabled = shadowsOn;
     G.sunLight.castShadow = shadowsOn;
-    const shadowType = (draw.shadows === 'high' || draw.shadows === 'ultra')
-      ? THREE.PCFSoftShadowMap
-      : THREE.PCFShadowMap;
+    const shadowType = THREE.PCFShadowMap;
     const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}:${draw.shadowDistance}`;
     if (key !== shadowKey) {
       shadowKey = key;

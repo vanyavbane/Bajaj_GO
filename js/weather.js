@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { thunderDelay } from './engine/sound/audio.ts';
+import { thunderDelay } from './engine/sound/audio.js';
 import { G } from './state.js';
 
 /* =========================================================================
@@ -183,7 +183,7 @@ export function initWeather() {
 
     // Тротуар мочится тем же источником влаги, без второго блока в атмосфере.
     const walk = G.M && G.M.sidewalk;
-    if (walk && walk.isMeshStandardMaterial) {
+    if (walk instanceof THREE.MeshStandardMaterial) {
       if (walk.userData.baseRoughness == null) walk.userData.baseRoughness = walk.roughness;
       if (!walk.userData.baseColor) walk.userData.baseColor = walk.color.clone();
       const walkWet = Math.max(w, state.rain * 0.85);

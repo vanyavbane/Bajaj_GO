@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { isWalkerBike } from './engine/ride/walker.ts';
+import { isWalkerBike } from './engine/ride/walker.js';
 import { G } from './state.js';
 import { buildMotorcycle } from './models/motorcycle/index.js';
 import { buildQuteExterior } from './models/qute.js';
 import { buildCockpits } from './models/cockpit.js';
+import { initExternalModels } from './models/gltfLoader.js';
 
 export function initBike() {
   /* =========================================================================
@@ -229,4 +230,5 @@ export function initBike() {
   }
   G.applyBikeVariant = applyBikeVariant;
   G.applyVisualTuningToModel = applyVisualTuningToModel;
+  initExternalModels();
 }

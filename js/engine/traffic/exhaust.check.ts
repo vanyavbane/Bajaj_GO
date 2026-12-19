@@ -1,11 +1,9 @@
+import { assert } from '../check.ts';
 /**
  * Выхлоп трафика: доли 30/10 и стабильность броска.
  */
 import { EXHAUST_PARAMS, isTruckTraffic, rollTrafficSmoke, smokeChanceFor } from './exhaust.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 

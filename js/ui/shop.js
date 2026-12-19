@@ -6,8 +6,8 @@
 import { button, chip, page, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
-import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.ts';
-import { canCustomizeBike } from '../customization.js';
+import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.js';
+import { canCustomizeBike } from '../customization/index.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
 import { showScreen } from './screen.js';

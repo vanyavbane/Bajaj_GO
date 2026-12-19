@@ -14,6 +14,7 @@
  *   contact.js — встреча с байком: перелёт, ДТП, near miss
  *   look.js    — мигалка, LOD, колёса
  * ========================================================================= */
+import { draftFromCar } from '../engine/ride/draft.js';
 import { playerHalfWidth } from '../engine/ride/bike.js';
 import {
   ONCOMING_PARAMS,
@@ -68,6 +69,7 @@ function updateTraffic(dt, now, isQute) {
   const reactionActive = !!(G.started && !G.ended && !G.paused && !G.uiModal);
   const playerOnOncoming = reactionActive && riderDirection() === 'against';
   const flashers = flashersOf(playerOnOncoming);
+  let bestDraft = 0;
 
   for (let i = 0; i < G.trafficPool.length; i++) {
     const car = G.trafficPool[i];
@@ -239,11 +241,25 @@ function updateTraffic(dt, now, isQute) {
 
     showDetail(car, distToPlayer, step);
 
-    // Столкновения — только с машинами на маршруте байка: под мостом и на соседнем шоссе их нет.
+    // Столкновения и слипстрим — только с машинами на маршруте байка.
     if (odo == null) continue;
     if (menuDemo || G.ended) continue;
+    if (!oncoming && !tumbling && !G.jumpState.airborne) {
+      const gapM = (odo - car.model.halfLength) - G.playerS;
+      if (gapM > 0.5 && gapM < 30) {
+        const d = draftFromCar(G.speed, {
+          gapM,
+          dLat: Math.abs(carLat - G.laneOffset),
+          halfWidth: car.model.halfWidth,
+          roofHeight: car.model.roofHeight,
+          oncoming: false
+        });
+        if (d > bestDraft) bestDraft = d;
+      }
+    }
     meetBike(car, odo, carLat, oncoming, playerHalfW);
   }
+  G.draftTarget = bestDraft;
 }
 
 export function initTraffic() {

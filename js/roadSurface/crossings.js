@@ -102,7 +102,9 @@ export function initCrossings() {
     key = next;
     for (const child of [...group.children]) {
       group.remove(child);
-      child.traverse((o) => o.geometry?.dispose());
+      child.traverse((o) => {
+        if ('geometry' in o && o.geometry) /** @type {{ dispose(): void }} */ (o.geometry).dispose();
+      });
     }
     for (const c of near) {
       drawCrossing(c);

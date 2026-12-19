@@ -4,17 +4,9 @@
 // сколько раз перерисовано небо и собран PMREM, кадр p50/p95/p99/макс,
 // цену смены уровня автокачества и профиль шагов кадра (G.frameProfile).
 // Запуск: npm run frames [-- low|medium|high|ultra]. Цифры — для «до и после».
-import { spawnSync } from 'node:child_process';
-import { openGame, root } from './headless.mjs';
+import { ensureBuilt, openGame } from './headless.mjs';
 
-if (!process.env.BAJAJ_BUILT) {
-  const build = spawnSync('npm', ['run', '-s', 'build'], { cwd: root, encoding: 'utf8' });
-  if (build.status !== 0) {
-    console.error(build.stderr || build.stdout);
-    process.exit(1);
-  }
-  process.env.BAJAJ_BUILT = '1';
-}
+ensureBuilt();
 
 const preset = ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
 const { cdp, stop } = await openGame();

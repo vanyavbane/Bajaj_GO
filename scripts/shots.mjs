@@ -4,21 +4,13 @@
 // «до и после» правок интерфейса: глазами, файлы — в папке из аргумента.
 //
 // Запуск: npm run shots -- <папка>   (сам собирает игру; BAJAJ_BUILT=1 — без сборки)
-import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { openGame, root } from './headless.mjs';
+import { ensureBuilt, openGame, root } from './headless.mjs';
 
 const out = resolve(process.argv[2] || join(root, 'shots'));
 await mkdir(out, { recursive: true });
-if (!process.env.BAJAJ_BUILT) {
-  const build = spawnSync('npm', ['run', '-s', 'build'], { cwd: root, encoding: 'utf8' });
-  if (build.status !== 0) {
-    console.error(build.stderr || build.stdout);
-    process.exit(1);
-  }
-  process.env.BAJAJ_BUILT = '1';
-}
+ensureBuilt();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const VIEWPORTS = [

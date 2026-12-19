@@ -1,7 +1,8 @@
 import { shortfall } from './engine/economy/money.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
-import { WALKER_ID, WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.ts';
+import { WALKER_ID, WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.js';
 import { G } from './state.js';
+import { readJsonStorage, readStorage, writeJsonStorage, writeStorage } from './storage.js';
 
 export function initCatalog() {
 
@@ -193,37 +194,24 @@ export function initCatalog() {
   // Стартовый мотоцикл для новых игроков — бесплатный Boxer 100 ES.
   // Старые сохранения со списком ns125 продолжают работать как есть.
   const STARTER_BIKE_ID = 'boxer100es';
-  const storedBank = Number(localStorage.getItem('bajajGO_bank'));
+  const storedBank = Number(readStorage('bajajGO_bank'));
   G.bankPoints = Number.isFinite(storedBank) && storedBank > 0 ? Math.floor(storedBank) : 0;
-  G.ownedBikes = [];
-  try {
-    G.ownedBikes = JSON.parse(localStorage.getItem('bajajGO_owned') || '["boxer100es"]');
-    if (!Array.isArray(G.ownedBikes) || !G.ownedBikes.length) G.ownedBikes = [STARTER_BIKE_ID];
-  } catch {
-    G.ownedBikes = [STARTER_BIKE_ID];
-  }
+  const rawOwned = readJsonStorage('bajajGO_owned', [STARTER_BIKE_ID]);
+  G.ownedBikes = Array.isArray(rawOwned) && rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
   G.ownedBikes = G.ownedBikes.filter(id => G.bikeCatalog.some(b => b.id === id));
   if (!G.ownedBikes.length) G.ownedBikes = [STARTER_BIKE_ID];
-  G.selectedBikeId = localStorage.getItem('bajajGO_selected') || STARTER_BIKE_ID;
+  G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
   if (!G.bikeCatalog.some(b => b.id === G.selectedBikeId) || !G.ownedBikes.includes(G.selectedBikeId)) {
     G.selectedBikeId = G.ownedBikes[0];
   }
 
-  G.customColors = {};
-  try {
-    G.customColors = JSON.parse(localStorage.getItem('bajajGO_colors') || '{}') || {};
-  } catch {
-    G.customColors = {};
-  }
+  const rawColors = readJsonStorage('bajajGO_colors', /** @type {Record<string, number>} */ ({}));
+  G.customColors = rawColors && typeof rawColors === 'object' ? rawColors : {};
 
   // Хранилище тюнинга по каждому мотоциклу отдельно: { ns125: { owned: [...], installed: [...] }, ... }
-  let bikeTuningData = {};
-  try {
-    bikeTuningData = JSON.parse(localStorage.getItem('bajajGO_tuning') || '{}') || {};
-  } catch {
-    bikeTuningData = {};
-  }
+  const rawTuning = readJsonStorage('bajajGO_tuning', {});
+  const bikeTuningData = rawTuning && typeof rawTuning === 'object' ? rawTuning : {};
 
   function getBikeTuningRecord(bikeId) {
     if (!bikeTuningData[bikeId] || typeof bikeTuningData[bikeId] !== 'object') {
@@ -361,7 +349,7 @@ export function initCatalog() {
   }
   G.getBikeEffectiveStats = getBikeEffectiveStats;
 
-  const savedCamera = localStorage.getItem('bajajGO_camera');
+  const savedCamera = readStorage('bajajGO_camera');
   G.cameraMode = savedCamera === 'third' ? 'third' : 'cockpit';
 
   function selectedBike() {
@@ -371,19 +359,13 @@ export function initCatalog() {
 
   function saveGarage() {
     if (!Number.isFinite(G.bankPoints) || G.bankPoints < 0) G.bankPoints = 0;
-    localStorage.setItem('bajajGO_bank', String(Math.floor(G.bankPoints)));
-    localStorage.setItem('bajajGO_owned', JSON.stringify(G.ownedBikes));
-    localStorage.setItem('bajajGO_selected', G.selectedBikeId);
-    localStorage.setItem('bajajGO_lighting', JSON.stringify(G.graphics));
-    localStorage.setItem('bajajGO_camera', G.cameraMode);
-    localStorage.setItem('bajajGO_colors', JSON.stringify(G.customColors));
-    localStorage.setItem('bajajGO_tuning', JSON.stringify(bikeTuningData));
-    if (G.bikeCustomization && typeof G.bikeCustomization === 'object') {
-      localStorage.setItem('bajajGO_customization', JSON.stringify({
-        bikeCustomization: G.bikeCustomization,
-        ownedStickers: Array.isArray(G.ownedStickers) ? G.ownedStickers : []
-      }));
-    }
+    writeStorage('bajajGO_bank', String(Math.floor(G.bankPoints)));
+    writeJsonStorage('bajajGO_owned', G.ownedBikes);
+    writeStorage('bajajGO_selected', G.selectedBikeId);
+    writeJsonStorage('bajajGO_lighting', G.graphics);
+    writeStorage('bajajGO_camera', G.cameraMode);
+    writeJsonStorage('bajajGO_colors', G.customColors);
+    writeJsonStorage('bajajGO_tuning', bikeTuningData);
   }
   G.saveGarage = saveGarage;
 }

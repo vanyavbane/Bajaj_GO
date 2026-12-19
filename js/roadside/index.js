@@ -9,7 +9,6 @@
  *   models.js   — здания, щиты, фонари
  *   slots.js    — 24 слота вдоль трассы
  * ========================================================================= */
-import * as THREE from 'three';
 import { initCityDecor } from '../decor/city.js';
 import { initSignSites } from '../decor/signs.js';
 import { G } from '../state.js';
@@ -32,7 +31,6 @@ export function initRoadside() {
   const SITE_VIEW_M = 600;
 
   function updateRoadside() {
-    const recycleSpan = G.NUM_ROADSIDE_SLOTS * G.SLOT_STEP;
     // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.js).
     const bike = G.bikeRoot.position;
     const nearestLampPositions = G.roadChunks ? G.roadChunks.lampsNear(bike.x, bike.z, 95) : [];

@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
 import { RoadNetwork, ZONE_M } from './network.ts';
 import type { Ride } from './network.ts';
@@ -6,9 +7,6 @@ import type { Road } from './road.ts';
 import { Trip } from './trip.ts';
 import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);
@@ -319,34 +317,32 @@ log?.('network ok');
 }
 
 /* ---------- Земля развязки не накрывает дороги, ушедшие вниз ---------- */
-{
-  // Раньше квадрат был 1800 м: на краях шоссе снова шли волнами и проваливались под траву
-  // на 10–48 м, и байк ехал под землёй.
-  for (let biome = 0; biome < BIOMES.length; biome++) {
-    if (!BIOMES[biome]!.route) continue;
-    const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome, visits: zeros(), firstDiverge: 900 });
-    const host = net.firstRoad();
-    net.layInterchange(host.id);
-    // Следующие развязки тоже кладутся: их дороги могут зайти в квадрат первой.
-    for (const road of net.all()) if (road.kind === 'highway') net.layInterchange(road.id);
-    const c = net.crossings().find((x) => x.over === host)!;
-    const g = net.groundAround(c);
-    const p = c.over.pose(c.overS);
-    const inside = (q: { x: number; z: number }) => {
-      const dx = q.x - p.x;
-      const dz = q.z - p.z;
-      return Math.max(Math.abs(dx * p.fx + dz * p.fz), Math.abs(dx * p.rx + dz * p.rz)) < g.half;
-    };
-    for (const road of net.all()) {
-      for (let s = 0; s <= road.length; s += 2) {
-        const q = road.pose(s);
-        if (inside(q)) assert(q.y >= g.y, `${BIOMES[biome]!.id}: ${road.id}@${s} на ${q.y.toFixed(2)} м — под землёй развязки`);
-      }
+// Раньше квадрат был 1800 м: на краях шоссе снова шли волнами и проваливались под траву
+// на 10–48 м, и байк ехал под землёй.
+for (let biome = 0; biome < BIOMES.length; biome++) {
+  if (!BIOMES[biome]!.route) continue;
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome, visits: zeros(), firstDiverge: 900 });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  // Следующие развязки тоже кладутся: их дороги могут зайти в квадрат первой.
+  for (const road of net.all()) if (road.kind === 'highway') net.layInterchange(road.id);
+  const c = net.crossings().find((x) => x.over === host)!;
+  const g = net.groundAround(c);
+  const p = c.over.pose(c.overS);
+  const inside = (q: { x: number; z: number }) => {
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    return Math.max(Math.abs(dx * p.fx + dz * p.fz), Math.abs(dx * p.rx + dz * p.rz)) < g.half;
+  };
+  for (const road of net.all()) {
+    for (let s = 0; s <= road.length; s += 2) {
+      const q = road.pose(s);
+      if (inside(q)) assert(q.y >= g.y, `${BIOMES[biome]!.id}: ${road.id}@${s} на ${q.y.toFixed(2)} м — под землёй развязки`);
     }
-    const ramp = host.divergeHere()!.ramp;
-    for (let s = ramp.drivable().from; s <= ramp.drivable().to; s += 5) {
-      assert(inside(ramp.pose(s)), `${BIOMES[biome]!.id}: земля развязки не накрывает съезд @${s.toFixed(0)} (полуширина ${g.half.toFixed(0)})`);
-    }
+  }
+  const ramp = host.divergeHere()!.ramp;
+  for (let s = ramp.drivable().from; s <= ramp.drivable().to; s += 5) {
+    assert(inside(ramp.pose(s)), `${BIOMES[biome]!.id}: земля развязки не накрывает съезд @${s.toFixed(0)} (полуширина ${g.half.toFixed(0)})`);
   }
 }
 

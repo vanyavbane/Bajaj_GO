@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Развязка в каждом биоме: зона (zone.ts), узлы и проезд через них.
  *
@@ -16,9 +17,6 @@ import { RoadNetwork } from './network.ts';
 import type { HandoffEvent, Ride } from './network.ts';
 import { headingDelta } from './path.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);

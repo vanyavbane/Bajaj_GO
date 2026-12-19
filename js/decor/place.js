@@ -13,12 +13,11 @@ import { cityWeightOf, metroWeightOf, mixWeight } from '../engine/road/dressing.
 import { SHOULDER, shoulderHeight, shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor } from '../engine/world/decor.js';
+import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
-/** Дальше этого чужой асфальт сбоку не ищется: «препятствия нет». */
-const FREE_OPEN_M = 95;
 
 function smooth01(v) {
   const t = Math.max(0, Math.min(1, v));
@@ -69,13 +68,7 @@ export function roadPlace(road) {
     if (here) return here;
     let free = FREE_OPEN_M;
     if (net.inJunction(road, grid, 260)) {
-      const e = edge(grid, sign);
-      for (let d = 1; d <= FREE_OPEN_M; d += 3) {
-        if (!clearAt(grid, e + sign * d, 0.5)) {
-          free = Math.max(0, d - 2);
-          break;
-        }
-      }
+      free = freeBeyond(road, grid, sign, edge(grid, sign));
     }
     here = {
       side: sign,
@@ -108,7 +101,14 @@ export function roadPlace(road) {
       const depth = Math.max(want, band.min + inset);
       if (depth + inset > band.max) return null;
       const sign = side < 0 ? -1 : 1;
-      return edge(s, sign) + sign * depth;
+      const lat = edge(s, sign) + sign * depth;
+      // В зоне развязки проверяем реальный габарит дома (центр + перед/зад), чтобы углы не вылезали на чужое шоссе.
+      if (net.inJunction(road, s, 260)) {
+        const margin = inset + 1.2;
+        if (!clearAt(s, lat, margin)) return null;
+        if (inset > 2 && (!clearAt(s - inset, lat, margin) || !clearAt(s + inset, lat, margin))) return null;
+      }
+      return lat;
     },
 
     /** Лес и горы: глубина за кромкой не в ряду домов, не в воде, не на чужой дороге. */
@@ -131,12 +131,14 @@ export function roadPlace(road) {
       return fitDecor({ ...here, edge: edge(s, side < 0 ? -1 : 1), box, yaw, scale, extra });
     },
 
-    /** Точка на depth метров за кромкой, если она не на чужом асфальте. */
-    flank(s, side, depth) {
+    /** Точка на depth метров за кромкой, если весь габарит (margin, halfAlong) не залезает на чужой асфальт. */
+    flank(s, side, depth, margin = 1.5, halfAlong = 0) {
+      if (road.crossingAt(s, Math.max(12, halfAlong + 4)) != null) return null;
       const sign = side < 0 ? -1 : 1;
       const e = edge(s, sign);
       const lat = e + sign * Math.max(0, Number.isFinite(depth) ? depth : 0);
-      if (!clearAt(s, lat, 1.5)) return null;
+      if (!clearAt(s, lat, margin)) return null;
+      if (halfAlong > 1 && (!clearAt(s - halfAlong, lat, margin) || !clearAt(s + halfAlong, lat, margin))) return null;
       return { edge: e, lat };
     },
 

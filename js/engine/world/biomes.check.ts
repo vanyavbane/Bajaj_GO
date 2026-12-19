@@ -1,10 +1,8 @@
+import { assert } from '../check.ts';
 import { BIOME_NEXT, BIOMES, laneLayoutOf, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
 import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from '../road/lanes.ts';
 import { stepTrafficCar } from '../traffic/traffic.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const ids = ['city', 'field', 'forest', 'mountain', 'mkad', 'embankment', 'cable_bridge', 'tunnel'] as const;
 assert(BIOMES.length === ids.length, 'в каталоге восемь локаций, порядок совпадает с сохранением');

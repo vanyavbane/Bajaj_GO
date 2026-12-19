@@ -9,10 +9,10 @@
  *   pose.js       — посадка байка на дорогу и вращение колёс
  *   driftSmoke.js — дым дрифта
  * ========================================================================= */
-import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.ts';
+import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.js';
 import { oncomingMultiplier } from '../engine/ride/rules.js';
-import { isWalkerBike } from '../engine/ride/walker.ts';
-import { blankStuntState } from '../engine/ride/stunts.ts';
+import { isWalkerBike } from '../engine/ride/walker.js';
+import { blankStuntState } from '../engine/ride/stunts.js';
 import { G } from '../state.js';
 import { resetDriftSmoke } from './driftSmoke.js';
 import { advanceMenuDemo } from './menuDemo.js';

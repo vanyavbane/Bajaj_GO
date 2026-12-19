@@ -3,6 +3,7 @@
  * -------------------------------------------------------------------------
  * Фанфара и компактная плашка сверху по центру: дорогу не закрывает.
  * ========================================================================= */
+import { icon } from '@bajajgo/design';
 import { G } from '../state.js';
 
 const achQueue = [];
@@ -14,7 +15,7 @@ function ensureAchEl() {
   achEl = document.createElement('div');
   achEl.className = 'ach-toast';
   achEl.innerHTML = `
-    <span class="ach-toast-cup" aria-hidden="true">🏆</span>
+    <span class="ach-toast-cup" aria-hidden="true">${icon('trophy')}</span>
     <span class="ach-toast-copy"><small>Достижение</small><b class="ach-toast-title"></b></span>
   `;
   document.body.appendChild(achEl);
@@ -41,7 +42,11 @@ function showNextAchievement() {
   const item = achQueue.shift();
   const el = ensureAchEl();
   el.querySelector('.ach-toast-title').textContent = item.title || 'Достижение';
-  el.querySelector('.ach-toast-cup').textContent = item.icon || '🏆';
+  const cup = el.querySelector('.ach-toast-cup');
+  if (cup) {
+    if (item.icon) cup.textContent = item.icon;
+    else cup.innerHTML = icon('trophy');
+  }
   el.classList.remove('is-in', 'is-out');
   // перезапуск анимации
   void el.offsetWidth; // eslint-disable-line no-unused-expressions

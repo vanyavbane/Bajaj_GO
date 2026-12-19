@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { jumpBonus, HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed } from '../engine/ride/rules.js';
 import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engine/ride/bike.js';
+import { impulseLanding } from '../engine/ride/suspension.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import { G } from '../state.js';
 
@@ -13,11 +14,12 @@ const $ = G.$;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
 let jumpLineShown = '';
 
-function finishJumpLanding() {
+function finishJumpLanding(impactVy = -4) {
   G.endSlowMo();
   if (G.audio) G.audio.playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
   const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
+  G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
 
   if (G.jumpState.carsJumped > 0 || jumpDist > 16) {
     const count = G.jumpState.carsJumped;
@@ -97,13 +99,14 @@ export function rideRamps(prevS, bike) {
 /** Полёт (с бонусом в живой строке и посадкой) или посадка на дорогу/настил. */
 export function stepAirOrGround(dt, surfaceRampHeight) {
   if (G.jumpState.airborne) {
+    const preVy = G.jumpState.vy;
     const air = stepJump(G.jumpState, dt, G.keys.gas, G.keys.brake);
     G.jumpState.vy = air.vy;
     G.jumpState.height = air.height;
     G.jumpState.pitch = air.pitch;
 
     if (air.landed) {
-      finishJumpLanding();
+      finishJumpLanding(preVy);
     } else {
       const jumpDistNow = Math.max(0, G.playerS - G.jumpState.startS);
       const count = G.jumpState.carsJumped;

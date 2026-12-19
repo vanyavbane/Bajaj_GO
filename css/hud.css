@@ -33,7 +33,7 @@
 
   position: fixed;
   inset: 0;
-  z-index: 12;
+  z-index: var(--z-controls);
   pointer-events: none;
   display: grid;
   grid-template-columns: minmax(0, var(--hud-side)) minmax(0, 1fr) minmax(0, var(--hud-side));

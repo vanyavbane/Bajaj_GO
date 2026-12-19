@@ -249,7 +249,7 @@ export function initEmbankmentDecor() {
       const yaw = (rng() - 0.5) * 0.03;
       const roll = rng();
       const kind = roll < 0.4 ? 'emb:turq' : roll < 0.75 ? 'emb:beige' : 'emb:yellow';
-      const flank = rp.flank(s, -1, CFG.FACADE_DEPTH);
+      const flank = rp.flank(s, -1, CFG.FACADE_DEPTH, dep * 0.5 + 2.0, w * 0.5);
       if (flank) put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
     }
 
@@ -258,7 +258,7 @@ export function initEmbankmentDecor() {
       const s = from + d;
       const k = embK(rp, s);
       if (k < 0.03) continue;
-      const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH);
+      const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.5, 4);
       if (flank) put('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
     }
     for (let d = 0; d < len; d += 16) {

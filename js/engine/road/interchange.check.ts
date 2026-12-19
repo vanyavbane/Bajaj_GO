@@ -1,9 +1,7 @@
+import { assert } from '../check.ts';
 import { Path, bend, headingDelta, sidestep, straight } from './path.ts';
 import { INTERCHANGE, divergeGap, hump, layInterchange, rampBlend, rampLaneOpen } from './interchange.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 /* ---------- Path ---------- */
 

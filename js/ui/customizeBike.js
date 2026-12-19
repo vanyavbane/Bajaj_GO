@@ -23,7 +23,7 @@ import {
   purchaseSticker,
   stickerDataUrl,
   unlockLabel
-} from '../customization.js';
+} from '../customization/index.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 
@@ -233,7 +233,7 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
             : '';
         })
         .join(''),
-    exhaust: choiceGrid('Выхлоп', cards(EXHAUST_OPTIONS, current.exhaust, 'exhaust', (o, u) => glyphPreview('wind', null, u)))
+    exhaust: choiceGrid('Выхлоп', cards(EXHAUST_OPTIONS, current.exhaust, 'exhaust', (_o, u) => glyphPreview('wind', null, u)))
       + choiceGrid('Цвет дыма', cards(SMOKE_COLORS, current.smokeColor, 'smokeColor', smokePreview))
       + `<p class="customize-hint">${G.seasonPassActive
         ? 'Цветной дым активен: сезонный пропуск получен.'
@@ -266,7 +266,9 @@ export function renderBikeCustomization(bikeId = G.shopPreviewId || G.selectedBi
   const tabGroup = overlay.querySelector('wa-tab-group.ds-tabs');
   if (tabGroup) {
     tabGroup.addEventListener('wa-tab-show', (event) => {
-      const name = /** @type {any} */ (event).detail && /** @type {any} */ (event).detail.name;
+      const name = event instanceof CustomEvent && event.detail && typeof event.detail.name === 'string'
+        ? event.detail.name
+        : '';
       if (name) activeTab = name;
     });
   }

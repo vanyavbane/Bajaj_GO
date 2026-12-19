@@ -1,3 +1,5 @@
+declare module '*.css';
+
 interface ImportMeta {
   env?: { DEV?: boolean };
   /** Vite: импорт набора файлов по маске во время сборки. */

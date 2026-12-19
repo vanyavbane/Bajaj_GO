@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Ремонт дороги: отметка спавна, запретные соседи, очередь и попадание.
  * Чистая логика не зависит от Three.js и DOM, поэтому проверяется отдельно.
@@ -16,9 +17,6 @@ import {
   type RepairSiteInput,
 } from './repair.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 assert(REPAIR_MIN_DIST === 3500 && REPAIR_SPREAD === 500, 'порог 3500 ± 500 м');
 assert(repairMark(0) === 3000 && repairMark(1) === 4000, 'окно отметки');

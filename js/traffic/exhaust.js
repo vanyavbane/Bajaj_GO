@@ -238,7 +238,7 @@ function updateParticle(p, dt) {
   p.y += p.vy * dt;
   p.z += p.vz * dt;
   p.size = p.size0 * (1 + age * P.growthPerLife);
-  p.opacity = p.opacity0 * Math.pow(1 - age, P.fadePower);
+  p.opacity = p.opacity0 * (1 - age) ** P.fadePower;
   return true;
 }
 

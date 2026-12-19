@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import type { AudioSettings } from './engine/sound/audio.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
+import type { SuspensionState } from './engine/ride/suspension.ts';
+import type { WorldContact } from './engine/world/surface.ts';
 import type { WalkerStepState } from './engine/ride/walker.ts';
 import type { BiomeDef, TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
@@ -82,6 +84,13 @@ export type VehicleKind = 'bike' | 'qute' | 'yura';
 export interface RiderRigApi {
   applyRide(): void;
   applyWalk(phaseTime: number): void;
+  joints?: {
+    hips: THREE.Group;
+    torso: THREE.Group;
+    head: THREE.Group;
+    helmet: THREE.Group;
+    sides: Record<string, unknown>;
+  };
 }
 
 /** Внешняя модель мотоцикла: обычный Pulsar, простой Boxer или чоппер Avenger. */
@@ -338,7 +347,7 @@ export interface AdManagerSlot {
   /** Материал стенда: AdManager меняет map у видео при приближении/удалении. */
   material?: THREE.MeshStandardMaterial;
   /** Внутренний слот обочины (roadsideSlots[i]) — для дистанции и видимости. */
-  slot?: any;
+  slot?: { idx?: number; s?: number; billboard?: { group?: THREE.Object3D }; overhead?: { group?: THREE.Object3D } };
   /** Смещение стенда от slot.s (у билборда +6 м, у портала 0). */
   sOffset?: number;
   /** Уникальный id стенда в пуле. */
@@ -356,7 +365,7 @@ export interface AdManagerBanner {
   posterTexture?: THREE.Texture;
   bannerId: string;
   file: string;
-  banner?: any;
+  banner?: Record<string, unknown>;
 }
 
 export interface AdManagerStats {
@@ -576,8 +585,8 @@ export interface GameState {
     colorHex: number;
     timer: number;
   };
-  playerTireMat?: THREE.Material;
-  playerTreadMat?: THREE.Material;
+  playerTireMat?: THREE.MeshStandardMaterial;
+  playerTreadMat?: THREE.MeshStandardMaterial;
   bikeChassisGroup?: THREE.Group;
   bikeStickerGroup?: THREE.Group;
   shopPreviewStickerGroup?: THREE.Group | null;
@@ -594,6 +603,17 @@ export interface GameState {
   ended: boolean;
   /** Ножная коробка: передача и обороты общие для тахометра и двигателя. */
   gearbox: GearboxState;
+  /** Пружинно-демпферная подвеска байка. */
+  suspension?: SuspensionState;
+  /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
+  worldContact?: WorldContact;
+  /** Сила воздушного мешка (слипстрима), 0…1. */
+  draft?: number;
+  draftTarget?: number;
+  isBraking?: boolean;
+  frontSteerGroup?: THREE.Group;
+  loadExternalBikeModel?: (url: string, opts?: { targetLength?: number; targetHeight?: number }) => Promise<THREE.Group | null>;
+  clearExternalBikeModel?: () => void;
   /** Фаза походки и число касаний дороги для пешего варианта. */
   walkerStep: WalkerStepState;
   bikeThirdPersonRider?: THREE.Group;
@@ -686,12 +706,127 @@ export interface GameState {
   applyPostFxSize: () => void;
   inTunnel: boolean;
   smoothstep: (edge0: number, edge1: number, x: number) => number;
-  M: Record<string, THREE.Material>;
+  M: {
+    road: THREE.MeshStandardMaterial;
+    chrome: THREE.MeshStandardMaterial;
+    glass: THREE.MeshStandardMaterial;
+    headlightMat: THREE.MeshStandardMaterial;
+    rubber: THREE.MeshStandardMaterial;
+    rubberDark: THREE.MeshStandardMaterial;
+    grass: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+    sidewalk: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+    [key: string]: THREE.Material;
+  };
 
   /** Реклама из папки AdManager/ и будущих внешних провайдеров. */
   AdManager: AdManagerApi;
   updateAdManager: (dt: number) => void;
 
+  /** Сезонный пропуск (js/seasonPass.ts + js/engine/economy/seasonPass.ts). */
+  seasonPassActive: boolean;
+  seasonPassUnlockedCosmetics: string[];
+  getSeasonPass: () => import('./engine/economy/seasonPass.js').SeasonPassSnapshot;
+  syncSeasonPass: () => void;
+  creditSeasonPassDistance: () => number;
+  resetRunSeasonPass: () => void;
+  tickSeasonPass: (dt: number) => void;
+  claimSeasonReward: (levelOrKey: number | string) => boolean;
+  getFreeTuningTokens: () => number;
+  consumeFreeTuningToken: () => boolean;
+  getTowTokens: () => number;
+  consumeTowToken: () => boolean;
+
+  /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.js). */
+  fuelM: number;
+  limpMode: boolean;
+  bankedOrderRun: number;
+  LIMP_MAX_SPEED: number;
+  paused: boolean;
+  uiModal: boolean;
+  modalKind: string | null;
+  currentScreen: string;
+  startGame: () => void;
+  crashGame: (reason?: string) => void;
+  togglePause: () => void;
+  resumeGame: () => void;
+  closeOverlayToGame: () => void;
+  prepareRunEconomy: () => void;
+  tickEconomy: (dt: number, traveled?: number) => void;
+  tickOrder: (dt: number) => void;
+  updateEcoHud: (now?: number) => void;
+  updateExitWorld: (dt: number) => void;
+  updateDeliveryMarker: () => void;
+  showEcoToast: (text: string, bad?: boolean, sub?: string) => void;
+
+  /** Рендер и графика (js/render/, js/graphics.js). */
+  frameProfile: import('./render/frame.js').FrameProfile;
+  environmentStats: import('./render/environment.js').EnvironmentStats;
+  governorState: () => Record<string, unknown>;
+  tierClone: (key: string, patch?: (m: THREE.Material) => void) => THREE.Material;
+  applyGraphics: () => void;
+  warmAll: () => void;
+  warmShaders: () => void;
+  paintEnvironment: (top?: THREE.Color, mid?: THREE.Color, bot?: THREE.Color) => void;
+  applyMaterialTier: (tier: 'pbr' | 'lite') => void;
+  setEnvironmentMode: (mode: string) => void;
+  updateGovernor: (dt: number) => void;
+  materialTierName: () => string;
+  loadLevel: number;
+  drawDistanceMeters: number;
+  lodDistance: number;
+  decorDensityFactor: number;
+  fogEnabled: boolean;
+  fogDensityMul: number;
+  fogRangeScale: number;
+  activeLampBudget: number;
+  saveBodycam: () => void;
+  setBodycamValue: (key: string, value: unknown) => void;
+  chooseGraphics: (key: string, raw?: unknown) => void;
+  setGraphicsValue: (key: string, value: unknown) => void;
+  setGraphicsLoad: (level: number) => void;
+  graphicsLabel: string;
+
+  /** Экраны и предпросмотр (js/ui/, js/shopPreview.js). */
+  renderPauseMenu: () => void;
+  renderSettings: (tab?: string, from?: string) => void;
+  leaveSettings: () => void;
+  renderCameraSettings: (returnFn?: () => void) => void;
+  leaveCameraSettings: () => void;
+  renderCameraPreview: (now: number) => void;
+  openShopPreview: (bikeId: string) => void;
+  closeShopPreview: () => void;
+  renderShopPreview: (bikeId?: string) => void;
+
+  /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.js). */
+  outfit: import('./outfit.js').OutfitColors;
+  outfitParts: {
+    helmetMat?: THREE.MeshStandardMaterial;
+    visorMat?: THREE.MeshStandardMaterial;
+    jacketMat?: THREE.MeshStandardMaterial;
+    stripeMat?: THREE.MeshStandardMaterial;
+    pantsMat?: THREE.MeshStandardMaterial;
+    bootsMat?: THREE.MeshStandardMaterial;
+    gloveMat?: THREE.MeshStandardMaterial;
+    soleMat?: THREE.MeshStandardMaterial;
+    skinMat?: THREE.MeshStandardMaterial;
+  };
+  getBikeMileage: (bikeId?: string) => number;
+  creditRunMileage: () => void;
+  resetRunMileage: () => void;
+  savePlayerStats: (force?: boolean) => void;
+  tickPlayerStats: (dt: number) => void;
+  resetRunPlayerStats: () => void;
+  onAchievementUnlock: (item: { id?: string; title?: string; icon?: string; level?: number; unlocked?: boolean; type?: string }) => void;
+
+  /** Редактор локаций (только в DEV). */
+  locationEditorActive?: boolean;
+  editorCamera?: THREE.PerspectiveCamera;
+  openLocationEditor?: (opts?: { from?: string }) => void;
+  updateLocationEditor?: (dt: number, now?: number) => void;
+  applyLocationEditorOverrides?: () => void;
+  onEditorResize?: (w: number, h: number) => void;
+
+  // biome-ignore lint/suspicious/noExplicitAny: оставшиеся динамические поля G.* из JS-модулей переносятся в интерфейс постепенно.
   [key: string]: any;
 }
 
@@ -780,3 +915,16 @@ export interface RoadsApi {
 }
 
 export type { BiomeMix };
+
+declare global {
+  interface WaTabGroupElement extends HTMLElement {
+    active?: string;
+  }
+
+  interface Window {
+    __BAJAJ_AD_MANIFEST__?: {
+      billboards?: unknown;
+      overheads?: unknown;
+    } | null;
+  }
+}

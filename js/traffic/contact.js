@@ -41,6 +41,18 @@ export function meetBike(car, odo, carLat, oncoming, playerHalfW) {
     if (cCount >= 3) G.triggerSlowMo();
   } else if (kind === 'crash') {
     G.handleAccident(car);
+  } else if (kind === 'graze') {
+    // Боковое чиркание попутной машины: отскок в сторону, потеря части скорости и раскачка без ДТП.
+    const pushDir = G.laneOffset >= carLat ? 1 : -1;
+    const minClear = car.model.halfWidth + playerHalfW + 0.18;
+    G.laneOffset = carLat + pushDir * minClear;
+    G.lateralVelocity = pushDir * 4.2;
+    G.speed = Math.max(25, G.speed * 0.84);
+    G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
+    G.accidentCooldown = 0.55;
+    if (G.audio) G.audio.playSfx('scrape');
+    if (G.spawnOverflyParticles) G.spawnOverflyParticles(G.bikeRoot.position);
+    G.pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
     if (G.audio) G.audio.playSfx('near_miss');

@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { isNightish } from './engine/sound/audio.ts';
+import { isNightish } from './engine/sound/audio.js';
 import { BIOMES, biomeIndexOf } from './engine/world/biomes.js';
 import { G } from './state.js';
 
 const TUNNEL_BIOME = biomeIndexOf('tunnel');
 
 export function initAtmosphere() {
-  const $ = G.$;
   const clamp = G.clamp;
   const lerp = G.lerp;
 
@@ -205,14 +204,15 @@ export function initAtmosphere() {
     G.skyDomeMat.uniforms.midColor.value.copy(_skyMid);
     G.skyDomeMat.uniforms.botColor.value.copy(_skyBot);
     if (G.paintEnvironment) G.paintEnvironment(_skyTop, _skyMid, _skyBot);
-    G.scene.fog.color.copy(_fogCol);
+    const fog = /** @type {THREE.FogExp2} */ (G.scene.fog);
+    fog.color.copy(_fogCol);
     const junction = G.junctionView ? 0.62 : 1;
     const rangeScale = G.fogRangeScale || 1;
     const fogOn = G.fogEnabled !== false;
-    G.scene.fog.density = fogOn ? FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction : 0.00001;
+    fog.density = fogOn ? FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction : 0.00001;
     if (G.skyDomeMat.uniforms.fogColor) {
       G.skyDomeMat.uniforms.fogColor.value.copy(_fogCol);
-      G.skyDomeMat.uniforms.fogDensity.value = fogOn ? G.scene.fog.density : 0;
+      G.skyDomeMat.uniforms.fogDensity.value = fogOn ? fog.density : 0;
     }
     const envMul = Math.max(0, ((G.graphics && G.graphics.envIntensity) ?? 100) / 100);
     if ('environmentIntensity' in G.scene) G.scene.environmentIntensity = envMul;

@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /** Проверки пресетов графики: миграция, авто, адаптивное качество. */
 import {
   DRAW_DISTANCES,
@@ -13,9 +14,6 @@ import {
   sanitizeGraphics
 } from './quality.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const low = copyPreset('low');
 const medium = copyPreset('medium');

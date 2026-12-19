@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Трафик: дистанция до машины впереди и шаг по полосе.
  * Раньше у машин не было дистанции: одна полоса — одна скорость, и машины,
@@ -7,9 +8,6 @@
 import { FOLLOW_LOOK_M, MIN_GAP_M, followSpeed } from './traffic.ts';
 import { worldMeters } from '../ride/bike.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 

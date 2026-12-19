@@ -94,3 +94,29 @@ export function stepGearbox(
     cooldown: shifted ? SHIFT_COOLDOWN : cooldown,
   };
 }
+
+/**
+ * Кривая крутящего момента по передаче и оборотам:
+ * в рабочей зоне (0.45…0.88) мотор тянет бодрее (до ×1.12), на самых низах чуть
+ * слабее (×0.90), а в первые 80 мс переключения есть короткий провал тяги.
+ */
+export function gearTorqueMultiplier(state: GearboxState | null | undefined): number {
+  if (!state || state.gear <= 0) return 1;
+  // Короткий разрыв потока мощности при переключении передачи.
+  if (state.cooldown > SHIFT_COOLDOWN - 0.08) return 0.78;
+  const rpm = clamp(finite(state.rpmFrac, 0.5), 0, 1);
+  // Колокол момента с пиком около 0.68 rpmFrac.
+  const peak = Math.exp(-((rpm - 0.68) ** 2) / 0.14);
+  return 0.90 + 0.22 * peak;
+}
+
+/**
+ * Торможение двигателем при сбросе газа (км/ч в секунду):
+ * на низких передачах и высоких оборотах мотор заметнее притормаживает байк.
+ */
+export function engineBrakeDecel(state: GearboxState | null | undefined, speed: number): number {
+  if (!state || state.gear <= 0 || speed < NEUTRAL_SPEED) return 0;
+  const gearFactor = 1.35 - (clamp(state.gear, 1, GEAR_COUNT) - 1) * 0.16;
+  const rpm = clamp(finite(state.rpmFrac, RPM_LOW), 0, 1);
+  return Math.max(0, (1.5 + rpm * 6.5) * gearFactor);
+}

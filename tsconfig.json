@@ -13,6 +13,6 @@
     "allowImportingTsExtensions": true,
     "types": []
   },
-  "include": ["js/**/*.js", "js/**/*.d.ts", "js/**/*.ts", "vite.config.js"],
+  "include": ["js/**/*.js", "js/**/*.d.ts", "js/**/*.ts"],
   "exclude": ["js/**/*.check.ts"]
 }

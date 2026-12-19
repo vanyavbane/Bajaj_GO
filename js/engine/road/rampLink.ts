@@ -131,6 +131,19 @@ export class Diverge extends RampLink {
     return this.handoff().toS;
   }
 
+  /**
+   * Минимальное s на съезде, покрывающее обе кромки среза полосы торможения на goreS:
+   * т.к. съезд на клине уже повёрнут относительно шоссе, левый и правый края проецируются
+   * в разные s; берущий меньший гарантирует геометрически точный стык без щели и без магических констант.
+   */
+  get rampSeamFrom(): number {
+    const center = this.lane.center(this.goreS);
+    const half = RAMP_LANE_WIDTH * 0.5;
+    const leftS = this.handoffAt(center - half).toS;
+    const rightS = this.handoffAt(center + half).toS;
+    return Math.max(0, Math.min(leftS, rightS) - 0.1);
+  }
+
   describe(): string {
     return `diverge ${this.host.id}@${this.hostFrom.toFixed(0)}..${this.goreS.toFixed(0)} → ${this.ramp.id}@${this.rampFrom.toFixed(0)}`;
   }

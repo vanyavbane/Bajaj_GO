@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bajaj GO — Physics Test Chamber</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: rgba(13, 18, 26, 0.88);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  #viewport { position: fixed; inset: 0; }
+  .panel {
+    position: fixed; top: 10px; bottom: 10px; width: 292px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+    backdrop-filter: blur(10px);
+    overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    z-index: 10;
+  }
+  #left-panel { left: 10px; }
+  #right-panel { right: 10px; width: 320px; }
+  h1 { margin: 0; font-size: 13px; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+  h2 {
+    margin: 2px 0 4px; font-size: 11px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border); padding-bottom: 3px;
+  }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: rgba(30, 41, 59, 0.9); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 8px; font: inherit; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+  button.primary { background: rgba(34, 197, 94, 0.2); border-color: var(--ok); }
+  .slider-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center;
+  }
+  .slider-row label { color: var(--muted); }
+  .slider-row output { color: var(--text); font-weight: 600; }
+  .slider-row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+  .check-row { display: flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+  .telemetry-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px;
+    background: rgba(2, 6, 23, 0.55); padding: 8px; border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .metric { display: flex; justify-content: space-between; gap: 6px; }
+  .metric span { color: var(--muted); }
+  .metric b { color: #f8fafc; font-variant-numeric: tabular-nums; }
+  canvas.viz {
+    width: 100%; background: rgba(2, 6, 23, 0.72);
+    border: 1px solid var(--border); border-radius: 6px; display: block;
+  }
+  #bench-result {
+    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 6px; padding: 6px 8px; color: #bae6fd; min-height: 28px;
+  }
+  #keys-hint {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 12px; color: var(--muted); z-index: 10;
+    pointer-events: none;
+  }
+  #keys-hint kbd {
+    background: rgba(148, 163, 184, 0.18); color: #fff; padding: 1px 5px;
+    border-radius: 4px; font: inherit;
+  }
+</style>
+</head>
+<body>
+<div id="viewport"></div>
+
+<aside id="left-panel" class="panel">
+  <h1>Physics Test Chamber</h1>
+
+  <div>
+    <h2>Байк и камера</h2>
+    <div class="row">
+      <select id="preset-select">
+        <option value="pulsar">Pulsar NS200</option>
+        <option value="dominar">Dominar 400</option>
+        <option value="boxer">Boxer 150</option>
+        <option value="avenger">Avenger 220</option>
+        <option value="qute">Bajaj Qute</option>
+      </select>
+      <button id="btn-reset" type="button">Reset (R)</button>
+      <button id="btn-pause" type="button">Pause (P)</button>
+      <button id="btn-step" type="button">Step (.)</button>
+    </div>
+    <div class="row" style="margin-top:6px" id="cam-buttons">
+      <button type="button" data-cam="chase" class="active">Chase</button>
+      <button type="button" data-cam="side">Side</button>
+      <button type="button" data-cam="top">Top</button>
+      <button type="button" data-cam="front">Front</button>
+    </div>
+  </div>
+
+  <div>
+    <h2>Среда, мир и стенд</h2>
+    <div class="row">
+      <select id="biome-select" style="flex:1">
+        <option value="city">Город (асфальт)</option>
+        <option value="mkad">МКАД (скоростной)</option>
+        <option value="cable_bridge">Вантовый мост (ветер + стыки)</option>
+        <option value="tunnel">Тоннель (сухой, без ветра)</option>
+        <option value="mountain">Горы (серпантин)</option>
+        <option value="field">Поля (открытый ветер)</option>
+        <option value="forest">Лес (сырой асфальт)</option>
+        <option value="embankment">Набережная</option>
+      </select>
+    </div>
+    <div class="slider-row">
+      <label for="sl-wet">Дождь / влажность</label><output id="out-wet">0%</output>
+      <input id="sl-wet" type="range" min="0" max="1" step="0.05" value="0">
+    </div>
+    <div class="slider-row">
+      <label for="sl-grade">Уклон дороги, %</label><output id="out-grade">0%</output>
+      <input id="sl-grade" type="range" min="-15" max="15" step="1" value="0">
+    </div>
+    <div class="slider-row">
+      <label for="sl-timescale">Скорость времени</label><output id="out-timescale">1.0×</output>
+      <input id="sl-timescale" type="range" min="0.1" max="2" step="0.1" value="1">
+    </div>
+    <label class="check-row"><input id="chk-shoulder" type="checkbox"> Езда по обочине (гравий)</label>
+    <label class="check-row"><input id="chk-vectors" type="checkbox" checked> 3D-векторы сил и CG</label>
+    <label class="check-row"><input id="chk-truck" type="checkbox"> Фура впереди (слипстрим)</label>
+    <label class="check-row"><input id="chk-bumps" type="checkbox"> Стиральная доска (кочки)</label>
+    <label class="check-row"><input id="chk-ramp" type="checkbox" checked> Трамплин каждые 120 м</label>
+  </div>
+
+  <div>
+    <h2>Параметры физики (live)</h2>
+    <div class="slider-row">
+      <label for="sl-mass">Масса, кг</label><output id="out-mass">235</output>
+      <input id="sl-mass" type="range" min="140" max="600" step="5" value="235">
+    </div>
+    <div class="slider-row">
+      <label for="sl-torque">Пик момента, Н·м</label><output id="out-torque">24</output>
+      <input id="sl-torque" type="range" min="10" max="90" step="1" value="24">
+    </div>
+    <div class="slider-row">
+      <label for="sl-mu">Сцепление μ (сухо)</label><output id="out-mu">1.12</output>
+      <input id="sl-mu" type="range" min="0.6" max="1.6" step="0.02" value="1.12">
+    </div>
+    <div class="slider-row">
+      <label for="sl-lean">Макс. крен, °</label><output id="out-lean">44</output>
+      <input id="sl-lean" type="range" min="6" max="55" step="1" value="44">
+    </div>
+    <div class="slider-row">
+      <label for="sl-cg">Высота ЦМ, м</label><output id="out-cg">0.62</output>
+      <input id="sl-cg" type="range" min="0.35" max="0.90" step="0.02" value="0.62">
+    </div>
+    <div class="slider-row">
+      <label for="sl-fk">Вилка K, кН/м</label><output id="out-fk">14.5</output>
+      <input id="sl-fk" type="range" min="6" max="32" step="0.5" value="14.5">
+    </div>
+    <div class="slider-row">
+      <label for="sl-fc">Вилка C, кН·с/м</label><output id="out-fc">1.55</output>
+      <input id="sl-fc" type="range" min="0.5" max="4.0" step="0.05" value="1.55">
+    </div>
+  </div>
+
+  <div>
+    <h2>3D-модель (GLB/GLTF) и экспорт</h2>
+    <div class="row">
+      <label style="cursor:pointer">
+        <input id="glb-file" type="file" accept=".glb,.gltf" hidden>
+        <span style="display:inline-block;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(30,41,59,0.9)">Загрузить .glb</span>
+      </label>
+      <button id="btn-clear-glb" type="button">Сброс модели</button>
+      <button id="btn-copy-json" type="button">Copy JSON</button>
+    </div>
+  </div>
+</aside>
+
+<aside id="right-panel" class="panel">
+  <div>
+    <h2>Авто-бенчмарки</h2>
+    <div class="row" id="bench-buttons">
+      <button type="button" data-bench="accel" class="primary">0→100</button>
+      <button type="button" data-bench="brake">100→0</button>
+      <button type="button" data-bench="slalom">Змейка</button>
+      <button type="button" data-bench="jump">Прыжок</button>
+      <button type="button" data-bench="draft">Слипстрим</button>
+      <button type="button" data-bench="stop">Стоп</button>
+    </div>
+    <div id="bench-result" style="margin-top:6px">Ручное управление. Выберите тест или жмите W/S/A/D.</div>
+  </div>
+
+  <div>
+    <h2>Телеметрия (120 Гц)</h2>
+    <div class="telemetry-grid">
+      <div class="metric"><span>Скорость</span><b id="t-speed">0.0 км/ч</b></div>
+      <div class="metric"><span>КПП / RPM</span><b id="t-gear">N · 1400</b></div>
+      <div class="metric"><span>Прод. G</span><b id="t-longg">0.00 g</b></div>
+      <div class="metric"><span>Бок. G</span><b id="t-latg">0.00 g</b></div>
+      <div class="metric"><span>Крен</span><b id="t-lean">0.0°</b></div>
+      <div class="metric"><span>Руль / Увод</span><b id="t-steer">0.0° / 0.0°</b></div>
+      <div class="metric"><span>Вес F / R</span><b id="t-load">49% / 51%</b></div>
+      <div class="metric"><span>Ход F / R</span><b id="t-travel">0 / 0 мм</b></div>
+      <div class="metric"><span>Тяга / Аэро</span><b id="t-forces">0 / 0 Н</b></div>
+      <div class="metric"><span>Шина / μ</span><b id="t-grip">0% · 1.12</b></div>
+      <div class="metric"><span>Покрытие</span><b id="t-surface">asphalt</b></div>
+      <div class="metric"><span>Ветер / Уклон</span><b id="t-world">0 м/с · 0%</b></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>Круг сцепления (G-G)</h2>
+    <canvas id="cv-gg" class="viz" width="294" height="165"></canvas>
+  </div>
+
+  <div>
+    <h2>Осциллограф (скорость · крен · подвеска)</h2>
+    <canvas id="cv-scope" class="viz" width="294" height="185"></canvas>
+  </div>
+</aside>
+
+<div id="keys-hint">
+  <kbd>W</kbd>/<kbd>↑</kbd> газ · <kbd>S</kbd>/<kbd>↓</kbd> тормоз · <kbd>A</kbd>/<kbd>D</kbd> руль · <kbd>Space</kbd> удар/прыжок · <kbd>P</kbd> пауза · <kbd>.</kbd> шаг · <kbd>R</kbd> сброс
+</div>
+
+<script type="module" src="./js/chamber/main.js"></script>
+</body>
+</html>

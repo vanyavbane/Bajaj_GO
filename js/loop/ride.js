@@ -5,14 +5,19 @@
  * продвижение по маршруту, экономика, трамплины, медиана и очки.
  * ========================================================================= */
 import { playerHalfWidth, stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
+import { stepDraft } from '../engine/ride/draft.js';
+import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
-import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.ts';
+import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.js';
+import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
+import { BIOMES } from '../engine/world/biomes.js';
+import { worldContactAt } from '../engine/world/surface.js';
 import {
   footfallSide,
   isWalkerBike,
   stepWalker,
   walkerPoseTime,
-} from '../engine/ride/walker.ts';
+} from '../engine/ride/walker.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
@@ -59,8 +64,32 @@ export function simulateRun(dt, now, bike, effStats) {
     });
   }
 
-  let brakeDecel = effStats.brakeDecel * (1 - 0.15 * (G.weather ? G.weather.wet : 0));
+  // Контакт с миром: биом (мост/тоннель/горы/МКАД), реальный уклон дороги, обочина и ветер.
+  const loc = G.roads.locate(G.playerS);
+  const bMix = loc.road.biome(loc.s);
+  const roadGrade = clamp(G.roads.slope(G.playerS), -0.3, 0.3);
+  const edgeMin = Number.isFinite(G.roadEdgeMin) ? G.roadEdgeMin : -G.ROAD_EDGE;
+  const edgeMax = Number.isFinite(G.roadEdgeMax) ? G.roadEdgeMax : G.ROAD_EDGE;
+  const edgeOver = Math.max(0, edgeMin + 0.5 - G.laneOffset, G.laneOffset - (edgeMax - 0.5));
+  const worldContact = worldContactAt({
+    biomeFrom: (BIOMES[bMix.from] || BIOMES[0]).id,
+    biomeTo: (BIOMES[bMix.to] || BIOMES[0]).id,
+    biomeT: bMix.t,
+    weatherWet: G.weather ? G.weather.wet : 0,
+    grade: roadGrade,
+    curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
+    s: G.playerS,
+    time: now / 1000,
+    shoulderFrac: clamp(edgeOver / 0.8, 0, 1),
+  });
+  G.worldContact = worldContact;
+
+  let brakeDecel = effStats.brakeDecel * (1 - 0.15 * worldContact.wet);
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
+
+  G.draft = isWalker ? 0 : stepDraft(G.draft || 0, G.draftTarget || 0, dt);
+  const torqueMult = isWalker ? 1 : gearTorqueMultiplier(G.gearbox);
+  const engineBrake = isWalker || gasOn ? 0 : engineBrakeDecel(G.gearbox, prevSpeed);
 
   const stepped = stepSpeed(G.speed, dt, {
     gas: gasOn,
@@ -68,9 +97,25 @@ export function simulateRun(dt, now, bike, effStats) {
     maxSpeed: effectiveMaxSpeed,
     accel: effStats.accel,
     brakeDecel,
-    isQute: effStats.isQute
+    isQute: effStats.isQute,
+    torqueMult,
+    engineBrake,
+    draft: G.draft
   });
-  G.speed = stepped.speed;
+  // Уклон дороги (горы, эстакады) и сопротивление обочины мягко влияют на скорость.
+  const gradeDelta = isWalker || G.jumpState.airborne ? 0 : -worldContact.grade * 26 * dt;
+  const rollPenalty = isWalker || G.jumpState.airborne || !worldContact.onShoulder ? 0 : -14 * dt;
+  G.speed = Math.max(0, stepped.speed + gradeDelta + rollPenalty);
+  G.isBraking = brakeOn && G.speed > 2;
+
+  G.suspension = isWalker
+    ? initialSuspensionState()
+    : stepSuspension(G.suspension, dt, {
+        accelDelta: stepped.accelDelta,
+        speed: G.speed,
+        airborne: G.jumpState.airborne,
+        isQute: effStats.isQute
+      });
 
   // Second pass with actual speed for hold/fall transitions.
   if (!isWalker) {
@@ -179,7 +224,8 @@ function steer(dt, now, effStats) {
     isYura: effStats.isYura,
     wideTires: effStats.wideTires,
     upgradedBrakes: effStats.upgradedBrakes,
-    tireGrip: effStats.tireGripMult,
+    tireGrip: (effStats.tireGripMult || 1) * (G.worldContact ? G.worldContact.gripMul : 1),
+    wet: G.worldContact ? G.worldContact.wet : (G.weather ? G.weather.wet : 0),
     roadEdge: G.ROAD_EDGE,
     roadEdgeMin: G.roadEdgeMin,
     roadEdgeMax: G.roadEdgeMax

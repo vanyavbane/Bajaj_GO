@@ -29,7 +29,7 @@ export function initScene() {
   G.renderer.outputColorSpace = THREE.SRGBColorSpace;
   G.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   G.renderer.shadowMap.enabled = true;
-  G.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  G.renderer.shadowMap.type = THREE.PCFShadowMap;
   root.appendChild(G.renderer.domElement);
 
   function createCanvasTexture(w, h, drawFn, repeatX = 1, repeatY = 1, isSRGB = true) {

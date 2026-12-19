@@ -9,7 +9,7 @@ export default async function sound(t) {
   A.init();
   G.startGame();
   await sleep(200);
-  let snd = A.snapshot();
+  const snd = A.snapshot();
   if (snd.contextState === 'none') issues.push('звук: AudioContext не создан');
   if (!snd.inRun || !snd.engineId) issues.push('звук: на старте заезда нет голоса двигателя (' + snd.engineId + ')');
   // Кадр сам шлёт обороты в звук: на холостом и под газом тон двигателя разный.

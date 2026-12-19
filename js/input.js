@@ -94,7 +94,7 @@ export function initInput() {
     const k = btn.dataset.key;
     const down = e => {
       e.preventDefault();
-      try { if (e.pointerId != null) btn.setPointerCapture(e.pointerId); } catch (err) { /* указатель уже отпущен */ }
+      try { if (e.pointerId != null) btn.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
       G.keys[k] = true;
       btn.classList.add('on');
     };
@@ -120,7 +120,6 @@ export function initInput() {
     G.toggleCameraMode();
   });
 
-  const stick = $('stick');
   const stickBase = $('stick-base');
   const stickKnob = $('stick-knob');
   G.stickSteer = 0;
@@ -164,7 +163,7 @@ export function initInput() {
       e.preventDefault();
       stickPointer = e.pointerId;
       G.stickHeld = true;
-      try { stickBase.setPointerCapture(e.pointerId); } catch (err) { /* жест уже закончился */ }
+      try { stickBase.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
       applyStick(e);
     });
     stickBase.addEventListener('pointermove', e => {
@@ -195,7 +194,7 @@ export function initInput() {
     if (e.target instanceof Element && e.target.closest('#controls, #btn-pause')) return;
     swipeId = e.pointerId;
     swipeX = e.clientX;
-    try { view.setPointerCapture(e.pointerId); } catch (err) { /* жест уже закончился */ }
+    try { view.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
   });
   view.addEventListener('pointermove', e => {
     if (e.pointerId !== swipeId) return;

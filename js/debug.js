@@ -70,8 +70,8 @@ export function initDebug() {
     let visible = 0;
     let lights = 0;
     G.scene.traverse((obj) => {
-      if (obj.isLight) lights += 1;
-      if (obj.isMesh) {
+      if ('isLight' in obj && obj.isLight) lights += 1;
+      if ('isMesh' in obj && obj.isMesh) {
         meshes += 1;
         if (obj.visible) visible += 1;
       }
@@ -141,7 +141,7 @@ export function initDebug() {
 
   function setKeys(partial) {
     for (const key of ['left', 'right', 'gas', 'brake']) {
-      if (Object.prototype.hasOwnProperty.call(partial, key)) G.keys[key] = !!partial[key];
+      if (Object.hasOwn(partial, key)) G.keys[key] = !!partial[key];
     }
   }
 

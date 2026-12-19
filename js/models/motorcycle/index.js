@@ -18,8 +18,14 @@ export function buildMotorcycle() {
   G.bikeChassisGroup = new THREE.Group();
   G.bikeRoot.add(G.bikeChassisGroup);
 
+  G.frontSteerGroup = new THREE.Group();
+  G.frontSteerGroup.position.set(0, 0.34, FRONT_Z);
   G.frontWheelGroup = new THREE.Group();
-  G.frontWheelGroup.position.set(0, 0.34, FRONT_Z);
+  G.frontSteerGroup.add(G.frontWheelGroup);
+  // Передний тормозной суппорт — поворачивается с вилкой, но не крутится с колесом.
+  const fCaliper = new THREE.Mesh(box(0.055, 0.11, 0.085), G.M.goldMetal);
+  fCaliper.position.set(0.105, 0.06, 0.15);
+  G.frontSteerGroup.add(fCaliper);
   const fTire = new THREE.Mesh(cylinder(0.33, 0.33, 0.16, 16), G.playerTireMat);
   fTire.rotation.z = Math.PI / 2;
   fTire.castShadow = true;
@@ -54,7 +60,7 @@ export function buildMotorcycle() {
     block.rotation.x = a;
     G.frontWheelGroup.add(block);
   }
-  G.bikeChassisGroup.add(G.frontWheelGroup);
+  G.bikeChassisGroup.add(G.frontSteerGroup);
 
   G.rearWheelGroup = new THREE.Group();
   G.rearWheelGroup.position.set(0, 0.34, REAR_Z);
@@ -91,6 +97,10 @@ export function buildMotorcycle() {
     G.rearWheelGroup.add(block);
   }
   G.bikeChassisGroup.add(G.rearWheelGroup);
+  // Задний тормозной суппорт на маятнике.
+  const rCaliper = new THREE.Mesh(box(0.055, 0.09, 0.08), G.M.goldMetal);
+  rCaliper.position.set(0.125, 0.42, REAR_Z - 0.14);
+  G.bikeChassisGroup.add(rCaliper);
 
   // Стили колёс: спицы у Boxer, литые у Pulsar/Dominar, круизерные у Avenger.
   const wheelDefs = {
@@ -235,10 +245,8 @@ export function buildMotorcycle() {
   G.bikeChassisGroup.add(tuneCarbScrewMesh);
 
   const tuneIridiumPlugGroup = new THREE.Group();
-  {
     bx(tuneIridiumPlugGroup, G.M.iridiumBlue, 0.08, 0.14, 0.08, 0.25, 0.73, -0.68);
     cl(tuneIridiumPlugGroup, G.M.iridiumBlue, 0.018, 0.018, 0.24, 0.25, 0.84, -0.68);
-  }
   G.bikeChassisGroup.add(tuneIridiumPlugGroup);
 
   const tuneSprocketMesh = new THREE.Group();
@@ -256,12 +264,10 @@ export function buildMotorcycle() {
   const tuneChainGuard = bx(G.bikeChassisGroup, G.M.goldMetal, 0.035, 0.09, 0.88, -0.16, 0.44, 0.22);
 
   const tuneBikeWindshieldExt = new THREE.Group();
-  {
     bx(tuneBikeWindshieldExt, G.M.smokedGlass, 0.48, 0.44, 0.035, 0, 1.32, -1.04, -0.44);
     bx(tuneBikeWindshieldExt, G.M.smokedGlass, 0.38, 0.14, 0.032, 0, 1.50, -0.95, -0.30);
     bx(tuneBikeWindshieldExt, G.M.metalDark, 0.035, 0.24, 0.04, -0.18, 1.22, -1.02, -0.44);
     bx(tuneBikeWindshieldExt, G.M.metalDark, 0.035, 0.24, 0.04, 0.18, 1.22, -1.02, -0.44);
-  }
   G.bikeChassisGroup.add(tuneBikeWindshieldExt);
 
   // По умолчанию показываем стартовый Boxer 100 ES.

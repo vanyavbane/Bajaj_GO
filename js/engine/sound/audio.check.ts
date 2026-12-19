@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Звук: настройки, кривые двигателя/ветра/дождя и ограничение повторов SFX.
  * Проверки чистые: не трогают DOM, WebAudio и localStorage браузера.
@@ -34,9 +35,6 @@ import {
   type AudioStorage,
 } from './audio.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 function near(a: number, b: number, message: string, eps = 1e-9): void {
   assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
@@ -82,7 +80,9 @@ saveAudioSettings(storage, saved);
 assert(memory.get(VOLUME_STORAGE_PREFIX + 'engine') === '12', 'сохранение громкости движка');
 assert(memory.get(SOUND_ON_KEY) === '0', 'сохранение sound_on');
 assert(memory.get(LEGACY_MUTED_KEY) === '1', 'старый ключ синхронизируется');
-assert(JSON.stringify(settingsToStorage(saved)) === JSON.stringify(settingsToStorage(saved)), 'сериализация стабильна');
+const serializedA = JSON.stringify(settingsToStorage(saved));
+const serializedB = JSON.stringify(settingsToStorage(saved));
+assert(serializedA === serializedB, 'сериализация стабильна');
 
 const brokenStorage: AudioStorage = {
   getItem: () => { throw new Error('denied'); },

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+
+npm run typecheck
+npx biome lint --staged --no-errors-on-unmatched

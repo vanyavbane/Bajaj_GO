@@ -33,7 +33,6 @@ export function renderAchievements() {
     const p = byId.get(def.id) || { value: 0, level: 0, unlocked: false };
     const thresholds = ACHIEVEMENT_THRESHOLDS[def.id] || [];
     const level = def.type === 'boolean' ? (p.unlocked ? 1 : 0) : Math.max(0, Math.min(5, p.level || 0));
-    const unlocked = !!p.unlocked || level > 0;
     const stateClass = def.type === 'boolean'
       ? (p.unlocked ? 'is-done' : 'is-locked')
       : (level >= 5 ? 'is-done' : (level > 0 ? 'is-progress' : 'is-locked'));

@@ -4,7 +4,7 @@ import { initAmbulance } from './ambulance/index.js';
 import { initAudio } from './audio/index.js';
 import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
-import { initBikeCustomization } from './customization.js';
+import { initBikeCustomization } from './customization/index.js';
 import { initBiome } from './biome.js';
 import { initLiveDecor } from './decor/live.js';
 import { initSceneryDecor } from './decor/scenery.js';
@@ -12,7 +12,6 @@ import { initCamera } from './camera/index.js';
 import { initCatalog } from './catalog.js';
 import { initControls } from './controls/index.js';
 import { initDebug } from './debug.js';
-import { initLocationEditor } from './locationEditor/index.js';
 import { G } from './state.js';
 import { initEconomy } from './economy/index.js';
 import { initEffects } from './effects.js';
@@ -106,7 +105,10 @@ function boot() {
   initRepair();
   initLoop();
   initDebug();
-  initLocationEditor();
+  // Редактор локаций только в разработке — в прод-сборку не попадает.
+  if (import.meta.env.DEV) {
+    import('./locationEditor/index.js').then((m) => m.initLocationEditor());
+  }
   // Последним: сцена собрана целиком (свет, пулы, съезды) — компилируем всё.
   G.warmAll();
 }

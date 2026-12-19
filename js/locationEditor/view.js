@@ -46,15 +46,15 @@ export function attachView(ed) {
     const speed = (ed.camHeight * 0.8) * dt;
     const cos = Math.cos(ed.camYaw), sin = Math.sin(ed.camYaw);
     let mx = 0, mz = 0;
-    if (ed.keys['KeyW'] || ed.keys['ArrowUp']) mz -= 1;
-    if (ed.keys['KeyS'] || ed.keys['ArrowDown']) mz += 1;
-    if (ed.keys['KeyA'] || ed.keys['ArrowLeft']) mx -= 1;
-    if (ed.keys['KeyD'] || ed.keys['ArrowRight']) mx += 1;
+    if (ed.keys.KeyW || ed.keys.ArrowUp) mz -= 1;
+    if (ed.keys.KeyS || ed.keys.ArrowDown) mz += 1;
+    if (ed.keys.KeyA || ed.keys.ArrowLeft) mx -= 1;
+    if (ed.keys.KeyD || ed.keys.ArrowRight) mx += 1;
     if (mx || mz) { ed.camTarget.x += (mx*cos - mz*sin)*speed; ed.camTarget.z += (mx*sin + mz*cos)*speed; }
-    if (ed.keys['KeyQ']) ed.camYaw -= dt * 1.2;
-    if (ed.keys['KeyE']) ed.camYaw += dt * 1.2;
-    if (ed.keys['KeyF']) ed.camHeight = clamp(ed.camHeight + speed * 40, 20, 1200);
-    if (ed.keys['KeyC']) ed.camHeight = clamp(ed.camHeight - speed * 40, 20, 1200);
+    if (ed.keys.KeyQ) ed.camYaw -= dt * 1.2;
+    if (ed.keys.KeyE) ed.camYaw += dt * 1.2;
+    if (ed.keys.KeyF) ed.camHeight = clamp(ed.camHeight + speed * 40, 20, 1200);
+    if (ed.keys.KeyC) ed.camHeight = clamp(ed.camHeight - speed * 40, 20, 1200);
 
     ed.editorS = ed.nearestSForPoint(ed.camTarget.x, ed.camTarget.z);
     const savedS = G.playerS; G.playerS = ed.editorS;

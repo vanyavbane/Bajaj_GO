@@ -27,11 +27,6 @@ function detailLevel() {
   return 1;
 }
 
-function smooth01(v) {
-  const t = Math.max(0, Math.min(1, v));
-  return t * t * (3 - 2 * t);
-}
-
 export function initTunnelDecor() {
   const tunnelIndex = TUNNEL_ID();
   if (tunnelIndex < 0) return;

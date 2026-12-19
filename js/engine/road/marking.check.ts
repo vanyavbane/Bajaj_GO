@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Разметка (marking.ts) и полосы на смене биома.
  *
@@ -12,9 +13,6 @@ import { Path, straight } from './path.ts';
 import { Highway, LANE_MIN_M } from './road.ts';
 import { DASH_LEN_M, DASH_PERIOD_M, DIVIDER_MIN_M, dashCenters, dashOn, markingsOf } from './marking.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');

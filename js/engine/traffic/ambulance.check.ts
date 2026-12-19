@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /** Проверки скорой: скорость, дистанции, фазы, мигалки и уступка. */
 import {
   AMBULANCE_BEACON_HZ,
@@ -18,9 +19,6 @@ import {
   stepAmbulance,
 } from './ambulance.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 /* ---------- Скорость: не медленнее 55 и не медленнее игрока ---------- */
 assert(ambulanceTargetSpeedKmh(30) === 55, 'минимум 55 км/ч');

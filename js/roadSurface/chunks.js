@@ -15,8 +15,9 @@
  * сразу, сколько бы их ни было (старт заезда, телепорт).
  * ========================================================================= */
 import * as THREE from 'three';
-import { G } from '../state.js';
 import { DECOR_NEAR_M, refreshInstances } from '../decor/instanced.js';
+import { roadBounds } from '../roads/space.js';
+import { G } from '../state.js';
 import { buildChunk, buildDecor } from './chunk.js';
 
 const CHUNK_M = 100;
@@ -39,23 +40,6 @@ const NEIGHBOR_M = 110;
  * Ось за началом продолжается по прямой (Path.pose).
  */
 const LEAD_IN_M = 150;
-
-/** Габарит дороги в плане: по нему ищутся соседи куска. */
-const boxes = new WeakMap();
-function boxOf(road) {
-  let box = boxes.get(road);
-  if (box) return box;
-  box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-  for (let s = 0; s <= road.length; s += 10) {
-    const p = road.pose(s);
-    box.minX = Math.min(box.minX, p.x);
-    box.maxX = Math.max(box.maxX, p.x);
-    box.minZ = Math.min(box.minZ, p.z);
-    box.maxZ = Math.max(box.maxZ, p.z);
-  }
-  boxes.set(road, box);
-  return box;
-}
 
 function chunkBox(road, from, to) {
   const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -85,7 +69,7 @@ export function initChunks() {
     const parts = [road.junctions.length];
     for (const other of G.roads.net.all()) {
       if (other === road) continue;
-      if (near(box, boxOf(other), NEIGHBOR_M)) parts.push(other.id + ':' + other.junctions.length);
+      if (near(box, roadBounds(other), NEIGHBOR_M)) parts.push(other.id + ':' + other.junctions.length);
     }
     return parts.join(',');
   }
@@ -95,7 +79,9 @@ export function initChunks() {
     if (!c) return;
     if (c.mesh) {
       group.remove(c.mesh);
-      c.mesh.traverse((o) => o.geometry?.dispose());
+      c.mesh.traverse((o) => {
+        if ('geometry' in o && o.geometry) /** @type {{ dispose(): void }} */ (o.geometry).dispose();
+      });
     }
     dropDecor(c);
     chunks.delete(key);
@@ -133,7 +119,9 @@ export function initChunks() {
     stats.maxMs = Math.max(stats.maxMs, ms);
     if (c.mesh) {
       group.remove(c.mesh);
-      c.mesh.traverse((o) => o.geometry?.dispose());
+      c.mesh.traverse((o) => {
+        if ('geometry' in o && o.geometry) /** @type {{ dispose(): void }} */ (o.geometry).dispose();
+      });
     }
     c.mesh = mesh;
     c.built = c.sig;
@@ -147,7 +135,7 @@ export function initChunks() {
     const decorQueue = [];
     const firstRoad = G.roads.net.firstRoad();
     for (const road of G.roads.net.all()) {
-      const span = { ...road.drivable() };
+      const span = { ...road.visualSpan() };
       if (road === firstRoad && span.from <= 0) span.from = -LEAD_IN_M;
       for (let k = Math.floor(span.from / CHUNK_M); k * CHUNK_M < span.to; k++) {
         const from = Math.max(span.from, k * CHUNK_M);

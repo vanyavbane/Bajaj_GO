@@ -132,7 +132,6 @@ export function buildCockpits() {
     addBox(G.boxerCockpitTankGroup, 0.025, 0.06, 0.5, G.accentMat, side * 0.425, -0.76, -0.9, -0.12, 0, 0);
     addBox(G.boxerCockpitTankGroup, 0.015, 0.025, 0.5, G.M.chrome, side * 0.447, -0.7, -0.9, -0.12, 0, 0);
   }
-  {
     addBox(G.boxerCockpitGroup, 1.22, 0.05, 0.06, G.M.chrome, 0, -0.1, -0.74);
     for (const side of [-1, 1]) {
       addBox(G.boxerCockpitGroup, 0.05, 0.11, 0.07, G.M.chrome, side * 0.22, -0.16, -0.77, 0, 0, side * 0.18);
@@ -152,7 +151,6 @@ export function buildCockpits() {
     addCyl(G.boxerCockpitGroup, 0.16, 0.15, 0.18, G.M.chrome, 0, -0.34, -1.5, Math.PI / 2, 0);
     addCyl(G.boxerCockpitGroup, 0.135, 0.135, 0.03, G.M.headlightMat, 0, -0.34, -1.59, Math.PI / 2, 0);
     addTorus(G.boxerCockpitGroup, 0.14, 0.012, G.M.chrome, 0, -0.34, -1.6, 0, 0, 0);
-  }
 
   /* ---------- Dominar: массивный бак, LED-облицовка ---------- */
 
@@ -168,12 +166,10 @@ export function buildCockpits() {
     addBox(G.dominarCockpitTankGroup, 0.03, 0.16, 0.3, G.M.mattePlastic, side * 0.52, -0.82, -0.82, -0.14, 0, 0);
   }
   addCyl(G.dominarCockpitTankGroup, 0.075, 0.075, 0.04, G.M.chrome, 0, -0.575, -0.9, Math.PI / 2, 0);
-  {
     addBox(G.dominarCockpitGroup, 0.7, 0.26, 0.24, G.tankMat, 0, -0.58, -1.34, -0.22, 0, 0);
     addBox(G.dominarCockpitGroup, 0.56, 0.05, 0.03, G.M.drlMat, 0, -0.46, -1.45, -0.22, 0, 0);
     addBox(G.dominarCockpitGroup, 0.72, 0.05, 0.3, G.M.mattePlastic, 0, -0.3, -0.95, -0.2, 0, 0);
     addBox(G.dominarCockpitGroup, 0.46, 0.03, 0.02, G.M.chrome, 0, -0.48, -1.09, -0.2, 0, 0);
-  }
 
   /* ---------- Avenger: круизерный кокпит ---------- */
 
@@ -190,7 +186,6 @@ export function buildCockpits() {
     addBox(G.avengerCockpitTankGroup, 0.025, 0.08, 0.72, G.accentMat, side * 0.46, -0.74, -0.98, -0.14, 0, 0);
     addBox(G.avengerCockpitTankGroup, 0.02, 0.025, 0.6, G.M.chrome, side * 0.475, -0.67, -0.98, -0.14, 0, 0);
   }
-  {
     // Широкий хром-руль, поднятый вверх-назад.
     addBox(G.avengerCockpitGroup, 0.5, 0.05, 0.06, G.M.chrome, 0, -0.1, -0.66);
     for (const side of [-1, 1]) {
@@ -214,7 +209,6 @@ export function buildCockpits() {
     addCyl(G.avengerCockpitGroup, 0.145, 0.145, 0.03, G.M.headlightMat, 0, -0.36, -1.62, Math.PI / 2, 0);
     addTorus(G.avengerCockpitGroup, 0.15, 0.013, G.M.chrome, 0, -0.36, -1.63, 0, 0, 0);
     addBox(G.avengerCockpitGroup, 0.3, 0.035, 0.16, G.M.chrome, 0, -0.16, -1.56, 0.3);
-  }
 
   // Хром-ободки круглых приборов (видны только при hudStyle === 'round').
   G.roundDashBezelGroup = new THREE.Group();
@@ -281,7 +275,7 @@ export function buildCockpits() {
     }
     addBox(G.quteCockpitGroup, 0.28, 0.08, 0.04, G.M.mattePlastic, 0, 0.28, -0.88);
     addBox(G.quteCockpitGroup, 0.25, 0.06, 0.015, G.M.glass, 0, 0.28, -0.86);
-    const startButton = addBox(G.quteCockpitGroup, 0.16, 0.03, 0.10, G.windowLitMat, 0, 0.38, -0.62);
+    addBox(G.quteCockpitGroup, 0.16, 0.03, 0.10, G.windowLitMat, 0, 0.38, -0.62);
     addTorus(G.quteCockpitGroup, 0.06, 0.008, G.M.chrome, 0, 0.38, -0.625, 0, 0, 0);
 
     quteCockpitWindshieldMesh = addBox(G.quteCockpitGroup, 1.32, 0.72, 0.015, G.M.glassWindow, 0, 0.04, -1.04, -0.20, 0, 0);

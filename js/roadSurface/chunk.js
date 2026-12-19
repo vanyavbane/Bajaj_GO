@@ -18,11 +18,13 @@ import {
 } from '../engine/road/dressing.js';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { DASH_LEN_M, dashCenters, markingsOf } from '../engine/road/marking.js';
+import { chunkSamples } from '../engine/road/samples.js';
 import { shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { instanceSink } from '../decor/instanced.js';
 import { roadPlace } from '../decor/place.js';
 import { mergeStatic } from '../mergeStatic.js';
+import { freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { barrierGapAt, BARRIER_BLOCK, BARRIER_STEP_M } from './barrier.js';
 
@@ -30,8 +32,6 @@ import { barrierGapAt, BARRIER_BLOCK, BARRIER_STEP_M } from './barrier.js';
 const ROW_M = 2;
 /** Свободное место у кромки проверяется раз в столько метров: проверка по всей сети дорогая. */
 const FREE_STEP_M = 6;
-/** Дальше этого чужой асфальт сбоку не ищется. */
-const FREE_OPEN_M = 95;
 const GUARD_POST_STEP_M = 8;
 const CHEVRON_STEP_M = 6;
 
@@ -122,12 +122,15 @@ export function buildChunk(road, from, to) {
   group.name = 'roadChunk';
   group.userData = { roadId: road.id, from, to };
   const runs = new Map();
-  /** Ряд ленты с ключом: пропущенный ряд рвёт ленту. */
-  const put = (key, mat, row, s, receive = true) => {
+  const samples = chunkSamples(road, from, to, ROW_M);
+  /** Ряд ленты с ключом: пропущенный ряд или разрыв сечения на стыке рвёт кромочную ленту. */
+  const put = (key, mat, row, s, receive = true, split = false) => {
     let run = runs.get(key);
-    if (!run) runs.set(key, (run = { mat, rows: [], lastS: s, receive }));
-    if (s - run.lastS > ROW_M + 1e-6) run.rows.push(null);
-    run.lastS = s;
+    if (!run) runs.set(key, (run = { mat, rows: [], lastIdx: -1, receive }));
+    if (run.rows.length > 0 && (curIdx - run.lastIdx > 1 || (split && key !== 'asphalt'))) {
+      run.rows.push(null);
+    }
+    run.lastIdx = curIdx;
     run.rows.push(row && [row[0], row[1], s]);
   };
   const cache = new Map();
@@ -141,20 +144,13 @@ export function buildChunk(road, from, to) {
     const q = road.embed(s, lat);
     return G.roads.clear(q.x, q.z, 0.2, road);
   };
-  /** Сколько метров за кромкой свободно до чужого асфальта. */
-  const freeBeyond = (s, side, edge) => {
-    for (let d = 1; d <= FREE_OPEN_M; d += 3) {
-      const q = road.embed(s, edge + side * d);
-      if (!G.roads.clear(q.x, q.z, 0.5, road)) return Math.max(0, d - 2);
-    }
-    return FREE_OPEN_M;
-  };
 
   const asphaltMat = road.kind === 'ramp' ? chunkMats.ramp : G.M.road;
   const sh = G.shoulder;
-  const steps = Math.max(1, Math.round((to - from) / ROW_M));
-  for (let i = 0; i <= steps; i++) {
-    const s = from + ((to - from) * i) / steps;
+  let curIdx = 0;
+  for (let i = 0; i < samples.length; i++) {
+    curIdx = i;
+    const { s, breakEdge } = samples[i];
     const sec = road.section(s);
     const mix = road.biome(s);
     const cw = cityWeightOf(mix);
@@ -168,33 +164,39 @@ export function buildChunk(road, from, to) {
       if (m.dash) continue;
       const half = m.width * 0.5;
       put(m.key, m.color === 'yellow' ? G.M.lineYellow : G.M.lineWhite,
-        [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)], s, false);
+        [lift(road.embed(s, m.lat - half), 0.03), lift(road.embed(s, m.lat + half), 0.03)], s, false, breakEdge);
     }
 
     // Внутри развязки (с запасом 200 м) земля ровная: откос спускается к нулю.
     const flat = G.roads.net.inJunction(road, s, 200);
     const dead = road.overpassAt(s, SPAN_MARGIN_M) != null || road.bridgeWeight(s) > 0;
+    const isRamp = road.kind === 'ramp';
     const emb = mixWeight(mix, EMBANKMENT);
     for (const side of /** @type {(-1 | 1)[]} */ ([-1, 1])) {
       const edge = side < 0 ? sec.left : sec.right;
       const tag = side < 0 ? 'L' : 'R';
-      // Бордюр и тротуар — по весу города; отбойник — по весу города или МКАД.
-      if (cw > DRESS_MIN_WEIGHT) {
+      // Бордюр и тротуар — только на основном шоссе в городе, но не на скоростном съезде (ramp):
+      // у съезда не бывает городских тротуаров и белых бордюров по бокам.
+      if (!isRamp && cw > DRESS_MIN_WEIGHT) {
         const walk = sidewalkSpan(edge, side, cw);
-        if (cached('walk' + tag, s, () => clearAt(s, side < 0 ? walk.from : walk.to))) {
+        const walkClear = () => clearAt(s, edge + side * 0.6) && clearAt(s, side < 0 ? walk.from : walk.to);
+        if (flat ? walkClear() : cached('walk' + tag, s, walkClear)) {
           const curb = curbSpan(edge, side, cw);
-          put('curb' + tag, G.M.curbWhite, [lift(road.embed(s, curb.from), CURB_Y_M), lift(road.embed(s, curb.to), CURB_Y_M)], s, false);
-          put('walk' + tag, G.M.sidewalk, [lift(road.embed(s, walk.from), SIDEWALK_Y_M), lift(road.embed(s, walk.to), SIDEWALK_Y_M)], s, false);
+          put('curb' + tag, G.M.curbWhite, [lift(road.embed(s, curb.from), CURB_Y_M), lift(road.embed(s, curb.to), CURB_Y_M)], s, false, breakEdge);
+          put('walk' + tag, G.M.sidewalk, [lift(road.embed(s, walk.from), SIDEWALK_Y_M), lift(road.embed(s, walk.to), SIDEWALK_Y_M)], s, false, breakEdge);
         }
       }
-      if (mw > DRESS_MIN_WEIGHT) {
+      // Отбойник на шоссе и на съезде (на съезде — только там, где есть зазор до чужого асфальта).
+      const guardW = isRamp ? Math.max(mw, 0.85) : mw;
+      if (guardW > DRESS_MIN_WEIGHT) {
         const lat = guardLat(edge, side);
-        if (cached('guard' + tag, s, () => clearAt(s, lat))) {
-          const g = guardHeights(mw);
+        const guardClear = () => clearAt(s, lat) && (!isRamp || clearAt(s, edge + side * 1.4));
+        if (flat ? guardClear() : cached('guard' + tag, s, guardClear)) {
+          const g = guardHeights(guardW);
           const a = road.embed(s, lat - g.half);
           const b = road.embed(s, lat + g.half);
-          put('guardFace' + tag, chunkMats.guard, [lift(road.embed(s, lat), g.low), lift(road.embed(s, lat), g.high)], s, false);
-          put('guardTop' + tag, chunkMats.guard, [lift(a, g.high), lift(b, g.high)], s, false);
+          put('guardFace' + tag, chunkMats.guard, [lift(road.embed(s, lat), g.low), lift(road.embed(s, lat), g.high)], s, false, breakEdge);
+          put('guardTop' + tag, chunkMats.guard, [lift(a, g.high), lift(b, g.high)], s, false, breakEdge);
         }
       }
       // Откос: тот же профиль, что читает декор (G.shoulder). В развязке — к земле.
@@ -215,9 +217,12 @@ export function buildChunk(road, from, to) {
         farY = k(farY, -6);
       }
       if (flat) {
-        bermY = Math.min(bermY, -cy + 0.02);
-        farY = -cy - 0.05;
-        const free = cached('free' + tag, s, () => freeBeyond(s, side, edge));
+        // В развязке трава всегда ниже асфальта (иначе лезет зелёной полосой поверх съезда у клина).
+        const free = freeBeyond(road, s, side, edge);
+        if (free < 0.8) continue;
+        lipY = Math.min(lipY, -cy - 0.04);
+        bermY = Math.min(bermY, -cy - 0.04);
+        farY = -cy - 0.06;
         const limit = half + free;
         lip = Math.min(lip, limit);
         berm = Math.min(berm, limit);
@@ -228,11 +233,11 @@ export function buildChunk(road, from, to) {
       const pBerm = at(berm, bermY);
       const pFar = at(far, farY);
       if (side < 0) {
-        put('slopeNearL', G.M.grass, [pBerm, pLip], s);
-        put('slopeFarL', G.M.grass, [pFar, pBerm], s);
+        put('slopeNearL', G.M.grass, [pBerm, pLip], s, true, breakEdge);
+        put('slopeFarL', G.M.grass, [pFar, pBerm], s, true, breakEdge);
       } else {
-        put('slopeNearR', G.M.grass, [pLip, pBerm], s);
-        put('slopeFarR', G.M.grass, [pBerm, pFar], s);
+        put('slopeNearR', G.M.grass, [pLip, pBerm], s, true, breakEdge);
+        put('slopeFarR', G.M.grass, [pBerm, pFar], s, true, breakEdge);
       }
     }
   }
@@ -265,21 +270,24 @@ export function buildChunk(road, from, to) {
   }
   quads(dashes, G.M.lineWhite, group);
 
-  // Штриховка клина: косые полосы через CHEVRON_STEP_M.
+  // Штриховка клина: косые полосы строго внутри [gore.from, gore.to], никогда не вылезают за контур.
   const chevrons = [];
   for (let s = Math.ceil(from / CHEVRON_STEP_M) * CHEVRON_STEP_M; s < to; s += CHEVRON_STEP_M) {
     const gore = markingsOf(road.section(s)).gore;
-    if (!gore || gore.to - gore.from < 0.9) continue;
-    const len = Math.min((gore.to - gore.from) * 1.25, 4.6);
-    const mid = (gore.from + gore.to) * 0.5;
-    // Полоса под 0.75 рад к ходу: вдоль дороги на cos, поперёк на sin.
-    const ds = Math.cos(0.75) * len * 0.5;
-    const dl = Math.sin(0.75) * len * 0.5;
-    const w = 0.2;
-    // Обход как у ленты: сначала поперёк (+lat), потом вдоль (+s), иначе нормаль смотрит вниз.
+    if (!gore || gore.to - gore.from < 0.95) continue;
+    const pad = 0.24;
+    const innerL = gore.from + pad;
+    const innerR = gore.to - pad;
+    if (innerR <= innerL + 0.35) continue;
+    const span = innerR - innerL;
+    const ds = Math.min(span * 0.9, 2.2);
+    const halfW = 0.16;
+    // Наклонная полоса строго от левой кромки клина (innerL) к правой (innerR).
     chevrons.push([
-      lift(road.embed(s - ds, mid - dl - w), 0.032), lift(road.embed(s - ds, mid - dl + w), 0.032),
-      lift(road.embed(s + ds, mid + dl + w), 0.032), lift(road.embed(s + ds, mid + dl - w), 0.032),
+      lift(road.embed(s - ds * 0.5 - halfW, innerL), 0.032),
+      lift(road.embed(s + ds * 0.5 - halfW, innerR), 0.032),
+      lift(road.embed(s + ds * 0.5 + halfW, innerR), 0.032),
+      lift(road.embed(s - ds * 0.5 + halfW, innerL), 0.032),
     ]);
   }
   quads(chevrons, G.M.lineWhite, group);

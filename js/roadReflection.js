@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from './state.js';
-import { effectiveGraphics } from './engine/graphics/quality.ts';
+import { effectiveGraphics } from './engine/graphics/quality.js';
 
 /* =========================================================================
  * ПЛАНАРНЫЕ ОТРАЖЕНИЯ МОКРОЙ ДОРОГИ (без ray tracing)
@@ -17,6 +17,9 @@ const _pos = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _normal = new THREE.Vector3();
 const _target = new THREE.Vector3();
+const _bufSize = new THREE.Vector2();
+const _clipQ = new THREE.Vector4();
+const _clipC = new THREE.Vector3();
 const _clipPlane = new THREE.Plane();
 
 export function initRoadReflection() {
@@ -215,7 +218,7 @@ export function initRoadReflection() {
 
   function resizeForQuality(draw) {
     const scale = (draw.preset === 'ultra' || draw.reflectionEvery === 1) ? 0.75 : 0.5;
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const size = renderer.getDrawingBufferSize(_bufSize);
     const w = Math.max(2, Math.floor(size.x * scale));
     const h = Math.max(2, Math.floor(size.y * scale));
     if (w === lastW && h === lastH && scale === lastScale) return;
@@ -238,22 +241,23 @@ export function initRoadReflection() {
     _clipPlane.applyMatrix4(mirrorCamera.matrixWorldInverse);
 
     const proj = mirrorCamera.projectionMatrix;
-    const q = new THREE.Vector4();
-    q.x = (Math.sign(_clipPlane.normal.x) + proj.elements[8]) / proj.elements[0];
-    q.y = (Math.sign(_clipPlane.normal.y) + proj.elements[9]) / proj.elements[5];
-    q.z = -1.0;
-    q.w = (1.0 + proj.elements[10]) / proj.elements[14];
+    _clipQ.set(
+      (Math.sign(_clipPlane.normal.x) + proj.elements[8]) / proj.elements[0],
+      (Math.sign(_clipPlane.normal.y) + proj.elements[9]) / proj.elements[5],
+      -1.0,
+      (1.0 + proj.elements[10]) / proj.elements[14]
+    );
 
     // Calculate the scaled plane vector
-    const c = _clipPlane.normal.clone();
-    const ndotq = c.x * q.x + c.y * q.y + c.z * q.z + _clipPlane.constant * q.w;
+    _clipC.copy(_clipPlane.normal);
+    const ndotq = _clipC.x * _clipQ.x + _clipC.y * _clipQ.y + _clipC.z * _clipQ.z + _clipPlane.constant * _clipQ.w;
     if (Math.abs(ndotq) < 1e-6) return;
     const scale = 2.0 / ndotq;
-    c.multiplyScalar(scale);
+    _clipC.multiplyScalar(scale);
     // Replace the third row of the projection matrix
-    proj.elements[2] = c.x;
-    proj.elements[6] = c.y;
-    proj.elements[10] = c.z + 1.0;
+    proj.elements[2] = _clipC.x;
+    proj.elements[6] = _clipC.y;
+    proj.elements[10] = _clipC.z + 1.0;
     proj.elements[14] = _clipPlane.constant * scale - 1.0;
   }
 
@@ -275,12 +279,12 @@ export function initRoadReflection() {
     if (key === roadMeshesKey) return roadMeshes;
     roadMeshesKey = key;
     const mats = new Set(roadMats());
-    const M = G.M || {};
-    if (M.lineWhite) mats.add(M.lineWhite);
-    if (M.lineYellow) mats.add(M.lineYellow);
+    const M = G.M;
+    if (M && M.lineWhite) mats.add(M.lineWhite);
+    if (M && M.lineYellow) mats.add(M.lineYellow);
     const list = [];
     scene.traverse((obj) => {
-      if (!obj.isMesh || !obj.material) return;
+      if (!(obj instanceof THREE.Mesh) || !obj.material || Array.isArray(obj.material)) return;
       if (mats.has(obj.material) || (obj.material.userData && obj.material.userData._rrRoadMark)) list.push(obj);
     });
     roadMeshes = list;

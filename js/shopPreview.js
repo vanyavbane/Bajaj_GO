@@ -1,18 +1,13 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { bikePaint } from './engine/ride/vehicle.js';
-import { isWalkerBike } from './engine/ride/walker.ts';
+import { isWalkerBike } from './engine/ride/walker.js';
 import {
-  getSelectedStickerUid,
-  getStickerPlacements,
   getTreadTexture,
   headlightOption,
-  isStickerEditing,
-  moveBikeSticker,
-  selectBikeSticker,
   syncStickerGroup,
   tireOption
-} from './customization.js';
+} from './customization/index.js';
 
 /**
  * Витрина магазина: отдельная мини-сцена на своём WebGLRenderer.
@@ -214,7 +209,7 @@ export function initShopPreview() {
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObject(previewRoot, true);
     for (const hit of hits) {
-      if (!hit.object || !hit.object.isMesh || !hit.face) continue;
+      if (!hit.object || !(hit.object instanceof THREE.Mesh) || !hit.face) continue;
       if (!visibleInPreview(hit.object)) continue;
       if (hit.object.userData && hit.object.userData.stickerUid) continue;
       return hit;

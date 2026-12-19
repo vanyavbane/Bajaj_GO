@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Коробка: нейтраль, переключения по оборотам, гистерезис и сброс оборотов.
  * Чистые проверки — без DOM, WebAudio и localStorage.
@@ -13,15 +14,14 @@ import {
   RPM_LOW,
   RPM_REDLINE,
   SHIFT_COOLDOWN,
+  engineBrakeDecel,
   gearRpmFrac,
+  gearTorqueMultiplier,
   initialGearboxState,
   stepGearbox,
   type GearboxState,
 } from './gearbox.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 function near(a: number, b: number, message: string, eps = 1e-9): void {
   assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
@@ -85,5 +85,14 @@ assert(braked.gear === 0 && braked.rpmFrac === RPM_IDLE, 'остановка в�
 const broken = stepGearbox(braked, Number.NaN, 0, Number.NaN);
 assert(Number.isFinite(broken.gear) && Number.isFinite(broken.rpmFrac) && Number.isFinite(broken.cooldown), 'битые входные данные не дают NaN');
 assert(broken.gear === 0, 'битая скорость оставляет нейтраль');
+
+const powerband = gearTorqueMultiplier({ gear: 3, rpmFrac: 0.68, cooldown: 0 });
+const lowRpm = gearTorqueMultiplier({ gear: 3, rpmFrac: 0.26, cooldown: 0 });
+const shiftDip = gearTorqueMultiplier({ gear: 3, rpmFrac: 0.5, cooldown: SHIFT_COOLDOWN });
+assert(powerband > 1.05, `пик момента в рабочей зоне: ${powerband}`);
+assert(powerband > lowRpm, 'в рабочей зоне тяга выше, чем на низах');
+assert(shiftDip < 0.85, 'в момент переключения есть короткий провал тяги');
+assert(engineBrakeDecel({ gear: 2, rpmFrac: 0.85, cooldown: 0 }, 60) > engineBrakeDecel({ gear: 6, rpmFrac: 0.5, cooldown: 0 }, 120), 'на низкой передаче торможение двигателем сильнее');
+assert(engineBrakeDecel({ gear: 0, rpmFrac: RPM_IDLE, cooldown: 0 }, 40) === 0, 'на нейтрали торможения двигателем нет');
 
 console.log('gearbox.check: ok');

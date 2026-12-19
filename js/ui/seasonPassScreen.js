@@ -6,7 +6,7 @@
  * ========================================================================= */
 import { chip, icon, page, tag } from '@bajajgo/design';
 import { meters, rubles } from '../engine/economy/money.js';
-import { stickerDataUrl } from '../customization.js';
+import { stickerDataUrl } from '../customization/index.js';
 import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES } from '../seasonPass.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';

@@ -84,7 +84,7 @@ export function initPedestrians() {
       }
       const mix = road.biome(ped.roadS);
       const cw = cityWeightOf(mix);
-      const visible = cw > 0.05;
+      const visible = cw > 0.05 && road.kind !== 'ramp';
       ped.group.visible = visible;
       if (!visible) return;
 
@@ -96,8 +96,9 @@ export function initPedestrians() {
       const sec = road.section(ped.roadS);
       const lat = (side < 0 ? sec.left : sec.right) + side * gap;
       // Не на чужом асфальте: у клина и въезда тротуара нет.
-      const spot = road.embed(ped.roadS, lat + side * 2);
-      if (!G.roads.clear(spot.x, spot.z, 0.5, road)) {
+      const spotInner = road.embed(ped.roadS, lat);
+      const spotOuter = road.embed(ped.roadS, lat + side * 2.5);
+      if (!G.roads.clear(spotInner.x, spotInner.z, 0.8, road) || !G.roads.clear(spotOuter.x, spotOuter.z, 0.5, road)) {
         ped.group.visible = false;
         return;
       }

@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 
+const _back = new THREE.Vector3();
+const _base = new THREE.Vector3();
+
 function ensureDriftSmoke() {
   if (G.driftSmoke.length) return;
   const geo = new THREE.SphereGeometry(0.28, 7, 6);
@@ -23,10 +26,11 @@ function spawnDriftSmoke() {
   ensureDriftSmoke();
   const p = G.driftSmoke.find(x => x.userData.life <= 0);
   if (!p) return;
-  const back = G.bikeRoot.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.1);
-  const base = G.bikeRoot.position.clone().add(back);
-  base.y = Math.max(G.roadY(G.playerS) + 0.15, base.y - 0.45);
-  p.position.copy(base);
+  _back.set(0, 0, 0);
+  G.bikeRoot.getWorldDirection(_back).multiplyScalar(1.1);
+  _base.copy(G.bikeRoot.position).add(_back);
+  _base.y = Math.max(G.roadY(G.playerS) + 0.15, _base.y - 0.45);
+  p.position.copy(_base);
   p.position.x += (Math.random() - 0.5) * 0.5;
   p.position.z += (Math.random() - 0.5) * 0.5;
   p.scale.setScalar(0.4 + Math.random() * 0.4);

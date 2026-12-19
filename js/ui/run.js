@@ -5,11 +5,12 @@
  * заработанное и показывает итог.
  * ========================================================================= */
 import { button, sheet, stats } from '@bajajgo/design';
-import { isNightish } from '../engine/sound/audio.ts';
-import { initialGearboxState } from '../engine/ride/gearbox.ts';
-import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.ts';
+import { isNightish } from '../engine/sound/audio.js';
+import { initialGearboxState } from '../engine/ride/gearbox.js';
+import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.js';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
+import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 
@@ -17,10 +18,11 @@ import { showScreen } from './screen.js';
 const HINT_RUNS = 3;
 const HINT_KEY = 'bajajGO_hintRuns';
 function readHintRuns() {
-  try { return Number(localStorage.getItem(HINT_KEY)) || 0; } catch { return HINT_RUNS; }
+  const raw = readStorage(HINT_KEY);
+  return raw === null ? 0 : (Number(raw) || 0);
 }
 function writeHintRuns(n) {
-  try { localStorage.setItem(HINT_KEY, String(n)); } catch { /* приватный режим: подсказки покажутся снова */ }
+  writeStorage(HINT_KEY, String(n));
 }
 
 const $ = G.$;

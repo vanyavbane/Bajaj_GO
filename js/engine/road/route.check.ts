@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /**
  * Маршрут по одометру (RouteView) и пройденный путь (Trip).
  *
@@ -12,9 +13,6 @@ import type { Ride } from './network.ts';
 import { RouteView } from './route.ts';
 import { Trip } from './trip.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);

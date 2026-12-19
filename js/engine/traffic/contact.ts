@@ -27,9 +27,12 @@ export interface CarContact {
   nearMissAwarded: boolean;
 }
 
-export type CarContactKind = 'overfly' | 'crash' | 'near';
+export type CarContactKind = 'overfly' | 'crash' | 'graze' | 'near';
 
-/** 'overfly' | 'crash' | 'near' | null. Ветки те же, что были в кадре: высокий прыжок не бьёт машину. */
+/** Максимальное боковое перекрытие для лёгкого чиркания вместо жёсткого ДТП, м. */
+export const GRAZE_MAX_PENETRATION = 0.22;
+
+/** 'overfly' | 'crash' | 'graze' | 'near' | null. Ветки те же, что были в кадре: высокий прыжок не бьёт машину. */
 export function classifyCarContact(hit: CarContact): CarContactKind | null {
   if (hit.airborne && hit.height >= hit.roofHeight * 0.58) {
     if (!hit.oncoming && !hit.alreadyJumped && overflyOverlap(hit.dS, hit.dLat, hit.halfLength, hit.halfWidth)) {
@@ -38,6 +41,11 @@ export function classifyCarContact(hit: CarContact): CarContactKind | null {
     return null;
   }
   if (crashOverlap(hit.dS, hit.dLat, hit.halfLength, hit.halfWidth, hit.playerHalfW) && hit.speed > 22 && hit.cooldown <= 0) {
+    const penetration = (hit.halfWidth + hit.playerHalfW) - hit.dLat;
+    // Лёгкое боковое касание попутной машины — чиркание с отскоком, а не мгновенное ДТП.
+    if (!hit.oncoming && !hit.airborne && penetration <= GRAZE_MAX_PENETRATION && hit.dS < hit.halfLength + 0.35) {
+      return 'graze';
+    }
     return 'crash';
   }
   if (!hit.airborne && !hit.nearMissAwarded && nearMissOverlap(hit.dS, hit.dLat, hit.halfWidth) && hit.speed > 80) {

@@ -32,7 +32,7 @@ export function attachPointer(ed) {
     // Затем редактируемые объекты самой игры (по стабильному ключу слота).
     const sceneHits = ed.raycaster.intersectObjects(G.scene.children, true);
     for (const hit of sceneHits) {
-      let o = hit.object;
+      const o = hit.object;
       if (o.isInstancedMesh || o === G.camera || o === ed.editorCam || o === G.bikeRoot || o.userData?.leHelper) continue;
       let inEditor = false, cur = o;
       while (cur) {

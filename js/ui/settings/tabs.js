@@ -1,6 +1,6 @@
 /** Разметка вкладок экрана настроек. Слушатели живут в index.js. */
 import { button, callout, choiceGrid, field, icon, inline, note, slider } from '@bajajgo/design';
-import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.ts';
+import { DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { G } from '../../state.js';
 import { clearControlNotices, fxState } from './chrome.js';
 
@@ -319,15 +319,6 @@ export function settingsTabBody(tab, g, v, option) {
       ${volumeSlider('ui', 'Громкость интерфейса (клики)', 'Кнопки меню, магазина и паузы.', 'ui')}
       ${volumeSlider('master', 'Общая громкость', 'Обнуляет весь звук, не сбрасывая ползунки.', 'master')}
       ${button({ id: 'sound-reset', variant: 'compact', icon: 'arrow-counterclockwise', label: 'СБРОС К ЗНАЧЕНИЯМ ПО УМОЛЧАНИЮ' })}
-    `;
-  } else if (tab === 'debug') {
-    body = `
-      ${inline('Редактор локаций', button({ id: 'debug-open-loc-editor', variant: 'primary', icon: 'sliders', label: 'Открыть редактор' }))}
-      ${note('Удобная работа с декорациями: выделение рамкой, перемещение, дублирование, удаление и изменение размера мышью или числами. Вкладка «Объекты карты» показывает готовые объекты плитками с миниатюрами — откройте нужную и правьте смещение, масштаб, поворот или скрывайте то, что мешает игре. Меню и HUD на время редактора скрываются и возвращаются при выходе.')}
-      ${note('Изменения сохраняются в localStorage. Чтобы перенести их в сборку, экспортируйте JSON кнопкой в редакторе.')}
-      ${import.meta.env?.DEV ? `
-      ${inline('Развязка', button({ id: 'debug-open-interchange', variant: 'primary', icon: 'signpost-split', label: 'Открыть превью' }))}
-      ${note('Отдельная страница dev/interchange.html: геометрия развязки сверху, клин, съезд и мост. Только при npm run dev.')}` : ''}
     `;
   }
   return body;

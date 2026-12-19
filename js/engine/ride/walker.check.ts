@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /** Проверки пешего варианта: скорость, id и фаза шагов. */
 import {
   WALKER_ID,
@@ -12,9 +13,6 @@ import {
   walkerPoseTime,
 } from './walker.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 function near(a: number, b: number, message: string, eps = 1e-9): void {
   assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);

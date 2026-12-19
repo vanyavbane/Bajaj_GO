@@ -1,3 +1,4 @@
+import { assert } from '../check.ts';
 /** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
 import {
   ONCOMING_PARAMS,
@@ -15,9 +16,6 @@ import {
   stepOncomingTumble,
 } from './oncoming.ts';
 
-function assert(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 

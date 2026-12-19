@@ -1,11 +1,38 @@
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const chromeBin = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+function findChrome() {
+  if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  const candidates = process.platform === 'darwin'
+    ? [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      ]
+    : process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+        ]
+      : [
+          '/usr/bin/google-chrome',
+          '/usr/bin/google-chrome-stable',
+          '/usr/bin/chromium',
+          '/usr/bin/chromium-browser',
+        ];
+  for (const bin of candidates) {
+    if (bin && existsSync(bin)) return bin;
+  }
+  return candidates[0];
+}
+
+export const chromeBin = findChrome();
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
 export function freePort(start) {
@@ -86,8 +113,19 @@ export function connect(url) {
   return { ws, opened, send, evaluate, errors };
 }
 
-/** BAJAJ_BUILT=1: открыть собранную игру из dist/ через `vite preview`, а не dev-сервер. */
-const BUILT = process.env.BAJAJ_BUILT === '1';
+/**
+ * Собирает dist/ один раз, если BAJAJ_BUILT не выставлен, и ставит BAJAJ_BUILT=1.
+ * Вызывается в начале браузерных проверок (smoke, frames, calls, shots).
+ */
+export function ensureBuilt() {
+  if (process.env.BAJAJ_BUILT === '1') return;
+  const build = spawnSync('npm', ['run', '-s', 'build'], { cwd: root, encoding: 'utf8' });
+  if (build.status !== 0) {
+    console.error(build.stderr || build.stdout || 'сборка упала');
+    process.exit(1);
+  }
+  process.env.BAJAJ_BUILT = '1';
+}
 
 /**
  * Поднимает Vite и безголовый Chrome, открывает игру с ?debug=1 и ждёт window.__bajaj.
@@ -98,16 +136,20 @@ const BUILT = process.env.BAJAJ_BUILT === '1';
  * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
  */
 export async function openGame() {
+  const built = process.env.BAJAJ_BUILT === '1';
   const port = await freePort(5221);
   const debugPort = await freePort(9335);
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
-  const viteArgs = BUILT
+  const viteArgs = built
     ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
     : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'];
   const vite = spawn('npx', viteArgs, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe']
   });
+  const ciFlags = (process.platform === 'linux' || process.env.CI)
+    ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [];
   const chrome = spawn(chromeBin, [
     '--headless=new',
     `--remote-debugging-port=${debugPort}`,
@@ -115,6 +157,7 @@ export async function openGame() {
     '--window-size=1280,800',
     '--no-first-run',
     '--disable-sync',
+    ...ciFlags,
     'about:blank'
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -137,7 +180,7 @@ export async function openGame() {
     await cdp.opened;
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
-    const page0 = BUILT ? 'bajaj-go.html' : '';
+    const page0 = built ? 'bajaj-go.html' : '';
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${page0}?debug=1` });
 
     const started = Date.now();

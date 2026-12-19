@@ -307,7 +307,7 @@ export function initStructures() {
 
   /** Конструкции заново вдоль начала маршрута: старт заезда. */
   function seatMegaStructures() {
-    G.megaStructures.forEach((ms, i) => {
+    G.megaStructures.forEach((ms) => {
       ms.userData.anchor = null;
       ms.userData.s = NaN;
     });

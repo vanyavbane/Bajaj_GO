@@ -5,29 +5,24 @@
 //
 // Запуск: npm run smoke (сам собирает игру; --no-build — взять готовый dist/;
 // npm run smoke -- клин — только старт и этот сценарий).
-import { spawnSync } from 'node:child_process';
-import { openGame, root } from './headless.mjs';
+import { ensureBuilt, openGame } from './headless.mjs';
 
-if (!process.argv.includes('--no-build')) {
-  const build = spawnSync('npm', ['run', 'build', '--silent'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
-  if (build.status !== 0) {
-    console.error('сборка упала');
-    process.exit(1);
-  }
-}
-process.env.BAJAJ_BUILT = '1';
+if (process.argv.includes('--no-build')) process.env.BAJAJ_BUILT = '1';
+else ensureBuilt();
 
+import ambulance from './smoke/ambulance.mjs';
 import controls from './smoke/controls.mjs';
 import decor from './smoke/decor.mjs';
 import gore from './smoke/gore.mjs';
+import progression from './smoke/progression.mjs';
 import ramp from './smoke/ramp.mjs';
 import repair from './smoke/repair.mjs';
 import snapshot from './smoke/snapshot.mjs';
 import sound from './smoke/sound.mjs';
 import start from './smoke/start.mjs';
 
-/** Вызовов отрисовки в основном проходе на старте в городе. Было ~4900 до склейки, стало ~700. */
-const DRAW_CALL_BUDGET = 1500;
+/** Вызовов отрисовки в основном проходе на старте в городе. Было ~4900 до склейки, сейчас ~490. */
+const DRAW_CALL_BUDGET = 750;
 
 /** Сценарии по порядку: [имя, функция]. `npm run smoke -- трамплин` — только этот (и старт). */
 const STAGES = [
@@ -36,6 +31,8 @@ const STAGES = [
   ['трамплин', ramp],
   ['декор', decor],
   ['клин', gore],
+  ['скорая', ambulance],
+  ['прогрессия', progression],
   ['звук', sound],
   ['управление', controls],
   ['снимок', snapshot],

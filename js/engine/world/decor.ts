@@ -117,7 +117,7 @@ export function fitDecor(room: DecorRoom): number | null {
   const span = (reach.near + reach.far) * scale;
   const near = reach.near * scale;
   const preferred = Math.max(decorClearOfCity(city, band.min), shelf.berm - absEdge);
-  const extra = room.extra > 0 ? room.extra : 0;
+  const extra = Math.max(room.extra, 0);
   let depth = preferred + extra;
   if (depth + span > band.max) depth = band.max - span;
   if (!(depth >= preferred)) return null;

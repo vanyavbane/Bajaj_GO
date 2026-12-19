@@ -6,7 +6,7 @@ import { G } from './state.js';
  * Используется и в предпросмотре экипировки, и в игре (3-е лицо).
  * Возвращает { group, update, applyRide, applyWalk, joints }.
  */
-export function buildDetailedRider(mode = 'stand') {
+export function buildDetailedRider(_mode = 'stand') {
   const outfitParts = G.outfitParts || (G.outfitParts = {});
   const helmetMat = outfitParts.helmetMat || (outfitParts.helmetMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.32, metalness: 0.18 }));
   const visorMat = outfitParts.visorMat || (outfitParts.visorMat = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.72, envMapIntensity: 1.2 }));
@@ -87,7 +87,7 @@ export function buildDetailedRider(mode = 'stand') {
   const rim = torus(helmet, darkMat, 0.208, 0.022, 0, -0.115, 0, Math.PI / 2);
   rim.scale.set(1, 1.05, 1);
   // подбородочная планка
-  const chinBar = box(helmet, helmetMat, 0.3, 0.14, 0.16, 0, -0.14, -0.13, 0.16);
+  box(helmet, helmetMat, 0.3, 0.14, 0.16, 0, -0.14, -0.13, 0.16);
   // визор: рама + стекло
   box(helmet, darkMat, 0.36, 0.15, 0.02, 0, -0.02, -0.19, -0.1);
   box(helmet, visorMat, 0.32, 0.12, 0.02, 0, -0.02, -0.2, -0.1);
@@ -288,7 +288,7 @@ export function buildDetailedRider(mode = 'stand') {
     { name: 'helmet', dur: () => 3.2, pose: helmetPose },
     { name: 'scratch', dur: () => 3.0, pose: scratchPose },
   ];
-  let cur = 0, next = 0, t = 0, local = 0, dur = anims[cur].dur(), blend = 1;
+  let cur = 0, next = 0, local = 0, dur = anims[cur].dur(), blend = 1;
   let fromPose = pose();
   let curPoseNow = pose();
   const pickNext = () => {
@@ -299,7 +299,7 @@ export function buildDetailedRider(mode = 'stand') {
   };
   applyPose(curPoseNow);
   const update = (dt) => {
-    t += dt; local += dt;
+    local += dt;
     const target = anims[cur].pose(local);
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.7); curPoseNow = blendPose(fromPose, target, ease(blend)); }
     else curPoseNow = target;

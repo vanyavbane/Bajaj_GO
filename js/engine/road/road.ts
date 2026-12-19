@@ -176,6 +176,11 @@ export abstract class Road {
     return { from: 0, to: this.length };
   }
 
+  /** Отрезок дороги, который рисуется полотном. Для обычного шоссе равен drivable(). */
+  visualSpan(): Span {
+    return this.drivable();
+  }
+
   /** Строка для отладки. */
   describe(): string {
     const links = this.links.map((j) => j.kind).join(', ') || 'без узлов';
@@ -430,6 +435,13 @@ export class Ramp extends Road {
     const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
     const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
     return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
+  }
+
+  /** Визуальный отрезок съезда: начинается с точной проекции угла среза клина (rampSeamFrom). */
+  override visualSpan(): Span {
+    const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
+    const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
+    return { from: diverge ? diverge.rampSeamFrom : 0, to: merge ? merge.rampEnd : this.length };
   }
 
   protected override plainKey(): string {
