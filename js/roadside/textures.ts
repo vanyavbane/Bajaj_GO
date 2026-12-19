@@ -4,13 +4,16 @@
  * Процедурные рекламные щиты и зелёные указатели каждого биома.
  * ========================================================================= */
 import { BIOMES, PROCEDURAL_BOARDS } from '../engine/world/biomes.js';
+import type * as THREE from 'three';
 import { G } from '../state.js';
+
+type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
 /** Рисует щиты и указатели. Возвращает их и номера щитов каждого биома. */
 export function buildRoadsideTextures() {
-  const billboardTextures = [];
+  const billboardTextures: THREE.CanvasTexture[] = [];
   function buildBillboardTextures() {
-    const specs = [
+    const specs: Paint[] = [
       (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#0d0d11'); g.addColorStop(0.6, '#220508'); g.addColorStop(1, '#c61a24');
@@ -95,7 +98,7 @@ export function buildRoadsideTextures() {
   buildBillboardTextures();
 
   /* Указатели и набор щитов читаются из записи локации, в порядке каталога. */
-  function paintSign(title, subtitle, arrows) {
+  function paintSign(title: string, subtitle: string, arrows: number): THREE.CanvasTexture {
     const mark = arrows === 2 ? '  ⬇  ⬇' : '  ⬇';
     const titleSize = arrows === 2 ? 32 : 30;
     const subSize = arrows === 2 ? 24 : 22;

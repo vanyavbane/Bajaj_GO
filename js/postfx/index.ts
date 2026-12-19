@@ -238,7 +238,7 @@ export function initPostFx(): void {
     gr.uIntensity.value = (G.visual.godRaysIntensity / 100) * autoLevel;
     gr.uLength.value = G.visual.godRaysLength / 100;
     gr.uSunVisible.value = sunVisible;
-    const g = G.graphics || {};
+    const g = G.graphics;
     const postfxOn = g.postfx !== false;
     godRaysPass.enabled = postfxOn && !!G.visual.godRays
       && G.visual.godRaysIntensity > 0.01

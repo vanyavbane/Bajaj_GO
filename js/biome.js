@@ -209,7 +209,6 @@ export function resetBiomeRun() {
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.
   G.resetCableBridge();
-  G.resetRoadside();
   G.resetMegaStructures();
 }
 

@@ -5,12 +5,17 @@
  * (index.js) переставляет их вперёд по маршруту. Дома и фонари — js/decor/city.js.
  * ========================================================================= */
 import * as THREE from 'three';
+import type { RoadsideSlot } from '../game-state.js';
 import { G } from '../state.js';
+import type { RoadsideModels } from './models.js';
 
 /** Создаёт слоты и кладёт их в G.roadsideSlots. */
-export function buildRoadsideSlots({ createBillboardMesh }, biomeSignTextures) {
+export function buildRoadsideSlots(
+  { createBillboardMesh }: RoadsideModels,
+  biomeSignTextures: THREE.Texture[][]
+): void {
   for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
-    const slot = {
+    const slot: RoadsideSlot = {
       idx: i,
       s: i * G.SLOT_STEP,
       billboard: null,
@@ -26,8 +31,6 @@ export function buildRoadsideSlots({ createBillboardMesh }, biomeSignTextures) {
         faceMat: bb.faceMat,
         texIndex: i,
         biome: -1,
-        candidate: -1,
-        biomeHold: 0,
         side: i % 4 === 1 ? 1 : -1,
         adVersion: -1,
         banner: null
@@ -55,7 +58,7 @@ export function buildRoadsideSlots({ createBillboardMesh }, biomeSignTextures) {
       const board = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.4, 0.22), boardMat);
       board.position.set(0, 7.1, 0);
       pg.add(pL, pR, beam, board);
-      slot.portal = { group: pg, boardMat, biome: -1, candidate: -1, biomeHold: 0, texIndex: 0, adVersion: -1, banner: null };
+      slot.portal = { group: pg, boardMat, biome: -1, texIndex: 0, adVersion: -1, banner: null };
       G.scene.add(pg);
     }
 

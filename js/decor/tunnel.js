@@ -16,8 +16,8 @@ const STEP = 10;           // шаг сегмента оболочки, м
 const LAMP_STEP = 18;      // шаг ламп, м
 
 function detailLevel() {
-  const g = G.graphics || {};
-  const p = g.preset || 'high';
+  const g = G.graphics;
+  const p = g.preset;
   if (p === 'low') return 0;
   if (p === 'medium') return 1;
   if (p === 'ultra') return 3;

@@ -9,7 +9,7 @@ import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
-export function buildRoadsideModels(billboardTextures) {
+export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   const buildingMats = [
     new THREE.MeshStandardMaterial({ color: 0x4f5866, roughness: 0.8 }),
     new THREE.MeshStandardMaterial({ color: 0x5c6270, roughness: 0.8 }),
@@ -25,7 +25,7 @@ export function buildRoadsideModels(billboardTextures) {
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f343d, roughness: 0.85 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xa9b3c0, roughness: 0.75 });
 
-  function createBuildingGroup(seed) {
+  function createBuildingGroup(seed: number): { group: THREE.Group; reach: number } {
     const g = new THREE.Group();
     const w = 8 + (seed % 5) * 1.4;
     const h = 12 + (seed % 7) * 3.2;
@@ -95,7 +95,10 @@ export function buildRoadsideModels(billboardTextures) {
    * Билборд: два столба позади щита. Рекламный блок глубже столбов и выдвинут
    * вперёд, поэтому столбы не перекрывают картинку.
    */
-  function createBillboardMesh(texIndex, withSpotlights) {
+  function createBillboardMesh(
+    texIndex: number,
+    withSpotlights: boolean
+  ): { group: THREE.Group; faceMat: THREE.MeshStandardMaterial } {
     const g = new THREE.Group();
     for (const px of [-2.7, 2.7]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 8.0, 8), G.M.metalDark);
@@ -131,7 +134,7 @@ export function buildRoadsideModels(billboardTextures) {
     return { group: g, faceMat };
   }
 
-  function addLampPart(lgrp, side) {
+  function addLampPart(lgrp: THREE.Group, side: number): void {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6.2, 8), G.M.metalDark);
     pole.position.y = 3.1;
     pole.castShadow = true;
@@ -157,3 +160,6 @@ export function buildRoadsideModels(billboardTextures) {
   }
   return { createBuildingGroup, createBillboardMesh, addLampPart };
 }
+
+/** Строители моделей обочины: дома, щиты, фонари. */
+export type RoadsideModels = ReturnType<typeof buildRoadsideModels>;

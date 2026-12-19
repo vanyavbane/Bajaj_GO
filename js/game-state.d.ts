@@ -10,6 +10,7 @@ type AnyFn = (...args: any[]) => any;
 // biome-ignore lint/suspicious/noExplicitAny: переходный тип, см. комментарий выше.
 type AnyValue = any;
 import type { AudioSettings } from './engine/sound/audio.ts';
+import type { GraphicsSettings } from './engine/graphics/quality.js';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
 import type { WorldContact } from './engine/world/surface.ts';
@@ -336,6 +337,68 @@ export interface RepairSlot {
   length: number;
 }
 
+interface DecorSiteBase {
+  /** Номер слота обочины из 24: щит и портал встают на точку со своим номером. */
+  idx: number;
+  x: number;
+  y: number;
+  z: number;
+  quaternion: THREE.Quaternion;
+  biome: number;
+  metro: boolean;
+  rot: number;
+}
+
+/** Точки живого декора кусков дорог (js/decor/signs.js, js/decor/scenery.js). */
+export type BillboardSite = DecorSiteBase & { kind: 'billboard'; side: number };
+export type PortalSite = DecorSiteBase & { kind: 'portal'; scaleX: number };
+export type DecorSite =
+  | BillboardSite
+  | PortalSite
+  | {
+      kind: 'windmill';
+      x: number;
+      y: number;
+      z: number;
+      quaternion: THREE.Quaternion;
+      scale: number;
+      speed: number;
+      template: unknown;
+    };
+
+/** Куски дорог (js/roadSurface/chunks.js). */
+export interface RoadChunksApi {
+  drawn: () => Array<{ roadId: string; from: number; to: number }>;
+  group: THREE.Group;
+  stats: { built: number; ms: number; maxMs: number; pending: number; decorBuilt: number; decorMs: number };
+  lampsNear: (x: number, z: number, r: number) => Array<{ x: number; y: number; z: number; d: number }>;
+  sitesNear: (x: number, z: number, r: number) => Array<DecorSite & { d: number }>;
+}
+
+/** Слот обочины: щит и/или портал, которые кадр ставит на точки у дороги. */
+export interface RoadsideSlot {
+  idx: number;
+  /** Мировые метры для рекламы: видео играет, пока щит близко. */
+  s: number;
+  billboard: {
+    group: THREE.Group;
+    faceMat: THREE.MeshStandardMaterial;
+    texIndex: number;
+    biome: number;
+    side: number;
+    adVersion: number;
+    banner: AdManagerBanner | null;
+  } | null;
+  portal: {
+    group: THREE.Group;
+    boardMat: THREE.MeshStandardMaterial;
+    texIndex: number;
+    biome: number;
+    adVersion: number;
+    banner: AdManagerBanner | null;
+  } | null;
+}
+
 export interface WeatherState {
   rain: number;
   cloud: number;
@@ -365,7 +428,7 @@ export interface AdManagerSlot {
   /** Материал стенда: AdManager меняет map у видео при приближении/удалении. */
   material?: THREE.MeshStandardMaterial;
   /** Внутренний слот обочины (roadsideSlots[i]) — для дистанции и видимости. */
-  slot?: { idx?: number; s?: number; billboard?: { group?: THREE.Object3D }; overhead?: { group?: THREE.Object3D } };
+  slot?: RoadsideSlot;
   /** Смещение стенда от slot.s (у билборда +6 м, у портала 0). */
   sOffset?: number;
   /** Уникальный id стенда в пуле. */
@@ -917,7 +980,7 @@ export interface GameState {
   /** js/scene.js: createCanvasTexture(128, 128, (ctx, w, h) => { */
   glowTex: AnyValue;
   /** js/graphics.js */
-  graphics: AnyValue;
+  graphics: GraphicsSettings;
   /** js/catalog.js */
   hasUpgradeInstalled: AnyFn;
   /** js/catalog.js */
@@ -927,9 +990,9 @@ export interface GameState {
   /** js/effects.js: []; */
   jumpParticles: AnyValue;
   /** js/roadside/models.js */
-  lampHeadMat: AnyValue;
+  lampHeadMat: THREE.MeshStandardMaterial;
   /** js/sky.js: []; */
-  lampLights: AnyValue;
+  lampLights: THREE.PointLight[];
   /** js/ui/index.js: performance.now(); */
   lastTime: AnyValue;
   /** js/structures.js: []; */
@@ -995,7 +1058,6 @@ export interface GameState {
   /** js/structures.js */
   resetRamps: AnyFn;
   /** js/roadside/index.js */
-  resetRoadside: AnyFn;
   /** js/effects.js */
   resetSlowMo: AnyFn;
   /** js/effects.js */
@@ -1005,11 +1067,11 @@ export interface GameState {
   /** js/models/cockpit.js */
   riderPivot: THREE.Group;
   /** js/roadSurface/chunks.js: { drawn, group, stats, lampsNear, sitesNear }; */
-  roadChunks: AnyValue;
+  roadChunks: RoadChunksApi;
   /** js/roadSurface/index.js: [G.M.road, rampMat]; */
   roadWetMats: AnyValue;
   /** js/roadside/index.js: []; */
-  roadsideSlots: AnyValue;
+  roadsideSlots: RoadsideSlot[];
   /** js/models/cockpit.js */
   roundDashBezelGroup: THREE.Group;
   /** js/ui/run.js */
@@ -1131,7 +1193,7 @@ export interface GameState {
   /** js/roadSurface/index.js */
   updateRoadSurface: AnyFn;
   /** js/roadside/index.js */
-  updateRoadside: AnyFn;
+  updateRoadside: () => void;
   /** js/effects.js */
   updateSlowMo: AnyFn;
   /** js/traffic/index.js */

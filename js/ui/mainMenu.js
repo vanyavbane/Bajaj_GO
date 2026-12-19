@@ -78,7 +78,7 @@ export function renderMainMenu() {
     items: [
       hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
       hubItem({ id: 'mm-achievements', index: 2, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
-      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}`, metaOn: G.graphics.preset === 'sharp' })
+      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}` })
     ].join(''),
     status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) })
       + `<div class="mm-side">

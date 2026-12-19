@@ -11,6 +11,7 @@
  * ========================================================================= */
 import { initCityDecor } from '../decor/city.js';
 import { initSignSites } from '../decor/signs.js';
+import type { BillboardSite, PortalSite } from '../game-state.js';
 import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
 import { buildRoadsideSlots } from './slots.js';
@@ -33,19 +34,22 @@ export function initRoadside() {
   function updateRoadside() {
     // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.js).
     const bike = G.bikeRoot.position;
-    const nearestLampPositions = G.roadChunks ? G.roadChunks.lampsNear(bike.x, bike.z, 95) : [];
+    const nearestLampPositions = G.roadChunks.lampsNear(bike.x, bike.z, 95);
 
     // Щиты и порталы встают на точки у дорог (js/decor/signs.js): свою точку
     // с тем же номером из 24, ближайшую впереди. Сзади — только если впереди нет.
-    const sites = G.roadChunks ? G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M) : [];
+    const sites = G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M);
     const heading = G.roads.embed(G.playerS, 0);
     const fx = heading.fx;
     const fz = heading.fz;
-    const pick = (kind, idx) => {
-      let best = null;
+    type Near<T> = T & { d: number };
+    const boards = sites.filter((site): site is Near<BillboardSite> => site.kind === 'billboard');
+    const portals = sites.filter((site): site is Near<PortalSite> => site.kind === 'portal');
+    const pick = <T extends Near<BillboardSite> | Near<PortalSite>>(list: T[], idx: number): T | null => {
+      let best: T | null = null;
       let bestScore = Infinity;
-      for (const site of sites) {
-        if (site.kind !== kind || site.idx !== idx) continue;
+      for (const site of list) {
+        if (site.idx !== idx) continue;
         const ahead = (site.x - bike.x) * fx + (site.z - bike.z) * fz;
         const score = site.d + (ahead < -40 ? SITE_VIEW_M : 0);
         if (score < bestScore) {
@@ -57,16 +61,16 @@ export function initRoadside() {
     };
 
     for (const slot of G.roadsideSlots) {
-      const board = slot.billboard ? pick('billboard', slot.idx) : null;
-      const portal = slot.portal ? pick('portal', slot.idx) : null;
+      const board = slot.billboard ? pick(boards, slot.idx) : null;
+      const portal = slot.portal ? pick(portals, slot.idx) : null;
       const site = board || portal;
       // Для рекламы слот — это место на пути: видео играет, пока щит близко.
       slot.s = site ? G.playerS + site.d : G.playerS + SITE_VIEW_M * 2;
-      if (board) {
+      if (board && slot.billboard) {
         slot.billboard.group.position.set(board.x, board.y, board.z);
         slot.billboard.group.quaternion.copy(board.quaternion);
       }
-      if (portal) {
+      if (portal && slot.portal) {
         slot.portal.group.position.set(portal.x, portal.y, portal.z);
         slot.portal.group.quaternion.copy(portal.quaternion);
         slot.portal.group.scale.set(portal.scaleX, 1, 1);
@@ -77,9 +81,8 @@ export function initRoadside() {
       const adVersion = G.AdManager ? G.AdManager.version : 0;
       if (slot.billboard) {
         const bb = slot.billboard;
-        const show = board != null;
-        bb.group.visible = show;
-        if (show) {
+        bb.group.visible = board != null;
+        if (board) {
           const dom = board.biome;
           const list = billboardIndexByBiome[dom] || billboardIndexByBiome[0];
           const rot = board.rot + (board.metro && bb.side > 0 ? 1 : 0);
@@ -109,9 +112,8 @@ export function initRoadside() {
 
       if (slot.portal) {
         const po = slot.portal;
-        const show = portal != null;
-        po.group.visible = show;
-        if (show) {
+        po.group.visible = portal != null;
+        if (portal) {
           const dom = portal.biome;
           const list = biomeSignTextures[dom] || biomeSignTextures[0];
           const texIndex = portal.metro
@@ -142,13 +144,11 @@ export function initRoadside() {
 
     nearestLampPositions.sort((a, b) => a.d - b.d);
 
-    const setting = Number.isFinite(G.activeLampBudget)
-      ? G.activeLampBudget
-      : (G.graphics ? G.graphics.lamps : G.lampLights.length);
+    const setting = Number.isFinite(G.activeLampBudget) ? G.activeLampBudget : G.graphics.lamps;
     // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
     const mwNow = G.roads.mkadWeight(G.playerS);
     const cap = mwNow > 0.5 ? 6 : 4;
-    const lampBudget = Math.min(G.MAX_ACTIVE_LAMPS || 6, setting, cap);
+    const lampBudget = Math.min(G.MAX_ACTIVE_LAMPS, setting, cap);
     const wetGlow = 1 + 0.55 * (G.weather ? G.weather.wet : 0);
     const lampGlow = G.nightGlow;
     for (let i = 0; i < G.lampLights.length; i++) {
@@ -163,7 +163,4 @@ export function initRoadside() {
     }
   }
   G.updateRoadside = updateRoadside;
-  G.resetRoadside = () => {
-    for (const slot of G.roadsideSlots) slot.placedS = undefined;
-  };
 }
