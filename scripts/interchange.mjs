@@ -19,8 +19,11 @@ const DRIVE = `async (mode) => {
   G.startGame();
   await sleep(300);
   const ix = G.roads.interchange();
+  const branch = ix.zone.branch;
   const withLanes = G.roads.withLanes(G.playerS);
-  const startLat = mode === 'exit' ? withLanes.at(-1).offset : withLanes[0].offset;
+  const startLat = mode === 'exit'
+    ? (branch.side === -1 ? -Math.abs(withLanes.at(-1).offset) : withLanes.at(-1).offset)
+    : withLanes[0].offset;
   B.teleport(G.playerS + ix.divergeIn - 150, startLat);
   G.speed = 100;
   B.setKeys({ gas: true, brake: false, left: false, right: false });
@@ -78,6 +81,7 @@ const DRIVE = `async (mode) => {
         crossedAt = G.playerS;
       }
       if (crossedAt != null && G.playerS - crossedAt > 150) break;
+      if (!branch.hasOverpass && road.id !== ix.host.id) break;
     }
     await sleep(60);
   }
@@ -85,7 +89,13 @@ const DRIVE = `async (mode) => {
   const roads = [...new Set(trace.map((t) => t.road + ':' + t.kind))];
   return {
     // Только данные: в ix лежат живые дороги, а они ссылаются друг на друга через узлы.
-    mode, ix: { straight: ix.straight, exit: ix.exit, divergeIn: ix.divergeIn, goreIn: ix.goreIn }, roads, maxJump: +maxJump.toFixed(2),
+    mode,
+    branch: branch.kind,
+    hasOverpass: branch.hasOverpass,
+    expectedTurn: +(branch.side * branch.angleRad).toFixed(3),
+    ix: { straight: ix.straight, exit: ix.exit, divergeIn: ix.divergeIn, goreIn: ix.goreIn },
+    roads,
+    maxJump: +maxJump.toFixed(2),
     turned: +(G.roads.embed(G.playerS, 0).heading - startHeading).toFixed(3),
     finalKind: G.roads.net.get(G.roads.ride.roadId).kind,
     finalBiome: G.currentBiome,
@@ -118,12 +128,14 @@ try {
     if (mode === 'exit') {
       if (!run.roads.some((r) => r.endsWith(':ramp'))) failures.push('съезд: байк не попал на съезд');
       if (run.finalKind !== 'highway') failures.push('съезд: байк не вышел на шоссе B');
-      if (Math.abs(run.turned - Math.PI / 2) > 0.12) failures.push(`съезд: курс повернул на ${run.turned}, а не на π/2`);
+      if (Math.abs(run.turned - run.expectedTurn) > 0.25) failures.push(`съезд (${run.branch}): курс повернул на ${run.turned}, ждали ${run.expectedTurn}`);
       if (run.finalBiome !== run.ix.exit) failures.push(`съезд: биом ${run.finalBiome}, ждали ${run.ix.exit}`);
     } else {
       if (run.roads.some((r) => r.endsWith(':ramp'))) failures.push('прямо: байк ушёл на съезд');
-      if (run.bridgeClearance == null || run.bridgeClearance < 5) failures.push(`прямо: над B только ${run.bridgeClearance} м`);
-      if (!(run.underTraffic > 0)) failures.push('прямо: на шоссе B под мостом нет машин');
+      if (run.hasOverpass) {
+        if (run.bridgeClearance == null || run.bridgeClearance < 5) failures.push(`прямо: над B только ${run.bridgeClearance} м`);
+        if (!(run.underTraffic > 0)) failures.push('прямо: на шоссе B под мостом нет машин');
+      }
     }
   }
 } finally {

@@ -20,6 +20,7 @@ function parseArgs(argv) {
     wireframe: false,
     built: process.env.BAJAJ_BUILT === '1',
     open: false,
+    zone: 0,
     outDir: join(root, '.tmp-inspect', 'latest'),
   };
   for (const arg of argv) {
@@ -27,6 +28,7 @@ function parseArgs(argv) {
     else if (arg === '--built') opts.built = true;
     else if (arg === '--dev') opts.built = false;
     else if (arg === '--open') opts.open = true;
+    else if (arg.startsWith('--zone=')) opts.zone = Math.max(0, Math.floor(Number(arg.slice('--zone='.length)) || 0));
     else if (arg.startsWith('--shots=')) {
       const list = arg.slice('--shots='.length).split(',').map((s) => s.trim()).filter(Boolean);
       opts.shots = list.includes('all') ? DEFAULT_SHOTS : list.filter((s) => s in SHOT_PRESETS);
@@ -55,7 +57,15 @@ try {
     const B = window.__bajaj, G = B.G;
     G.startGame();
 
-    // Подъезжаем к первой развязке, чтобы сеть её положила.
+    // Проматываем до нужной зоны (--zone=0|1|2|3), чтобы инспектировать любой тип развилки.
+    for (let hop = 0; hop < ${opts.zone}; hop++) {
+      const cur = G.roads.interchange();
+      if (!cur) break;
+      B.teleport(G.playerS + (cur.zone.endS - G.roads.ride.s) + 120, 2);
+      for (let i = 0; i < 6; i++) B.fastForward(1 / 60);
+    }
+
+    // Подъезжаем к целевой развязке, чтобы сеть её положила.
     const ix0 = G.roads.interchange();
     if (!ix0) return JSON.stringify({ error: 'развязка не найдена' });
     B.teleport(G.playerS + ix0.divergeIn - 40, 2);

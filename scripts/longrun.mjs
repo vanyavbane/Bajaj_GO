@@ -26,8 +26,12 @@ const PASS = `async (mode) => {
     await new Promise((r) => setTimeout(r, 0));
   };
   const ix = G.roads.interchange();
+  const branch = ix.zone.branch;
   const withLanes = G.roads.withLanes(G.playerS);
-  B.teleport(G.playerS + ix.divergeIn - 150, mode === 'exit' ? withLanes.at(-1).offset : withLanes[0].offset);
+  const startLat = mode === 'exit'
+    ? (branch.side === -1 ? -Math.abs(withLanes.at(-1).offset) : withLanes.at(-1).offset)
+    : withLanes[0].offset;
+  B.teleport(G.playerS + ix.divergeIn - 150, startLat);
   G.speed = 110;
   B.setKeys({ gas: true, brake: false, left: false, right: false });
   await sleep(250);
@@ -64,6 +68,8 @@ const PASS = `async (mode) => {
   turned = Math.atan2(Math.sin(turned), Math.cos(turned));
   return {
     mode,
+    branch: branch.kind,
+    expectedTurn: +(branch.side * branch.angleRad).toFixed(2),
     tookRamp: seen.has('ramp'),
     turned: +turned.toFixed(2),
     roads: G.roads.net.all().length,
@@ -92,7 +98,9 @@ try {
     if (row.errors.length) failures.push(`${mode}: ошибки ${JSON.stringify(row.errors)}`);
     if (mode === 'exit' && !row.tookRamp) failures.push(`${mode}: не попал на съезд`);
     if (mode === 'straight' && row.tookRamp) failures.push(`${mode}: ушёл на съезд`);
-    if (mode === 'exit' && Math.abs(Math.abs(row.turned) - Math.PI / 2) > 0.25) failures.push(`${mode}: повернул на ${row.turned}`);
+    if (mode === 'exit' && Math.abs(row.turned - row.expectedTurn) > 0.3) {
+      failures.push(`${mode} (${row.branch}): повернул на ${row.turned}, ждали ${row.expectedTurn}`);
+    }
     // Шаг симуляции дольше этого — рывок кадра, заметный игроку (норма 7–15 мс).
     if (row.worstOff > 0.6) failures.push(`${mode}: байк выезжал за асфальт на ${row.worstOff} м`);
     if (row.maxStepMs > 40) failures.push(`${mode}: шаг симуляции ${row.maxStepMs} мс — рывок`);

@@ -81,7 +81,7 @@ function updateBiomeChip(biomeIndexValue) {
   chip.style.setProperty('--chip-accent', hexColor(biome.accent));
 }
 
-/** @type {{root: HTMLElement, head: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null|undefined} */
+/** @type {{root: HTMLElement, head: HTMLElement|null, left: HTMLElement|null, right: HTMLElement|null, leftKey: HTMLElement|null, rightKey: HTMLElement|null, leftIco: HTMLElement|null, leftName: HTMLElement|null, rightIco: HTMLElement|null, rightName: HTMLElement|null}|null|undefined} */
 let splitDom;
 
 /** Элементы баннера «прямо / съезд». Разметка статична, поэтому ищем один раз. */
@@ -95,6 +95,8 @@ function splitEls() {
     head: q('.split-head'),
     left: q('.split-opt.left'),
     right: q('.split-opt.right'),
+    leftKey: q('.split-opt.left .split-key'),
+    rightKey: q('.split-opt.right .split-key'),
     leftIco: q('.split-opt.left .split-ico'),
     leftName: q('.split-opt.left .split-name'),
     rightIco: q('.split-opt.right .split-ico'),
@@ -104,9 +106,9 @@ function splitEls() {
 }
 
 /**
- * Баннер развязки: слева «прямо», справа «съезд». Подсвечен путь, по которому
- * байк сейчас едет; после клина выбор зафиксирован.
- * @param {{straight: number, exit: number, exiting: boolean, decided: boolean} | null} info
+ * Баннер развязки: положение «прямо / съезд» соответствует реальной стороне
+ * отхода ветки (для левого съезда съезд слева, прямо справа).
+ * @param {{straight: number, exit: number, side: number, exiting: boolean, decided: boolean} | null} info
  */
 function updateSplitBanner(info) {
   const els = splitEls();
@@ -116,23 +118,26 @@ function updateSplitBanner(info) {
     lastSplitKey = '';
     return;
   }
-  const key = `${info.straight}|${info.exit}|${info.exiting ? 1 : 0}|${info.decided ? 1 : 0}`;
+  const key = `${info.straight}|${info.exit}|${info.side}|${info.exiting ? 1 : 0}|${info.decided ? 1 : 0}`;
   if (key === lastSplitKey) return;
   lastSplitKey = key;
 
-  const straightBiome = BIOMES[info.straight];
-  const exitBiome = BIOMES[info.exit];
-  if (els.leftIco) els.leftIco.setAttribute('name', straightBiome.icon);
-  if (els.leftName) els.leftName.textContent = straightBiome.short;
-  if (els.rightIco) els.rightIco.setAttribute('name', exitBiome.icon);
-  if (els.rightName) els.rightName.textContent = exitBiome.short;
+  const leftExit = info.side === -1;
+  const leftBiome = BIOMES[leftExit ? info.exit : info.straight];
+  const rightBiome = BIOMES[leftExit ? info.straight : info.exit];
+  if (els.leftKey) els.leftKey.textContent = leftExit ? '↖ СЪЕЗД' : '↑ ПРЯМО';
+  if (els.rightKey) els.rightKey.textContent = leftExit ? '↑ ПРЯМО' : '↗ СЪЕЗД';
+  if (els.leftIco) els.leftIco.setAttribute('name', leftBiome.icon);
+  if (els.leftName) els.leftName.textContent = leftBiome.short;
+  if (els.rightIco) els.rightIco.setAttribute('name', rightBiome.icon);
+  if (els.rightName) els.rightName.textContent = rightBiome.short;
   if (els.left) {
-    els.left.style.setProperty('--opt-accent', hexColor(straightBiome.accent));
-    els.left.classList.toggle('active', !info.exiting);
+    els.left.style.setProperty('--opt-accent', hexColor(leftBiome.accent));
+    els.left.classList.toggle('active', leftExit ? info.exiting : !info.exiting);
   }
   if (els.right) {
-    els.right.style.setProperty('--opt-accent', hexColor(exitBiome.accent));
-    els.right.classList.toggle('active', info.exiting);
+    els.right.style.setProperty('--opt-accent', hexColor(rightBiome.accent));
+    els.right.classList.toggle('active', leftExit ? !info.exiting : info.exiting);
   }
   if (els.head) els.head.textContent = info.decided ? 'Путь выбран' : 'Развилка';
   els.root.hidden = false;
@@ -159,7 +164,7 @@ function splitInfo() {
   const ix = G.roads.interchange();
   if (!ix || !(G.started && !G.ended) || G.roads.onBridge(G.playerS)) return null;
   if (ix.goreIn > SPLIT_BANNER_AHEAD) return null;
-  return { straight: ix.straight, exit: ix.exit, exiting: !!ix.exiting, decided: ix.goreIn < 0 };
+  return { straight: ix.straight, exit: ix.exit, side: ix.zone.branch.side, exiting: !!ix.exiting, decided: ix.goreIn < 0 };
 }
 
 export function updateBiome(dt) {

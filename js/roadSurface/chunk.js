@@ -280,9 +280,9 @@ export function buildChunk(road, from, to) {
     const innerR = gore.to - pad;
     if (innerR <= innerL + 0.35) continue;
     const span = innerR - innerL;
-    const ds = Math.min(span * 0.9, 2.2);
+    // Наклон штриховки наружу к съезду: для правого — вправо вперёд, для левого — влево вперёд.
+    const ds = Math.min(span * 0.9, 2.2) * (gore.to < 0 ? -1 : 1);
     const halfW = 0.16;
-    // Наклонная полоса строго от левой кромки клина (innerL) к правой (innerR).
     chevrons.push([
       lift(road.embed(s - ds * 0.5 - halfW, innerL), 0.032),
       lift(road.embed(s + ds * 0.5 - halfW, innerR), 0.032),

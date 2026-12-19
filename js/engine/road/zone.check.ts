@@ -82,7 +82,8 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
 
   /* ---------- Вопросы зоны совпадают с узлами ---------- */
   assert(Math.abs(zone.goreS - laid.diverge.goreS) < 1e-9, `${tag}: нос клина зоны = нос клина узла`);
-  assert(Math.abs(zone.crossS - laid.crossing.overS) < 1e-9, `${tag}: мост зоны = пересечение`);
+  assert(laid.crossing != null, `${tag}: у стартовой 90°-развязки есть мост`);
+  assert(Math.abs(zone.crossS - laid.crossing!.overS) < 1e-9, `${tag}: мост зоны = пересечение`);
   assert(zone.divergeS < zone.goreS && zone.goreS < zone.crossS && zone.crossS < zone.humpEndS && zone.humpEndS < zone.endS,
     `${tag}: порядок точек зоны: отход < клин < мост < конец горба < конец шоссе`);
   const span = zone.span(0);
@@ -97,7 +98,7 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   assert(zone.describe().includes('клин @'), `${tag}: describe() зоны`);
 
   /* ---------- Мост и съезд ---------- */
-  assert(laid.crossing.clearance() >= 5.5, `${tag}: мост выше нижнего шоссе на ${laid.crossing.clearance().toFixed(2)} м`);
+  assert(laid.crossing!.clearance() >= 5.5, `${tag}: мост выше нижнего шоссе на ${laid.crossing!.clearance().toFixed(2)} м`);
 
   /* ---------- Съезд ---------- */
   const startS = zone.divergeS - 60;

@@ -1080,3 +1080,7 @@
     дорог (`interchange.ts`, `rampLink.ts`).
 - Правило: новую систему, которая заменяет существующую, подключают вместо старой
   в том же изменении. Параллельный прототип живёт в своей ветке, не в `main`.
+- **Новые развилки стали живой базой сети (`BranchSpec`):**
+  - В `js/engine/road/branch.ts` (+ `branch.check.ts`) описаны 4 базовых типа развилок (`right-90` с эстакадой, 2-полосная `y-fork` 35°, скоростные `right-45` и `left-45` без моста) и детерминированный цикл `branchForZone(zone)`, который всегда генерирует их на каждой зоне заезда.
+  - `aux.ts`, `road.ts`, `rampLink.ts`, `marking.ts`, `interchange.ts`, `zone.ts`, `network.ts` и `js/roadSurface/gore.js` обобщены на обе стороны отхода (`side: 1 | -1`), многополосные ветки (`Ramp.lanes`), опциональную эстакаду (`crossing: Crossing | null`) и зеркальный указатель `↖ / ↑` на левых съездах.
+  - Проверено `npm run check` (все 4 `tsconfig`, `biome`, `design`, `knip`, 27 тестов движка, `build`), `smoke`, `interchange`, `longrun` (5 развязок подряд через все 4 типа с `worstOff: 0`) и `determinism`.

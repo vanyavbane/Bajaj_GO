@@ -200,7 +200,10 @@ export abstract class Road {
 
   /** lat после шага prevS → s: полоса торможения уводит стоящего в ней вбок (aux.ts). */
   followLane(prevS: number, s: number, lat: number): number {
-    return this.aux.follow(prevS, s, lat, (at) => this.section(at).coreRight);
+    return this.aux.follow(prevS, s, lat, (at, side) => {
+      const sec = this.section(at);
+      return side === -1 ? sec.coreLeft : sec.coreRight;
+    });
   }
 
   /**
@@ -236,22 +239,30 @@ export abstract class Road {
         aux: null,
       });
     }
+    let left = core.left;
     let right = core.right;
     if (aux) {
-      const span = AuxLanes.span(aux, core.right, s);
-      right = Math.max(right, span.right);
-      if (span.right - span.left > 0.05) {
-        lanes.push({
-          index: lanes.length,
-          offset: (span.left + span.right) * 0.5,
-          speed: aux.speed,
-          direction: 'with',
-          side: 'right',
-          aux: aux.kind,
-        });
+      const edge = aux.side === -1 ? core.left : core.right;
+      const span = AuxLanes.span(aux, edge, s);
+      if (aux.side === -1) left = Math.min(left, span.left);
+      else right = Math.max(right, span.right);
+      const spanW = span.right - span.left;
+      if (spanW > 0.05) {
+        const count = Math.max(1, aux.lanes);
+        const step = spanW / count;
+        for (let k = 0; k < count; k++) {
+          lanes.push({
+            index: lanes.length,
+            offset: span.left + step * (k + 0.5),
+            speed: aux.speed,
+            direction: 'with',
+            side: aux.side === -1 ? 'left' : 'right',
+            aux: aux.kind,
+          });
+        }
       }
     }
-    return { lanes, strips: core.strips, left: core.left, right, coreLeft: core.left, coreRight: core.right };
+    return { lanes, strips: core.strips, left, right, coreLeft: core.left, coreRight: core.right };
   }
 
   pose(s: number): PathPose {
@@ -413,13 +424,15 @@ function speedOf(layout: LaneLayout, direction: LaneDirection, rank: number): nu
   return layout.speeds[index] ?? 0;
 }
 
-/** Съезд: одна попутная полоса. Биом — смесь шоссе, которые он соединяет. */
+/** Съезд или ветка Y-развилки (1 или более попутных полос). Биом — смесь соединяемых шоссе. */
 export class Ramp extends Road {
   private readonly blend: (s: number) => BiomeMix;
+  readonly lanes: number;
 
-  constructor(id: string, path: RoadPath, blend: (s: number) => BiomeMix) {
+  constructor(id: string, path: RoadPath, blend: (s: number) => BiomeMix, lanes = 1) {
     super(id, 'ramp', path);
     this.blend = blend;
+    this.lanes = Math.max(1, lanes);
   }
 
   biome(s: number): BiomeMix {
@@ -441,11 +454,16 @@ export class Ramp extends Road {
   }
 
   protected override plainKey(): string {
-    return 'ramp';
+    return `ramp:${this.lanes}`;
   }
 
   protected core(): CoreSection {
-    const half = RAMP_LANE_WIDTH * 0.5;
-    return { strips: [{ left: -half, right: half, direction: 'with', rank: 0, speed: RAMP_SPEED }], left: -half, right: half };
+    const half = (this.lanes * RAMP_LANE_WIDTH) * 0.5;
+    const strips: Strip[] = [];
+    for (let i = 0; i < this.lanes; i++) {
+      const left = -half + i * RAMP_LANE_WIDTH;
+      strips.push({ left, right: left + RAMP_LANE_WIDTH, direction: 'with', rank: i, speed: RAMP_SPEED });
+    }
+    return { strips, left: -half, right: half };
   }
 }

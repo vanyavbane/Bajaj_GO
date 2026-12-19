@@ -58,16 +58,17 @@ export function laneFree(car, lane, lanes) {
 }
 
 /**
- * Попутная в крайней правой видит полосу торможения — часть машин уходит на съезд.
- * Только пока полоса прилегает к ходу: когда зазор клина открылся, в зазоре
- * сеть тянет машину обратно к ходу, и она гналась бы за полосой до клина.
+ * Попутная в крайней к съезду полосе видит полосу торможения — часть машин уходит на съезд.
+ * На левый съезд через встречные полосы трафик не режет. Только пока полоса прилегает
+ * к ходу: когда зазор клина открылся, в зазоре сеть тянет машину обратно к ходу.
  */
 export function considerExit(car, lanes) {
   if (!car.wantsExit || car.changingLane || car.ambulanceYield) return;
   const aux = lanes.find((lane) => lane.aux === 'decel');
   if (!aux) return;
+  if (aux.side === 'left' && lanes.some((lane) => lane.direction === 'against')) return;
   const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
-  const outer = core[core.length - 1];
+  const outer = aux.side === 'left' ? core[0] : core[core.length - 1];
   if (!outer || car.laneIdx !== outer.index) return;
   if (goreOf(G.roads.net.get(car.roadId).section(car.roadS))) return;
   if (!laneFree(car, aux, lanes)) return;

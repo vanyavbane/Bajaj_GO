@@ -194,7 +194,8 @@ export class RoadNetwork {
     if (!plan || plan.laid) return;
     const laid = layZone(plan, (prefix) => this.nextId(prefix), (spec) => this.addHighway(spec));
     this.roads.set(laid.ramp.id, laid.ramp);
-    this.junctions.push(laid.diverge, laid.merge, laid.crossing, laid.onward);
+    this.junctions.push(laid.diverge, laid.merge, laid.onward);
+    if (laid.crossing) this.junctions.push(laid.crossing);
     plan.laid = laid;
   }
 

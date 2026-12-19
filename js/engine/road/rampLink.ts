@@ -76,12 +76,23 @@ export class Diverge extends RampLink {
    * @param goreS s на A, где кончается асфальт клина
    * @param taper длина клина, на которой полоса растёт из нуля
    */
-  constructor(host: Road, ramp: Road, hostFrom: number, goreS: number, taper: number, rampOffset: number) {
+  constructor(
+    host: Road,
+    ramp: Road,
+    hostFrom: number,
+    goreS: number,
+    taper: number,
+    rampOffset: number,
+    side: 1 | -1 = 1,
+    lanes = 1,
+  ) {
     super(host, ramp, {
       kind: 'decel',
+      side,
+      lanes,
       from: hostFrom,
       to: goreS,
-      width: RAMP_LANE_WIDTH,
+      width: lanes * RAMP_LANE_WIDTH,
       speed: RAMP_SPEED,
       open: (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)),
     }, rampOffset);
@@ -92,13 +103,21 @@ export class Diverge extends RampLink {
   }
 
   /**
-   * Решение на клине. В полосе торможения — на съезд, включая её левый край,
+   * Решение на клине. В полосе торможения — на съезд, включая её ближний край,
    * когда полоса уже отошла. Пока она приклеена к ходу, линия разметки остаётся у шоссе.
    * Зазор между кромкой хода и полосой — не полоса.
    */
   takesRamp(latOnHost: number): boolean {
-    const edge = this.host.section(this.goreS - 1e-6).coreRight;
-    const inner = this.lane.center(this.goreS) - RAMP_LANE_WIDTH / 2;
+    const sec = this.host.section(this.goreS - 1e-6);
+    const half = this.lane.width * 0.5;
+    if (this.lane.side === -1) {
+      const edge = sec.coreLeft;
+      const inner = this.lane.center(this.goreS) + half;
+      if (edge - inner > 0.05) return latOnHost <= inner;
+      return latOnHost < edge;
+    }
+    const edge = sec.coreRight;
+    const inner = this.lane.center(this.goreS) - half;
     if (inner > edge + 0.05) return latOnHost >= inner;
     return latOnHost > edge;
   }
@@ -138,7 +157,7 @@ export class Diverge extends RampLink {
    */
   get rampSeamFrom(): number {
     const center = this.lane.center(this.goreS);
-    const half = RAMP_LANE_WIDTH * 0.5;
+    const half = this.lane.width * 0.5;
     const leftS = this.handoffAt(center - half).toS;
     const rightS = this.handoffAt(center + half).toS;
     return Math.max(0, Math.min(leftS, rightS) - 0.1);
@@ -162,12 +181,14 @@ export class Merge extends RampLink {
    * @param hostFrom s на B в этой точке
    * @param hostTo s на B, где разгонная полоса кончилась
    */
-  constructor(host: Road, ramp: Road, rampEnd: number, hostFrom: number, hostTo: number) {
+  constructor(host: Road, ramp: Road, rampEnd: number, hostFrom: number, hostTo: number, side: 1 | -1 = 1, lanes = 1) {
     super(host, ramp, {
       kind: 'accel',
+      side,
+      lanes,
       from: hostFrom,
       to: hostTo,
-      width: RAMP_LANE_WIDTH,
+      width: lanes * RAMP_LANE_WIDTH,
       speed: RAMP_SPEED,
       open: () => 1,
     }, rampEnd - hostFrom);
