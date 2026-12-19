@@ -1065,3 +1065,18 @@
   - В `js/engine/road/branch.ts` (+ `branch.check.ts`) создан единый узел ветвления `ForkNode` с декларативным `BranchSpec` и 4 пресетами (`rightExit90`, `rightExit45`, `leftExit45`, `yFork`), C²-сглаживанием (`smootherstep`) и сваркой вершин выходных веток (`< 1e-6 м`) без разрыва на `AuxLane` + отдельный `Ramp`.
   - В `js/engine/road/topology.ts` (+ `topology.check.ts`) добавлен декларативный граф `RoadTopology`, позволяющий собирать цепочки из сегментов и разнотипных `ForkNode` с бесшовным переходом поездки (`advance` / `poseOf`).
   - В `js/roadSurface/forkMesh.js` реализован `buildForkMesh(node, mats)` с корректной ориентацией нормалей, V-разметкой островка, обрезанной штриховкой, заострённым носом травы и сварными выходными лентами; добавлен интерактивный 3D-стенд `fork-lab.html` (`npm run forks`, `js/forkLab/main.js`) и авто-инспектор `scripts/inspect-forks.mjs` (`npm run inspect:forks`, проверяет все 4 пресета в headless Chrome и нулевую ошибку сварки).
+
+### 19.12.2026 (удалены дубли)
+
+- **Удалены два прототипа, которые жили параллельно живым системам и в игру
+  не были подключены:**
+  - ядро динамики `js/engine/ride/dynamics.ts` (+ тест) и стенд `npm run chamber`
+    (`chamber.html`, `js/chamber/`) — мотоцикл в игре едет на модели
+    `bike.ts` + `rules.ts`, а «единый источник правды» никто, кроме стенда, не
+    вызывал; `surface.ts`, подвеска и слипстрим остаются — они подключены к циклу;
+  - узел ветвления `ForkNode` / `RoadTopology` (`branch.ts`, `topology.ts`,
+    `js/roadSurface/forkMesh.js`, тесты) и стенд `npm run forks` (`fork-lab.html`,
+    `js/forkLab/`, `scripts/inspect-forks.mjs`) — развязки в игре строит сеть
+    дорог (`interchange.ts`, `rampLink.ts`).
+- Правило: новую систему, которая заменяет существующую, подключают вместо старой
+  в том же изменении. Параллельный прототип живёт в своей ветке, не в `main`.

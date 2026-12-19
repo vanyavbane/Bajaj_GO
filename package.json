@@ -7,8 +7,6 @@
   },
   "scripts": {
     "dev": "vite",
-    "chamber": "vite --open /chamber.html",
-    "forks": "vite --open /fork-lab.html",
     "build": "vite build && node scripts/sync-admanager.mjs",
     "build:web": "vite build --mode web && node scripts/sync-admanager.mjs",
     "preview": "vite preview",
@@ -25,7 +23,6 @@
     "interchange": "node scripts/interchange.mjs",
     "inspect:ix": "node scripts/inspect-interchange.mjs --built",
     "inspect:ix:open": "node scripts/inspect-interchange.mjs --built --open",
-    "inspect:forks": "node scripts/inspect-forks.mjs",
     "longrun": "node scripts/longrun.mjs",
     "probe": "node scripts/probe.mjs",
     "frames": "node scripts/frames.mjs",
