@@ -3,12 +3,14 @@
  * -------------------------------------------------------------------------
  * Отрисовка наклеек и сезонных эмблем на Canvas, кэш текстур и data URL.
  * ========================================================================= */
-import { getSeasonSticker } from '../seasonCosmetics.js';
+import type * as THREE from 'three';
+import { getSeasonSticker, type SeasonSticker } from '../seasonCosmetics.js';
+import type { TireOption } from './catalog.js';
 import { G } from '../state.js';
 
-const stickerTextureCache = new Map();
-const treadTextureCache = new Map();
-function drawStickerArt(ctx, w, h, stickerId) {
+const stickerTextureCache = new Map<string, THREE.CanvasTexture>();
+const treadTextureCache = new Map<TireOption['tread'], THREE.CanvasTexture>();
+function drawStickerArt(ctx: CanvasRenderingContext2D, w: number, h: number, stickerId: string): void {
     ctx.clearRect(0, 0, w, h);
     if (stickerId === 'none') return;
     // Общая подложка-ореол, чтобы наклейка читалась на любом цвете.
@@ -21,7 +23,7 @@ function drawStickerArt(ctx, w, h, stickerId) {
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     ctx.lineWidth = 8;
-    const drawHeart = (x, y, s, fill) => {
+    const drawHeart = (x: number, y: number, s: number, fill: string) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
@@ -40,7 +42,7 @@ function drawStickerArt(ctx, w, h, stickerId) {
       ctx.restore();
     };
     // maxWidth поджимает шрифт, чтобы длинные слоганы влезли в наклейку.
-    const label = (text, y, size, fill = '#11161d', stroke = 'rgba(255,255,255,0.9)', maxWidth = 0, rotate = 0) => {
+    const label = (text: string, y: number, size: number, fill = '#11161d', stroke = 'rgba(255,255,255,0.9)', maxWidth = 0, rotate = 0) => {
       ctx.save();
       if (rotate) ctx.rotate(rotate);
       let fontSize = size;
@@ -129,7 +131,7 @@ function drawStickerArt(ctx, w, h, stickerId) {
       roundRect(ctx, -68, -50, 12, 22, 5); ctx.fill();
       label('DESERT', 98, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
     } else if (stickerId === 'forest') {
-      const pine = (x, baseY, h, w, fill) => {
+      const pine = (x: number, baseY: number, h: number, w: number, fill: string) => {
         ctx.fillStyle = '#5d4037';
         ctx.fillRect(x - 4, baseY - 4, 8, 16);
         ctx.fillStyle = fill;
@@ -149,7 +151,7 @@ function drawStickerArt(ctx, w, h, stickerId) {
     } else if (stickerId === 'city') {
       ctx.fillStyle = '#ffb74d';
       ctx.beginPath(); ctx.arc(56, -62, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      const building = (x, w, h, fill) => {
+      const building = (x: number, w: number, h: number, fill: string) => {
         ctx.fillStyle = fill;
         ctx.fillRect(x, 76 - h, w, h);
         ctx.strokeRect(x, 76 - h, w, h);
@@ -257,10 +259,8 @@ function drawStickerArt(ctx, w, h, stickerId) {
  * Плашка сезонной наклейки: тёмная тема, цветная окантовка и силуэт формы.
  * Цвет и форма берутся из js/seasonCosmetics.js, поэтому 300 предметов
  * рисуются одним кодом без отдельных ассетов.
- * @param {CanvasRenderingContext2D} ctx
- * @param {{ color?: string, bg?: string, shapeId?: string }} sticker
  */
-function drawSeasonEmblem(ctx, sticker) {
+function drawSeasonEmblem(ctx: CanvasRenderingContext2D, sticker: SeasonSticker): void {
   const color = sticker.color || '#00e5ff';
   const bg = sticker.bg || '#11161d';
   // Плашка под наклейку.
@@ -504,11 +504,12 @@ function drawSeasonEmblem(ctx, sticker) {
   ctx.restore();
 }
 
-const stickerDataUrlCache = new Map();
+const stickerDataUrlCache = new Map<string, string>();
 /** Превью наклейки для плитки в интерфейсе: тот же рисунок, без текстурной обёртки. */
-export function stickerDataUrl(stickerId, size = 96) {
+export function stickerDataUrl(stickerId: string, size = 96): string {
   const key = `${stickerId || 'none'}:${size}`;
-  if (stickerDataUrlCache.has(key)) return stickerDataUrlCache.get(key);
+  const cached = stickerDataUrlCache.get(key);
+  if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -520,8 +521,9 @@ export function stickerDataUrl(stickerId, size = 96) {
   return url;
 }
 
-export function makeStickerTexture(stickerId) {
-  if (stickerTextureCache.has(stickerId)) return stickerTextureCache.get(stickerId);
+export function makeStickerTexture(stickerId: string): THREE.CanvasTexture {
+  const cached = stickerTextureCache.get(stickerId);
+  if (cached) return cached;
   const tex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
     drawStickerArt(ctx, w, h, stickerId);
   }, 1, 1, true);
@@ -530,7 +532,7 @@ export function makeStickerTexture(stickerId) {
   return tex;
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const rr = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + rr, y);
@@ -541,12 +543,9 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export function getTreadTexture(kind) {
-  return makeTreadTexture(kind || 'road');
-}
-
-function makeTreadTexture(kind) {
-  if (treadTextureCache.has(kind)) return treadTextureCache.get(kind);
+export function getTreadTexture(kind: TireOption['tread']): THREE.CanvasTexture {
+  const cached = treadTextureCache.get(kind);
+  if (cached) return cached;
   const tex = G.createCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#1a1d22';
     ctx.fillRect(0, 0, w, h);
