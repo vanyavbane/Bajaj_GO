@@ -26,7 +26,7 @@ import {
   spawnEmergencyFuelStop, syncStopTrack, updateStops
 } from './stops/index.js';
 import { applyWearToStats, eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
-import { resetAmbulance } from '../ambulance/index.js';
+import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
 
 const $ = G.$;
 
@@ -44,8 +44,8 @@ export function initEconomy(): void {
   ensureStopPool();
   buildDeliveryMarker();
   onStopEntered((exit) => {
-    if (isHospitalExit(exit?.type) && G.startAmbulance) {
-      G.startAmbulance(exit);
+    if (isHospitalExit(exit?.type)) {
+      startAmbulance();
       return;
     }
     openStopMenu(exit);

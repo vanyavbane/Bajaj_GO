@@ -733,8 +733,6 @@ export interface GameState {
   handleAccident: (car: TrafficCar | null) => void;
   resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
   /** Скорая после «Больницы»: старт, кадр и сброс на выходе/аварии. js/ambulance/. */
-  startAmbulance: (exit?: { type?: string } | null) => void;
-  resetAmbulance: () => void;
   repairEvent: RepairEvent;
   repairPool: RepairSlot[];
   repairProgress: number;

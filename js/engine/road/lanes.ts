@@ -128,7 +128,7 @@ export function lanesOf(layout: {
 }
 
 /** Полосы одного направления, слева направо. */
-function lanesGoing(lanes: readonly Lane[], direction: LaneDirection): Lane[] {
+function lanesGoing<L extends Lane>(lanes: readonly L[], direction: LaneDirection): L[] {
   return lanes.filter((lane) => lane.direction === direction);
 }
 
@@ -146,7 +146,7 @@ export function defaultRunOffset(lanes: readonly Lane[]): number {
 }
 
 /** Соседняя попутная полоса: с крайней правой шаг внутрь, с остальных — наружу. */
-export function besideWithLane(lanes: readonly Lane[], index: number): Lane | null {
+export function besideWithLane<L extends Lane>(lanes: readonly L[], index: number): L | null {
   const forward = lanesGoing(lanes, 'with');
   const pos = forward.findIndex((lane) => lane.index === index);
   if (pos < 0 || forward.length < 2) return null;
@@ -154,8 +154,8 @@ export function besideWithLane(lanes: readonly Lane[], index: number): Lane | nu
 }
 
 /** Крайняя полоса заданной стороны и направления. */
-export function outerLane(lanes: readonly Lane[], side: LaneSide, direction: LaneDirection): Lane | null {
-  let found: Lane | null = null;
+export function outerLane<L extends Lane>(lanes: readonly L[], side: LaneSide, direction: LaneDirection): L | null {
+  let found: L | null = null;
   for (const lane of lanes) {
     if (lane.side !== side || lane.direction !== direction) continue;
     if (!found || Math.abs(lane.offset) > Math.abs(found.offset)) found = lane;

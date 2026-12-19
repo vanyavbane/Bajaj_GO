@@ -12,10 +12,9 @@ const SIREN_LEVEL = 0.2;
 const WAIL_HZ = 0.85;
 const WAIL_DEPTH = 260;
 
-/** @type {{ osc: OscillatorNode, lfo: OscillatorNode, gain: GainNode } | null} */
-let voice = null;
+let voice: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
 
-function removeVoice() {
+function removeVoice(): void {
   const v = voice;
   voice = null;
   if (!v) return;
@@ -26,8 +25,8 @@ function removeVoice() {
   try { v.gain.disconnect(); } catch { /* уже отключён */ }
 }
 
-/** @return {boolean} Звук действительно включён. */
-export function startSiren() {
+/** Включает сирену; false — звук недоступен (нет контекста или шины). */
+export function startSiren(): boolean {
   if (!G.audio) return false;
   const ctx = G.audio.context();
   if (!ctx) return false;
@@ -59,11 +58,11 @@ export function startSiren() {
   return true;
 }
 
-export function setSirenActive(active) {
+export function setSirenActive(active: boolean): void {
   if (!voice) return;
   rampParam(voice.gain.gain, active ? SIREN_LEVEL : 0, 0.15);
 }
 
-export function stopSiren() {
+export function stopSiren(): void {
   removeVoice();
 }

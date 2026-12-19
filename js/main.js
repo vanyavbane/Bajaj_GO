@@ -1,7 +1,6 @@
 import { fontsReady } from '@bajajgo/design';
 import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
-import { initAmbulance } from './ambulance/index.js';
 import { initAudio } from './audio/index.js';
 import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
@@ -84,7 +83,6 @@ function boot() {
   initPedestrians();
 
   initTraffic();
-  initAmbulance();
   initBike();
   initBikeCustomization();
   // Пропуск после кастомизации: награды пишутся в уже загруженный список

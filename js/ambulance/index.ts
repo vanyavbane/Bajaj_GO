@@ -17,14 +17,17 @@ import {
   ambulanceShouldYield,
   ambulanceStopSpeedKmh,
   ambulanceTargetSpeedKmh,
+  type AmbulanceState,
   createAmbulanceState,
   stepAmbulance,
 } from '../engine/traffic/ambulance.js';
 import { playerHalfWidth, worldMeters } from '../engine/ride/bike.js';
 import { beginKnockedTumble } from '../engine/traffic/oncoming.js';
 import { besideWithLane, outerLane } from '../engine/road/lanes.js';
+import type { Road, RoadLane } from '../engine/road/road.js';
+import type { TrafficCar } from '../game-state.js';
 import { G } from '../state.js';
-import { ambulanceModel, setBeaconGlow } from './model.js';
+import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { runStream } from '../engine/random.js';
 
@@ -37,22 +40,36 @@ const SHOULDER_OFFSET_M = 1.1;
 const PLAYER_CORRIDOR_M = 80;
 const SAME_LANE_M = 1.6;
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** @type {null | {
- *   model: any, state: ReturnType<typeof createAmbulanceState>,
- *   roadId: string, roadS: number, s: number | null,
- *   laneIdx: number, targetLaneIdx: number, lateralOffset: number,
- *   speedKmh: number, changingLane: boolean, steerAngle: number,
- *   sirenOn: boolean, assist: number | null,
- * }} */
-let amb = null;
+interface Ambulance {
+  model: AmbulanceModel;
+  state: AmbulanceState;
+  roadId: string;
+  roadS: number;
+  /** Одометр игрока в точке скорой; null — её дорога вне маршрута. */
+  s: number | null;
+  laneIdx: number;
+  targetLaneIdx: number;
+  lateralOffset: number;
+  speedKmh: number;
+  changingLane: boolean;
+  steerAngle: number;
+  sirenOn: boolean;
+  /** Цель lane-assist, которую поставила скорая: снимаем только свою. */
+  assist: number | null;
+}
 
-function coreLanes(road, s) {
+let amb: Ambulance | null = null;
+
+/** Снимок ссылки: внутри функции TypeScript помнит, что скорая есть. */
+const current = (): Ambulance | null => amb;
+
+function coreLanes(road: Road, s: number): RoadLane[] {
   return road.section(s).lanes.filter((lane) => lane.aux == null && lane.direction === 'with');
 }
 
-function pickLane(lanes, lat = null) {
+function pickLane(lanes: RoadLane[], lat: number | null = null): RoadLane | null {
   if (!lanes.length) return null;
   if (lat != null) {
     let best = lanes[0];
@@ -64,11 +81,12 @@ function pickLane(lanes, lat = null) {
   return outerLane(lanes, 'right', 'with') || lanes[lanes.length - 1];
 }
 
-function roadOf(id) {
+function roadOf(id: string): Road | null {
   return G.roads.net.has(id) ? G.roads.net.get(id) : null;
 }
 
-function settleLane() {
+function settleLane(): boolean {
+  const amb = current();
   if (!amb) return false;
   const road = roadOf(amb.roadId);
   if (!road) return false;
@@ -86,7 +104,8 @@ function settleLane() {
   return true;
 }
 
-function laneFree(lane) {
+function laneFree(lane: RoadLane): boolean {
+  const amb = current();
   if (!amb) return false;
   for (const car of G.trafficPool) {
     if (!car.active || car.roadId !== amb.roadId) continue;
@@ -101,7 +120,8 @@ function laneFree(lane) {
   return true;
 }
 
-function tryChangeLane() {
+function tryChangeLane(): boolean {
+  const amb = current();
   if (!amb || amb.changingLane) return false;
   const road = roadOf(amb.roadId);
   if (!road) return false;
@@ -113,9 +133,10 @@ function tryChangeLane() {
   return true;
 }
 
-function blockerAhead() {
+function blockerAhead(): { car: TrafficCar; gap: number } | null {
+  const amb = current();
   if (!amb) return null;
-  let best = null;
+  let best: { car: TrafficCar; gap: number } | null = null;
   let bestGap = Infinity;
   for (const car of G.trafficPool) {
     if (!car.active || car.roadId !== amb.roadId) continue;
@@ -134,7 +155,7 @@ function blockerAhead() {
 }
 
 /** Выбивает блокера с полосы: кувырок на обочину, машина остаётся лежать. */
-function knockBlocker(car) {
+function knockBlocker(car: TrafficCar): void {
   const road = roadOf(car.roadId);
   if (!road) return;
   const sec = road.section(car.roadS);
@@ -150,7 +171,8 @@ function knockBlocker(car) {
 }
 
 /** Трафик впереди на полосе скорой просит соседнюю попутную полосу. */
-function askTrafficToYield() {
+function askTrafficToYield(): void {
+  const amb = current();
   for (const car of G.trafficPool) {
     car.ambulanceYield = false;
     if (!amb || !car.active || car.roadId !== amb.roadId || car.changingLane) continue;
@@ -178,7 +200,8 @@ function askTrafficToYield() {
 }
 
 /** Скорая встаёт к правому краю попутной полосы, не выезжая на встречку. */
-function shoulderTarget() {
+function shoulderTarget(): number | null {
+  const amb = current();
   if (!amb) return null;
   const road = roadOf(amb.roadId);
   if (!road) return null;
@@ -188,11 +211,11 @@ function shoulderTarget() {
   return here.offset + SHOULDER_OFFSET_M;
 }
 
-function resetLaneAssist() {
+function resetLaneAssist(): void {
   if (amb && amb.assist != null && G.laneAssistTarget === amb.assist) G.laneAssistTarget = null;
 }
 
-export function resetAmbulance() {
+export function resetAmbulance(): void {
   if (amb) {
     setBeaconGlow(amb.model, { left: 0, right: 0 });
     amb.model.root.visible = false;
@@ -200,10 +223,10 @@ export function resetAmbulance() {
     amb = null;
   }
   stopSiren();
-  for (const car of G.trafficPool || []) car.ambulanceYield = false;
+  for (const car of G.trafficPool) car.ambulanceYield = false;
 }
 
-function startAmbulance(_exit) {
+export function startAmbulance(): void {
   resetAmbulance();
   const model = ambulanceModel();
   let spawnS = G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M
@@ -218,7 +241,7 @@ function startAmbulance(_exit) {
   // Не рождаться в машине: ищем свободную точку в том же окне впереди.
   let roadS = place.s;
   for (let i = 0; i < 4; i++) {
-    const busy = (G.trafficPool || []).some((car) => car.active && car.roadId === place.road.id
+    const busy = G.trafficPool.some((car) => car.active && car.roadId === place.road.id
       && Math.abs(car.roadS - roadS) < 9
       && Math.abs(car.lateralOffset - lane.offset) < SAME_LANE_M);
     if (!busy) break;
@@ -248,17 +271,18 @@ function startAmbulance(_exit) {
   amb.sirenOn = startSiren();
 }
 
-function finishAmbulance() {
+function finishAmbulance(): void {
   if (!amb) return;
   setBeaconGlow(amb.model, { left: 0, right: 0 });
   amb.model.root.visible = false;
   resetLaneAssist();
-  for (const car of G.trafficPool || []) car.ambulanceYield = false;
+  for (const car of G.trafficPool) car.ambulanceYield = false;
   stopSiren();
   amb = null;
 }
 
-export function updateAmbulance(dt, _now) {
+export function updateAmbulance(dt: number): void {
+  const amb = current();
   if (!amb) return;
   // Пауза, меню и модальное окно: симуляция и звук стоят, мигалки не мигают.
   if (!G.started || G.ended || G.paused || G.uiModal) {
@@ -270,10 +294,6 @@ export function updateAmbulance(dt, _now) {
     return;
   }
 
-  if (!roadOf(amb.roadId)) {
-    finishAmbulance();
-    return;
-  }
 
   askTrafficToYield();
   if (!settleLane()) {
@@ -286,6 +306,10 @@ export function updateAmbulance(dt, _now) {
   amb.s = G.roads.odoOf(amb.roadId, amb.roadS);
 
   const road = roadOf(amb.roadId);
+  if (!road) {
+    finishAmbulance();
+    return;
+  }
   const lanes = coreLanes(road, amb.roadS);
   const phase = amb.state.phase;
 
@@ -319,7 +343,7 @@ export function updateAmbulance(dt, _now) {
   }
 
   const blocker = blockerAhead();
-  let targetSpeed;
+  let targetSpeed: number;
   if (phase === 'lingering' || phase === 'done') {
     targetSpeed = 0;
   } else if (phase === 'stopping') {
@@ -452,7 +476,3 @@ export function ambulanceSnapshot() {
   };
 }
 
-export function initAmbulance() {
-  G.startAmbulance = startAmbulance;
-  G.resetAmbulance = resetAmbulance;
-}

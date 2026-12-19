@@ -120,7 +120,7 @@ function frame(now, realDt, draw) {
     if (G.audio) G.audio.setGameplayActive(false);
     G.setRainSound(0);
     // Скорая замирает вместе с заездом: мигалки и сирена гаснут, таймеры стоят.
-    updateAmbulance(0, now);
+    updateAmbulance(0);
     if (!draw) return;
     if (G.renderFrame) G.renderFrame(realDt);
     else G.renderer.render(G.scene, G.camera);
@@ -178,7 +178,7 @@ function frame(now, realDt, draw) {
   G.updateExitWorld(dt);
   G.updateDeliveryMarker();
   G.updatePedestrians(dt, now);
-  updateAmbulance(dt, now);
+  updateAmbulance(dt);
   G.updateTraffic(dt, now, isQute);
   updateTrafficExhaust(dt, now);
   if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
