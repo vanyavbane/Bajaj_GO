@@ -7,6 +7,7 @@
  * стоп-сигнал и наклон/пригибание райдера в поворотах и на скорости.
  * ========================================================================= */
 import * as THREE from 'three';
+import { velocityYaw } from '../engine/ride/bike.js';
 import { STATIC_SAG } from '../engine/ride/suspension.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
@@ -19,12 +20,15 @@ const _poseExtra = new THREE.Quaternion();
 let bikeBaseY = NaN;
 let bikeBaseQuat = null;
 let bikePoseS = NaN;
+let prevWorldX = NaN;
+let prevWorldZ = NaN;
+let bikeVelYaw = 0;
 
 export function placePlayer(isQute, dt = 0) {
-  // Глубокий живой заклад мотоцикла в поворотах (растёт со скоростью до ~22°),
-  // у Qute — умеренный автомобильный крен.
-  const maxRollFactor = isQute ? 0.06 : (0.14 + clamp(G.speed / 240, 0, 0.24));
-  const leanRoll = -G.steerVisual * maxRollFactor;
+  // Физический угол заклада мотоцикла из центробежной силы v²·κ и перестроения;
+  // у Qute — умеренный автомобильный крен наружу поворота.
+  const physLean = Number.isFinite(G.leanAngle) ? G.leanAngle : G.steerVisual * 0.25;
+  const leanRoll = isQute ? clamp(physLean * 0.16, -0.09, 0.09) : -physLean;
   const stuntPitch = G.stunt ? G.stunt.pitch : 0;
   const susp = G.suspension;
   const suspHeave = susp ? susp.heave : 0;
@@ -34,7 +38,7 @@ export function placePlayer(isQute, dt = 0) {
     : 0;
   const jump = Number.isFinite(G.jumpState.height) ? G.jumpState.height : 0;
 
-  // База едет по дороге; прыжок, подвеска и руль накладываются уже после сглаживания.
+  // База едет по дороге; прыжок, подвеска, реальный курс скорости и руль накладываются сверху.
   G.placeOnRoad(_poseTarget, G.playerS, G.laneOffset, jump, 0, 0, 0);
   const targetY = _poseTarget.position.y - jump;
   const teleported = !Number.isFinite(bikeBaseY) || !bikeBaseQuat
@@ -42,34 +46,52 @@ export function placePlayer(isQute, dt = 0) {
   if (teleported) {
     bikeBaseY = targetY;
     bikeBaseQuat = _poseTarget.quaternion.clone();
+    prevWorldX = _poseTarget.position.x;
+    prevWorldZ = _poseTarget.position.z;
+    bikeVelYaw = 0;
   } else {
-    const alpha = 1 - Math.exp(-Math.max(0, dt) / 0.09);
-    bikeBaseY += (targetY - bikeBaseY) * alpha;
-    bikeBaseQuat.slerp(_poseTarget.quaternion, alpha);
+    const baseAlpha = 1 - Math.exp(-Math.max(0, dt) / 0.045);
+    bikeBaseY += (targetY - bikeBaseY) * baseAlpha;
+    bikeBaseQuat.slerp(_poseTarget.quaternion, baseAlpha);
+    if (dt > 0 && Number.isFinite(prevWorldX) && Number.isFinite(prevWorldZ)) {
+      const here = G.roads.embed(G.playerS, G.laneOffset);
+      const targetYaw = velocityYaw(
+        _poseTarget.position.x - prevWorldX,
+        _poseTarget.position.z - prevWorldZ,
+        here.fx,
+        here.fz,
+        here.rx,
+        here.rz,
+      );
+      const yawAlpha = 1 - Math.exp(-dt / 0.055);
+      bikeVelYaw += (targetYaw - bikeVelYaw) * yawAlpha;
+      prevWorldX = _poseTarget.position.x;
+      prevWorldZ = _poseTarget.position.z;
+    }
   }
   bikePoseS = G.playerS;
 
+  const rearSlip = !isQute && Number.isFinite(G.rearSlipAngle) ? G.rearSlipAngle : 0;
   _poseEuler.set(
     G.jumpState.pitch + stuntPitch + suspPitch,
-    -G.steerVisual * 0.038 + driftYaw,
+    bikeVelYaw + driftYaw + rearSlip,
     leanRoll,
   );
   _poseExtra.setFromEuler(_poseEuler);
   G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave, _poseTarget.position.z);
   G.bikeRoot.quaternion.copy(bikeBaseQuat).multiply(_poseExtra);
 
-  animateBikeAssemblies(isQute, leanRoll, susp);
+  animateBikeAssemblies(isQute, leanRoll, susp, rearSlip);
 }
 
-function animateBikeAssemblies(isQute, leanRoll, susp) {
+function animateBikeAssemblies(isQute, leanRoll, susp, rearSlip = 0) {
   const isWalker = isWalkerBike(G.selectedBike ? G.selectedBike() : null);
   if (isWalker || isQute) return;
 
-  // Поворот переднего колеса (больше угол на малой скорости, плавнее на трассе)
-  // и ход передней/задней подвески относительно шасси.
+  // Поворот переднего колеса: учитывает контрруление при срыве заднего колеса (rearSlip).
   if (G.frontSteerGroup) {
-    const steerAngle = -G.steerVisual * (0.28 - clamp(G.speed / 220, 0, 0.16));
-    G.frontSteerGroup.rotation.y = steerAngle;
+    const steerAngle = -G.steerVisual * (0.28 - clamp(G.speed / 220, 0, 0.16)) - rearSlip * 0.75;
+    G.frontSteerGroup.rotation.y = clamp(steerAngle, -0.52, 0.52);
     const frontTravel = susp ? (susp.frontComp - STATIC_SAG) * 0.085 : 0;
     G.frontSteerGroup.position.y = 0.34 + frontTravel;
   }

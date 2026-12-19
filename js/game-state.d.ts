@@ -684,6 +684,18 @@ export interface GameState {
   lateralVelocity: number;
   steerVisual: number;
   slipDriftVel: number;
+  /** Физический угол заклада мотоцикла в поворот (рад, >0 — вправо). */
+  leanAngle?: number;
+  /** Боковое ускорение (центробежное + перестроение), м/с². */
+  latAccel?: number;
+  /** Доля срыва шин за предел сцепления, 0…1. */
+  tireSlip?: number;
+  /** Угол срыва заднего колеса (рад, >0 — хвост вправо). */
+  rearSlipAngle?: number;
+  /** Таймер активного подскальзывания, с. */
+  slideTimer?: number;
+  /** Загрузка круга сцепления (demand / mu). */
+  tractionRatio?: number;
   accelPitchOffset: number;
   highBeamTimer: number;
   highBeamCooldown: number;
@@ -977,7 +989,9 @@ export interface GameState {
   getPlayerStats: AnyFn;
   /** js/scene.js: createCanvasTexture(128, 128, (ctx, w, h) => { */
   glowTex: AnyValue;
-  /** js/graphics.js */
+  /** js/graphics.ts: вычисленный effectiveGraphics(graphics, loadLevel). */
+  draw: GraphicsSettings;
+  /** js/graphics.ts */
   graphics: GraphicsSettings;
   /** js/catalog.js */
   hasUpgradeInstalled: AnyFn;

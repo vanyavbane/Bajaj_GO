@@ -20,6 +20,9 @@ export function initBike() {
   // не задевая колёса трафика, кокпита и кузова.
   G.playerTireMat = G.M.rubber.clone();
   G.playerTreadMat = G.M.rubberDark.clone();
+  for (const m of [G.tankMat, G.accentMat, G.tailLightBrakeMat, G.playerTireMat, G.playerTreadMat]) {
+    m.userData.noPalette = true;
+  }
 
   const dashCanvas = document.createElement('canvas');
   dashCanvas.width = 512;
@@ -118,6 +121,7 @@ export function initBike() {
         }
       }
       // Сами шины живут вне стилей колёс: прячем обе корневые группы.
+      if (G.frontSteerGroup) G.frontSteerGroup.visible = false;
       if (G.frontWheelGroup) G.frontWheelGroup.visible = false;
       if (G.rearWheelGroup) G.rearWheelGroup.visible = false;
       if (G.bikeVariantGroups) {
@@ -131,7 +135,8 @@ export function initBike() {
       }
       for (const fender of bike.allFenders) fender.visible = false;
       for (const fender of Object.values(bike.frontFenders)) fender.visible = false;
-      G.frontWheelGroup.position.z = -1.42;
+      if (G.frontSteerGroup) G.frontSteerGroup.position.z = -1.42;
+      G.frontWheelGroup.position.z = 0;
       for (const group of [
         G.bikeCockpitGroup, G.bikeCockpitHandlebarGroup, G.pulsarCockpitGroup,
         G.avengerCockpitGroup, G.boxerCockpitGroup, G.dominarCockpitGroup,
@@ -143,12 +148,14 @@ export function initBike() {
       return;
     }
 
+    if (G.frontSteerGroup) G.frontSteerGroup.visible = true;
     if (G.frontWheelGroup) G.frontWheelGroup.visible = true;
     if (G.rearWheelGroup) G.rearWheelGroup.visible = true;
 
-    // У Avenger длинная вилка выносит переднее колесо вперёд. Тюнинг-диски
-    // висят на группе колеса, поэтому переезжают вместе с ним.
-    G.frontWheelGroup.position.z = isAvenger ? -1.78 : -1.42;
+    // У Avenger длинная вилка выносит переднее колесо (вместе с поворотной группой) вперёд.
+    // Внутри frontSteerGroup само колесо всегда в локальном нуле, чтобы не удваивать FRONT_Z.
+    if (G.frontSteerGroup) G.frontSteerGroup.position.z = isAvenger ? -1.78 : -1.42;
+    G.frontWheelGroup.position.z = 0;
     bike.frontFender = version.fender;
     for (const fender of bike.allFenders) fender.visible = fender === version.fender;
     for (const [key, fender] of Object.entries(bike.frontFenders)) {

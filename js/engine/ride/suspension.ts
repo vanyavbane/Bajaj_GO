@@ -34,6 +34,11 @@ export interface SuspensionSpec {
   airborne: boolean;
   /** Qute (автомобильная подвеска жёстче по клевку). */
   isQute: boolean;
+  /** Реальный профиль неровности под передним и задним колесом из WorldContact, м. */
+  frontBumpM?: number;
+  rearBumpM?: number;
+  /** Боковое ускорение в повороте, м/с² (поджимает подвеску в дуге). */
+  latAccel?: number;
 }
 
 export const STATIC_SAG = 0.22;
@@ -89,22 +94,30 @@ export function stepSuspension(
     return s;
   }
 
-  // Микронеровности асфальта (стыки плит): еле заметны на малой скорости,
-  // дают «живость» байка на трассе.
+  // Реальный профиль неровностей под передним и задним колесом (стыки моста, обочина, асфальт).
   const speedFrac = clamp(spec.speed / 180, 0, 1.3);
   s.bumpPhase = (s.bumpPhase + step * (4.5 + spec.speed * 0.22)) % (Math.PI * 200);
-  const bump = spec.speed > 5
-    ? (Math.sin(s.bumpPhase) * 0.65 + Math.sin(s.bumpPhase * 2.37) * 0.35) * 0.008 * speedFrac
+  const hasWorldBumps = typeof spec.frontBumpM === 'number' && typeof spec.rearBumpM === 'number';
+  const worldHeave = hasWorldBumps && spec.speed > 3
+    ? ((spec.frontBumpM! + spec.rearBumpM!) * 0.5)
+    : (spec.speed > 5
+      ? (Math.sin(s.bumpPhase) * 0.65 + Math.sin(s.bumpPhase * 2.37) * 0.35) * 0.008 * speedFrac
+      : 0);
+  const worldPitch = hasWorldBumps && spec.speed > 3
+    ? clamp((spec.frontBumpM! - spec.rearBumpM!) * 0.7, -0.05, 0.05)
     : 0;
+  // Центробежная нагрузка в повороте слегка поджимает шасси к асфальту.
+  const latG = typeof spec.latAccel === 'number' && Number.isFinite(spec.latAccel) ? spec.latAccel : 0;
+  const cornerSquat = clamp(latG * latG * 0.00018, 0, 0.032);
 
   // Вертикальная пружина + демпфер (жёсткость k = 150, демпфер c = 18).
-  const heaveAcc = -150 * (s.heave - bump) - 18 * s.heaveVel;
+  const heaveAcc = -150 * (s.heave - (worldHeave - cornerSquat)) - 18 * s.heaveVel;
   s.heaveVel = clamp(s.heaveVel + heaveAcc * step, -2.2, 2.2);
   s.heave = clamp(s.heave + s.heaveVel * step, -0.14, 0.07);
 
-  // Клевок при торможении и приседание при разгоне.
+  // Клевок при торможении, приседание при разгоне + возбуждение тангажа от стыков под колёсами.
   const pitchScale = spec.isQute ? 0.00055 : 0.00145;
-  const targetPitch = clamp(spec.accelDelta * pitchScale, -0.095, 0.075);
+  const targetPitch = clamp(spec.accelDelta * pitchScale + worldPitch, -0.095, 0.075);
   const pitchAcc = -110 * (s.pitch - targetPitch) - 15 * s.pitchVel;
   s.pitchVel = clamp(s.pitchVel + pitchAcc * step, -3.5, 3.5);
   s.pitch = clamp(s.pitch + s.pitchVel * step, -0.13, 0.10);

@@ -102,22 +102,14 @@ export function simulateRun(dt, now, bike, effStats) {
     isQute: effStats.isQute,
     torqueMult,
     engineBrake,
-    draft: G.draft
+    draft: G.draft,
+    rollMul: worldContact.rollMul,
   });
   // Уклон дороги (горы, эстакады) и сопротивление обочины мягко влияют на скорость.
   const gradeDelta = isWalker || G.jumpState.airborne ? 0 : -worldContact.grade * 26 * dt;
   const rollPenalty = isWalker || G.jumpState.airborne || !worldContact.onShoulder ? 0 : -14 * dt;
   G.speed = Math.max(0, stepped.speed + gradeDelta + rollPenalty);
   G.isBraking = brakeOn && G.speed > 2;
-
-  G.suspension = isWalker
-    ? initialSuspensionState()
-    : stepSuspension(G.suspension, dt, {
-        accelDelta: stepped.accelDelta,
-        speed: G.speed,
-        airborne: G.jumpState.airborne,
-        isQute: effStats.isQute
-      });
 
   // Second pass with actual speed for hold/fall transitions.
   if (!isWalker) {
@@ -136,12 +128,24 @@ export function simulateRun(dt, now, bike, effStats) {
     fl.scale.z = 0.7 + fxRandom() * 0.9;
   }
 
-  updateDriftSmoke(dt, G.stunt.mode === 'drift' && G.stunt.smoke > 0.05);
+  updateDriftSmoke(dt, (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || (G.tireSlip || 0) > 0.25);
 
   const stuntDamp = 1 - clamp(Math.abs(G.stunt.pitch) / 0.5, 0, 0.85);
   G.accelPitchOffset = lerp(G.accelPitchOffset, clamp((stepped.speed - prevSpeed) / Math.max(dt, 0.001) * 0.0008, -0.04, 0.05) * stuntDamp, dt * 6);
 
-  steer(dt, now, effStats);
+  steer(dt, now, effStats, stepped.accelDelta);
+
+  G.suspension = isWalker
+    ? initialSuspensionState()
+    : stepSuspension(G.suspension, dt, {
+        accelDelta: stepped.accelDelta,
+        speed: G.speed,
+        airborne: G.jumpState.airborne,
+        isQute: effStats.isQute,
+        frontBumpM: worldContact.frontBumpM,
+        rearBumpM: worldContact.rearBumpM,
+        latAccel: G.latAccel || 0,
+      });
 
   const forwardMeters = worldMeters(G.speed, dt);
   const prevS = G.playerS;
@@ -190,8 +194,8 @@ export function simulateRun(dt, now, bike, effStats) {
   if (!isWalker) spinOwnWheels(forwardMeters);
 }
 
-/** Руль: клавиши, наклон или стик; трюки меняют чувствительность. */
-function steer(dt, now, effStats) {
+/** Руль: клавиши, наклон или стик; трюки меняют чувствительность, физика — круг сцепления, ветер и заклад. */
+function steer(dt, now, effStats, longAccel = 0) {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
@@ -214,20 +218,27 @@ function steer(dt, now, effStats) {
     lateralVelocity: G.lateralVelocity,
     steerVisual: G.steerVisual,
     slipDriftVel: G.slipDriftVel,
-    wobbleTimer: G.jumpState.wobbleTimer
+    wobbleTimer: G.jumpState.wobbleTimer,
+    leanAngle: G.leanAngle || 0,
+    rearSlipAngle: G.rearSlipAngle || 0,
+    slideTimer: G.slideTimer || 0,
   }, dt, now, {
     left: G.keys.left,
     right: G.keys.right,
     steer: steerInput,
+    gas: G.keys.gas,
     brake: G.keys.brake,
     speed: G.speed,
     airborne: G.jumpState.airborne,
     curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
+    isQute: effStats.isQute,
     isYura: effStats.isYura,
     wideTires: effStats.wideTires,
     upgradedBrakes: effStats.upgradedBrakes,
     tireGrip: (effStats.tireGripMult || 1) * (G.worldContact ? G.worldContact.gripMul : 1),
     wet: G.worldContact ? G.worldContact.wet : (G.weather ? G.weather.wet : 0),
+    longAccel,
+    crosswindMs: G.worldContact ? G.worldContact.crosswindMs : 0,
     roadEdge: G.ROAD_EDGE,
     roadEdgeMin: G.roadEdgeMin,
     roadEdgeMax: G.roadEdgeMax
@@ -236,6 +247,13 @@ function steer(dt, now, effStats) {
   G.lateralVelocity = steered.lateralVelocity;
   G.steerVisual = steered.steerVisual;
   G.slipDriftVel = steered.slipDriftVel;
+  G.leanAngle = steered.leanAngle;
+  G.latAccel = steered.latAccel;
+  G.tireSlip = steered.tireSlip;
+  G.rearSlipAngle = steered.rearSlipAngle;
+  G.slideTimer = steered.slideTimer;
+  G.tractionRatio = steered.tractionRatio;
+  if (steered.sliding) G.speed = Math.max(0, G.speed - (18 + steered.tireSlip * 16) * dt);
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
   G.jumpState.wobbleTimer = steered.wobbleTimer;
   if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);

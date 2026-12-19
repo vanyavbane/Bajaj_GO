@@ -77,7 +77,7 @@ export function buildFrame(v, spec) {
     shock.rotation.x = -0.22;
     for (let i = 0; i < 3; i += 1) {
       const ring = torus(v, shockMat, 0.045, 0.011, side * 0.25, 0.42 + i * 0.1, 0.38 + i * 0.025, 'y');
-      ring.rotation.x = -0.22;
+      ring.rotation.x += -0.22;
     }
     // Пыльник и кронштейн амортизатора.
     cl(v, G.M.rubber, 0.036, 0.036, 0.12, side * 0.25, 0.72, 0.52, 'y', 8).rotation.x = -0.22;
@@ -152,18 +152,18 @@ export function buildEngine(v, spec) {
   // Выхлоп.
   const pipeMat = spec.darkExhaust ? G.M.metalDark : G.M.chrome;
   const pipe = cl(v, pipeMat, 0.036, 0.03, 0.74, 0.2, 0.53, -0.28, 'z', 8);
-  pipe.rotation.x = -0.22;
+  pipe.rotation.x += -0.22;
   const muffler = cl(v, pipeMat, 0.075, 0.06, 0.94, 0.29, 0.36, 0.24, 'z', 10, true);
-  muffler.rotation.x = 0.02;
+  muffler.rotation.x += 0.02;
   for (let i = 0; i < 3; i += 1) {
     bx(v, G.M.metalDark, 0.02, 0.06, 0.22, 0.345, 0.42, -0.02 + i * 0.22);
   }
   cl(v, G.M.metalDark, 0.055, 0.045, 0.16, 0.29, 0.36, 0.78, 'z', 8);
   if (spec.dualExhaust) {
     const pipe2 = cl(v, pipeMat, 0.033, 0.028, 0.7, -0.2, 0.52, -0.3, 'z', 8);
-    pipe2.rotation.x = -0.22;
+    pipe2.rotation.x += -0.22;
     const muffler2 = cl(v, pipeMat, 0.07, 0.055, 0.88, -0.29, 0.37, 0.22, 'z', 10, true);
-    muffler2.rotation.x = 0.02;
+    muffler2.rotation.x += 0.02;
     bx(v, G.M.metalDark, 0.02, 0.05, 0.2, -0.345, 0.43, 0.0);
     bx(v, G.M.metalDark, 0.02, 0.05, 0.2, -0.345, 0.43, 0.3);
   }

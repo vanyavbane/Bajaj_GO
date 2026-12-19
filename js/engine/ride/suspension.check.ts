@@ -49,3 +49,22 @@ for (let i = 0; i < 20; i++) {
   s = stepSuspension(s, 1 / 60, { accelDelta: 0, speed: 120, airborne: true, isQute: false });
 }
 assert(s.frontComp < 0.05 && s.rearComp < 0.05, 'в полёте подвеска разжата');
+
+// 6. Реальный профиль стыков под передним/задним колесом и поджатие в повороте (latAccel).
+s = initialSuspensionState();
+for (let i = 0; i < 30; i++) {
+  s = stepSuspension(s, 1 / 60, {
+    accelDelta: 0, speed: 110, airborne: false, isQute: false,
+    frontBumpM: 0.03, rearBumpM: 0, latAccel: 0,
+  });
+}
+assert(s.pitch > 0.01, `наезд передним колесом на стык поднимает нос (pitch=${s.pitch.toFixed(4)})`);
+
+s = initialSuspensionState();
+for (let i = 0; i < 40; i++) {
+  s = stepSuspension(s, 1 / 60, {
+    accelDelta: 0, speed: 120, airborne: false, isQute: false,
+    frontBumpM: 0, rearBumpM: 0, latAccel: 10,
+  });
+}
+assert(s.heave < -0.01, `центробежная нагрузка в повороте поджимает подвеску (heave=${s.heave.toFixed(4)})`);

@@ -150,12 +150,15 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
       const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
       G.riderPivot.position.set(0, cockpitY + stuntY, cockpitZ + stuntZ);
 
+      const susp = G.suspension;
+      const physLean = typeof G.leanAngle === 'number' && Number.isFinite(G.leanAngle) ? G.leanAngle : 0;
       let px = 0;
-      let py = profile.height + G.accelPitchOffset * 0.35;
+      let py = profile.height + G.accelPitchOffset * 0.35 + (susp ? susp.heave * 0.25 : 0);
       let pz = bodycam ? 0.05 : 0;
-      let rx = G.accelPitchOffset * 0.4 + stuntCamPitch;
+      let rx = G.accelPitchOffset * 0.4 + stuntCamPitch + (susp ? susp.pitch * 0.25 : 0);
       let ry = 0;
-      let rz = -G.steerVisual * (isQute ? 0.025 : 0.04) + camBiomeRoll;
+      // Голова райдера слегка стабилизирует горизонт при глубоком закладе мотоцикла.
+      let rz = (isQute ? -G.steerVisual * 0.025 : physLean * 0.22) + camBiomeRoll;
       if (bc && shake) {
         // Лёгкое «рукопожатие» — только синусы, без резких скачков.
         px += Math.sin(t * 7.2) * shake.pos * 0.45 + Math.cos(t * 11.3) * shake.pos * 0.2;

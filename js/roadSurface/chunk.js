@@ -127,7 +127,7 @@ export function buildChunk(road, from, to) {
   const put = (key, mat, row, s, receive = true, split = false) => {
     let run = runs.get(key);
     if (!run) runs.set(key, (run = { mat, rows: [], lastIdx: -1, receive }));
-    if (run.rows.length > 0 && (curIdx - run.lastIdx > 1 || (split && key !== 'asphalt'))) {
+    if (run.rows.length > 0 && (curIdx - run.lastIdx > 1 || split)) {
       run.rows.push(null);
     }
     run.lastIdx = curIdx;
@@ -158,7 +158,7 @@ export function buildChunk(road, from, to) {
     const center = road.embed(s, 0);
     const cy = center.y;
 
-    put('asphalt', asphaltMat, [road.embed(s, sec.left), road.embed(s, sec.right)], s);
+    put('asphalt', asphaltMat, [road.embed(s, sec.left), road.embed(s, sec.right)], s, true, breakEdge);
     const marks = markingsOf(sec);
     for (const m of marks.lines) {
       if (m.dash) continue;

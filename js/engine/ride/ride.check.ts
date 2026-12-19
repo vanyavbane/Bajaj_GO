@@ -6,7 +6,7 @@ import { assert } from '../check.ts';
  * встречка удваивает очки, мягкая посадка выгоднее жёсткой.
  */
 import { classifyCarContact } from '../traffic/contact.ts';
-import { stepSpeed, stepSteer, worldMeters } from './bike.ts';
+import { stepSpeed, stepSteer, velocityYaw, worldMeters } from './bike.ts';
 import type { CarContact } from '../traffic/contact.ts';
 import type { SteerBody, SteerSpec } from './bike.ts';
 import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
@@ -106,6 +106,56 @@ const DT = 1 / 60;
   assert(coast < 100 && coast > 60, 'без газа накат, а не мгновенная остановка');
   assert(scrapeSpeed(100, 1) < 100 && scrapeSpeed(1, 10) === 0, 'отбойник гасит скорость, но не ниже нуля');
   assert(Math.abs(worldMeters(36, 1) - 10 * 1.45) < 1e-9, '36 км/ч за секунду — 10 м мира × масштаб');
+  // Курс по вектору скорости: движение строго вперёд = 0, вправо = отрицательный yaw, влево = положительный.
+  assert(Math.abs(velocityYaw(0, -10, 0, -1, 1, 0)) < 1e-9, 'прямо вдоль −Z: yaw = 0');
+  assert(Math.abs(velocityYaw(2, -10, 0, -1, 1, 0) + Math.atan2(2, 10)) < 1e-6, 'смещение вправо: нос поворачивает вправо');
+  assert(Math.abs(velocityYaw(-2, -10, 0, -1, 1, 0) - Math.atan2(2, 10)) < 1e-6, 'смещение влево: нос поворачивает влево');
+  assert(velocityYaw(0, 0, 0, -1, 1, 0) === 0, 'на месте yaw = 0');
+
+  // Физика круга сцепления, ветра и реального угла заклада в повороте.
+  const neutral: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0, leanAngle: 0 };
+  const curveSpec: SteerSpec = {
+    left: false, right: false, brake: false, speed: 120, airborne: false, curvature: 0.008,
+    isYura: false, wideTires: false, upgradedBrakes: false, roadEdge: 20,
+  };
+  let coasting = neutral;
+  let braking = neutral;
+  for (let i = 0; i < 40; i++) {
+    coasting = stepSteer(coasting, DT, i * 16, { ...curveSpec, longAccel: 0 });
+    braking = stepSteer(braking, DT, i * 16, { ...curveSpec, brake: true, longAccel: -75 });
+  }
+  assert(Math.abs(braking.slipDriftVel) > Math.abs(coasting.slipDriftVel), 'круг сцепления: резкое торможение в дуге усиливает снос');
+  assert((coasting.leanAngle ?? 0) > 0.25, `в правом повороте на 120 км/ч байк физически закладывается внутрь (${(coasting.leanAngle ?? 0).toFixed(2)} рад)`);
+
+  let windy = neutral;
+  for (let i = 0; i < 60; i++) {
+    windy = stepSteer(windy, DT, i * 16, { ...curveSpec, curvature: 0, crosswindMs: 10.5 });
+  }
+  assert(windy.laneOffset > 0.08, `боковой ветер на мосту смещает байк вправо (${windy.laneOffset.toFixed(3)} м)`);
+
+  // Подскальзывание: резкое торможение в дуге на мокром асфальте срывает заднее колесо,
+  // а отпускание тормоза + контрруление возвращает сцепление.
+  let wetSlide = stepSteer(neutral, DT, 0, {
+    ...curveSpec, right: true, brake: true, speed: 135, wet: 1, longAccel: -80, tireGrip: 0.9,
+  });
+  for (let i = 1; i < 35; i++) {
+    wetSlide = stepSteer(wetSlide, DT, i * 16, {
+      ...curveSpec, right: true, brake: true, speed: 135, wet: 1, longAccel: -80, tireGrip: 0.9,
+    });
+  }
+  assert(wetSlide.tractionRatio > 1.0, `мокрый тормоз в дуге перегружает круг сцепления (${wetSlide.tractionRatio.toFixed(2)})`);
+  assert(wetSlide.sliding && Math.abs(wetSlide.rearSlipAngle) > 0.1, `байк реально подскальзывается (rearSlip=${wetSlide.rearSlipAngle.toFixed(3)})`);
+  assert(wetSlide.tireSlip > 0.25, `при срыве tireSlip > 0.25 (${wetSlide.tireSlip.toFixed(2)})`);
+
+  // Стабилизация: отпустили тормоз, выровняли траекторию — срыв затухает.
+  let recovered = wetSlide;
+  for (let i = 0; i < 90; i++) {
+    recovered = stepSteer(recovered, DT, (40 + i) * 16, {
+      ...curveSpec, curvature: 0, left: false, right: false, brake: false, speed: 100, wet: 0, longAccel: 0,
+    });
+  }
+  assert(!recovered.sliding && Math.abs(recovered.rearSlipAngle) < 0.03,
+    `после стабилизации срыв гаснет (rearSlip=${recovered.rearSlipAngle.toFixed(3)})`);
 }
 
 /* ---------- Контакт с машиной ---------- */
