@@ -31,7 +31,7 @@ export const STUNT = {
   DRIFT_FALL_TIME: 0.4,
 } as const;
 
-export type StuntMode = 'none' | 'stoppie' | 'wheelie' | 'drift';
+type StuntMode = 'none' | 'stoppie' | 'wheelie' | 'drift';
 
 export interface StuntState {
   mode: StuntMode;
@@ -59,7 +59,7 @@ export function blankStuntState(): StuntState {
   };
 }
 
-export interface StuntBike {
+interface StuntBike {
   id: string;
   maxSpeed: number; // effective max speed with tuning
   vType: string;

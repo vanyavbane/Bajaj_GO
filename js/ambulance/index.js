@@ -203,7 +203,7 @@ export function resetAmbulance() {
   for (const car of G.trafficPool || []) car.ambulanceYield = false;
 }
 
-export function startAmbulance(_exit) {
+function startAmbulance(_exit) {
   resetAmbulance();
   const model = ambulanceModel();
   let spawnS = G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M

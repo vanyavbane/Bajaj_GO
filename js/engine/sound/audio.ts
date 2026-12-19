@@ -44,8 +44,8 @@ export const SFX_KEYS = [
   'order_pickup', 'order_deliver', 'order_fail', 'refuel', 'repair', 'purchase', 'click',
 ] as const;
 
-export const AMBIENT_KEYS = ['city_day', 'city_night', 'wind_high_speed'] as const;
-export const WEATHER_KEYS = ['rain_loop', 'thunder_01', 'thunder_02', 'thunder_03'] as const;
+const AMBIENT_KEYS = ['city_day', 'city_night', 'wind_high_speed'] as const;
+const WEATHER_KEYS = ['rain_loop', 'thunder_01', 'thunder_02', 'thunder_03'] as const;
 
 export type SfxKey = (typeof SFX_KEYS)[number];
 
@@ -89,7 +89,7 @@ export const ENGINE_VOICES: Readonly<Record<string, EngineVoice>> = Object.freez
 
 export const ENGINE_RATE_MIN = 0.55;
 export const ENGINE_RATE_MAX = 1.35;
-export const SFX_COOLDOWN_MS: Readonly<Record<string, number>> = Object.freeze({
+const SFX_COOLDOWN_MS: Readonly<Record<string, number>> = Object.freeze({
   click: 30,
   near_miss: 90,
   jump_overfly: 60,

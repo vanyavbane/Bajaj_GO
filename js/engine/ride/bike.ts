@@ -9,7 +9,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /** Мировой метр чуть длиннее реального: и меню, и байк, и трафик едут одним масштабом. */
-export const WORLD_SPEED_SCALE = 1.45;
+const WORLD_SPEED_SCALE = 1.45;
 
 export function worldMeters(speedKmh: number, dt: number): number {
   return (speedKmh / 3.6) * dt * WORLD_SPEED_SCALE;

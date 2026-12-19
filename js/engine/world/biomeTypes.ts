@@ -93,13 +93,3 @@ export interface LaneLayout extends LaneSet {
   id: BiomeId;
 }
 
-/** Профиль дороги в одной точке s. */
-export interface RoadSample {
-  id: BiomeId;
-  x: number;
-  dx: number;
-  ddx: number;
-  y: number;
-  dy: number;
-  ddy: number;
-}

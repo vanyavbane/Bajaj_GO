@@ -68,7 +68,7 @@ function readStat(stats: Record<string, unknown>, path: string): unknown {
   return cur;
 }
 
-export function achievementLevel(value: number, thresholds: readonly number[]): number {
+function achievementLevel(value: number, thresholds: readonly number[]): number {
   let level = 0;
   for (let i = 0; i < thresholds.length; i++) {
     if (value >= thresholds[i]) level = i + 1;

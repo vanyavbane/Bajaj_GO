@@ -98,7 +98,7 @@ function normalizeStickerList(raw: unknown, bikeId: string): StickerPlacement[] 
     .slice(0, STICKER_LIMIT);
 }
 
-export function defaultBikeCustomization(): BikeCustomization {
+function defaultBikeCustomization(): BikeCustomization {
   return {
     color: null,
     sticker: 'none',
@@ -137,7 +137,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
   return d;
 }
 
-export function getAchievementLevel(id: string): number {
+function getAchievementLevel(id: string): number {
   const stats = G.getPlayerStats ? G.getPlayerStats() : null;
   const list = stats && Array.isArray(stats.achievements) ? stats.achievements : [];
   const found = list.find((a: { id?: string; level?: number } | null) => a && a.id === id);
@@ -145,7 +145,7 @@ export function getAchievementLevel(id: string): number {
 }
 
 /** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
-export function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
+function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
   const id = typeof option === 'string' ? option : option?.id;
   if (!id) return false;
   const unlocked = Array.isArray(G.seasonPassUnlockedCosmetics) ? G.seasonPassUnlockedCosmetics : [];

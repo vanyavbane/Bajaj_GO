@@ -1,7 +1,7 @@
 import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 
-export type OutfitPart = 'helmet' | 'jacket' | 'pants' | 'boots';
+type OutfitPart = 'helmet' | 'jacket' | 'pants' | 'boots';
 
 export interface OutfitColor {
   id: string;
@@ -22,14 +22,14 @@ export const OUTFIT_COLORS: readonly OutfitColor[] = [
   { id: 'green', name: 'Зелёный', hex: '#2e7d32' },
 ];
 
-export const OUTFIT_ACH_MAP: Record<OutfitPart, string> = {
+const OUTFIT_ACH_MAP: Record<OutfitPart, string> = {
   helmet: 'mountaineer',
   jacket: 'forester',
   pants: 'petersburger',
   boots: 'mkadWarrior',
 };
 
-export const OUTFIT_DEFAULT: OutfitColors = {
+const OUTFIT_DEFAULT: OutfitColors = {
   helmet: '#111111',
   jacket: '#111111',
   pants: '#111111',
@@ -38,7 +38,7 @@ export const OUTFIT_DEFAULT: OutfitColors = {
 
 const OUTFIT_PART_KEYS: readonly OutfitPart[] = ['helmet', 'jacket', 'pants', 'boots'];
 
-export function getOutfitAchLevel(part: OutfitPart): number | null {
+function getOutfitAchLevel(part: OutfitPart): number | null {
   const achId = OUTFIT_ACH_MAP[part];
   if (!achId || typeof G.getPlayerStats !== 'function') return null;
   const stats = G.getPlayerStats();
@@ -52,7 +52,7 @@ function sanitizeHex(v: unknown, fallback: string): string {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
 }
 
-export function isOutfitColorUnlocked(part: OutfitPart, hex: string): boolean {
+function isOutfitColorUnlocked(part: OutfitPart, hex: string): boolean {
   const idx = OUTFIT_COLORS.findIndex((c) => c.hex === sanitizeHex(hex, ''));
   if (idx <= 0) return true;
   const lvl = getOutfitAchLevel(part);

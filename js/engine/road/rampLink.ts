@@ -40,7 +40,7 @@ function tableAt(table: Float64Array, from: number, s: number): number {
  * Узел съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе,
  * ось которой — проекция оси съезда. Полосу узел сам надевает на шоссе.
  */
-export abstract class RampLink extends Junction {
+abstract class RampLink extends Junction {
   abstract override readonly kind: 'diverge' | 'merge';
   readonly host: Road;
   readonly ramp: Road;

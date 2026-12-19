@@ -17,7 +17,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 
-export const FOREST_CFG = {
+const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72,      // деревьев на метр дороги с каждой стороны
   FOREST_BUSH_DENSITY: 1.45,      // кустов на метр дороги с каждой стороны
   TREE_TYPE_RATIO: { birch: 0.35, spruce: 0.35, pine: 0.30 },

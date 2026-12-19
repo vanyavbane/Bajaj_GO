@@ -61,12 +61,3 @@ export function shoulderHeight(absLat: number, lats: ShoulderLats, shoulder: Sho
   return shoulder.farY;
 }
 
-/**
- * Лента обочины рвётся, если кромка перескочила: на стыке маршрута шоссе
- * с полосой торможения сменяется узким съездом. Плавный отход кромки её не рвёт.
- */
-export function stripSeam(prev: number | null, edge: number | null, jump = 6): boolean {
-  if (prev == null || edge == null || !Number.isFinite(prev) || !Number.isFinite(edge)) return false;
-  const limit = Number.isFinite(jump) && jump > 0 ? jump : 6;
-  return Math.abs(edge - prev) > limit;
-}

@@ -5,13 +5,8 @@
  * ========================================================================= */
 import { icon } from '@bajajgo/design';
 import {
-  SEASON_PASS_END_M,
   SEASON_PASS_LEVELS,
   SEASON_PASS_LEVEL_DISTANCES,
-  SEASON_PASS_START_M,
-  SEASON_PASS_STEP_M,
-  SEASON_PASS_THRESHOLDS,
-  TOW_TOKEN_LEVEL,
   advanceSeasonMeters,
   buildSeasonPassRewards,
   currentMonthKey,
@@ -20,25 +15,24 @@ import {
   seasonPassSnapshot,
   type SeasonPassSnapshot,
   type SeasonPassState,
-  type SeasonReward,
-} from './engine/economy/seasonPass.js';
+  type SeasonReward } from './engine/economy/seasonPass.js';
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 
 export {
-  SEASON_PASS_END_M,
+  
   SEASON_PASS_LEVELS,
   SEASON_PASS_LEVEL_DISTANCES,
-  SEASON_PASS_START_M,
-  SEASON_PASS_STEP_M,
-  SEASON_PASS_THRESHOLDS,
-  TOW_TOKEN_LEVEL,
+  
+  
+  
+  
 };
 
 const STORE_KEY = 'bajajGO_seasonPass';
 
-export const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(
+const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(
   SEASON_STICKER_IDS,
   (id) => {
     const sticker = getSeasonSticker(id);

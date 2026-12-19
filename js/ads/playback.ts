@@ -5,7 +5,7 @@ import { placementVisible, placementWorldS } from './track.js';
 
 /** Воспроизведение ближайших видео. Дальние щиты держат постер. */
 
-export function swapMaterialMap(
+function swapMaterialMap(
   material: THREE.MeshStandardMaterial | null | undefined,
   texture: THREE.Texture | null | undefined
 ): void {

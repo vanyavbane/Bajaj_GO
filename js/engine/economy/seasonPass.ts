@@ -8,7 +8,7 @@
 
 export const SEASON_PASS_LEVELS = 21;
 export const SEASON_PASS_START_M = 5000;
-export const SEASON_PASS_STEP_M = 500;
+const SEASON_PASS_STEP_M = 500;
 export const SEASON_PASS_END_M = SEASON_PASS_START_M + (SEASON_PASS_LEVELS - 1) * SEASON_PASS_STEP_M;
 export const TOW_TOKEN_LEVEL = 10;
 export const MONTHS_IN_YEAR = 12;
@@ -19,10 +19,7 @@ export const SEASON_PASS_LEVEL_DISTANCES: readonly number[] = Array.from(
   (_, index) => SEASON_PASS_START_M + index * SEASON_PASS_STEP_M
 );
 
-/** Совместимость: те же значения, что и дистанция уровня. */
-export const SEASON_PASS_THRESHOLDS: readonly number[] = SEASON_PASS_LEVEL_DISTANCES;
-
-export type SeasonRewardItem =
+type SeasonRewardItem =
   | { kind: 'sticker'; id: string; name: string }
   | { kind: 'money'; amount: number }
   | { kind: 'tuning'; count: number }
@@ -35,7 +32,7 @@ export interface SeasonReward {
   items: SeasonRewardItem[];
 }
 
-export interface SeasonRewardView extends SeasonReward {
+interface SeasonRewardView extends SeasonReward {
   claimed: boolean;
   claimable: boolean;
 }
@@ -78,11 +75,11 @@ const BASE_REWARD_PATTERN = [
   'tuning', 'sticker', 'sticker', 'sticker', 'sticker',
 ] as const;
 
-export function moneyFor(month: number, level: number): number {
+function moneyFor(month: number, level: number): number {
   return Math.max(100, Math.round((75 + level * 28 + month * 20) / 10) * 10);
 }
 
-export function jackpotMoney(month: number): number {
+function jackpotMoney(month: number): number {
   return 800 + month * 50;
 }
 
@@ -147,7 +144,7 @@ export function monthIndexFromKey(key: string): number {
   return (Number(match[1]) * 12 + (Number(match[2]) - 1)) % MONTHS_IN_YEAR;
 }
 
-export function nextResetLabel(monthKey: string): string {
+function nextResetLabel(monthKey: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
   if (!match) return 'в конце месяца';
   const year = Number(match[1]);
@@ -162,13 +159,13 @@ function clampNumber(value: unknown, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-export function levelNeedM(level: number): number {
+function levelNeedM(level: number): number {
   if (level >= SEASON_PASS_LEVELS) return SEASON_PASS_LEVEL_DISTANCES[SEASON_PASS_LEVELS - 1];
   return SEASON_PASS_LEVEL_DISTANCES[Math.max(0, level)];
 }
 
 /** Старые кумулятивные пороги (v1): 5000, 5500, 6000... */
-export function oldLevelForDistance(distanceM: number): number {
+function oldLevelForDistance(distanceM: number): number {
   let level = 0;
   for (let i = 0; i < SEASON_PASS_LEVEL_DISTANCES.length; i++) {
     if (distanceM >= SEASON_PASS_LEVEL_DISTANCES[i]) level = i + 1;

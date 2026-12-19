@@ -1,24 +1,24 @@
 /** Чистая логика скорой: параметры, фазы, одометр, мигалки. Без Three.js/DOM. */
 import { crashOverlap } from './contact.ts';
 
-export const AMBULANCE_MIN_SPEED_KMH = 55;
+const AMBULANCE_MIN_SPEED_KMH = 55;
 export const AMBULANCE_RUN_M = 1500;
 export const AMBULANCE_SPAWN_AHEAD_MIN_M = 10;
 export const AMBULANCE_SPAWN_AHEAD_MAX_M = 20;
-export const AMBULANCE_STOP_DECEL_MPS2 = 3.5;
+const AMBULANCE_STOP_DECEL_MPS2 = 3.5;
 export const AMBULANCE_LINGER_S = 4;
 export const AMBULANCE_BEACON_HZ = 3;
-export const AMBULANCE_YIELD_LOOK_MIN_M = 6;
-export const AMBULANCE_YIELD_LOOK_MAX_M = 60;
-export const AMBULANCE_PLAYER_CORRIDOR_MIN_M = 8;
-export const AMBULANCE_PLAYER_CORRIDOR_MAX_M = 15;
+const AMBULANCE_YIELD_LOOK_MIN_M = 6;
+const AMBULANCE_YIELD_LOOK_MAX_M = 60;
+const AMBULANCE_PLAYER_CORRIDOR_MIN_M = 8;
+const AMBULANCE_PLAYER_CORRIDOR_MAX_M = 15;
 /** Бампер скорой почти коснулся блокера — пора выбивать его с полосы. */
 export const AMBULANCE_RAM_GAP_M = 1.2;
 /** Сбитая машина улетает вбок не меньше и не дальше этого, метры. */
 export const AMBULANCE_KNOCK_MIN_M = 2.4;
 export const AMBULANCE_KNOCK_MAX_M = 8;
 
-export type AmbulancePhase = 'approach' | 'stopping' | 'lingering' | 'done';
+type AmbulancePhase = 'approach' | 'stopping' | 'lingering' | 'done';
 
 export interface AmbulanceState {
   phase: AmbulancePhase;

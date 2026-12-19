@@ -27,7 +27,7 @@ export const BODYCAM_DEFAULTS: BodycamSettings = {
   color: 35
 };
 
-export const BODYCAM_LIMITS = {
+const BODYCAM_LIMITS = {
   fov: [60, 160],
   shake: [0, 100],
   grain: [0, 100],

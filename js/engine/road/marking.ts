@@ -22,9 +22,9 @@
 import { goreOf } from './aux.ts';
 import type { Section } from './road.ts';
 
-export type MarkColor = 'white' | 'yellow';
+type MarkColor = 'white' | 'yellow';
 
-export interface Marking {
+interface Marking {
   key: string;
   /** Метры от оси дороги до середины линии. */
   lat: number;
@@ -45,13 +45,13 @@ export interface Markings {
 export const DASH_PERIOD_M = 12;
 export const DASH_LEN_M = 4;
 
-export const LINE_WIDTH_M = 0.15;
-export const AXIS_WIDTH_M = 0.13;
-export const GORE_WIDTH_M = 0.18;
+const LINE_WIDTH_M = 0.15;
+const AXIS_WIDTH_M = 0.13;
+const GORE_WIDTH_M = 0.18;
 /** Краевая линия отступает от кромки асфальта. */
-export const EDGE_INSET_M = 0.3;
+const EDGE_INSET_M = 0.3;
 /** Половина зазора двойной сплошной: от оси до середины каждой линии. */
-export const AXIS_HALF_GAP_M = 0.2;
+const AXIS_HALF_GAP_M = 0.2;
 /** Уже этого полоса только раскрывается у кромки: штриха к ней нет. */
 export const DIVIDER_MIN_M = 1.2;
 /** Асфальт уже этого — без краевых линий (схлопнутый конец полосы). */

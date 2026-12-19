@@ -145,6 +145,6 @@ export function placeAtStop(inside: boolean | 'before' | undefined, closeOverlay
 
 // Остальная экономика берёт остановки отсюда.
 export { onStopEntered } from './hint.js';
-export { type ExitStop, ensureStopPool, exitPool } from './models.js';
+export {  ensureStopPool, exitPool } from './models.js';
 export { resetStops, spawnEmergencyFuelStop, stopLane } from './placement.js';
 export { buildStopTextures } from './textures.js';

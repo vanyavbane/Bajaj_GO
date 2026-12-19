@@ -10,13 +10,12 @@ import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
 
-export const TAU = Math.PI * 2;
-export const PLATE_TEXT = ['А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78', 'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52'];
-export const HEAVY_TYPES = new Set(['kamaz', 'truck', 'bus']);
+const TAU = Math.PI * 2;
+const PLATE_TEXT = ['А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78', 'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52'];
 
 /* ---------- материалы ---------- */
 
-export const paints = new Map();
+const paints = new Map();
 export function paint(color) {
   let mat = paints.get(color);
   if (!mat) {
@@ -31,23 +30,23 @@ export function paint(color) {
   return mat;
 }
 
-export const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
-export const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
+const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
+const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
 G.trafficHeadMat = headMat;
 G.trafficTailMat = tailMat;
-export const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
-export const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
+const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
+const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
 export const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb300, emissive: 0xff8f00, emissiveIntensity: 1.25, roughness: 0.35 });
 G.trafficBrakeMat = brakeMat;
 G.trafficReverseMat = reverseMat;
 G.trafficAmberMat = amberMat;
-export const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
+const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
 G.trafficDrlMat = drlMat;
 export const redReflectorMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0x7f0000, emissiveIntensity: 0.45, roughness: 0.4 });
 export const bedMat = new THREE.MeshStandardMaterial({ color: 0x5d646e, roughness: 0.72, metalness: 0.2 });
 export const crateMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 });
 export const tentMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
-export const rubberDark = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.95, metalness: 0.02 });
+const rubberDark = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.95, metalness: 0.02 });
 export const carGlassMat = new THREE.MeshStandardMaterial({
   color: 0x1a2a3a,
   roughness: 0.06,
@@ -61,8 +60,8 @@ export const taxiSignMat = new THREE.MeshStandardMaterial({ color: 0xffeb3b, emi
 export const busSignMat = new THREE.MeshStandardMaterial({ color: 0xfff3c0, emissive: 0xffd54f, emissiveIntensity: 0.9, roughness: 0.35 });
 
 // Блик фары встречной машины: additive-спрайт, а не постобработка.
-export let headGlowMat = null;
-export function getHeadGlowMat() {
+let headGlowMat = null;
+function getHeadGlowMat() {
   if (!headGlowMat) {
     headGlowMat = new THREE.SpriteMaterial({
       map: G.glowTex,
@@ -77,8 +76,8 @@ export function getHeadGlowMat() {
   return headGlowMat;
 }
 
-export const plateMats = new Map();
-export function plateMaterial(idx, yellow) {
+const plateMats = new Map();
+function plateMaterial(idx, yellow) {
   const key = (yellow ? 'y' : 'w') + (idx % PLATE_TEXT.length);
   let mat = plateMats.get(key);
   if (!mat) {
@@ -103,7 +102,7 @@ export function plateMaterial(idx, yellow) {
 
 /* ---------- геометрия ---------- */
 
-export function add(parent, geo, mat, x, y, z, castShadow = false) {
+function add(parent, geo, mat, x, y, z, castShadow = false) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(x, y, z);
   if (castShadow) {
@@ -133,7 +132,7 @@ export function cylY(parent, radius, height, mat, x, y, z, seg = 10) {
   return mesh;
 }
 
-export function addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, isFront, opts = {}) {
+function addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, isFront, opts = {}) {
   const pivot = new THREE.Group();
   pivot.position.set(x, radius, z);
   const spin = new THREE.Group();

@@ -20,7 +20,7 @@ import {
   tentMat,
 } from './kit.js';
 
-export function buildGazelleCab(hiDetail, bodyMat, blinkers, idx, w, cabFront, cabHeight) {
+function buildGazelleCab(hiDetail, bodyMat, blinkers, idx, w, cabFront, cabHeight) {
   const cabLen = 1.9;
   const cabZ = cabFront + cabLen / 2;
   const cabBottom = 0.78;

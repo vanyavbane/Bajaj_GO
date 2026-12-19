@@ -15,7 +15,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 
-export const MOUNTAIN_CFG = {
+const MOUNTAIN_CFG = {
   WALL_STEP: 7,
   WALL_AHEAD: 520,
   WALL_BEHIND: 100,

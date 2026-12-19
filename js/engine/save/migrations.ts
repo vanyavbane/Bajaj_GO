@@ -12,7 +12,7 @@
 
 export const SAVE_VERSION_KEY = 'bajajGO_saveVersion';
 
-/** Доступ к хранилищу: в игре — обёртка над localStorage. */
+/** Доступ к хранилищу: в игре — обёртка над хранилищем браузера. */
 export interface SaveStore {
   read(key: string): string | null;
   write(key: string, value: string): boolean;
@@ -31,7 +31,7 @@ export interface Migration {
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: 2, what, run }.
  */
-export const MIGRATIONS: Migration[] = [
+const MIGRATIONS: Migration[] = [
   { to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} },
 ];
 

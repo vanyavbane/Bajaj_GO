@@ -6,7 +6,7 @@ import { box, cylinder } from '../../geom.js';
 export const FRONT_Z = -1.42;
 export const REAR_Z = 0.68;
 
-export function put(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, shadow = false) {
+function put(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, shadow = false) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);

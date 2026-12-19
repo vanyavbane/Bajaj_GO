@@ -128,7 +128,7 @@ export function lanesOf(layout: {
 }
 
 /** Полосы одного направления, слева направо. */
-export function lanesGoing(lanes: readonly Lane[], direction: LaneDirection): Lane[] {
+function lanesGoing(lanes: readonly Lane[], direction: LaneDirection): Lane[] {
   return lanes.filter((lane) => lane.direction === direction);
 }
 

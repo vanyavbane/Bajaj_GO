@@ -85,7 +85,7 @@ export interface DecorRoom {
 }
 
 /** Насколько объект торчит к дороге и от неё после поворота вокруг вертикали. */
-export function decorReach(box: DecorBox, yaw: number, side: number): { near: number; far: number } {
+function decorReach(box: DecorBox, yaw: number, side: number): { near: number; far: number } {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   const sign = side < 0 ? -1 : 1;

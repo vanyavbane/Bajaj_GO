@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 
-export type MaterialTier = 'lite' | 'pbr';
+type MaterialTier = 'lite' | 'pbr';
 
 /** Материалы G.M, у которых есть дешёвый двойник. */
 const TIER_KEYS = ['sidewalk', 'curbWhite', 'lineWhite', 'lineYellow', 'concrete', 'bridgeSteel'] as const;

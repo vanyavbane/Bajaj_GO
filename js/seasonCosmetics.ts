@@ -6,7 +6,7 @@
  * остаётся запас. Рисунок собирается на canvas в js/customization/textures.js.
  * ========================================================================= */
 
-export interface SeasonTheme {
+interface SeasonTheme {
   id: string;
   name: string;
   word: string;
@@ -14,7 +14,7 @@ export interface SeasonTheme {
   colors: readonly string[];
 }
 
-export interface SeasonShape {
+interface SeasonShape {
   id: string;
   name: string;
 }
@@ -32,7 +32,7 @@ export interface SeasonSticker {
   unlock: { reward: true; label: string };
 }
 
-export const SEASON_STICKER_THEMES: readonly SeasonTheme[] = [
+const SEASON_STICKER_THEMES: readonly SeasonTheme[] = [
   { id: 'neon', name: 'Неон', word: 'NEON', bg: '#11161d', colors: ['#00e5ff', '#ff2fd0', '#c6ff00', '#ffd600', '#7c4dff'] },
   { id: 'chrome', name: 'Хром', word: 'CHROME', bg: '#0d1117', colors: ['#d7e0ea', '#9fb3c8', '#e8c46a', '#8de1ff', '#c77dff'] },
   { id: 'camo', name: 'Камуфляж', word: 'CAMO', bg: '#2b3324', colors: ['#7b8f4a', '#4e5e35', '#b7a26a', '#8a6a3d', '#3f4a2c'] },
@@ -55,7 +55,7 @@ export const SEASON_STICKER_THEMES: readonly SeasonTheme[] = [
   { id: 'royal', name: 'Королевский', word: 'ROYAL', bg: '#150f2a', colors: ['#a78bfa', '#facc15', '#60a5fa', '#f472b6', '#e9d5ff'] },
 ];
 
-export const SEASON_STICKER_SHAPES: readonly SeasonShape[] = [
+const SEASON_STICKER_SHAPES: readonly SeasonShape[] = [
   { id: 'star', name: 'Звезда' },
   { id: 'shield', name: 'Щит' },
   { id: 'bolt', name: 'Молния' },

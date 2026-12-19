@@ -54,7 +54,7 @@ export function writeJsonStorage(key: string, value: unknown): boolean {
 }
 
 /** Сохранения, которые не подошли под схему при этой загрузке (для отладки и баг-репортов). */
-export const saveIssues: string[] = [];
+const saveIssues: string[] = [];
 
 /**
  * Читает сохранение и проверяет его по схеме (js/engine/save/schemas.ts).

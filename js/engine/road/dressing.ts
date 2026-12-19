@@ -11,13 +11,13 @@
 import { biomeIndexOf } from '../world/biomes.ts';
 import type { BiomeMix } from './road.ts';
 
-export const CURB_WIDTH_M = 0.35;
+const CURB_WIDTH_M = 0.35;
 export const CURB_Y_M = 0.12;
-export const SIDEWALK_WIDTH_M = 3.2;
+const SIDEWALK_WIDTH_M = 3.2;
 export const SIDEWALK_Y_M = 0.11;
 
 /** Отбойник: отступ от кромки, полутолщина балки, высоты низа и верха. */
-export const GUARD = {
+const GUARD = {
   offset: 0.55,
   half: 0.09,
   mid: 0.52,

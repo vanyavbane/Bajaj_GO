@@ -10,7 +10,7 @@ import { numberOr, type StickerPlacement } from './catalog.js';
 import { makeStickerTexture } from './textures.js';
 
 /** Общий размер наклейки: чуть меньше бака, чтобы читалась и не вылезала. */
-export function stickerSize(bikeId: string): number {
+function stickerSize(bikeId: string): number {
   const spec = (BIKE_SPECS as Record<string, { tank?: { len?: number; h?: number } }>)[bikeId] || null;
   const tank = spec?.tank || {};
   const len = numberOr(tank.len, 0.72);
@@ -85,7 +85,7 @@ function stickerMeshMap(group: THREE.Group): Map<string, THREE.Mesh> {
   return map;
 }
 
-export function applyStickerTransform(
+function applyStickerTransform(
   mesh: THREE.Mesh | null | undefined,
   placement: StickerPlacement | null | undefined,
   bikeId: string,
@@ -147,7 +147,7 @@ export function syncStickerGroup(
   group.visible = list.length > 0;
 }
 
-export function createBikeStickerGroup(): THREE.Group {
+function createBikeStickerGroup(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'bikeStickers';
   group.userData = { stickerId: 'none', placementCount: 0, meshes: new Map() };

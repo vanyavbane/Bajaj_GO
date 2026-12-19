@@ -13,7 +13,7 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-export type SurfaceKind = 'asphalt' | 'highway' | 'bridge' | 'tunnel' | 'shoulder';
+type SurfaceKind = 'asphalt' | 'highway' | 'bridge' | 'tunnel' | 'shoulder';
 
 export interface BiomeSurfaceSpec {
   /** Множитель сцепления покрытия (1.0 — стандартный сухой асфальт). */

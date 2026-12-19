@@ -36,7 +36,7 @@ export const ONCOMING_PARAMS = Object.freeze({
   chance: 0.02,
 } as const);
 
-export type OncomingPhase = 'idle' | 'maneuver' | 'tumble' | 'down';
+type OncomingPhase = 'idle' | 'maneuver' | 'tumble' | 'down';
 
 /** Состояние одной машины. Живёт в объекте трафика, сбрасывается на спавне/hide. */
 export interface OncomingState {

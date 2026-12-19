@@ -46,7 +46,7 @@ export interface ColorOption {
   unlock: UnlockRule | null;
 }
 
-export interface BasicStickerOption {
+interface BasicStickerOption {
   id: string;
   name: string;
   group: 'basic' | 'biome' | 'slogan';
@@ -180,15 +180,6 @@ export const SMOKE_COLORS: readonly SmokeColorOption[] = [
   { id: 'red', name: 'Красный', hex: 0xd84a4a, unlock: { seasonPass: true, label: 'Сезонный пропуск' } },
   { id: 'violet', name: 'Фиолетовый', hex: 0x8b5cf6, unlock: { seasonPass: true, label: 'Сезонный пропуск' } },
 ];
-
-export const CUSTOMIZATION_UNLOCKS = {
-  color: [...CUSTOM_COLORS, ...SEASON_COLORS],
-  sticker: STICKERS,
-  exhaust: EXHAUST_OPTIONS,
-  headlight: HEADLIGHT_OPTIONS,
-  tires: TIRE_OPTIONS,
-  smokeColor: SMOKE_COLORS,
-};
 
 export function findById<T extends { id: string }>(list: readonly T[], id: unknown, fallbackId: string): T {
   return list.find((item) => item.id === id) || list.find((item) => item.id === fallbackId) || list[0];

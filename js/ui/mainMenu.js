@@ -22,7 +22,7 @@ import { resetAmbulance } from '../ambulance/index.js';
 const $ = G.$;
 
 /** Подпись сборки: время сборки Vite или «сборка dev». */
-export const builtAt = buildStamp();
+const builtAt = buildStamp();
 
 function buildStamp() {
   const iso = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';

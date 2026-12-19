@@ -33,12 +33,12 @@ export function oncomingMultiplier(direction: LaneDirection): number {
   return direction === 'against' ? 1.3 : 1;
 }
 
-export function comboDistanceMultiplier(comboCount: number): number {
+function comboDistanceMultiplier(comboCount: number): number {
   if (comboCount <= 0) return 1;
   return 1 + Math.min(comboCount, 5) * 0.2;
 }
 
-export function overflyMultiplier(count: number): number {
+function overflyMultiplier(count: number): number {
   if (count >= 3) return 2;
   if (count === 2) return 1.5;
   return 1;
@@ -73,7 +73,7 @@ export function scrapeSpeed(speed: number, dt: number): number {
   return Math.max(0, speed - (22 + speed * 0.28) * dt);
 }
 
-export interface BlankJump {
+interface BlankJump {
   airborne: boolean;
   height: number;
   vy: number;
@@ -84,7 +84,7 @@ export interface BlankJump {
   wobbleTimer: number;
 }
 
-export interface RunKeys {
+interface RunKeys {
   left: boolean;
   right: boolean;
   gas: boolean;
@@ -112,7 +112,7 @@ export interface RunTarget {
   keys?: RunKeys;
 }
 
-export function blankJumpState(): BlankJump {
+function blankJumpState(): BlankJump {
   return {
     airborne: false,
     height: 0,

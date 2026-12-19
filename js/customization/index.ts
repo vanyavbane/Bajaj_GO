@@ -7,7 +7,6 @@
 import { G } from '../state.js';
 import {
   CUSTOM_COLORS,
-  CUSTOMIZATION_UNLOCKS,
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
   SEASON_COLORS,
@@ -24,76 +23,67 @@ import {
   smokeColorOption,
   tireOption,
   type BikeCustomization,
-  type StickerPlacement,
-} from './catalog.js';
+  type StickerPlacement } from './catalog.js';
 import {
-  applyStickerTransform,
-  createBikeStickerGroup,
   ensurePlayerStickerGroup,
-  stickerSize,
   syncStickerGroup,
-  updateBikeStickerVisibility,
-} from './stickers3d.js';
+  updateBikeStickerVisibility } from './stickers3d.js';
 import {
   canCustomizeBike,
-  defaultBikeCustomization,
   defaultStickerPlacement,
-  getAchievementLevel,
   getBikeCustomization,
   getTireGripMult,
   getTireType,
   isCustomizationUnlocked,
-  isSeasonRewardUnlocked,
   isStickerOwned,
   loadBikeCustomization,
   normalizeBikeCustomization,
   purchaseSticker,
   saveBikeCustomization,
   setBikeCustomization,
-  unlockLabel,
-} from './store.js';
-import { createStickerDecalMaterial, getTreadTexture, stickerDataUrl } from './textures.js';
+  unlockLabel } from './store.js';
+import { getTreadTexture, stickerDataUrl } from './textures.js';
 
 export {
   CUSTOM_COLORS,
-  CUSTOMIZATION_UNLOCKS,
+  
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
   SEASON_COLORS,
-  SEASON_PASS_ACTIVE,
+  
   SMOKE_COLORS,
   STICKER_LIMIT,
   STICKER_PRICE,
   STICKERS,
   TIRE_OPTIONS,
-  applyStickerTransform,
+  
   canCustomizeBike,
-  createBikeStickerGroup,
-  createStickerDecalMaterial,
-  defaultBikeCustomization,
-  ensurePlayerStickerGroup,
-  exhaustOption,
-  getAchievementLevel,
-  getBikeCustomization,
-  getTireGripMult,
-  getTireType,
+  
+  
+  
+  
+  
+  
+  
+  
+  
   getTreadTexture,
   headlightOption,
   isCustomizationUnlocked,
-  isSeasonRewardUnlocked,
+  
   isStickerOwned,
-  loadBikeCustomization,
-  normalizeBikeCustomization,
+  
+  
   purchaseSticker,
-  saveBikeCustomization,
-  setBikeCustomization,
-  smokeColorOption,
+  
+  
+  
   stickerDataUrl,
-  stickerSize,
+  
   syncStickerGroup,
   tireOption,
   unlockLabel,
-  updateBikeStickerVisibility,
+  
 };
 
 const HEADLIGHT_BASE = { color: 0xfff8e1, emissive: 0xfff4d6 };
@@ -144,7 +134,7 @@ function applyStickers(cfg: BikeCustomization, bikeId: string): void {
 }
 
 /** Сброс к заводскому виду: qute/Юра/пеший и выход в меню без кастома. */
-export function resetPlayerCustomization(): void {
+function resetPlayerCustomization(): void {
   if (G.M?.headlightMat) {
     G.M.headlightMat.color.setHex(HEADLIGHT_BASE.color);
     G.M.headlightMat.emissive.setHex(HEADLIGHT_BASE.emissive);
@@ -209,12 +199,12 @@ export function isStickerEditing(bikeId?: string): boolean {
   return Boolean(stickerEdit) && (!bikeId || stickerEdit?.bikeId === bikeId);
 }
 
-export function getStickerPlacements(bikeId: string = G.selectedBikeId): StickerPlacement[] {
+function getStickerPlacements(bikeId: string = G.selectedBikeId): StickerPlacement[] {
   if (stickerEdit && stickerEdit.bikeId === bikeId) return stickerEdit.placements;
   return getBikeCustomization(bikeId).stickers;
 }
 
-export function getSelectedStickerUid(): string | null {
+function getSelectedStickerUid(): string | null {
   return stickerEdit ? stickerEdit.selectedUid : null;
 }
 
@@ -224,7 +214,7 @@ export function selectBikeSticker(uid: string | null): void {
   syncEditingPreview();
 }
 
-export function addBikeSticker(stickerId: string): { ok: boolean; placement?: StickerPlacement; reason?: string } {
+function addBikeSticker(stickerId: string): { ok: boolean; placement?: StickerPlacement; reason?: string } {
   if (!stickerEdit) return { ok: false, reason: 'not-editing' };
   if (stickerEdit.placements.length >= STICKER_LIMIT) return { ok: false, reason: 'limit' };
   const option = findById(STICKERS, stickerId, 'none');
@@ -237,7 +227,7 @@ export function addBikeSticker(stickerId: string): { ok: boolean; placement?: St
   return { ok: true, placement };
 }
 
-export function moveBikeSticker(
+function moveBikeSticker(
   uid: string,
   x: number,
   y: number,
@@ -259,7 +249,7 @@ export function moveBikeSticker(
   return true;
 }
 
-export function removeBikeSticker(uid: string): boolean {
+function removeBikeSticker(uid: string): boolean {
   if (!stickerEdit) return false;
   const before = stickerEdit.placements.length;
   stickerEdit.placements = stickerEdit.placements.filter((item) => item.uid !== uid);

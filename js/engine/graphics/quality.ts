@@ -4,10 +4,10 @@
  */
 
 export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
-export type ShadowQuality = 'off' | 'low' | 'high' | 'ultra';
-export type ReflectionMode = 'off' | 'static' | 'pmrem';
-export type DetailDensity = 'low' | 'medium' | 'high';
-export type ToneMappingMode = 'aces' | 'linear' | 'off';
+type ShadowQuality = 'off' | 'low' | 'high' | 'ultra';
+type ReflectionMode = 'off' | 'static' | 'pmrem';
+type DetailDensity = 'low' | 'medium' | 'high';
+type ToneMappingMode = 'aces' | 'linear' | 'off';
 
 export interface GraphicsSettings {
   preset: GraphicsPreset;
@@ -115,7 +115,7 @@ export const GRAPHICS_LABELS: Record<GraphicsPreset, string> = {
 
 export const SHADOW_SIZES = [512, 1024, 2048, 4096] as const;
 export const DRAW_DISTANCES = [300, 600, 1000, 1500] as const;
-export const PIXEL_RATIOS = [1, 1.5, 2] as const;
+const PIXEL_RATIOS = [1, 1.5, 2] as const;
 
 function num(value: unknown, fallback: number, min: number, max: number): number {
   const n = Number(value);
@@ -343,17 +343,17 @@ export function materialTier(s: GraphicsSettings): MaterialTier {
 /* ---------- Регулятор нагрузки (автокачество) ---------- */
 
 /** Окно замера FPS, с. */
-export const GOVERNOR_WINDOW_S = 2;
+const GOVERNOR_WINDOW_S = 2;
 /** Ниже — окно «плохое», выше — «хорошее». Между ними — ничего не делаем. */
-export const GOVERNOR_LOW_FPS = 40;
-export const GOVERNOR_HIGH_FPS = 55;
+const GOVERNOR_LOW_FPS = 40;
+const GOVERNOR_HIGH_FPS = 55;
 /** Сколько плохих окон подряд до снижения и хороших — до повышения. */
-export const GOVERNOR_DOWN_AFTER = 2;
-export const GOVERNOR_UP_AFTER = 5;
+const GOVERNOR_DOWN_AFTER = 2;
+const GOVERNOR_UP_AFTER = 5;
 /** После любой смены уровня столько секунд уровень не трогаем. */
-export const GOVERNOR_COOLDOWN_S = 8;
+const GOVERNOR_COOLDOWN_S = 8;
 /** Кадр длиннее — разовая заминка (загрузка, сборка куска), в FPS не идёт. */
-export const GOVERNOR_HITCH_S = 0.25;
+const GOVERNOR_HITCH_S = 0.25;
 
 export type LoadLevel = 0 | 0.5 | 1;
 

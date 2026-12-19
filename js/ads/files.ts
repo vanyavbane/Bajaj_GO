@@ -1,7 +1,7 @@
 /** Имена файлов и адреса папки AdManager/. Сеть здесь не ходит. */
 import type { AdFolderKind } from './store.js';
 
-export const MANIFEST_PATH = 'AdManager/manifest.json';
+const MANIFEST_PATH = 'AdManager/manifest.json';
 
 export const FOLDERS: Record<AdFolderKind, string> = {
   billboards: 'AdManager/billboards/',
@@ -11,7 +11,7 @@ export const FOLDERS: Record<AdFolderKind, string> = {
 const IMAGE_RE = /\.(?:jpe?g|png|webp)$/i;
 const VIDEO_RE = /\.(?:mp4|webm)$/i;
 
-export function isSupportedFile(name: string): boolean {
+function isSupportedFile(name: string): boolean {
   return IMAGE_RE.test(name) || VIDEO_RE.test(name);
 }
 
@@ -27,7 +27,7 @@ export function manifestUrl(): string {
   return new URL(MANIFEST_PATH, document.baseURI).href;
 }
 
-export function sanitizeFileName(item: unknown): string | null {
+function sanitizeFileName(item: unknown): string | null {
   if (typeof item !== 'string') return null;
   let value = item.trim();
   if (!value) return null;

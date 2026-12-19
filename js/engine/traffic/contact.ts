@@ -3,11 +3,11 @@ export function crashOverlap(dS: number, dLat: number, halfLength: number, halfW
   return dS < halfLength + 0.85 && dLat < halfWidth + halfPlayer;
 }
 
-export function overflyOverlap(dS: number, dLat: number, halfLength: number, halfWidth: number): boolean {
+function overflyOverlap(dS: number, dLat: number, halfLength: number, halfWidth: number): boolean {
   return dS < halfLength + 1.1 && dLat < halfWidth + 0.95;
 }
 
-export function nearMissOverlap(dS: number, dLat: number, halfWidth: number): boolean {
+function nearMissOverlap(dS: number, dLat: number, halfWidth: number): boolean {
   return dS < 2.2 && dLat < halfWidth + 1.15;
 }
 
@@ -30,7 +30,7 @@ export interface CarContact {
 export type CarContactKind = 'overfly' | 'crash' | 'graze' | 'near';
 
 /** Максимальное боковое перекрытие для лёгкого чиркания вместо жёсткого ДТП, м. */
-export const GRAZE_MAX_PENETRATION = 0.22;
+const GRAZE_MAX_PENETRATION = 0.22;
 
 /** 'overfly' | 'crash' | 'graze' | 'near' | null. Ветки те же, что были в кадре: высокий прыжок не бьёт машину. */
 export function classifyCarContact(hit: CarContact): CarContactKind | null {

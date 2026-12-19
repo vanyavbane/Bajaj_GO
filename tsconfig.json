@@ -10,6 +10,7 @@
     "strict": false,
     "skipLibCheck": true,
     "noImplicitAny": false,
+    "noUnusedLocals": true,
     "allowImportingTsExtensions": true,
     "types": []
   },

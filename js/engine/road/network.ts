@@ -20,14 +20,14 @@ import type { Road } from './road.ts';
 import { ZONE_M, layZone, planHighway } from './zone.ts';
 import type { HighwaySpec, Zone } from './zone.ts';
 
-export { CALM_M, ZONE_M } from './zone.ts';
+export {  ZONE_M } from './zone.ts';
 
 /** За сколько метров до отхода съезда кладётся развязка. */
-export const LAY_AHEAD_M = 900;
+const LAY_AHEAD_M = 900;
 /** Пересечение — развязка на столько метров в обе стороны от моста. */
 const CROSSING_HALF_M = 60;
 /** Земля развязки: высота и наибольшая полуширина квадрата вокруг пересечения. */
-export const GROUND_Y = -0.12;
+const GROUND_Y = -0.12;
 const GROUND_MAX_HALF_M = 900;
 /** Зазор от точки, где дорога уходит ниже земли, до края квадрата. */
 const GROUND_MARGIN_M = 15;

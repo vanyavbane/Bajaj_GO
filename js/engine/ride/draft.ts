@@ -22,7 +22,7 @@ export interface DraftCandidate {
 }
 
 /** Минимальная скорость для заметного слипстрима, км/ч. */
-export const DRAFT_MIN_SPEED = 65;
+const DRAFT_MIN_SPEED = 65;
 
 /**
  * Сила слипстрима 0…1 от одной машины.

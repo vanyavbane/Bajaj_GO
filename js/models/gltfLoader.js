@@ -30,7 +30,7 @@ async function getLoader() {
  * @param {{ targetLength?: number, targetHeight?: number, rotateY?: number, layer?: number }} [opts]
  * @returns {Promise<THREE.Group>}
  */
-export async function loadGltfModel(url, opts = {}) {
+async function loadGltfModel(url, opts = {}) {
   const targetLength = opts.targetLength ?? 2.05;
   const targetHeight = opts.targetHeight ?? 1.18;
   const rotateY = opts.rotateY ?? 0;

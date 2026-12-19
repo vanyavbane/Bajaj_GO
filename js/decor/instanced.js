@@ -75,9 +75,3 @@ export function refreshInstances(chunks) {
   }
 }
 
-/** Сколько экземпляров каждого вида сейчас на экране (отладка, perf). */
-export function instanceCounts() {
-  const out = {};
-  for (const [name, kind] of kinds) out[name] = kind.mesh.count;
-  return out;
-}

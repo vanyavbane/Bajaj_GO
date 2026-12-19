@@ -8,8 +8,6 @@ export const REPAIR_MIN_DIST = 3500;
 export const REPAIR_SPREAD = 500;
 export const REPAIR_ALLOWED_BIOMES = ['city', 'mkad'] as const;
 
-export type RepairBiome = (typeof REPAIR_ALLOWED_BIOMES)[number];
-
 export interface RepairSiteInput {
   /** Точка внутри развязки: съезд, полоса торможения, разгонная или мост. */
   junctionAt: (s: number) => boolean;

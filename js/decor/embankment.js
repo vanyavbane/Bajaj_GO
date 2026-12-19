@@ -20,7 +20,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { fxRandom, makeRandom } from '../engine/random.js';
 
-export const EMBANKMENT_CFG = {
+const EMBANKMENT_CFG = {
   CHUNK_M: 50,
   VIEW_AHEAD: 1800,
   VIEW_BEHIND: 260,

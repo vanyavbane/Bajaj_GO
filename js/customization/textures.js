@@ -3,7 +3,6 @@
  * -------------------------------------------------------------------------
  * Отрисовка наклеек и сезонных эмблем на Canvas, кэш текстур и data URL.
  * ========================================================================= */
-import * as THREE from 'three';
 import { getSeasonSticker } from '../seasonCosmetics.js';
 import { G } from '../state.js';
 
@@ -540,18 +539,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, rr);
   ctx.arcTo(x, y, x + w, y, rr);
   ctx.closePath();
-}
-
-export function createStickerDecalMaterial(stickerId) {
-  if (!stickerId || stickerId === 'none') return null;
-  return new THREE.MeshBasicMaterial({
-    map: makeStickerTexture(stickerId),
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    toneMapped: false,
-    side: THREE.FrontSide
-  });
 }
 
 export function getTreadTexture(kind) {

@@ -76,7 +76,7 @@ export function stepTrafficCar(
 /** Ближе этого между бамперами машина впереди — тормозить сразу, метры. */
 export const MIN_GAP_M = 4;
 /** Желаемая дистанция сверх минимальной — столько секунд пути на скорости лидера. */
-export const HEADWAY_S = 0.8;
+const HEADWAY_S = 0.8;
 /** Дальше этого машина впереди не мешает, метры. */
 export const FOLLOW_LOOK_M = 45;
 

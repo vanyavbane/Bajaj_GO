@@ -14,7 +14,7 @@ const ENV_STEP = 48;
 
 const q = (v: number): number => Math.round(v * ENV_STEP);
 
-export type EnvironmentMode = 'pmrem' | 'static';
+type EnvironmentMode = 'pmrem' | 'static';
 
 export interface EnvironmentStats {
   repaints: number;

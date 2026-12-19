@@ -11,12 +11,12 @@ export interface CamProfile {
 export type CamProfilesMap = Record<string, Partial<CamProfile>>;
 
 /** Профиль кокпита хранится отдельно на каждый мотоцикл. */
-export const CAM_PROFILE_KEY = 'bajajGO_camprofiles';
+const CAM_PROFILE_KEY = 'bajajGO_camprofiles';
 export const CAM_FOV_DEFAULT = 100;
 export const CAM_FOV_MIN = 60;
 export const CAM_FOV_MAX = 160;
 export const CAM_HEIGHT_DEFAULT = 0.35;
-export const CAM_HEIGHT_QUTE = -0.02;
+const CAM_HEIGHT_QUTE = -0.02;
 export const CAM_HEIGHT_MIN = -1.5;
 export const CAM_HEIGHT_MAX = 1.5;
 

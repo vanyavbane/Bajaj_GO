@@ -119,8 +119,8 @@ export const state: AdState = {
   lastOverhead: ''
 };
 
-export const materialIds = new WeakMap<object, number>();
-export let materialIdSeq = 0;
+const materialIds = new WeakMap<object, number>();
+let materialIdSeq = 0;
 
 export function bumpVersion(): void {
   state.version += 1;

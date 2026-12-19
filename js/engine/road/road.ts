@@ -30,7 +30,7 @@ export interface RoadLane extends Lane {
  * на смене биома новая полоса раскрывается от кромки, лишняя сходит на нет.
  * `rank` — номер от оси дороги внутри своего направления, 0 — у оси.
  */
-export interface Strip {
+interface Strip {
   left: number;
   right: number;
   direction: LaneDirection;
@@ -71,10 +71,6 @@ export interface BiomeMix {
   from: number;
   to: number;
   t: number;
-}
-
-export function dominantBiome(mix: BiomeMix): number {
-  return mix.t < 0.5 ? mix.from : mix.to;
 }
 
 /** Отрезок дороги [from, to], метры s. */
@@ -291,7 +287,7 @@ export interface BridgeSpan {
 }
 
 /** Въезд на мост и съезд с него, метры: вес моста растёт и гаснет на них. */
-export const BRIDGE_FADE_M = 50;
+const BRIDGE_FADE_M = 50;
 
 /**
  * Шоссе: полосы биома, двустороннее движение.
