@@ -2,6 +2,24 @@ import * as THREE from 'three';
 import { SHOULDER } from './engine/road/shoulder.js';
 import { BIOMES, type BiomeDef } from './engine/world/biomes.js';
 import { G } from './state.js';
+import { trackBiomeVisitByIndex } from './playerStats.js';
+import { pushEvent } from './effects.js';
+import { updateLiveDecor } from './decor/live.js';
+import { resetMegaStructures } from './structures.js';
+import { resetCableBridge, updateCableBridge } from './decor/cableBridge.js';
+import { updateEmbankment } from './decor/embankment.js';
+import type { BiomeState, BiomeTransition } from './game-state.d.ts';
+import type { ShoulderProfile } from './engine/road/shoulder.js';
+
+export let shoulderProfile: ShoulderProfile;
+
+export let biomeTransition: BiomeTransition | null;
+
+export let biomeDominant: number;
+
+export let biomeState: BiomeState | null;
+
+export let junctionView: 0 | 1;
 
 /* =========================================================================
  * БИОМЫ: ДЕКОР, НЕБО, БАННЕРЫ
@@ -66,10 +84,10 @@ function hexColor(value: number): string {
   return '#' + n.toString(16).padStart(6, '0');
 }
 
-function showBiomeBanner(biome: BiomeDef): void {
+export function showBiomeBanner(biome: BiomeDef): void {
   // Въезд в локацию — обычная плашка ленты по центру, а не отдельный баннер.
-  if (G.pushEvent) {
-    G.pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
+  if (pushEvent) {
+    pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
     return;
   }
   const els = bannerEls();
@@ -199,7 +217,7 @@ export function updateBiome(dt: number): void {
   const weights = G.roads.weights(G.playerS);
   const mix = G.roads.route.biome(G.playerS);
   const dominant = mix.t < 0.5 ? mix.from : mix.to;
-  G.biomeState = {
+  biomeState = {
     current: mix.from,
     next: mix.to,
     t: mix.t,
@@ -209,8 +227,8 @@ export function updateBiome(dt: number): void {
     mkadWeight: G.roads.mkadWeight(G.playerS),
     id: BIOMES[dominant].id,
   };
-  G.biomeDominant = dominant;
-  G.biomeTransition = {
+  biomeDominant = dominant;
+  biomeTransition = {
     active: G.started && !G.ended && mix.from !== mix.to && mix.t > 0.001 && mix.t < 0.999,
     from: mix.from,
     to: mix.to,
@@ -219,16 +237,16 @@ export function updateBiome(dt: number): void {
 
   // У развязки туман реже: с подъезда и с моста видно шоссе B.
   const ix = G.roads.interchange();
-  G.junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
+  junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
 
   updateBanner(dt);
   updateBiomeChip(G.currentBiome);
   updateTerrainTint(weights);
   updateSplitBanner(splitInfo());
 
-  G.updateLiveDecor(dt);
-  G.updateCableBridge(dt);
-  G.updateEmbankment(dt);
+  updateLiveDecor(dt);
+  updateCableBridge(dt);
+  updateEmbankment(dt);
 }
 
 /** Сброс мира на старте заезда: новая сеть дорог в биоме, где остановились. */
@@ -240,8 +258,8 @@ export function resetBiomeRun(): void {
   updateSplitBanner(null);
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.
-  G.resetCableBridge();
-  G.resetMegaStructures();
+  resetCableBridge();
+  resetMegaStructures();
 }
 
 /* ---------- Меню и пауза ---------- */
@@ -256,27 +274,24 @@ function biomeDisplayInfo(): { biome: BiomeDef; choices: number[]; leftM: number
 }
 
 /** «Город · дальше Горы или МКАД» — подпись под кнопкой старта. */
-function biomeRouteText(): string {
+export function biomeRouteText(): string {
   const info = biomeDisplayInfo();
   const next = info.choices.map((b) => BIOMES[b].short).join(' или ');
   return next ? `${info.biome.short} → ${next} · ${(info.leftM / 1000).toFixed(1)} км` : info.biome.short;
 }
 
+/** Дорога сама говорит, когда байк въехал в другой биом. */
+export function onBiomeEntered(biome: number): void {
+  updateBiomeChip(biome);
+  trackBiomeVisitByIndex(biome);
+  if (G.started && !G.ended) showBiomeBanner(BIOMES[biome]);
+}
+
 /* ---------- Инициализация ---------- */
 export function initBiome(): void {
-  G.shoulder = SHOULDER;
-  G.biomeState = null;
-  G.junctionView = 0;
-  G.biomeTransition = { active: false, from: 0, to: 0, t: 0 };
+  shoulderProfile = SHOULDER;
+  biomeState = null;
+  junctionView = 0;
+  biomeTransition = { active: false, from: 0, to: 0, t: 0 };
   G.laneAssistTarget = null;
-  G.persistBiome = () => G.roads.persist();
-  G.biomeRouteText = biomeRouteText;
-  G.showBiomeBanner = (biomeIndexValue: number) => showBiomeBanner(BIOMES[biomeIndexValue] || BIOMES[0]);
-  // Дорога сама говорит, когда байк въехал в другой биом.
-  G.onBiomeEntered = (biome: number) => {
-    updateBiomeChip(biome);
-    G.trackBiomeVisitByIndex(biome);
-    if (G.started && !G.ended) showBiomeBanner(BIOMES[biome]);
-  };
-  G.BIOMES = BIOMES;
 }

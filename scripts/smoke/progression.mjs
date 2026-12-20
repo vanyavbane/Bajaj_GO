@@ -2,11 +2,11 @@
 // Функция выполняется в странице (fn.toString): только аргумент t, без замыканий модуля.
 /** @param {any} t */
 export default async function progression(t) {
-  const { G, issues, step } = t;
+  const { B, G, issues, step } = t;
   step('прогрессия и HUD');
 
   // Сезонный пропуск
-  const pass = typeof G.getSeasonPass === 'function' ? G.getSeasonPass() : null;
+  const pass = B.getSeasonPass();
   if (!pass || !Number.isFinite(pass.level) || pass.level < 0 || !Number.isFinite(pass.levelNeedM)) {
     issues.push('сезонный пропуск не инициализирован');
   }
@@ -28,7 +28,7 @@ export default async function progression(t) {
   }
 
   // Биом «Тоннель» в каталоге и его иконка
-  const tunnel = (G.BIOMES || []).find((b) => b.id === 'tunnel');
+  const tunnel = B.BIOMES.find((b) => b.id === 'tunnel');
   if (!tunnel || !tunnel.route) {
     issues.push('биом tunnel отсутствует или не на маршруте');
   }

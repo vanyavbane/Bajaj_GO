@@ -134,8 +134,10 @@ export function ensureBuilt() {
  * На dev-сервере правка любого файла игры перезагружает страницу посреди прогона.
  * С BAJAJ_BUILT=1 открывается dist/bajaj-go.html (npm run build заранее): правки
  * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
+ *
+ * opts.cores — подменить navigator.hardwareConcurrency: 2 ядра — слабое устройство.
  */
-export async function openGame() {
+export async function openGame(opts = {}) {
   const built = process.env.BAJAJ_BUILT === '1';
   const port = await freePort(5221);
   const debugPort = await freePort(9335);
@@ -180,6 +182,7 @@ export async function openGame() {
     await cdp.opened;
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
+    if (opts.cores) await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: opts.cores });
     const page0 = built ? 'bajaj-go.html' : '';
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${page0}?debug=1` });
 

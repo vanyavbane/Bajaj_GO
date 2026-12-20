@@ -2,7 +2,9 @@
 import { button, check, inline, page, slider } from '@bajajgo/design';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
-import { continueFromSettings, fxState, openSettingsScreen, saveVisual, setSettingsReturn } from './chrome.js';
+import { continueFromSettings, fxState, leaveSettings, openSettingsScreen, saveVisual, setSettingsReturn } from './chrome.js';
+import { clamp } from '../../engine/math.js';
+import { byId } from '../../el.js';
 
 const $ = G.$;
 
@@ -59,10 +61,10 @@ function renderEffectPage(spec: EffectPageSpec, backFn?: () => void, fromPause =
   }));
 
   for (const s of spec.sliders) {
-    const range = $(s.id) as HTMLInputElement;
+    const range = byId(s.id, HTMLInputElement);
     const valEl = $(s.valueId);
     range.addEventListener('input', () => {
-      const clamped = G.clamp(Number(range.value), 0, 100);
+      const clamped = clamp(Number(range.value), 0, 100);
       s.set(clamped);
       valEl.textContent = String(Math.round(clamped));
       saveVisual();
@@ -71,7 +73,7 @@ function renderEffectPage(spec: EffectPageSpec, backFn?: () => void, fromPause =
   spec.bindExtra?.();
   $(`${p}-toggle`).addEventListener('click', () => { spec.toggle(); saveVisual(); rerender(); });
   $(`${p}-reset`).addEventListener('click', () => { spec.reset(); saveVisual(); rerender(); });
-  $(`${p}-back`).addEventListener('click', () => G.leaveSettings());
+  $(`${p}-back`).addEventListener('click', () => leaveSettings());
   document.getElementById(`${p}-continue`)?.addEventListener('click', continueFromSettings);
 }
 
@@ -90,7 +92,7 @@ export function renderMotionBlurSettings(backFn?: () => void, fromPause = false)
     }],
     extraHtml: () => check({ id: 'mb-comfort', label: 'Уменьшить укачивание', checked: v.motionBlurComfort }),
     bindExtra: () => {
-      const comfort = $('mb-comfort') as HTMLInputElement;
+      const comfort = byId('mb-comfort', HTMLInputElement);
       comfort.addEventListener('change', () => { v.motionBlurComfort = !!comfort.checked; saveVisual(); });
     },
   }, backFn, fromPause);

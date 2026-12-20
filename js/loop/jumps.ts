@@ -10,14 +10,15 @@ import { HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } 
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
 
 const $ = G.$;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
 let jumpLineShown = '';
 
 function finishJumpLanding(impactVy = -4): void {
-  G.endSlowMo();
-  if (G.audio) G.audio.playSfx('jump_land');
+  endSlowMo();
+  G.audio.playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
   const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
   G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
@@ -37,7 +38,7 @@ function finishJumpLanding(impactVy = -4): void {
 
     const flown = meters(jumpDist);
     const pay = rubles(totalBonus);
-    G.pushEvent({
+    pushEvent({
       kind: hardPitch ? 'hard' : count > 0 ? 'money' : 'land',
       value: `+${pay}`,
       label: hardPitch ? `жёсткая посадка · ${flown}` : `прыжок ${flown}${count > 0 ? ` · ×${count}` : ''}`,
@@ -85,12 +86,12 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;
-        G.resetSlowMoJump();
+        resetSlowMoJump();
         for (const c of G.trafficPool) c.jumpedInCurrentJump = false;
         $('jump-live').hidden = false;
         jumpLineShown = '+0 ₽';
         $('jump-live-text').textContent = jumpLineShown;
-        G.playJumpSound('launch', 1);
+        playJumpSound('launch', 1);
       }
     }
   }

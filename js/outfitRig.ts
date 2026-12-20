@@ -1,10 +1,24 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './engine/math.js';
 import { fxRandom } from './engine/random.js';
-import { G } from './state.js';
+
+/** Общие материалы экипировки: одни на всех райдеров, перекрашиваются выбором цвета. */
+export interface OutfitParts {
+  helmetMat?: THREE.MeshStandardMaterial;
+  visorMat?: THREE.MeshStandardMaterial;
+  jacketMat?: THREE.MeshStandardMaterial;
+  stripeMat?: THREE.MeshStandardMaterial;
+  pantsMat?: THREE.MeshStandardMaterial;
+  bootsMat?: THREE.MeshStandardMaterial;
+  gloveMat?: THREE.MeshStandardMaterial;
+  soleMat?: THREE.MeshStandardMaterial;
+  skinMat?: THREE.MeshStandardMaterial;
+}
+
+export const outfitParts: OutfitParts = {};
 
 type SideKey = 'L' | 'R';
-type OutfitMatKey = keyof typeof G.outfitParts;
+type OutfitMatKey = keyof OutfitParts;
 
 interface LimbPose { sX: number; sY: number; sZ: number; eX: number; hX: number; kX: number }
 interface Pose {
@@ -56,7 +70,6 @@ const blendPose = (a: Pose, b: Pose, t: number): Pose => {
  * Возвращает { group, update, applyRide, applyWalk, joints }.
  */
 export function buildDetailedRider(_mode = 'stand') {
-  const outfitParts = G.outfitParts || (G.outfitParts = {});
   const sharedMat = (key: OutfitMatKey, params: THREE.MeshStandardMaterialParameters) =>
     outfitParts[key] ?? (outfitParts[key] = new THREE.MeshStandardMaterial(params));
   const mat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(params);

@@ -9,6 +9,7 @@
 import { G } from '../state.js';
 import { interchange } from './junctions.js';
 import { world } from './world.js';
+import { roadEdgeMax, roadEdgeMin } from './drive.js';
 
 export interface PruneLogEntry {
   odo: number;
@@ -58,7 +59,7 @@ export function snapshot() {
       coreRight: round(sec.coreRight, 2),
       lanes: sec.lanes.map((lane) => `${lane.direction}${lane.aux ? `:${lane.aux}` : ''}@${round(lane.offset, 2)}`),
     },
-    limits: { min: round(G.roadEdgeMin ?? 0, 2), max: round(G.roadEdgeMax ?? 0, 2) },
+    limits: { min: round(roadEdgeMin ?? 0, 2), max: round(roadEdgeMax ?? 0, 2) },
     interchange: ixInfo,
     legs,
     version: world.version,

@@ -18,11 +18,12 @@ function removeVoice(): void {
   const v = voice;
   voice = null;
   if (!v) return;
-  try { v.osc.stop(); } catch { /* уже остановлен */ }
-  try { v.lfo.stop(); } catch { /* уже остановлен */ }
-  try { v.osc.disconnect(); } catch { /* уже отключён */ }
-  try { v.lfo.disconnect(); } catch { /* уже отключён */ }
-  try { v.gain.disconnect(); } catch { /* уже отключён */ }
+  // Голос создаётся запущенным и удаляется один раз: stop/disconnect не бросают.
+  v.osc.stop();
+  v.lfo.stop();
+  v.osc.disconnect();
+  v.lfo.disconnect();
+  v.gain.disconnect();
 }
 
 /** Включает сирену; false — звук недоступен (нет контекста или шины). */

@@ -2,6 +2,19 @@ import * as THREE from 'three';
 import { isNightish } from './engine/sound/audio.js';
 import { BIOMES, biomeIndexOf } from './engine/world/biomes.js';
 import { G } from './state.js';
+import { weather } from './weather.js';
+import { clamp, lerp, smoothstep } from './engine/math.js';
+import { paintEnvironment } from './render/environment.js';
+import { cloudMat, cloudNodes, stormCloudGroup, stormCloudMat, stormClouds, syncCloudInstances } from './clouds.js';
+import { biomeState, junctionView } from './biome.js';
+import { fogEnabled, fogRangeScale } from './graphics.js';
+import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight } from './sky.js';
+
+export let playerInTunnel: boolean;
+
+export let tunnelBiomeWeight: number | undefined;
+
+export let todIsNight: boolean;
 
 const TUNNEL_BIOME = biomeIndexOf('tunnel');
 
@@ -21,9 +34,12 @@ interface TodPalette {
 
 type BiomeColorKey = 'top' | 'mid' | 'bot' | 'fog' | 'cloud';
 
+/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
+export let updateAtmosphereAndTimeOfDay: (dt: number, playerS: number) => void = () => {
+  throw new Error('updateAtmosphereAndTimeOfDay: модуль не инициализирован');
+};
+
 export function initAtmosphere(): void {
-  const clamp = G.clamp;
-  const lerp = G.lerp;
 
   /* =========================================================================
    * 12. СМЕНА ВРЕМЕНИ СУТОК (И ЗАКАТНАЯ СЦЕНА ДЛЯ ГЛАВНОГО МЕНЮ)
@@ -103,7 +119,7 @@ export function initAtmosphere(): void {
 
   function blendBiomeAtmosphere(playerS: number): void {
     const w = G.roads.weights(playerS);
-    const fieldIndex = (G.BIOMES || []).findIndex((b) => b.id === 'field');
+    const fieldIndex = (BIOMES || []).findIndex((b) => b.id === 'field');
     const w1 = fieldIndex >= 0 ? w[fieldIndex] || 0 : 0;
     const mix = (target: THREE.Color, key: BiomeColorKey): void => {
       let r = 0;
@@ -151,17 +167,12 @@ export function initAtmosphere(): void {
   const _cloudBase = new THREE.Color();
   const _stormCol = new THREE.Color();
 
-  function smoothstep(edge0: number, edge1: number, x: number): number {
-    const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
-    return t * t * (3 - 2 * t);
-  }
-  G.smoothstep = smoothstep;
 
   /** Скорость, с которой поле облаков доворачивается за курсом маршрута, 1/с. */
   const CLOUD_FOLLOW = 0.15;
   let cloudHeading = 0;
 
-  function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void {
+  function updateAtmosphereAndTimeOfDayImpl(dt: number, playerS: number): void {
     // Отладочная страница держит сутки на месте: цикл и меню их не сдвигают.
     if (typeof G.todHold === 'number') {
       G.todCycleTime = G.todHold;
@@ -188,7 +199,7 @@ export function initAtmosphere(): void {
       t = smoothstep(0.82, 0.98, G.todCycleTime);
     }
     // Звуковое окружение читает тот же флаг, что и иконка времени суток.
-    G.todIsNight = isNightish(G.todCycleTime);
+    todIsNight = isNightish(G.todCycleTime);
 
     let inTunnel = false;
     for (const ms of G.megaStructures) {
@@ -199,12 +210,11 @@ export function initAtmosphere(): void {
       }
     }
     // Биом «Тоннель» — полноценный закрытый тоннель (не короткая структура).
-    const tunnelW = G.biomeState && G.biomeState.weights ? G.biomeState.weights[TUNNEL_BIOME] || 0 : 0;
+    const tunnelW = biomeState && biomeState.weights ? biomeState.weights[TUNNEL_BIOME] || 0 : 0;
     if (tunnelW > 0.45) inTunnel = true;
 
-    const weather = G.weather;
     // В тоннеле дождь не идёт (крыша/потолок), но влажность на выезде гасим плавно через weather.
-    const wcRaw = weather ? clamp(weather.cloud || 0, 0, 1) : 0;
+    const wcRaw = clamp(weather.cloud, 0, 1);
     const wc = wcRaw * (1 - clamp((tunnelW - 0.1) / 0.5, 0, 1));
 
     _skyTop.copy(pA.top).lerp(pB.top, t);
@@ -227,41 +237,41 @@ export function initAtmosphere(): void {
       _fogCol.multiplyScalar(1 - 0.30 * wc);
     }
 
-    G.skyDomeMat.uniforms.topColor.value.copy(_skyTop);
-    G.skyDomeMat.uniforms.midColor.value.copy(_skyMid);
-    G.skyDomeMat.uniforms.botColor.value.copy(_skyBot);
-    G.paintEnvironment(_skyTop, _skyMid, _skyBot);
+    skyDomeMat.uniforms.topColor.value.copy(_skyTop);
+    skyDomeMat.uniforms.midColor.value.copy(_skyMid);
+    skyDomeMat.uniforms.botColor.value.copy(_skyBot);
+    paintEnvironment(_skyTop, _skyMid, _skyBot);
     const fog = G.scene.fog as THREE.FogExp2;
     fog.color.copy(_fogCol);
-    const junction = G.junctionView ? 0.62 : 1;
-    const rangeScale = G.fogRangeScale || 1;
-    const fogOn = G.fogEnabled !== false;
+    const junction = junctionView ? 0.62 : 1;
+    const rangeScale = fogRangeScale || 1;
+    const fogOn = fogEnabled !== false;
     fog.density = fogOn ? FOG_BASE * rangeScale * _biomeFogMul * (1 + 0.85 * wc) * junction : 0.00001;
-    if (G.skyDomeMat.uniforms.fogColor) {
-      G.skyDomeMat.uniforms.fogColor.value.copy(_fogCol);
-      G.skyDomeMat.uniforms.fogDensity.value = fogOn ? fog.density : 0;
+    if (skyDomeMat.uniforms.fogColor) {
+      skyDomeMat.uniforms.fogColor.value.copy(_fogCol);
+      skyDomeMat.uniforms.fogDensity.value = fogOn ? fog.density : 0;
     }
     const envMul = Math.max(0, ((G.graphics && G.graphics.envIntensity) ?? 100) / 100);
     if ('environmentIntensity' in G.scene) G.scene.environmentIntensity = envMul;
 
     _cloudBase.copy(pA.cloud).lerp(pB.cloud, t);
     _stormCol.copy(pA.storm).lerp(pB.storm, t);
-    G.cloudMat.color.copy(_cloudBase).lerp(_stormCol, wc).multiply(_tintCloud);
-    if (G.stormCloudMat) {
-      G.stormCloudMat.color.copy(_stormCol);
-      G.stormCloudMat.opacity = wc * 0.92;
+    cloudMat.color.copy(_cloudBase).lerp(_stormCol, wc).multiply(_tintCloud);
+    if (stormCloudMat) {
+      stormCloudMat.color.copy(_stormCol);
+      stormCloudMat.opacity = wc * 0.92;
     }
 
-    G.sunLight.color.copy(pA.sunCol).lerp(pB.sunCol, t);
-    G.hemiLight.color.copy(pA.hemiSky).lerp(pB.hemiSky, t);
-    G.hemiLight.groundColor.copy(pA.hemiGround).lerp(pB.hemiGround, t);
+    sunLight.color.copy(pA.sunCol).lerp(pB.sunCol, t);
+    hemiLight.color.copy(pA.hemiSky).lerp(pB.hemiSky, t);
+    hemiLight.groundColor.copy(pA.hemiGround).lerp(pB.hemiGround, t);
 
     const baseSunInt = lerp(pA.sunInt, pB.sunInt, t);
-    G.sunLight.intensity = inTunnel ? baseSunInt * 0.25 : baseSunInt * (1 - 0.50 * wc);
-    G.hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
+    sunLight.intensity = inTunnel ? baseSunInt * 0.25 : baseSunInt * (1 - 0.50 * wc);
+    hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
 
-    G.inTunnel = inTunnel;
-    G.tunnelBiomeWeight = tunnelW;
+    playerInTunnel = inTunnel;
+    tunnelBiomeWeight = tunnelW;
 
     const px = G.bikeRoot.position.x;
     const pz = G.bikeRoot.position.z;
@@ -286,38 +296,38 @@ export function initAtmosphere(): void {
     const sunLift = Math.sin(sunAngle) * 140 + 35;
     const moonLift = -Math.sin(sunAngle) * 140 + 35;
     const tunnelHide = clamp((tunnelW - 0.2) / 0.5, 0, 1);
-    G.sunBody.position.set(px + Math.cos(sunAngle) * 180, sunLift, pz - 260);
-    G.sunBody.visible = sunLift > -10 && tunnelHide < 0.98;
-    G.moonBody.position.set(px - Math.cos(sunAngle) * 180, moonLift, pz - 260);
-    G.moonBody.visible = moonLift > -10 && tunnelHide < 0.98;
+    sunBody.position.set(px + Math.cos(sunAngle) * 180, sunLift, pz - 260);
+    sunBody.visible = sunLift > -10 && tunnelHide < 0.98;
+    moonBody.position.set(px - Math.cos(sunAngle) * 180, moonLift, pz - 260);
+    moonBody.visible = moonLift > -10 && tunnelHide < 0.98;
 
-    for (let ci = 0; ci < G.clouds.length; ci++) {
-      const c = G.clouds[ci];
-      c.userData.ox += c.userData.driftSpeed * dt;
-      if (c.userData.ox > 230) c.userData.ox = -230;
+    for (let ci = 0; ci < cloudNodes.length; ci++) {
+      const c = cloudNodes[ci];
+      c.drift.ox += c.drift.driftSpeed * dt;
+      if (c.drift.ox > 230) c.drift.ox = -230;
       // В поле облака реже: половина слоёв скрывается.
       c.visible = (_biomeField < 0.55 || ci % 2 === 0) && tunnelHide < 0.98;
-      const [cx, cz] = cloudAt(c.userData.ox, c.userData.oz);
-      c.position.set(cx, c.userData.oy - 12 * wc + _biomeCloudY, cz);
+      const [cx, cz] = cloudAt(c.drift.ox, c.drift.oz);
+      c.position.set(cx, c.drift.oy - 12 * wc + _biomeCloudY, cz);
       c.rotation.y = -cloudHeading;
       c.scale.setScalar((1 + 0.16 * wc) * _biomeCloudScale);
     }
 
     // Грозовой слой плавно проявляется/рассеивается вместе с влажностью.
-    if (G.stormClouds) {
+    if (stormClouds) {
       const stormVisible = wc > 0.015;
-      G.stormCloudGroup.visible = stormVisible;
+      stormCloudGroup.visible = stormVisible;
       if (stormVisible) {
-        for (const c of G.stormClouds) {
-          c.userData.ox += c.userData.driftSpeed * dt;
-          if (c.userData.ox > 260) c.userData.ox = -260;
-          const [cx, cz] = cloudAt(c.userData.ox, c.userData.oz);
-          c.position.set(cx, c.userData.oy - 15 * wc, cz);
+        for (const c of stormClouds) {
+          c.drift.ox += c.drift.driftSpeed * dt;
+          if (c.drift.ox > 260) c.drift.ox = -260;
+          const [cx, cz] = cloudAt(c.drift.ox, c.drift.oz);
+          c.position.set(cx, c.drift.oy - 15 * wc, cz);
           c.rotation.y = -cloudHeading;
         }
       }
     }
-    G.syncCloudInstances();
+    syncCloudInstances();
   }
-  G.updateAtmosphereAndTimeOfDay = updateAtmosphereAndTimeOfDay;
+  updateAtmosphereAndTimeOfDay = updateAtmosphereAndTimeOfDayImpl;
 }

@@ -1,5 +1,19 @@
 import * as THREE from 'three';
+import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from './models/vehicles/kit.js';
 import { G } from './state.js';
+import { weather } from './weather.js';
+import { smoothstep } from './engine/math.js';
+import { headlightBeam, headlightGlowScale, headlightVersion } from './customization/index.js';
+import { bikeSpotLights, tailLightBrakeMat } from './bike.js';
+import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
+import { moonBody, sunBody, sunLight } from './sky.js';
+import { quayLampMat } from './decor/embankment.js';
+import { shadowQuality } from './graphics.js';
+import { stick } from './controls/state.js';
+import { lampHeadMat, windowLitMat } from './roadside/models.js';
+import { playerInTunnel } from './atmosphere.js';
+
+export let nightGlowLevel: number;
 
 /* =========================================================================
  * СВЕТ КАДРА
@@ -20,6 +34,11 @@ function fadeEmissive(mat: THREE.Material | null | undefined, day: number, night
   }
 }
 
+/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
+export let updateFrameLighting: () => void = () => {
+  throw new Error('updateFrameLighting: модуль не инициализирован');
+};
+
 export function initLighting(): void {
   const sunFocus = new THREE.Vector3();
   const sunDir = new THREE.Vector3();
@@ -28,27 +47,27 @@ export function initLighting(): void {
   let shadowFit = '';
 
   function applyNightLights(glow: number): void {
-    fadeEmissive(G.windowLitMat, 0.04, 0.85, glow);
-    fadeEmissive(G.lampHeadMat, 0.05, 1.5, glow);
-    fadeEmissive(G.mkadLightMat, 0.06, 1.8, glow);
-    fadeEmissive(G.mkadGlassMat, 0.04, 0.9, glow);
-    fadeEmissive(G.quayLampMat, 0.04, 0.9, glow);
+    fadeEmissive(windowLitMat, 0.04, 0.85, glow);
+    fadeEmissive(lampHeadMat, 0.05, 1.5, glow);
+    fadeEmissive(mkadLightMat, 0.06, 1.8, glow);
+    fadeEmissive(mkadGlassMat, 0.04, 0.9, glow);
+    fadeEmissive(quayLampMat, 0.04, 0.9, glow);
     if (G.M) {
-      const headScale = G.headlightGlowScale || 1;
+      const headScale = headlightGlowScale || 1;
       fadeEmissive(G.M.headlightMat, 0.12 * headScale, 1.55 * headScale, glow);
       fadeEmissive(G.M.drlMat, 0.45, 1.6, glow);
       fadeEmissive(G.M.amberMat, 0.16, 1.15, glow);
     }
-    fadeEmissive(G.trafficHeadMat, 0.1, 1.7, glow);
-    fadeEmissive(G.trafficTailMat, 0.22, 1.15, glow);
-    fadeEmissive(G.trafficBrakeMat, 0.25, 1.4, glow);
-    fadeEmissive(G.trafficReverseMat, 0.1, 0.45, glow);
-    fadeEmissive(G.trafficAmberMat, 0.18, 1.25, glow);
-    fadeEmissive(G.trafficDrlMat, 0.4, 1.5, glow);
-    if (G.trafficGlowMat) G.trafficGlowMat.opacity = 0.05 + 0.65 * glow;
-    const braking = !!(G.keys && (G.keys.brake || G.stickBrake));
+    fadeEmissive(headMat, 0.1, 1.7, glow);
+    fadeEmissive(tailMat, 0.22, 1.15, glow);
+    fadeEmissive(brakeMat, 0.25, 1.4, glow);
+    fadeEmissive(reverseMat, 0.1, 0.45, glow);
+    fadeEmissive(amberMat, 0.18, 1.25, glow);
+    fadeEmissive(drlMat, 0.4, 1.5, glow);
+    if (trafficGlowMat) trafficGlowMat.opacity = 0.05 + 0.65 * glow;
+    const braking = !!(G.keys && (G.keys.brake || stick.brake));
     const tail = 0.35 + 0.75 * glow;
-    if (G.tailLightBrakeMat) G.tailLightBrakeMat.emissiveIntensity = braking ? tail * 3.1 : tail;
+    tailLightBrakeMat.emissiveIntensity = braking ? tail * 3.1 : tail;
   }
 
   let beamWet = Number.NaN;
@@ -58,25 +77,25 @@ export function initLighting(): void {
   let beamVersion = -1;
 
   function applyHeadlights(nightGlow: number): void {
-    if (!G.bikeSpotLights) return;
-    const wet = G.weather ? Math.min(1, Math.max(0, G.weather.wet || 0)) : 0;
+    if (!bikeSpotLights) return;
+    const wet = Math.min(1, Math.max(0, weather.wet));
     const highOn = G.highBeamTimer > 0;
-    const inTunnel = !!G.inTunnel;
-    const version = G.headlightVersion || 0;
+    const inTunnel = !!playerInTunnel;
+    const version = headlightVersion || 0;
     if (wet === beamWet && nightGlow === beamNight && highOn === beamHigh && inTunnel === beamTunnel && version === beamVersion) return;
     beamWet = wet;
     beamNight = nightGlow;
     beamHigh = highOn;
     beamTunnel = inTunnel;
     beamVersion = version;
-    const spec = G.headlightBeam || {};
+    const spec = headlightBeam || {};
     const intensityMult = Number(spec.intensityMult) || 1;
     const distanceMult = Number(spec.distanceMult) || 1;
     const beam = inTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * nightGlow;
     const wetBoost = 1 + 0.45 * wet * nightGlow;
     const high = highOn ? 3.8 : 1;
     const distance = (highOn ? 135 : 92) * distanceMult;
-    for (const sp of G.bikeSpotLights) {
+    for (const sp of bikeSpotLights) {
       sp.intensity = beam * wetBoost * high * BEAM_SCALE * intensityMult;
       sp.distance = distance;
       if (typeof spec.color === 'number') sp.color.setHex(spec.color);
@@ -84,7 +103,7 @@ export function initLighting(): void {
   }
 
   function snapShadowFocus(): void {
-    const light = G.sunLight;
+    const light = sunLight;
     const cam = light.shadow.camera;
     const mapSize = light.shadow.mapSize.x;
     if (!light.castShadow || mapSize < 2) return;
@@ -106,13 +125,13 @@ export function initLighting(): void {
   }
 
   function aimSunAtPlayer(): void {
-    if (!G.sunLight || !G.bikeRoot) return;
+    if (!sunLight || !G.bikeRoot) return;
     G.bikeRoot.getWorldDirection(sunDir);
     if (sunDir.lengthSq() < 1e-6) sunDir.set(0, 0, -1);
     sunFocus.copy(G.bikeRoot.position).addScaledVector(sunDir, 16);
 
-    const sun = G.sunBody;
-    const moon = G.moonBody;
+    const sun = sunBody;
+    const moon = moonBody;
     const body = sun && sun.visible && sun.position.y > 4
       ? sun
       : moon && moon.visible && moon.position.y > 4
@@ -127,19 +146,19 @@ export function initLighting(): void {
       sunDir.normalize();
     }
 
-    const quality = G.shadowQuality === 'off'
+    const quality = shadowQuality === 'off'
       ? 'off'
-      : G.shadowQuality === 'high' || G.shadowQuality === 'ultra'
+      : shadowQuality === 'high' || shadowQuality === 'ultra'
         ? 'high'
         : 'low';
     const distance = quality === 'high' ? 72 : 56;
-    G.sunLight.position.copy(sunFocus).addScaledVector(sunDir, distance);
-    G.sunLight.target.position.copy(sunFocus);
+    sunLight.position.copy(sunFocus).addScaledVector(sunDir, distance);
+    sunLight.target.position.copy(sunFocus);
 
     const fitKey = quality + ':' + (G.graphics ? G.graphics.shadowDistance : 90);
     if (quality !== 'off' && fitKey !== shadowFit) {
       shadowFit = fitKey;
-      const cam = G.sunLight.shadow.camera;
+      const cam = sunLight.shadow.camera;
       const halfW = quality === 'high' ? 48 : 32;
       const halfH = quality === 'high' ? 36 : 24;
       cam.near = 4;
@@ -158,12 +177,12 @@ export function initLighting(): void {
   let litBrake = false;
   let litHeadVersion = -1;
 
-  function updateFrameLighting(): void {
-    const sunY = G.sunBody ? G.sunBody.position.y : 40;
-    const nightGlow = G.inTunnel ? 1 : 1 - G.smoothstep(20, 100, sunY);
-    G.nightGlow = nightGlow;
-    const braking = !!(G.keys && (G.keys.brake || G.stickBrake));
-    const headVersion = G.headlightVersion || 0;
+  function updateFrameLightingImpl(): void {
+    const sunY = sunBody ? sunBody.position.y : 40;
+    const nightGlow = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunY);
+    nightGlowLevel = nightGlow;
+    const braking = !!(G.keys && (G.keys.brake || stick.brake));
+    const headVersion = headlightVersion || 0;
     if (nightGlow !== litGlow || braking !== litBrake || headVersion !== litHeadVersion) {
       litGlow = nightGlow;
       litBrake = braking;
@@ -173,6 +192,6 @@ export function initLighting(): void {
     applyHeadlights(nightGlow);
     aimSunAtPlayer();
   }
-  G.nightGlow = 0;
-  G.updateFrameLighting = updateFrameLighting;
+  nightGlowLevel = 0;
+  updateFrameLighting = updateFrameLightingImpl;
 }

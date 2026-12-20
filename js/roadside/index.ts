@@ -2,8 +2,8 @@
  * 6. БИЛБОРДЫ, ЗДАНИЯ И ПРИДОРОЖНЫЕ СЛОТЫ
  * -------------------------------------------------------------------------
  * Щиты и порталы (их картинку меняют реклама и указатель биома) и свет
- * фонарей. Где стоять щиту и порталу, решает дорога: точки — js/decor/signs.js.
- * Дома, фонари и деревья — в кусках дорог (js/decor/city.js).
+ * фонарей. Где стоять щиту и порталу, решает дорога: точки — js/decor/signs.ts.
+ * Дома, фонари и деревья — в кусках дорог (js/decor/city.ts).
  *
  *   textures.js — процедурные щиты и указатели биомов
  *   models.js   — здания, щиты, фонари
@@ -16,11 +16,25 @@ import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
 import { buildRoadsideSlots } from './slots.js';
 import { buildRoadsideTextures } from './textures.js';
+import { weather } from '../weather.js';
+import { activeLampBudget } from '../graphics.js';
+import { lampLights, MAX_ACTIVE_LAMPS } from '../sky.js';
+import { AdManager } from '../ads/index.js';
+import { nightGlowLevel } from '../lighting.js';
+
+export let SLOT_STEP: number;
+
+export let NUM_ROADSIDE_SLOTS: number;
+
+/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
+export let updateRoadside: () => void = () => {
+  throw new Error('updateRoadside: модуль не инициализирован');
+};
 
 export function initRoadside() {
   const { billboardTextures, biomeSignTextures, billboardIndexByBiome } = buildRoadsideTextures();
-  G.NUM_ROADSIDE_SLOTS = 24;
-  G.SLOT_STEP = 20;
+  NUM_ROADSIDE_SLOTS = 24;
+  SLOT_STEP = 20;
   G.roadsideSlots = [];
   const models = buildRoadsideModels(billboardTextures);
   buildRoadsideSlots(models, biomeSignTextures);
@@ -31,12 +45,12 @@ export function initRoadside() {
   /** Щиты и порталы ищут точки не дальше этого. */
   const SITE_VIEW_M = 600;
 
-  function updateRoadside() {
-    // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.js).
+  function updateRoadsideImpl() {
+    // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.ts).
     const bike = G.bikeRoot.position;
     const nearestLampPositions = G.roadChunks.lampsNear(bike.x, bike.z, 95);
 
-    // Щиты и порталы встают на точки у дорог (js/decor/signs.js): свою точку
+    // Щиты и порталы встают на точки у дорог (js/decor/signs.ts): свою точку
     // с тем же номером из 24, ближайшую впереди. Сзади — только если впереди нет.
     const sites = G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M);
     const heading = G.roads.embed(G.playerS, 0);
@@ -78,7 +92,7 @@ export function initRoadside() {
 
       // Билборды разрешены везде. В городе и на МКАД — раз в 200 м (высокая
       // плотность), в остальных биомах — один на круг, текст по биому.
-      const adVersion = G.AdManager ? G.AdManager.version : 0;
+      const adVersion = AdManager ? AdManager.version : 0;
       if (slot.billboard) {
         const bb = slot.billboard;
         bb.group.visible = board != null;
@@ -93,8 +107,8 @@ export function initRoadside() {
             bb.adVersion = adVersion;
             // Единая точка выбора: внешний провайдер → файлы AdManager/ →
             // процедурная текстура. Без баннера материал остаётся прежним.
-            const banner = G.AdManager
-              ? G.AdManager.pickBannerForSlot({
+            const banner = AdManager
+              ? AdManager.pickBannerForSlot({
                 kind: 'billboard',
                 id: 'billboard-' + slot.idx,
                 material: bb.faceMat,
@@ -105,7 +119,7 @@ export function initRoadside() {
             bb.banner = banner;
             bb.faceMat.map = banner ? banner.texture : billboardTextures[texIndex];
             bb.faceMat.needsUpdate = true;
-            if (banner && G.AdManager) G.AdManager.reportImpression(banner.bannerId);
+            if (banner && AdManager) AdManager.reportImpression(banner.bannerId);
           }
         }
       }
@@ -124,8 +138,8 @@ export function initRoadside() {
             po.texIndex = texIndex;
             po.adVersion = adVersion;
             // На оверхеде AdManager вернёт только изображение или постер видео.
-            const banner = G.AdManager
-              ? G.AdManager.pickBannerForSlot({
+            const banner = AdManager
+              ? AdManager.pickBannerForSlot({
                 kind: 'overhead',
                 id: 'overhead-' + slot.idx,
                 material: po.boardMat,
@@ -135,7 +149,7 @@ export function initRoadside() {
             po.banner = banner;
             po.boardMat.map = banner ? banner.texture : list[texIndex];
             po.boardMat.needsUpdate = true;
-            if (banner && G.AdManager) G.AdManager.reportImpression(banner.bannerId);
+            if (banner && AdManager) AdManager.reportImpression(banner.bannerId);
           }
         }
       }
@@ -144,15 +158,15 @@ export function initRoadside() {
 
     nearestLampPositions.sort((a, b) => a.d - b.d);
 
-    const setting = Number.isFinite(G.activeLampBudget) ? G.activeLampBudget : G.graphics.lamps;
+    const setting = Number.isFinite(activeLampBudget) ? activeLampBudget : G.graphics.lamps;
     // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
     const mwNow = G.roads.mkadWeight(G.playerS);
     const cap = mwNow > 0.5 ? 6 : 4;
-    const lampBudget = Math.min(G.MAX_ACTIVE_LAMPS, setting, cap);
-    const wetGlow = 1 + 0.55 * (G.weather ? G.weather.wet : 0);
-    const lampGlow = G.nightGlow;
-    for (let i = 0; i < G.lampLights.length; i++) {
-      const pl = G.lampLights[i];
+    const lampBudget = Math.min(MAX_ACTIVE_LAMPS, setting, cap);
+    const wetGlow = 1 + 0.55 * weather.wet;
+    const lampGlow = nightGlowLevel;
+    for (let i = 0; i < lampLights.length; i++) {
+      const pl = lampLights[i];
       if (lampGlow > 0.04 && i < lampBudget && i < nearestLampPositions.length) {
         const lp = nearestLampPositions[i];
         pl.position.set(lp.x, lp.y, lp.z);
@@ -162,5 +176,5 @@ export function initRoadside() {
       }
     }
   }
-  G.updateRoadside = updateRoadside;
+  updateRoadside = updateRoadsideImpl;
 }

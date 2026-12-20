@@ -34,7 +34,7 @@ export interface ExitStop {
 /** Зелёный — еда/заказы, жёлтый — сервис, красный — больница. */
 const EXIT_MARKER_COLORS = { food: 0x3ce07d, service: 0xffd24a, hospital: 0xe53935 };
 
-/** Пул остановок. Лежит и на G.exitPool: его читают ремонт и отладка. */
+/** Пул остановок. Копия ссылки — на exitPool для скриптов проверок. */
 export const exitPool: ExitStop[] = [];
 
 function createExitMarker() {

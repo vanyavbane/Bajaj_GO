@@ -5,11 +5,14 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { button, icon, page } from '@bajajgo/design';
+import { outfitParts } from '../outfitRig.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { applyOutfit, clampOutfitToAchievements, loadOutfit, normalizeOutfit, OUTFIT_COLORS, resetOutfit, saveOutfit } from '../outfit.js';
 import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
+import { getPlayerStats } from '../playerStats.js';
+import { renderMainMenu } from './mainMenu.js';
 
 const $ = G.$;
 
@@ -33,7 +36,7 @@ export function disposeOutfitPreview(): void {
   if (outfitPreview.resize) window.removeEventListener('resize', outfitPreview.resize);
   if (outfitPreview.ro) outfitPreview.ro.disconnect();
   if (outfitPreview.scene) {
-    const shared = new Set<unknown>(Object.values(G.outfitParts || {}));
+    const shared = new Set<unknown>(Object.values(outfitParts));
     outfitPreview.scene.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       if (obj.geometry) obj.geometry.dispose();
@@ -186,7 +189,7 @@ export function renderOutfit(): void {
     saveOutfit(current);
     applyOutfit(current);
   }
-  const achStats = G.getPlayerStats ? G.getPlayerStats() : {};
+  const achStats = getPlayerStats();
   const achList: Array<{ id: string; level?: number }> = Array.isArray(achStats.achievements) ? achStats.achievements : [];
   const achLevel = (id: string): number => {
     const a = achList.find((x) => x.id === id);
@@ -254,7 +257,7 @@ export function renderOutfit(): void {
 
   $('outfit-back').addEventListener('click', () => {
     disposeOutfitPreview();
-    G.renderMainMenu();
+    renderMainMenu();
   });
   $('outfit-reset').addEventListener('click', () => {
     resetOutfit();

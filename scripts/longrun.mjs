@@ -62,7 +62,7 @@ const PASS = `async (mode) => {
   }
   B.setKeys({ left: false, right: false });
   // Один нарисованный кадр: геометрии попадают в счётчик рендерера, только когда их рисуют.
-  G.renderFrame(1 / 60);
+  B.renderFrame(1 / 60);
   const snap = B.snapshot();
   let turned = G.roads.embed(G.playerS, 0).heading - startHeading;
   turned = Math.atan2(Math.sin(turned), Math.cos(turned));
@@ -88,7 +88,7 @@ const { cdp, stop } = await openGame();
 const failures = [];
 const rows = [];
 try {
-  await cdp.evaluate(`(() => { window.__bajaj.view('third'); window.__bajaj.G.startGame(); })()`);
+  await cdp.evaluate(`(() => { window.__bajaj.view('third'); window.__bajaj.startGame(); })()`);
   await new Promise((r) => setTimeout(r, 500));
   for (const mode of PLAN) {
     const row = await cdp.evaluate(`(${PASS})(${JSON.stringify(mode)})`, 120000);

@@ -4,13 +4,17 @@
  * Один общий пул частиц на сцену (THREE.Points, один ShaderMaterial).
  * Текстура мягкого круга процедурная, создаётся один раз. Флаг `smokes`
  * бросается при рождении машины, поэтому в течение жизни он не мигает.
- * Частицы обновляются в общем кадре `G.updateTrafficExhaust` после трафика.
+ * Частицы обновляются в общем кадре `updateTrafficExhaust` после трафика.
  * ========================================================================= */
 import * as THREE from 'three';
 import { fxRandom } from '../engine/random.js';
 import { EXHAUST_PARAMS } from '../engine/traffic/exhaust.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
+import { playerExhaustSmoke } from '../customization/index.js';
+
+let trafficExhaust: TrafficExhaustSystem;
 
 interface ExhaustParticle {
   index: number;
@@ -33,7 +37,7 @@ interface ExhaustParticle {
   cb: number;
 }
 
-export interface TrafficExhaustSystem {
+interface TrafficExhaustSystem {
   points: THREE.Points;
   particles: ExhaustParticle[];
   pixelScaleUniform: { value: number };
@@ -75,7 +79,7 @@ function setParticleColor(p: ExhaustParticle, hex: number): void {
 }
 
 function makeSmokeTexture(): THREE.CanvasTexture {
-  return G.createCanvasTexture(
+  return createCanvasTexture(
     64,
     64,
     (ctx, w, h) => {
@@ -146,7 +150,7 @@ function ensureSystem(): void {
   points.renderOrder = 2;
   points.visible = false;
   G.scene.add(points);
-  G.trafficExhaust = { points, particles, pixelScaleUniform: uPixelScale };
+  trafficExhaust = { points, particles, pixelScaleUniform: uPixelScale };
 
   for (let i = 0; i < MAX; i++) {
     particles.push({
@@ -323,10 +327,10 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
 
   const renderer = G.renderer;
   const camera = G.camera;
-  if (renderer && camera && G.trafficExhaust) {
+  if (renderer && camera && trafficExhaust) {
     const h = renderer.domElement.height || 1;
     const fov = Math.max(1, camera.fov || 70);
-    G.trafficExhaust.pixelScaleUniform.value = h / (2 * Math.tan((fov * Math.PI) / 360));
+    trafficExhaust.pixelScaleUniform.value = h / (2 * Math.tan((fov * Math.PI) / 360));
   }
 
   const enabled = !G.graphics || G.graphics.trafficExhaust !== false;
@@ -360,7 +364,7 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
   }
 
   // Дым игрока: активен только при выбранном «спортивном» выхлопе.
-  const playerSmoke = G.playerExhaustSmoke;
+  const playerSmoke = playerExhaustSmoke;
   if (canSpawn && playerSmoke && playerSmoke.active) {
     const speed = Number(G.speed) || 0;
     if (speed > 1.5) {
@@ -381,5 +385,4 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
 /** Инициализация при старте трафика: один пул и один материал на всю сцену. */
 export function initTrafficExhaust(): void {
   ensureSystem();
-  G.updateTrafficExhaust = updateTrafficExhaust;
 }

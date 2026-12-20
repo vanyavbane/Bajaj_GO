@@ -9,12 +9,21 @@
 import { RoadNetwork, ZONE_M } from '../engine/road/network.js';
 import { Trip } from '../engine/road/trip.js';
 import { G } from '../state.js';
+import { trackRampChoice } from '../playerStats.js';
 import { dominant } from './biomes.js';
 import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S, SAVE_EVERY_S } from './config.js';
 import { logPrune } from './debug.js';
 import { rightmostWith } from './lanes.js';
 import { noteBiome, persist } from './save.js';
 import { odo, world } from './world.js';
+
+export let roadEdgeMax: number;
+
+export let roadEdgeMin: number;
+
+export let START_LANE: number;
+
+export let ROAD_EDGE: number;
 
 let lastOdo = 0;
 let saveTimer = 0;
@@ -37,9 +46,9 @@ function rebuildRoute(): void {
 /** Пределы руля — кромки асфальта под байком, со вспомогательной полосой, если она есть. */
 function applyLimits(): void {
   const sec = world.route.section(odo());
-  G.roadEdgeMin = sec.left + EDGE_MARGIN_M;
-  G.roadEdgeMax = sec.right - EDGE_MARGIN_M;
-  G.ROAD_EDGE = Math.max(Math.abs(G.roadEdgeMin), G.roadEdgeMax);
+  roadEdgeMin = sec.left + EDGE_MARGIN_M;
+  roadEdgeMax = sec.right - EDGE_MARGIN_M;
+  ROAD_EDGE = Math.max(Math.abs(roadEdgeMin), roadEdgeMax);
 }
 
 function planKey(): string {
@@ -56,7 +65,7 @@ function seatAtOrigin(): void {
   lastOdo = 0;
   saveTimer = 0;
   pruneTimer = 0;
-  G.START_LANE = rightmostWith(first.section(0)).offset;
+  START_LANE = rightmostWith(first.section(0)).offset;
   rebuildRoute();
   applyLimits();
 }
@@ -117,7 +126,8 @@ export function step(dt = 0): void {
     trip.record(event);
     // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.
     if (G.laneAssistTarget != null) G.laneAssistTarget += event.shift;
-    G.onRoadHandoff(event);
+    // Байк ушёл с шоссе на съезд развязки.
+    if (event.kind === 'diverge') trackRampChoice();
   }
   G.laneOffset = moved.ride.lat;
   world.ride = moved.ride;

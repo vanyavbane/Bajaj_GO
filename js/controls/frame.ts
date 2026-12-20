@@ -1,7 +1,7 @@
 /* =========================================================================
  * УПРАВЛЕНИЕ: КАДР
  * -------------------------------------------------------------------------
- * Наклон → G.tiltSmoothed, сглаживание не зависит от частоты кадров.
+ * Наклон → tilt.smoothed, сглаживание не зависит от частоты кадров.
  * Подсветка тач-зон, страховка смены ориентации, возврат на кнопки,
  * если датчики не ответили за SENSOR_TIMEOUT.
  * ========================================================================= */
@@ -11,6 +11,8 @@ import { dom } from './dom.js';
 import { fallbackToButtons } from './mode.js';
 import { updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
+import { clamp, lerp } from '../engine/math.js';
+import { stick, tilt } from './state.js';
 
 let tiltLastNow = 0;
 
@@ -31,44 +33,44 @@ export function updateTilt(now: number): void {
   // доезжает до целевого угла за одинаковое время.
   const rawDt = tiltLastNow ? (now - tiltLastNow) / 1000 : 1 / 60;
   tiltLastNow = now;
-  const dt = G.clamp(rawDt, 0, 0.05);
+  const dt = clamp(rawDt, 0, 0.05);
   const smooth = 1 - Math.exp(-dt * 12);
 
   const running = !!(G.started && !G.ended && !G.paused && !G.uiModal);
   if (!running) {
-    G.tiltSmoothed = G.lerp(G.tiltSmoothed, 0, smooth);
+    tilt.smoothed = lerp(tilt.smoothed, 0, smooth);
     return;
   }
 
-  if (!G.tiltActive) return;
+  if (!tilt.active) return;
 
-  if (!G.tiltGotEvent) {
-    if (now - G.tiltStartedAt > SENSOR_TIMEOUT) {
+  if (!tilt.gotEvent) {
+    if (now - tilt.startedAt > SENSOR_TIMEOUT) {
       fallbackToButtons('Датчики не отвечают. Переключено на кнопки.');
     }
     return;
   }
 
-  if (G.tiltCalibrationActive && G.tiltCalibration.calibratedAt === 0) {
-    G.tiltSmoothed = G.lerp(G.tiltSmoothed, 0, smooth);
+  if (tilt.calibrating && tilt.calibration.calibratedAt === 0) {
+    tilt.smoothed = lerp(tilt.smoothed, 0, smooth);
   } else {
-    const invert = G.tiltInvert ? -1 : 1;
-    const axis = G.tiltAxis === 'beta' ? 'beta' : 'gamma';
-    const rawAngle = axis === 'beta' ? G.tiltRaw.beta : G.tiltRaw.gamma;
-    const zero = Number(G.tiltCalibration[axis]) || 0;
+    const invert = tilt.invert ? -1 : 1;
+    const axis = tilt.axis === 'beta' ? 'beta' : 'gamma';
+    const rawAngle = axis === 'beta' ? tilt.raw.beta : tilt.raw.gamma;
+    const zero = Number(tilt.calibration[axis]) || 0;
     // Без мёртвой зоны: даже небольшой наклон сразу даёт малый поворот.
-    const delta = normalizeTiltDelta((rawAngle - zero) * tiltAxisSign(G.tiltOrientationAngle));
-    const target = G.clamp(
-      (delta / TILT_FULL_ANGLE) * G.tiltSensitivity * invert,
+    const delta = normalizeTiltDelta((rawAngle - zero) * tiltAxisSign(tilt.orientationAngle));
+    const target = clamp(
+      (delta / TILT_FULL_ANGLE) * tilt.sensitivity * invert,
       -1,
       1
     );
-    G.tiltSmoothed = G.lerp(G.tiltSmoothed, target, smooth);
+    tilt.smoothed = lerp(tilt.smoothed, target, smooth);
   }
 
-  // В наклоне руление идёт аналоговым G.tiltSmoothed; клавиши не трогаем,
+  // В наклоне руление идёт аналоговым tilt.smoothed; клавиши не трогаем,
   // пока активен свайп, и гасим остатки после него.
-  if (!G.swipeActive) {
+  if (!stick.swipeActive) {
     G.keys.left = false;
     G.keys.right = false;
   }

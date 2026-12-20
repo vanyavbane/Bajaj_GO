@@ -9,6 +9,8 @@ import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import type { BiomeDef } from '../engine/world/biomes.js';
 import { G } from '../state.js';
+import { placeOnNetwork } from '../road.js';
+import { BIOMES } from '../engine/world/biomes.js';
 
 export function initGore(): () => void {
   /* Указатель на островке клина: компактный щит, чёткий текст без засвета, сигнальная тумба на носу. */
@@ -87,11 +89,11 @@ export function initGore(): () => void {
       ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 194);
     };
     if (side === -1) {
-      half(0, '↖', G.BIOMES[exit]);
-      half(w / 2, '↑', G.BIOMES[straight]);
+      half(0, '↖', BIOMES[exit]);
+      half(w / 2, '↑', BIOMES[straight]);
     } else {
-      half(0, '↑', G.BIOMES[straight]);
-      half(w / 2, '↗', G.BIOMES[exit]);
+      half(0, '↑', BIOMES[straight]);
+      half(w / 2, '↗', BIOMES[exit]);
     }
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(w / 2 - 2, 26, 4, h - 52);
@@ -110,7 +112,7 @@ export function initGore(): () => void {
       signKey = key;
       drawSign(ix.straight, ix.exit, side);
       const nose = ix.zone.nose();
-      G.placeOnNetwork(goreSign, ix.host, nose.s, nose.lat, 0, 0);
+      placeOnNetwork(goreSign, ix.host, nose.s, nose.lat, 0, 0);
     }
     goreSign.visible = true;
   }

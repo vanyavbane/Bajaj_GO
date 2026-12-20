@@ -5,8 +5,8 @@
  * ========================================================================= */
 import type * as THREE from 'three';
 import { type SeasonSticker, getSeasonSticker } from '../seasonCosmetics.js';
-import { G } from '../state.js';
 import type { TireOption } from './catalog.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 const stickerTextureCache = new Map<string, THREE.CanvasTexture>();
 const treadTextureCache = new Map<TireOption['tread'], THREE.CanvasTexture>();
@@ -378,7 +378,7 @@ export function stickerDataUrl(stickerId: string, size = 96): string {
 export function makeStickerTexture(stickerId: string): THREE.CanvasTexture {
   const cached = stickerTextureCache.get(stickerId);
   if (cached) return cached;
-  const tex = G.createCanvasTexture(256, 256, (ctx, w, h) => drawStickerArt(ctx, w, h, stickerId), 1, 1, true);
+  const tex = createCanvasTexture(256, 256, (ctx, w, h) => drawStickerArt(ctx, w, h, stickerId), 1, 1, true);
   tex.needsUpdate = true;
   stickerTextureCache.set(stickerId, tex);
   return tex;
@@ -387,7 +387,7 @@ export function makeStickerTexture(stickerId: string): THREE.CanvasTexture {
 export function getTreadTexture(kind: TireOption['tread']): THREE.CanvasTexture {
   const cached = treadTextureCache.get(kind);
   if (cached) return cached;
-  const tex = G.createCanvasTexture(128, 128, (ctx, w, h) => {
+  const tex = createCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#1a1d22';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#0b0d10';

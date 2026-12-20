@@ -27,6 +27,9 @@ import {
   type TireOption,
   type UnlockRule,
 } from './catalog.js';
+import { getPlayerStats } from '../playerStats.js';
+import { customColors, saveGarage } from '../catalog.js';
+import { seasonPassUnlockedCosmetics } from '../seasonPass.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
@@ -138,7 +141,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
 }
 
 function getAchievementLevel(id: string): number {
-  const stats = G.getPlayerStats ? G.getPlayerStats() : null;
+  const stats = getPlayerStats();
   const list = stats && Array.isArray(stats.achievements) ? stats.achievements : [];
   const found = list.find((a: { id?: string; level?: number } | null) => a && a.id === id);
   return found ? Math.max(0, Number(found.level) || 0) : 0;
@@ -148,7 +151,7 @@ function getAchievementLevel(id: string): number {
 function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
   const id = typeof option === 'string' ? option : option?.id;
   if (!id) return false;
-  const unlocked = Array.isArray(G.seasonPassUnlockedCosmetics) ? G.seasonPassUnlockedCosmetics : [];
+  const unlocked = Array.isArray(seasonPassUnlockedCosmetics) ? seasonPassUnlockedCosmetics : [];
   return unlocked.includes(id);
 }
 
@@ -199,7 +202,7 @@ export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boole
   G.bankPoints -= STICKER_PRICE;
   ownedStickerList().push(option.id);
   saveBikeCustomization();
-  if (G.audio) G.audio.playSfx('purchase');
+  G.audio.playSfx('purchase');
   return { ok: true, owned: true };
 }
 
@@ -221,8 +224,8 @@ export function setBikeCustomization(bikeId: string, patch: Partial<BikeCustomiz
   const next = normalizeBikeCustomization({ ...current, ...(patch || {}) }, bikeId);
   if (patch && Object.hasOwn(patch, 'color')) {
     next.color = sanitizeColor(patch.color);
-    if (next.color === null && G.customColors && typeof G.customColors === 'object') {
-      delete G.customColors[bikeId];
+    if (next.color === null && customColors && typeof customColors === 'object') {
+      delete customColors[bikeId];
     }
   }
   if (!isCustomizationUnlocked(findById(EXHAUST_OPTIONS, next.exhaust, 'stock'))) next.exhaust = 'stock';
@@ -238,7 +241,7 @@ export function saveBikeCustomization(): void {
     bikeCustomization: storageObj(),
     ownedStickers: ownedStickerList().slice(),
   });
-  if (typeof G.saveGarage === 'function') G.saveGarage();
+  saveGarage();
 }
 
 export function loadBikeCustomization(): Record<string, BikeCustomization> {

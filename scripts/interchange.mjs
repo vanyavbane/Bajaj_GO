@@ -16,7 +16,7 @@ const DRIVE = `async (mode) => {
     await new Promise((r) => setTimeout(r, 0));
   };
   B.view('third');
-  G.startGame();
+  B.startGame();
   await sleep(300);
   const ix = G.roads.interchange();
   const branch = ix.zone.branch;

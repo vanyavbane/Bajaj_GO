@@ -439,17 +439,26 @@ export class Ramp extends Road {
     return this.blend(s);
   }
 
+  /** Узлы, где этот съезд отходит от шоссе и вливается в другое. */
+  private rampEnds(): { diverge: Diverge | undefined; merge: Merge | undefined } {
+    let diverge: Diverge | undefined;
+    let merge: Merge | undefined;
+    for (const j of this.junctions) {
+      if (j.kind === 'diverge' && j.ramp === this) diverge = j;
+      else if (j.kind === 'merge' && j.ramp === this) merge = j;
+    }
+    return { diverge, merge };
+  }
+
   /** От носа клина до начала разгонной полосы: остальное рисует и везёт шоссе. */
   override drivable(): Span {
-    const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
-    const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
+    const { diverge, merge } = this.rampEnds();
     return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
   }
 
   /** Визуальный отрезок съезда: начинается с точной проекции угла среза клина (rampSeamFrom). */
   override visualSpan(): Span {
-    const diverge = this.junctions.find((j) => j.kind === 'diverge' && j.ramp === this) as Diverge | undefined;
-    const merge = this.junctions.find((j) => j.kind === 'merge' && j.ramp === this) as Merge | undefined;
+    const { diverge, merge } = this.rampEnds();
     return { from: diverge ? diverge.rampSeamFrom : 0, to: merge ? merge.rampEnd : this.length };
   }
 

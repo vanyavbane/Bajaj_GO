@@ -1,10 +1,10 @@
 /** Общее состояние экрана настроек: куда вернуться и короткие сообщения вкладки управления. */
 import { G } from '../../state.js';
+import { resumeGame } from '../../economy/pause.js';
+import { saveVisualSettings } from '../../postfx/visual.js';
 
 export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
 export type SettingsOrigin = 'menu' | 'pause';
-
-const $ = G.$;
 
 let settingsReturn: (() => void) | null = null;
 let controlsNotice = '';
@@ -45,7 +45,7 @@ export function clearControlNotices(): { noticeText: string; infoText: string } 
 }
 
 export function saveVisual(): void {
-  G.saveVisualSettings();
+  saveVisualSettings();
 }
 
 export function fxState(on: boolean): string {
@@ -55,13 +55,7 @@ export function fxState(on: boolean): string {
 export function continueFromSettings(): void {
   if (!G.paused) return;
   G.currentScreen = G.started && !G.ended ? 'playing' : 'main';
-  if (G.resumeGame) G.resumeGame();
-  else {
-    G.paused = false;
-    const overlay = $('overlay');
-    overlay.style.display = 'none';
-    overlay.innerHTML = '';
-  }
+  resumeGame();
 }
 
 /** Кнопка «Назад» любого экрана настроек: туда, откуда их открыли. */

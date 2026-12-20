@@ -6,7 +6,7 @@
  * откосы. Всё считается от самой дороги (сечение, биом, узлы), а не от
  * маршрута байка: дорога выглядит одинаково, едешь ли по ней, видишь ли её со
  * съезда или с моста. Кусок строится один раз и дальше не трогается; после
- * сборки меши склеиваются по материалу (js/mergeStatic.js).
+ * сборки меши склеиваются по материалу (js/mergeStatic.ts).
  *
  * Тротуар, отбойник и откос не ложатся на чужой асфальт: у клина, у въезда и
  * под мостом их обрывает G.roads.clear.
@@ -37,6 +37,8 @@ import { mergeStatic } from '../mergeStatic.js';
 import { freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { BARRIER_BLOCK, BARRIER_STEP_M, barrierGapAt } from './barrier.js';
+import { placeOnNetwork } from '../road.js';
+import { shoulderProfile } from '../biome.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
@@ -206,7 +208,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
 
   const asphaltMat = road.kind === 'ramp' ? (chunkMats.ramp ?? G.M.road) : G.M.road;
   const guardMat = chunkMats.guard ?? G.M.chrome;
-  const sh = G.shoulder;
+  const sh = shoulderProfile;
 
   for (let i = 0; i < samples.length; i++) {
     curIdx = i;
@@ -266,7 +268,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
           put('guardTop' + tag, guardMat, [lift(a, g.high), lift(b, g.high)], s, false, breakEdge);
         }
       }
-      // Откос: тот же профиль, что читает декор (G.shoulder). В развязке — к земле.
+      // Откос: тот же профиль, что читает декор (shoulderProfile). В развязке — к земле.
       if (dead) continue;
       const half = Math.abs(edge);
       const lats = shoulderLats(half, sh.cityEdge * cw, sh);
@@ -373,7 +375,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
       if (!cached('guard' + (side < 0 ? 'L' : 'R'), s, () => clearAt(s, lat))) continue;
       const post = new THREE.Mesh(postGeo, guardMat);
       post.castShadow = true;
-      G.placeOnNetwork(post, road, s, lat, 0.31 * mw);
+      placeOnNetwork(post, road, s, lat, 0.31 * mw);
       post.scale.setScalar(mw);
       boxes.add(post);
     }
@@ -385,7 +387,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
     if (axis == null) continue;
     const block = new THREE.Mesh(blockGeo, G.M.concrete);
     block.castShadow = true;
-    G.placeOnNetwork(block, road, s, axis, 0.46 * w);
+    placeOnNetwork(block, road, s, axis, 0.46 * w);
     block.scale.set(1, w, 1);
     boxes.add(block);
   }

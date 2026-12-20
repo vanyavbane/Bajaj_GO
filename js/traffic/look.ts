@@ -7,6 +7,7 @@
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { trafficLodDistance } from '../graphics.js';
 
 /** Вспышка дальнего: только scale своих спрайтов, общий материал не трогаем. */
 export function setHeadGlow(car: TrafficCar, on: boolean): void {
@@ -57,7 +58,7 @@ export function blinkAlert(car: TrafficCar, now: number): void {
 
 /** Вблизи — детальная модель с крутящимися колёсами, вдали — простая. */
 export function showDetail(car: TrafficCar, distToPlayer: number, step: { move: number }): void {
-  const lodDistance = G.graphics && G.graphics.lod === false ? Infinity : G.lodDistance || 145;
+  const lodDistance = G.graphics && G.graphics.lod === false ? Infinity : trafficLodDistance || 145;
   const useLod = distToPlayer > lodDistance;
   car.model.hiDetail.visible = !useLod;
   car.model.loDetail.visible = useLod;

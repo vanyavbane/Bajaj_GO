@@ -5,7 +5,7 @@ export default async function start(t) {
   const { B, G, play, issues, step, finite, DRAW_CALL_BUDGET } = t;
   // 1. Заезд стартует, байк едет.
   step('старт');
-  G.startGame();
+  B.startGame();
   B.setKeys({ gas: true, brake: false, left: false, right: false });
   await play(1200);
   if (!(G.playerS > 1)) issues.push('байк не поехал: playerS ' + G.playerS);
@@ -16,7 +16,7 @@ export default async function start(t) {
   if (cars.some((c) => !Number.isFinite(c.roadS) || !Number.isFinite(c.lateralOffset))) issues.push('NaN в позиции машины');
 
   // Бюджет вызовов отрисовки в основном проходе. Каждая отдельная коробка модели —
-  // вызов; несклеенная модель (js/mergeStatic.js) поднимает их на сотни.
+  // вызов; несклеенная модель (js/mergeStatic.ts) поднимает их на сотни.
   {
     const R = G.renderer;
     const sm = R.shadowMap.autoUpdate;

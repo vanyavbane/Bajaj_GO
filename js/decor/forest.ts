@@ -12,10 +12,10 @@ import { smooth01 } from '../engine/road/profile.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
-import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72,      // деревьев на метр дороги с каждой стороны
@@ -41,7 +41,7 @@ type ForestPlantType = 'birch' | 'spruce' | 'pine' | 'bushTall' | 'bushLow';
 export function initForestDecor(): void {
   const CFG = FOREST_CFG;
   const texRandom = makeRandom(0x1b2c3d4e);
-  const birchTex = G.createCanvasTexture(64, 128, (ctx, w, h) => {
+  const birchTex = createCanvasTexture(64, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e9e6dd';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#2c2a26';

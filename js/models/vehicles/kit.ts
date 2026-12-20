@@ -9,6 +9,10 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
+import { createCanvasTexture } from '../../render/canvasTexture.js';
+import { glowTex } from '../../scene.js';
+
+export let trafficGlowMat: THREE.SpriteMaterial | undefined;
 
 export interface VehicleBounds {
   halfWidth: number;
@@ -52,18 +56,12 @@ export function paint(color: number): THREE.MeshStandardMaterial {
   return mat;
 }
 
-const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
-const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
-G.trafficHeadMat = headMat;
-G.trafficTailMat = tailMat;
-const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
-const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
+export const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
+export const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
+export const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
+export const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
 export const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb300, emissive: 0xff8f00, emissiveIntensity: 1.25, roughness: 0.35 });
-G.trafficBrakeMat = brakeMat;
-G.trafficReverseMat = reverseMat;
-G.trafficAmberMat = amberMat;
-const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
-G.trafficDrlMat = drlMat;
+export const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
 export const redReflectorMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0x7f0000, emissiveIntensity: 0.45, roughness: 0.4 });
 export const bedMat = new THREE.MeshStandardMaterial({ color: 0x5d646e, roughness: 0.72, metalness: 0.2 });
 export const crateMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 });
@@ -86,14 +84,14 @@ let headGlowMat: THREE.SpriteMaterial | null = null;
 function getHeadGlowMat(): THREE.SpriteMaterial {
   if (!headGlowMat) {
     headGlowMat = new THREE.SpriteMaterial({
-      map: G.glowTex,
+      map: glowTex,
       color: 0xffe6b0,
       transparent: true,
       opacity: 0.7,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    G.trafficGlowMat = headGlowMat;
+    trafficGlowMat = headGlowMat;
   }
   return headGlowMat;
 }
@@ -104,7 +102,7 @@ function plateMaterial(idx: number, yellow: boolean): THREE.MeshStandardMaterial
   let mat = plateMats.get(key);
   if (!mat) {
     const text = PLATE_TEXT[idx % PLATE_TEXT.length] ?? 'А123ВС 77';
-    const tex = G.createCanvasTexture(256, 64, (ctx, w, h) => {
+    const tex = createCanvasTexture(256, 64, (ctx, w, h) => {
       ctx.fillStyle = yellow ? '#f2c200' : '#f5f5f5';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = yellow ? '#3a2c00' : '#181818';

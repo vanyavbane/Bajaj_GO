@@ -10,7 +10,7 @@
 import { RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
 import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
-import type { Handoff, Pass } from './junction.ts';
+import type { AnyJunction, Handoff, Pass } from './junction.ts';
 import { PATH_STEP } from './path.ts';
 import type { Road } from './road.ts';
 
@@ -64,6 +64,10 @@ abstract class RampLink extends Junction {
 }
 
 export class Diverge extends RampLink {
+  protected override self(): AnyJunction {
+    return this;
+  }
+
   readonly kind = 'diverge';
   readonly hostFrom: number;
   readonly goreS: number;
@@ -169,6 +173,10 @@ export class Diverge extends RampLink {
 }
 
 export class Merge extends RampLink {
+  protected override self(): AnyJunction {
+    return this;
+  }
+
   readonly kind = 'merge';
   readonly rampEnd: number;
   readonly hostFrom: number;

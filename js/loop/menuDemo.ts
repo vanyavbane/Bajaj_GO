@@ -8,8 +8,9 @@ import { jumpLaunchVy, rampUnderBike, stepJump, worldMeters } from '../engine/ri
 import { defaultRunOffset } from '../engine/road/lanes.js';
 import { G } from '../state.js';
 import { spinOwnWheels } from './pose.js';
+import { selectedBike } from '../catalog.js';
+import { lerp } from '../engine/math.js';
 
-const { lerp } = G;
 
 // Меню едет медленнее всех попутных полос (минимум 50–55 км/ч в биомах),
 // поэтому байк не догоняет машины в своём ряду и не накладывается на них.
@@ -61,7 +62,7 @@ export function advanceMenuDemo(dt: number, now: number): void {
       ramp.triggeredThisPass = true;
       G.jumpState.airborne = true;
       G.jumpState.height = contact.height + 0.08;
-      G.jumpState.vy = jumpLaunchVy(MENU_DEMO_SPEED, G.selectedBike().massFactor);
+      G.jumpState.vy = jumpLaunchVy(MENU_DEMO_SPEED, selectedBike().massFactor);
       G.jumpState.pitch = 0.20;
       G.jumpState.startS = G.playerS;
       G.jumpState.carsJumped = 0;

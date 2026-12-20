@@ -6,7 +6,7 @@
  * старинные фонари, синие знаки, пешеходы, тёмная река с рябью и катерами,
  * мосты через реку и силуэты противоположного берега. Кусками дороги,
  * экземплярами (decor/instanced.js). Ночь и вес биома под байком красят
- * окна и фонари (G.updateEmbankment).
+ * окна и фонари (updateEmbankment).
  * ========================================================================= */
 import * as THREE from 'three';
 import { fxRandom, makeRandom } from '../engine/random.js';
@@ -17,6 +17,11 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
+import { playerInTunnel } from '../atmosphere.js';
+import { nightGlowLevel } from '../lighting.js';
+
+export let quayLampMat: THREE.MeshLambertMaterial;
 
 const CFG = {
   CHUNK_M: 50,
@@ -70,10 +75,15 @@ function forEachWindow(
   }
 }
 
+/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
+export let updateEmbankment: (dt?: number) => void = () => {
+  throw new Error('updateEmbankment: модуль не инициализирован');
+};
+
 export function initEmbankmentDecor(): void {
   /* ---------- Текстуры ---------- */
   const facadeTexture = (base: string, trim: string, wins: number) =>
-    G.createCanvasTexture(512, 512, (ctx, w, h) => {
+    createCanvasTexture(512, 512, (ctx, w, h) => {
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       // Рустовка: горизонтальные швы и вертикальные поля.
@@ -99,7 +109,7 @@ export function initEmbankmentDecor(): void {
     }, 1, 1);
 
   const facadeWindowEmissiveTexture = (wins: number) =>
-    G.createCanvasTexture(512, 512, (ctx, w, h) => {
+    createCanvasTexture(512, 512, (ctx, w, h) => {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, w, h);
       forEachWindow(w, h, wins, (r, c, x, y, ww, wh) => {
@@ -117,7 +127,7 @@ export function initEmbankmentDecor(): void {
   const winEmissive5 = facadeWindowEmissiveTexture(5);
   const winEmissive4 = facadeWindowEmissiveTexture(4);
 
-  const waterTex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
+  const waterTex = createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#1d3a5c';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 260; i++) {
@@ -131,7 +141,7 @@ export function initEmbankmentDecor(): void {
   }, 6, 6);
   waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
 
-  const cobbleTex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
+  const cobbleTex = createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#8d9298';
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 16) {
@@ -155,7 +165,7 @@ export function initEmbankmentDecor(): void {
     yellow: facadeMat(texYellow, winEmissive4),
     lampGlow: M(0xfff2c8, { emissive: 0xffd98a, emissiveIntensity: 0.9 }),
   };
-  G.quayLampMat = mats.lampGlow;
+  quayLampMat = mats.lampGlow;
 
   const unitBox = box(1, 1, 1);
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -336,11 +346,11 @@ export function initEmbankmentDecor(): void {
   });
 
   /** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
-  G.updateEmbankment = (dt = 0) => {
+  updateEmbankment = (dt = 0) => {
     const w = EMBANKMENT >= 0 ? (G.roads.weights(G.playerS)[EMBANKMENT] || 0) : 0;
     const op = smooth01((w - 0.02) / 0.4);
     const visK = smooth01(w / 0.35);
-    const nightGlow = G.inTunnel ? 1 : (G.nightGlow || 0);
+    const nightGlow = playerInTunnel ? 1 : (nightGlowLevel || 0);
     const winGlow = nightGlow * visK * 1.15;
     mats.turq.emissiveIntensity = mats.beige.emissiveIntensity = mats.yellow.emissiveIntensity = winGlow;
     mats.lampGlow.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK, 0.3);

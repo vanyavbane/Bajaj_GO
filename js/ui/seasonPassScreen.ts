@@ -7,9 +7,10 @@
 import { chip, icon, page, tag } from '@bajajgo/design';
 import { meters, rubles } from '../engine/economy/money.js';
 import { stickerDataUrl } from '../customization/index.js';
-import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES } from '../seasonPass.js';
+import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES, claimSeasonReward, getSeasonPass } from '../seasonPass.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
+import { renderMainMenu } from './mainMenu.js';
 
 const $ = G.$;
 
@@ -74,19 +75,8 @@ function rewardItem(item: SeasonRewardItem): string {
 
 export function renderSeasonPass(): void {
   G.currentScreen = 'seasonPass';
-  G.leaveSeasonPass = G.renderMainMenu;
 
-  const data: SeasonPassView | null = G.getSeasonPass ? G.getSeasonPass() : null;
-  if (!data) {
-    showScreen('page', page({
-      title: 'Сезонный пропуск',
-      crumb: 'Сезон',
-      backId: 'season-back',
-      body: '<p class="sp-empty">Сезонный пропуск пока недоступен.</p>',
-    }));
-    $('season-back').addEventListener('click', G.renderMainMenu);
-    return;
-  }
+  const data: SeasonPassView = getSeasonPass();
 
   const pct = data.progressPct;
   const nextLevel = data.nextLevel;
@@ -155,12 +145,11 @@ export function renderSeasonPass(): void {
     <div class="sp-grid">${cards}</div>`,
   }));
 
-  $('season-back').addEventListener('click', G.renderMainMenu);
+  $('season-back').addEventListener('click', renderMainMenu);
 
   // Ручной сбор награды по нажатию на уровень.
   const claimLevel = (level: number): void => {
-    if (!G.claimSeasonReward) return;
-    const ok = G.claimSeasonReward(level);
+    const ok = claimSeasonReward(level);
     if (ok) renderSeasonPass();
   };
   document.querySelectorAll('[data-claim-level]').forEach((el) => {

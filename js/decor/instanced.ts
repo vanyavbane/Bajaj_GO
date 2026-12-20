@@ -9,6 +9,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
+import { decorDensityFactor, drawDistanceMeters } from '../graphics.js';
 
 /** Обычная дальность декора: дальше видны только виды с view (река, дальний берег). */
 export const DECOR_NEAR_M = 450;
@@ -74,8 +75,8 @@ export function instanceSink(): { out: Map<string, number[]>; put: (kind: string
  * `chunks` — [{ id, instances, dist }]. Пересборка — только когда набор изменился.
  */
 export function refreshInstances(chunks: ChunkInstances[]): void {
-  const density = G.decorDensityFactor || 1;
-  const far = G.drawDistanceMeters || Infinity;
+  const density = decorDensityFactor || 1;
+  const far = drawDistanceMeters || Infinity;
   const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')
     + ':' + density + ':' + far;
   if (next === key) return;

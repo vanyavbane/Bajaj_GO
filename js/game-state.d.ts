@@ -1,14 +1,4 @@
 import type * as THREE from 'three';
-
-/**
- * Временные «широкие» типы полей G, которые ещё не описаны точно. Имя поля
- * уже проверяется (опечатка или несуществующая функция — ошибка компиляции),
- * а тип уточняется по мере перевода модулей: grep AnyFn / AnyValue.
- */
-// biome-ignore lint/suspicious/noExplicitAny: переходный тип, см. комментарий выше.
-type AnyFn = (...args: any[]) => any;
-// biome-ignore lint/suspicious/noExplicitAny: переходный тип, см. комментарий выше.
-type AnyValue = any;
 import type { AudioSettings } from './engine/sound/audio.ts';
 import type { BodycamSettings } from './engine/graphics/bodycam.js';
 import type { GraphicsSettings } from './engine/graphics/quality.js';
@@ -16,22 +6,14 @@ import type { VehicleHandlingProfile } from './engine/ride/chassis.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { StuntState } from './engine/ride/stunts.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
-import type { WorldContact } from './engine/world/surface.ts';
 import type { WalkerStepState } from './engine/ride/walker.ts';
-import type { BiomeDef, TrafficModel } from './engine/world/biomes.js';
+import type { TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
 import type { OncomingState } from './engine/traffic/oncoming.js';
-import type { HandoffEvent, Ride, RoadNetwork } from './engine/road/network.js';
+import type { Ride, RoadNetwork } from './engine/road/network.js';
 import type { BiomeMix, Road, RoadLane, Section } from './engine/road/road.js';
 import type { RouteView } from './engine/road/route.js';
-import type { ShoulderProfile } from './engine/road/shoulder.js';
 import type { Trip } from './engine/road/trip.js';
-import type { UpdateCockpitDashboardFn } from './camera/dashboard.js';
-import type { CloudNode } from './clouds.js';
-import type { FeedEvent, JumpParticle } from './effects.js';
-import type { DriftSmokeParticle } from './loop/driftSmoke.js';
-import type { TrafficExhaustSystem } from './traffic/exhaust.js';
-import type { SettingsOrigin, SettingsTab } from './ui/settings/chrome.js';
 
 export interface ColorSwatch {
   name: string;
@@ -362,7 +344,7 @@ interface DecorSiteBase {
   rot: number;
 }
 
-/** Точки живого декора кусков дорог (js/decor/signs.js, js/decor/scenery.js). */
+/** Точки живого декора кусков дорог (js/decor/signs.ts, js/decor/scenery.ts). */
 export type BillboardSite = DecorSiteBase & { kind: 'billboard'; side: number };
 export type PortalSite = DecorSiteBase & { kind: 'portal'; scaleX: number };
 export type DecorSite =
@@ -421,6 +403,8 @@ export interface WeatherState {
   nextRainAt: number;
   rainEndsAt: number;
   flashes: Array<{ at: number; fired: boolean }>;
+  /** Отладка: зафиксировать погоду (`__bajaj.weather.hold = 'rain'`), null — по расписанию. */
+  hold: 'clear' | 'cloud' | 'rain' | null;
 }
 
 export interface VisualSettings {
@@ -459,7 +443,6 @@ export interface AdManagerBanner {
   posterTexture?: THREE.Texture;
   bannerId: string;
   file: string;
-  banner?: Record<string, unknown>;
 }
 
 export interface AdManagerStats {
@@ -554,115 +537,26 @@ export interface RoadAnchor {
 
 export interface GameState {
   $: <T extends HTMLElement = HTMLElement>(id: string) => T;
-  clamp: (v: number, a: number, b: number) => number;
-  lerp: (a: number, b: number, t: number) => number;
 
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
 
-  placeOnRoad: (
-    obj: THREE.Object3D,
-    s: number,
-    lateralOffset?: number,
-    heightOffset?: number,
-    extraYaw?: number,
-    extraPitch?: number,
-    extraRoll?: number,
-  ) => void;
-  ROAD_EDGE: number;
-  START_LANE: number;
-  frameStats: EffectiveStats | null;
-  shoulder: ShoulderProfile;
-  /** 1 у развязки: туман реже, чтобы с подъезда и с моста было видно шоссе B. */
-  junctionView: 0 | 1;
   /** Дороги, маршрут игрока и всё, что модули о дороге спрашивают. js/roads/. */
   roads: RoadsApi;
-  placeOnNetwork: (
-    obj: THREE.Object3D,
-    road: Road,
-    s: number,
-    lat?: number,
-    heightOffset?: number,
-    extraYaw?: number,
-    extraPitch?: number,
-    extraRoll?: number,
-  ) => void;
-  onRoadHandoff: (event: HandoffEvent) => void;
-  onBiomeEntered: (biome: number) => void;
-  medianBlocksBike: (s: number, lat: number, halfPlayer: number) => { lat: number; clear: number } | null;
-  roadEdgeMin: number;
-  roadEdgeMax: number;
-  roadY: (s: number) => number;
 
-  biomeState: BiomeState | null;
-  biomeDominant: number;
   currentBiome: number;
-  visitCounts: number[];
-  biomeTransition: BiomeTransition | null;
-  BIOMES: readonly BiomeDef[];
   laneAssistTarget: number | null;
-  persistBiome: () => void;
-  biomeRouteText: () => string;
-  showBiomeBanner: (biomeIndex: number) => void;
 
   selectedBikeId: string;
-  selectedBike: () => BikeStats;
-  bikeCatalog: BikeStats[];
-  tuningCatalog: TuningUpgrade[];
-  getBikeEffectiveStats: (bikeId?: string) => EffectiveStats;
-  getUpgradePrice: (bike: BikeStats | null | undefined, upgrade: TuningUpgrade) => number;
-  getBikeTuningRecord: (bikeId: string) => TuningRecord;
-  customColors: Record<string, number>;
   /** Кастомизация по каждому купленному мотоциклу. */
   bikeCustomization: Record<string, BikeCustomization>;
   /** Купленные наклейки (достижения/пропуск дают свои бесплатно). */
   ownedStickers?: string[];
-  getBikeCustomization: (bikeId?: string) => BikeCustomization;
-  setBikeCustomization: (bikeId: string, patch: Partial<BikeCustomization>) => BikeCustomization;
-  saveBikeCustomization: () => void;
-  isStickerEditing?: (bikeId?: string) => boolean;
-  getStickerPlacements?: (bikeId?: string) => StickerPlacement[];
-  getSelectedStickerUid?: () => string | null;
-  addBikeSticker?: (stickerId: string) => { ok: boolean; placement?: StickerPlacement; reason?: string };
-  moveBikeSticker?: (uid: string, x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean;
-  removeBikeSticker?: (uid: string) => boolean;
-  leaveBikeCustomization?: () => void;
-  getTireGripMult: (bikeId?: string) => number;
-  getTireType: (bikeId?: string) => string;
-  updateBikeStickerVisibility: (visible: boolean) => void;
   /** Сезонный пропуск активен: палитра и цветной дым доступны всем. */
   seasonPassActive: boolean;
-  /** Наклейки, полученные как награды пропуска: остаются навсегда. */
-  seasonPassUnlockedCosmetics?: string[];
-  getSeasonPass?: () => SeasonPassSnapshot;
-  claimSeasonReward?: (levelOrKey: number | string) => boolean;
-  getFreeTuningTokens?: () => number;
-  consumeFreeTuningToken?: () => boolean;
-  getTowTokens?: () => number;
-  consumeTowToken?: () => boolean;
-  leaveSeasonPass?: () => void;
-  headlightGlowScale?: number;
-  headlightBeam?: { intensityMult?: number; distanceMult?: number; color?: number };
-  headlightVersion?: number;
-  playerExhaustSmoke?: {
-    active: boolean;
-    interval: number;
-    size: number;
-    colorHex: number;
-    timer: number;
-  };
-  playerTireMat?: THREE.MeshStandardMaterial;
-  playerTreadMat?: THREE.MeshStandardMaterial;
-  bikeChassisGroup: THREE.Group;
-  bikeStickerGroup?: THREE.Group;
-  shopPreviewStickerGroup?: THREE.Group | null;
-  shopPreviewActive?: boolean;
   shopPreviewId?: string | null;
-  renderMainMenu: () => void;
   bankPoints: number;
-  ownedBikes: string[];
-  saveGarage: () => void;
   cameraMode: 'cockpit' | 'third';
   started: boolean;
   /** Зерно текущего заезда (js/engine/random.ts): `?seed=…` повторяет заезд. */
@@ -672,18 +566,8 @@ export interface GameState {
   gearbox: GearboxState;
   /** Пружинно-демпферная подвеска байка. */
   suspension?: SuspensionState;
-  /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
-  worldContact?: WorldContact;
-  /** Сила воздушного мешка (слипстрима), 0…1. */
-  draft?: number;
-  draftTarget?: number;
-  isBraking?: boolean;
-  frontSteerGroup?: THREE.Group;
   /** Фаза походки и число касаний дороги для пешего варианта. */
   walkerStep: WalkerStepState;
-  bikeThirdPersonRider?: THREE.Group;
-  bikeThirdPersonRig?: RiderRigApi;
-  applyBikeVariant?: (bike?: BikeStats) => void;
   speed: number;
   distance: number;
   score: number;
@@ -696,86 +580,21 @@ export interface GameState {
   lateralVelocity: number;
   steerVisual: number;
   slipDriftVel: number;
-  /** Физический угол заклада мотоцикла в поворот (рад, >0 — вправо). */
-  leanAngle?: number;
-  /** Боковое ускорение (центробежное + перестроение), м/с². */
-  latAccel?: number;
-  /** Доля срыва шин за предел сцепления, 0…1. */
-  tireSlip?: number;
-  /** Угол срыва заднего колеса (рад, >0 — хвост вправо). */
-  rearSlipAngle?: number;
-  /** Таймер активного подскальзывания, с. */
-  slideTimer?: number;
-  swayEnergy?: number;
-  /** Загрузка круга сцепления (demand / mu). */
-  tractionRatio?: number;
   accelPitchOffset: number;
   highBeamTimer: number;
   highBeamCooldown: number;
   keys: { left: boolean; right: boolean; gas: boolean; brake: boolean };
   /** Режим управления: кнопки, джойстик или наклон устройства. */
   controlMode: 'buttons' | 'stick' | 'tilt';
-  soundMuted: boolean;
-  setSoundMuted: (muted: boolean) => void;
   /** Звуковая система: шины, заменяемые MP3 и настройки громкости. */
   audio: AudioManagerApi;
-  todIsNight: boolean;
-  /** −1…1, горизонталь джойстика. */
-  stickSteer: number;
-  /** Палец на стике. Пока его нет, рулят клавиши. */
-  stickHeld: boolean;
-  stickGas: boolean;
-  stickBrake: boolean;
-  releaseStick: () => void;
-  tiltAvailable: boolean;
-  tiltSensitivity: number;
-  tiltInvert: boolean;
-  tiltCalibration: { beta: number; gamma: number; calibratedAt: number; axis: 'beta' | 'gamma' | ''; angle: number };
-  tiltRaw: { beta: number; gamma: number; alpha: number };
-  tiltSmoothed: number;
-  /** Текущая ориентация экрана (0/90/180/270) и выбранная по ней ось наклона. */
-  tiltOrientationAngle: number;
-  tiltAxis: 'beta' | 'gamma';
-  tiltGotEvent: boolean;
-  tiltEventCount: number;
-  tiltLastEventAt: number;
-  tiltActive: boolean;
-  tiltStartedAt: number;
-  /** Идёт ли свайп-руление на #view (перебивает наклон). */
-  swipeActive: boolean;
-  stopTilt: () => void;
-  startTiltSession: () => void;
-  setControlMode: (mode: 'buttons' | 'stick' | 'tilt') => Promise<{ ok: boolean; message?: string }>;
-  probeTiltSensors: (timeout?: number) => Promise<boolean>;
-  calibrateTilt: () => boolean;
-  setTiltSensitivity: (value: number) => void;
-  setTiltInvert: (value: boolean) => void;
-  updateTilt: (now: number) => void;
-  syncControlUi: () => void;
   jumpState: JumpState;
   trafficPool: TrafficCar[];
   accidentCooldown: number;
-  handleAccident: (car: TrafficCar | null) => void;
-  resetTrafficVehicle: (car: TrafficCar, newS: number, forcedLane?: number | null) => void;
   /** Скорая после «Больницы»: старт, кадр и сброс на выходе/аварии. js/ambulance/. */
   repairEvent: RepairEvent;
   repairPool: RepairSlot[];
-  repairProgress: number;
-  repairNextS: number;
-  spawnRepair: (options?: RepairSpawnOptions) => boolean;
-  updateRepair: (dt: number, now: number) => void;
-  resetRepair: () => void;
-  weather: WeatherState;
-  updateWeather: (dt: number) => void;
-  resetWeather: () => void;
-  setRainSound: (level: number) => void;
-  playThunder: () => void;
   visual: VisualSettings;
-  renderFrame: (dt: number) => void;
-  saveVisualSettings: () => void;
-  applyPostFxSize: () => void;
-  inTunnel: boolean;
-  smoothstep: (edge0: number, edge1: number, x: number) => number;
   M: {
     road: THREE.MeshStandardMaterial;
     chrome: THREE.MeshStandardMaterial;
@@ -788,448 +607,44 @@ export interface GameState {
     [key: string]: THREE.Material;
   };
 
-  /** Реклама из папки AdManager/ и будущих внешних провайдеров. */
-  AdManager: AdManagerApi;
-  updateAdManager: (dt: number) => void;
 
-  /** Сезонный пропуск (js/seasonPass.ts + js/engine/economy/seasonPass.ts). */
-  seasonPassActive: boolean;
-  seasonPassUnlockedCosmetics: string[];
-  getSeasonPass: () => import('./engine/economy/seasonPass.js').SeasonPassSnapshot;
-  claimSeasonReward: (levelOrKey: number | string) => boolean;
-  getFreeTuningTokens: () => number;
-  consumeFreeTuningToken: () => boolean;
-  getTowTokens: () => number;
-  consumeTowToken: () => boolean;
 
-  /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.js). */
+  /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.ts). */
   fuelM: number;
   limpMode: boolean;
   bankedOrderRun: number;
-  LIMP_MAX_SPEED: number;
   paused: boolean;
   uiModal: boolean;
   modalKind: string | null;
   currentScreen: string;
-  startGame: () => void;
-  crashGame: (reason?: string) => void;
-  togglePause: () => void;
-  resumeGame: () => void;
-  closeOverlayToGame: () => void;
-  prepareRunEconomy: () => void;
-  tickEconomy: (dt: number, traveled: number) => void;
-  tickOrder: (dt: number) => void;
-  updateEcoHud: (now: number) => void;
-  updateExitWorld: (dt: number) => void;
-  updateDeliveryMarker: () => void;
-  showEcoToast: (text: string, bad?: boolean, sub?: string) => void;
 
-  /** Рендер и графика (js/render/, js/graphics.js). */
-  frameProfile: import('./render/frame.js').FrameProfile;
-  environmentStats: import('./render/environment.js').EnvironmentStats;
-  tierClone: (key: string, patch?: (m: THREE.Material) => void) => THREE.Material;
-  applyGraphics: () => void;
-  warmAll: () => void;
-  warmShaders: () => void;
-  paintEnvironment: (top?: THREE.Color, mid?: THREE.Color, bot?: THREE.Color) => void;
-  applyMaterialTier: (tier: 'pbr' | 'lite') => void;
-  setEnvironmentMode: (mode: string) => void;
-  updateGovernor: (dt: number) => void;
   loadLevel: number;
-  drawDistanceMeters: number;
-  lodDistance: number;
-  decorDensityFactor: number;
-  fogEnabled: boolean;
-  fogRangeScale: number;
-  activeLampBudget: number;
-  saveBodycam: () => void;
-  setBodycamValue: (key: string, value: unknown) => void;
-  chooseGraphics: (key: string, raw?: unknown) => void;
-  setGraphicsValue: (key: string, value: unknown) => void;
-  setGraphicsLoad: (level: number) => void;
-  graphicsLabel: string;
 
-  /** Экраны и предпросмотр (js/ui/, js/shopPreview.ts). */
-  renderPauseMenu: () => void;
-  renderSettings: (tab?: SettingsTab, from?: SettingsOrigin) => void;
-  leaveSettings: () => void;
-  renderCameraSettings: (returnFn?: () => void) => void;
-  leaveCameraSettings: () => void;
-  renderCameraPreview: (now: number) => void;
-  openShopPreview: (bikeId: string) => void;
-  closeShopPreview: () => void;
-  renderShopPreview: (now: number) => void;
 
-  /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.js). */
+  /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.ts). */
   outfit: import('./outfit.js').OutfitColors;
-  outfitParts: {
-    helmetMat?: THREE.MeshStandardMaterial;
-    visorMat?: THREE.MeshStandardMaterial;
-    jacketMat?: THREE.MeshStandardMaterial;
-    stripeMat?: THREE.MeshStandardMaterial;
-    pantsMat?: THREE.MeshStandardMaterial;
-    bootsMat?: THREE.MeshStandardMaterial;
-    gloveMat?: THREE.MeshStandardMaterial;
-    soleMat?: THREE.MeshStandardMaterial;
-    skinMat?: THREE.MeshStandardMaterial;
-  };
-  getBikeMileage: (bikeId?: string) => number;
-  creditRunMileage: () => void;
-  resetRunMileage: () => void;
-  savePlayerStats: (force?: boolean) => void;
-  tickPlayerStats: (dt: number) => void;
-  resetRunPlayerStats: () => void;
-  onAchievementUnlock: (item: { id?: string; title?: string; icon?: string; level?: number; unlocked?: boolean; type?: string }) => void;
 
   // ---- Поля G, найденные по присваиваниям (scripts: сгенерировано, уточнять по мере работы) ----
-  /** Не найдено присваивание: кладётся в G иначе. */
-  GameState?: AnyFn;
-  /** js/sky.js */
-  MAX_ACTIVE_LAMPS: number;
-  /** js/roadside/index.js */
-  NUM_ROADSIDE_SLOTS: number;
-  /** js/roadside/index.js */
-  SLOT_STEP: number;
-  /** js/bike.js */
-  accentMat: THREE.MeshStandardMaterial;
-  /** js/bike.js */
-  applyVisualTuningToModel: AnyFn;
-  /** js/economy/index.ts */
-  applyWearToStats: AnyFn;
-  /** js/models/cockpit.js */
-  avengerCockpitGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  avengerCockpitTankGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  bikeCockpitDashScreen: THREE.Mesh;
-  /** js/models/cockpit.js */
-  bikeCockpitGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  bikeCockpitHandlebarGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  bikeCockpitTankGroup: THREE.Group;
-  /** js/bike.js */
-  bikeParts: AnyValue;
-  /** js/bike.js */
   bikeRoot: THREE.Group;
-  /** js/bike.js: []; */
-  bikeSpotLights: THREE.SpotLight[];
-  /** js/models/motorcycle/index.js */
-  bikeThirdPersonBody: THREE.Group;
-  /** js/models/motorcycle/index.ts */
-  bikeThirdPersonVariants: Record<BikeVariant, THREE.Group>;
-  /** js/models/motorcycle/index.ts */
-  bikeVariantGroups: { boxer: THREE.Group; avenger: THREE.Group };
-  /** js/models/motorcycle/index.ts */
-  bikeVersionGroups: Record<string, { chassis: THREE.Group; tp: THREE.Group; fender: THREE.Group; family: BikeVariant; style: string }>;
-  /** js/models/motorcycle/index.ts */
-  bikeWheelStyles: Record<string, { front: THREE.Group; rear: THREE.Group }>;
-  /** js/graphics.js: sanitizeBodycam((() => { */
   bodycam: BodycamSettings;
-  /** js/models/cockpit.js */
-  boxerCockpitGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  boxerCockpitTankGroup: THREE.Group;
-  /** js/camera/index.ts: new THREE.Vector3(0, 1.2, -32); */
-  camLookSmooth: THREE.Vector3;
-  /** js/camera/index.ts: new THREE.Vector3(0, 3.1, 6.4); */
-  camPosSmooth: THREE.Vector3;
-  /** js/camera/settings.ts */
-  camPreviewActive: boolean;
-  /** js/effects.ts */
-  clearFeed: () => void;
-  /** js/clouds.ts */
-  cloudMat: THREE.MeshLambertMaterial;
-  /** js/clouds.ts: clouds.list; */
-  clouds: CloudNode[];
-  /** js/ui/settings/index.ts */
   controlModeNotice?: string;
-  /** js/scene.js */
-  createCanvasTexture: (
-    w: number,
-    h: number,
-    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
-    repeatX?: number,
-    repeatY?: number,
-    isSRGB?: boolean
-  ) => THREE.CanvasTexture;
-  /** js/playerStats.js */
-  creditRunBiomeDistance: AnyFn;
-  /** js/bike.js: dashCanvas.getContext('2d'); */
-  dashCtx: CanvasRenderingContext2D;
-  /** js/bike.js */
-  dashTex: THREE.CanvasTexture;
-  /** js/economy/index.ts */
-  debugCreateOrder: AnyFn;
-  /** js/economy/index.ts */
-  debugOpenStop: AnyFn;
-  /** js/economy/index.ts */
-  debugPlaceAtExit: AnyFn;
-  /** Не найдено присваивание: кладётся в G иначе. */
-  debugRestoreStats?: AnyFn;
-  /** Не найдено присваивание: кладётся в G иначе. */
-  debugRoadRight?: AnyValue;
-  /** js/economy/index.ts */
-  debugStampExitTrack: AnyFn;
-  /** js/models/cockpit.js */
-  dominarCockpitGroup: THREE.Group;
-  /** js/models/cockpit.js */
-  dominarCockpitTankGroup: THREE.Group;
-  /** js/loop/index.ts: G.driftSmoke || []; */
-  driftSmoke: DriftSmokeParticle[];
-  /** js/effects.ts */
-  endSlowMo: () => void;
-  /** js/economy/index.ts */
-  exitPool: AnyValue;
-  /** js/loop/index.ts */
-  fastForward: typeof import('./loop/index.js').fastForward;
-  /** js/models/motorcycle/index.js */
-  frontWheelGroup: THREE.Group;
-  /** js/loop/index.ts */
-  gameClock: typeof import('./loop/index.js').gameClock;
-  /** js/scene.js */
-  getPlateMat: AnyFn;
-  /** js/playerStats.js */
-  getPlayerStats: AnyFn;
-  /** js/scene.js: createCanvasTexture(128, 128, (ctx, w, h) => { */
-  glowTex: THREE.CanvasTexture;
-  /** js/graphics.ts: вычисленный effectiveGraphics(graphics, loadLevel). */
-  draw: GraphicsSettings;
-  /** js/graphics.ts */
   graphics: GraphicsSettings;
-  /** js/catalog.ts */
-  hasUpgradeInstalled: (bikeId: string, upgId: string) => boolean;
-  /** js/catalog.ts */
-  hasUpgradeOwned: (bikeId: string, upgId: string) => boolean;
-  /** js/sky.js */
-  hemiLight: THREE.HemisphereLight;
-  /** js/effects.ts: []; */
-  jumpParticles: JumpParticle[];
-  /** js/roadside/models.js */
-  lampHeadMat: THREE.MeshStandardMaterial;
-  /** js/sky.js: []; */
-  lampLights: THREE.PointLight[];
-  /** js/ui/index.js: performance.now(); */
   lastTime: number;
-  /** js/structures.js: []; */
   megaStructures: THREE.Object3D[];
-  /** js/decor/scenery.js: MAT.mkadGlass; */
-  mkadGlassMat: AnyValue;
-  /** js/decor/scenery.js: MAT.mkadLight; */
-  mkadLightMat: AnyValue;
-  /** js/sky.js */
-  moonBody: THREE.Group;
-  /** js/lighting.ts */
-  nightGlow: number;
-  /** js/postfx/index.ts */
-  onLoadLevel: (level: number) => void;
-  /** js/pedestrians.js: []; */
-  pedestrians: AnyValue;
-  /** js/effects.ts */
-  playExitChime: (isFood: boolean) => void;
-  /** js/effects.ts */
-  playJumpSound: (type?: 'launch' | 'overfly', combo?: number) => void;
-  /** js/postfx/index.ts: { */
-  postFx: AnyValue;
-  /** js/models/cockpit.js */
-  pulsarCockpitGroup: THREE.Group;
-  /** js/catalog.ts */
-  purchaseUpgrade: (bike: BikeStats, upg: TuningUpgrade) => { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number };
-  /** js/effects.ts */
-  pushEvent: (ev: FeedEvent) => void;
-  /** js/effects.ts */
-  pushFeed: (text: string | number, tone?: string, level?: number) => void;
-  /** js/decor/embankment.ts */
-  quayLampMat: THREE.MeshLambertMaterial;
-  /** js/models/cockpit.js */
-  quteCockpitGroup: THREE.Group;
-  /** js/models/qute.js */
-  quteExteriorGroup: THREE.Group;
-  /** js/models/qute.js: []; */
-  quteFrontPivots: THREE.Object3D[];
-  /** js/models/cockpit.js: {}; */
-  /** js/models/cockpit.js */
-  quteSteeringWheelPivot: THREE.Group;
-  /** js/models/qute.js: []; */
-  quteWheels: THREE.Object3D[];
-  /** js/models/cockpit.js */
-  quteYuraInteriorNeon: THREE.Group;
-  /** js/weather.js */
-  rainMat: THREE.MeshBasicMaterial;
-  /** js/weather.js */
-  rainMesh: THREE.InstancedMesh;
-  /** js/structures.js: []; */
+  pedestrians: import('./pedestrians.ts').Pedestrian[];
   rampsPool: RampItem[];
-  /** js/models/motorcycle/index.js */
-  rearWheelGroup: THREE.Group;
-  /** js/structures.ts */
-  recycleRamps: () => void;
-  /** js/decor/cableBridge.js */
-  resetCableBridge: AnyFn;
-  /** js/loop/index.ts */
-  resetDriftSmoke: () => void;
-  /** js/structures.ts */
-  resetMegaStructures: () => void;
-  /** js/structures.ts */
-  resetRamps: () => void;
-  /** js/roadside/index.js */
-  /** js/effects.ts */
-  resetSlowMo: () => void;
-  /** js/effects.ts */
-  resetSlowMoJump: () => void;
-  /** js/roadReflection.ts */
-  resizeRoadReflection: () => void;
-  /** js/models/cockpit.js */
-  riderPivot: THREE.Group;
-  /** js/roadSurface/chunks.ts: { drawn, group, stats, lampsNear, sitesNear }; */
   roadChunks: RoadChunksApi;
-  /** js/roadSurface/index.ts: [G.M.road, rampMat]; */
   roadWetMats: THREE.MeshStandardMaterial[];
-  /** js/roadside/index.js: []; */
   roadsideSlots: RoadsideSlot[];
-  /** js/models/cockpit.js */
-  roundDashBezelGroup: THREE.Group;
-  /** js/ui/run.js */
   runIntro: number;
-  /** js/graphics.js: draw.shadows; */
-  shadowQuality?: GraphicsSettings['shadows'];
-  /** js/sky.js */
   skyDome: THREE.Mesh;
-  /** js/sky.js */
-  skyDomeMat: THREE.ShaderMaterial;
-  /** js/effects.js */
-  slowMoFactor: number;
-  /** js/effects.ts */
-  spawnOverflyParticles: (worldPos: THREE.Vector3) => void;
-  /** js/clouds.ts */
-  stormCloudGroup: THREE.Group;
-  /** js/clouds.ts */
-  stormCloudMat: THREE.MeshLambertMaterial;
-  /** js/clouds.ts: storm.list; */
-  stormClouds: CloudNode[];
-  /** js/loop/index.ts: G.stunt || blankStuntState(); */
   stunt: StuntState;
-  /** js/sky.js */
-  sunBody: THREE.Group;
-  /** js/sky.js */
-  sunLight: THREE.DirectionalLight;
-  /** js/clouds.ts */
-  syncCloudInstances: () => void;
-  /** js/camera/index.ts: follow.syncVehicleAndCameraVisibility; */
-  syncVehicleAndCameraVisibility: (forceMenuThirdPerson?: boolean) => void;
-  /** js/bike.js */
-  tailLightBrakeMat: THREE.MeshStandardMaterial;
-  /** js/bike.js */
-  tankMat: THREE.MeshStandardMaterial;
-  /** js/effects.ts */
-  tickFeed: (dt: number) => void;
-  /** js/effects.ts */
-  tickJumpParticles: (dt: number) => void;
-  /** js/controls/tilt.ts */
-  tiltCalibrationActive: boolean;
-  /** js/controls/tilt.ts */
-  tiltCalibrationAutoStop?: boolean;
-  /** js/controls/tilt.ts: []; */
-  tiltCalibrationSamples: { beta: number; gamma: number }[];
-  /** js/controls/tilt.ts */
-  tiltHandler: ((e: DeviceOrientationEvent) => void) | null;
-  /** js/atmosphere.ts */
   todCycleTime: number;
   /** Отладка: зафиксировать время суток (0…1). */
   todHold?: number | null;
-  /** js/camera/index.ts: follow.toggleCameraMode; */
-  toggleCameraMode: () => void;
-  /** js/catalog.ts */
-  toggleUpgrade: (bike: BikeStats, upg: TuningUpgrade) => { ok: boolean; installed: boolean };
-  /** js/playerStats.js */
-  trackBikeBought: AnyFn;
-  /** js/playerStats.js */
-  trackBiomeVisitByIndex: AnyFn;
-  /** js/playerStats.js */
-  trackFlightDistance: AnyFn;
-  /** js/playerStats.js */
-  trackFuelTowCall: AnyFn;
-  /** js/playerStats.js */
-  trackFuelTowRefusal: AnyFn;
-  /** js/playerStats.js */
-  trackMaxCombo: AnyFn;
-  /** js/playerStats.js */
-  trackMaxSpeed: AnyFn;
-  /** js/playerStats.js */
-  trackStoRepair: AnyFn;
-  /** js/playerStats.js */
-  trackStoppieDistance: AnyFn;
-  /** js/playerStats.js */
-  trackSuccessfulDelivery: AnyFn;
-  /** js/playerStats.js */
-  trackWheelieDistance: AnyFn;
-  /** js/models/vehicles/kit.js */
-  trafficAmberMat: AnyValue;
-  /** js/models/vehicles/kit.js */
-  trafficBrakeMat: AnyValue;
-  /** js/models/vehicles/kit.js */
-  trafficDrlMat: AnyValue;
-  /** js/traffic/exhaust.ts: { points, particles, pixelScaleUniform } */
-  trafficExhaust: TrafficExhaustSystem;
-  /** js/models/vehicles/kit.js */
-  trafficGlowMat?: AnyValue;
-  /** js/models/vehicles/kit.js */
-  trafficHeadMat: AnyValue;
-  /** js/models/vehicles/kit.js */
-  trafficReverseMat: AnyValue;
-  /** js/models/vehicles/kit.js */
-  trafficTailMat: AnyValue;
-  /** js/highbeam.ts */
-  triggerHighBeam: () => void;
-  /** js/effects.ts */
-  triggerSlowMo: () => void;
-  /** js/atmosphere.ts */
-  tunnelBiomeWeight?: number;
-  /** js/atmosphere.ts */
-  updateAtmosphereAndTimeOfDay: (dt: number, playerS: number) => void;
-  /** js/decor/cableBridge.js */
-  updateCableBridge: AnyFn;
-  /** js/camera/index.ts: createDashboard(); */
-  updateCockpitDashboard: UpdateCockpitDashboardFn;
-  /** js/decor/embankment.ts */
-  updateEmbankment: (dt?: number) => void;
-  /** js/camera/index.ts: follow.updateFollowCamera; */
-  updateFollowCamera: (dt: number, profile: Readonly<VehicleHandlingProfile>) => void;
-  /** js/lighting.ts */
-  updateFrameLighting: () => void;
-  /** js/decor/live.js */
-  updateLiveDecor: AnyFn;
-  /** js/structures.ts */
-  updateMegaStructures: (dt: number) => void;
-  /** js/pedestrians.js */
-  updatePedestrians: AnyFn;
-  /** js/roadReflection.ts */
-  updateRoadReflection: (dt: number) => void;
-  /** js/roadSurface/index.ts */
-  updateRoadSurface: (playerS: number) => void;
-  /** js/roadside/index.js */
-  updateRoadside: () => void;
-  /** js/effects.ts */
-  updateSlowMo: (realDt: number) => number;
-  /** js/traffic/index.ts */
-  updateTraffic: typeof import('./traffic/index.js').updateTraffic;
-  /** js/traffic/exhaust.ts */
-  updateTrafficExhaust: typeof import('./traffic/exhaust.js').updateTrafficExhaust;
-  /** Отладка: зафиксировать погоду (выставляют проверки и консоль). */
-  weatherHold?: 'clear' | 'cloud' | 'rain' | null;
-  /** js/decor/scenery.js */
-  windmillHubTemplate: AnyFn;
-  /** js/roadside/models.js */
-  windowLitMat: THREE.MeshStandardMaterial;
-  /** js/models/qute.js: []; */
-  yuraFlames: THREE.Object3D[];
-  /** js/models/qute.js */
-  yuraTuningGroup: THREE.Group;
-  /** js/bike.js */
-  yuraUnderGlowLight: THREE.PointLight;
 }
 
-/** Трамплин на дороге (js/structures.js). */
+/** Трамплин на дороге (js/structures.ts). */
 export interface RampItem {
   mesh: THREE.Group;
   width: number;

@@ -7,6 +7,7 @@
 import { G } from '../state.js';
 import { dom } from './dom.js';
 import { hideTiltHints } from './ui.js';
+import { triggerHighBeam } from '../highbeam.js';
 
 type TiltZone = 'gas' | 'brake';
 
@@ -79,7 +80,7 @@ export function bindZones(): void {
   dom.flashBtn.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
-    G.triggerHighBeam();
+    triggerHighBeam();
     dom.flashBtn.classList.add('on');
     window.setTimeout(() => dom.flashBtn.classList.remove('on'), 140);
   });

@@ -15,8 +15,28 @@ import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
 import { resetAmbulance } from '../ambulance/index.js';
-import { resetBiomeRun, updateBiome } from '../biome.js';
+import { biomeState, resetBiomeRun, showBiomeBanner, updateBiome } from '../biome.js';
 import { creditSeasonPassDistance, resetRunSeasonPass } from '../seasonPass.js';
+import { creditRunBiomeDistance, resetRunPlayerStats, savePlayerStats } from '../playerStats.js';
+import { creditRunMileage, resetRunMileage } from '../mileage.js';
+import { clearFeed, resetSlowMo } from '../effects.js';
+import { saveGarage, selectedBike } from '../catalog.js';
+import { stopTilt } from '../controls/tilt.js';
+import { startTiltSession } from '../controls/mode.js';
+import { resetDriftSmoke } from '../loop/driftSmoke.js';
+import { resetWeather } from '../weather.js';
+import { syncControlUi } from '../controls/ui.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { renderMainMenu } from './mainMenu.js';
+import { resetRepair } from '../repair/index.js';
+import { prepareRunEconomy } from '../economy/index.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { resetMegaStructures, resetRamps } from '../structures.js';
+import { closeShopPreview } from '../shopPreview.js';
+import { START_LANE } from '../roads/drive.js';
+import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
+import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/index.js';
+import { BIOMES } from '../engine/world/biomes.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -42,46 +62,46 @@ function nextRunSeed(): number {
 export function startGame(): void {
   seedRun(nextRunSeed());
   G.runSeed = currentRunSeed();
-  G.closeShopPreview();
+  closeShopPreview();
   G.currentScreen = 'playing';
   G.started = true;
   G.ended = false;
   G.gearbox = initialGearboxState();
-  if (isWalkerBike(G.selectedBike())) {
+  if (isWalkerBike(selectedBike())) {
     G.walkerStep = initialWalkerState();
-    if (G.bikeThirdPersonRig) G.bikeThirdPersonRig.applyWalk(0);
+    bikeThirdPersonRig.applyWalk(0);
   }
-  if (G.audio) G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
-  G.resetSlowMo();
-  G.resetWeather();
+  G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
+  resetSlowMo();
+  resetWeather();
   resetAmbulance();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
   // Кусок, не дописанный до аварии/выхода, зачисляем до обнуления заезда.
-  G.creditRunMileage();
-  G.resetRunMileage();
-  G.creditRunBiomeDistance();
+  creditRunMileage();
+  resetRunMileage();
+  creditRunBiomeDistance();
   creditSeasonPassDistance();
-  G.resetRunPlayerStats();
-  G.resetDriftSmoke();
-  resetRun(G, G.START_LANE);
+  resetRunPlayerStats();
+  resetDriftSmoke();
+  resetRun(G, START_LANE);
   resetRunSeasonPass();
   G.laneAssistTarget = null;
   updateBiome(0);
-  if (G.biomeState && G.showBiomeBanner) G.showBiomeBanner(G.biomeState.dominant);
+  if (biomeState) showBiomeBanner(BIOMES[biomeState.dominant] ?? BIOMES[0]);
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  G.clearFeed();
+  clearFeed();
 
-  for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
-    G.roadsideSlots[i].s = i * G.SLOT_STEP - 20;
+  for (let i = 0; i < NUM_ROADSIDE_SLOTS; i++) {
+    G.roadsideSlots[i].s = i * SLOT_STEP - 20;
   }
   // Трамплины и конструкции встают на дороги нового заезда (якоря).
-  G.resetMegaStructures();
-  G.resetRamps();
+  resetMegaStructures();
+  resetRamps();
   for (let i = 0; i < G.pedestrians.length; i++) {
     G.pedestrians[i].roadId = null;
   }
@@ -92,11 +112,11 @@ export function startGame(): void {
   for (let i = 0; i < G.trafficPool.length; i++) {
     // Полосу выбирает пул под текущий биом; жёсткий i % 4 оставлял
     // машины вне массива полос на горной дороге и на МКАД.
-    G.resetTrafficVehicle(G.trafficPool[i], 38 + i * 24);
+    resetTrafficVehicle(G.trafficPool[i], 38 + i * 24);
   }
 
-  G.prepareRunEconomy();
-  G.resetRepair();
+  prepareRunEconomy();
+  resetRepair();
 
   // Меню гаснет под вуалью, экспозиция и камера догоняют уже в заезде.
   G.runIntro = 1;
@@ -111,9 +131,9 @@ export function startGame(): void {
   $('overlay').style.display = 'none';
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
-  G.startTiltSession();
-  G.syncControlUi();
-  G.syncVehicleAndCameraVisibility(false);
+  startTiltSession();
+  syncControlUi();
+  syncVehicleAndCameraVisibility(false);
 
   // Подсказки управления — только первые заезды: дальше игрок их знает.
   const hint = $('hint');
@@ -143,21 +163,21 @@ export function crashGame(): void {
     G.audio.playSfx('crash');
     G.audio.stopRun();
   }
-  G.resetSlowMo();
-  G.resetWeather();
+  resetSlowMo();
+  resetWeather();
   resetAmbulance();
-  G.stopTilt();
+  stopTilt();
   if (navigator.vibrate) navigator.vibrate(40);
 
-  G.creditRunMileage();
-  G.creditRunBiomeDistance();
+  creditRunMileage();
+  creditRunBiomeDistance();
   creditSeasonPassDistance();
-  G.savePlayerStats(true);
+  savePlayerStats(true);
   const earned = creditRun(G.score, G.bankedOrderRun);
   G.bankPoints += earned;
   G.bankedOrderRun = 0;
-  G.saveGarage();
-  G.persistBiome();
+  saveGarage();
+  G.roads.persist();
 
   $('hud').hidden = true;
   $('tp-hud').hidden = true;
@@ -165,7 +185,7 @@ export function crashGame(): void {
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  G.clearFeed();
+  clearFeed();
 
   showScreen('sheet', sheet({
     title: 'Авария',
@@ -183,5 +203,5 @@ export function crashGame(): void {
   }), { tone: 'danger' });
 
   $('crash-restart').addEventListener('click', startGame);
-  $('crash-menu').addEventListener('click', G.renderMainMenu);
+  $('crash-menu').addEventListener('click', renderMainMenu);
 }

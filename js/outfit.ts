@@ -1,5 +1,7 @@
+import { outfitParts } from './outfitRig.js';
 import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
+import { getPlayerStats } from './playerStats.js';
 
 type OutfitPart = 'helmet' | 'jacket' | 'pants' | 'boots';
 
@@ -40,8 +42,8 @@ const OUTFIT_PART_KEYS: readonly OutfitPart[] = ['helmet', 'jacket', 'pants', 'b
 
 function getOutfitAchLevel(part: OutfitPart): number | null {
   const achId = OUTFIT_ACH_MAP[part];
-  if (!achId || typeof G.getPlayerStats !== 'function') return null;
-  const stats = G.getPlayerStats();
+  if (!achId) return null;
+  const stats = getPlayerStats();
   const a = Array.isArray(stats?.achievements)
     ? stats.achievements.find((x: { id?: string }) => x.id === achId)
     : null;
@@ -90,7 +92,7 @@ export function saveOutfit(outfit: unknown): void {
 export function applyOutfit(outfit: unknown): OutfitColors {
   const o = normalizeOutfit(outfit);
   G.outfit = o;
-  const parts = G.outfitParts;
+  const parts = outfitParts;
   if (!parts) return o;
   if (parts.helmetMat) parts.helmetMat.color.set(o.helmet);
   if (parts.jacketMat) parts.jacketMat.color.set(o.jacket);

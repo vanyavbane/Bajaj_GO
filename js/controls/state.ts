@@ -1,0 +1,67 @@
+/* =========================================================================
+ * УПРАВЛЕНИЕ: СОСТОЯНИЕ
+ * -------------------------------------------------------------------------
+ * Датчик наклона и экранный стик. Пишут controls/ и input.ts, читает кадр.
+ * Модуль без импортов: его можно подключать откуда угодно без циклов.
+ * ========================================================================= */
+
+/** Датчик наклона: доступность, настройки, калибровка, сглаженное значение. */
+export interface TiltState {
+  available: boolean;
+  /** Последнее сырое событие deviceorientation. */
+  raw: { beta: number; gamma: number; alpha: number };
+  sensitivity: number;
+  invert: boolean;
+  calibration: { beta: number; gamma: number; calibratedAt: number; axis: 'beta' | 'gamma' | ''; angle: number };
+  smoothed: number;
+  /** Текущая ориентация экрана (0/90/180/270) и выбранная по ней ось наклона. */
+  orientationAngle: number;
+  axis: 'beta' | 'gamma';
+  gotEvent: boolean;
+  eventCount: number;
+  lastEventAt: number;
+  active: boolean;
+  startedAt: number;
+  calibrating: boolean;
+  calibrationAutoStop: boolean;
+  calibrationSamples: { beta: number; gamma: number }[];
+}
+
+export const tilt: TiltState = {
+  available: false,
+  raw: { beta: 0, gamma: 0, alpha: 0 },
+  sensitivity: 1,
+  invert: false,
+  calibration: { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 },
+  smoothed: 0,
+  orientationAngle: 0,
+  axis: 'gamma',
+  gotEvent: false,
+  eventCount: 0,
+  lastEventAt: 0,
+  active: false,
+  startedAt: 0,
+  calibrating: false,
+  calibrationAutoStop: false,
+  calibrationSamples: [],
+};
+
+/** Экранный стик и свайп: руль, газ, тормоз, удержание. */
+export interface StickState {
+  /** −1…1, горизонталь джойстика. */
+  steer: number;
+  gas: boolean;
+  brake: boolean;
+  /** Палец на стике. Пока его нет, рулят клавиши. */
+  held: boolean;
+  /** Идёт ли свайп-руление на #view (перебивает наклон). */
+  swipeActive: boolean;
+}
+
+export const stick: StickState = {
+  steer: 0,
+  gas: false,
+  brake: false,
+  held: false,
+  swipeActive: false,
+};

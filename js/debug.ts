@@ -1,7 +1,37 @@
 import { button } from '@bajajgo/design';
 import { ambulanceSnapshot, resetAmbulance, startAmbulance } from './ambulance/index.js';
 import { devToolsEnabled } from './dev-flag.js';
+import { closeOverlayToGame } from './economy/overlay.js';
+import { placeAtStop, syncStopTrack } from './economy/stops/index.js';
+import { BIOMES } from './engine/world/biomes.js';
 import { G } from './state.js';
+import { getSeasonPass } from './seasonPass.js';
+import { environmentStats } from './render/environment.js';
+import { fastForward, gameClock } from './loop/index.js';
+import { pushEvent, pushFeed } from './effects.js';
+import { selectedBike } from './catalog.js';
+import { weather } from './weather.js';
+import { startGame } from './ui/run.js';
+import { renderMainMenu } from './ui/mainMenu.js';
+import { onAchievementUnlock } from './ui/achievementToast.js';
+import { showEcoToast } from './economy/overlay.js';
+import { handleAccident } from './economy/accident.js';
+import { togglePause } from './economy/pause.js';
+import { openStopMenu } from './economy/menus.js';
+import { createOrder } from './economy/orders.js';
+import { setControlMode, setTiltInvert, setTiltSensitivity } from './controls/mode.js';
+import { syncControlUi } from './controls/ui.js';
+import { resetTrafficVehicle } from './traffic/spawn.js';
+import { chooseGraphics, setGraphicsLoad } from './graphics.js';
+import { repairNextS, repairProgress, spawnRepair } from './repair/index.js';
+import { restoreStats } from './economy/index.js';
+import { exitPool } from './economy/stops/index.js';
+import { frameProfile, renderFrame } from './render/frame.js';
+import { syncVehicleAndCameraVisibility, toggleCameraMode } from './camera/follow.js';
+import { START_LANE } from './roads/drive.js';
+import { biomeDominant, biomeTransition } from './biome.js';
+import { tilt } from './controls/state.js';
+import { visitCounts } from './roads/save.js';
 
 type KeyName = 'left' | 'right' | 'gas' | 'brake';
 
@@ -96,15 +126,15 @@ export function initDebug(): void {
       laneIdx: ev.laneIdx,
       length: round(ev.length, 1),
       biome: ev.biome || '',
-      progress: round(G.repairProgress, 1),
-      next: round(G.repairNextS, 1),
+      progress: round(repairProgress, 1),
+      next: round(repairNextS, 1),
       queue: G.trafficPool ? G.trafficPool.filter((car) => car && car.repairQueued).length : 0,
     };
   }
 
   function snapshot() {
     const info = G.renderer && G.renderer.info;
-    const bike = G.selectedBike ? G.selectedBike() : null;
+    const bike = selectedBike();
     return {
       fps,
       screen: G.currentScreen,
@@ -127,9 +157,9 @@ export function initDebug(): void {
       graphics: G.graphics || null,
       biome: {
         current: G.currentBiome,
-        dominant: G.biomeDominant,
-        transition: G.biomeTransition || null,
-        visits: Array.isArray(G.visitCounts) ? G.visitCounts.slice() : null,
+        dominant: biomeDominant,
+        transition: biomeTransition || null,
+        visits: Array.isArray(visitCounts) ? visitCounts.slice() : null,
       },
       road: roadState(),
       repair: repairSnapshot(),
@@ -163,7 +193,7 @@ export function initDebug(): void {
   }
 
   function ride(ms = 1200) {
-    if (!G.started && G.startGame) G.startGame();
+    if (!G.started && startGame) startGame();
     setKeys({ gas: true, brake: false, left: false, right: false });
     const trace: Array<ReturnType<typeof sample>> = [];
     const startedAt = performance.now();
@@ -180,12 +210,12 @@ export function initDebug(): void {
 
   /** Снимок текущего состояния. Сначала рисует кадр: после перемотки (fastForward) холст ещё старый. */
   function frame(): string {
-    if (G.renderFrame) G.renderFrame(1 / 60);
+    renderFrame(1 / 60);
     return G.renderer.domElement.toDataURL('image/jpeg', 0.6);
   }
 
   function feed(text: string, tone?: string, level?: number) {
-    G.pushFeed(text, tone, level);
+    pushFeed(text, tone, level);
     const root = document.getElementById('event-feed');
     return {
       count: root ? root.children.length : 0,
@@ -196,15 +226,15 @@ export function initDebug(): void {
   function replayAfterMenu() {
     setKeys({ gas: false, brake: false, left: false, right: false });
     G.playerS = 2500;
-    G.laneOffset = G.START_LANE;
-    if (G.debugStampExitTrack) G.debugStampExitTrack();
-    G.startGame();
+    G.laneOffset = START_LANE;
+    syncStopTrack();
+    startGame();
     return { playerS: G.playerS, lane: G.laneOffset, modal: !!G.uiModal };
   }
 
   function placeAtExit(inside: 'before' | boolean, speed?: number) {
     setKeys({ gas: false, brake: false, left: false, right: false });
-    const placed = G.debugPlaceAtExit ? G.debugPlaceAtExit(inside) : null;
+    const placed = placeAtStop(inside, closeOverlayToGame);
     if (speed != null && Number.isFinite(Number(speed))) G.speed = Number(speed);
     return placed;
   }
@@ -257,7 +287,7 @@ export function initDebug(): void {
     if (lane != null && Number.isFinite(Number(lane))) G.laneOffset = Number(lane);
     G.lateralVelocity = 0;
     G.slipDriftVel = 0;
-    if (G.debugStampExitTrack) G.debugStampExitTrack();
+    syncStopTrack();
     return {
       playerS: round(G.playerS, 1),
       lane: round(G.laneOffset, 2),
@@ -300,7 +330,7 @@ export function initDebug(): void {
   /** Начать заезд заново: новая сеть дорог в текущем биоме. */
   function startAt(_meters?: number, viewMode?: string) {
     if (viewMode) view(viewMode);
-    if (G.startGame) G.startGame();
+    startGame();
     return {
       playerS: round(G.playerS, 1),
       road: roadState(),
@@ -310,28 +340,25 @@ export function initDebug(): void {
 
   /** Принудительный дождь для проверки мокрого асфальта. */
   function forceWeather(on = true) {
-    if (!G.weather) return null;
-    G.weather.raining = !!on;
-    G.weather.rain = on ? 1 : 0;
-    G.weather.cloud = on ? 1 : 0;
-    G.weather.wet = on ? 1 : 0;
-    G.weather.rainEndsAt = on ? 1e9 : 0;
-    G.weather.nextRainAt = on ? 0 : 1e9;
+    weather.raining = !!on;
+    weather.rain = on ? 1 : 0;
+    weather.cloud = on ? 1 : 0;
+    weather.wet = on ? 1 : 0;
+    weather.rainEndsAt = on ? 1e9 : 0;
+    weather.nextRainAt = on ? 0 : 1e9;
     const road = G.M && G.M.road;
     return {
-      raining: G.weather.raining,
-      wet: G.weather.wet,
+      raining: weather.raining,
+      wet: weather.wet,
       roadRoughness: road ? round(road.roughness, 3) : null,
       roadMetalness: road ? round(road.metalness, 3) : null,
-      roadRightRoughness: G.debugRoadRight ? round(G.debugRoadRight.roughness, 3) : null,
-      roadRightMetalness: G.debugRoadRight ? round(G.debugRoadRight.metalness, 3) : null,
     };
   }
 
   /** Переключает вид камеры без похода в настройки. */
   function view(mode?: string) {
     const want = mode === 'cockpit' ? 'cockpit' : 'third';
-    if (G.cameraMode !== want && G.toggleCameraMode) G.toggleCameraMode();
+    if (G.cameraMode !== want) toggleCameraMode();
     return {
       cameraMode: G.cameraMode,
       parent: G.camera && G.camera.parent ? (G.camera.parent === G.scene ? 'scene' : 'rider') : null,
@@ -340,12 +367,12 @@ export function initDebug(): void {
 
   /** Принудительный ремонт в заданной точке: s — центр зоны, не позиция байка. */
   function forceRepair(options?: unknown) {
-    if (!G.started && G.startGame) G.startGame();
+    if (!G.started && startGame) startGame();
     const opts = (options && typeof options === 'object' ? options : {}) as { s?: number; [k: string]: unknown };
     const targetS = Number(opts.s);
     if (Number.isFinite(targetS) && targetS > 0) G.playerS = Math.max(0, targetS - 200);
     if (Number.isFinite(G.accidentCooldown)) G.accidentCooldown = 0;
-    const spawned = G.spawnRepair ? G.spawnRepair(opts) : false;
+    const spawned = spawnRepair(opts);
     return { spawned, ...repairSnapshot() };
   }
 
@@ -360,7 +387,7 @@ export function initDebug(): void {
     G.lateralVelocity = 0;
     G.slipDriftVel = 0;
     G.accidentCooldown = 0;
-    if (G.debugStampExitTrack) G.debugStampExitTrack();
+    syncStopTrack();
     return {
       playerS: round(G.playerS, 1),
       lane: round(G.laneOffset, 2),
@@ -370,9 +397,9 @@ export function initDebug(): void {
 
   (window as Window & { __bajaj?: unknown }).__bajaj = {
     /** Перемотка без рисования: секунды игрового времени за доли секунды. */
-    fastForward: (seconds: number, step?: number) => G.fastForward(Number(seconds) || 0, step),
+    fastForward: (seconds: number, step?: number) => fastForward(Number(seconds) || 0, step),
     /** Игровое время, мс: идёт и в перемотке. */
-    clock: () => G.gameClock(),
+    clock: () => gameClock(),
     /** На сколько метров байк за кромкой асфальта под ним (0 — на асфальте). Правило для всех проверок. */
     offAsphalt: () => {
       const sec = G.roads.section(G.playerS);
@@ -387,7 +414,21 @@ export function initDebug(): void {
     resetAmbulance: () => resetAmbulance(),
     /** Дороги: где байк, маршрут, развязка и вся сеть. console.log(__bajaj.roads().text) */
     roads: () => G.roads.snapshot(),
-    restoreStats: () => (G.debugRestoreStats ? G.debugRestoreStats() : null),
+    restoreStats,
+    /** Остановки на трассе: тип и место. */
+    exitPool,
+    // Действия игры для сценариев проверок и снимков интерфейса.
+    startGame, renderMainMenu, togglePause, closeOverlayToGame, showEcoToast, handleAccident,
+    setControlMode, setTiltSensitivity, setTiltInvert, syncControlUi, onAchievementUnlock,
+    resetTrafficVehicle, chooseGraphics, renderFrame, frameProfile, syncVehicleAndCameraVisibility, environmentStats, getSeasonPass, setGraphicsLoad, pushEvent,
+    /** Живое состояние погоды: проверки ставят влажность напрямую. */
+    weather,
+    BIOMES,
+    tilt,
+    /** Активный заказ: с ним ДТП открывает окно лекарств, а не кончает заезд. */
+    createOrder: (name = 'Проверка') => createOrder(name),
+    /** Меню остановки по типу (fuel, sto, tuning, rest_N). */
+    openStop: (type: string) => openStopMenu({ type }),
     // Только в режиме `?debug`: живое состояние. В обычном собранном файле
     // объекта нет, поэтому на игру это не влияет.
     G,

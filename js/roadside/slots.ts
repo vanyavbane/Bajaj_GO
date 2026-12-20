@@ -2,22 +2,23 @@
  * ОБОЧИНА: СЛОТЫ ВДОЛЬ ТРАССЫ
  * -------------------------------------------------------------------------
  * 24 слота через 20 м: щиты через один, порталы. Создаются один раз; кадр
- * (index.js) переставляет их вперёд по маршруту. Дома и фонари — js/decor/city.js.
+ * (index.js) переставляет их вперёд по маршруту. Дома и фонари — js/decor/city.ts.
  * ========================================================================= */
 import * as THREE from 'three';
 import type { RoadsideSlot } from '../game-state.js';
 import { G } from '../state.js';
 import type { RoadsideModels } from './models.js';
+import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from './index.js';
 
 /** Создаёт слоты и кладёт их в G.roadsideSlots. */
 export function buildRoadsideSlots(
   { createBillboardMesh }: RoadsideModels,
   biomeSignTextures: THREE.Texture[][]
 ): void {
-  for (let i = 0; i < G.NUM_ROADSIDE_SLOTS; i++) {
+  for (let i = 0; i < NUM_ROADSIDE_SLOTS; i++) {
     const slot: RoadsideSlot = {
       idx: i,
-      s: i * G.SLOT_STEP,
+      s: i * SLOT_STEP,
       billboard: null,
       portal: null
     };

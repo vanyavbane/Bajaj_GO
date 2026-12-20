@@ -15,6 +15,10 @@ import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/index.js';
 import { eco, saveEco } from './store.js';
 import { runStream } from '../engine/random.js';
+import { trackSuccessfulDelivery } from '../playerStats.js';
+import { saveGarage } from '../catalog.js';
+import { placeOnRoad } from '../road.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 /** Случайность подсистемы «orders»: свой поток от зерна заезда. */
 const ordersRandom = runStream('orders');
@@ -30,7 +34,7 @@ export function buildDeliveryMarker(): void {
   pole.position.y = 2.3;
   deliveryMarker.add(pole);
 
-  const flagTex = G.createCanvasTexture(256, 128, (ctx, w, h) => {
+  const flagTex = createCanvasTexture(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#16304a';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#c8a05a';
@@ -67,7 +71,7 @@ export function updateDeliveryMarker(): void {
     deliveryMarker.visible = true;
     const lat = stopLane(order.targetS, 1);
     deliveryParkS = placeIfMoved(deliveryParkS, order.targetS, (s) => {
-      G.placeOnRoad(deliveryMarker, s, lat, 0);
+      placeOnRoad(deliveryMarker, s, lat, 0);
     }, Math.round(lat * 50) + G.roads.version * 1e5);
   } else {
     deliveryMarker.visible = false;
@@ -90,7 +94,7 @@ export function createOrder(restaurantName: string): DeliveryOrder {
     penaltyApplied: false
   };
   eco.order = order;
-  if (G.audio) G.audio.playSfx('order_pickup');
+  G.audio.playSfx('order_pickup');
   saveEco();
   return order;
 }
@@ -106,8 +110,8 @@ export function tickOrder(dt: number): void {
     const penalty = latePenalty(G.bankPoints, order.baseReward);
     G.bankPoints -= penalty;
     order.penaltyApplied = true;
-    if (G.audio) G.audio.playSfx('order_fail');
-    G.saveGarage();
+    G.audio.playSfx('order_fail');
+    saveGarage();
     saveEco();
     showEcoToast(`−${rubles(penalty)}`, true, 'просрочка · всё равно доставь');
   }
@@ -125,11 +129,11 @@ function deliverOrder(): void {
   // bankedOrderRun не даёт зачислить её повторно в конце заезда.
   G.bankPoints += reward;
   G.bankedOrderRun += reward;
-  G.trackSuccessfulDelivery();
+  trackSuccessfulDelivery();
   eco.order = null;
   deliveryMarker.visible = false;
-  if (G.audio) G.audio.playSfx('order_deliver');
-  G.saveGarage();
+  G.audio.playSfx('order_deliver');
+  saveGarage();
   saveEco();
   showEcoToast(`+${rubles(reward)}`, false, 'заказ доставлен');
 }

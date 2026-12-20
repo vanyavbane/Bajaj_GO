@@ -6,11 +6,11 @@
  * ========================================================================= */
 import { canvasFont, iconPaths } from '@bajajgo/design';
 import type * as THREE from 'three';
-import { G } from '../../state.js';
 import {
   EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_META, EXIT_TYPES,
   type ExitType, isHospitalExit, isRestaurantExit
 } from '../catalog.js';
+import { createCanvasTexture } from '../../render/canvasTexture.js';
 
 export interface StopTextureSet {
   signs: Record<string, { right: THREE.CanvasTexture; left: THREE.CanvasTexture }>;
@@ -23,8 +23,7 @@ let textures: StopTextureSet | null = null;
 
 /** Текстуры остановок: после buildStopTextures(). */
 export function stopTextures(): StopTextureSet {
-  if (!textures) buildStopTextures();
-  return textures!;
+  return textures ?? buildStopTextures();
 }
 
 /** Уменьшает кегль, пока строка не влезет в отведённую ширину. */
@@ -86,7 +85,7 @@ function paintIcon(
 
 function buildExitSignTexture(type: ExitType, side: number): THREE.CanvasTexture {
   const meta = EXIT_META[type];
-  return G.createCanvasTexture(512, 160, (ctx, w, h) => {
+  return createCanvasTexture(512, 160, (ctx, w, h) => {
     ctx.fillStyle = '#101620';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#486090';
@@ -121,7 +120,7 @@ function buildExitSignTexture(type: ExitType, side: number): THREE.CanvasTexture
 
 /** Белая текстура зоны: цвет задаёт material.color (зелёный/жёлтый). */
 function buildExitZoneTexture(): THREE.CanvasTexture {
-  return G.createCanvasTexture(256, 288, (ctx, w, h) => {
+  return createCanvasTexture(256, 288, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
     const glow = ctx.createRadialGradient(w / 2, h / 2, 16, w / 2, h / 2, w * 0.72);
@@ -174,7 +173,7 @@ function exitAccent(type: ExitType): string {
 function buildExitIconTexture(type: ExitType): THREE.CanvasTexture {
   const color = exitAccent(type);
   const glyph = EXIT_HINT_ICONS[type];
-  return G.createCanvasTexture(256, 256, (ctx, w, h) => {
+  return createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.shadowColor = color;
     ctx.shadowBlur = 34;
@@ -195,7 +194,7 @@ function buildExitIconTexture(type: ExitType): THREE.CanvasTexture {
 function buildExitLabelTexture(type: ExitType): THREE.CanvasTexture {
   const color = exitAccent(type);
   const title = EXIT_HINT_LABELS[type];
-  return G.createCanvasTexture(512, 128, (ctx, w, h) => {
+  return createCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(8,14,23,0.82)';
     roundRectPath(ctx, 6, 12, w - 12, h - 24, 20);
@@ -217,7 +216,7 @@ function buildExitLabelTexture(type: ExitType): THREE.CanvasTexture {
 }
 
 /** Все текстуры остановок: строятся один раз, когда сцена уже есть. */
-export function buildStopTextures(): void {
+export function buildStopTextures(): StopTextureSet {
   const signs: Record<string, { right: THREE.CanvasTexture; left: THREE.CanvasTexture }> = {};
   const icons: Record<string, THREE.CanvasTexture> = {};
   const labels: Record<string, THREE.CanvasTexture> = {};
@@ -227,4 +226,5 @@ export function buildStopTextures(): void {
     labels[t] = buildExitLabelTexture(t);
   }
   textures = { signs, zone: buildExitZoneTexture(), icons, labels };
+  return textures;
 }

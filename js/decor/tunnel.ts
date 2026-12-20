@@ -11,11 +11,12 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import type { roadPlace } from './place.js';
+import { BIOMES } from '../engine/world/biomes.js';
 
 type RoadPlace = ReturnType<typeof roadPlace>;
 type SinkFn = (kind: string, matrix: THREE.Matrix4) => void;
 
-const TUNNEL_ID = (): number => (G.BIOMES || []).findIndex((b: { id: string }) => b.id === 'tunnel');
+const TUNNEL_ID = (): number => (BIOMES || []).findIndex((b: { id: string }) => b.id === 'tunnel');
 const STEP = 10;           // шаг сегмента оболочки, м
 const LAMP_STEP = 18;      // шаг ламп, м
 

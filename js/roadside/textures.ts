@@ -5,7 +5,7 @@
  * ========================================================================= */
 import { BIOMES, PROCEDURAL_BOARDS } from '../engine/world/biomes.js';
 import type * as THREE from 'three';
-import { G } from '../state.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -90,7 +90,7 @@ export function buildRoadsideTextures() {
         ctx.fillStyle = '#ffffff'; ctx.font = '700 24px Arial'; ctx.fillText('ДЛЯ ЗАРЯЖЕННЫХ QUTE', 26, 126);
       }
     ];
-    for (const fn of specs) billboardTextures.push(G.createCanvasTexture(512, 192, fn));
+    for (const fn of specs) billboardTextures.push(createCanvasTexture(512, 192, fn));
     if (billboardTextures.length !== PROCEDURAL_BOARDS) {
       throw new Error(`Процедурных щитов ${billboardTextures.length}, каталог ждёт ${PROCEDURAL_BOARDS}`);
     }
@@ -102,7 +102,7 @@ export function buildRoadsideTextures() {
     const mark = arrows === 2 ? '  ⬇  ⬇' : '  ⬇';
     const titleSize = arrows === 2 ? 32 : 30;
     const subSize = arrows === 2 ? 24 : 22;
-    return G.createCanvasTexture(512, 140, (ctx, w, h) => {
+    return createCanvasTexture(512, 140, (ctx, w, h) => {
       ctx.fillStyle = '#006b2d'; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, w - 12, h - 12);
       ctx.fillStyle = '#ffffff'; ctx.font = `900 ${titleSize}px Arial`; ctx.textAlign = 'center';

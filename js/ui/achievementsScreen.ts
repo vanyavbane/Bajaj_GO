@@ -9,6 +9,8 @@ import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 import type { AchievementDef } from '../achievements.js';
+import { getPlayerStats } from '../playerStats.js';
+import { renderMainMenu } from './mainMenu.js';
 
 const $ = G.$;
 
@@ -33,7 +35,7 @@ function achievementValueText(def: AchievementDef, value: number): string {
 export function renderAchievements(): void {
   G.currentScreen = 'achievements';
 
-  const stats = G.getPlayerStats ? G.getPlayerStats() : {};
+  const stats = getPlayerStats();
   const progress: AchievementProgressItem[] = Array.isArray(stats.achievements) ? stats.achievements : [];
   const byId = new Map<string, AchievementProgressItem>(progress.map((p) => [p.id, p]));
 
@@ -83,5 +85,5 @@ export function renderAchievements(): void {
     body: `<div class="ach-grid">${tiles}</div>`,
   }));
 
-  $('ach-back').addEventListener('click', G.renderMainMenu);
+  $('ach-back').addEventListener('click', renderMainMenu);
 }

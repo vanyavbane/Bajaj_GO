@@ -47,6 +47,9 @@ import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
+import { placeOnNetwork } from '../road.js';
+
+export let draftTarget: number | undefined;
 
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');
@@ -238,7 +241,7 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     }
 
     const vehicleYaw = car.heading - car.steerAngle * 0.45;
-    G.placeOnNetwork(
+    placeOnNetwork(
       car.model.root,
       road,
       car.roadS,
@@ -278,12 +281,10 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     }
     meetBike(car, odo, carLat, oncoming, playerHalfW);
   }
-  G.draftTarget = bestDraft;
+  draftTarget = bestDraft;
 }
 
 export function initTraffic(): void {
   buildFleet();
   initTrafficExhaust();
-  G.resetTrafficVehicle = resetTrafficVehicle;
-  G.updateTraffic = updateTraffic;
 }

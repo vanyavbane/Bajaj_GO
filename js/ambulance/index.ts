@@ -32,6 +32,9 @@ import type { TrafficCar } from '../game-state.js';
 import { G } from '../state.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
+import { selectedBike } from '../catalog.js';
+import { crashGame } from '../ui/run.js';
+import { placeOnNetwork } from '../road.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
@@ -238,7 +241,7 @@ export function startAmbulance(): void {
   };
   model.root.visible = true;
   setBeaconGlow(model, LIGHTS_OFF);
-  G.placeOnNetwork(model.root, place.road, roadS, lane.offset, 0.02, 0);
+  placeOnNetwork(model.root, place.road, roadS, lane.offset, 0.02, 0);
   amb.sirenOn = startSiren();
 }
 
@@ -351,9 +354,9 @@ export function updateAmbulance(dt: number): void {
       halfLength: a.model.halfLength,
       halfWidth: a.model.halfWidth,
       roofHeight: a.model.roofHeight,
-      playerHalfW: resolveVehicleProfile(G.selectedBike()).hitHalfWidthM,
+      playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
     })) {
-      G.crashGame();
+      crashGame();
       return;
     }
   }
@@ -378,7 +381,7 @@ export function updateAmbulance(dt: number): void {
     resetAmbulance();
     return;
   }
-  G.placeOnNetwork(
+  placeOnNetwork(
     a.model.root, nowRoad, a.roadS, a.lateralOffset, 0.02,
     a.steerAngle * 0.25, 0, -a.steerAngle * 0.08,
   );

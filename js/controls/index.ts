@@ -19,63 +19,31 @@ import {
   CALIBRATION_KEY, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY,
   readStorage, screenOrientationAngle, tiltAxisForAngle, writeStorage
 } from './axis.js';
-import { dom } from './dom.js';
-import { updateTilt } from './frame.js';
-import { setControlMode, setTiltInvert, setTiltSensitivity, startTiltSession } from './mode.js';
-import { calibrateTilt, probeTiltSensors, stopTilt, updateTiltOrientation } from './tilt.js';
+import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
 import { bindZones } from './zones.js';
+import { clamp } from '../engine/math.js';
+import { tilt } from './state.js';
 
-interface DeviceOrientationWithPermission {
-  requestPermission?: () => Promise<'granted' | 'denied'>;
-}
 
 export function initControls(): void {
-  const $ = G.$;
-  dom.overlay = $('tilt-overlay');
-  dom.zoneGas = $('tilt-zone-gas');
-  dom.zoneBrake = $('tilt-zone-brake');
-  dom.flashBtn = $('btn-flash-tilt');
-  dom.controls = $('controls');
-  dom.stick = document.getElementById('stick');
 
   /* ---------- Состояние и загрузка настроек ---------- */
   G.controlMode = 'buttons';
-  G.stickSteer = 0;
-  G.stickGas = false;
-  G.stickBrake = false;
-  G.stickHeld = false;
-  G.tiltSensitivity = 1;
-  G.tiltInvert = false;
-  G.tiltCalibration = { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
-  G.tiltRaw = { beta: 0, gamma: 0, alpha: 0 };
-  G.tiltSmoothed = 0;
-  G.tiltGotEvent = false;
-  G.tiltEventCount = 0;
-  G.tiltLastEventAt = 0;
-  G.tiltActive = false;
-  G.tiltStartedAt = 0;
-  G.tiltCalibrationSamples = [];
-  G.tiltCalibrationActive = false;
-  G.tiltCalibrationAutoStop = false;
-  G.tiltHandler = null;
   G.controlModeNotice = '';
-  G.swipeActive = false;
-  G.tiltOrientationAngle = screenOrientationAngle();
-  G.tiltAxis = tiltAxisForAngle(G.tiltOrientationAngle);
+  tilt.orientationAngle = screenOrientationAngle();
+  tilt.axis = tiltAxisForAngle(tilt.orientationAngle);
 
-  const DeviceOrientation = (window as unknown as { DeviceOrientationEvent?: DeviceOrientationWithPermission }).DeviceOrientationEvent;
   // На десктопе без тач-экрана датчиков ориентации обычно нет: карточка
   // акселерометра сразу недоступна, без запроса разрешения и ожидания событий.
   const touchCapable = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
-  G.tiltAvailable = touchCapable
-    && typeof DeviceOrientation !== 'undefined'
-    && ('ondeviceorientation' in window
-      || typeof DeviceOrientation.requestPermission === 'function');
+  tilt.available = touchCapable
+    && typeof DeviceOrientationEvent !== 'undefined'
+    && ('ondeviceorientation' in window || orientationPermissionRequest() != null);
 
   const storedMode = readStorage(MODE_KEY);
   if (storedMode === 'tilt') {
-    if (G.tiltAvailable) G.controlMode = 'tilt';
+    if (tilt.available) G.controlMode = 'tilt';
     else writeStorage(MODE_KEY, 'buttons');
   } else if (storedMode === 'stick') {
     G.controlMode = 'stick';
@@ -85,16 +53,16 @@ export function initControls(): void {
 
   const storedSensitivity = Number(readStorage(SENSITIVITY_KEY));
   if (Number.isFinite(storedSensitivity) && storedSensitivity > 0) {
-    G.tiltSensitivity = G.clamp(storedSensitivity, 0.5, 2);
+    tilt.sensitivity = clamp(storedSensitivity, 0.5, 2);
   }
-  G.tiltInvert = readStorage(INVERT_KEY) === '1';
+  tilt.invert = readStorage(INVERT_KEY) === '1';
 
   const storedCalibration = readStorage(CALIBRATION_KEY);
   if (storedCalibration) {
     try {
       const parsed = JSON.parse(storedCalibration) as Record<string, unknown> | null;
       if (parsed && Number.isFinite(Number(parsed.gamma))) {
-        G.tiltCalibration = {
+        tilt.calibration = {
           beta: Number(parsed.beta) || 0,
           gamma: Number(parsed.gamma) || 0,
           calibratedAt: Number(parsed.calibratedAt) || 0,
@@ -105,7 +73,7 @@ export function initControls(): void {
         };
       }
     } catch {
-      G.tiltCalibration = { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
+      tilt.calibration = { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
     }
   }
 
@@ -118,16 +86,6 @@ export function initControls(): void {
   }
   window.addEventListener('orientationchange', orientationHandler);
 
-  G.tiltHandler = null;
-  G.stopTilt = stopTilt;
-  G.startTiltSession = startTiltSession;
-  G.setControlMode = setControlMode;
-  G.probeTiltSensors = probeTiltSensors;
-  G.calibrateTilt = calibrateTilt;
-  G.setTiltSensitivity = setTiltSensitivity;
-  G.setTiltInvert = setTiltInvert;
-  G.updateTilt = updateTilt;
-  G.syncControlUi = syncControlUi;
 
   syncControlUi();
 }

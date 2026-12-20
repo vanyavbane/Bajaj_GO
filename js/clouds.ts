@@ -3,11 +3,21 @@
  * -------------------------------------------------------------------------
  * Два слоя: обычные облака и грозовые тучи (проявляются в дождь, weather.ts).
  * Движение — atmosphere.ts (дрейф, курс, видимость по биому), после него
- * G.syncCloudInstances переносит позы облаков в матрицы коробок.
+ * syncCloudInstances переносит позы облаков в матрицы коробок.
  * ========================================================================= */
 import * as THREE from 'three';
 import { fxRandom } from './engine/random.js';
 import { G } from './state.js';
+
+export let cloudNodes: CloudNode[];
+
+export let stormClouds: CloudNode[];
+
+export let stormCloudMat: THREE.MeshLambertMaterial;
+
+export let stormCloudGroup: THREE.Group;
+
+export let cloudMat: THREE.MeshLambertMaterial;
 
 interface CloudDrift {
   ox: number;
@@ -16,11 +26,16 @@ interface CloudDrift {
   driftSpeed: number;
 }
 
-interface CloudUserData extends CloudDrift {
-  blocks: THREE.Matrix4[];
-}
 
-export type CloudNode = THREE.Group & { userData: CloudUserData };
+/** Облако: точка трансформации, его дрейф и коробки в локальных координатах. */
+export class CloudNode extends THREE.Group {
+  constructor(
+    readonly drift: CloudDrift,
+    readonly blocks: THREE.Matrix4[],
+  ) {
+    super();
+  }
+}
 
 interface CloudShape {
   scale: number;
@@ -59,7 +74,6 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
   const list: CloudNode[] = [];
   let blocks = 0;
   for (let i = 0; i < count; i++) {
-    const cg = new THREE.Group() as CloudNode;
     const s = shape(i);
     const local: THREE.Matrix4[] = [];
     for (let b = 0; b < s.blocks; b++) {
@@ -68,8 +82,7 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
     blocks += local.length;
-    cg.userData = { ...s.drift, blocks: local };
-    list.push(cg);
+    list.push(new CloudNode({ ...s.drift }, local));
   }
   const mesh = new THREE.InstancedMesh(unitBox, material, blocks);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -83,7 +96,7 @@ function syncLayer(layer: CloudLayer): void {
   for (const c of layer.list) {
     if (!c.visible) continue;
     c.updateMatrix();
-    for (const local of c.userData.blocks) {
+    for (const local of c.blocks) {
       _m.multiplyMatrices(c.matrix, local);
       layer.mesh.setMatrixAt(n++, _m);
     }
@@ -92,11 +105,21 @@ function syncLayer(layer: CloudLayer): void {
   layer.mesh.instanceMatrix.needsUpdate = true;
 }
 
+/** Слои облаков; создаёт initClouds. */
+let clouds: CloudLayer;
+let storm: CloudLayer;
+
+/** После atmosphere: облака встали на места — переписать матрицы коробок. */
+export function syncCloudInstances(): void {
+  syncLayer(clouds);
+  if (stormCloudGroup.visible) syncLayer(storm);
+}
+
 export function initClouds(): void {
   const cloudGroup = new THREE.Group();
   G.scene.add(cloudGroup);
-  G.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  const clouds = cloudLayer(34, G.cloudMat, (i) => {
+  cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  clouds = cloudLayer(34, cloudMat, (i) => {
     const layer = i % 3;
     return {
       scale: 0.8 + layer * 0.45 + fxRandom() * 0.4,
@@ -114,20 +137,20 @@ export function initClouds(): void {
     };
   });
   cloudGroup.add(clouds.mesh);
-  G.clouds = clouds.list;
+  cloudNodes = clouds.list;
 
   // Грозовой слой: предсозданные voxel-тучи, проявляются только в дождь.
-  G.stormCloudMat = new THREE.MeshLambertMaterial({
+  stormCloudMat = new THREE.MeshLambertMaterial({
     color: 0x2a3140,
     flatShading: true,
     transparent: true,
     opacity: 0,
     depthWrite: false,
   });
-  G.stormCloudGroup = new THREE.Group();
-  G.stormCloudGroup.visible = false;
-  G.scene.add(G.stormCloudGroup);
-  const storm = cloudLayer(26, G.stormCloudMat, (i) => {
+  stormCloudGroup = new THREE.Group();
+  stormCloudGroup.visible = false;
+  G.scene.add(stormCloudGroup);
+  storm = cloudLayer(26, stormCloudMat, (i) => {
     const layer = i % 3;
     return {
       scale: 1.15 + layer * 0.42 + fxRandom() * 0.55,
@@ -144,12 +167,6 @@ export function initClouds(): void {
       },
     };
   });
-  G.stormCloudGroup.add(storm.mesh);
-  G.stormClouds = storm.list;
-
-  /** После atmosphere: облака встали на места — переписать матрицы коробок. */
-  G.syncCloudInstances = () => {
-    syncLayer(clouds);
-    if (G.stormCloudGroup.visible) syncLayer(storm);
-  };
+  stormCloudGroup.add(storm.mesh);
+  stormClouds = storm.list;
 }

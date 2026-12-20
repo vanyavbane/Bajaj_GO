@@ -7,6 +7,7 @@
 import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
 import { dom } from './dom.js';
+import { releaseStick } from '../input.js';
 
 let hintTimer = 0;
 let lastOverlayVisible: boolean | null = null;
@@ -42,7 +43,7 @@ export function syncControlUi(): void {
   if (dom.overlay.hidden !== !tiltVisible) dom.overlay.hidden = !tiltVisible;
   if (dom.stick instanceof HTMLElement) dom.stick.hidden = !stickVisible;
   dom.controls.classList.toggle('stick-mode', G.controlMode === 'stick');
-  if (!stickVisible && G.releaseStick) G.releaseStick();
+  if (!stickVisible) releaseStick();
   if (G.controlMode === 'tilt') {
     if (!dom.controls.hidden) dom.controls.hidden = true;
     dom.flashBtn.hidden = !tiltVisible;

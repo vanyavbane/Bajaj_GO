@@ -11,6 +11,7 @@ import type { TrafficModel } from '../engine/world/biomes.js';
 import { createVehicleModel } from '../models/vehicles/index.js';
 import { G } from '../state.js';
 import { parkedTraffic } from './spawn.js';
+import { BIOMES } from '../engine/world/biomes.js';
 
 export const activeMask: Uint8Array[] = [];
 
@@ -30,7 +31,7 @@ export function buildFleet(): void {
     'kamaz', 'truck', 'bus',
     'qute_traffic', 'qute_traffic',
   ];
-  const POOL_SIZE = Math.max(...G.BIOMES.map((biome) => biome.traffic.count));
+  const POOL_SIZE = Math.max(...BIOMES.map((biome) => biome.traffic.count));
 
   for (let i = 0; i < POOL_SIZE; i++) {
     const vType = vehicleTypes[i % vehicleTypes.length];
@@ -48,8 +49,8 @@ export function buildFleet(): void {
 
   /* Какие машины пула работают в каждом биоме. Сначала идут предпочтительные
    * типы (грузовики в полях, легковые в лесу), затем остальные — до лимита. */
-  for (let b = 0; b < G.BIOMES.length; b++) {
-    const traffic = G.BIOMES[b].traffic;
+  for (let b = 0; b < BIOMES.length; b++) {
+    const traffic = BIOMES[b].traffic;
     const order: number[] = [];
     for (let i = 0; i < POOL_SIZE; i++) order.push(i);
     const rank = (i: number): number => {

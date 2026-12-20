@@ -16,7 +16,15 @@ import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { FULLSCREEN_VERTEX } from './screenPass.js';
 import { SharpenPass } from './sharpen.js';
-import { detectWeakDevice, loadVisualSettings, saveVisualSettings } from './visual.js';
+import { detectWeakDevice, loadVisualSettings, } from './visual.js';
+import { selectedBike } from '../catalog.js';
+import { weather } from '../weather.js';
+import { clamp, smoothstep } from '../engine/math.js';
+import { frameStats } from '../loop/index.js';
+import { sunBody, sunLight } from '../sky.js';
+import { playerInTunnel } from '../atmosphere.js';
+
+export let postFx: import('./index.ts').PostFx;
 
 /* ===========================================================================
  * 18. ПОСТ-ЭФФЕКТЫ: MOTION BLUR И GOD RAYS (ЛУЧИ ОТ СОЛНЦА)
@@ -31,10 +39,10 @@ import { detectWeakDevice, loadVisualSettings, saveVisualSettings } from './visu
  * tone mapping — его делает только OutputPass (финальный проход в canvas),
  * поэтому цветовая цепочка не удваивается.
  * ========================================================================= */
-export function initPostFx(): void {
+/** Собирает композер и проходы постобработки. */
+function createPostFx() {
   const weak = detectWeakDevice();
   loadVisualSettings(weak);
-  G.saveVisualSettings = saveVisualSettings;
 
   const renderer = G.renderer;
   const scene = G.scene;
@@ -48,9 +56,9 @@ export function initPostFx(): void {
   scene.traverse((obj) => {
     if (obj instanceof THREE.Light) obj.layers.enable(1);
   });
-  if (G.sunLight) {
+  if (sunLight) {
     // Байк в том же проходе, что и мир, и тоже пишет в карту теней.
-    G.sunLight.shadow.camera.layers.enable(1);
+    sunLight.shadow.camera.layers.enable(1);
   }
   camera.layers.set(0);
 
@@ -156,14 +164,10 @@ export function initPostFx(): void {
     motionBlurPass.uniforms.tMask.value = maskRT.texture;
     godRaysPass.compositeMaterial.uniforms.tMask.value = maskRT.texture;
   }
-  G.applyPostFxSize = applySize;
 
   /* ---------- Регулятор нагрузки (render/governor.ts) ---------- */
   // Уровень 1 / 0.5 / 0 решает регулятор; здесь он только смягчает эффекты.
-  G.onLoadLevel = (level: number) => godRaysPass.setLowQuality(level < 1);
-  initGovernor({ weak });
-  godRaysPass.setLowQuality((G.loadLevel ?? 1) < 1);
-  if ((G.loadLevel ?? 1) === 1 && G.applyGraphics) G.applyGraphics();
+  const setLoadLevel = (level: number): void => godRaysPass.setLowQuality(level < 1);
 
   /* ---------- Видимость солнца и плавное появление лучей ---------- */
   const sunWorld = new THREE.Vector3();
@@ -173,8 +177,8 @@ export function initPostFx(): void {
   let sunVisible = 0;
 
   function computeSunState(): { onScreen: boolean; target: number; tunnel: boolean } {
-    if (!G.sunBody) return { onScreen: false, target: 0, tunnel: false };
-    G.sunBody.getWorldPosition(sunWorld);
+    if (!sunBody) return { onScreen: false, target: 0, tunnel: false };
+    sunBody.getWorldPosition(sunWorld);
     sunNdc.copy(sunWorld).project(camera);
 
     camera.getWorldDirection(camDir);
@@ -185,14 +189,13 @@ export function initPostFx(): void {
       && Math.abs(sunNdc.x) <= 1.5
       && Math.abs(sunNdc.y) <= 1.5;
 
-    const inTunnel = !!G.inTunnel;
-    const weather = G.weather;
-    const cloud = weather ? G.clamp(weather.cloud || 0, 0, 1) : 0;
-    const rain = weather ? G.clamp(weather.rain || 0, 0, 1) : 0;
+    const inTunnel = !!playerInTunnel;
+    const cloud = clamp(weather.cloud, 0, 1);
+    const rain = clamp(weather.rain, 0, 1);
     // Ясное небо = 1, плотные тучи или дождь = 0.
-    const clearSky = (1 - G.smoothstep(0.12, 0.55, cloud)) * (1 - G.smoothstep(0.04, 0.30, rain));
+    const clearSky = (1 - smoothstep(0.12, 0.55, cloud)) * (1 - smoothstep(0.04, 0.30, rain));
     // Высота солнца: ночью (и глубоко за горизонтом) лучей нет.
-    const elevation = G.sunBody.visible ? G.smoothstep(-8, 6, sunWorld.y) : 0;
+    const elevation = sunBody.visible ? smoothstep(-8, 6, sunWorld.y) : 0;
     const enabled = !!G.visual.godRays && G.visual.godRaysIntensity > 0.01;
     const target = enabled && onScreen && !inTunnel ? clearSky * elevation : 0;
 
@@ -221,7 +224,7 @@ export function initPostFx(): void {
 
   /** Пасы постобработки под текущий кадр: включены ли и с какими параметрами. */
   function updatePasses(dt: number): void {
-    const autoLevel = G.loadLevel ?? 1;
+    const autoLevel = G.loadLevel;
     if (!G.visual) return;
 
     const paused = G.paused || G.uiModal;
@@ -234,7 +237,7 @@ export function initPostFx(): void {
 
     const gr = godRaysPass.uniforms;
     gr.uSunScreenUV.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
-    if (G.sunLight) gr.uSunColor.value.copy(G.sunLight.color);
+    if (sunLight) gr.uSunColor.value.copy(sunLight.color);
     gr.uIntensity.value = (G.visual.godRaysIntensity / 100) * autoLevel;
     gr.uLength.value = G.visual.godRaysLength / 100;
     gr.uSunVisible.value = sunVisible;
@@ -247,8 +250,8 @@ export function initPostFx(): void {
       && sunState.onScreen;
 
     /* ---------- Motion Blur ---------- */
-    const maxSpeed = (G.frameStats && G.frameStats.maxSpeed) || 120;
-    const speedRatio = paused ? 0 : G.clamp((G.speed || 0) / Math.max(1, maxSpeed), 0, 1);
+    const maxSpeed = (frameStats && frameStats.maxSpeed) || 120;
+    const speedRatio = paused ? 0 : clamp((G.speed || 0) / Math.max(1, maxSpeed), 0, 1);
     const mb = motionBlurPass.uniforms;
     mb.uSpeedRatio.value = speedRatio;
     mb.uIntensity.value = (G.visual.motionBlurIntensity / 100) * autoLevel;
@@ -277,15 +280,15 @@ export function initPostFx(): void {
 
     /* ---------- Bodycam ---------- */
     const bc = G.bodycam;
-    const walker = !!(G.selectedBike && isWalkerBike(G.selectedBike()));
+    const walker = !!(selectedBike && isWalkerBike(selectedBike()));
     const bcOn = postfxOn && !!(bc && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit'));
     bodycamPass.enabled = bcOn;
     if (bcOn && bc) {
       bodycamPass.uniforms.uTime.value += dt;
-      bodycamPass.uniforms.uDistortion.value = G.clamp((bc.distortion || 0) / 100, 0, 1);
-      bodycamPass.uniforms.uVignette.value = G.clamp((bc.vignette || 0) / 100, 0, 1);
-      bodycamPass.uniforms.uGrain.value = G.clamp((bc.grain || 0) / 100, 0, 1);
-      bodycamPass.uniforms.uColor.value = G.clamp((bc.color || 0) / 100, 0, 1);
+      bodycamPass.uniforms.uDistortion.value = clamp((bc.distortion || 0) / 100, 0, 1);
+      bodycamPass.uniforms.uVignette.value = clamp((bc.vignette || 0) / 100, 0, 1);
+      bodycamPass.uniforms.uGrain.value = clamp((bc.grain || 0) / 100, 0, 1);
+      bodycamPass.uniforms.uColor.value = clamp((bc.color || 0) / 100, 0, 1);
       bodycamPass.uniforms.uStrength.value = 1;
     }
   }
@@ -293,7 +296,7 @@ export function initPostFx(): void {
   /** Мир и байк в один буфер, маска байка, затем цепочка постобработки. */
   function renderComposited(): void {
     const worldStill = !!(G.paused || G.uiModal);
-    const shadowReady = !renderer.shadowMap.enabled || !!(G.sunLight && G.sunLight.shadow.map);
+    const shadowReady = !renderer.shadowMap.enabled || !!(sunLight && sunLight.shadow.map);
     if (worldStill && sceneReady && shadowReady) {
       composer.render();
       camera.layers.set(0);
@@ -361,7 +364,7 @@ export function initPostFx(): void {
     }
   }
 
-  G.postFx = {
+  return {
     sceneRT,
     composer,
     scenePass,
@@ -376,6 +379,21 @@ export function initPostFx(): void {
     outputPass,
     updatePasses,
     renderComposited,
-    warmUp
+    warmUp,
+    /** Буферы и пасы под новый размер окна и DPR. */
+    applySize,
+    /** Уровень регулятора 1 / 0.5 / 0 смягчает дорогие эффекты. */
+    setLoadLevel,
+    weak,
   };
+}
+
+export type PostFx = ReturnType<typeof createPostFx>;
+
+export function initPostFx(): void {
+  postFx = createPostFx();
+  // Регулятор — после записи postFx: на слабом устройстве он сразу
+  // снижает уровень, а applyGraphics настраивает пасы постобработки.
+  initGovernor({ weak: postFx.weak });
+  postFx.setLoadLevel(G.loadLevel);
 }

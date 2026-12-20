@@ -55,7 +55,7 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   assert(Object.isFrozen(a) && Object.isFrozen(a.lanes) && Object.isFrozen(a.lanes[0]), 'общее сечение заморожено');
   let threw = false;
   try {
-    (a.lanes as unknown as unknown[]).push({});
+    Reflect.apply(Array.prototype.push, a.lanes, [{}]);
   } catch {
     threw = true;
   }

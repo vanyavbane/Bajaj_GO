@@ -1,6 +1,40 @@
 import * as THREE from 'three';
 import { box, cylinder, plane } from '../geom.js';
 import { G } from '../state.js';
+import { accentMat, dashTex, tankMat } from '../bike.js';
+import { windowLitMat } from '../roadside/models.js';
+
+export let roundDashBezelGroup: THREE.Group;
+
+export let riderPivot: THREE.Group;
+
+export let quteYuraInteriorNeon: THREE.Group;
+
+export let quteSteeringWheelPivot: THREE.Group;
+
+export let quteCockpitGroup: THREE.Group;
+
+export let pulsarCockpitGroup: THREE.Group;
+
+export let dominarCockpitTankGroup: THREE.Group;
+
+export let dominarCockpitGroup: THREE.Group;
+
+export let boxerCockpitTankGroup: THREE.Group;
+
+export let boxerCockpitGroup: THREE.Group;
+
+export let bikeCockpitTankGroup: THREE.Group;
+
+export let bikeCockpitHandlebarGroup: THREE.Group;
+
+export let bikeCockpitGroup: THREE.Group;
+
+export let bikeCockpitDashScreen: THREE.Mesh;
+
+export let avengerCockpitTankGroup: THREE.Group;
+
+export let avengerCockpitGroup: THREE.Group;
 
 type BoxSpec = readonly [number, number, number, THREE.Material, number, number, number, number?, number?, number?];
 
@@ -61,8 +95,8 @@ function childGroup(parent: THREE.Object3D): THREE.Group {
 }
 
 function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
-  const q = G.quteCockpitGroup;
-  const neon = G.quteYuraInteriorNeon;
+  const q = quteCockpitGroup;
+  const neon = quteYuraInteriorNeon;
   const M = G.M;
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e2634, roughness: 0.85 });
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.92, metalness: 0.06 });
@@ -78,7 +112,7 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
     [1.46, 0.04, 0.06, M.metalDark, 0, -0.46, -0.75],
     [0.28, 0.08, 0.04, M.mattePlastic, 0, 0.28, -0.88],
     [0.25, 0.06, 0.015, M.glass, 0, 0.28, -0.86],
-    [0.16, 0.03, 0.1, G.windowLitMat, 0, 0.38, -0.62],
+    [0.16, 0.03, 0.1, windowLitMat, 0, 0.38, -0.62],
     [1.18, 0.08, 0.01, M.smokedGlass, 0, 0.3, -1.03, -0.2],
     [0.36, 0.012, 0.02, M.mattePlastic, -0.2, -0.27, -1.0, -0.2],
     [0.3, 0.012, 0.02, M.mattePlastic, 0.22, -0.27, -1.0, -0.2],
@@ -105,7 +139,7 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
       [0.05, 0.11, 0.96, M.mattePlastic, s * 0.73, -0.42, -0.24],
       [0.02, 0.015, 0.9, M.chrome, s * 0.7, -0.355, -0.24],
       [0.42, 0.11, 0.03, M.mattePlastic, s * 0.34, 0.33, -0.94, 0.18],
-      [0.095, 0.88, 0.11, G.tankMat, s * 0.68, 0.02, -0.96, -0.22, 0, -s * 0.06],
+      [0.095, 0.88, 0.11, tankMat, s * 0.68, 0.02, -0.96, -0.22, 0, -s * 0.06],
       [0.03, 0.68, 0.92, M.glassWindow, s * 0.73, 0.02, -0.52],
       [0.24, 0.15, 0.05, M.mattePlastic, s * 0.86, -0.08, -0.88, 0, -s * 0.26],
       [0.2, 0.12, 0.02, M.glass, s * 0.85, -0.08, -0.85, 0, -s * 0.26],
@@ -157,18 +191,18 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
   addCyl(q, 0.055, 0.065, 0.32, M.metalDark, 0, -0.34, -0.72, 1.22);
 
   // Руль Qute.
-  const wheel = G.quteSteeringWheelPivot;
+  const wheel = quteSteeringWheelPivot;
   wheel.position.set(0, -0.28, -0.58);
   wheel.rotation.x = -0.32;
   const r = 0.215;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    addBox(wheel, 0.125, 0.042, 0.042, i === 3 ? G.accentMat : M.mattePlastic, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a + Math.PI / 2);
+    addBox(wheel, 0.125, 0.042, 0.042, i === 3 ? accentMat : M.mattePlastic, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a + Math.PI / 2);
   }
   addTorus(wheel, r, 0.013, M.rubber, 0, 0, 0.006, 0, 0, 0, 4, 24);
   addCyl(wheel, 0.068, 0.068, 0.048, M.metalDark, 0, 0, 0, Math.PI / 2);
   addBoxes(wheel, [
-    [0.065, 0.028, 0.055, G.accentMat, 0, 0, 0],
+    [0.065, 0.028, 0.055, accentMat, 0, 0, 0],
     [0.03, 0.014, 0.06, M.chrome, 0, 0, 0.01],
     [0.18, 0.036, 0.032, M.chrome, -0.1, -0.02, 0, 0, 0, 0.18],
     [0.18, 0.036, 0.032, M.chrome, 0.1, -0.02, 0, 0, 0, -0.18],
@@ -182,35 +216,35 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
 
 export function buildCockpits() {
   const M = G.M;
-  G.riderPivot = childGroup(G.bikeRoot);
-  G.riderPivot.position.set(0, 1.56, 0.35);
-  G.riderPivot.add(G.camera);
+  riderPivot = childGroup(G.bikeRoot);
+  riderPivot.position.set(0, 1.56, 0.35);
+  riderPivot.add(G.camera);
 
   // Кокпит крепится к мотоциклу, а не к камере: высота камеры двигает только камеру.
-  G.bikeCockpitGroup = childGroup(G.riderPivot);
-  G.quteCockpitGroup = childGroup(G.riderPivot);
+  bikeCockpitGroup = childGroup(riderPivot);
+  quteCockpitGroup = childGroup(riderPivot);
 
   const bikeDashMat = new THREE.MeshBasicMaterial({
-    map: G.dashTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    map: dashTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
-  const quteDashMat = new THREE.MeshBasicMaterial({ map: G.dashTex });
+  const quteDashMat = new THREE.MeshBasicMaterial({ map: dashTex });
   const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
 
   /* ---------- базовый кокпит Pulsar ---------- */
-  G.bikeCockpitTankGroup = childGroup(G.bikeCockpitGroup);
-  addBoxes(G.bikeCockpitTankGroup, [
-    [0.92, 0.34, 0.95, G.tankMat, 0, -0.78, -0.82, -0.15],
-    [0.72, 0.22, 0.52, G.tankMat, 0, -0.66, -1.16, -0.25],
+  bikeCockpitTankGroup = childGroup(bikeCockpitGroup);
+  addBoxes(bikeCockpitTankGroup, [
+    [0.92, 0.34, 0.95, tankMat, 0, -0.78, -0.82, -0.15],
+    [0.72, 0.22, 0.52, tankMat, 0, -0.66, -1.16, -0.25],
   ]);
-  addCyl(G.bikeCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.605, -0.9, Math.PI / 2);
+  addCyl(bikeCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.605, -0.9, Math.PI / 2);
 
-  G.pulsarCockpitGroup = childGroup(G.bikeCockpitGroup);
-  addBoxes(G.pulsarCockpitGroup, [
-    [0.56, 0.34, 0.28, G.tankMat, 0, -0.66, -1.28, -0.18],
-    [0.42, 0.06, 0.04, G.accentMat, 0, -0.5, -1.38, -0.22],
+  pulsarCockpitGroup = childGroup(bikeCockpitGroup);
+  addBoxes(pulsarCockpitGroup, [
+    [0.56, 0.34, 0.28, tankMat, 0, -0.66, -1.28, -0.18],
+    [0.42, 0.06, 0.04, accentMat, 0, -0.5, -1.38, -0.22],
   ]);
 
-  const tuneBikeWindshieldCockpit = childGroup(G.bikeCockpitGroup);
+  const tuneBikeWindshieldCockpit = childGroup(bikeCockpitGroup);
   addBoxes(tuneBikeWindshieldCockpit, [
     [0.64, 0.46, 0.025, M.smokedGlass, 0, -0.02, -1.26, -0.36],
     [0.48, 0.12, 0.028, M.smokedGlass, 0, 0.2, -1.18, -0.2],
@@ -218,31 +252,31 @@ export function buildCockpits() {
     [0.035, 0.22, 0.035, M.metalDark, 0.24, -0.12, -1.26, -0.36],
   ]);
 
-  const tuneBikeMasterCylCockpit = addCyl(G.bikeCockpitGroup, 0.045, 0.045, 0.09, M.goldMetal, 0.56, -0.11, -0.86);
-  addBox(G.bikeCockpitGroup, 0.68, 0.34, 0.08, M.mattePlastic, 0, -0.39, -0.96, -0.22);
+  const tuneBikeMasterCylCockpit = addCyl(bikeCockpitGroup, 0.045, 0.045, 0.09, M.goldMetal, 0.56, -0.11, -0.86);
+  addBox(bikeCockpitGroup, 0.68, 0.34, 0.08, M.mattePlastic, 0, -0.39, -0.96, -0.22);
   const bikeDashScreen = new THREE.Mesh(plane(0.58, 0.3), bikeDashMat);
   bikeDashScreen.position.set(0, -0.375, -0.82);
   bikeDashScreen.rotation.x = -0.22;
   bikeDashScreen.renderOrder = 2;
-  G.bikeCockpitGroup.add(bikeDashScreen);
-  G.bikeCockpitDashScreen = bikeDashScreen;
+  bikeCockpitGroup.add(bikeDashScreen);
+  bikeCockpitDashScreen = bikeDashScreen;
 
-  addBox(G.bikeCockpitGroup, 1.12, 0.055, 0.06, M.chrome, 0, -0.24, -0.92);
-  G.bikeCockpitHandlebarGroup = childGroup(G.bikeCockpitGroup);
+  addBox(bikeCockpitGroup, 1.12, 0.055, 0.06, M.chrome, 0, -0.24, -0.92);
+  bikeCockpitHandlebarGroup = childGroup(bikeCockpitGroup);
   for (const s of SIDES) {
-    addBoxes(G.bikeCockpitTankGroup, [
-      [0.04, 0.1, 0.48, G.accentMat, s * 0.465, -0.74, -0.94, -0.12, 0, s * 0.16],
+    addBoxes(bikeCockpitTankGroup, [
+      [0.04, 0.1, 0.48, accentMat, s * 0.465, -0.74, -0.94, -0.12, 0, s * 0.16],
       [0.02, 0.06, 0.3, M.mattePlastic, s * 0.47, -0.78, -0.78, -0.12, 0, s * 0.16],
     ]);
-    addBox(G.pulsarCockpitGroup, 0.14, 0.26, 0.82, M.mattePlastic, s * 0.46, -0.76, -0.86, -0.12, 0, s * 0.16);
-    addCyl(G.pulsarCockpitGroup, 0.038, 0.038, 0.95, M.chrome, s * 0.22, -0.62, -1.12, 0.32);
-    addBoxes(G.pulsarCockpitGroup, [
+    addBox(pulsarCockpitGroup, 0.14, 0.26, 0.82, M.mattePlastic, s * 0.46, -0.76, -0.86, -0.12, 0, s * 0.16);
+    addCyl(pulsarCockpitGroup, 0.038, 0.038, 0.95, M.chrome, s * 0.22, -0.62, -1.12, 0.32);
+    addBoxes(pulsarCockpitGroup, [
       [0.22, 0.24, 0.68, sleeveMat, s * 0.68, -0.34, -0.24, 0.15, 0, -s * 0.14],
       [0.18, 0.14, 0.22, M.mattePlastic, s * 0.77, -0.19, -0.64, 0, 0, -s * 0.08],
     ]);
-    addCyl(G.bikeCockpitHandlebarGroup, 0.04, 0.048, 0.28, M.chrome, s * 0.32, -0.28, -0.94, 0, s * 0.12);
-    addCyl(G.bikeCockpitHandlebarGroup, 0.018, 0.024, 0.55, M.mattePlastic, s * 0.82, 0.02, -0.78, 0, -s * 0.48);
-    addBoxes(G.bikeCockpitHandlebarGroup, [
+    addCyl(bikeCockpitHandlebarGroup, 0.04, 0.048, 0.28, M.chrome, s * 0.32, -0.28, -0.94, 0, s * 0.12);
+    addCyl(bikeCockpitHandlebarGroup, 0.018, 0.024, 0.55, M.mattePlastic, s * 0.82, 0.02, -0.78, 0, -s * 0.48);
+    addBoxes(bikeCockpitHandlebarGroup, [
       [0.22, 0.09, 0.34, M.mattePlastic, s * 0.78, -0.18, -0.82, 0, 0, s * 0.08],
       [0.16, 0.12, 0.18, M.metalDark, s * 0.58, -0.19, -0.86],
       [0.18, 0.025, 0.04, M.chrome, s * 0.74, -0.18, -0.97, 0, -s * 0.18],
@@ -252,88 +286,88 @@ export function buildCockpits() {
   }
 
   /* ---------- Boxer ---------- */
-  G.boxerCockpitGroup = childGroup(G.bikeCockpitGroup);
-  G.boxerCockpitTankGroup = childGroup(G.boxerCockpitGroup);
-  addBoxes(G.boxerCockpitTankGroup, [
-    [0.84, 0.3, 0.86, G.tankMat, 0, -0.8, -0.82, -0.12],
-    [0.7, 0.16, 0.34, G.tankMat, 0, -0.69, -1.18, -0.22],
+  boxerCockpitGroup = childGroup(bikeCockpitGroup);
+  boxerCockpitTankGroup = childGroup(boxerCockpitGroup);
+  addBoxes(boxerCockpitTankGroup, [
+    [0.84, 0.3, 0.86, tankMat, 0, -0.8, -0.82, -0.12],
+    [0.7, 0.16, 0.34, tankMat, 0, -0.69, -1.18, -0.22],
   ]);
-  addCyl(G.boxerCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.62, -0.88, Math.PI / 2);
-  addBox(G.boxerCockpitGroup, 1.22, 0.05, 0.06, M.chrome, 0, -0.1, -0.74);
+  addCyl(boxerCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.62, -0.88, Math.PI / 2);
+  addBox(boxerCockpitGroup, 1.22, 0.05, 0.06, M.chrome, 0, -0.1, -0.74);
   for (const s of SIDES) {
-    addBoxes(G.boxerCockpitTankGroup, [
-      [0.025, 0.06, 0.5, G.accentMat, s * 0.425, -0.76, -0.9, -0.12],
+    addBoxes(boxerCockpitTankGroup, [
+      [0.025, 0.06, 0.5, accentMat, s * 0.425, -0.76, -0.9, -0.12],
       [0.015, 0.025, 0.5, M.chrome, s * 0.447, -0.7, -0.9, -0.12],
     ]);
-    addBoxes(G.boxerCockpitGroup, [
+    addBoxes(boxerCockpitGroup, [
       [0.05, 0.11, 0.07, M.chrome, s * 0.22, -0.16, -0.77, 0, 0, s * 0.18],
       [0.2, 0.075, 0.32, M.rubber, s * 0.62, -0.06, -0.74, 0, 0, s * 0.14],
       [0.18, 0.02, 0.035, M.chrome, s * 0.57, -0.06, -0.9, 0, -s * 0.2],
     ]);
-    addCyl(G.boxerCockpitGroup, 0.015, 0.02, 0.48, M.chrome, s * 0.66, 0.12, -0.7, 0, -s * 0.4);
-    addRoundMirror(G.boxerCockpitGroup, s * 0.72, 0.3, -0.64, 0.075, 0.03, 0.062, 0.018, -0.015);
+    addCyl(boxerCockpitGroup, 0.015, 0.02, 0.48, M.chrome, s * 0.66, 0.12, -0.7, 0, -s * 0.4);
+    addRoundMirror(boxerCockpitGroup, s * 0.72, 0.3, -0.64, 0.075, 0.03, 0.062, 0.018, -0.015);
   }
-  addRoundHeadlight(G.boxerCockpitGroup, -0.34, -1.5, 0.16, 0.18, 0.135, 0.14, 0.012);
+  addRoundHeadlight(boxerCockpitGroup, -0.34, -1.5, 0.16, 0.18, 0.135, 0.14, 0.012);
 
   /* ---------- Dominar ---------- */
-  G.dominarCockpitGroup = childGroup(G.bikeCockpitGroup);
-  G.dominarCockpitTankGroup = childGroup(G.dominarCockpitGroup);
-  addBoxes(G.dominarCockpitTankGroup, [
-    [1.0, 0.42, 0.98, G.tankMat, 0, -0.8, -0.82, -0.14],
-    [0.78, 0.2, 0.5, G.tankMat, 0, -0.66, -1.18, -0.26],
+  dominarCockpitGroup = childGroup(bikeCockpitGroup);
+  dominarCockpitTankGroup = childGroup(dominarCockpitGroup);
+  addBoxes(dominarCockpitTankGroup, [
+    [1.0, 0.42, 0.98, tankMat, 0, -0.8, -0.82, -0.14],
+    [0.78, 0.2, 0.5, tankMat, 0, -0.66, -1.18, -0.26],
   ]);
   for (const s of SIDES) {
-    addBoxes(G.dominarCockpitTankGroup, [
-      [0.09, 0.34, 0.76, G.tankMat, s * 0.5, -0.78, -0.86, -0.14, s * 0.1],
-      [0.035, 0.07, 0.56, G.accentMat, s * 0.545, -0.7, -0.9, -0.14, s * 0.1],
+    addBoxes(dominarCockpitTankGroup, [
+      [0.09, 0.34, 0.76, tankMat, s * 0.5, -0.78, -0.86, -0.14, s * 0.1],
+      [0.035, 0.07, 0.56, accentMat, s * 0.545, -0.7, -0.9, -0.14, s * 0.1],
       [0.03, 0.16, 0.3, M.mattePlastic, s * 0.52, -0.82, -0.82, -0.14],
     ]);
   }
-  addCyl(G.dominarCockpitTankGroup, 0.075, 0.075, 0.04, M.chrome, 0, -0.575, -0.9, Math.PI / 2);
-  addBoxes(G.dominarCockpitGroup, [
-    [0.7, 0.26, 0.24, G.tankMat, 0, -0.58, -1.34, -0.22],
+  addCyl(dominarCockpitTankGroup, 0.075, 0.075, 0.04, M.chrome, 0, -0.575, -0.9, Math.PI / 2);
+  addBoxes(dominarCockpitGroup, [
+    [0.7, 0.26, 0.24, tankMat, 0, -0.58, -1.34, -0.22],
     [0.56, 0.05, 0.03, M.drlMat, 0, -0.46, -1.45, -0.22],
     [0.72, 0.05, 0.3, M.mattePlastic, 0, -0.3, -0.95, -0.2],
     [0.46, 0.03, 0.02, M.chrome, 0, -0.48, -1.09, -0.2],
   ]);
 
   /* ---------- Avenger ---------- */
-  G.avengerCockpitGroup = childGroup(G.bikeCockpitGroup);
-  G.avengerCockpitTankGroup = childGroup(G.avengerCockpitGroup);
-  addBoxes(G.avengerCockpitTankGroup, [
-    [0.9, 0.36, 0.72, G.tankMat, 0, -0.78, -0.92, -0.14],
-    [0.78, 0.26, 0.44, G.tankMat, 0, -0.69, -1.18, -0.24],
-    [0.6, 0.12, 0.26, G.tankMat, 0, -0.62, -1.35, -0.3],
+  avengerCockpitGroup = childGroup(bikeCockpitGroup);
+  avengerCockpitTankGroup = childGroup(avengerCockpitGroup);
+  addBoxes(avengerCockpitTankGroup, [
+    [0.9, 0.36, 0.72, tankMat, 0, -0.78, -0.92, -0.14],
+    [0.78, 0.26, 0.44, tankMat, 0, -0.69, -1.18, -0.24],
+    [0.6, 0.12, 0.26, tankMat, 0, -0.62, -1.35, -0.3],
     [0.03, 0.03, 0.84, M.chrome, 0, -0.59, -0.95, -0.14],
   ]);
-  addCyl(G.avengerCockpitTankGroup, 0.085, 0.085, 0.04, M.chrome, 0, -0.59, -0.95, Math.PI / 2);
-  addBox(G.avengerCockpitGroup, 0.5, 0.05, 0.06, M.chrome, 0, -0.1, -0.66);
+  addCyl(avengerCockpitTankGroup, 0.085, 0.085, 0.04, M.chrome, 0, -0.59, -0.95, Math.PI / 2);
+  addBox(avengerCockpitGroup, 0.5, 0.05, 0.06, M.chrome, 0, -0.1, -0.66);
   for (const s of SIDES) {
-    addBoxes(G.avengerCockpitTankGroup, [
-      [0.025, 0.08, 0.72, G.accentMat, s * 0.46, -0.74, -0.98, -0.14],
+    addBoxes(avengerCockpitTankGroup, [
+      [0.025, 0.08, 0.72, accentMat, s * 0.46, -0.74, -0.98, -0.14],
       [0.02, 0.025, 0.6, M.chrome, s * 0.475, -0.67, -0.98, -0.14],
     ]);
-    addBoxes(G.avengerCockpitGroup, [
+    addBoxes(avengerCockpitGroup, [
       [0.26, 0.045, 0.05, M.chrome, s * 0.35, -0.04, -0.62, 0, s * 0.2, s * 0.24],
       [0.05, 0.2, 0.05, M.chrome, s * 0.48, 0.06, -0.57, -0.2],
       [0.24, 0.1, 0.36, M.mattePlastic, s * 0.86, 0.02, -0.6, 0, 0, s * 0.1],
       [0.19, 0.08, 0.32, M.rubber, s * 0.92, 0.05, -0.58, 0, 0, s * 0.12],
     ]);
-    addCyl(G.avengerCockpitGroup, 0.016, 0.022, 0.66, M.chrome, s * 0.9, 0.28, -0.56, 0, -s * 0.44);
-    addRoundMirror(G.avengerCockpitGroup, s * 0.98, 0.6, -0.42, 0.085, 0.035, 0.07, 0.02, -0.02);
-    addCyl(G.avengerCockpitGroup, 0.036, 0.03, 1.05, M.chrome, s * 0.3, -0.62, -1.24, 0.46);
+    addCyl(avengerCockpitGroup, 0.016, 0.022, 0.66, M.chrome, s * 0.9, 0.28, -0.56, 0, -s * 0.44);
+    addRoundMirror(avengerCockpitGroup, s * 0.98, 0.6, -0.42, 0.085, 0.035, 0.07, 0.02, -0.02);
+    addCyl(avengerCockpitGroup, 0.036, 0.03, 1.05, M.chrome, s * 0.3, -0.62, -1.24, 0.46);
   }
-  addRoundHeadlight(G.avengerCockpitGroup, -0.36, -1.52, 0.17, 0.2, 0.145, 0.15, 0.013);
-  addBox(G.avengerCockpitGroup, 0.3, 0.035, 0.16, M.chrome, 0, -0.16, -1.56, 0.3);
+  addRoundHeadlight(avengerCockpitGroup, -0.36, -1.52, 0.17, 0.2, 0.145, 0.15, 0.013);
+  addBox(avengerCockpitGroup, 0.3, 0.035, 0.16, M.chrome, 0, -0.16, -1.56, 0.3);
 
   // Хром-ободки круглых приборов (видны только при hudStyle === 'round').
-  G.roundDashBezelGroup = childGroup(G.bikeCockpitGroup);
-  addTorus(G.roundDashBezelGroup, 0.119, 0.009, M.chrome, -0.145, -0.375, -0.807, -0.22, 0, 0, 6, 22);
-  G.roundDashBezelGroup.userData.odoBezel = addTorus(G.roundDashBezelGroup, 0.104, 0.009, M.chrome, 0.131, -0.375, -0.807, -0.22, 0, 0, 6, 22);
-  G.roundDashBezelGroup.visible = false;
+  roundDashBezelGroup = childGroup(bikeCockpitGroup);
+  addTorus(roundDashBezelGroup, 0.119, 0.009, M.chrome, -0.145, -0.375, -0.807, -0.22, 0, 0, 6, 22);
+  roundDashBezelGroup.userData.odoBezel = addTorus(roundDashBezelGroup, 0.104, 0.009, M.chrome, 0.131, -0.375, -0.807, -0.22, 0, 0, 6, 22);
+  roundDashBezelGroup.visible = false;
 
-  G.quteSteeringWheelPivot = new THREE.Group();
-  G.quteYuraInteriorNeon = new THREE.Group();
+  quteSteeringWheelPivot = new THREE.Group();
+  quteYuraInteriorNeon = new THREE.Group();
   const quteCockpitWindshieldMesh = buildQuteCockpit(quteDashMat);
 
   return { tuneBikeWindshieldCockpit, tuneBikeMasterCylCockpit, quteCockpitWindshieldMesh };

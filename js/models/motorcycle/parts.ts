@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { FRONT_Z, SIDES, bx, cl, torus } from './kit.js';
+import { getPlateMat } from '../../render/canvasTexture.js';
+import { accentMat, tailLightBrakeMat, tankMat } from '../../bike.js';
 
 /** Рама, мотор, вилка, бак, сиденье и руль одной версии. */
 
@@ -132,10 +134,10 @@ export function buildEngine(v: THREE.Object3D, spec: BikeSpec): void {
   }
 
   for (const s of SIDES) {
-    bx(v, G.tankMat, 0.06, 0.22, 0.34, s * 0.3, 0.66, -0.02, 0, 0, 0, true);
+    bx(v, tankMat, 0.06, 0.22, 0.34, s * 0.3, 0.66, -0.02, 0, 0, 0, true);
     bx(v, M.metalDark, 0.02, 0.06, 0.16, s * 0.335, 0.7, -0.04);
     bx(v, M.chrome, 0.012, 0.018, 0.26, s * 0.338, 0.735, -0.02);
-    bx(v, G.accentMat, 0.012, 0.035, 0.07, s * 0.339, 0.66, -0.08);
+    bx(v, accentMat, 0.012, 0.035, 0.07, s * 0.339, 0.66, -0.08);
     if (spec.sideVents) for (const z of [-0.14, -0.06]) bx(v, M.mattePlastic, 0.025, 0.1, 0.02, s * 0.336, 0.66, z);
   }
 }
@@ -174,14 +176,14 @@ export function buildFork(v: THREE.Object3D, spec: BikeSpec, fenderGroup: THREE.
   buildHeadlight(v, spec, zAxle);
 
   const wing = spec.fenderKind || 'plain';
-  bx(fenderGroup, G.tankMat, 0.25, 0.09, 0.52, 0, 0.66, zAxle, 0.14, 0, 0, true);
-  bx(fenderGroup, G.tankMat, 0.21, 0.06, 0.24, 0, 0.59, zAxle - 0.24, 0.3);
+  bx(fenderGroup, tankMat, 0.25, 0.09, 0.52, 0, 0.66, zAxle, 0.14, 0, 0, true);
+  bx(fenderGroup, tankMat, 0.21, 0.06, 0.24, 0, 0.59, zAxle - 0.24, 0.3);
   if (wing === 'chrome') bx(fenderGroup, M.chrome, 0.05, 0.025, 0.38, 0, 0.715, zAxle, 0.14);
   else if (wing === 'accent') {
-    bx(fenderGroup, G.accentMat, 0.2, 0.02, 0.3, 0, 0.705, zAxle, 0.14);
+    bx(fenderGroup, accentMat, 0.2, 0.02, 0.3, 0, 0.705, zAxle, 0.14);
     bx(fenderGroup, M.mattePlastic, 0.27, 0.02, 0.08, 0, 0.63, zAxle + 0.18, 0.14);
   } else if (wing === 'cruiser') {
-    bx(fenderGroup, G.tankMat, 0.26, 0.08, 0.34, 0, 0.61, zAxle + 0.24, 0.2);
+    bx(fenderGroup, tankMat, 0.26, 0.08, 0.34, 0, 0.61, zAxle + 0.24, 0.2);
     bx(fenderGroup, M.chrome, 0.045, 0.025, 0.62, 0, 0.695, zAxle + 0.02, 0.12);
   } else bx(fenderGroup, M.chrome, 0.04, 0.02, 0.3, 0, 0.7, zAxle, 0.14);
 }
@@ -203,8 +205,8 @@ function buildHeadlight(v: THREE.Object3D, spec: BikeSpec, zAxle: number): void 
   } else if (kind === 'claw' || kind === 'led') {
     const sport = kind === 'led' && spec.sportFairing;
     for (const s of SIDES) {
-      bx(v, G.tankMat, 0.2, 0.24, sport ? 0.26 : 0.2, s * 0.15, 0.98, zAxle + 0.02, sport ? 0.22 : 0.12, s * 0.24, s * 0.12, true);
-      bx(v, G.accentMat, 0.02, 0.1, 0.13, s * 0.255, 0.99, zAxle - 0.04, 0.12, s * 0.24, s * 0.12);
+      bx(v, tankMat, 0.2, 0.24, sport ? 0.26 : 0.2, s * 0.15, 0.98, zAxle + 0.02, sport ? 0.22 : 0.12, s * 0.24, s * 0.12, true);
+      bx(v, accentMat, 0.02, 0.1, 0.13, s * 0.255, 0.99, zAxle - 0.04, 0.12, s * 0.24, s * 0.12);
     }
     bx(v, M.mattePlastic, 0.3, 0.16, 0.09, 0, 0.9, zAxle - 0.05, 0.1);
     bx(v, M.headlightMat, kind === 'led' ? 0.24 : 0.2, kind === 'led' ? 0.09 : 0.13, 0.04, 0, 0.9, zAxle - 0.11);
@@ -233,54 +235,54 @@ export function buildTank(tp: THREE.Object3D, spec: BikeSpec): void {
   const z = t.z || -0.52;
 
   if (kind === 'plain') {
-    bx(tp, G.tankMat, w, h, len, 0, y, z, 0, 0, 0, true);
-    bx(tp, G.tankMat, w * 0.82, 0.08, len * 0.9, 0, y + h / 2 + 0.03, z, 0.04);
+    bx(tp, tankMat, w, h, len, 0, y, z, 0, 0, 0, true);
+    bx(tp, tankMat, w * 0.82, 0.08, len * 0.9, 0, y + h / 2 + 0.03, z, 0.04);
     cl(tp, M.chrome, 0.06, 0.06, 0.035, 0, y + h / 2 + 0.09, z - len * 0.18, 'y', 10);
     for (const s of SIDES) {
-      if (t.stripe !== false) bx(tp, G.accentMat, 0.018, 0.06, len * 0.7, s * (w / 2 + 0.012), y - 0.02, z);
+      if (t.stripe !== false) bx(tp, accentMat, 0.018, 0.06, len * 0.7, s * (w / 2 + 0.012), y - 0.02, z);
       if (t.goldMold) bx(tp, M.goldMetal, 0.02, 0.025, len * 0.72, s * (w / 2 + 0.02), y + 0.08, z);
     }
   } else if (kind === 'clinch') {
-    bx(tp, G.tankMat, w, h, len * 0.68, 0, y + 0.02, z - 0.05, 0.08, 0, 0, true);
-    bx(tp, G.tankMat, w * 0.8, h * 0.66, len * 0.45, 0, y - 0.06, z + len * 0.46, 0.14);
-    bx(tp, G.tankMat, w * 0.9, h * 0.5, len * 0.3, 0, y + 0.11, z - len * 0.5, 0.22);
+    bx(tp, tankMat, w, h, len * 0.68, 0, y + 0.02, z - 0.05, 0.08, 0, 0, true);
+    bx(tp, tankMat, w * 0.8, h * 0.66, len * 0.45, 0, y - 0.06, z + len * 0.46, 0.14);
+    bx(tp, tankMat, w * 0.9, h * 0.5, len * 0.3, 0, y + 0.11, z - len * 0.5, 0.22);
     cl(tp, M.chrome, 0.06, 0.06, 0.035, 0, y + h / 2 + 0.13, z - 0.08, 'y', 10);
     for (const s of SIDES) {
-      bx(tp, G.accentMat, 0.02, 0.08, len * 0.55, s * (w / 2 + 0.012), y + 0.02, z, 0.1);
+      bx(tp, accentMat, 0.02, 0.08, len * 0.55, s * (w / 2 + 0.012), y + 0.02, z, 0.1);
       if (t.pads) bx(tp, M.mattePlastic, 0.06, 0.19, 0.3, s * (w / 2 + 0.035), y - 0.04, z + 0.02);
     }
   } else if (kind === 'muscular') {
-    bx(tp, G.tankMat, w, h, len, 0, y + 0.02, z, 0, 0, 0, true);
-    bx(tp, G.tankMat, w * 0.86, 0.12, len * 0.8, 0, y + h / 2 + 0.05, z);
+    bx(tp, tankMat, w, h, len, 0, y + 0.02, z, 0, 0, 0, true);
+    bx(tp, tankMat, w * 0.86, 0.12, len * 0.8, 0, y + h / 2 + 0.05, z);
     for (const s of SIDES) {
-      bx(tp, G.tankMat, 0.08, h * 0.78, len * 0.7, s * (w / 2 + 0.03), y - 0.03, z, 0, s * 0.12, 0, true);
+      bx(tp, tankMat, 0.08, h * 0.78, len * 0.7, s * (w / 2 + 0.03), y - 0.03, z, 0, s * 0.12, 0, true);
       bx(tp, M.mattePlastic, 0.03, 0.1, len * 0.5, s * (w / 2 + 0.075), y - 0.06, z);
-      bx(tp, G.accentMat, 0.018, 0.05, len * 0.62, s * (w / 2 + 0.045), y + 0.1, z);
+      bx(tp, accentMat, 0.018, 0.05, len * 0.62, s * (w / 2 + 0.045), y + 0.1, z);
     }
     cl(tp, M.chrome, 0.065, 0.065, 0.04, 0, y + h / 2 + 0.13, z - 0.12, 'y', 10);
   } else if (kind === 'sport') {
-    bx(tp, G.tankMat, w, h, len * 0.7, 0, y + 0.08, z - 0.02, 0.3, 0, 0, true);
-    bx(tp, G.tankMat, w * 0.82, h * 0.7, len * 0.48, 0, y - 0.08, z + len * 0.4, 0.12);
-    bx(tp, G.tankMat, w * 0.88, 0.1, len * 0.5, 0, y + h / 2 + 0.1, z - 0.06, 0.3);
+    bx(tp, tankMat, w, h, len * 0.7, 0, y + 0.08, z - 0.02, 0.3, 0, 0, true);
+    bx(tp, tankMat, w * 0.82, h * 0.7, len * 0.48, 0, y - 0.08, z + len * 0.4, 0.12);
+    bx(tp, tankMat, w * 0.88, 0.1, len * 0.5, 0, y + h / 2 + 0.1, z - 0.06, 0.3);
     for (const s of SIDES) {
       bx(tp, M.mattePlastic, 0.06, 0.18, len * 0.5, s * (w / 2 + 0.03), y - 0.02, z + 0.04, 0.2);
-      bx(tp, G.accentMat, 0.02, 0.06, len * 0.5, s * (w / 2 + 0.04), y + 0.1, z, 0.2);
+      bx(tp, accentMat, 0.02, 0.06, len * 0.5, s * (w / 2 + 0.04), y + 0.1, z, 0.2);
     }
     cl(tp, M.chrome, 0.055, 0.055, 0.035, 0, y + h / 2 + 0.18, z - 0.12, 'y', 10);
   } else if (kind === 'teardrop') {
-    bx(tp, G.tankMat, w, h, len * 0.55, 0, y + 0.02, z - 0.14, 0, 0, 0, true);
-    bx(tp, G.tankMat, w * 1.04, h * 0.84, len * 0.5, 0, y - 0.03, z + 0.22);
-    bx(tp, G.tankMat, w * 0.74, h * 0.5, len * 0.44, 0, y - 0.08, z + 0.55);
+    bx(tp, tankMat, w, h, len * 0.55, 0, y + 0.02, z - 0.14, 0, 0, 0, true);
+    bx(tp, tankMat, w * 1.04, h * 0.84, len * 0.5, 0, y - 0.03, z + 0.22);
+    bx(tp, tankMat, w * 0.74, h * 0.5, len * 0.44, 0, y - 0.08, z + 0.55);
     cl(tp, M.chrome, 0.07, 0.07, 0.045, 0, y + h / 2 + 0.13, z - 0.18, 'y', 10);
     for (const s of SIDES) {
-      bx(tp, G.accentMat, 0.02, 0.07, len * 0.95, s * (w / 2 + 0.025), y - 0.02, z + 0.12);
+      bx(tp, accentMat, 0.02, 0.07, len * 0.95, s * (w / 2 + 0.025), y - 0.02, z + 0.12);
       bx(tp, M.chrome, 0.02, 0.025, len * 0.8, s * (w / 2 + 0.04), y + 0.1, z + 0.1);
     }
     bx(tp, M.chrome, 0.025, 0.03, len * 1.02, 0, y + h / 2 + 0.15, z + 0.12);
     bx(tp, M.chrome, 0.09, 0.055, 0.12, 0, y + 0.04, z - 0.62);
   }
   for (const s of SIDES) {
-    bx(tp, G.accentMat, 0.015, 0.045, 0.14, s * (w / 2 + 0.05), y + 0.04, z - 0.1);
+    bx(tp, accentMat, 0.015, 0.045, 0.14, s * (w / 2 + 0.05), y + 0.04, z - 0.1);
     bx(tp, M.chrome, 0.012, 0.02, 0.1, s * (w / 2 + 0.062), y + 0.085, z + 0.08);
   }
   cl(tp, M.chrome, 0.075, 0.075, 0.012, 0, y + h / 2 + 0.075, z - 0.18, 'y', 14);
@@ -311,47 +313,47 @@ export function buildSeatTail(tp: THREE.Object3D, spec: BikeSpec): void {
     bx(tp, leather, 0.4, 0.12, 0.5, 0, 0.9, 0.02, 0, 0, 0, true);
     bx(tp, leather, 0.36, 0.13, 0.36, 0, 0.98, 0.38, 0, 0, 0, true);
     bx(tp, M.chrome, 0.26, 0.012, 0.72, 0, 0.955, 0.2);
-    if (seat.stripe) bx(tp, G.accentMat, 0.22, 0.014, 0.5, 0, 0.965, 0.05);
+    if (seat.stripe) bx(tp, accentMat, 0.22, 0.014, 0.5, 0, 0.965, 0.05);
     for (const s of SIDES) bx(tp, M.metalDark, 0.05, 0.045, 0.28, s * 0.22, 0.94, 0.44);
   }
 
   const tailKind = spec.tail || 'flat';
   if (tailKind === 'long') {
-    bx(tp, G.tankMat, 0.3, 0.09, 0.56, 0, 0.68, 0.72, -0.08, 0, 0, true);
-    bx(tp, G.tankMat, 0.28, 0.08, 0.4, 0, 0.62, 0.94, -0.28);
+    bx(tp, tankMat, 0.3, 0.09, 0.56, 0, 0.68, 0.72, -0.08, 0, 0, true);
+    bx(tp, tankMat, 0.28, 0.08, 0.4, 0, 0.62, 0.94, -0.28);
     bx(tp, M.chrome, 0.04, 0.022, 0.5, 0, 0.735, 0.74, -0.08);
     bx(tp, M.chrome, 0.03, 0.02, 0.3, 0, 0.665, 0.96, -0.28);
-    bx(tp, G.tankMat, 0.32, 0.16, 0.42, 0, 0.82, 0.98, -0.34, 0, 0, true);
-    bx(tp, G.tankMat, 0.26, 0.12, 0.3, 0, 0.92, 1.16, -0.3);
+    bx(tp, tankMat, 0.32, 0.16, 0.42, 0, 0.82, 0.98, -0.34, 0, 0, true);
+    bx(tp, tankMat, 0.26, 0.12, 0.3, 0, 0.92, 1.16, -0.3);
     cl(tp, M.chrome, 0.075, 0.075, 0.07, 0, 0.9, 1.2, 'z', 12);
-    cl(tp, G.tailLightBrakeMat, 0.06, 0.06, 0.04, 0, 0.9, 1.24, 'z', 12);
+    cl(tp, tailLightBrakeMat, 0.06, 0.06, 0.04, 0, 0.9, 1.24, 'z', 12);
     bx(tp, M.chrome, 0.34, 0.02, 0.06, 0, 0.75, 1.12, -0.22);
   } else {
-    bx(tp, G.tankMat, 0.3, 0.09, 0.46, 0, 0.72, 0.7, -0.06, 0, 0, true);
+    bx(tp, tankMat, 0.3, 0.09, 0.46, 0, 0.72, 0.7, -0.06, 0, 0, true);
     bx(tp, M.chrome, 0.035, 0.02, 0.4, 0, 0.775, 0.7, -0.06);
     if (tailKind === 'flat') {
-      bx(tp, G.tankMat, 0.32, 0.12, 0.34, 0, 0.84, 0.7, 0.1);
-      bx(tp, G.tailLightBrakeMat, 0.24, 0.09, 0.06, 0, 0.86, 0.9);
+      bx(tp, tankMat, 0.32, 0.12, 0.34, 0, 0.84, 0.7, 0.1);
+      bx(tp, tailLightBrakeMat, 0.24, 0.09, 0.06, 0, 0.86, 0.9);
       bx(tp, M.chrome, 0.27, 0.02, 0.07, 0, 0.92, 0.9);
     } else if (tailKind === 'sharp') {
-      bx(tp, G.tankMat, 0.34, 0.16, 0.46, 0, 0.94, 0.62, 0.2, 0, 0, true);
-      bx(tp, G.tankMat, 0.24, 0.1, 0.3, 0, 1.04, 0.87, 0.26);
+      bx(tp, tankMat, 0.34, 0.16, 0.46, 0, 0.94, 0.62, 0.2, 0, 0, true);
+      bx(tp, tankMat, 0.24, 0.1, 0.3, 0, 1.04, 0.87, 0.26);
       for (const s of SIDES) {
-        bx(tp, G.accentMat, 0.04, 0.13, 0.24, s * 0.18, 0.97, 0.66, 0.2);
-        bx(tp, G.tailLightBrakeMat, 0.07, 0.1, 0.03, s * 0.15, 0.93, 0.99);
+        bx(tp, accentMat, 0.04, 0.13, 0.24, s * 0.18, 0.97, 0.66, 0.2);
+        bx(tp, tailLightBrakeMat, 0.07, 0.1, 0.03, s * 0.15, 0.93, 0.99);
       }
-      bx(tp, G.tailLightBrakeMat, 0.26, 0.055, 0.03, 0, 0.99, 1.0);
+      bx(tp, tailLightBrakeMat, 0.26, 0.055, 0.03, 0, 0.99, 1.0);
       bx(tp, M.mattePlastic, 0.24, 0.07, 0.06, 0, 0.84, 1.02, -0.3);
     } else if (tailKind === 'x') {
-      bx(tp, G.tankMat, 0.36, 0.17, 0.48, 0, 0.96, 0.62, 0.18, 0, 0, true);
-      bx(tp, G.tankMat, 0.26, 0.1, 0.28, 0, 1.05, 0.88, 0.24);
-      bx(tp, G.tailLightBrakeMat, 0.05, 0.22, 0.03, 0, 0.97, 1.0, 0, 0, 0.6).renderOrder = 1;
-      bx(tp, G.tailLightBrakeMat, 0.05, 0.22, 0.03, 0, 0.97, 1.005, 0, 0, -0.6).renderOrder = 1;
+      bx(tp, tankMat, 0.36, 0.17, 0.48, 0, 0.96, 0.62, 0.18, 0, 0, true);
+      bx(tp, tankMat, 0.26, 0.1, 0.28, 0, 1.05, 0.88, 0.24);
+      bx(tp, tailLightBrakeMat, 0.05, 0.22, 0.03, 0, 0.97, 1.0, 0, 0, 0.6).renderOrder = 1;
+      bx(tp, tailLightBrakeMat, 0.05, 0.22, 0.03, 0, 0.97, 1.005, 0, 0, -0.6).renderOrder = 1;
       bx(tp, M.mattePlastic, 0.28, 0.08, 0.06, 0, 0.84, 1.02, -0.32);
-      if (spec.spoiler) bx(tp, G.tankMat, 0.4, 0.04, 0.24, 0, 1.14, 0.92, 0.4);
+      if (spec.spoiler) bx(tp, tankMat, 0.4, 0.04, 0.24, 0, 1.14, 0.92, 0.4);
     }
   }
-  bx(tp, G.getPlateMat(spec.id), 0.2, 0.1, 0.018, 0, 0.75, 1.04, -0.18);
+  bx(tp, getPlateMat(spec.id), 0.2, 0.1, 0.018, 0, 0.75, 1.04, -0.18);
   bx(tp, M.chrome, 0.22, 0.02, 0.03, 0, 0.805, 1.04, -0.18);
   for (const s of SIDES) {
     bx(tp, M.drlMat, 0.035, 0.016, 0.02, s * 0.08, 0.81, 1.03);

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { fxRandom } from '../engine/random.js';
 import { G } from '../state.js';
+import { driftSmoke } from './index.js';
 
 export type DriftSmokeParticle = THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
 
@@ -15,7 +16,7 @@ const _base = new THREE.Vector3();
 let dualTireToggle = 1;
 
 function ensureDriftSmoke(): void {
-  if (G.driftSmoke.length) return;
+  if (driftSmoke.length) return;
   const geo = new THREE.SphereGeometry(0.28, 7, 6);
   for (let i = 0; i < 18; i++) {
     const m = new THREE.Mesh(
@@ -28,13 +29,13 @@ function ensureDriftSmoke(): void {
     m.userData.vy = 0;
     m.userData.vz = 0;
     G.scene.add(m);
-    G.driftSmoke.push(m);
+    driftSmoke.push(m);
   }
 }
 
 function spawnDriftSmoke(isFourWheel: boolean): void {
   ensureDriftSmoke();
-  const p = G.driftSmoke.find((x) => (x.userData.life as number) <= 0);
+  const p = driftSmoke.find((x) => (x.userData.life as number) <= 0);
   if (!p) return;
   _back.set(0, 0, 0);
   G.bikeRoot.getWorldDirection(_back).multiplyScalar(isFourWheel ? 0.72 : 1.1);
@@ -45,7 +46,7 @@ function spawnDriftSmoke(isFourWheel: boolean): void {
     _right.set(1, 0, 0).applyQuaternion(G.bikeRoot.quaternion).multiplyScalar(dualTireToggle * 0.68);
     _base.add(_right);
   }
-  _base.y = Math.max(G.roadY(G.playerS) + 0.15, _base.y - 0.45);
+  _base.y = Math.max(G.roads.y(G.playerS) + 0.15, _base.y - 0.45);
   p.position.copy(_base);
   const jitter = isFourWheel ? 0.24 : 0.5;
   p.position.x += (fxRandom() - 0.5) * jitter;
@@ -60,7 +61,7 @@ function spawnDriftSmoke(isFourWheel: boolean): void {
 }
 
 export function resetDriftSmoke(): void {
-  for (const p of G.driftSmoke) {
+  for (const p of driftSmoke) {
     p.visible = false;
     p.userData.life = 0;
     if (p.material) p.material.opacity = 0;
@@ -68,13 +69,13 @@ export function resetDriftSmoke(): void {
 }
 
 export function updateDriftSmoke(dt: number, active: boolean, isFourWheel = false): void {
-  if (!G.driftSmoke.length) {
+  if (!driftSmoke.length) {
     if (active) ensureDriftSmoke();
     return;
   }
   const rate = isFourWheel ? 26 : 18;
   if (active && fxRandom() < dt * rate) spawnDriftSmoke(isFourWheel);
-  for (const p of G.driftSmoke) {
+  for (const p of driftSmoke) {
     const life = (p.userData.life as number) - dt;
     if ((p.userData.life as number) <= 0) {
       p.visible = false;

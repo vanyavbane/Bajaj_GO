@@ -7,7 +7,7 @@ export default async function decor(t) {
   // ушёл на съезд, а дома, деревья, щиты и порталы впереди стоят где стояли.
   step('декор при смене полосы');
   {
-    G.startGame();
+    B.startGame();
     await play(150);
     const ix = G.roads.interchange();
     B.teleport(G.playerS + ix.goreIn - 120);

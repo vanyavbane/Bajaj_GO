@@ -3,7 +3,10 @@ import { devToolsEnabled } from './dev-flag.js';
 import { initEnvironment } from './render/environment.js';
 import { initMaterialTier } from './render/materialTier.js';
 import { G } from './state.js';
+import { createCanvasTexture } from './render/canvasTexture.js';
 import { fxRandom } from './engine/random.js';
+
+export let glowTex: THREE.CanvasTexture;
 
 export function initScene(): void {
   const $ = G.$;
@@ -33,34 +36,6 @@ export function initScene(): void {
   G.renderer.shadowMap.type = THREE.PCFShadowMap;
   root.appendChild(G.renderer.domElement);
 
-  function createCanvasTexture(
-    w: number,
-    h: number,
-    drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
-    repeatX = 1,
-    repeatY = 1,
-    isSRGB = true,
-  ): THREE.CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d');
-    if (!ctx) throw new Error('Нет 2D-контекста для текстуры');
-    drawFn(ctx, w, h);
-    const tex = new THREE.CanvasTexture(c);
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
-    if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
-    if (repeatX > 1 || repeatY > 1) {
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(repeatX, repeatY);
-    }
-    return tex;
-  }
-  G.createCanvasTexture = createCanvasTexture;
 
   function createAsphaltMap(): THREE.CanvasTexture {
     const w = 256;
@@ -107,7 +82,7 @@ export function initScene(): void {
   // Окружение (equirect неба и PMREM) — render/environment.ts.
   initEnvironment();
 
-  G.glowTex = createCanvasTexture(128, 128, (ctx, w, h) => {
+  glowTex = createCanvasTexture(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
     g.addColorStop(0, 'rgba(255,250,220,1)');
     g.addColorStop(0.35, 'rgba(255,205,120,0.48)');
@@ -165,32 +140,6 @@ export function initScene(): void {
     neonYellow: new THREE.MeshStandardMaterial({ color: 0xffee58, emissive: 0xffab00, emissiveIntensity: 1.8, roughness: 0.25 }),
   };
 
-  // Номера: один материал на транспорт, текст детерминирован по id.
-  const plateTexts = ['А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78', 'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52'];
-  const plateMatCache = new Map<string, THREE.MeshStandardMaterial>();
-  G.getPlateMat = (key = '') => {
-    let hash = 0;
-    for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-    const text = plateTexts[hash % plateTexts.length] ?? 'А123ВС 77';
-    let mat = plateMatCache.get(text);
-    if (!mat) {
-      const tex = G.createCanvasTexture(256, 64, (ctx, w, h) => {
-        ctx.fillStyle = '#f5f5f5';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#181818';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(4, 4, w - 8, h - 8);
-        ctx.fillStyle = '#111111';
-        ctx.font = 'bold 38px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, w / 2, h / 2 + 2);
-      });
-      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, metalness: 0.08 });
-      plateMatCache.set(text, mat);
-    }
-    return mat;
-  };
 
   // Пары PBR/Lambert для дорожного окружения (render/materialTier.ts).
   initMaterialTier();

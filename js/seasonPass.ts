@@ -19,6 +19,10 @@ import {
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
+import { saveGarage } from './catalog.js';
+import { saveBikeCustomization } from './customization/store.js';
+
+export let seasonPassUnlockedCosmetics: string[];
 
 export {
   
@@ -77,14 +81,14 @@ function showSeasonToast(title: string): void {
 }
 
 function syncUnlockedCosmetics(): void {
-  G.seasonPassUnlockedCosmetics = state.unlockedCosmetics.slice();
+  seasonPassUnlockedCosmetics = state.unlockedCosmetics.slice();
 }
 
 function grantReward(reward: SeasonReward): void {
   for (const item of reward.items) {
     if (item.kind === 'money') {
       G.bankPoints = (Number(G.bankPoints) || 0) + item.amount;
-      if (typeof G.saveGarage === 'function') G.saveGarage();
+      saveGarage();
     } else if (item.kind === 'tuning') {
       state.freeTuningTokens += Math.max(1, Number(item.count) || 1);
     } else if (item.kind === 'tow') {
@@ -93,13 +97,13 @@ function grantReward(reward: SeasonReward): void {
       if (state.unlockedCosmetics.includes(item.id)) {
         // Повтор через год (или ручная правка): компенсируем деньгами.
         G.bankPoints = (Number(G.bankPoints) || 0) + 100;
-        if (typeof G.saveGarage === 'function') G.saveGarage();
+        saveGarage();
       } else {
         state.unlockedCosmetics.push(item.id);
         if (Array.isArray(G.ownedStickers) && !G.ownedStickers.includes(item.id)) {
           G.ownedStickers.push(item.id);
         }
-        if (typeof G.saveBikeCustomization === 'function') G.saveBikeCustomization();
+        saveBikeCustomization();
       }
     }
   }
@@ -112,7 +116,7 @@ function rewardForLevel(level: number): SeasonReward | null {
 }
 
 /** Забрать награду уровня вручную (нажатием в UI). */
-function claimSeasonReward(levelOrKey: number | string): boolean {
+export function claimSeasonReward(levelOrKey: number | string): boolean {
   checkMonthlyReset(true);
   let reward: SeasonReward | null = null;
   if (typeof levelOrKey === 'number') {
@@ -194,16 +198,16 @@ export function tickSeasonPass(dt: number): void {
   }
 }
 
-function getSeasonPass(): SeasonPassSnapshot {
+export function getSeasonPass(): SeasonPassSnapshot {
   return seasonPassSnapshot(state, SEASON_PASS_REWARDS);
 }
 
-function getFreeTuningTokens(): number {
+export function getFreeTuningTokens(): number {
   checkMonthlyReset(true);
   return state.freeTuningTokens;
 }
 
-function consumeFreeTuningToken(): boolean {
+export function consumeFreeTuningToken(): boolean {
   checkMonthlyReset(true);
   if (state.freeTuningTokens <= 0) return false;
   state.freeTuningTokens -= 1;
@@ -211,12 +215,12 @@ function consumeFreeTuningToken(): boolean {
   return true;
 }
 
-function getTowTokens(): number {
+export function getTowTokens(): number {
   checkMonthlyReset(true);
   return state.towTokens;
 }
 
-function consumeTowToken(): boolean {
+export function consumeTowToken(): boolean {
   checkMonthlyReset(true);
   if (state.towTokens <= 0) return false;
   state.towTokens -= 1;
@@ -231,13 +235,6 @@ export function initSeasonPass(): void {
   G.seasonPassActive = true;
 
   checkMonthlyReset(true);
-
-  G.getSeasonPass = getSeasonPass;
-  G.claimSeasonReward = claimSeasonReward;
-  G.getFreeTuningTokens = getFreeTuningTokens;
-  G.consumeFreeTuningToken = consumeFreeTuningToken;
-  G.getTowTokens = getTowTokens;
-  G.consumeTowToken = consumeTowToken;
 
   saveState();
 

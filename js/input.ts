@@ -1,10 +1,37 @@
 import { G } from './state.js';
 import { DRIVE_KEYS, isCameraKey, isCameraLetter, isHighBeamKey, isPauseKey } from './shortcuts.js';
 import type { DriveKey } from './shortcuts.js';
-import { renderShop } from './ui/shop.js';
+import { leaveBikeCustomization } from './ui/customizeBike.js';
+import { leaveSettings } from './ui/settings/chrome.js';
+import { closeOverlayToGame } from './economy/overlay.js';
+import { togglePause } from './economy/pause.js';
+import { renderMainMenu } from './ui/mainMenu.js';
+import { startGame } from './ui/run.js';
+import { triggerHighBeam } from './highbeam.js';
+import { toggleCameraMode } from './camera/follow.js';
+import { leaveCameraSettings } from './camera/settings.js';
+import { stick } from './controls/state.js';
 
 function isDriveKey(value: string | undefined): value is DriveKey {
   return value === 'left' || value === 'right' || value === 'gas' || value === 'brake';
+}
+
+const STICK_RADIUS = 46;
+/** Палец на джойстике; null — джойстик отпущен. */
+let stickPointer: number | null = null;
+
+function placeKnob(x: number, y: number): void {
+  G.$('stick-knob').style.transform = `translate(${x}px, ${y}px)`;
+}
+
+/** Отпустить джойстик: руль в центр, газ и тормоз сняты. */
+export function releaseStick(): void {
+  stickPointer = null;
+  stick.steer = 0;
+  stick.gas = false;
+  stick.brake = false;
+  stick.held = false;
+  placeKnob(0, 0);
 }
 
 export function initInput(): void {
@@ -18,61 +45,59 @@ export function initInput(): void {
 
     if (isDown) {
       if (G.currentScreen === 'camsettings') {
-        if (e.key === 'Escape') { e.preventDefault(); G.leaveCameraSettings(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); leaveCameraSettings(); return; }
         if (isCameraLetter(e)) { e.preventDefault(); return; }
       }
 
       if (G.currentScreen === 'settings') {
         if (e.key === 'Escape') {
           e.preventDefault();
-          G.leaveSettings();
+          leaveSettings();
           return;
         }
       }
 
       if (isPauseKey(e)) {
         if (G.uiModal) {
-          if (G.modalKind === 'exit') { e.preventDefault(); G.closeOverlayToGame(); }
+          if (G.modalKind === 'exit') { e.preventDefault(); closeOverlayToGame(); }
           return;
         }
         if (G.started && !G.ended) {
           e.preventDefault();
-          G.togglePause();
+          togglePause();
           return;
         }
       }
 
       if (G.currentScreen === 'crash') {
-        if (e.key === 'Enter') { e.preventDefault(); G.startGame(); return; }
-        if (e.key === 'Escape') { e.preventDefault(); G.renderMainMenu(); return; }
+        if (e.key === 'Enter') { e.preventDefault(); startGame(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
       } else if (G.currentScreen === 'shop') {
-        if (e.key === 'Escape') { e.preventDefault(); G.renderMainMenu(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
       } else if (G.currentScreen === 'customize') {
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (G.leaveBikeCustomization) G.leaveBikeCustomization();
-          else renderShop();
+          leaveBikeCustomization();
           return;
         }
       } else if (G.currentScreen === 'seasonPass') {
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (G.leaveSeasonPass) G.leaveSeasonPass();
-          else G.renderMainMenu();
+          renderMainMenu();
           return;
         }
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
       if (driving && isHighBeamKey(e)) {
-        G.triggerHighBeam();
+        triggerHighBeam();
         e.preventDefault();
         return;
       }
       const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop'
         && G.currentScreen !== 'customize' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
       if (cameraOpen && isCameraKey(e)) {
-        G.toggleCameraMode();
+        toggleCameraMode();
         e.preventDefault();
         return;
       }
@@ -119,60 +144,44 @@ export function initInput(): void {
   });
   $('btn-flash').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    G.triggerHighBeam();
+    triggerHighBeam();
   });
   $('btn-camera').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    G.toggleCameraMode();
+    toggleCameraMode();
   });
   $('btn-camera-tilt').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    G.toggleCameraMode();
+    toggleCameraMode();
   });
 
   const stickBase = $('stick-base');
-  const stickKnob = $('stick-knob');
-  G.stickSteer = 0;
-  G.stickGas = false;
-  G.stickBrake = false;
-  G.stickHeld = false;
-  let stickPointer: number | null = null;
-  const stickRadius = 46;
-  function placeKnob(x: number, y: number): void {
-    if (!(stickKnob instanceof HTMLElement)) return;
-    stickKnob.style.transform = `translate(${x}px, ${y}px)`;
-  }
-  function releaseStick(): void {
-    stickPointer = null;
-    G.stickSteer = 0;
-    G.stickGas = false;
-    G.stickBrake = false;
-    G.stickHeld = false;
-    placeKnob(0, 0);
-  }
+  stick.steer = 0;
+  stick.gas = false;
+  stick.brake = false;
+  stick.held = false;
   function applyStick(e: PointerEvent): void {
     const rect = stickBase.getBoundingClientRect();
     const dx = e.clientX - (rect.left + rect.width * 0.5);
     const dy = e.clientY - (rect.top + rect.height * 0.5);
     const mag = Math.hypot(dx, dy) || 1;
-    const scale = Math.min(1, stickRadius / mag);
+    const scale = Math.min(1, STICK_RADIUS / mag);
     const kx = dx * scale;
     const ky = dy * scale;
     placeKnob(kx, ky);
-    const nx = kx / stickRadius;
-    const ny = ky / stickRadius;
-    G.stickSteer = Math.abs(nx) < 0.12 ? 0 : Math.max(-1, Math.min(1, nx));
-    G.stickGas = ny < -0.42;
-    G.stickBrake = ny > 0.42;
+    const nx = kx / STICK_RADIUS;
+    const ny = ky / STICK_RADIUS;
+    stick.steer = Math.abs(nx) < 0.12 ? 0 : Math.max(-1, Math.min(1, nx));
+    stick.gas = ny < -0.42;
+    stick.brake = ny > 0.42;
   }
-  G.releaseStick = releaseStick;
   if (stickBase instanceof HTMLElement) {
     stickBase.addEventListener('pointerdown', (e) => {
       if (G.controlMode !== 'stick') return;
       if (!G.started || G.ended || G.paused || G.uiModal) return;
       e.preventDefault();
       stickPointer = e.pointerId;
-      G.stickHeld = true;
+      stick.held = true;
       try { stickBase.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
       applyStick(e);
     });
@@ -196,7 +205,7 @@ export function initInput(): void {
     }
     swipeSteer = null;
     swipeId = null;
-    G.swipeActive = false;
+    stick.swipeActive = false;
   }
   view.addEventListener('pointerdown', (e) => {
     if (G.controlMode === 'stick') return;
@@ -216,7 +225,7 @@ export function initInput(): void {
       if (!(held instanceof HTMLElement) || !held.classList.contains('on')) G.keys[swipeSteer] = false;
     }
     swipeSteer = next;
-    G.swipeActive = next !== null;
+    stick.swipeActive = next !== null;
     if (next) G.keys[next] = true;
   });
   view.addEventListener('pointerup', (e) => { if (e.pointerId === swipeId) clearSwipe(); });

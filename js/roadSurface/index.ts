@@ -19,6 +19,20 @@ import { initChunks } from './chunks.js';
 import { initCrossings } from './crossings.js';
 import { initGore } from './gore.js';
 
+type Step = (playerS: number) => void;
+const noop: Step = () => {};
+/** Шаги кадра частей полотна; собираются в initRoadSurface вместе с мешами. */
+let updateChunks: Step = noop;
+let updateCrossings: Step = noop;
+let updateGore = (): void => {};
+
+/** Куски дорог, мост и клин подстраиваются под место байка. */
+export function updateRoadSurface(playerS: number): void {
+  updateChunks(playerS);
+  updateCrossings(playerS);
+  updateGore();
+}
+
 export function initRoadSurface(): void {
   // Асфальт съезда лежит под асфальтом шоссе: где они касаются, шоссе главнее.
   const rampMat = G.M.road.clone();
@@ -29,17 +43,11 @@ export function initRoadSurface(): void {
   const guardMat = G.M.chrome.clone();
   guardMat.side = THREE.DoubleSide;
   chunkMats.guard = guardMat;
-  // Все асфальты мокнут вместе: погода красит весь список через js/weather.js.
+  // Все асфальты мокнут вместе: погода красит весь список через js/weather.ts.
   G.roadWetMats = [G.M.road, rampMat];
 
   initBarrier();
-  const updateChunks = initChunks();
-  const updateCrossings = initCrossings();
-  const updateGore = initGore();
-
-  G.updateRoadSurface = (playerS: number) => {
-    updateChunks(playerS);
-    updateCrossings(playerS);
-    updateGore();
-  };
+  updateChunks = initChunks();
+  updateCrossings = initCrossings();
+  updateGore = initGore();
 }

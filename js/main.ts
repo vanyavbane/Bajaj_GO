@@ -12,7 +12,6 @@ import { initCamera } from './camera/index.js';
 import { initCatalog } from './catalog.js';
 import { initControls } from './controls/index.js';
 import { initDebug } from './debug.js';
-import { G } from './state.js';
 import { initEconomy } from './economy/index.js';
 import { initEffects } from './effects.js';
 import { initForestDecor } from './decor/forest.js';
@@ -20,8 +19,7 @@ import { initMountainDecor } from './decor/mountain.js';
 import { initCableBridgeDecor } from './decor/cableBridge.js';
 import { initEmbankmentDecor } from './decor/embankment.js';
 import { initTunnelDecor } from './decor/tunnel.js';
-import { initGraphics } from './graphics.js';
-import { initHighbeam } from './highbeam.js';
+import { applyGraphics, initGraphics } from './graphics.js';
 import { initInput } from './input.js';
 import { initLighting } from './lighting.js';
 import { initLoop } from './loop/index.js';
@@ -30,10 +28,8 @@ import { initOutfit } from './outfit.js';
 import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx/index.js';
-import { initFrame } from './render/frame.js';
-import { initWarmup } from './render/warmup.js';
+import { warmAll } from './render/warmup.js';
 import { initRepair } from './repair/index.js';
-import { initRoad } from './road.js';
 import { initRoads } from './roads/index.js';
 import { initRoadside } from './roadside/index.js';
 import { initRoadSurface } from './roadSurface/index.js';
@@ -62,7 +58,6 @@ function boot(): void {
   initBiome();
   initPlayerStats();
   initScene();
-  initRoad();
   initSceneryDecor();
   initLiveDecor();
   initForestDecor();
@@ -92,12 +87,9 @@ function boot(): void {
   initShopPreview();
   initCamera();
   initPostFx();
-  initFrame();
-  initWarmup();
-  G.applyGraphics();
+  applyGraphics();
   initAtmosphere();
   initLighting();
-  initHighbeam();
 
   initUi();
   initControls();
@@ -107,11 +99,11 @@ function boot(): void {
   initLoop();
   initDebug();
   // Отладочный стенд физики только в разработке — в прод-сборку не попадает.
-  if (import.meta.env?.DEV) {
+  if (import.meta.env.DEV) {
     import('./physicsLab/index.js').then((m) => m.initPhysicsLab());
   }
   // Последним: сцена собрана целиком (свет, пулы, съезды) — компилируем всё.
-  G.warmAll();
+  warmAll();
 }
 
 // setTimeout: ошибка запуска — обычная ошибка страницы, а не отклонённый промис.

@@ -6,8 +6,7 @@
       "project": ["js/**/*.{js,ts}", "scripts/**/*.mjs"]
     },
     "packages/design": {
-      
-      "project": ["**/*.js"]
+      "project": ["**/*.ts"]
     }
   },
   "ignoreDependencies": ["bootstrap-icons", "@fontsource/fira-sans-condensed"]

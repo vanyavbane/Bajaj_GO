@@ -15,16 +15,60 @@ import { initialSuspensionState, stepSuspension } from '../engine/ride/suspensio
 import { footfallSide, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import type { LaneDirection } from '../engine/road/lanes.js';
 import { BIOMES } from '../engine/world/biomes.js';
-import { worldContactAt } from '../engine/world/surface.js';
+import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { tickSeasonPass } from '../seasonPass.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
+import { tickPlayerStats, trackFlightDistance, trackMaxSpeed, trackStoppieDistance, trackWheelieDistance } from '../playerStats.js';
+import { medianBlocksBike } from '../roadSurface/barrier.js';
+import { tickOrder } from '../economy/orders.js';
+import { weather } from '../weather.js';
+import { tickEconomy } from '../economy/index.js';
+import { LIMP_MAX_SPEED } from '../economy/catalog.js';
+import { clamp, lerp } from '../engine/math.js';
+import { ROAD_EDGE, roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
+import { biomeTransition } from '../biome.js';
+import { draftTarget } from '../traffic/index.js';
+import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
+import { yuraFlames } from '../models/qute.js';
+import { stick, tilt } from '../controls/state.js';
+
+/** Телеметрия шага заезда: крен, занос, тяга, сцепление с дорогой. Пишет simulateRun, читают поза и лаборатория физики. */
+export interface MotionState {
+  /** Физический угол заклада мотоцикла в поворот (рад, >0 — вправо). */
+  leanAngle: number;
+  /** Боковое ускорение (центробежное + перестроение), м/с². */
+  latAccel: number;
+  /** Угол срыва заднего колеса (рад, >0 — хвост вправо). */
+  rearSlipAngle: number;
+  /** Таймер активного подскальзывания, с. */
+  slideTimer: number;
+  swayEnergy: number;
+  /** Сила воздушного мешка (слипстрима), 0…1. */
+  draft: number;
+  tireSlip: number;
+  tractionRatio: number;
+  isBraking: boolean;
+  /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
+  worldContact?: WorldContact;
+}
+
+export const motion: MotionState = {
+  leanAngle: 0,
+  latAccel: 0,
+  rearSlipAngle: 0,
+  slideTimer: 0,
+  swayEnergy: 0,
+  draft: 0,
+  tireSlip: 0,
+  tractionRatio: 1,
+  isBraking: false,
+};
 
 const $ = G.$;
-const { clamp, lerp } = G;
 let oncomingShown = false;
 let medianCooldown = 0;
 
@@ -44,11 +88,11 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   const effectiveMaxSpeed = isWalker
     ? effStats.maxSpeed
     : G.limpMode && G.fuelM <= 0
-      ? Math.min(effStats.maxSpeed, G.LIMP_MAX_SPEED)
+      ? Math.min(effStats.maxSpeed, LIMP_MAX_SPEED)
       : effStats.maxSpeed;
   const stickDrive = G.controlMode === 'stick';
-  const gasOn = G.keys.gas || (stickDrive && G.stickGas);
-  const brakeOn = G.keys.brake || (stickDrive && G.stickBrake);
+  const gasOn = G.keys.gas || (stickDrive && stick.gas);
+  const brakeOn = G.keys.brake || (stickDrive && stick.brake);
 
   // Stunt step before speed so stoppie can boost braking on trigger frame.
   // Пеший не делает вили, стоппи и дрифт — у него нет мотоцикла.
@@ -70,26 +114,26 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   const loc = G.roads.locate(G.playerS);
   const bMix = loc.road.biome(loc.s);
   const roadGrade = clamp(G.roads.slope(G.playerS), -0.3, 0.3);
-  const edgeMin = Number.isFinite(G.roadEdgeMin) ? G.roadEdgeMin : -G.ROAD_EDGE;
-  const edgeMax = Number.isFinite(G.roadEdgeMax) ? G.roadEdgeMax : G.ROAD_EDGE;
+  const edgeMin = Number.isFinite(roadEdgeMin) ? roadEdgeMin : -ROAD_EDGE;
+  const edgeMax = Number.isFinite(roadEdgeMax) ? roadEdgeMax : ROAD_EDGE;
   const edgeOver = Math.max(0, edgeMin + 0.5 - G.laneOffset, G.laneOffset - (edgeMax - 0.5));
   const worldContact = worldContactAt({
     biomeFrom: (BIOMES[bMix.from] || BIOMES[0]).id,
     biomeTo: (BIOMES[bMix.to] || BIOMES[0]).id,
     biomeT: bMix.t,
-    weatherWet: G.weather ? G.weather.wet : 0,
+    weatherWet: weather.wet,
     grade: roadGrade,
     curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
     s: G.playerS,
     time: now / 1000,
     shoulderFrac: clamp(edgeOver / 0.8, 0, 1),
   });
-  G.worldContact = worldContact;
+  motion.worldContact = worldContact;
 
   let brakeDecel = effStats.brakeDecel * (1 - 0.15 * worldContact.wet);
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
 
-  G.draft = isWalker ? 0 : stepDraft(G.draft || 0, G.draftTarget || 0, dt);
+  motion.draft = isWalker ? 0 : stepDraft(motion.draft, draftTarget || 0, dt);
   const torqueMult = isWalker ? 1 : gearTorqueMultiplier(G.gearbox, profile);
   const engineBrake = isWalker || gasOn ? 0 : engineBrakeDecel(G.gearbox, prevSpeed, profile);
 
@@ -102,14 +146,14 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     profile,
     torqueMult,
     engineBrake,
-    draft: G.draft,
+    draft: motion.draft,
     rollMul: worldContact.rollMul,
   });
   // Уклон дороги (горы, эстакады) и сопротивление обочины мягко влияют на скорость.
   const gradeDelta = isWalker || G.jumpState.airborne ? 0 : -worldContact.grade * 26 * dt;
   const rollPenalty = isWalker || G.jumpState.airborne || !worldContact.onShoulder ? 0 : -14 * dt;
   G.speed = Math.max(0, stepped.speed + gradeDelta + rollPenalty);
-  G.isBraking = brakeOn && G.speed > 2;
+  motion.isBraking = brakeOn && G.speed > 2;
 
   // Second pass with actual speed for hold/fall transitions.
   if (!isWalker) {
@@ -124,14 +168,14 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     });
   }
 
-  for (const fl of G.yuraFlames) {
+  for (const fl of yuraFlames) {
     fl.visible = effStats.isYura && gasOn && G.speed > 40 && Math.floor(now / 60) % 2 === 0;
     fl.scale.z = 0.7 + fxRandom() * 0.9;
   }
 
   updateDriftSmoke(
     dt,
-    (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || (G.tireSlip || 0) > 0.25,
+    (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || motion.tireSlip > 0.25,
     profile.kind === 'four_wheel',
   );
 
@@ -153,19 +197,19 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
         profile,
         frontBumpM: worldContact.frontBumpM,
         rearBumpM: worldContact.rearBumpM,
-        latAccel: G.latAccel || 0,
+        latAccel: motion.latAccel,
       });
 
   const forwardMeters = worldMeters(G.speed, dt);
   const prevS = G.playerS;
   G.playerS += forwardMeters;
   G.distance += (G.speed * dt) / 3600;
-  if (G.jumpState.airborne && G.trackFlightDistance) G.trackFlightDistance(forwardMeters);
+  if (G.jumpState.airborne) trackFlightDistance(forwardMeters);
   if (!G.jumpState.airborne && G.stunt) {
-    if (G.stunt.mode === 'wheelie' && G.trackWheelieDistance) G.trackWheelieDistance(forwardMeters);
-    if (G.stunt.mode === 'stoppie' && G.trackStoppieDistance) G.trackStoppieDistance(forwardMeters);
+    if (G.stunt.mode === 'wheelie') trackWheelieDistance(forwardMeters);
+    if (G.stunt.mode === 'stoppie') trackStoppieDistance(forwardMeters);
   }
-  G.trackMaxSpeed(G.speed);
+  trackMaxSpeed(G.speed);
 
   if (isWalker) {
     // Фаза бега привязана к пройденным метрам, а не к времени: шаг и звук
@@ -178,15 +222,15 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
       if (G.audio && G.audio.playFootstep) G.audio.playFootstep(footfallSide(i));
     }
     G.walkerStep = nextWalker;
-    if (G.bikeThirdPersonRig) {
-      G.bikeThirdPersonRig.applyWalk(walkerPoseTime(nextWalker.phase));
+    if (bikeThirdPersonRig) {
+      bikeThirdPersonRig.applyWalk(walkerPoseTime(nextWalker.phase));
     }
   }
 
   // Экономика сама пропускает расход и износ для пешего варианта.
-  G.tickEconomy(dt, forwardMeters);
-  G.tickOrder(dt);
-  G.tickPlayerStats(dt);
+  tickEconomy(dt, forwardMeters);
+  tickOrder(dt);
+  tickPlayerStats(dt);
   tickSeasonPass(dt);
 
   // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.
@@ -217,10 +261,10 @@ function steer(
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
 
-  let steerInput = G.controlMode === 'tilt' && !G.swipeActive
-    ? G.tiltSmoothed
-    : G.controlMode === 'stick' && G.stickHeld
-      ? G.stickSteer
+  let steerInput = G.controlMode === 'tilt' && !stick.swipeActive
+    ? tilt.smoothed
+    : G.controlMode === 'stick' && stick.held
+      ? stick.steer
       : undefined;
   const stuntSteerMult = G.stunt.mode === 'wheelie'
     ? STUNT.WHEELIE_STEER_SENSITIVITY
@@ -240,10 +284,10 @@ function steer(
       steerVisual: G.steerVisual,
       slipDriftVel: G.slipDriftVel,
       wobbleTimer: G.jumpState.wobbleTimer,
-      leanAngle: G.leanAngle || 0,
-      rearSlipAngle: G.rearSlipAngle || 0,
-      slideTimer: G.slideTimer || 0,
-      swayEnergy: G.swayEnergy || 0,
+      leanAngle: motion.leanAngle,
+      rearSlipAngle: motion.rearSlipAngle,
+      slideTimer: motion.slideTimer,
+      swayEnergy: motion.swayEnergy,
     },
     dt,
     now,
@@ -259,26 +303,26 @@ function steer(
       profile,
       wideTires: effStats.wideTires,
       upgradedBrakes: effStats.upgradedBrakes,
-      tireGrip: (effStats.tireGripMult || 1) * (G.worldContact ? G.worldContact.gripMul : 1),
-      wet: G.worldContact ? G.worldContact.wet : G.weather ? G.weather.wet : 0,
+      tireGrip: (effStats.tireGripMult || 1) * (motion.worldContact ? motion.worldContact.gripMul : 1),
+      wet: motion.worldContact ? motion.worldContact.wet : weather.wet,
       longAccel,
-      crosswindMs: G.worldContact ? G.worldContact.crosswindMs : 0,
-      roadEdge: G.ROAD_EDGE,
-      roadEdgeMin: G.roadEdgeMin,
-      roadEdgeMax: G.roadEdgeMax,
+      crosswindMs: motion.worldContact ? motion.worldContact.crosswindMs : 0,
+      roadEdge: ROAD_EDGE,
+      roadEdgeMin: roadEdgeMin,
+      roadEdgeMax: roadEdgeMax,
     }
   );
   G.laneOffset = steered.laneOffset;
   G.lateralVelocity = steered.lateralVelocity;
   G.steerVisual = steered.steerVisual;
   G.slipDriftVel = steered.slipDriftVel;
-  G.leanAngle = steered.leanAngle;
-  G.latAccel = steered.latAccel;
-  G.tireSlip = steered.tireSlip;
-  G.rearSlipAngle = steered.rearSlipAngle;
-  G.slideTimer = steered.slideTimer;
-  G.swayEnergy = steered.swayEnergy;
-  G.tractionRatio = steered.tractionRatio;
+  motion.leanAngle = steered.leanAngle;
+  motion.latAccel = steered.latAccel;
+  motion.tireSlip = steered.tireSlip;
+  motion.rearSlipAngle = steered.rearSlipAngle;
+  motion.slideTimer = steered.slideTimer;
+  motion.swayEnergy = steered.swayEnergy;
+  motion.tractionRatio = steered.tractionRatio;
   if (steered.sliding) G.speed = Math.max(0, G.speed - (18 + steered.tireSlip * 16) * dt);
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
   G.jumpState.wobbleTimer = steered.wobbleTimer;
@@ -304,13 +348,13 @@ function score(dt: number): void {
 
 /** Разделитель: на скорости в него не проехать, байк отбрасывает к ближней кромке. */
 function stopAtMedian(prevS: number, halfPlayer: number): void {
-  if (!G.medianBlocksBike || G.jumpState.airborne || medianCooldown > 0) return;
+  if (G.jumpState.airborne || medianCooldown > 0) return;
   // Пока дорога перестраивается под новый биом, медиана не роняет байк в ноль.
-  if (G.biomeTransition && G.biomeTransition.active) return;
+  if (biomeTransition && biomeTransition.active) return;
   let hit: { lat: number; clear: number } | null = null;
   for (let i = 0; i <= 4; i++) {
     const s = prevS + (G.playerS - prevS) * (i / 4);
-    const found = G.medianBlocksBike(s, G.roads.carry(G.laneOffset, s), halfPlayer);
+    const found = medianBlocksBike(s, G.roads.carry(G.laneOffset, s), halfPlayer);
     if (found) {
       hit = found;
       break;

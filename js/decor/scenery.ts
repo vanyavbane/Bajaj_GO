@@ -14,7 +14,10 @@ import { BIOMES } from '../engine/world/biomes.js';
 import type { DecorBox } from '../engine/world/decor.js';
 import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
-import { G } from '../state.js';
+
+export let mkadLightMat: THREE.MeshStandardMaterial;
+
+export let mkadGlassMat: THREE.MeshStandardMaterial;
 
 const SLOTS = 20;
 const SLOT_M = 28;
@@ -81,8 +84,8 @@ function buildMaterials(): SceneryMaterials {
     mkadLight: new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffb74d, emissiveIntensity: 1.8 }),
     wire: new THREE.MeshStandardMaterial({ color: 0x20262d, roughness: 0.7 }),
   };
-  G.mkadLightMat = MAT.mkadLight;
-  G.mkadGlassMat = MAT.mkadGlass;
+  mkadLightMat = MAT.mkadLight;
+  mkadGlassMat = MAT.mkadGlass;
   return MAT;
 }
 
@@ -257,6 +260,38 @@ function buildVariant(biome: number, variant: number): BuiltVariant {
   throw new Error(`Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в roadside.js`);
 }
 
+/** Шаблон модели: группа, поворот к дороге, габарит, ступица мельницы. */
+const templates = new Map<number, SceneryTemplate>();
+function template(biome: number, variant: number): SceneryTemplate {
+  const key = biome * 10 + variant;
+  let t = templates.get(key);
+  if (t) return t;
+  const built = buildVariant(biome, variant);
+  // Ступица мельницы крутится: в кусок она не идёт, кусок кладёт только её точку.
+  let hub: { position: THREE.Vector3; speed: number } | null = null;
+  if (built.spin) {
+    hub = { position: built.spin.mesh.position.clone(), speed: built.spin.speed };
+    built.group.remove(built.spin.mesh);
+  }
+  t = {
+    group: built.group,
+    yaw: built.group.rotation.y,
+    box: footprint(built.group),
+    hub,
+    spinMesh: built.spin ? built.spin.mesh : null,
+  };
+  templates.set(key, t);
+  return t;
+}
+
+/** Ступица мельницы с лопастями — для живого декора (decor/live.ts). */
+export function windmillHubTemplate(): THREE.Object3D {
+  for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
+  const mesh = template(BIOMES.findIndex((b) => b.id === 'field'), 1).spinMesh;
+  if (!mesh) throw new Error('У мельницы поля нет ступицы');
+  return mesh;
+}
+
 export function initSceneryDecor(): void {
   buildMaterials();
   const slotBiomes: number[] = [];
@@ -264,29 +299,6 @@ export function initSceneryDecor(): void {
     if (BIOMES[biome]?.decor === 'slots') slotBiomes.push(biome);
   }
 
-  /** Шаблон модели: группа, поворот к дороге, габарит, ступица мельницы. */
-  const templates = new Map<number, SceneryTemplate>();
-  function template(biome: number, variant: number): SceneryTemplate {
-    const key = biome * 10 + variant;
-    let t = templates.get(key);
-    if (t) return t;
-    const built = buildVariant(biome, variant);
-    // Ступица мельницы крутится: в кусок она не идёт, кусок кладёт только её точку.
-    let hub: { position: THREE.Vector3; speed: number } | null = null;
-    if (built.spin) {
-      hub = { position: built.spin.mesh.position.clone(), speed: built.spin.speed };
-      built.group.remove(built.spin.mesh);
-    }
-    t = {
-      group: built.group,
-      yaw: built.group.rotation.y,
-      box: footprint(built.group),
-      hub,
-      spinMesh: built.spin ? built.spin.mesh : null,
-    };
-    templates.set(key, t);
-    return t;
-  }
   const hubWorld = new THREE.Vector3();
 
   decorBuilders.push(({ rp, from, to, group, sites }) => {
@@ -329,10 +341,4 @@ export function initSceneryDecor(): void {
       }
     }
   });
-
-  /** Ступица мельницы с лопастями — для живого декора (decor/live.ts). */
-  G.windmillHubTemplate = () => {
-    for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
-    return template(BIOMES.findIndex((b) => b.id === 'field'), 1).spinMesh;
-  };
 }

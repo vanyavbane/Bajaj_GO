@@ -24,16 +24,11 @@ import {
   tireOption,
   type BikeCustomization,
   type StickerPlacement } from './catalog.js';
-import {
-  ensurePlayerStickerGroup,
-  syncStickerGroup,
-  updateBikeStickerVisibility } from './stickers3d.js';
+import { bikeStickerGroup, ensurePlayerStickerGroup, syncStickerGroup } from './stickers3d.js';
 import {
   canCustomizeBike,
   defaultStickerPlacement,
   getBikeCustomization,
-  getTireGripMult,
-  getTireType,
   isCustomizationUnlocked,
   isStickerOwned,
   loadBikeCustomization,
@@ -43,6 +38,23 @@ import {
   setBikeCustomization,
   unlockLabel } from './store.js';
 import { getTreadTexture, stickerDataUrl } from './textures.js';
+import { bikeCatalog, customColors } from '../catalog.js';
+import { playerTireMat, playerTreadMat } from '../bike.js';
+import { shopPreviewStickerGroup } from '../shopPreview.js';
+
+export let playerExhaustSmoke: {
+  active: boolean;
+  interval: number;
+  size: number;
+  colorHex: number;
+  timer: number;
+} | undefined;
+
+export let headlightVersion: number | undefined;
+
+export let headlightBeam: { intensityMult?: number; distanceMult?: number; color?: number } | undefined;
+
+export let headlightGlowScale: number | undefined;
 
 export {
   CUSTOM_COLORS,
@@ -94,19 +106,19 @@ function applyHeadlight(cfg: BikeCustomization): void {
     G.M.headlightMat.color.setHex(opt.color);
     G.M.headlightMat.emissive.setHex(opt.emissive);
   }
-  G.headlightGlowScale = opt.glow || 1;
-  G.headlightBeam = {
+  headlightGlowScale = opt.glow || 1;
+  headlightBeam = {
     intensityMult: opt.intensity || 1,
     distanceMult: 1 + Math.max(0, (opt.intensity || 1) - 1) * 0.5,
     color: opt.color,
   };
-  G.headlightVersion = (G.headlightVersion || 0) + 1;
+  headlightVersion = (headlightVersion || 0) + 1;
 }
 
 function applyTires(cfg: BikeCustomization): void {
   const opt = tireOption(cfg.tires);
   const map = getTreadTexture(opt.tread);
-  for (const mat of [G.playerTireMat, G.playerTreadMat]) {
+  for (const mat of [playerTireMat, playerTreadMat]) {
     if (!mat) continue;
     if (mat.map !== map) {
       mat.map = map;
@@ -118,7 +130,7 @@ function applyTires(cfg: BikeCustomization): void {
 function applyExhaust(cfg: BikeCustomization): void {
   const opt = exhaustOption(cfg.exhaust);
   const color = smokeColorOption(cfg.smokeColor);
-  G.playerExhaustSmoke = {
+  playerExhaustSmoke = {
     active: Boolean(opt.smoke),
     interval: opt.id === 'straight' ? 0.16 : 0.32,
     size: opt.id === 'straight' ? 0.34 : 0.22,
@@ -139,18 +151,18 @@ function resetPlayerCustomization(): void {
     G.M.headlightMat.color.setHex(HEADLIGHT_BASE.color);
     G.M.headlightMat.emissive.setHex(HEADLIGHT_BASE.emissive);
   }
-  G.headlightGlowScale = 1;
-  G.headlightBeam = { intensityMult: 1, distanceMult: 1, color: 0xfff6d6 };
-  G.headlightVersion = (G.headlightVersion || 0) + 1;
-  for (const mat of [G.playerTireMat, G.playerTreadMat]) {
+  headlightGlowScale = 1;
+  headlightBeam = { intensityMult: 1, distanceMult: 1, color: 0xfff6d6 };
+  headlightVersion = (headlightVersion || 0) + 1;
+  for (const mat of [playerTireMat, playerTreadMat]) {
     if (!mat) continue;
     if (mat.map) {
       mat.map = null;
       mat.needsUpdate = true;
     }
   }
-  G.playerExhaustSmoke = { active: false, interval: 0, size: 0, colorHex: 0x3a3f45, timer: 0 };
-  const group = G.bikeStickerGroup;
+  playerExhaustSmoke = { active: false, interval: 0, size: 0, colorHex: 0x3a3f45, timer: 0 };
+  const group = bikeStickerGroup;
   if (group) {
     syncStickerGroup(group, [], G.selectedBikeId, null);
     group.visible = false;
@@ -158,7 +170,7 @@ function resetPlayerCustomization(): void {
 }
 
 export function applyBikeCustomization(bikeId: string = G.selectedBikeId): BikeCustomization {
-  const bike = (G.bikeCatalog || []).find((b) => b && b.id === bikeId);
+  const bike = (bikeCatalog || []).find((b) => b && b.id === bikeId);
   const cfg = getBikeCustomization(bikeId);
   if (!bike || !canCustomizeBike(bike)) {
     resetPlayerCustomization();
@@ -179,7 +191,7 @@ let stickerEdit: { bikeId: string; placements: StickerPlacement[]; selectedUid: 
 
 function syncEditingPreview(): void {
   if (!stickerEdit) return;
-  const group = G.shopPreviewStickerGroup;
+  const group = shopPreviewStickerGroup;
   if (!group) return;
   syncStickerGroup(group, stickerEdit.placements, stickerEdit.bikeId, stickerEdit.selectedUid);
 }
@@ -199,12 +211,12 @@ export function isStickerEditing(bikeId?: string): boolean {
   return Boolean(stickerEdit) && (!bikeId || stickerEdit?.bikeId === bikeId);
 }
 
-function getStickerPlacements(bikeId: string = G.selectedBikeId): StickerPlacement[] {
+export function getStickerPlacements(bikeId: string = G.selectedBikeId): StickerPlacement[] {
   if (stickerEdit && stickerEdit.bikeId === bikeId) return stickerEdit.placements;
   return getBikeCustomization(bikeId).stickers;
 }
 
-function getSelectedStickerUid(): string | null {
+export function getSelectedStickerUid(): string | null {
   return stickerEdit ? stickerEdit.selectedUid : null;
 }
 
@@ -214,7 +226,7 @@ export function selectBikeSticker(uid: string | null): void {
   syncEditingPreview();
 }
 
-function addBikeSticker(stickerId: string): { ok: boolean; placement?: StickerPlacement; reason?: string } {
+export function addBikeSticker(stickerId: string): { ok: boolean; placement?: StickerPlacement; reason?: string } {
   if (!stickerEdit) return { ok: false, reason: 'not-editing' };
   if (stickerEdit.placements.length >= STICKER_LIMIT) return { ok: false, reason: 'limit' };
   const option = findById(STICKERS, stickerId, 'none');
@@ -227,7 +239,7 @@ function addBikeSticker(stickerId: string): { ok: boolean; placement?: StickerPl
   return { ok: true, placement };
 }
 
-function moveBikeSticker(
+export function moveBikeSticker(
   uid: string,
   x: number,
   y: number,
@@ -249,7 +261,7 @@ function moveBikeSticker(
   return true;
 }
 
-function removeBikeSticker(uid: string): boolean {
+export function removeBikeSticker(uid: string): boolean {
   if (!stickerEdit) return false;
   const before = stickerEdit.placements.length;
   stickerEdit.placements = stickerEdit.placements.filter((item) => item.uid !== uid);
@@ -277,7 +289,7 @@ export function cancelStickerEdit(): boolean {
   if (!stickerEdit) return false;
   const bikeId = stickerEdit.bikeId;
   stickerEdit = null;
-  const group = G.shopPreviewStickerGroup;
+  const group = shopPreviewStickerGroup;
   if (group) syncStickerGroup(group, getBikeCustomization(bikeId).stickers, bikeId, null);
   return true;
 }
@@ -286,7 +298,7 @@ export function initBikeCustomization(): void {
   loadBikeCustomization();
 
   const seeded = { ...(G.bikeCustomization || {}) };
-  const legacy = G.customColors && typeof G.customColors === 'object' ? G.customColors : {};
+  const legacy = customColors && typeof customColors === 'object' ? customColors : {};
   for (const [bikeId, hex] of Object.entries(legacy)) {
     if (seeded[bikeId] || typeof hex !== 'number' || !Number.isFinite(hex)) continue;
     seeded[bikeId] = normalizeBikeCustomization({ color: hex });
@@ -294,18 +306,6 @@ export function initBikeCustomization(): void {
   G.bikeCustomization = seeded;
 
   G.seasonPassActive = SEASON_PASS_ACTIVE;
-  G.getBikeCustomization = getBikeCustomization;
-  G.setBikeCustomization = setBikeCustomization;
-  G.saveBikeCustomization = saveBikeCustomization;
-  G.getTireGripMult = getTireGripMult;
-  G.getTireType = getTireType;
-  G.updateBikeStickerVisibility = updateBikeStickerVisibility;
-  G.isStickerEditing = isStickerEditing;
-  G.getStickerPlacements = getStickerPlacements;
-  G.getSelectedStickerUid = getSelectedStickerUid;
-  G.addBikeSticker = addBikeSticker;
-  G.moveBikeSticker = moveBikeSticker;
-  G.removeBikeSticker = removeBikeSticker;
 
   ensurePlayerStickerGroup();
   applyBikeCustomization(G.selectedBikeId);

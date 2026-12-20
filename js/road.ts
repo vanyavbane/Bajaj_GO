@@ -10,84 +10,78 @@ import { G } from './state.js';
  * на трассе ставится только через placeOnRoad / placeOnNetwork, иначе он
  * «повиснет» в воздухе или уедет с полотна.
  * ========================================================================= */
-export function initRoad(): void {
-  G.roadY = (s: number) => G.roads.y(s);
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _zAxis = new THREE.Vector3();
+const _basis = new THREE.Matrix4();
+const _qRoad = new THREE.Quaternion();
+const _qExtra = new THREE.Quaternion();
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  const _forward = new THREE.Vector3();
-  const _right = new THREE.Vector3();
-  const _up = new THREE.Vector3();
-  const _zAxis = new THREE.Vector3();
-  const _basis = new THREE.Matrix4();
-  const _qRoad = new THREE.Quaternion();
-  const _qExtra = new THREE.Quaternion();
-  const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
-
-  function orient(
-    obj: THREE.Object3D,
-    fx: number,
-    fy: number,
-    fz: number,
-    rx: number,
-    rz: number,
-    extraYaw: number,
-    extraPitch: number,
-    extraRoll: number
-  ): void {
-    _forward.set(fx, fy, fz);
-    if (_forward.lengthSq() < 1e-8) _forward.set(0, 0, -1);
-    else _forward.normalize();
-    _right.set(rx, 0, rz);
-    if (_right.lengthSq() < 1e-8) _right.set(1, 0, 0);
-    else _right.normalize();
-    _up.crossVectors(_right, _forward).normalize();
-    _zAxis.copy(_forward).negate();
-    _basis.makeBasis(_right, _up, _zAxis);
-    _qRoad.setFromRotationMatrix(_basis);
-    if (extraYaw !== 0 || extraPitch !== 0 || extraRoll !== 0) {
-      _euler.set(extraPitch, extraYaw, extraRoll);
-      _qExtra.setFromEuler(_euler);
-      _qRoad.multiply(_qExtra);
-    }
-    obj.quaternion.copy(_qRoad);
+function orient(
+  obj: THREE.Object3D,
+  fx: number,
+  fy: number,
+  fz: number,
+  rx: number,
+  rz: number,
+  extraYaw: number,
+  extraPitch: number,
+  extraRoll: number
+): void {
+  _forward.set(fx, fy, fz);
+  if (_forward.lengthSq() < 1e-8) _forward.set(0, 0, -1);
+  else _forward.normalize();
+  _right.set(rx, 0, rz);
+  if (_right.lengthSq() < 1e-8) _right.set(1, 0, 0);
+  else _right.normalize();
+  _up.crossVectors(_right, _forward).normalize();
+  _zAxis.copy(_forward).negate();
+  _basis.makeBasis(_right, _up, _zAxis);
+  _qRoad.setFromRotationMatrix(_basis);
+  if (extraYaw !== 0 || extraPitch !== 0 || extraRoll !== 0) {
+    _euler.set(extraPitch, extraYaw, extraRoll);
+    _qExtra.setFromEuler(_euler);
+    _qRoad.multiply(_qExtra);
   }
+  obj.quaternion.copy(_qRoad);
+}
 
-  /**
-   * Объект на полотне. Нос смотрит вдоль курса дороги, тангаж — по уклону.
-   * Смещение по полосе горизонтальное: полотно без крена.
-   */
-  function placeOnRoad(
-    obj: THREE.Object3D,
-    s: number,
-    lateralOffset = 0,
-    heightOffset = 0,
-    extraYaw = 0,
-    extraPitch = 0,
-    extraRoll = 0
-  ): void {
-    const here = G.roads.embed(s, lateralOffset);
-    orient(obj, here.fx, G.roads.slope(s), here.fz, here.rx, here.rz, extraYaw, extraPitch, extraRoll);
-    obj.position.set(here.x, here.y + heightOffset, here.z);
-  }
-  G.placeOnRoad = placeOnRoad;
+/**
+ * Объект на полотне. Нос смотрит вдоль курса дороги, тангаж — по уклону.
+ * Смещение по полосе горизонтальное: полотно без крена.
+ */
+export function placeOnRoad(
+  obj: THREE.Object3D,
+  s: number,
+  lateralOffset = 0,
+  heightOffset = 0,
+  extraYaw = 0,
+  extraPitch = 0,
+  extraRoll = 0
+): void {
+  const here = G.roads.embed(s, lateralOffset);
+  orient(obj, here.fx, G.roads.slope(s), here.fz, here.rx, here.rz, extraYaw, extraPitch, extraRoll);
+  obj.position.set(here.x, here.y + heightOffset, here.z);
+}
 
-  /**
-   * Объект на конкретной дороге сети, не на маршруте: машина на шоссе B,
-   * которое видно с моста, или на продолжении A после съезда.
-   */
-  function placeOnNetwork(
-    obj: THREE.Object3D,
-    road: Road,
-    s: number,
-    lat = 0,
-    heightOffset = 0,
-    extraYaw = 0,
-    extraPitch = 0,
-    extraRoll = 0
-  ): void {
-    const p = road.pose(s);
-    const slope = road.path.y(s + 0.5) - road.path.y(s - 0.5);
-    orient(obj, p.fx, slope, p.fz, p.rx, p.rz, extraYaw, extraPitch, extraRoll);
-    obj.position.set(p.x + p.rx * lat, p.y + heightOffset, p.z + p.rz * lat);
-  }
-  G.placeOnNetwork = placeOnNetwork;
+/**
+ * Объект на конкретной дороге сети, не на маршруте: машина на шоссе B,
+ * которое видно с моста, или на продолжении A после съезда.
+ */
+export function placeOnNetwork(
+  obj: THREE.Object3D,
+  road: Road,
+  s: number,
+  lat = 0,
+  heightOffset = 0,
+  extraYaw = 0,
+  extraPitch = 0,
+  extraRoll = 0
+): void {
+  const p = road.pose(s);
+  const slope = road.path.y(s + 0.5) - road.path.y(s - 0.5);
+  orient(obj, p.fx, slope, p.fz, p.rx, p.rz, extraYaw, extraPitch, extraRoll);
+  obj.position.set(p.x + p.rx * lat, p.y + heightOffset, p.z + p.rz * lat);
 }

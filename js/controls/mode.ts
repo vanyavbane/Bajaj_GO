@@ -9,6 +9,11 @@ import { type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage }
 import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
 import { resetTiltHints, syncControlUi } from './ui.js';
 import { clearTiltKeys } from './zones.js';
+import { renderSettings } from '../ui/settings/index.js';
+import { showEcoToast } from '../economy/overlay.js';
+import { clamp } from '../engine/math.js';
+import { releaseStick } from '../input.js';
+import { tilt } from './state.js';
 
 export interface ControlModeResult {
   ok: boolean;
@@ -25,10 +30,10 @@ export function fallbackToButtons(message: string): void {
   stopTilt();
   clearTiltKeys();
   G.controlModeNotice = message;
-  G.showEcoToast(message, true);
+  showEcoToast(message, true);
   syncControlUi();
-  if (G.currentScreen === 'settings' && G.renderSettings) {
-    G.renderSettings('controls', G.paused ? 'pause' : 'menu');
+  if (G.currentScreen === 'settings' && renderSettings) {
+    renderSettings('controls', G.paused ? 'pause' : 'menu');
   }
 }
 
@@ -37,7 +42,7 @@ function leaveTilt(next: ControlMode): ControlModeResult {
   persistMode();
   stopTilt();
   clearTiltKeys();
-  G.releaseStick();
+  releaseStick();
   G.controlModeNotice = '';
   syncControlUi();
   return { ok: true };
@@ -47,7 +52,7 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
   if (mode === 'stick') return leaveTilt('stick');
   if (mode !== 'tilt') return leaveTilt('buttons');
 
-  if (!G.tiltAvailable) {
+  if (!tilt.available) {
     return { ok: false, message: 'Акселерометр недоступен на этом устройстве. Используйте кнопки.' };
   }
 
@@ -56,7 +61,7 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
     return { ok: false, message: 'Доступ к датчикам отклонён. Остаёмся на кнопках.' };
   }
 
-  G.releaseStick();
+  releaseStick();
   G.controlMode = 'tilt';
   G.controlModeNotice = '';
   persistMode();
@@ -68,7 +73,7 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
 
 export function startTiltSession(): void {
   if (G.controlMode !== 'tilt') return;
-  if (G.tiltActive) {
+  if (tilt.active) {
     resetTiltHints();
     return;
   }
@@ -84,11 +89,11 @@ export function startTiltSession(): void {
 }
 
 export function setTiltSensitivity(value: number | string): void {
-  G.tiltSensitivity = G.clamp(Number(value) || 1, 0.5, 2);
-  writeStorage(SENSITIVITY_KEY, String(G.tiltSensitivity));
+  tilt.sensitivity = clamp(Number(value) || 1, 0.5, 2);
+  writeStorage(SENSITIVITY_KEY, String(tilt.sensitivity));
 }
 
 export function setTiltInvert(value: boolean): void {
-  G.tiltInvert = !!value;
-  writeStorage(INVERT_KEY, G.tiltInvert ? '1' : '0');
+  tilt.invert = !!value;
+  writeStorage(INVERT_KEY, tilt.invert ? '1' : '0');
 }

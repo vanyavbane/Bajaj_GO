@@ -6,7 +6,7 @@ export default async function ramp(t) {
   // Трамплин подбрасывает: наехал на 90 км/ч по его полосе — прыжок.
   step('трамплин');
   {
-    G.startGame();
+    B.startGame();
     await play(300);
     const ramp = G.rampsPool.filter((r) => r.s > G.playerS + 40).sort((a, b) => a.s - b.s)[0];
     if (!ramp) issues.push('впереди нет трамплина: ' + G.rampsPool.map((r) => Math.round(r.s)).join(', '));
@@ -15,7 +15,7 @@ export default async function ramp(t) {
       B.setKeys({ gas: true });
       let airborne = false;
       // Машины на полосе трамплина не мешают: проверяем трамплин, а не аварию.
-      for (const car of G.trafficPool) if (car.active && Math.abs(car.s - ramp.s) < 120) G.resetTrafficVehicle(car, G.playerS + 400);
+      for (const car of G.trafficPool) if (car.active && Math.abs(car.s - ramp.s) < 120) B.resetTrafficVehicle(car, G.playerS + 400);
       for (let i = 0; i < 180 && !airborne; i++) {
         G.accidentCooldown = 5;
         G.speed = 90;

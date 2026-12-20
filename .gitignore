@@ -23,3 +23,6 @@ desktop.ini
 .tmp-build/
 .tmp-verify/
 .tmp-inspect/
+
+# Снимки npm run shots
+shots/

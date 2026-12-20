@@ -2,7 +2,7 @@
  * UI: ГЛАВНОЕ МЕНЮ
  * -------------------------------------------------------------------------
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
- * и настройки. Остальные экраны возвращаются сюда через G.renderMainMenu.
+ * и настройки. Остальные экраны возвращаются сюда через renderMainMenu.
  * ========================================================================= */
 import { chip, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { debugRestorePanel } from '../debug.js';
@@ -15,9 +15,21 @@ import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
-import { creditSeasonPassDistance } from '../seasonPass.js';
-import { hideBiomeBanner } from '../biome.js';
+import { creditSeasonPassDistance, getSeasonPass } from '../seasonPass.js';
+import { biomeRouteText, hideBiomeBanner } from '../biome.js';
 import { resetAmbulance } from '../ambulance/index.js';
+import { creditRunBiomeDistance, getPlayerStats, savePlayerStats } from '../playerStats.js';
+import { creditRunMileage, getBikeMileage } from '../mileage.js';
+import { clearFeed, resetSlowMo } from '../effects.js';
+import { getBikeEffectiveStats, selectedBike, tuningCatalog } from '../catalog.js';
+import { stopTilt } from '../controls/tilt.js';
+import { resetWeather } from '../weather.js';
+import { devToolsEnabled } from '../dev-flag.js';
+import { restoreStats as restoreEconomy } from '../economy/index.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { renderCameraSettings } from '../camera/settings.js';
+import { closeShopPreview } from '../shopPreview.js';
+import { graphicsLabel } from '../graphics.js';
 
 declare const __BUILD_TIME__: string | undefined;
 
@@ -43,16 +55,16 @@ function buildStamp(): string {
 export function renderMainMenu(): void {
   // Пробег заезда дописывается в счётчик выбранного мотоцикла и на выходе
   // в меню, и в аварии: оба пути ведут сюда.
-  G.creditRunMileage();
-  G.creditRunBiomeDistance();
+  creditRunMileage();
+  creditRunBiomeDistance();
   creditSeasonPassDistance();
-  G.savePlayerStats(true);
-  G.closeShopPreview();
+  savePlayerStats(true);
+  closeShopPreview();
   disposeOutfitPreview();
   G.currentScreen = 'main';
   G.started = false;
   G.ended = false;
-  G.stopTilt();
+  stopTilt();
   $('hud').hidden = true;
   $('tp-hud').hidden = true;
   $('controls').hidden = true;
@@ -60,27 +72,27 @@ export function renderMainMenu(): void {
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
   hideBiomeBanner();
-  G.clearFeed();
-  G.resetSlowMo();
-  G.resetWeather();
+  clearFeed();
+  resetSlowMo();
+  resetWeather();
   resetAmbulance();
-  if (G.audio) G.audio.stopRun();
+  G.audio.stopRun();
 
-  const b = G.selectedBike();
-  const eff = G.getBikeEffectiveStats(b.id);
+  const b = selectedBike();
+  const eff = getBikeEffectiveStats(b.id);
   const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
-  const mileage = G.getBikeMileage ? G.getBikeMileage(b.id) : 0;
-  const pStats = G.getPlayerStats ? G.getPlayerStats() : {};
+  const mileage = getBikeMileage(b.id);
+  const pStats = getPlayerStats();
   const achList: Array<{ level?: number }> = Array.isArray(pStats.achievements) ? pStats.achievements : [];
   const achOpen = achList.filter((a) => (Number(a.level) || 0) > 0).length;
-  const season = G.getSeasonPass ? G.getSeasonPass() : null;
+  const season = getSeasonPass();
 
   showScreen('main', hubScreen({
-    start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: G.biomeRouteText ? G.biomeRouteText() : '' }),
+    start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText() }),
     items: [
       hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
       hubItem({ id: 'mm-achievements', index: 2, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
-      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(G.graphicsLabel || '').toLowerCase()}` }),
+      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(graphicsLabel || '').toLowerCase()}` }),
     ].join(''),
     status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) })
       + `<div class="mm-side">
@@ -96,7 +108,7 @@ export function renderMainMenu(): void {
       linkId: 'mm-change-bike',
       facts: [
         ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
-        ['Тюнинг', `${eff.installedCount} / ${G.tuningCatalog.length}`],
+        ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],
         ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—'],
       ],
     }),
@@ -107,7 +119,7 @@ export function renderMainMenu(): void {
     ].join(''),
   }));
 
-  G.syncVehicleAndCameraVisibility(true);
+  syncVehicleAndCameraVisibility(true);
 
   $('mm-start').addEventListener('click', startGame);
   $('mm-change-bike').addEventListener('click', renderShop);
@@ -117,12 +129,12 @@ export function renderMainMenu(): void {
   const restoreStats = document.getElementById('debug-restore-stats');
   if (restoreStats) {
     restoreStats.addEventListener('click', () => {
-      if (G.debugRestoreStats) G.debugRestoreStats();
+      if (devToolsEnabled()) restoreEconomy();
     });
   }
   $('mm-settings').addEventListener('click', () => renderSettings('graphics', 'menu'));
   $('mm-cam-settings').addEventListener('click', () => {
-    G.renderCameraSettings(renderMainMenu);
+    renderCameraSettings(renderMainMenu);
   });
   $('mm-fs-btn').addEventListener('click', () => {
     if (!document.fullscreenElement) {

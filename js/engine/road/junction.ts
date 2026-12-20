@@ -46,10 +46,8 @@ export abstract class Junction {
     for (const road of this.roads()) road.detach(this.self());
   }
 
-  /** Каждый наследник входит в AnyJunction: дорога хранит узлы с точным типом по `kind`. */
-  private self(): AnyJunction {
-    return this as unknown as AnyJunction;
-  }
+  /** Сам узел с точным типом: дорога хранит узлы как AnyJunction, различая их по `kind`. */
+  protected abstract self(): AnyJunction;
 
   /** Дороги, которые узел связывает. */
   abstract roads(): Road[];
@@ -68,6 +66,10 @@ export abstract class Junction {
 
 /** Шоссе кончилось: ride переходит на продолжение прямо с s = 0, lat не меняется. */
 export class Continue extends Junction {
+  protected override self(): AnyJunction {
+    return this;
+  }
+
   readonly kind = 'continue';
   readonly from: Road;
   readonly endS: number;
@@ -99,6 +101,10 @@ export class Continue extends Junction {
 export const SPAN_MARGIN_M = 8;
 
 export class Crossing extends Junction {
+  protected override self(): AnyJunction {
+    return this;
+  }
+
   readonly kind = 'crossing';
   readonly over: Road;
   readonly overS: number;

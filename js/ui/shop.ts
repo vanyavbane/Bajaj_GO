@@ -11,6 +11,13 @@ import { canCustomizeBike } from '../customization/index.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
 import { showScreen } from './screen.js';
+import { getPlayerStats, trackBikeBought } from '../playerStats.js';
+import { getBikeMileage } from '../mileage.js';
+import { bikeCatalog, customColors, getBikeEffectiveStats, ownedBikes, saveGarage, tuningCatalog } from '../catalog.js';
+import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
+import { renderMainMenu } from './mainMenu.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { openShopPreview } from '../shopPreview.js';
 
 const $ = G.$;
 
@@ -31,7 +38,7 @@ export function renderShop(): void {
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
   // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
   // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
-  const catalog: ShopBike[] = G.bikeCatalog;
+  const catalog: ShopBike[] = bikeCatalog;
   const shopBikes = [...catalog].sort((a, b) =>
     a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru'),
   );
@@ -54,13 +61,13 @@ export function renderShop(): void {
   if (!previewBike) return;
   G.shopPreviewId = previewBike.id;
 
-  const previewOwned = G.ownedBikes.includes(previewBike.id);
+  const previewOwned = ownedBikes.includes(previewBike.id);
   const previewSelected = G.selectedBikeId === previewBike.id;
-  const previewEff = G.getBikeEffectiveStats(previewBike.id);
-  const previewCustom = G.getBikeCustomization ? G.getBikeCustomization(previewBike.id) : null;
-  const previewColor = bikePaint(previewBike, G.customColors, previewCustom);
+  const previewEff = getBikeEffectiveStats(previewBike.id);
+  const previewCustom = getBikeCustomization(previewBike.id);
+  const previewColor = bikePaint(previewBike, customColors, previewCustom);
   const previewMissing = shortfall(previewBike.price, G.bankPoints);
-  const pStats = G.getPlayerStats ? G.getPlayerStats() : {};
+  const pStats = getPlayerStats();
   const achList: Array<{ id: string; level?: number }> = Array.isArray(pStats.achievements) ? pStats.achievements : [];
   const courierLevel = achList.find((a) => a.id === 'courier')?.level || 0;
 
@@ -82,7 +89,7 @@ export function renderShop(): void {
   /* ---------- левая колонка: компактные строки ---------- */
 
   const rows = shopBikes.map((b) => {
-    const owned = G.ownedBikes.includes(b.id);
+    const owned = ownedBikes.includes(b.id);
     const selected = G.selectedBikeId === b.id;
     const previewing = b.id === previewBike.id;
     const missing = shortfall(b.price, G.bankPoints);
@@ -111,7 +118,7 @@ export function renderShop(): void {
     ? `${previewBike.maxSpeed} → ${previewEff.maxSpeed} км/ч`
     : `${previewEff.maxSpeed} км/ч`;
   const accelValue = `${Math.round(previewEff.accel)}${previewEff.accelBonusPct > 0 ? ` (+${previewEff.accelBonusPct}%)` : ''}`;
-  const mileage = previewOwned && G.getBikeMileage ? G.getBikeMileage(previewBike.id) : 0;
+  const mileage = previewOwned ? getBikeMileage(previewBike.id) : 0;
 
   let actionBtn = '';
   let statusLine = '';
@@ -186,7 +193,7 @@ export function renderShop(): void {
         ${stats([
           { label: 'Макс. скорость', value: speedValue, tone: 'signal' as const },
           { label: 'Разгон', value: accelValue },
-          { label: 'Тюнинг', value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${G.tuningCatalog.length}` },
+          { label: 'Тюнинг', value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${tuningCatalog.length}` },
           { label: 'Пробег', value: previewOwned ? (mileage > 0 ? runDistance(mileage / 1000) : '—') : '—' },
         ])}
         ${paint}
@@ -210,17 +217,17 @@ export function renderShop(): void {
     if (!(btn instanceof HTMLElement)) return;
     btn.addEventListener('click', () => {
       const bike = catalog.find((x) => x.id === btn.dataset.buy);
-      if (!bike || G.ownedBikes.includes(bike.id) || G.bankPoints < bike.price) return;
+      if (!bike || ownedBikes.includes(bike.id) || G.bankPoints < bike.price) return;
       const lock = bikeLockReason(bike);
       if (lock) return;
       G.bankPoints -= bike.price;
-      G.ownedBikes.push(bike.id);
+      ownedBikes.push(bike.id);
       G.selectedBikeId = bike.id;
       G.shopPreviewId = bike.id;
-      if (G.audio) G.audio.playSfx('purchase');
-      G.saveGarage();
-      G.trackBikeBought();
-      G.syncVehicleAndCameraVisibility(true);
+      G.audio.playSfx('purchase');
+      saveGarage();
+      trackBikeBought();
+      syncVehicleAndCameraVisibility(true);
       renderShop();
     });
   });
@@ -231,8 +238,8 @@ export function renderShop(): void {
       if (!id) return;
       G.selectedBikeId = id;
       G.shopPreviewId = id;
-      G.saveGarage();
-      G.syncVehicleAndCameraVisibility(true);
+      saveGarage();
+      syncVehicleAndCameraVisibility(true);
       renderShop();
     });
   });
@@ -249,14 +256,14 @@ export function renderShop(): void {
       const bId = btn.dataset.swatchBike;
       if (!bId) return;
       const hex = Number(btn.dataset.swatchHex);
-      G.customColors[bId] = hex;
-      G.setBikeCustomization(bId, { color: hex });
-      G.saveGarage();
-      G.syncVehicleAndCameraVisibility(true);
+      customColors[bId] = hex;
+      setBikeCustomization(bId, { color: hex });
+      saveGarage();
+      syncVehicleAndCameraVisibility(true);
       renderShop();
     });
   });
-  $('shop-back').addEventListener('click', G.renderMainMenu);
+  $('shop-back').addEventListener('click', renderMainMenu);
 
-  G.openShopPreview(previewBike.id);
+  openShopPreview(previewBike.id);
 }

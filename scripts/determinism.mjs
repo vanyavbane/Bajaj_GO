@@ -15,16 +15,16 @@ async function oneRun() {
   try {
     return await cdp.evaluate(`(() => { const B = window.__bajaj, G = B.G;
       history.replaceState(null, '', location.pathname + '?debug=1&seed=${SEED}');
-      G.fuelM = 25000; G.startGame(); B.setKeys({ gas: true });
+      G.fuelM = 25000; B.startGame(); B.setKeys({ gas: true });
       const trace = [];
       for (let i = 0; i < ${SECONDS}; i++) {
         G.speed = Math.max(G.speed, 50); B.fastForward(1);
-        if (G.uiModal) G.closeOverlayToGame();
+        if (G.uiModal) B.closeOverlayToGame();
         trace.push(Math.round(G.playerS * 10) / 10);
         if (G.ended) break;
       }
       const cars = G.trafficPool.filter((c) => c.s != null).map((c) => Math.round(c.s * 10) / 10).sort((a, b) => a - b);
-      const exits = (G.exitPool || []).map((e) => e.type + '@' + Math.round(e.s));
+      const exits = B.exitPool.map((e) => e.type + '@' + Math.round(e.s));
       return JSON.stringify({ seed: G.runSeed, ended: G.ended, trace, cars, exits }); })()`, 120000);
   } finally {
     await stop();

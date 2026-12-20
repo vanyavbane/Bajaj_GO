@@ -19,11 +19,12 @@ import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
 import { OFF_ROUTE_S, chooseExitType, exitSideAt, seatStop, stopLane } from './placement.js';
 import { runStream } from '../../engine/random.js';
+import { resetTrafficVehicle } from '../../traffic/spawn.js';
+import { clamp } from '../../engine/math.js';
 
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');
 
-const clamp = G.clamp;
 let exitPulseT = 0;
 let exitPrevS: number | null = null;
 
@@ -137,7 +138,7 @@ export function placeAtStop(inside: boolean | 'before' | undefined, closeOverlay
   G.lateralVelocity = 0;
   G.slipDriftVel = 0;
   for (const car of G.trafficPool || []) {
-    if (car.s != null && Math.abs(car.s - G.playerS) < 45) G.resetTrafficVehicle(car, G.playerS + 70);
+    if (car.s != null && Math.abs(car.s - G.playerS) < 45) resetTrafficVehicle(car, G.playerS + 70);
   }
   syncStopTrack();
   return { type: best.type, side: best.side, s: best.s, inside: where === 'inside', where };

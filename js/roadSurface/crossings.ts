@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { Crossing } from '../engine/road/junction.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
+import { tierClone } from '../render/materialTier.js';
 
 /** Дальше этого от байка мост не рисуется. */
 const CROSSING_VIEW_M = 1500;
@@ -40,7 +41,7 @@ function ribbonMesh(rows: [Vec3Like, Vec3Like][], material: THREE.Material, grou
 
 export function initCrossings(): (playerS: number) => void {
   // Клон яруса: настил переключается между PBR и Lambert вместе с бетоном.
-  const deckMat = G.tierClone('concrete', (m) => {
+  const deckMat = tierClone('concrete', (m) => {
     m.side = THREE.DoubleSide;
   });
   const group = new THREE.Group();

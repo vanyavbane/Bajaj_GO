@@ -1,6 +1,7 @@
 /** Сохранение Motion Blur и God Rays. Проходы эти ключи не читают сами. */
 import { G } from '../state.js';
 import { readStorage, writeStorage } from '../storage.js';
+import { clamp } from '../engine/math.js';
 
 const KEY_MB = 'bajajGO_motionBlur';
 const KEY_MB_INTENSITY = 'bajajGO_motionBlurIntensity';
@@ -17,7 +18,7 @@ function readNumber(key: string, fallback: number, min: number, max: number): nu
   const raw = readStorage(key);
   const value = Number(raw);
   if (raw === null || raw === '' || !Number.isFinite(value)) return fallback;
-  return G.clamp(value, min, max);
+  return clamp(value, min, max);
 }
 
 function readFlag(key: string, fallback: boolean): boolean {

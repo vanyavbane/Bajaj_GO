@@ -12,6 +12,10 @@ import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
 import { runStream } from '../engine/random.js';
+import { endSlowMo } from '../effects.js';
+import { saveGarage } from '../catalog.js';
+import { crashGame } from '../ui/run.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
 
 /** Случайность подсистемы «accident»: свой поток от зерна заезда. */
 const accidentRandom = runStream('accident');
@@ -26,22 +30,22 @@ export function clearAccident(): void {
 
 /** Виновник и все, кто стоит вплотную к байку, рождаются заново впереди. */
 function clearAroundBike(): void {
-  if (pendingAccidentCar) G.resetTrafficVehicle(pendingAccidentCar, G.playerS + 120);
+  if (pendingAccidentCar) resetTrafficVehicle(pendingAccidentCar, G.playerS + 120);
   for (const c of G.trafficPool) {
     if (c.s == null || c === pendingAccidentCar) continue;
     const carLat = G.roads.carry(c.lateralOffset, G.playerS, c.s);
     if (Math.abs(c.s - G.playerS) < 32 && Math.abs(carLat - G.laneOffset) < 6) {
-      G.resetTrafficVehicle(c, G.playerS + 130 + accidentRandom() * 40);
+      resetTrafficVehicle(c, G.playerS + 130 + accidentRandom() * 40);
     }
   }
 }
 
 export function handleAccident(car?: TrafficCar | null): void {
   if (G.ended || G.uiModal) return;
-  G.endSlowMo();
+  endSlowMo();
   const order = eco.order;
   if (!order) {
-    G.crashGame();
+    crashGame();
     return;
   }
 
@@ -69,7 +73,7 @@ export function handleAccident(car?: TrafficCar | null): void {
   $('acc-med').addEventListener('click', () => {
     if (G.bankPoints < MEDKIT_PRICE) return;
     G.bankPoints -= MEDKIT_PRICE;
-    G.saveGarage();
+    saveGarage();
     clearAroundBike();
     pendingAccidentCar = null;
     G.accidentCooldown = 2.5;
@@ -85,6 +89,6 @@ export function handleAccident(car?: TrafficCar | null): void {
     saveEco();
     G.uiModal = false;
     G.modalKind = '';
-    G.crashGame();
+    crashGame();
   });
 }

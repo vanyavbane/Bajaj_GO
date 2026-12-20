@@ -14,6 +14,16 @@ import { BikeColors, BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 import type { BikeStats, ColorSwatch, EffectiveStats, TuningRecord, TuningUpgrade } from './game-state.d.ts';
 import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
+import { consumeFreeTuningToken, getFreeTuningTokens } from './seasonPass.js';
+import { getTireGripMult, getTireType } from './customization/store.js';
+
+export let ownedBikes: string[];
+
+export let customColors: Record<string, number>;
+
+export let tuningCatalog: TuningUpgrade[];
+
+export let bikeCatalog: BikeStats[];
 
 export function initCatalog(): void {
   /* =========================================================================
@@ -40,7 +50,7 @@ export function initCatalog(): void {
   //   - FOUR_WHEEL_PROFILE (Qute),
   //   - FOUR_WHEEL_SPORT_PROFILE (Qute Юры Волкова),
   //   - WALKER_PROFILE (пеший режим).
-  G.bikeCatalog = [
+  bikeCatalog = [
     { id: 'ns125', name: 'Bajaj Pulsar NS125', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 127, price: 4500, color: 0xcbd0d6, accent: 0xd9363e, accel: 26, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
     { id: 'ns200', name: 'Bajaj Pulsar NS200', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 140, price: 8000, color: 0xc62832, accent: 0xff5252, accel: 31, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
     { id: 'n250', name: 'Bajaj Pulsar N250', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 155, price: 11000, color: 0x17191d, accent: 0xe53935, accel: 36, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
@@ -63,7 +73,7 @@ export function initCatalog(): void {
   ];
 
   // Каталог из 8 улучшений тюнинга (базовые эталонные цены указаны для Bajaj Pulsar NS125)
-  G.tuningCatalog = [
+  tuningCatalog = [
     {
       id: 'zero_filter',
       name: 'Установить нулевик (фильтр нулевого сопротивления)',
@@ -171,200 +181,191 @@ export function initCatalog(): void {
     },
   ];
 
-  // Эталон цены для пропорции тюнинга: base * (bike.price / 1500), округление как раньше.
-  // Для бесплатных байков действуют базовые цены.
-  const NS125_REF_PRICE = 1500;
-
-  function getUpgradePrice(bike: BikeStats | null | undefined, upgrade: TuningUpgrade): number {
-    if (!bike || bike.price <= 0) {
-      return upgrade.basePrice;
-    }
-    const ratio = bike.price / NS125_REF_PRICE;
-    const raw = upgrade.basePrice * ratio;
-    // Округление до 50 рублей (или до 10 при малых суммах)
-    return raw >= 200 ? Math.round(raw / 50) * 50 : Math.round(raw / 10) * 10;
-  }
-  G.getUpgradePrice = getUpgradePrice;
-
-  // Стартовый мотоцикл для новых игроков — бесплатный Boxer 100 ES.
-  // Старые сохранения со списком ns125 продолжают работать как есть.
-  const STARTER_BIKE_ID = 'boxer100es';
+  // Деньги, гараж и выбранный байк. Старые сохранения со списком ns125 работают как есть.
   const storedBank = Number(readStorage('bajajGO_bank'));
   G.bankPoints = Number.isFinite(storedBank) && storedBank > 0 ? Math.floor(storedBank) : 0;
   const rawOwned = readSave('bajajGO_owned', OwnedBikes, [STARTER_BIKE_ID]);
-  G.ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
+  ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
-  G.ownedBikes = G.ownedBikes.filter(id => G.bikeCatalog.some(b => b.id === id));
-  if (!G.ownedBikes.length) G.ownedBikes = [STARTER_BIKE_ID];
+  ownedBikes = ownedBikes.filter(id => bikeCatalog.some(b => b.id === id));
+  if (!ownedBikes.length) ownedBikes = [STARTER_BIKE_ID];
   G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
-  if (!G.bikeCatalog.some(b => b.id === G.selectedBikeId) || !G.ownedBikes.includes(G.selectedBikeId)) {
-    G.selectedBikeId = G.ownedBikes[0];
+  if (!bikeCatalog.some(b => b.id === G.selectedBikeId) || !ownedBikes.includes(G.selectedBikeId)) {
+    G.selectedBikeId = ownedBikes[0];
   }
 
-  G.customColors = readSave('bajajGO_colors', BikeColors, {});
+  customColors = readSave('bajajGO_colors', BikeColors, {});
 
-  // Хранилище тюнинга по каждому мотоциклу отдельно: { ns125: { owned: [...], installed: [...] }, ... }
-  const bikeTuningData: Record<string, TuningRecord> = readSave('bajajGO_tuning', BikeTuning, {});
+  Object.assign(bikeTuningData, readSave('bajajGO_tuning', BikeTuning, {}));
+  const savedCamera = readStorage('bajajGO_camera');
+  G.cameraMode = savedCamera === 'third' ? 'third' : 'cockpit';
+}
 
-  function getBikeTuningRecord(bikeId: string): TuningRecord {
-    if (!bikeTuningData[bikeId] || typeof bikeTuningData[bikeId] !== 'object') {
-      bikeTuningData[bikeId] = { owned: [], installed: [] };
-    }
-    if (!Array.isArray(bikeTuningData[bikeId].owned)) bikeTuningData[bikeId].owned = [];
-    if (!Array.isArray(bikeTuningData[bikeId].installed)) bikeTuningData[bikeId].installed = [];
-    return bikeTuningData[bikeId];
+// Стартовый мотоцикл для новых игроков — бесплатный Boxer 100 ES.
+const STARTER_BIKE_ID = 'boxer100es';
+
+// Эталон цены для пропорции тюнинга: base * (bike.price / 1500), округление как раньше.
+// Для бесплатных байков действуют базовые цены.
+const NS125_REF_PRICE = 1500;
+
+export function getUpgradePrice(bike: BikeStats | null | undefined, upgrade: TuningUpgrade): number {
+  if (!bike || bike.price <= 0) {
+    return upgrade.basePrice;
   }
-  G.getBikeTuningRecord = getBikeTuningRecord;
+  const ratio = bike.price / NS125_REF_PRICE;
+  const raw = upgrade.basePrice * ratio;
+  // Округление до 50 рублей (или до 10 при малых суммах)
+  return raw >= 200 ? Math.round(raw / 50) * 50 : Math.round(raw / 10) * 10;
+}
 
-  function hasUpgradeInstalled(bikeId: string, upgId: string): boolean {
-    return getBikeTuningRecord(bikeId).installed.includes(upgId);
+// Хранилище тюнинга по каждому мотоциклу отдельно: { ns125: { owned: [...], installed: [...] }, ... }
+const bikeTuningData: Record<string, TuningRecord> = {};
+
+export function getBikeTuningRecord(bikeId: string): TuningRecord {
+  // Записи из сохранения уже проверены схемой BikeTuning; новой ещё нет.
+  bikeTuningData[bikeId] ??= { owned: [], installed: [] };
+  return bikeTuningData[bikeId];
+}
+
+export function hasUpgradeInstalled(bikeId: string, upgId: string): boolean {
+  return getBikeTuningRecord(bikeId).installed.includes(upgId);
+}
+
+export function hasUpgradeOwned(bikeId: string, upgId: string): boolean {
+  return getBikeTuningRecord(bikeId).owned.includes(upgId);
+}
+
+export function purchaseUpgrade(
+  bike: BikeStats,
+  upg: TuningUpgrade,
+): { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number } {
+  const rec = getBikeTuningRecord(bike.id);
+  // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
+  if (rec.owned.includes(upg.id)) {
+    if (!rec.installed.includes(upg.id)) rec.installed.push(upg.id);
+    saveGarage();
+    return { ok: true, owned: true };
   }
-  G.hasUpgradeInstalled = hasUpgradeInstalled;
-
-  function hasUpgradeOwned(bikeId: string, upgId: string): boolean {
-    return getBikeTuningRecord(bikeId).owned.includes(upgId);
-  }
-  G.hasUpgradeOwned = hasUpgradeOwned;
-
-  function purchaseUpgrade(
-    bike: BikeStats,
-    upg: TuningUpgrade,
-  ): { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number } {
-    const rec = getBikeTuningRecord(bike.id);
-    // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
-    if (rec.owned.includes(upg.id)) {
-      if (!rec.installed.includes(upg.id)) rec.installed.push(upg.id);
-      G.saveGarage();
-      return { ok: true, owned: true };
-    }
-    // Бесплатный тюнинг из сезонного пропуска: одноразовый токен важнее денег.
-    const freeTokens = typeof G.getFreeTuningTokens === 'function' ? G.getFreeTuningTokens() : 0;
-    if (freeTokens > 0 && typeof G.consumeFreeTuningToken === 'function' && G.consumeFreeTuningToken()) {
-      rec.owned.push(upg.id);
-      rec.installed.push(upg.id);
-      G.saveGarage();
-      return { ok: true, free: true };
-    }
-    const price = getUpgradePrice(bike, upg);
-    if (G.bankPoints < price) return { ok: false, missing: shortfall(price, G.bankPoints) };
-    G.bankPoints -= price;
+  // Бесплатный тюнинг из сезонного пропуска: одноразовый токен важнее денег.
+  const freeTokens = getFreeTuningTokens();
+  if (freeTokens > 0 && consumeFreeTuningToken()) {
     rec.owned.push(upg.id);
     rec.installed.push(upg.id);
-    G.saveGarage();
-    return { ok: true };
+    saveGarage();
+    return { ok: true, free: true };
   }
-  G.purchaseUpgrade = purchaseUpgrade;
+  const price = getUpgradePrice(bike, upg);
+  if (G.bankPoints < price) return { ok: false, missing: shortfall(price, G.bankPoints) };
+  G.bankPoints -= price;
+  rec.owned.push(upg.id);
+  rec.installed.push(upg.id);
+  saveGarage();
+  return { ok: true };
+}
 
-  function toggleUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean; installed: boolean } {
-    const rec = getBikeTuningRecord(bike.id);
-    if (!rec.owned.includes(upg.id)) return { ok: false, installed: false };
-    const idx = rec.installed.indexOf(upg.id);
-    if (idx >= 0) rec.installed.splice(idx, 1);
-    else rec.installed.push(upg.id);
-    G.saveGarage();
-    return { ok: true, installed: idx < 0 };
-  }
-  G.toggleUpgrade = toggleUpgrade;
+export function toggleUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean; installed: boolean } {
+  const rec = getBikeTuningRecord(bike.id);
+  if (!rec.owned.includes(upg.id)) return { ok: false, installed: false };
+  const idx = rec.installed.indexOf(upg.id);
+  if (idx >= 0) rec.installed.splice(idx, 1);
+  else rec.installed.push(upg.id);
+  saveGarage();
+  return { ok: true, installed: idx < 0 };
+}
 
-  // Итоговые характеристики мотоцикла с учётом установленного тюнинга
-  function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): EffectiveStats {
-    const base = G.bikeCatalog.find(x => x.id === bikeId) || G.bikeCatalog[0];
-    const profile = resolveVehicleProfile(base);
-    // Шины кастомизации влияют только множителем сцепления/отклика.
-    const tireGripMult = typeof G.getTireGripMult === 'function' ? G.getTireGripMult(base.id) : 1;
-    const tireType = typeof G.getTireType === 'function' ? G.getTireType(base.id) : 'road';
+// Итоговые характеристики мотоцикла с учётом установленного тюнинга
+export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): EffectiveStats {
+  const base = bikeCatalog.find(x => x.id === bikeId) || bikeCatalog[0];
+  const profile = resolveVehicleProfile(base);
+  // Шины кастомизации влияют только множителем сцепления/отклика.
+  const tireGripMult = getTireGripMult(base.id);
+  const tireType = getTireType(base.id);
 
-    // Пеший вариант не тюнингуют: ни двигателя, ни коробки, ни колёс.
-    // Обычный потолок 60 км/ч и износ тоже к нему не применяются.
-    if (isWalkerBike(base)) {
-      return {
-        baseMaxSpeed: base.maxSpeed,
-        speedDelta: 0,
-        maxSpeed: WALKER_MAX_SPEED_KMH,
-        baseAccel: base.accel,
-        accelBonusPct: 0,
-        accel: base.accel,
-        baseBrake: profile.baseBrakeDecel,
-        brakeBonusPct: 0,
-        brakeDecel: profile.baseBrakeDecel,
-        vType: base.vType,
-        isQute: false,
-        isYura: false,
-        isWalker: true,
-        noGearbox: true,
-        wideTires: false,
-        upgradedBrakes: false,
-        tireGripMult: 1,
-        tireType: 'road',
-        installedCount: 0,
-        ownedCount: 0,
-        profile,
-      };
-    }
-
-    const rec = getBikeTuningRecord(base.id);
-    let speedDelta = 0;
-    let accelBonusMult = 0;
-    let brakeBonusMult = 0;
-    let wideTires = false;
-    let upgradedBrakes = false;
-
-    for (const upg of G.tuningCatalog) {
-      if (!rec.installed.includes(upg.id)) continue;
-      speedDelta += upg.speedBonus;
-      accelBonusMult += upg.accelMult;
-      brakeBonusMult += upg.brakeMult;
-      if (upg.id === 'wide_tires') wideTires = true;
-      if (upg.id === 'new_brakes') upgradedBrakes = true;
-    }
-
-    const isYura = isYuraType(base.vType);
-    const isQute = isQuteBody(base.vType);
-    const baseBrakeDecel = profile.baseBrakeDecel;
-
+  // Пеший вариант не тюнингуют: ни двигателя, ни коробки, ни колёс.
+  // Обычный потолок 60 км/ч и износ тоже к нему не применяются.
+  if (isWalkerBike(base)) {
     return {
       baseMaxSpeed: base.maxSpeed,
-      speedDelta,
-      maxSpeed: Math.max(60, base.maxSpeed + speedDelta),
+      speedDelta: 0,
+      maxSpeed: WALKER_MAX_SPEED_KMH,
       baseAccel: base.accel,
-      accelBonusPct: Math.round(accelBonusMult * 100),
-      accel: base.accel * (1 + accelBonusMult),
-      baseBrake: baseBrakeDecel,
-      brakeBonusPct: Math.round(brakeBonusMult * 100),
-      brakeDecel: baseBrakeDecel * (1 + brakeBonusMult),
+      accelBonusPct: 0,
+      accel: base.accel,
+      baseBrake: profile.baseBrakeDecel,
+      brakeBonusPct: 0,
+      brakeDecel: profile.baseBrakeDecel,
       vType: base.vType,
-      isQute,
-      isYura,
-      isWalker: false,
-      noGearbox: false,
-      wideTires,
-      upgradedBrakes,
-      tireGripMult,
-      tireType,
-      installedCount: rec.installed.length,
-      ownedCount: rec.owned.length,
+      isQute: false,
+      isYura: false,
+      isWalker: true,
+      noGearbox: true,
+      wideTires: false,
+      upgradedBrakes: false,
+      tireGripMult: 1,
+      tireType: 'road',
+      installedCount: 0,
+      ownedCount: 0,
       profile,
     };
   }
-  G.getBikeEffectiveStats = getBikeEffectiveStats;
 
-  const savedCamera = readStorage('bajajGO_camera');
-  G.cameraMode = savedCamera === 'third' ? 'third' : 'cockpit';
+  const rec = getBikeTuningRecord(base.id);
+  let speedDelta = 0;
+  let accelBonusMult = 0;
+  let brakeBonusMult = 0;
+  let wideTires = false;
+  let upgradedBrakes = false;
 
-  function selectedBike(): BikeStats {
-    return G.bikeCatalog.find(x => x.id === G.selectedBikeId) || G.bikeCatalog[0];
+  for (const upg of tuningCatalog) {
+    if (!rec.installed.includes(upg.id)) continue;
+    speedDelta += upg.speedBonus;
+    accelBonusMult += upg.accelMult;
+    brakeBonusMult += upg.brakeMult;
+    if (upg.id === 'wide_tires') wideTires = true;
+    if (upg.id === 'new_brakes') upgradedBrakes = true;
   }
-  G.selectedBike = selectedBike;
 
-  function saveGarage(): void {
-    if (!Number.isFinite(G.bankPoints) || G.bankPoints < 0) G.bankPoints = 0;
-    writeStorage('bajajGO_bank', String(Math.floor(G.bankPoints)));
-    writeJsonStorage('bajajGO_owned', G.ownedBikes);
-    writeStorage('bajajGO_selected', G.selectedBikeId);
-    writeJsonStorage('bajajGO_lighting', G.graphics);
-    writeStorage('bajajGO_camera', G.cameraMode);
-    writeJsonStorage('bajajGO_colors', G.customColors);
-    writeJsonStorage('bajajGO_tuning', bikeTuningData);
-  }
-  G.saveGarage = saveGarage;
+  const isYura = isYuraType(base.vType);
+  const isQute = isQuteBody(base.vType);
+  const baseBrakeDecel = profile.baseBrakeDecel;
+
+  return {
+    baseMaxSpeed: base.maxSpeed,
+    speedDelta,
+    maxSpeed: Math.max(60, base.maxSpeed + speedDelta),
+    baseAccel: base.accel,
+    accelBonusPct: Math.round(accelBonusMult * 100),
+    accel: base.accel * (1 + accelBonusMult),
+    baseBrake: baseBrakeDecel,
+    brakeBonusPct: Math.round(brakeBonusMult * 100),
+    brakeDecel: baseBrakeDecel * (1 + brakeBonusMult),
+    vType: base.vType,
+    isQute,
+    isYura,
+    isWalker: false,
+    noGearbox: false,
+    wideTires,
+    upgradedBrakes,
+    tireGripMult,
+    tireType,
+    installedCount: rec.installed.length,
+    ownedCount: rec.owned.length,
+    profile,
+  };
+}
+
+
+export function selectedBike(): BikeStats {
+  return bikeCatalog.find(x => x.id === G.selectedBikeId) || bikeCatalog[0];
+}
+
+export function saveGarage(): void {
+  if (!Number.isFinite(G.bankPoints) || G.bankPoints < 0) G.bankPoints = 0;
+  writeStorage('bajajGO_bank', String(Math.floor(G.bankPoints)));
+  writeJsonStorage('bajajGO_owned', ownedBikes);
+  writeStorage('bajajGO_selected', G.selectedBikeId);
+  writeJsonStorage('bajajGO_lighting', G.graphics);
+  writeStorage('bajajGO_camera', G.cameraMode);
+  writeJsonStorage('bajajGO_colors', customColors);
+  writeJsonStorage('bajajGO_tuning', bikeTuningData);
 }

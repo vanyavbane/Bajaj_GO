@@ -863,7 +863,6 @@ button{font-family:var(--ds-font)}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .sp-reward-body small{font-size:var(--t-caption);color:var(--bf-text-mute)}
-.sp-empty{margin:0;font-size:var(--t-body);color:var(--bf-text-dim)}
 @media (max-width: 860px){
   .sp-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 }

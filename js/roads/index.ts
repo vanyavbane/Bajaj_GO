@@ -31,6 +31,14 @@ import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
 import { clear, offRoute } from './space.js';
 import { world } from './world.js';
 
+/** Сеть, поездка и маршрут байка. До первого reset их нет — сажаем байк на сеть. */
+function seated(): { net: NonNullable<typeof world.net>; ride: NonNullable<typeof world.ride>; trip: NonNullable<typeof world.trip> } {
+  if (!world.net || !world.ride || !world.trip) reset();
+  const { net, ride, trip } = world;
+  if (!net || !ride || !trip) throw new Error('дороги: reset не посадил байк на сеть');
+  return { net, ride, trip };
+}
+
 export function initRoads(): void {
   loadPlan();
   G.roads = {
@@ -96,19 +104,16 @@ export function initRoads(): void {
       return world.plan.odometer;
     },
     get net() {
-      if (!world.net) reset();
-      return world.net!;
+      return seated().net;
     },
     get route() {
       return world.route;
     },
     get ride() {
-      if (!world.ride) reset();
-      return world.ride!;
+      return seated().ride;
     },
     get trip() {
-      if (!world.trip) reset();
-      return world.trip!;
+      return seated().trip;
     },
 
     /* Отладка (debug.ts): снимок для __bajaj.roads() и журнал чисток. */

@@ -40,8 +40,7 @@ function makeBanner(asset: AdAsset, texture: THREE.Texture, isVideo: boolean): A
     videoTexture: asset.videoTexture || undefined,
     posterTexture: asset.posterTexture || undefined,
     bannerId: asset.bannerId,
-    file: asset.file,
-    banner: asset as unknown as Record<string, unknown>
+    file: asset.file
   };
 }
 

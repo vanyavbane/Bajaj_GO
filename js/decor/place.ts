@@ -18,6 +18,7 @@ import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor } from '.
 import type { DecorBox, DecorSide } from '../engine/world/decor.js';
 import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
+import { placeOnNetwork } from '../road.js';
 
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
@@ -165,7 +166,7 @@ export function roadPlace(road: Road) {
 
     /** Объект сбоку от дороги: нос вдоль курса, тангаж по уклону. */
     place(obj: THREE.Object3D, s: number, lat: number, height = 0, yaw = 0): void {
-      G.placeOnNetwork(obj, road, s, lat, height, yaw);
+      placeOnNetwork(obj, road, s, lat, height, yaw);
     },
 
     /** Детерминированное 0..1 для точки s этой дороги: по месту в мире, а не по id дороги. */

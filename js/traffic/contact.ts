@@ -8,6 +8,9 @@ import { COMBO_WINDOW, nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { trackMaxCombo } from '../playerStats.js';
+import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
+import { handleAccident } from '../economy/accident.js';
 
 /**
  * @param car машина
@@ -42,12 +45,12 @@ export function meetBike(
     car.jumpedInCurrentJump = true;
     G.jumpState.carsJumped++;
     const cCount = G.jumpState.carsJumped;
-    G.spawnOverflyParticles(car.model.root.position);
+    spawnOverflyParticles(car.model.root.position);
     // Цифры полёта уже на индикаторе прыжка: здесь только звук.
-    G.playJumpSound('overfly', cCount);
-    if (cCount >= 3) G.triggerSlowMo();
+    playJumpSound('overfly', cCount);
+    if (cCount >= 3) triggerSlowMo();
   } else if (kind === 'crash') {
-    G.handleAccident(car);
+    handleAccident(car);
   } else if (kind === 'graze') {
     // Боковое чиркание попутной машины: отскок в сторону, потеря части скорости и раскачка без ДТП.
     const pushDir = G.laneOffset >= carLat ? 1 : -1;
@@ -57,21 +60,21 @@ export function meetBike(
     G.speed = Math.max(25, G.speed * 0.84);
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
     G.accidentCooldown = 0.55;
-    if (G.audio) G.audio.playSfx('scrape');
-    G.spawnOverflyParticles(G.bikeRoot.position);
-    G.pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
+    G.audio.playSfx('scrape');
+    spawnOverflyParticles(G.bikeRoot.position);
+    pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
-    if (G.audio) G.audio.playSfx('near_miss');
+    G.audio.playSfx('near_miss');
     G.comboCount++;
     G.comboTimer = COMBO_WINDOW;
-    G.trackMaxCombo(G.comboCount);
+    trackMaxCombo(G.comboCount);
     const pts = nearMissPoints(
       G.comboCount,
       G.roads.directionAt(G.playerS, G.laneOffset)
     );
     G.score += pts;
     // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
-    G.pushEvent({ kind: 'combo', key: 'combo', value: `×${G.comboCount}`, label: `комбо +${pts} ₽`, level: G.comboCount });
+    pushEvent({ kind: 'combo', key: 'combo', value: `×${G.comboCount}`, label: `комбо +${pts} ₽`, level: G.comboCount });
   }
 }

@@ -2,7 +2,7 @@
  * ЗВУК: ОБЩЕЕ СОСТОЯНИЕ
  * Контекст, шины, кэш файлов и голоса, которые делят разделы звука.
  * ========================================================================= */
-import type { AudioBus, AudioSettings, AudioStorage, EngineVoice } from '../engine/sound/audio.js';
+import { DEFAULT_AUDIO_SETTINGS, type AudioBus, type AudioSettings, type AudioStorage, type EngineVoice } from '../engine/sound/audio.js';
 
 export interface AudioLoopHandle {
   source: AudioBufferSourceNode;
@@ -53,7 +53,8 @@ export interface AudioRuntimeState {
 
 export const st: AudioRuntimeState = {
   storage: { getItem: () => null, setItem: () => {} },
-  settings: null as unknown as AudioSettings,
+  // До initAudio — значения по умолчанию; initAudio читает сохранённые.
+  settings: { ...DEFAULT_AUDIO_SETTINGS },
   ctx: null,
   master: null,
   gameplayGain: null,

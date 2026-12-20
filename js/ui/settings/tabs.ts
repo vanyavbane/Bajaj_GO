@@ -6,6 +6,7 @@ import { type AudioBus, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.
 import type { VisualSettings } from '../../game-state.d.ts';
 import { G } from '../../state.js';
 import { type SettingsTab, clearControlNotices, fxState } from './chrome.js';
+import { tilt } from '../../controls/state.js';
 
 export type OptionRenderer = (key: keyof GraphicsSettings, value: string | number | boolean, label: string) => string;
 
@@ -114,9 +115,9 @@ function cameraTabBody(): string {
 
 function controlsTabBody(): string {
   const mode = G.controlMode === 'tilt' ? 'tilt' : G.controlMode === 'stick' ? 'stick' : 'buttons';
-  const tiltAvailable = !!G.tiltAvailable;
+  const tiltAvailable = !!tilt.available;
   const { noticeText, infoText } = clearControlNotices();
-  const cal = G.tiltCalibration || { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
+  const cal = tilt.calibration || { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
   const calText = cal.calibratedAt > 0
     ? `Калибровка: ${cal.axis === 'beta' ? 'β' : 'γ'}=${Number(cal.axis === 'beta' ? cal.beta : cal.gamma).toFixed(1)}° · ${new Date(cal.calibratedAt).toLocaleDateString('ru-RU')}`
     : 'Калибруется сама в начале заезда';
@@ -134,8 +135,8 @@ function controlsTabBody(): string {
     + (noticeText ? callout(noticeText, 'err') : '')
     + (infoText ? note(infoText) : '')
     + (mode === 'tilt' && tiltAvailable
-      ? slider({ id: 'tilt-sens-range', valueId: 'tilt-sens-val', label: 'Чувствительность акселерометра', min: 50, max: 200, step: 5, value: Math.round(G.tiltSensitivity * 100), suffix: '%', hint: '50% — плавно · 200% — резко' })
-        + inline('Инверсия наклона', button({ id: 'tilt-invert', variant: 'compact', label: G.tiltInvert ? 'Вкл' : 'Выкл', pressed: G.tiltInvert }))
+      ? slider({ id: 'tilt-sens-range', valueId: 'tilt-sens-val', label: 'Чувствительность акселерометра', min: 50, max: 200, step: 5, value: Math.round(tilt.sensitivity * 100), suffix: '%', hint: '50% — плавно · 200% — резко' })
+        + inline('Инверсия наклона', button({ id: 'tilt-invert', variant: 'compact', label: tilt.invert ? 'Вкл' : 'Выкл', pressed: tilt.invert }))
         + button({ id: 'tilt-calibrate', variant: 'primary', icon: 'bullseye', label: 'Калибровать' })
         + note(calText)
         + note('Держите телефон перед собой · наклон — руль')

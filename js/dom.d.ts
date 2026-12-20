@@ -1,11 +1,3 @@
-declare module '*.css';
-
-interface ImportMeta {
-  env?: { DEV?: boolean };
-  /** Vite: импорт набора файлов по маске во время сборки. */
-  glob<T = unknown>(pattern: string | string[], options?: { eager?: boolean; query?: string; import?: string }): Record<string, T>;
-}
-
 interface Window {
   webkitAudioContext?: typeof AudioContext;
   __bajaj?: {
@@ -33,7 +25,33 @@ interface Window {
     startAmbulance: () => unknown;
     resetAmbulance: () => void;
     roads: () => { text: string; [key: string]: unknown };
-    restoreStats: () => unknown;
+    restoreStats: typeof import('./economy/index.js').restoreStats;
+    exitPool: typeof import('./economy/stops/index.js').exitPool;
+    startGame: typeof import('./ui/run.js').startGame;
+    renderMainMenu: typeof import('./ui/mainMenu.js').renderMainMenu;
+    togglePause: typeof import('./economy/pause.js').togglePause;
+    closeOverlayToGame: typeof import('./economy/overlay.js').closeOverlayToGame;
+    showEcoToast: typeof import('./economy/overlay.js').showEcoToast;
+    handleAccident: typeof import('./economy/accident.js').handleAccident;
+    setControlMode: typeof import('./controls/mode.js').setControlMode;
+    setTiltSensitivity: typeof import('./controls/mode.js').setTiltSensitivity;
+    setTiltInvert: typeof import('./controls/mode.js').setTiltInvert;
+    syncControlUi: typeof import('./controls/ui.js').syncControlUi;
+    onAchievementUnlock: typeof import('./ui/achievementToast.js').onAchievementUnlock;
+    resetTrafficVehicle: typeof import('./traffic/spawn.js').resetTrafficVehicle;
+    chooseGraphics: typeof import('./graphics.js').chooseGraphics;
+    renderFrame: typeof import('./render/frame.js').renderFrame;
+    frameProfile: typeof import('./render/frame.js').frameProfile;
+    syncVehicleAndCameraVisibility: typeof import('./camera/follow.js').syncVehicleAndCameraVisibility;
+    environmentStats: typeof import('./render/environment.js').environmentStats;
+    getSeasonPass: typeof import('./seasonPass.js').getSeasonPass;
+    setGraphicsLoad: typeof import('./graphics.js').setGraphicsLoad;
+    pushEvent: typeof import('./effects.js').pushEvent;
+    weather: typeof import('./weather.js').weather;
+    BIOMES: typeof import('./engine/world/biomes.js').BIOMES;
+    tilt: typeof import('./controls/state.js').tilt;
+    createOrder: (name?: string) => unknown;
+    openStop: (type: string) => void;
     G?: unknown;
   };
 }

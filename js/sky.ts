@@ -1,12 +1,27 @@
 import * as THREE from 'three';
 import { initClouds } from './clouds.js';
 import { G } from './state.js';
+import { glowTex } from './scene.js';
+
+export let sunLight: THREE.DirectionalLight;
+
+export let sunBody: THREE.Group;
+
+export let skyDomeMat: THREE.ShaderMaterial;
+
+export let moonBody: THREE.Group;
+
+export let lampLights: THREE.PointLight[];
+
+export let hemiLight: THREE.HemisphereLight;
+
+export let MAX_ACTIVE_LAMPS: number;
 
 export function initSky(): void {
   /* =========================================================================
    * 4. НЕБО, КУПОЛ, ОБЪЁМНЫЕ VOXEL-ОБЛАКА, СОЛНЦЕ/ЛУНА И ОСВЕЩЕНИЕ
    * ========================================================================= */
-  G.skyDomeMat = new THREE.ShaderMaterial({
+  skyDomeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
@@ -43,55 +58,55 @@ export function initSky(): void {
       }
     `,
   });
-  G.skyDome = new THREE.Mesh(new THREE.SphereGeometry(490, 24, 16), G.skyDomeMat);
+  G.skyDome = new THREE.Mesh(new THREE.SphereGeometry(490, 24, 16), skyDomeMat);
   G.scene.add(G.skyDome);
 
   G.scene.fog = new THREE.FogExp2(0x1b2740, 0.0024);
 
-  G.hemiLight = new THREE.HemisphereLight(0x5a6a86, 0x141a26, 0.30);
-  G.scene.add(G.hemiLight);
+  hemiLight = new THREE.HemisphereLight(0x5a6a86, 0x141a26, 0.30);
+  G.scene.add(hemiLight);
 
-  G.sunLight = new THREE.DirectionalLight(0x9aabc4, 0.40);
-  G.sunLight.castShadow = true;
-  G.sunLight.shadow.bias = -0.00018;
-  G.sunLight.shadow.normalBias = 0.05;
-  G.scene.add(G.sunLight);
-  G.scene.add(G.sunLight.target);
+  sunLight = new THREE.DirectionalLight(0x9aabc4, 0.40);
+  sunLight.castShadow = true;
+  sunLight.shadow.bias = -0.00018;
+  sunLight.shadow.normalBias = 0.05;
+  G.scene.add(sunLight);
+  G.scene.add(sunLight.target);
 
   const celestialGroup = new THREE.Group();
   G.scene.add(celestialGroup);
 
-  G.sunBody = new THREE.Group();
+  sunBody = new THREE.Group();
   const sunMat = new THREE.MeshBasicMaterial({ color: 0xffe57f });
-  G.sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(16, 16, 16), sunMat));
-  G.sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(20, 12, 12), sunMat));
-  G.sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(12, 20, 12), sunMat));
+  sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(16, 16, 16), sunMat));
+  sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(20, 12, 12), sunMat));
+  sunBody.add(new THREE.Mesh(new THREE.BoxGeometry(12, 20, 12), sunMat));
   const sunGlow = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: G.glowTex, color: 0xffca28, transparent: true, blending: THREE.AdditiveBlending })
+    new THREE.SpriteMaterial({ map: glowTex, color: 0xffca28, transparent: true, blending: THREE.AdditiveBlending })
   );
   sunGlow.scale.set(74, 74, 1);
-  G.sunBody.add(sunGlow);
-  celestialGroup.add(G.sunBody);
+  sunBody.add(sunGlow);
+  celestialGroup.add(sunBody);
 
-  G.moonBody = new THREE.Group();
+  moonBody = new THREE.Group();
   const moonMat = new THREE.MeshBasicMaterial({ color: 0xdbeeff });
-  G.moonBody.add(new THREE.Mesh(new THREE.BoxGeometry(13, 13, 13), moonMat));
+  moonBody.add(new THREE.Mesh(new THREE.BoxGeometry(13, 13, 13), moonMat));
   const moonGlow = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: G.glowTex, color: 0x80d8ff, transparent: true, blending: THREE.AdditiveBlending })
+    new THREE.SpriteMaterial({ map: glowTex, color: 0x80d8ff, transparent: true, blending: THREE.AdditiveBlending })
   );
   moonGlow.scale.set(52, 52, 1);
-  G.moonBody.add(moonGlow);
-  celestialGroup.add(G.moonBody);
+  moonBody.add(moonGlow);
+  celestialGroup.add(moonBody);
 
   initClouds();
 
   // Пул фонарей рассчитан на МКАД: шесть ближайших источников, вне его
   // бюджет урезается настройками графики до 4.
-  G.MAX_ACTIVE_LAMPS = 6;
-  G.lampLights = [];
-  for (let i = 0; i < G.MAX_ACTIVE_LAMPS; i++) {
+  MAX_ACTIVE_LAMPS = 6;
+  lampLights = [];
+  for (let i = 0; i < MAX_ACTIVE_LAMPS; i++) {
     const pl = new THREE.PointLight(0xffb74d, 0, 28, 1.7);
     G.scene.add(pl);
-    G.lampLights.push(pl);
+    lampLights.push(pl);
   }
 }

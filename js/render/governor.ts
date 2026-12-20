@@ -7,27 +7,28 @@
  * ========================================================================= */
 import { createGovernor, resetGovernorWindow, stepGovernor, type LoadLevel } from '../engine/graphics/quality.js';
 import { G } from '../state.js';
+import { setGraphicsLoad } from '../graphics.js';
+import { postFx } from '../postfx/index.js';
 
-export function initGovernor(opts: { weak?: boolean } = {}): (dt: number) => LoadLevel | null {
-  const gov = createGovernor(opts.weak ? 0.5 : 1);
+let gov = createGovernor(1);
+
+/** Стартовый уровень: слабое устройство начинает с 0.5. */
+export function initGovernor(opts: { weak?: boolean } = {}): void {
+  gov = createGovernor(opts.weak ? 0.5 : 1);
   G.loadLevel = gov.level;
-  G.setGraphicsLoad(gov.level);
+  setGraphicsLoad(gov.level);
+}
 
-  /** Шаг на кадр. Возвращает новый уровень, если он сменился. */
-  function updateGovernor(dt: number): LoadLevel | null {
-    if (G.paused || G.uiModal || document.hidden || !G.started || G.ended) {
-      resetGovernorWindow(gov);
-      return null;
-    }
-    const next = stepGovernor(gov, dt);
-    if (next == null) return null;
-    G.loadLevel = next;
-    G.setGraphicsLoad(next);
-    G.onLoadLevel(next);
-    return next;
+/** Шаг на кадр. Возвращает новый уровень, если он сменился. */
+export function updateGovernor(dt: number): LoadLevel | null {
+  if (G.paused || G.uiModal || document.hidden || !G.started || G.ended) {
+    resetGovernorWindow(gov);
+    return null;
   }
-
-  G.updateGovernor = updateGovernor;
-  /** Для отладки и проверок: текущее состояние регулятора. */
-  return updateGovernor;
+  const next = stepGovernor(gov, dt);
+  if (next == null) return null;
+  G.loadLevel = next;
+  setGraphicsLoad(next);
+  postFx.setLoadLevel(next);
+  return next;
 }

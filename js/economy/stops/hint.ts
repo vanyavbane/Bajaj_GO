@@ -8,9 +8,10 @@ import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/
 import { G } from '../../state.js';
 import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
 import { type ExitStop, exitPool } from './models.js';
+import { playExitChime } from '../../effects.js';
+import { lerp, smoothstep } from '../../engine/math.js';
 
 const $ = G.$;
-const lerp = G.lerp;
 
 /** Подсказка о ближайшей остановке видна за столько метров. */
 const EXIT_HINT_RANGE = 160;
@@ -28,10 +29,10 @@ export function onStopEntered(fn: (exit: ExitStop) => void): void {
 export function getExitGlowLevel(): number {
   const t = G.todCycleTime;
   if (t < 0.25) return 0.45;
-  if (t < 0.4) return lerp(0.45, 0.8, G.smoothstep(0.25, 0.4, t));
-  if (t < 0.55) return lerp(0.8, 1, G.smoothstep(0.4, 0.55, t));
+  if (t < 0.4) return lerp(0.45, 0.8, smoothstep(0.25, 0.4, t));
+  if (t < 0.55) return lerp(0.8, 1, smoothstep(0.4, 0.55, t));
   if (t < 0.82) return 1;
-  return lerp(1, 0.45, G.smoothstep(0.82, 0.98, t));
+  return lerp(1, 0.45, smoothstep(0.82, 0.98, t));
 }
 
 function nearestExitAhead(): { exit: ExitStop; dist: number } | null {
@@ -85,6 +86,6 @@ export function openExitFromBox(exit: ExitStop): void {
   exit.used = true;
   exit.zoneFlash = 1;
   hideExitHint();
-  G.playExitChime(isRestaurantExit(exit.type));
+  playExitChime(isRestaurantExit(exit.type));
   enterStop(exit);
 }

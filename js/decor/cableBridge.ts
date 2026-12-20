@@ -6,7 +6,7 @@
  * стальная балка под полотном, ограждение, фонари, берега. Строится кусками
  * дороги, экземплярами (decor/instanced.ts), видно на всю дальность кусков.
  * Вода под мостом и проявление пролёта по мере приближения — по байку
- * (G.updateCableBridge).
+ * (updateCableBridge).
  * ========================================================================= */
 import * as THREE from 'three';
 import { mixWeight } from '../engine/road/dressing.js';
@@ -16,6 +16,9 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { fxRandom } from '../engine/random.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
+import { nightGlowLevel } from '../lighting.js';
+import { BIOMES } from '../engine/world/biomes.js';
 
 const CHUNK_M = 50;
 const VIEW_AHEAD = 900;
@@ -36,10 +39,18 @@ const BANK_LAT = 165;
 /** Пролёт виден дальше остального декора. */
 const BRIDGE_VIEW_M = 700;
 
-export function initCableBridgeDecor(): void {
-  const BRIDGE_INDEX = (G.BIOMES || []).findIndex((b: { id: string }) => b.id === 'cable_bridge');
+/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
+export let updateCableBridge: (dt: number) => void = () => {
+  throw new Error('updateCableBridge: модуль не инициализирован');
+};
+export let resetCableBridge: () => void = () => {
+  throw new Error('resetCableBridge: модуль не инициализирован');
+};
 
-  const waterTex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
+export function initCableBridgeDecor(): void {
+  const BRIDGE_INDEX = (BIOMES || []).findIndex((b: { id: string }) => b.id === 'cable_bridge');
+
+  const waterTex = createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#18354d';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 240; i++) {
@@ -238,7 +249,7 @@ export function initCableBridgeDecor(): void {
     for (let start = from; start < to; start += CHUNK_M) buildPiece(start, Math.min(to, start + CHUNK_M));
   });
 
-  function updateCableBridge(dt: number): void {
+  function updateCableBridgeImpl(dt: number): void {
     void dt;
     const playerS = G.playerS || 0;
     const ahead = bridgeAhead(playerS);
@@ -255,7 +266,7 @@ export function initCableBridgeDecor(): void {
       if (matKey === 'water' || matKey === 'lamp') continue;
       mats[matKey].opacity = (matKey === 'deck' ? 0.16 : 1) * vis;
     }
-    const night = G.nightGlow || 0;
+    const night = nightGlowLevel || 0;
     mats.lamp.opacity = vis;
     mats.lamp.emissiveIntensity = 0.25 + 0.9 * night;
 
@@ -266,8 +277,8 @@ export function initCableBridgeDecor(): void {
     }
   }
 
-  G.updateCableBridge = updateCableBridge;
-  G.resetCableBridge = () => {
+  updateCableBridge = updateCableBridgeImpl;
+  resetCableBridge = () => {
     water.visible = false;
   };
 }

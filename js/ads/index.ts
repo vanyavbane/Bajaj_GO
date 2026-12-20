@@ -1,5 +1,4 @@
 import type { AdManagerApi } from '../game-state.d.ts';
-import { G } from '../state.js';
 import { readStorage } from '../storage.js';
 import { discover, warnDiscoveryOnce } from './discover.js';
 import { loadFolder } from './media.js';
@@ -12,10 +11,12 @@ import {
   bumpVersion, state
 } from './store.js';
 
+export let AdManager: AdManagerApi;
+
 /**
  * Реклама из папки AdManager/.
  * Поиск файлов, загрузка, выбор щита, видео и внешний поставщик — отдельные файлы.
- * Игре виден только G.AdManager.
+ * Игре виден только AdManager.
  */
 
 function refreshSettings(): void {
@@ -112,7 +113,6 @@ const api: AdManagerApi = {
 };
 
 export function initAdManager(): void {
-  G.AdManager = api;
-  G.updateAdManager = (dt: number) => api.update(dt);
+  AdManager = api;
   api.init();
 }

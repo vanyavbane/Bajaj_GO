@@ -10,6 +10,11 @@ import { G } from '../state.js';
 import { showScreen } from '../ui/screen.js';
 import { formatClock } from './catalog.js';
 import { eco, fuelPercent, saveEco } from './store.js';
+import { saveGarage } from '../catalog.js';
+import { renderSettings } from '../ui/settings/index.js';
+import { syncControlUi } from '../controls/ui.js';
+import { renderMainMenu } from '../ui/mainMenu.js';
+import { releaseStick } from '../input.js';
 
 const $ = G.$;
 
@@ -36,7 +41,7 @@ export function renderPauseMenu(): void {
 
   $('pause-resume').addEventListener('click', resumeGame);
   $('pause-menu').addEventListener('click', exitToMenuFromPause);
-  $('pause-settings').addEventListener('click', () => G.renderSettings('graphics', 'pause'));
+  $('pause-settings').addEventListener('click', () => renderSettings('graphics', 'pause'));
 }
 
 export function togglePause(): void {
@@ -46,40 +51,40 @@ export function togglePause(): void {
     return;
   }
   G.paused = true;
-  if (G.audio) G.audio.setPaused(true);
+  G.audio.setPaused(true);
   G.keys.gas = G.keys.brake = G.keys.left = G.keys.right = false;
-  G.releaseStick();
-  G.syncControlUi();
+  releaseStick();
+  syncControlUi();
   renderPauseMenu();
 }
 
 export function resumeGame(): void {
   G.paused = false;
-  if (G.audio) G.audio.setPaused(false);
+  G.audio.setPaused(false);
   G.currentScreen = (G.started && !G.ended) ? 'playing' : 'main';
   const overlay = $('overlay');
   overlay.style.display = 'none';
   overlay.innerHTML = '';
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
-  G.syncControlUi();
+  syncControlUi();
   G.lastTime = performance.now();
 }
 
 function exitToMenuFromPause(): void {
   G.paused = false;
-  if (G.audio) G.audio.setPaused(false);
+  G.audio.setPaused(false);
   G.bankPoints += creditRun(G.score, G.bankedOrderRun);
   G.bankedOrderRun = 0;
   G.score = 0;
   G.started = false;
   G.ended = false;
   G.speed = 0;
-  G.saveGarage();
+  saveGarage();
   saveEco();
-  G.persistBiome();
+  G.roads.persist();
   const overlay = $('overlay');
   overlay.style.display = 'none';
   overlay.innerHTML = '';
-  G.renderMainMenu();
+  renderMainMenu();
 }

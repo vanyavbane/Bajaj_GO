@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import {
-  cancelStickerEdit,
-  getTreadTexture,
-  headlightOption,
-  isStickerEditing,
-  selectBikeSticker,
-  syncStickerGroup,
-  tireOption,
-} from './customization/index.js';
+import { cancelStickerEdit, getSelectedStickerUid, getStickerPlacements, getTreadTexture, headlightOption, isStickerEditing, moveBikeSticker, selectBikeSticker, syncStickerGroup, tireOption } from './customization/index.js';
 import { bikePaint } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeCustomization, BikeStats } from './game-state.d.ts';
 import { G } from './state.js';
+import { bikeCatalog, customColors, selectedBike } from './catalog.js';
+import { getBikeCustomization } from './customization/store.js';
+import { accentMat, applyBikeVariant, bikeParts, playerTireMat, playerTreadMat, tankMat } from './bike.js';
+import { bikeChassisGroup, bikeThirdPersonBody, bikeThirdPersonRider, bikeThirdPersonVariants, bikeVariantGroups, bikeVersionGroups, bikeWheelStyles, frontWheelGroup, rearWheelGroup } from './models/motorcycle/index.js';
+import { quteExteriorGroup, yuraTuningGroup } from './models/qute.js';
+
+export let shopPreviewActive: boolean | undefined;
+
+export let shopPreviewStickerGroup: THREE.Group | null | undefined;
 
 type NodePath = number[];
 
@@ -45,30 +46,30 @@ function setNodeVisible(root: THREE.Object3D, path: NodePath | null, visible: bo
 }
 
 function buildVehiclePaths() {
-  const chassis = G.bikeChassisGroup;
+  const chassis = bikeChassisGroup;
   const versions: Record<string, { nodes: (NodePath | null)[]; style: string | null }> = {};
-  for (const [id, data] of Object.entries((G.bikeVersionGroups || {}) as Record<string, { chassis?: THREE.Object3D; tp?: THREE.Object3D; fender?: THREE.Object3D; style?: string }>)) {
+  for (const [id, data] of Object.entries((bikeVersionGroups || {}) as Record<string, { chassis?: THREE.Object3D; tp?: THREE.Object3D; fender?: THREE.Object3D; style?: string }>)) {
     versions[id] = { nodes: [pathFrom(chassis, data.chassis), pathFrom(chassis, data.tp), pathFrom(chassis, data.fender)], style: data.style ?? null };
   }
   const wheels: Record<string, (NodePath | null)[]> = {};
-  for (const [style, pair] of Object.entries((G.bikeWheelStyles || {}) as Record<string, { front?: THREE.Object3D; rear?: THREE.Object3D }>)) {
+  for (const [style, pair] of Object.entries((bikeWheelStyles || {}) as Record<string, { front?: THREE.Object3D; rear?: THREE.Object3D }>)) {
     wheels[style] = [pathFrom(chassis, pair.front), pathFrom(chassis, pair.rear)];
   }
-  const parts = (G.bikeParts || {}) as Record<string, THREE.Object3D | undefined>;
-  const variants = (G.bikeVariantGroups || {}) as Record<string, THREE.Object3D | undefined>;
-  const tpVariants = (G.bikeThirdPersonVariants || {}) as Record<string, THREE.Object3D | undefined>;
-  const quteRoot = G.quteExteriorGroup;
+  const parts = bikeParts;
+  const variants = (bikeVariantGroups || {}) as Record<string, THREE.Object3D | undefined>;
+  const tpVariants = (bikeThirdPersonVariants || {}) as Record<string, THREE.Object3D | undefined>;
+  const quteRoot = quteExteriorGroup;
   return {
-    rider: pathFrom(chassis, G.bikeThirdPersonRider),
-    frontWheel: pathFrom(chassis, G.frontWheelGroup),
+    rider: pathFrom(chassis, bikeThirdPersonRider),
+    frontWheel: pathFrom(chassis, frontWheelGroup),
     versions,
     wheels,
     tuning: TUNING_PART_NAMES.map((name) => pathFrom(chassis, parts[name])).filter((p): p is NodePath => p !== null),
     containers: [
-      G.bikeThirdPersonBody, variants.boxer, variants.avenger,
-      tpVariants.pulsar, tpVariants.boxer, tpVariants.avenger, G.frontWheelGroup, G.rearWheelGroup,
+      bikeThirdPersonBody, variants.boxer, variants.avenger,
+      tpVariants.pulsar, tpVariants.boxer, tpVariants.avenger, frontWheelGroup, rearWheelGroup,
     ].map((node) => pathFrom(chassis, node)).filter((p): p is NodePath => p !== null),
-    quteYura: pathFrom(quteRoot, G.yuraTuningGroup),
+    quteYura: pathFrom(quteRoot, yuraTuningGroup),
     quteWindshield: pathFrom(quteRoot, parts.tuneBikeWindshieldExt),
   };
 }
@@ -88,8 +89,8 @@ function createPreviewScene() {
     scene, camera, stage,
     tank: new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.2 }),
     accent: new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 }),
-    tire: (G.playerTireMat || G.M.rubber).clone(),
-    tread: (G.playerTreadMat || G.M.rubberDark).clone(),
+    tire: (playerTireMat || G.M.rubber).clone(),
+    tread: (playerTreadMat || G.M.rubberDark).clone(),
     headlight: G.M.headlightMat.clone(),
   };
 }
@@ -115,21 +116,22 @@ function makePodium(radius: number): THREE.Group {
 function cloneVehicle(bike: BikeStats, p: VehiclePaths): THREE.Object3D {
   const isWalker = isWalkerBike(bike);
   const isQute = bike.vType === 'qute' || bike.vType === 'yura';
-  const selected = G.selectedBike();
-  const needWalkOverride = isWalker && !isWalkerBike(selected) && typeof G.applyBikeVariant === 'function';
-  if (needWalkOverride) G.applyBikeVariant!(bike);
+  const selected = selectedBike();
+  const needWalkOverride = isWalker && !isWalkerBike(selected) && typeof applyBikeVariant === 'function';
+  if (needWalkOverride) applyBikeVariant!(bike);
   try {
     let root: THREE.Object3D;
     if (isWalker) {
       root = new THREE.Group();
-      const rider = G.bikeThirdPersonRider?.clone(true);
-      if (rider) { rider.visible = true; root.add(rider); }
+      const rider = bikeThirdPersonRider.clone(true);
+      rider.visible = true;
+      root.add(rider);
     } else if (isQute) {
-      root = G.quteExteriorGroup.clone(true);
+      root = quteExteriorGroup.clone(true);
       setNodeVisible(root, p.quteYura, bike.vType === 'yura');
       setNodeVisible(root, p.quteWindshield, false);
     } else {
-      root = G.bikeChassisGroup.clone(true);
+      root = bikeChassisGroup.clone(true);
       for (const path of p.containers) setNodeVisible(root, path, true);
       for (const [id, data] of Object.entries(p.versions)) {
         for (const path of data.nodes) setNodeVisible(root, path, id === bike.id);
@@ -147,7 +149,7 @@ function cloneVehicle(bike: BikeStats, p: VehiclePaths): THREE.Object3D {
     root.traverse((obj) => obj.layers.set(0));
     return root;
   } finally {
-    if (needWalkOverride) G.applyBikeVariant!(selected);
+    if (needWalkOverride) applyBikeVariant!(selected);
   }
 }
 
@@ -160,7 +162,7 @@ function isVisibleInPreview(obj: THREE.Object3D, root: THREE.Object3D): boolean 
 }
 
 function placeStickerAtHit(hit: THREE.Intersection<THREE.Mesh>, stickerGroup: THREE.Group): void {
-  const uid = G.getSelectedStickerUid?.();
+  const uid = getSelectedStickerUid();
   if (!uid || !hit.face || !stickerGroup.parent) return;
   const parent = stickerGroup.parent;
   parent.updateWorldMatrix(true, false);
@@ -172,206 +174,206 @@ function placeStickerAtHit(hit: THREE.Intersection<THREE.Mesh>, stickerGroup: TH
   const parentQuat = new THREE.Quaternion();
   parent.getWorldQuaternion(parentQuat);
   normal.applyQuaternion(parentQuat.invert()).normalize();
-  G.moveBikeSticker?.(uid, local.x, local.y, local.z, normal.x, normal.y, normal.z);
+  moveBikeSticker(uid, local.x, local.y, local.z, normal.x, normal.y, normal.z);
 }
 
-/** Витрина магазина: отдельная мини-сцена на своём WebGLRenderer. */
-export function initShopPreview(): void {
-  let active = false;
-  let builtKey = '';
-  let renderer: THREE.WebGLRenderer | null = null;
-  let ps: PreviewScene | null = null;
-  let paths: VehiclePaths | null = null;
-  let previewRoot: THREE.Object3D | null = null;
-  let previewStickerGroup: THREE.Group | null = null;
-  let lastTime = 0;
-  let sizeW = 0;
-  let sizeH = 0;
-  let dragging = false;
-  let dragPointerId: number | null = null;
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
+/* Витрина магазина: отдельная мини-сцена на своём WebGLRenderer, создаётся при первом открытии. */
+let active = false;
+let builtKey = '';
+let renderer: THREE.WebGLRenderer | null = null;
+let ps: PreviewScene | null = null;
+let paths: VehiclePaths | null = null;
+let previewRoot: THREE.Object3D | null = null;
+let previewStickerGroup: THREE.Group | null = null;
+let lastTime = 0;
+let sizeW = 0;
+let sizeH = 0;
+let dragging = false;
+let dragPointerId: number | null = null;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
 
-  G.shopPreviewActive = false;
+const syncPreviewStickers = () => {
+  if (!previewStickerGroup) return;
+  const bikeId = G.shopPreviewId || G.selectedBikeId;
+  syncStickerGroup(previewStickerGroup, getStickerPlacements(bikeId), bikeId, getSelectedStickerUid());
+}
+
+function pointerNdc(event: PointerEvent): boolean {
+  const rect = renderer?.domElement.getBoundingClientRect();
+  if (!rect || rect.width < 1 || rect.height < 1) return false;
+  pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  return true;
+}
+
+function pickBody(): THREE.Intersection<THREE.Mesh> | null {
+  if (!previewRoot || !ps) return null;
+  raycaster.setFromCamera(pointer, ps.camera);
+  for (const hit of raycaster.intersectObject(previewRoot, true)) {
+    if (hit.object instanceof THREE.Mesh && hit.face && isVisibleInPreview(hit.object, previewRoot) && !hit.object.userData?.stickerUid) {
+      return hit as THREE.Intersection<THREE.Mesh>;
+    }
+  }
+  return null;
+}
+
+function startDrag(event: PointerEvent): void {
+  dragging = true;
+  dragPointerId = event.pointerId;
+  try { renderer?.domElement.setPointerCapture(event.pointerId); } catch { /* не критично */ }
+  event.preventDefault();
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (!active || !previewStickerGroup || !previewRoot || !ps) return;
+  if ((event.button !== 0 && event.pointerType === 'mouse') || !isStickerEditing() || !pointerNdc(event)) return;
+  raycaster.setFromCamera(pointer, ps.camera);
+  for (const hit of raycaster.intersectObject(previewStickerGroup, true)) {
+    const uid = isVisibleInPreview(hit.object, previewRoot) ? hit.object.userData?.stickerUid : null;
+    if (typeof uid === 'string' && uid) { selectBikeSticker(uid); startDrag(event); return; }
+  }
+  if (!getSelectedStickerUid()) return;
+  const hit = pickBody();
+  if (hit) { placeStickerAtHit(hit, previewStickerGroup); startDrag(event); }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!dragging || event.pointerId !== dragPointerId || !previewStickerGroup || !pointerNdc(event)) return;
+  const hit = pickBody();
+  if (hit) placeStickerAtHit(hit, previewStickerGroup);
+  event.preventDefault();
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (!dragging || event.pointerId !== dragPointerId) return;
+  dragging = false;
+  dragPointerId = null;
+  try { renderer?.domElement.releasePointerCapture(event.pointerId); } catch { /* уже отпущен */ }
+}
+
+function ensureRenderer(): THREE.WebGLRenderer | null {
+  if (renderer) return renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = false;
+    const canvas = renderer.domElement;
+    canvas.style.touchAction = 'pan-y';
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+  } catch {
+    renderer = null;
+  }
+  return renderer;
+}
+
+function rebuild(bike: BikeStats, color: number, customization: BikeCustomization | null): void {
+  const view = (ps ??= createPreviewScene());
+  const root = cloneVehicle(bike, (paths ??= buildVehiclePaths()));
+  const cfg = customization || { sticker: 'none', headlight: 'halogen', tires: 'road' };
+  const customizable = !isWalkerBike(bike) && bike.vType !== 'qute' && bike.vType !== 'yura';
+
+  view.tank.color.setHex(color);
+  view.accent.color.setHex(bike.accent);
+  if (customizable) {
+    const tread = getTreadTexture(tireOption(cfg.tires).tread);
+    const hl = headlightOption(cfg.headlight);
+    view.headlight.color.setHex(hl.color);
+    view.headlight.emissive.setHex(hl.emissive);
+    view.tire.map = tread; view.tire.needsUpdate = true;
+    view.tread.map = tread; view.tread.needsUpdate = true;
+  }
+
+  const swap = new Map<THREE.Material | undefined, THREE.Material>([
+    [tankMat, view.tank], [accentMat, view.accent],
+    [playerTireMat, view.tire], [playerTreadMat, view.tread], [G.M.headlightMat, view.headlight],
+  ]);
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && !Array.isArray(obj.material)) {
+      const next = swap.get(obj.material);
+      if (next) obj.material = next;
+    }
+  });
+
+  const stickers = customizable ? root.getObjectByName('bikeStickers') : null;
+  previewStickerGroup = stickers instanceof THREE.Group ? stickers : null;
+  shopPreviewStickerGroup = previewStickerGroup;
+  if (previewStickerGroup) syncPreviewStickers();
+
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  root.position.set(root.position.x - center.x, root.position.y - box.min.y, root.position.z - center.z);
+
+  view.stage.clear();
+  previewRoot = root;
+  view.stage.add(root, makePodium(Math.max(size.x, size.z) * 0.66 + 0.18));
+  view.stage.rotation.y = 0;
+
+  const maxDim = Math.max(size.x, size.z, size.y);
+  const dist = maxDim * 1.5 + 1.1;
+  view.camera.position.set(dist * 0.62, size.y * 0.9 + maxDim * 0.26, dist * 0.82);
+  view.camera.lookAt(0, size.y * 0.42, 0);
+}
+
+export function openShopPreview(bikeId: string): void {
+  const bike = bikeCatalog.find((b) => b.id === bikeId) || selectedBike();
+  const customization = getBikeCustomization(bike.id);
+  const color = bikePaint(bike, customColors, customization);
+  const key = `${bike.id}:${color}:${customization?.headlight ?? 'halogen'}:${customization?.tires ?? 'road'}`;
+  active = true;
+  shopPreviewActive = true;
+  G.shopPreviewId = bike.id;
+  ps ??= createPreviewScene();
+  if (key !== builtKey) { builtKey = key; rebuild(bike, color, customization); }
+  else syncPreviewStickers();
+}
+
+export function closeShopPreview(): void {
+  cancelStickerEdit();
+  active = false;
+  shopPreviewActive = false;
   G.shopPreviewId = null;
+  shopPreviewStickerGroup = null;
+  previewStickerGroup = null;
+  previewRoot = null;
+  dragging = false;
+  dragPointerId = null;
+  builtKey = '';
+  lastTime = 0;
+  renderer?.domElement.parentElement?.removeChild(renderer.domElement);
+}
 
-  const syncPreviewStickers = () => {
-    if (!previewStickerGroup) return;
-    const bikeId = G.shopPreviewId || G.selectedBikeId;
-    syncStickerGroup(previewStickerGroup, G.getStickerPlacements?.(bikeId) || [], bikeId, G.getSelectedStickerUid?.() ?? null);
-  };
-
-  function pointerNdc(event: PointerEvent): boolean {
-    const rect = renderer?.domElement.getBoundingClientRect();
-    if (!rect || rect.width < 1 || rect.height < 1) return false;
-    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-    return true;
+export function renderShopPreview(now: number): void {
+  if (!active) return;
+  const container = document.getElementById('shop-preview');
+  if (!container) return;
+  const w = Math.floor(container.clientWidth);
+  const h = Math.floor(container.clientHeight);
+  const pr = w >= 8 && h >= 8 ? ensureRenderer() : null;
+  if (!pr || !ps) return;
+  if (document.hidden) { lastTime = 0; return; }
+  if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
+  const touch = isStickerEditing() ? 'none' : 'pan-y';
+  if (pr.domElement.style.touchAction !== touch) pr.domElement.style.touchAction = touch;
+  if (w !== sizeW || h !== sizeH) {
+    sizeW = w; sizeH = h;
+    pr.setSize(w, h, false);
+    ps.camera.aspect = w / h;
+    ps.camera.updateProjectionMatrix();
   }
+  const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
+  lastTime = now;
+  if (!dragging) ps.stage.rotation.y += dt * 0.35;
+  ps.stage.updateMatrixWorld();
+  pr.render(ps.scene, ps.camera);
+}
 
-  function pickBody(): THREE.Intersection<THREE.Mesh> | null {
-    if (!previewRoot || !ps) return null;
-    raycaster.setFromCamera(pointer, ps.camera);
-    for (const hit of raycaster.intersectObject(previewRoot, true)) {
-      if (hit.object instanceof THREE.Mesh && hit.face && isVisibleInPreview(hit.object, previewRoot) && !hit.object.userData?.stickerUid) {
-        return hit as THREE.Intersection<THREE.Mesh>;
-      }
-    }
-    return null;
-  }
-
-  function startDrag(event: PointerEvent): void {
-    dragging = true;
-    dragPointerId = event.pointerId;
-    try { renderer?.domElement.setPointerCapture(event.pointerId); } catch { /* не критично */ }
-    event.preventDefault();
-  }
-
-  function onPointerDown(event: PointerEvent): void {
-    if (!active || !previewStickerGroup || !previewRoot || !ps) return;
-    if ((event.button !== 0 && event.pointerType === 'mouse') || !G.isStickerEditing?.() || !pointerNdc(event)) return;
-    raycaster.setFromCamera(pointer, ps.camera);
-    for (const hit of raycaster.intersectObject(previewStickerGroup, true)) {
-      const uid = isVisibleInPreview(hit.object, previewRoot) ? hit.object.userData?.stickerUid : null;
-      if (typeof uid === 'string' && uid) { selectBikeSticker(uid); startDrag(event); return; }
-    }
-    if (!G.getSelectedStickerUid?.()) return;
-    const hit = pickBody();
-    if (hit) { placeStickerAtHit(hit, previewStickerGroup); startDrag(event); }
-  }
-
-  function onPointerMove(event: PointerEvent): void {
-    if (!dragging || event.pointerId !== dragPointerId || !previewStickerGroup || !pointerNdc(event)) return;
-    const hit = pickBody();
-    if (hit) placeStickerAtHit(hit, previewStickerGroup);
-    event.preventDefault();
-  }
-
-  function onPointerUp(event: PointerEvent): void {
-    if (!dragging || event.pointerId !== dragPointerId) return;
-    dragging = false;
-    dragPointerId = null;
-    try { renderer?.domElement.releasePointerCapture(event.pointerId); } catch { /* уже отпущен */ }
-  }
-
-  function ensureRenderer(): THREE.WebGLRenderer | null {
-    if (renderer) return renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(1);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.shadowMap.enabled = false;
-      const canvas = renderer.domElement;
-      canvas.style.touchAction = 'pan-y';
-      canvas.addEventListener('pointerdown', onPointerDown);
-      canvas.addEventListener('pointermove', onPointerMove);
-      canvas.addEventListener('pointerup', onPointerUp);
-      canvas.addEventListener('pointercancel', onPointerUp);
-    } catch {
-      renderer = null;
-    }
-    return renderer;
-  }
-
-  function rebuild(bike: BikeStats, color: number, customization: BikeCustomization | null): void {
-    const view = (ps ??= createPreviewScene());
-    const root = cloneVehicle(bike, (paths ??= buildVehiclePaths()));
-    const cfg = customization || { sticker: 'none', headlight: 'halogen', tires: 'road' };
-    const customizable = !isWalkerBike(bike) && bike.vType !== 'qute' && bike.vType !== 'yura';
-
-    view.tank.color.setHex(color);
-    view.accent.color.setHex(bike.accent);
-    if (customizable) {
-      const tread = getTreadTexture(tireOption(cfg.tires).tread);
-      const hl = headlightOption(cfg.headlight);
-      view.headlight.color.setHex(hl.color);
-      view.headlight.emissive.setHex(hl.emissive);
-      view.tire.map = tread; view.tire.needsUpdate = true;
-      view.tread.map = tread; view.tread.needsUpdate = true;
-    }
-
-    const swap = new Map<THREE.Material | undefined, THREE.Material>([
-      [G.tankMat, view.tank], [G.accentMat, view.accent],
-      [G.playerTireMat, view.tire], [G.playerTreadMat, view.tread], [G.M.headlightMat, view.headlight],
-    ]);
-    root.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && !Array.isArray(obj.material)) {
-        const next = swap.get(obj.material);
-        if (next) obj.material = next;
-      }
-    });
-
-    const stickers = customizable ? root.getObjectByName('bikeStickers') : null;
-    previewStickerGroup = stickers instanceof THREE.Group ? stickers : null;
-    G.shopPreviewStickerGroup = previewStickerGroup;
-    if (previewStickerGroup) syncPreviewStickers();
-
-    const box = new THREE.Box3().setFromObject(root);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    root.position.set(root.position.x - center.x, root.position.y - box.min.y, root.position.z - center.z);
-
-    view.stage.clear();
-    previewRoot = root;
-    view.stage.add(root, makePodium(Math.max(size.x, size.z) * 0.66 + 0.18));
-    view.stage.rotation.y = 0;
-
-    const maxDim = Math.max(size.x, size.z, size.y);
-    const dist = maxDim * 1.5 + 1.1;
-    view.camera.position.set(dist * 0.62, size.y * 0.9 + maxDim * 0.26, dist * 0.82);
-    view.camera.lookAt(0, size.y * 0.42, 0);
-  }
-
-  G.openShopPreview = (bikeId: string) => {
-    const bike = G.bikeCatalog.find((b) => b.id === bikeId) || G.selectedBike();
-    const customization = G.getBikeCustomization?.(bike.id) ?? null;
-    const color = bikePaint(bike, G.customColors, customization);
-    const key = `${bike.id}:${color}:${customization?.headlight ?? 'halogen'}:${customization?.tires ?? 'road'}`;
-    active = true;
-    G.shopPreviewActive = true;
-    G.shopPreviewId = bike.id;
-    ps ??= createPreviewScene();
-    if (key !== builtKey) { builtKey = key; rebuild(bike, color, customization); }
-    else syncPreviewStickers();
-  };
-
-  G.closeShopPreview = () => {
-    cancelStickerEdit();
-    active = false;
-    G.shopPreviewActive = false;
-    G.shopPreviewId = null;
-    G.shopPreviewStickerGroup = null;
-    previewStickerGroup = null;
-    previewRoot = null;
-    dragging = false;
-    dragPointerId = null;
-    builtKey = '';
-    lastTime = 0;
-    renderer?.domElement.parentElement?.removeChild(renderer.domElement);
-  };
-
-  G.renderShopPreview = (now: number) => {
-    if (!active) return;
-    const container = document.getElementById('shop-preview');
-    if (!container) return;
-    const w = Math.floor(container.clientWidth);
-    const h = Math.floor(container.clientHeight);
-    const pr = w >= 8 && h >= 8 ? ensureRenderer() : null;
-    if (!pr || !ps) return;
-    if (document.hidden) { lastTime = 0; return; }
-    if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
-    const touch = isStickerEditing() ? 'none' : 'pan-y';
-    if (pr.domElement.style.touchAction !== touch) pr.domElement.style.touchAction = touch;
-    if (w !== sizeW || h !== sizeH) {
-      sizeW = w; sizeH = h;
-      pr.setSize(w, h, false);
-      ps.camera.aspect = w / h;
-      ps.camera.updateProjectionMatrix();
-    }
-    const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
-    lastTime = now;
-    if (!dragging) ps.stage.rotation.y += dt * 0.35;
-    ps.stage.updateMatrixWorld();
-    pr.render(ps.scene, ps.camera);
-  };
+export function initShopPreview(): void {
+  shopPreviewActive = false;
+  G.shopPreviewId = null;
 }

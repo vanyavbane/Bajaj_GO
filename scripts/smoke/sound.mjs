@@ -7,7 +7,7 @@ export default async function sound(t) {
   step('звук');
   const A = G.audio;
   A.init();
-  G.startGame();
+  B.startGame();
   await sleep(200);
   const snd = A.snapshot();
   if (snd.contextState === 'none') issues.push('звук: AudioContext не создан');

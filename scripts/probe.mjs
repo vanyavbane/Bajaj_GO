@@ -49,7 +49,7 @@ const PRELUDE = `
     if (G.fuelM < 3000) G.fuelM = 3000;
     G.limpMode = false;
     B.view('third');
-    G.startGame();
+    B.startGame();
     await sleep(300);
     G.accidentCooldown = 5;
   };
@@ -129,10 +129,10 @@ const SCENARIOS = {
     await sleep(800);
     const before = G.roads.ride.roadId;
     // Без заказа ДТП по правилам кончает заезд: окно лекарств только с активным заказом.
-    G.debugCreateOrder();
+    B.createOrder();
     G.bankPoints = 100000;
     G.accidentCooldown = 0;
-    G.handleAccident(null);
+    B.handleAccident(null);
     await sleep(300);
     const med = document.getElementById('acc-med');
     const modal = !!G.uiModal;
@@ -160,7 +160,7 @@ const SCENARIOS = {
     }
     B.setKeys({ left: false, right: false });
     await sleep(500);
-    G.startGame();
+    B.startGame();
     await sleep(800);
     const road = G.roads.net.get(G.roads.ride.roadId);
     const pos = G.bikeRoot.position;
@@ -216,10 +216,10 @@ const SCENARIOS = {
     }
     B.setKeys({ gas: false, left: false, right: false });
     const first = G.roads.net.firstRoad();
-    if (!first.bridge) issues.push('у первого шоссе моста нет: биом ' + G.BIOMES[G.currentBiome].id);
+    if (!first.bridge) issues.push('у первого шоссе моста нет: биом ' + B.BIOMES[G.currentBiome].id);
     if (!sawBridge) issues.push('байк не проехал пролёт (макс. вес ' + maxW.toFixed(2) + ')');
     localStorage.removeItem('bajajGO_roadPlan');
-    return done({ biome: G.BIOMES[G.currentBiome].id, sawBridge, maxW });
+    return done({ biome: B.BIOMES[G.currentBiome].id, sawBridge, maxW });
   }`,
 
   /** Горы: волны высоты большие, развязка должна стоять на ровном. */
@@ -246,7 +246,7 @@ const SCENARIOS = {
     B.setKeys({ gas: false, left: false, right: false });
     localStorage.removeItem('bajajGO_roadPlan');
     if (maxGrade > 0.16) issues.push('уклон шоссе в горах ' + (maxGrade * 100).toFixed(0) + '%');
-    return done({ biome: G.BIOMES[G.currentBiome].id, maxGradePct: +(maxGrade * 100).toFixed(1), yAtDiverge: +yAtDiverge.toFixed(2), road: G.roads.ride.roadId });
+    return done({ biome: B.BIOMES[G.currentBiome].id, maxGradePct: +(maxGrade * 100).toFixed(1), yAtDiverge: +yAtDiverge.toFixed(2), road: G.roads.ride.roadId });
   }`,
 
   /** Демо в меню: байк сам едет через развязку и не съезжает с асфальта. */
@@ -258,7 +258,7 @@ const SCENARIOS = {
     if (overlay) overlay.style.display = 'none';
     G.started = false;
     G.ended = false;
-    if (G.renderMainMenu) G.renderMainMenu();
+    if (B.renderMainMenu) B.renderMainMenu();
     watch();
     const start = G.playerS;
     const t0 = now();

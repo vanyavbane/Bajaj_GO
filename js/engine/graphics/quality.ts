@@ -112,11 +112,16 @@ const CORE_PRESET_KEYS = [
 ] as const;
 
 /** Единые правила валидации полей для sanitizeGraphics и applyGraphicsValue. */
-const BOOL_KEYS = new Set<string>([
-  'lod', 'hdrPlus', 'bloom', 'trafficExhaust', 'fog', 'fxaa', 'postfx', 'roadReflections',
-]);
+type BoolKey = 'lod' | 'hdrPlus' | 'bloom' | 'trafficExhaust' | 'fog' | 'fxaa' | 'postfx' | 'roadReflections';
+const BOOL_KEYS: Record<BoolKey, true> = {
+  lod: true, hdrPlus: true, bloom: true, trafficExhaust: true,
+  fog: true, fxaa: true, postfx: true, roadReflections: true,
+};
 
-const RANGE_RULES: Record<string, readonly [number, number]> = {
+type RangeKey =
+  | 'shadowDistance' | 'lodDistance' | 'sharpness' | 'brightness' | 'vignette'
+  | 'colorGrade' | 'envIntensity' | 'fogDensity' | 'reflectionStrength' | 'puddleRipple';
+const RANGE_RULES: Record<RangeKey, readonly [number, number]> = {
   shadowDistance: [30, 300],
   lodDistance: [60, 320],
   sharpness: [-100, 100],
@@ -129,7 +134,10 @@ const RANGE_RULES: Record<string, readonly [number, number]> = {
   puddleRipple: [0, 100],
 };
 
-const ENUM_RULES: Record<string, { list: readonly (string | number)[]; numeric?: boolean }> = {
+type EnumKey =
+  | 'shadows' | 'reflectionMode' | 'density' | 'toneMapping' | 'shadowSize'
+  | 'drawDistance' | 'pixelRatio' | 'lamps' | 'exposure' | 'reflectionEvery';
+const ENUM_RULES: { [K in EnumKey]: { list: readonly GraphicsSettings[K][]; numeric?: boolean } } = {
   shadows: { list: ['off', 'low', 'high', 'ultra'] },
   reflectionMode: { list: ['off', 'static', 'pmrem'] },
   density: { list: ['low', 'medium', 'high'] },
@@ -164,20 +172,26 @@ function legacyScaleToPixel(raw: unknown): number | null {
   return n === 0.75 ? 1 : n === 1.25 ? 2 : null;
 }
 
+const isKeyOf = <T extends object>(table: T, key: string): key is Extract<keyof T, string> =>
+  Object.hasOwn(table, key);
+
+function setEnum<K extends EnumKey>(s: GraphicsSettings, key: K, raw: unknown): void {
+  const rule = ENUM_RULES[key];
+  s[key] = oneOf<GraphicsSettings[K]>(rule.numeric ? Number(raw) : raw, rule.list, s[key]);
+}
+
 function setField(s: GraphicsSettings, key: string, raw: unknown): boolean {
-  const rec = s as unknown as Record<string, unknown>;
-  if (BOOL_KEYS.has(key)) {
-    rec[key] = bool(raw);
+  if (isKeyOf(BOOL_KEYS, key)) {
+    s[key] = bool(raw);
     return true;
   }
-  const range = RANGE_RULES[key];
-  if (range) {
-    rec[key] = num(raw, rec[key] as number, range[0], range[1]);
+  if (isKeyOf(RANGE_RULES, key)) {
+    const [min, max] = RANGE_RULES[key];
+    s[key] = num(raw, s[key], min, max);
     return true;
   }
-  const en = ENUM_RULES[key];
-  if (en) {
-    rec[key] = oneOf(en.numeric ? Number(raw) : raw, en.list, rec[key] as string | number);
+  if (isKeyOf(ENUM_RULES, key)) {
+    setEnum(s, key, raw);
     return true;
   }
   return false;

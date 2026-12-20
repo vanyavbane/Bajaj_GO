@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type GraphicsSettings, effectiveGraphics } from './engine/graphics/quality.js';
 import { G } from './state.js';
+import { rainMesh, weather } from './weather.js';
 
 /* =========================================================================
  * ПЛАНАРНЫЕ ОТРАЖЕНИЯ МОКРОЙ ДОРОГИ (без ray tracing)
@@ -93,9 +94,7 @@ function createReflectionTarget(renderer: THREE.WebGLRenderer): THREE.WebGLRende
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
   };
-  let rt: THREE.WebGLRenderTarget;
-  try { rt = new THREE.WebGLRenderTarget(2, 2, opts); }
-  catch { rt = new THREE.WebGLRenderTarget(2, 2, { ...opts, type: THREE.UnsignedByteType }); }
+  const rt = new THREE.WebGLRenderTarget(2, 2, opts);
   rt.texture.name = 'RoadReflection';
   return rt;
 }
@@ -170,110 +169,115 @@ function syncMirrorCamera(camera: THREE.PerspectiveCamera, mirror: THREE.Perspec
   mirror.projectionMatrix.copy(camera.projectionMatrix);
   mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
 
-  try { applyObliqueClip(mirror); } catch { /* fallback без oblique clip */ }
+  applyObliqueClip(mirror);
   mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
   uniforms.uReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
 }
 
-const roadMats = (): THREE.Material[] => (G.roadWetMats?.length ? G.roadWetMats : G.M?.road ? [G.M.road] : []);
-const getDraw = (): GraphicsSettings | null => (G.graphics ? effectiveGraphics(G.graphics, G.loadLevel ?? 1) : null);
+const roadMats = (): THREE.Material[] => G.roadWetMats;
+const getDraw = (): GraphicsSettings => effectiveGraphics(G.graphics, G.loadLevel);
+
+/** Зеркальная камера, буфер и униформы; создаёт initRoadReflection. */
+let mirrorCamera!: THREE.PerspectiveCamera;
+let rt!: THREE.WebGLRenderTarget;
+let uniforms!: ReflectionUniforms;
+
+let frame = 0;
+let lastW = 0;
+let lastH = 0;
+let lastScale = 0;
+let roadMeshes: THREE.Object3D[] = [];
+let roadMeshesKey = '';
+
+const ensurePatched = () => { for (const m of roadMats()) patchRoadMaterial(m, uniforms); };
+
+function resizeForQuality(draw: GraphicsSettings): void {
+  const scale = draw.preset === 'ultra' || draw.reflectionEvery === 1 ? 0.75 : 0.5;
+  const size = G.renderer.getDrawingBufferSize(_bufSize);
+  const w = Math.max(2, Math.floor(size.x * scale));
+  const h = Math.max(2, Math.floor(size.y * scale));
+  if (w === lastW && h === lastH && scale === lastScale) return;
+  lastW = w; lastH = h; lastScale = scale;
+  rt.setSize(w, h);
+  uniforms.uReflectionTexel.value.set(1 / w, 1 / h);
+}
+
+function setRoadVisible(visible: boolean): void {
+  const chunks = G.roadChunks;
+  const key = `${chunks ? `${chunks.stats.built}|${chunks.stats.decorBuilt}|${chunks.group.children.length}` : ''}|${G.scene.children.length}`;
+  if (key !== roadMeshesKey) {
+    roadMeshesKey = key;
+    const mats = new Set<THREE.Material>(roadMats());
+    if (G.M?.lineWhite) mats.add(G.M.lineWhite);
+    if (G.M?.lineYellow) mats.add(G.M.lineYellow);
+    roadMeshes = [];
+    G.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && !Array.isArray(obj.material) && (mats.has(obj.material) || obj.material.userData?._rrRoadMark)) {
+        roadMeshes.push(obj);
+      }
+    });
+  }
+  for (const obj of roadMeshes) {
+    if (!visible) { obj.userData._rrVisSaved = obj.visible; obj.visible = false; }
+    else if (obj.userData._rrVisSaved !== undefined) { obj.visible = Boolean(obj.userData._rrVisSaved); delete obj.userData._rrVisSaved; }
+  }
+}
+
+/** Зеркало мокрой дороги: свой рендер-таргет до основного кадра. */
+export function updateRoadReflection(dt: number): void {
+  const draw = getDraw();
+  const wet = weather.wet;
+  uniforms.uTime.value += dt || 0;
+  uniforms.uWetness.value = wet;
+  uniforms.uRippleStrength.value = Math.max(0, Math.min(1, (draw.puddleRipple ?? 0) / 100));
+  uniforms.uReflectionStrength.value = Math.max(0, Math.min(1, (draw.reflectionStrength ?? 0) / 100));
+  uniforms.uReflectionSharpness.value = draw.reflectionEvery === 1 ? 0.25 : 0.1;
+  G.camera.updateMatrixWorld();
+  G.camera.getWorldPosition(uniforms.uCamPos.value);
+  ensurePatched();
+
+  const want = draw.reflectionMode === 'pmrem' && !!draw.roadReflections && draw.postfx !== false
+    && wet > 0.01 && uniforms.uReflectionStrength.value > 0.001;
+  uniforms.uHasReflection.value = want ? 1 : 0;
+  if (!want) return;
+
+  frame++;
+  resizeForQuality(draw);
+  syncMirrorCamera(G.camera, mirrorCamera, uniforms);
+  if (frame % Math.max(1, Math.min(3, Number(draw.reflectionEvery) || 2)) !== 0) return;
+
+  const prevRT = G.renderer.getRenderTarget();
+  const prevXr = G.renderer.xr.enabled;
+  const prevShadowAuto = G.renderer.shadowMap.autoUpdate;
+  const rainVis = rainMesh.visible;
+  G.renderer.xr.enabled = false;
+  G.renderer.shadowMap.autoUpdate = false;
+  setRoadVisible(false);
+  rainMesh.visible = false;
+
+  G.renderer.setRenderTarget(rt);
+  G.renderer.clear(true, true, true);
+  G.renderer.render(G.scene, mirrorCamera);
+
+  rainMesh.visible = rainVis;
+  setRoadVisible(true);
+  G.renderer.shadowMap.autoUpdate = prevShadowAuto;
+  G.renderer.xr.enabled = prevXr;
+  G.renderer.setRenderTarget(prevRT);
+}
+
+/** Буфер зеркала под новый размер и DPR. */
+export function resizeRoadReflection(): void {
+  lastW = 0;
+  lastH = 0;
+  resizeForQuality(getDraw());
+}
 
 export function initRoadReflection(): void {
-  const { renderer, scene, camera } = G;
-  if (!renderer || !scene || !camera) return;
-
-  const mirrorCamera = camera.clone();
+  mirrorCamera = G.camera.clone();
   mirrorCamera.layers.set(0);
   mirrorCamera.layers.enable(1);
-
-  const rt = createReflectionTarget(renderer);
-  const uniforms = createUniforms(rt.texture);
-
-  let frame = 0;
-  let lastW = 0;
-  let lastH = 0;
-  let lastScale = 0;
-  let roadMeshes: THREE.Object3D[] = [];
-  let roadMeshesKey = '';
-
-  const ensurePatched = () => { for (const m of roadMats()) patchRoadMaterial(m, uniforms); };
-
-  function resizeForQuality(draw: GraphicsSettings | null): void {
-    const scale = draw?.preset === 'ultra' || draw?.reflectionEvery === 1 ? 0.75 : 0.5;
-    const size = renderer.getDrawingBufferSize(_bufSize);
-    const w = Math.max(2, Math.floor(size.x * scale));
-    const h = Math.max(2, Math.floor(size.y * scale));
-    if (w === lastW && h === lastH && scale === lastScale) return;
-    lastW = w; lastH = h; lastScale = scale;
-    rt.setSize(w, h);
-    uniforms.uReflectionTexel.value.set(1 / w, 1 / h);
-  }
-
-  function setRoadVisible(visible: boolean): void {
-    const chunks = G.roadChunks;
-    const key = `${chunks ? `${chunks.stats.built}|${chunks.stats.decorBuilt}|${chunks.group.children.length}` : ''}|${scene.children.length}`;
-    if (key !== roadMeshesKey) {
-      roadMeshesKey = key;
-      const mats = new Set<THREE.Material>(roadMats());
-      if (G.M?.lineWhite) mats.add(G.M.lineWhite);
-      if (G.M?.lineYellow) mats.add(G.M.lineYellow);
-      roadMeshes = [];
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && !Array.isArray(obj.material) && (mats.has(obj.material) || obj.material.userData?._rrRoadMark)) {
-          roadMeshes.push(obj);
-        }
-      });
-    }
-    for (const obj of roadMeshes) {
-      if (!visible) { obj.userData._rrVisSaved = obj.visible; obj.visible = false; }
-      else if (obj.userData._rrVisSaved !== undefined) { obj.visible = Boolean(obj.userData._rrVisSaved); delete obj.userData._rrVisSaved; }
-    }
-  }
-
-  function update(dt: number): void {
-    const draw = getDraw();
-    const wet = G.weather?.wet || 0;
-    uniforms.uTime.value += dt || 0;
-    uniforms.uWetness.value = wet;
-    uniforms.uRippleStrength.value = Math.max(0, Math.min(1, (draw?.puddleRipple ?? 0) / 100));
-    uniforms.uReflectionStrength.value = Math.max(0, Math.min(1, (draw?.reflectionStrength ?? 0) / 100));
-    uniforms.uReflectionSharpness.value = draw?.reflectionEvery === 1 ? 0.25 : 0.1;
-    camera.updateMatrixWorld();
-    camera.getWorldPosition(uniforms.uCamPos.value);
-    ensurePatched();
-
-    const want = draw?.reflectionMode === 'pmrem' && !!draw.roadReflections && draw.postfx !== false
-      && wet > 0.01 && uniforms.uReflectionStrength.value > 0.001;
-    uniforms.uHasReflection.value = want ? 1 : 0;
-    if (!want) return;
-
-    frame++;
-    resizeForQuality(draw);
-    syncMirrorCamera(camera, mirrorCamera, uniforms);
-    if (frame % Math.max(1, Math.min(3, Number(draw.reflectionEvery) || 2)) !== 0) return;
-
-    const prevRT = renderer.getRenderTarget();
-    const prevXr = renderer.xr.enabled;
-    const prevShadowAuto = renderer.shadowMap.autoUpdate;
-    const rain = G.rainMesh;
-    const rainVis = rain ? rain.visible : false;
-    renderer.xr.enabled = false;
-    renderer.shadowMap.autoUpdate = false;
-    setRoadVisible(false);
-    if (rain) rain.visible = false;
-
-    renderer.setRenderTarget(rt);
-    renderer.clear(true, true, true);
-    renderer.render(scene, mirrorCamera);
-
-    if (rain) rain.visible = rainVis;
-    setRoadVisible(true);
-    renderer.shadowMap.autoUpdate = prevShadowAuto;
-    renderer.xr.enabled = prevXr;
-    renderer.setRenderTarget(prevRT);
-  }
-
-  G.updateRoadReflection = update;
-  G.resizeRoadReflection = () => { lastW = 0; lastH = 0; resizeForQuality(getDraw()); };
+  rt = createReflectionTarget(G.renderer);
+  uniforms = createUniforms(rt.texture);
   ensurePatched();
 }

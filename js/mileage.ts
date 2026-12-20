@@ -9,50 +9,45 @@ import { readJsonStorage, writeJsonStorage } from './storage.js';
  */
 const MILEAGE_KEY = 'bajajGO_mileage';
 
-export function initMileage(): void {
-  const mileage: Record<string, number> = {};
-  let creditedKm = 0;
+const mileage: Record<string, number> = {};
+let creditedKm = 0;
 
-  const saved = readJsonStorage<Record<string, unknown>>(MILEAGE_KEY, {});
-  if (saved && typeof saved === 'object') {
-    for (const [id, value] of Object.entries(saved)) {
-      const meters = Number(value);
-      if (Number.isFinite(meters) && meters > 0) mileage[id] = meters;
-    }
-  }
+function saveMileage(): void {
+  writeJsonStorage(MILEAGE_KEY, mileage);
+}
 
-  function saveMileage(): void {
-    writeJsonStorage(MILEAGE_KEY, mileage);
-  }
+export function getBikeMileage(bikeId: string = G.selectedBikeId): number {
+  const meters = Number(mileage[bikeId]);
+  return Number.isFinite(meters) && meters > 0 ? meters : 0;
+}
 
-  function getBikeMileage(bikeId: string = G.selectedBikeId): number {
-    const meters = Number(mileage[bikeId]);
-    return Number.isFinite(meters) && meters > 0 ? meters : 0;
-  }
-
-  /** Дописывает в счётчик выбранного мотоцикла только новый кусок заезда. */
-  function creditRunMileage(): number {
-    const km = Number(G.distance);
-    if (!Number.isFinite(km) || km <= 0) {
-      creditedKm = 0;
-      return 0;
-    }
-    const deltaKm = km - creditedKm;
-    if (deltaKm <= 0.0001) return 0;
-    creditedKm = km;
-    const id = G.selectedBikeId;
-    mileage[id] = getBikeMileage(id) + deltaKm * 1000;
-    saveMileage();
-    return deltaKm * 1000;
-  }
-
-  function resetRunMileage(): void {
+/** Дописывает в счётчик выбранного мотоцикла только новый кусок заезда. */
+export function creditRunMileage(): number {
+  const km = G.distance;
+  if (!Number.isFinite(km) || km <= 0) {
     creditedKm = 0;
+    return 0;
   }
+  const deltaKm = km - creditedKm;
+  if (deltaKm <= 0.0001) return 0;
+  creditedKm = km;
+  const id = G.selectedBikeId;
+  mileage[id] = getBikeMileage(id) + deltaKm * 1000;
+  saveMileage();
+  return deltaKm * 1000;
+}
 
-  G.getBikeMileage = getBikeMileage;
-  G.creditRunMileage = creditRunMileage;
-  G.resetRunMileage = resetRunMileage;
+export function resetRunMileage(): void {
+  creditedKm = 0;
+}
+
+/** Загружает пробег и дописывает его при закрытии страницы. */
+export function initMileage(): void {
+  const saved = readJsonStorage<Record<string, unknown>>(MILEAGE_KEY, {});
+  for (const [id, value] of Object.entries(saved)) {
+    const meters = Number(value);
+    if (Number.isFinite(meters) && meters > 0) mileage[id] = meters;
+  }
 
   addEventListener('pagehide', creditRunMileage);
   addEventListener('beforeunload', creditRunMileage);

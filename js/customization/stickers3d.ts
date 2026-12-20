@@ -5,9 +5,11 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { BIKE_SPECS } from '../models/motorcycle/specs.js';
-import { G } from '../state.js';
 import { numberOr, type StickerPlacement } from './catalog.js';
 import { makeStickerTexture } from './textures.js';
+import { bikeChassisGroup } from '../models/motorcycle/index.js';
+
+export let bikeStickerGroup: THREE.Group | undefined;
 
 /** Общий размер наклейки: чуть меньше бака, чтобы читалась и не вылезала. */
 function stickerSize(bikeId: string): number {
@@ -155,15 +157,15 @@ function createBikeStickerGroup(): THREE.Group {
 }
 
 export function ensurePlayerStickerGroup(): THREE.Group | null {
-  if (G.bikeStickerGroup) return G.bikeStickerGroup;
-  if (!G.bikeChassisGroup) return null;
-  G.bikeStickerGroup = createBikeStickerGroup();
-  G.bikeChassisGroup.add(G.bikeStickerGroup);
-  return G.bikeStickerGroup;
+  if (bikeStickerGroup) return bikeStickerGroup;
+  if (!bikeChassisGroup) return null;
+  bikeStickerGroup = createBikeStickerGroup();
+  bikeChassisGroup.add(bikeStickerGroup);
+  return bikeStickerGroup;
 }
 
 export function updateBikeStickerVisibility(visible: boolean): void {
-  const group = G.bikeStickerGroup;
+  const group = bikeStickerGroup;
   if (!group) return;
   group.visible = Boolean(visible) && (group.userData.placementCount || 0) > 0;
 }

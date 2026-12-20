@@ -9,9 +9,9 @@
  * ========================================================================= */
 import type * as THREE from 'three';
 import type { Road } from '../engine/road/road.js';
-import { G } from '../state.js';
 import { locate, odoOf } from './geometry.js';
 import { world } from './world.js';
+import { placeOnNetwork } from '../road.js';
 
 export interface RoadAnchor {
   roadId: string;
@@ -46,6 +46,6 @@ export function anchorPoint(a: RoadAnchor | null | undefined) {
 export function placeAtAnchor(obj: THREE.Object3D, a: RoadAnchor | null | undefined, height = 0, yaw = 0): boolean {
   const road = anchorRoad(a);
   if (!road || !a) return false;
-  G.placeOnNetwork(obj, road, a.s, a.lat, height, yaw);
+  placeOnNetwork(obj, road, a.s, a.lat, height, yaw);
   return true;
 }

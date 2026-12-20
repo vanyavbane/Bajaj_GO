@@ -10,7 +10,6 @@ import {
   saveAudioSettings,
   type AudioStorage,
 } from '../engine/sound/audio.js';
-import { G } from '../state.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { st } from './state.js';
 import { fxRandom } from '../engine/random.js';
@@ -79,7 +78,6 @@ export function rampParam(param: AudioParam | null | undefined, target: number, 
 }
 
 export function applySettings(): void {
-  G.soundMuted = !st.settings.soundOn;
   if (!st.ctx || !st.master) return;
   rampParam(st.master.gain, st.settings.soundOn ? st.settings.master / 100 : 0, 0.1);
   for (const bus of AUDIO_BUS_KEYS) {

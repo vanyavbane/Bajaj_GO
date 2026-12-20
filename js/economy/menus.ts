@@ -16,6 +16,10 @@ import { createOrder } from './orders.js';
 import { bindExitClose, closeOverlayToGame, exitMenuBackButton, openModal, showEcoToast } from './overlay.js';
 import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
+import { trackFuelTowCall, trackFuelTowRefusal, trackStoRepair } from '../playerStats.js';
+import { consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
+import { getBikeEffectiveStats, getUpgradePrice, hasUpgradeInstalled, hasUpgradeOwned, purchaseUpgrade, saveGarage, selectedBike, toggleUpgrade, tuningCatalog } from '../catalog.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 
 const $ = G.$;
 
@@ -122,8 +126,8 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
     G.bankPoints -= REFUEL_PRICE;
     G.fuelM = FUEL_RANGE_M;
     G.limpMode = false;
-    if (G.audio) G.audio.playSfx('refuel');
-    G.saveGarage();
+    G.audio.playSfx('refuel');
+    saveGarage();
     saveEco();
     renderFuelMenu({ message: 'Бак заправлен полностью. Можно ехать дальше!' });
   });
@@ -139,7 +143,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
 
 /** Эвакуатор уже оплачен (деньгами или жетоном): переносим байк к АЗС. */
 function towToFuelStop(): void {
-  G.trackFuelTowCall();
+  trackFuelTowCall();
   G.playerS += 120;
   // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
   G.roads.step(0);
@@ -158,7 +162,7 @@ export function openFuelEmpty(): void {
   G.speed = 0;
   G.keys.gas = false;
   const canPay = G.bankPoints >= TOW_PRICE;
-  const towTokens = G.getTowTokens ? G.getTowTokens() : 0;
+  const towTokens = getTowTokens();
 
   openModal(sheet({
     title: 'Бензин закончился',
@@ -184,19 +188,19 @@ export function openFuelEmpty(): void {
   $('fuel-tow').addEventListener('click', () => {
     if (G.bankPoints < TOW_PRICE) return;
     G.bankPoints -= TOW_PRICE;
-    G.saveGarage();
+    saveGarage();
     towToFuelStop();
   });
 
   if (towTokens > 0) {
     $('fuel-tow-token').addEventListener('click', () => {
-      if (!G.consumeTowToken || !G.consumeTowToken()) return;
+      if (!consumeTowToken()) return;
       towToFuelStop();
     });
   }
 
   $('fuel-selftow').addEventListener('click', () => {
-    G.trackFuelTowRefusal();
+    trackFuelTowRefusal();
     goLimp('до АЗС');
   });
 }
@@ -204,7 +208,7 @@ export function openFuelEmpty(): void {
 /* ---------- СТО ---------- */
 
 function renderServiceMenu(message = ''): void {
-  const bike = G.selectedBike();
+  const bike = selectedBike();
   const list = WEAR_PARTS.map(part => {
     const price = servicePrice(part);
     const needed = eco.wear[part] >= 300;
@@ -238,10 +242,10 @@ function renderServiceMenu(message = ''): void {
       if (eco.wear[part] < 300 || G.bankPoints < price) return;
       G.bankPoints -= price;
       eco.wear[part] = 0;
-      if (G.audio) G.audio.playSfx('repair');
-      G.saveGarage();
+      G.audio.playSfx('repair');
+      saveGarage();
       saveEco();
-      G.trackStoRepair();
+      trackStoRepair();
       renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
     });
   });
@@ -251,17 +255,17 @@ function renderServiceMenu(message = ''): void {
 /* ---------- Тюнинг на остановке ---------- */
 
 function renderStopTuning(message = '', statusType = ''): void {
-  const bike = G.selectedBike();
-  const eff = G.getBikeEffectiveStats(bike.id);
-  const freeTokens = typeof G.getFreeTuningTokens === 'function' ? G.getFreeTuningTokens() : 0;
+  const bike = selectedBike();
+  const eff = getBikeEffectiveStats(bike.id);
+  const freeTokens = getFreeTuningTokens();
   const tokenNote = freeTokens > 0
     ? callout(`Бесплатный тюнинг из сезонного пропуска: ${freeTokens}. Следующая установка спишется токеном, а не деньгами.`, 'ok')
     : '';
 
-  const cardsHtml = G.tuningCatalog.map(upg => {
-    const price = G.getUpgradePrice(bike, upg);
-    const installed = G.hasUpgradeInstalled(bike.id, upg.id);
-    const owned = G.hasUpgradeOwned(bike.id, upg.id);
+  const cardsHtml = tuningCatalog.map(upg => {
+    const price = getUpgradePrice(bike, upg);
+    const installed = hasUpgradeInstalled(bike.id, upg.id);
+    const owned = hasUpgradeOwned(bike.id, upg.id);
     const action = installed
       ? button({ variant: 'compact', label: 'Снять', data: { 'toggle-upg': upg.id } })
       : owned
@@ -302,15 +306,15 @@ function renderStopTuning(message = '', statusType = ''): void {
   tuningRoot.querySelectorAll('[data-buy-upg]').forEach(btn => {
     if (!(btn instanceof HTMLElement)) return;
     btn.addEventListener('click', () => {
-      const upg = G.tuningCatalog.find(u => u.id === btn.dataset.buyUpg);
+      const upg = tuningCatalog.find(u => u.id === btn.dataset.buyUpg);
       if (!upg) return;
-      const bought = G.purchaseUpgrade(bike, upg);
+      const bought = purchaseUpgrade(bike, upg);
       if (bought.ok && G.audio) G.audio.playSfx('purchase');
       if (!bought.ok) {
         renderStopTuning(`Не хватает ${rubles('missing' in bought ? bought.missing : 0)} на «${upg.shortName}»`, 'err');
         return;
       }
-      G.syncVehicleAndCameraVisibility(true);
+      syncVehicleAndCameraVisibility(true);
       renderStopTuning(
         bought.free
           ? `«${upg.shortName}» установлено бесплатно по пропуску!`
@@ -323,12 +327,12 @@ function renderStopTuning(message = '', statusType = ''): void {
   tuningRoot.querySelectorAll('[data-toggle-upg]').forEach(btn => {
     if (!(btn instanceof HTMLElement)) return;
     btn.addEventListener('click', () => {
-      const upg = G.tuningCatalog.find(u => u.id === btn.dataset.toggleUpg);
+      const upg = tuningCatalog.find(u => u.id === btn.dataset.toggleUpg);
       if (!upg) return;
-      const toggled = G.toggleUpgrade(bike, upg);
+      const toggled = toggleUpgrade(bike, upg);
       if (!toggled.ok) return;
-      if (G.audio) G.audio.playSfx('purchase');
-      G.syncVehicleAndCameraVisibility(true);
+      G.audio.playSfx('purchase');
+      syncVehicleAndCameraVisibility(true);
       const msg = toggled.installed
         ? `Деталь «${upg.shortName}» установлена`
         : `Деталь «${upg.shortName}» снята (остаётся в гараже)`;

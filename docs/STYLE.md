@@ -33,7 +33,7 @@
 
 ## Палитра времени суток
 
-Задаётся в `todPalettes` (`js/atmosphere.js`) и интерполируется в
+Задаётся в `todPalettes` (`js/atmosphere.ts`) и интерполируется в
 `updateAtmosphereAndTimeOfDay`.
 
 | Параметр | День | Закат | Ночь |
@@ -52,7 +52,7 @@
 ## Палитра биомов
 
 Локация не заменяет цикл суток, а накладывает свои цвета-множители поверх
-`todPalettes` (`biomeAtmos` в `js/atmosphere.js`). Поэтому день, закат и ночь
+`todPalettes` (`biomeAtmos` в `js/atmosphere.ts`). Поэтому день, закат и ночь
 сохраняются везде, а биом меняет только оттенок.
 
 | Биом | Небо и туман | Дымка | Облака | Земля (`TERRAIN_COLORS`) |
@@ -63,7 +63,7 @@
 | Горы | холодный воздух `#dbe9f8`, туман `#d6e3f2` | ×1.12 | −22 м (ниже хребтов), ×1.16 | `#5a6066` |
 | МКАД | пыльный горизонт `#f0e7dc`, туман `#e4ded6` | ×1.06 | −2 м, ×1.08 | `#3a4048` |
 
-Палитра декораций (`MAT` в `js/biome.js`) держится на приглушённых природных
+Палитра декораций (`MAT` в `js/biome.ts`) держится на приглушённых природных
 тонах: сено `#c9a34e` / `#9d7a34`, дерево `#5b4129` / `#7a5a38`, амбар
 `#8e3b2d` с отделкой `#d9d2c2`, силос `#9aa3a8`, ели `#1d4a31` / `#275b3a` /
 `#336e45`, камни `#6d7078` / `#525761` / `#83878f`, снег `#e9eff7`, мох
@@ -273,7 +273,7 @@ Awesome из CDN не грузится: игра — один HTML и работ
 
 Каждый экран игры собран из одного из трёх каркасов пакета
 (`packages/design/index.js`), и оверлей получает режим под него через
-`showScreen(kind, html)` из `js/ui/screen.js`. Своих рамок, шапок, отступов
+`showScreen(kind, html)` из `js/ui/screen.ts`. Своих рамок, шапок, отступов
 и медиа-запросов экраны больше не заводят. Образец — `mockups/redesign.html`
 (открыть в `npm run dev`: `/mockups/redesign.html?s=hub|garage|pause`).
 
@@ -322,8 +322,8 @@ Awesome из CDN не грузится: игра — один HTML и работ
 - **Достижение не закрывает дорогу:** компактная плашка сверху по центру
   (на телефоне — над дорогой, ниже ленты), фанфара та же.
 
-API: `G.pushEvent({ kind, value, label, key, long, silent })` (`js/effects.js`),
-`showEcoToast(value, bad, label)` (`js/economy/overlay.js`). Цвет плашки —
+API: `pushEvent({ kind, value, label, key, long, silent })` (`js/effects.ts`),
+`showEcoToast(value, bad, label)` (`js/economy/overlay.ts`). Цвет плашки —
 `kind`: `money` золото, `land`/`combo` акцент, `hard`/`bad` красный, `ok` зелёный.
 
 Экраны вне езды тоже без абзацев: в шторках — цифры (`stats`) вместо

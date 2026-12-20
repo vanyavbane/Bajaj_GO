@@ -96,14 +96,16 @@ export function stepSuspension(
   // Реальный профиль неровностей под передним и задним колесом (стыки моста, обочина, асфальт).
   const speedFrac = clamp(spec.speed / 180, 0, 1.3);
   s.bumpPhase = (s.bumpPhase + step * (4.5 + spec.speed * 0.22)) % (Math.PI * 200);
-  const hasWorldBumps = typeof spec.frontBumpM === 'number' && typeof spec.rearBumpM === 'number';
+  const front = spec.frontBumpM;
+  const rear = spec.rearBumpM;
+  const hasWorldBumps = typeof front === 'number' && typeof rear === 'number';
   const worldHeave = hasWorldBumps && spec.speed > 3
-    ? ((spec.frontBumpM! + spec.rearBumpM!) * 0.5)
+    ? ((front + rear) * 0.5)
     : (spec.speed > 5
       ? (Math.sin(s.bumpPhase) * 0.65 + Math.sin(s.bumpPhase * 2.37) * 0.35) * 0.008 * speedFrac
       : 0);
   const worldPitch = hasWorldBumps && spec.speed > 3
-    ? clamp((spec.frontBumpM! - spec.rearBumpM!) * 0.7, -0.05, 0.05)
+    ? clamp((front - rear) * 0.7, -0.05, 0.05)
     : 0;
   // Центробежная нагрузка в повороте слегка поджимает шасси к асфальту.
   const latG = typeof spec.latAccel === 'number' && Number.isFinite(spec.latAccel) ? spec.latAccel : 0;

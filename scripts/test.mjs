@@ -58,7 +58,9 @@ async function runAll() {
       console.log(`  ok    ${label} ${String(r.ms).padStart(4)} мс`);
     } else {
       failed += 1;
-      const reason = (r.err || r.out).split('\n').find((line) => /Error/.test(line)) || `код ${r.status}`;
+      // Node печатает строку исходника, каретку и только потом «Error: сообщение» — берём сообщение.
+      const lines = (r.err || r.out).split('\n');
+      const reason = lines.find((line) => /^\w*Error\b/.test(line)) || lines.find((line) => line.trim()) || `код ${r.status}`;
       console.log(`  FAIL  ${label} ${String(r.ms).padStart(4)} мс  ${reason.trim()}`);
     }
   }

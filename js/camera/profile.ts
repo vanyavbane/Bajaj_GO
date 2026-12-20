@@ -2,6 +2,8 @@ import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
+import { clamp } from '../engine/math.js';
+import { riderPivot } from '../models/cockpit.js';
 
 export interface CamProfile {
   fov: number;
@@ -20,18 +22,20 @@ const CAM_HEIGHT_QUTE = -0.02;
 export const CAM_HEIGHT_MIN = -1.5;
 export const CAM_HEIGHT_MAX = 1.5;
 
-export function loadCamProfiles(): CamProfilesMap {
+/** Профили кокпита по id мотоцикла; заполняет loadCamProfiles при запуске. */
+export const camProfiles: CamProfilesMap = {};
+
+export function loadCamProfiles(): void {
   const parsed = readJsonStorage<unknown>(CAM_PROFILE_KEY, {});
-  return parsed && typeof parsed === 'object' ? (parsed as CamProfilesMap) : {};
+  if (parsed && typeof parsed === 'object') Object.assign(camProfiles, parsed as CamProfilesMap);
 }
 
-export function saveCamProfiles(camProfiles: CamProfilesMap): void {
+export function saveCamProfiles(): void {
   writeJsonStorage(CAM_PROFILE_KEY, camProfiles);
 }
 
 /** Высота Qute ниже общей: иначе глаз почти под крышей и пол выпадает из кадра. */
-export function getCamProfile(camProfiles: CamProfilesMap, bikeId = G.selectedBikeId): CamProfile {
-  const clamp = G.clamp;
+export function getCamProfile(bikeId = G.selectedBikeId): CamProfile {
   const p = camProfiles[bikeId] || {};
   const fov = Number(p.fov);
   const height = Number(p.height);
@@ -44,11 +48,11 @@ export function getCamProfile(camProfiles: CamProfilesMap, bikeId = G.selectedBi
 }
 
 /** Ставит FOV и высоту только в кокпите. Пивот мотоцикла не двигается. */
-export function applyCamProfileToCamera(camProfiles: CamProfilesMap, bike: BikeStats): void {
+export function applyCamProfileToCamera(bike: BikeStats): void {
   if (!G.started || G.ended || G.cameraMode !== 'cockpit') return;
-  const profile = getCamProfile(camProfiles, bike.id);
+  const profile = getCamProfile(bike.id);
   const seat = resolveVehicleProfile(bike);
-  G.riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
+  riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
   G.camera.position.set(0, profile.height + G.accelPitchOffset * 0.35, 0);
   G.camera.fov = profile.fov;
   G.camera.aspect = innerWidth / innerHeight;

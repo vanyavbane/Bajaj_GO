@@ -53,7 +53,7 @@ export interface OncomingState {
   flashOn: boolean;
   flashPulse: number;
   flashTimer: number;
-  /** Готовая поза для G.placeOnNetwork и латерального сдвига коллизии. */
+  /** Готовая поза для placeOnNetwork и латерального сдвига коллизии. */
   pitch: number;
   roll: number;
   height: number;
@@ -88,10 +88,7 @@ export function createOncomingState(): OncomingState {
 
 /** Сброс на место без замены объекта: машина из пула не должна тащить кувырок в новый заезд. */
 export function resetOncomingState(state: OncomingState): void {
-  const fresh = createOncomingState();
-  for (const key of Object.keys(fresh) as Array<keyof OncomingState>) {
-    (state as unknown as Record<string, unknown>)[key] = fresh[key];
-  }
+  Object.assign(state, createOncomingState());
 }
 
 /** Расстояние до встречной машины по ходу байка: она едет навстречу, s убывает. */

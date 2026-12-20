@@ -12,11 +12,7 @@
  * ========================================================================= */
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
-import { onAchievementUnlock } from './achievementToast.js';
-import { renderMainMenu } from './mainMenu.js';
-import { crashGame, startGame } from './run.js';
-import { leaveSettings } from './settings/chrome.js';
-import { renderSettings } from './settings/index.js';
+import { START_LANE } from '../roads/drive.js';
 
 export function initUi(): void {
   G.keys = { left: false, right: false, gas: false, brake: false };
@@ -24,12 +20,6 @@ export function initUi(): void {
   G.started = false;
   G.ended = false;
   G.lastTime = performance.now();
-  resetRun(G, G.START_LANE);
+  resetRun(G, START_LANE);
 
-  G.onAchievementUnlock = onAchievementUnlock;
-  G.leaveSettings = leaveSettings;
-  G.renderSettings = renderSettings;
-  G.renderMainMenu = renderMainMenu;
-  G.startGame = startGame;
-  G.crashGame = crashGame;
 }

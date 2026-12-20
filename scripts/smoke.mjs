@@ -91,6 +91,24 @@ try {
   cdp.ws.close();
   await stop();
 }
+// Слабое устройство (2 ядра): регулятор стартует с 0.5 и сразу настраивает
+// постобработку — игра должна загрузиться без ошибок.
+if (!only.length) {
+  let weak = null;
+  try {
+    weak = await openGame({ cores: 2 });
+    const level = await weak.cdp.evaluate('window.__bajaj.G.loadLevel');
+    if (level !== 0.5) result.issues.push(`слабое устройство: уровень ${level}, ждали 0.5`);
+    if (weak.cdp.errors.length) result.issues.push('слабое устройство, ошибки: ' + weak.cdp.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    result.issues.push('слабое устройство: ' + err.message);
+  } finally {
+    if (weak) {
+      weak.cdp.ws.close();
+      await weak.stop();
+    }
+  }
+}
 const s = Math.round((performance.now() - t0) / 1000);
 if (result.issues.length) {
   console.error(`smoke ПРОВАЛ (${s} с):\n  ` + result.issues.join('\n  '));

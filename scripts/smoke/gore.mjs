@@ -7,7 +7,7 @@ export default async function gore(t) {
   const roadsBefore = t.out.roads;
   for (const mode of ['exit', 'straight']) {
     step(mode + ': новый заезд');
-    G.startGame();
+    B.startGame();
     await play(150);
     const ix = G.roads.interchange();
     if (!ix) { issues.push('нет развязки впереди'); break; }
@@ -79,7 +79,7 @@ export default async function gore(t) {
         else if (ds > -20 && G.roads.nearJunction(ms.userData.s, 0)) issues.push('мегаструктура в развязке на ' + Math.round(ds) + ' м: ' + (G.roads.locate(ms.userData.s).road.kind));
       }
       // Остановки впереди не в развязке (на съезде, в полосе торможения).
-      for (const e of G.exitPool || []) {
+      for (const e of B.exitPool) {
         const ds = e.s - G.playerS;
         if (ds > 150 && G.roads.nearJunction(e.s, 0)) issues.push('остановка в развязке на ' + Math.round(ds) + ' м: ' + G.roads.locate(e.s).road.kind);
       }

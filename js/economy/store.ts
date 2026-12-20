@@ -13,8 +13,9 @@ import {
   WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart
 } from './catalog.js';
 import { Order, Wear } from '../engine/save/schemas.js';
+import { selectedBike } from '../catalog.js';
+import { clamp } from '../engine/math.js';
 
-const clamp = G.clamp;
 
 function readStoredNumber(key: string, fallback: number): number {
   const raw = readStorage(key);
@@ -96,7 +97,7 @@ export function applyWearToStats(stats: EffectiveStats): EffectiveStats {
 
 /** Цена замены детали: дороже у дорогих мотоциклов, кратно 50 ₽. */
 export function servicePrice(part: WearPart): number {
-  const bike = G.selectedBike();
+  const bike = selectedBike();
   const factor = 1 + (bike.price > 0 ? bike.price / 24000 : 0);
   return Math.round(SERVICE_BASE_PRICE[part] * factor / 50) * 50;
 }

@@ -6,32 +6,16 @@
  * и уход возвращают прежнюю расстановку.
  * ========================================================================= */
 import { button, choiceGrid, chip, icon, page, tabs, tag } from '@bajajgo/design';
-import {
-  CUSTOM_COLORS,
-  EXHAUST_OPTIONS,
-  HEADLIGHT_OPTIONS,
-  SEASON_COLORS,
-  SMOKE_COLORS,
-  STICKERS,
-  STICKER_LIMIT,
-  STICKER_PRICE,
-  TIRE_OPTIONS,
-  applyBikeCustomization,
-  beginStickerEdit,
-  cancelStickerEdit,
-  isCustomizationUnlocked,
-  isStickerOwned,
-  purchaseSticker,
-  saveStickerEdit,
-  selectBikeSticker,
-  stickerDataUrl,
-  unlockLabel,
-} from '../customization/index.js';
+import { CUSTOM_COLORS, EXHAUST_OPTIONS, HEADLIGHT_OPTIONS, SEASON_COLORS, SMOKE_COLORS, STICKERS, STICKER_LIMIT, STICKER_PRICE, TIRE_OPTIONS, addBikeSticker, applyBikeCustomization, beginStickerEdit, cancelStickerEdit, getSelectedStickerUid, getStickerPlacements, isCustomizationUnlocked, isStickerOwned, purchaseSticker, removeBikeSticker, saveStickerEdit, selectBikeSticker, stickerDataUrl, unlockLabel } from '../customization/index.js';
 import { rubles } from '../engine/economy/money.js';
 import type { BikeCustomization, StickerPlacement } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
+import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { openShopPreview } from '../shopPreview.js';
+import { bikeCatalog, ownedBikes } from '../catalog.js';
 
 const TAB_ITEMS: [string, string][] = [
   ['color', 'Цвет'],
@@ -49,6 +33,14 @@ const STICKER_GROUPS: readonly [string, string][] = [
 ];
 
 let activeTab = 'color';
+/** Выход с открытого экрана: сохранить или отменить правку наклеек. */
+let leaveOpen: (() => void) | null = null;
+
+/** Escape на экране кастомизации: тот же выход, что и кнопка «Назад». */
+export function leaveBikeCustomization(): void {
+  if (leaveOpen) leaveOpen();
+  else renderShop();
+}
 
 const colorCss = (hex: number) => `#${(hex & 0xffffff).toString(16).padStart(6, '0')}`;
 const lockBadge = (unlocked: boolean) => (unlocked ? '' : `<span class="customize-lock" aria-hidden="true">${icon('lock-fill')}</span>`);
@@ -154,17 +146,16 @@ function selectedStickerPanel(placements: StickerPlacement[], selected: StickerP
 }
 
 export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.selectedBikeId, tab: string = activeTab): void {
-  const bike = (G.bikeCatalog || []).find((b) => b.id === bikeId);
+  const bike = (bikeCatalog || []).find((b) => b.id === bikeId);
   if (!bike) { renderShop(); return; }
   activeTab = tab;
   G.currentScreen = 'customize';
   G.shopPreviewId = bike.id;
   beginStickerEdit(bike.id);
 
-  const current: BikeCustomization = G.getBikeCustomization?.(bike.id)
-    ?? { color: null, sticker: 'none', stickers: [], exhaust: 'stock', headlight: 'halogen', tires: 'road', smokeColor: 'gray' };
-  const placements = G.getStickerPlacements?.(bike.id) ?? current.stickers;
-  const selectedUid = G.getSelectedStickerUid?.() ?? null;
+  const current: BikeCustomization = getBikeCustomization(bike.id);
+  const placements = getStickerPlacements(bike.id);
+  const selectedUid = getSelectedStickerUid();
   const selected = placements.find((item) => item.uid === selectedUid) || null;
   const activeColorId = current.color === null ? 'default' : CUSTOM_COLORS.find((c) => c.hex === current.color)?.id ?? '__custom__';
 
@@ -194,7 +185,7 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
     body: `<div class="customize-grid">
       <div class="customize-stage">
         <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
-        <p class="customize-stage-note">${bike.name}${G.ownedBikes.includes(bike.id) ? '' : ' · не куплен'}</p>
+        <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ' · не куплен'}</p>
       </div>
       <div class="customize-panel">${tabs(TAB_ITEMS, activeTab, bodies)}</div>
     </div>`,
@@ -206,11 +197,11 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
   const finish = (save: boolean) => { if (save) saveStickerEdit(); else cancelStickerEdit(); renderShop(); };
 
   const commit = (patch: Partial<BikeCustomization>) => {
-    G.setBikeCustomization(bike.id, patch);
-    G.saveBikeCustomization();
+    setBikeCustomization(bike.id, patch);
+    saveBikeCustomization();
     if (bike.id === G.selectedBikeId) {
       applyBikeCustomization(bike.id);
-      G.syncVehicleAndCameraVisibility(true);
+      syncVehicleAndCameraVisibility(true);
     }
     rerender();
   };
@@ -219,7 +210,7 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
     const opt = STICKERS.find((item) => item.id === stickerId);
     if (!opt || opt.id === 'none') return;
     if (!isCustomizationUnlocked(opt)) { showMessage(unlockLabel(opt)); return; }
-    if ((G.getStickerPlacements?.(bike.id) ?? placements).length >= STICKER_LIMIT) {
+    if (getStickerPlacements(bike.id).length >= STICKER_LIMIT) {
       showMessage(`Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`);
       return;
     }
@@ -227,7 +218,7 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
       const res = purchaseSticker(opt.id);
       if (!res.ok) { showMessage(res.reason === 'money' ? `Недостаточно средств. Нужно ${rubles(STICKER_PRICE)}.` : 'Наклейка пока недоступна.'); return; }
     }
-    const added = G.addBikeSticker?.(opt.id) ?? { ok: false, reason: 'api' };
+    const added = addBikeSticker(opt.id) ?? { ok: false, reason: 'api' };
     if (!added.ok) { showMessage(added.reason === 'limit' ? `Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.` : 'Не удалось добавить наклейку.'); return; }
     rerender();
   };
@@ -246,7 +237,7 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
     if (!el || !screenRoot.contains(el) || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return;
     if (el.id === 'customize-back' || el.dataset.customizeCancel) { finish(false); return; }
     if (el.dataset.customizeSave) { finish(true); return; }
-    if (el.dataset.customizeRemoveSticker) { G.removeBikeSticker?.(el.dataset.customizeRemoveSticker); rerender(); return; }
+    if (el.dataset.customizeRemoveSticker) { removeBikeSticker(el.dataset.customizeRemoveSticker); rerender(); return; }
     if (el.dataset.customizeDeselect) { selectBikeSticker(null); rerender(); return; }
     if (el.dataset.customizeColor) {
       const hex = G.seasonPassActive ? parseHex(el.dataset.customizeColor) : null;
@@ -269,6 +260,6 @@ export function renderBikeCustomization(bikeId: string = G.shopPreviewId || G.se
     });
   }
 
-  G.leaveBikeCustomization = () => finish(false);
-  G.openShopPreview(bike.id);
+  leaveOpen = () => finish(false);
+  openShopPreview(bike.id);
 }

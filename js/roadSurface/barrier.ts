@@ -4,7 +4,7 @@
  * Блоки стоят на оси МКАД: сплошной участок 90 м, проезд 10 м. Сетка — по s
  * самой дороги, как и всё полотно: проезд не съезжает и не зависит от маршрута.
  * Рисует кусок дороги (chunk.ts); здесь же столкновение байка с ним
- * (G.medianBlocksBike).
+ * (medianBlocksBike).
  * ========================================================================= */
 import { mixWeight } from '../engine/road/dressing.js';
 import { markingsOf } from '../engine/road/marking.js';
@@ -26,7 +26,7 @@ export function barrierGapAt(roadS: number): boolean {
 }
 
 /** Разделитель под байком (s — одометр, lat — в кадре дороги маршрута): куда оттолкнуть, или null. */
-function medianBlocksBike(s: number, lat: number, halfPlayer: number): { lat: number; clear: number } | null {
+export function medianBlocksBike(s: number, lat: number, halfPlayer: number): { lat: number; clear: number } | null {
   const at = G.roads.locate(s);
   const weight = mixWeight(at.road.biome(at.s), MKAD);
   if (weight < 0.55 || barrierGapAt(at.s)) return null;
@@ -38,5 +38,4 @@ function medianBlocksBike(s: number, lat: number, halfPlayer: number): { lat: nu
 }
 
 export function initBarrier(): void {
-  G.medianBlocksBike = medianBlocksBike;
 }

@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import { box, cylinder } from '../geom.js';
 import type { RepairSlot } from '../game-state.js';
 import { G } from '../state.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 /** Строит `count` площадок, скрытых до первого ремонта. */
 export function buildRepairSlots(count: number): RepairSlot[] {
-  const stripeTex = G.createCanvasTexture(64, 64, (ctx, w, h) => {
+  const stripeTex = createCanvasTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#f4f4f4';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#d32f2f';
@@ -24,7 +25,7 @@ export function buildRepairSlots(count: number): RepairSlot[] {
       ctx.stroke();
     }
   });
-  const workTex = G.createCanvasTexture(128, 128, (ctx, w, h) => {
+  const workTex = createCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#f5c400';
     ctx.beginPath();

@@ -55,7 +55,7 @@ const { cdp, stop } = await openGame();
 try {
   const raw = await cdp.evaluate(`(async () => {
     const B = window.__bajaj, G = B.G;
-    G.startGame();
+    B.startGame();
 
     // Проматываем до нужной зоны (--zone=0|1|2|3), чтобы инспектировать любой тип развилки.
     for (let hop = 0; hop < ${opts.zone}; hop++) {
@@ -84,10 +84,9 @@ try {
 
     // Освещение, погода и опциональный wireframe-режим.
     G.todCycleTime = ${todValue};
-    if (G.updateAtmosphere) G.updateAtmosphere(0);
     if (${opts.wet} > 0 && B.forceWeather) {
       B.forceWeather(true);
-      if (G.weather) G.weather.wet = ${opts.wet};
+      B.weather.wet = ${opts.wet};
     }
     const wired = [];
     if (${opts.wireframe}) {

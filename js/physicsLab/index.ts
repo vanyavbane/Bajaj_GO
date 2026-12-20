@@ -3,11 +3,16 @@
  * -------------------------------------------------------------------------
  * Работает прямо поверх настоящей 3D-игры: тот же мотоцикл, трасса, развилки,
  * погода и движок (bike.ts, suspension.ts, surface.ts). В прод-сборку не
- * попадает (динамический импорт под import.meta.env.DEV в js/main.js).
+ * попадает (динамический импорт под import.meta.env.DEV в js/main.ts).
  * ========================================================================= */
 import { DEFAULT_STEER_TUNING, STEER_TUNING } from '../engine/ride/bike.js';
 import type { SteerTuning } from '../engine/ride/bike.js';
 import { G } from '../state.js';
+import { weather } from '../weather.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { startGame } from '../ui/run.js';
+import { motion } from '../loop/ride.js';
+import { within } from '../el.js';
 
 interface SliderDef {
   key: keyof SteerTuning;
@@ -103,7 +108,7 @@ export function initPhysicsLab(): void {
   `;
   document.body.appendChild(panel);
 
-  const slidersRoot = panel.querySelector('#plab-sliders') as HTMLElement;
+  const slidersRoot = within(panel, '#plab-sliders', HTMLElement);
   const inputs = new Map<keyof SteerTuning, { input: HTMLInputElement; out: HTMLElement; fmt: (v: number) => string }>();
 
   for (const def of SLIDERS) {
@@ -115,8 +120,8 @@ export function initPhysicsLab(): void {
       <div class="plab-lbl"><span>${def.label}</span><span class="plab-v">${fmt(val)}</span></div>
       <input type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${val}">
     `;
-    const input = row.querySelector('input') as HTMLInputElement;
-    const out = row.querySelector('.plab-v') as HTMLElement;
+    const input = within(row, 'input', HTMLInputElement);
+    const out = within(row, '.plab-v', HTMLElement);
     input.addEventListener('input', () => {
       const next = Number(input.value);
       STEER_TUNING[def.key] = next;
@@ -129,24 +134,22 @@ export function initPhysicsLab(): void {
   }
 
   let noTraffic = false;
-  const btnDry = panel.querySelector('#plab-dry') as HTMLButtonElement;
-  const btnWet = panel.querySelector('#plab-wet') as HTMLButtonElement;
-  const btnClear = panel.querySelector('#plab-clear') as HTMLButtonElement;
-  const btnFork = panel.querySelector('#plab-fork') as HTMLButtonElement;
-  const btnReset = panel.querySelector('#plab-reset') as HTMLButtonElement;
-  const btnCopy = panel.querySelector('#plab-copy') as HTMLButtonElement;
-  const btnClose = panel.querySelector('#plab-close') as HTMLButtonElement;
-  const telEl = panel.querySelector('#plab-tel') as HTMLElement;
-  const trValEl = panel.querySelector('#plab-tr-val') as HTMLElement;
-  const trBarEl = panel.querySelector('#plab-tr-bar') as HTMLElement;
+  const btnDry = within(panel, '#plab-dry', HTMLButtonElement);
+  const btnWet = within(panel, '#plab-wet', HTMLButtonElement);
+  const btnClear = within(panel, '#plab-clear', HTMLButtonElement);
+  const btnFork = within(panel, '#plab-fork', HTMLButtonElement);
+  const btnReset = within(panel, '#plab-reset', HTMLButtonElement);
+  const btnCopy = within(panel, '#plab-copy', HTMLButtonElement);
+  const btnClose = within(panel, '#plab-close', HTMLButtonElement);
+  const telEl = within(panel, '#plab-tel', HTMLElement);
+  const trValEl = within(panel, '#plab-tr-val', HTMLElement);
+  const trBarEl = within(panel, '#plab-tr-bar', HTMLElement);
 
   const setWet = (w: number) => {
-    if (G.weather) {
-      G.weather.wet = w;
-      G.weather.rain = w;
-      G.weather.cloud = w;
-      G.weather.raining = w > 0.1;
-    }
+    weather.wet = w;
+    weather.rain = w;
+    weather.cloud = w;
+    weather.raining = w > 0.1;
     btnDry.classList.toggle('active', w < 0.5);
     btnWet.classList.toggle('active', w >= 0.5);
   };
@@ -157,7 +160,7 @@ export function initPhysicsLab(): void {
     btnClear.classList.toggle('active', noTraffic);
   });
   btnFork.addEventListener('click', () => {
-    if (!G.started) G.startGame();
+    if (!G.started) startGame();
     const ix = G.roads?.interchange();
     if (!ix) return;
     const targetS = G.playerS + Math.max(0, ix.divergeIn - 120);
@@ -192,9 +195,9 @@ export function initPhysicsLab(): void {
   if (params.get('lab') === '1') {
     panel.hidden = false;
     setTimeout(() => {
-      if (!G.started && typeof G.startGame === 'function') {
+      if (!G.started) {
         G.cameraMode = 'third';
-        G.startGame();
+        startGame();
       }
     }, 250);
   }
@@ -205,17 +208,17 @@ export function initPhysicsLab(): void {
     if (noTraffic && G.trafficPool) {
       for (const car of G.trafficPool) {
         if (car.active && car.s != null && Math.abs(car.s - G.playerS) < 260) {
-          G.resetTrafficVehicle(car, G.playerS + 550);
+          resetTrafficVehicle(car, G.playerS + 550);
         }
       }
     }
-    const leanDeg = ((G.leanAngle || 0) * 180) / Math.PI;
-    const slipDeg = ((G.rearSlipAngle || 0) * 180) / Math.PI;
-    const tr = G.tractionRatio || 0;
-    const slipPct = Math.round((G.tireSlip || 0) * 100);
-    const latG = (G.latAccel || 0) / 9.81;
+    const leanDeg = (motion.leanAngle * 180) / Math.PI;
+    const slipDeg = (motion.rearSlipAngle * 180) / Math.PI;
+    const tr = motion.tractionRatio || 0;
+    const slipPct = Math.round(motion.tireSlip * 100);
+    const latG = motion.latAccel / 9.81;
     const susp = G.suspension;
-    const wc = G.worldContact;
+    const wc = motion.worldContact;
     const ix = G.roads?.interchange();
     telEl.textContent =
       `скорость: ${G.speed.toFixed(0).padStart(3)} км/ч   лат. G: ${latG.toFixed(2)}\n`

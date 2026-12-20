@@ -1,4 +1,4 @@
-import { icon, iconPaths } from './icons.js';
+import { esc, icon, iconPaths } from './icons.js';
 
 export { icon, iconPaths };
 import '@awesome.me/webawesome/dist/components/badge/badge.js';
@@ -11,21 +11,27 @@ import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
 import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
 import '@awesome.me/webawesome/dist/components/tab/tab.js';
 
-function esc(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+type Data = Record<string, string | number | boolean>;
 
-function dataAttrs(data) {
+function dataAttrs(data: Data | undefined): string {
   if (!data) return '';
   return Object.entries(data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
 }
 
-/** @param {{ id?: string, variant?: 'primary'|'ghost'|'choice'|'compact'|'danger', icon?: string, label: string, trail?: string, trailOn?: boolean, pressed?: boolean, disabled?: boolean, title?: string, data?: Record<string, string|number|boolean> }} options */
-export function button(options) {
+export interface ButtonOptions {
+  id?: string;
+  variant?: 'primary' | 'ghost' | 'choice' | 'compact' | 'danger';
+  icon?: string;
+  label: string;
+  trail?: string;
+  trailOn?: boolean;
+  pressed?: boolean;
+  disabled?: boolean;
+  title?: string;
+  data?: Data;
+}
+
+export function button(options: ButtonOptions): string {
   const variant = options.variant || 'ghost';
   const solid = options.pressed || variant === 'primary';
   const waVariant = solid ? 'brand' : variant === 'danger' ? 'danger' : 'neutral';
@@ -42,25 +48,19 @@ export function button(options) {
   return `<wa-button variant="${waVariant}" appearance="${appearance}" size="${size}" class="ds-button ds-button-${variant}"${id}${title}${disabled}${pressed}${dataAttrs(options.data)}>${glyph}${esc(options.label)}${trail}</wa-button>`;
 }
 
-/** @param {{ id?: string, icon: string, title: string }} options */
-export function iconButton(options) {
+export function iconButton(options: { id?: string; icon: string; title: string }): string {
   return `<wa-button variant="neutral" appearance="filled-outlined" size="m" class="ds-icon-button" id="${esc(options.id)}" title="${esc(options.title)}" aria-label="${esc(options.title)}">${icon(options.icon)}</wa-button>`;
 }
 
-/** @param {string} label @param {string} body */
-export function field(label, body) {
+export function field(label: string, body: string): string {
   return `<div class="ds-field" role="group" aria-label="${esc(label)}"><span>${esc(label)}</span><div class="ds-seg">${body}</div></div>`;
 }
 
-/**
- * @param {[string, string][]} items
- * @param {string} active
- * @param {string | Record<string, string>} [body] текст активной вкладки или тела всех вкладок
- */
-export function tabs(items, active, body = '') {
+/** `body` — текст активной вкладки или тела всех вкладок по id. */
+export function tabs(items: [string, string][], active: string, body: string | Record<string, string> = ''): string {
   const bodyFor = typeof body === 'string'
-    ? (id) => (id === active ? body : '')
-    : (id) => (body && body[id]) || '';
+    ? (id: string) => (id === active ? body : '')
+    : (id: string) => body[id] || '';
   const nav = items.map(([id, label]) => {
     return `<wa-tab slot="nav" class="ds-tab" panel="${esc(id)}" data-tab="${esc(id)}">${esc(label)}</wa-tab>`;
   }).join('');
@@ -72,10 +72,19 @@ export function tabs(items, active, body = '') {
   return `<wa-tab-group class="ds-tabs" active="${esc(active)}">${nav}${panels}</wa-tab-group>`;
 }
 
-/**
- * @param {{ id?: string, valueId?: string, label: string, min: number, max: number, step?: number, value: string|number, suffix?: string, hint?: string }} options
- */
-export function slider(options) {
+export interface SliderOptions {
+  id?: string;
+  valueId?: string;
+  label: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: string | number;
+  suffix?: string;
+  hint?: string;
+}
+
+export function slider(options: SliderOptions): string {
   const id = options.id ? ` id="${esc(options.id)}"` : '';
   const valueId = options.valueId ? ` id="${esc(options.valueId)}"` : '';
   const suffix = options.suffix ? esc(options.suffix) : '';
@@ -91,17 +100,21 @@ export function slider(options) {
   </div>`;
 }
 
-/** @param {{ id: string, label: string, checked?: boolean }} options */
-export function check(options) {
+export function check(options: { id: string; label: string; checked?: boolean }): string {
   const checked = options.checked ? ' checked' : '';
   return `<wa-checkbox class="ds-check" id="${esc(options.id)}"${checked}>${esc(options.label)}</wa-checkbox>`;
 }
 
-/**
- * @param {string} title
- * @param {{ on?: boolean, disabled?: boolean, preview?: string, label: string, detail: string, data?: Record<string, string|number|boolean> }[]} cards
- */
-export function choiceGrid(title, cards) {
+export interface ChoiceCard {
+  on?: boolean;
+  disabled?: boolean;
+  preview?: string;
+  label: string;
+  detail: string;
+  data?: Data;
+}
+
+export function choiceGrid(title: string, cards: ChoiceCard[]): string {
   const items = cards.map((card) => {
     const on = card.on ? ' ds-choice-on' : '';
     const disabled = card.disabled ? ' disabled' : '';
@@ -119,38 +132,32 @@ export function choiceGrid(title, cards) {
   return `<fieldset class="ds-choices">${legend}<div class="ds-choice-grid" role="radiogroup"${title ? ` aria-label="${esc(title)}"` : ''}>${items}</div></fieldset>`;
 }
 
-/** @param {string} message */
-export function note(message) {
+export function note(message: string): string {
   return `<p class="ds-note">${esc(message)}</p>`;
 }
 
-/** @param {string} message @param {'ok'|'err'|''} [tone] */
-export function callout(message, tone) {
+export function callout(message: string, tone?: 'ok' | 'err' | ''): string {
   const name = tone ? ` ds-callout-${tone}` : '';
   const variant = tone === 'ok' ? 'success' : tone === 'err' ? 'danger' : 'brand';
   return `<wa-callout class="ds-callout${name}" variant="${variant}" appearance="filled-outlined">${message}</wa-callout>`;
 }
 
-/** @param {string} label @param {string} value */
-export function balance(label, value) {
+export function balance(label: string, value: string): string {
   return `<div class="ds-balance"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
 }
 
-/** @param {string} label @param {string} control */
-export function inline(label, control) {
+export function inline(label: string, control: string): string {
   return `<div class="ds-inline"><span>${esc(label)}</span>${control}</div>`;
 }
 
-/** @param {{ label: string, value: string, tone?: string }[]} rows  tone: text | gold | signal | good | bad */
-export function stats(rows) {
+export function stats(rows: { label: string; value: string; tone?: 'text' | 'gold' | 'signal' | 'good' | 'bad' }[]): string {
   return `<dl class="ds-stats">${rows.map((row) => {
     const tone = row.tone || 'text';
     return `<div><dt>${esc(row.label)}</dt><dd class="ds-stat-${tone}">${esc(row.value)}</dd></div>`;
   }).join('')}</dl>`;
 }
 
-/** @param {{ left?: string, right?: string, compact?: boolean }} [options] */
-export function logo(options = {}) {
+export function logo(options: { left?: string; right?: string; compact?: boolean } = {}): string {
   const left = options.left || 'bajaj';
   const right = options.right || 'GO';
   const compact = options.compact ? ' ds-logo-compact' : '';
@@ -160,28 +167,33 @@ export function logo(options = {}) {
   </div>`;
 }
 
-/** @param {string} label @param {'plain'|'warm'|'warn'|'good'} [tone] */
-export function tag(label, tone) {
+export function tag(label: string, tone?: 'plain' | 'warm' | 'warn' | 'good'): string {
   const name = tone && tone !== 'plain' ? ` ds-tag-${tone}` : '';
   const variant = tone === 'good' ? 'success' : tone === 'warn' ? 'danger' : tone === 'warm' ? 'warning' : 'neutral';
   return `<wa-badge class="ds-tag${name}" variant="${variant}" appearance="outlined">${esc(label)}</wa-badge>`;
 }
 
-/** @param {{ color: string, title: string, on?: boolean, data?: Record<string, string|number> }} options */
-export function swatch(options) {
+export function swatch(options: { color: string; title: string; on?: boolean; data?: Data }): string {
   const on = options.on ? ' ds-swatch-on' : '';
   return `<button type="button" class="ds-swatch${on}" style="background:${esc(options.color)}" title="${esc(options.title)}"${dataAttrs(options.data)}></button>`;
 }
 
-/** @param {string} label @param {string} items */
-export function swatchRow(label, items) {
+export function swatchRow(label: string, items: string): string {
   return `<div class="ds-swatches"><span>${esc(label)}</span>${items}</div>`;
 }
 
-/**
- * @param {{ on?: boolean, mark?: string, title: string, meta?: string, detail?: string, extra?: string, footer?: string, aside?: string }} options
- */
-export function card(options) {
+export interface CardOptions {
+  on?: boolean;
+  mark?: string;
+  title: string;
+  meta?: string;
+  detail?: string;
+  extra?: string;
+  footer?: string;
+  aside?: string;
+}
+
+export function card(options: CardOptions): string {
   const on = options.on ? ' ds-card-on' : '';
   const mark = options.mark ? `<div class="ds-card-mark">${icon(options.mark)}</div>` : '';
   const meta = options.meta ? `<span class="ds-card-meta">${options.meta}</span>` : '';
@@ -191,13 +203,11 @@ export function card(options) {
   return `<li><wa-card class="ds-card${on}">${mark}<div class="ds-card-main"><header><b>${esc(options.title)}</b>${meta}</header>${detail}${options.extra || ''}${footer}</div>${aside}</wa-card></li>`;
 }
 
-/** @param {string} inner */
-export function rows(inner) {
+export function rows(inner: string): string {
   return `<ul class="ds-rows">${inner}</ul>`;
 }
 
-/** @param {{ icon: string, title: string, detail: string, price: string, disabled?: boolean, data?: Record<string, string|number> }} options */
-export function listItem(options) {
+export function listItem(options: { icon: string; title: string; detail: string; price: string; disabled?: boolean; data?: Data }): string {
   const disabled = options.disabled ? ' disabled' : '';
   return `<li><wa-button variant="neutral" appearance="outlined" class="ds-list"${disabled}${dataAttrs(options.data)}>
     <span slot="start" class="ds-list-icon">${icon(options.icon)}</span>
@@ -211,9 +221,8 @@ export function listItem(options) {
 /**
  * Главное меню. `start` и `items` — из hubStart/hubItem, `status` — плашки
  * справа сверху (локация, баланс), `bike` — карточка выбранного мотоцикла.
- * @param {{ start: string, items: string, status: string, bike?: string, footer: string, tools: string }} parts
  */
-export function hubScreen(parts) {
+export function hubScreen(parts: { start: string; items: string; status: string; bike?: string; footer: string; tools: string }): string {
   return `<div class="ds-hub">
     <div class="ds-hub-brand">${logo()}</div>
     <div class="ds-hub-status">${parts.status}</div>
@@ -223,28 +232,28 @@ export function hubScreen(parts) {
   </div>`;
 }
 
-/** Главная кнопка хаба. @param {{ id: string, label: string, sub?: string, icon?: string }} o */
-export function hubStart(o) {
+/** Главная кнопка хаба. */
+export function hubStart(o: { id: string; label: string; sub?: string; icon?: string }): string {
   return `<button type="button" class="ds-hub-go" id="${esc(o.id)}">${icon(o.icon || 'play-fill')}<b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</button>`;
 }
 
-/** Пункт навигации хаба: номер, подпись, подсказка справа. @param {{ id: string, index: number, label: string, meta?: string, metaOn?: boolean }} o */
-export function hubItem(o) {
+/** Пункт навигации хаба: номер, подпись, подсказка справа. */
+export function hubItem(o: { id: string; index: number; label: string; meta?: string; metaOn?: boolean }): string {
   const idx = String(o.index).padStart(2, '0');
   const meta = o.meta ? `<span class="meta${o.metaOn ? ' on' : ''}">${esc(o.meta)}</span>` : '<span></span>';
   return `<button type="button" class="ds-hub-item" id="${esc(o.id)}"><span class="idx">${idx}</span><span class="lbl">${esc(o.label)}</span>${meta}</button>`;
 }
 
-/** Карточка выбранного мотоцикла в хабе. @param {{ name: string, linkId?: string, link?: string, facts: [string, string][] }} o */
-export function hubBike(o) {
+/** Карточка выбранного мотоцикла в хабе. */
+export function hubBike(o: { name: string; linkId?: string; link?: string; facts: [string, string][] }): string {
   const link = o.linkId ? `<button type="button" class="ds-link" id="${esc(o.linkId)}">${esc(o.link || 'Сменить')} ›</button>` : '';
   return `<p class="ds-kicker">Выбранный мотоцикл</p>
     <div class="ds-hub-bike-name"><b>${esc(o.name)}</b>${link}</div>
     <div class="ds-hub-facts">${o.facts.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div>`;
 }
 
-/** Плашка «подпись — значение» (баланс). @param {{ id?: string, label: string, value: string }} o */
-export function chip(o) {
+/** Плашка «подпись — значение» (баланс). */
+export function chip(o: { id?: string; label: string; value: string }): string {
   const id = o.id ? ` id="${esc(o.id)}"` : '';
   return `<span class="ds-chip"><span>${esc(o.label)}</span><b${id}>${esc(o.value)}</b></span>`;
 }
@@ -254,9 +263,20 @@ export function chip(o) {
  * `actions` — кнопки панели снизу (главная — последней), `note` — пояснение
  * слева от них, `aside` — справа в верхней панели (баланс, кнопки).
  * `pad: false` — тело без отступов (у страницы своя сетка во всю ширину).
- * @param {{ title: string, crumb?: string, backId: string, aside?: string, body: string, actions?: string, note?: string, pad?: boolean, className?: string }} o
  */
-export function page(o) {
+export interface PageOptions {
+  title: string;
+  crumb?: string;
+  backId: string;
+  aside?: string;
+  body: string;
+  actions?: string;
+  note?: string;
+  pad?: boolean;
+  className?: string;
+}
+
+export function page(o: PageOptions): string {
   const crumb = o.crumb === '' ? '' : `<span class="up">${esc(o.crumb || 'Меню')} /</span>`;
   const aside = o.aside ? `<div class="ds-topbar-aside">${o.aside}</div>` : '';
   const foot = o.actions || o.note
@@ -278,9 +298,18 @@ export function page(o) {
  * Окно поверх заезда: справа во всю высоту, на телефоне — снизу.
  * `body` прокручивается, `actions` закреплены внизу (главная — первой).
  * `aside` — справа в шапке (баланс, chip()).
- * @param {{ title: string, kicker?: string, icon?: string, tone?: 'danger', aside?: string, body: string, actions?: string }} o
  */
-export function sheet(o) {
+export interface SheetOptions {
+  title: string;
+  kicker?: string;
+  icon?: string;
+  tone?: 'danger';
+  aside?: string;
+  body: string;
+  actions?: string;
+}
+
+export function sheet(o: SheetOptions): string {
   const mark = o.icon ? icon(o.icon) : '';
   const tone = o.tone === 'danger' ? ' ds-sheet-danger' : '';
   const aside = o.aside ? `<div class="ds-sheet-aside">${o.aside}</div>` : '';
@@ -295,9 +324,8 @@ export function sheet(o) {
 /**
  * Строка выбираемого списка (мотоциклы в гараже): название, подпись, справа —
  * метки. Отмеченная строка — с акцентной полосой слева.
- * @param {{ on?: boolean, locked?: boolean, title: string, sub?: string, side?: string, data?: Record<string, string|number|boolean>, label?: string }} o
  */
-export function selectRow(o) {
+export function selectRow(o: { on?: boolean; locked?: boolean; title: string; sub?: string; side?: string; data?: Data }): string {
   const cls = `ds-select${o.on ? ' on' : ''}${o.locked ? ' locked' : ''}`;
   const cur = o.on ? ' aria-current="true"' : '';
   return `<li><button type="button" class="${cls}"${cur}${dataAttrs(o.data)}>
@@ -309,9 +337,8 @@ export function selectRow(o) {
 /**
  * Строка-шкала (износ деталей): иконка, название, полоса с процентом и
  * действие справа. Цвет полосы — по запасу: < 25% красный, < 50% жёлтый.
- * @param {{ icon?: string, label: string, pct: number, action?: string }} o
  */
-export function meterRow(o) {
+export function meterRow(o: { icon?: string; label: string; pct: number; action?: string }): string {
   const pct = Math.max(0, Math.min(100, Math.round(o.pct)));
   const tone = pct < 25 ? ' bad' : pct < 50 ? ' warn' : '';
   return `<li class="ds-meter${tone}">
@@ -324,9 +351,8 @@ export function meterRow(o) {
 /**
  * Строка с действием (детали тюнинга): иконка, название и короткая подпись,
  * справа метка (цена, статус) и кнопка. `title` — подсказка при наведении.
- * @param {{ icon?: string, title: string, sub?: string, side?: string, action?: string, on?: boolean, hint?: string }} o
  */
-export function actionRow(o) {
+export function actionRow(o: { icon?: string; title: string; sub?: string; side?: string; action?: string; on?: boolean; hint?: string }): string {
   const hint = o.hint ? ` title="${esc(o.hint)}"` : '';
   return `<li class="ds-act${o.on ? ' on' : ''}"${hint}>
     ${o.icon ? `<span class="ds-act-icon">${icon(o.icon)}</span>` : ''}
@@ -336,8 +362,8 @@ export function actionRow(o) {
   </li>`;
 }
 
-/** Две кнопки в ряд (второстепенные действия шторки). @param {string} a @param {string} b */
-export function pair(a, b) {
+/** Две кнопки в ряд (второстепенные действия шторки). */
+export function pair(a: string, b: string): string {
   return `<div class="ds-pair">${a}${b}</div>`;
 }
 
@@ -349,9 +375,8 @@ export const UI_FONT = '"Fira Sans Condensed", "Roboto Condensed", "Arial Narrow
 /**
  * `ctx.font` для надписей в мире и на приборной панели: тот же шрифт, что и в
  * интерфейсе. Вес выше 700 сводится к 700 — других начертаний в сборке нет.
- * @param {number} weight @param {number} px
  */
-export function canvasFont(weight, px) {
+export function canvasFont(weight: number, px: number): string {
   return `${Math.min(700, Math.round(weight / 100) * 100)} ${px}px ${UI_FONT}`;
 }
 
@@ -359,9 +384,10 @@ export function canvasFont(weight, px) {
  * Ждёт, пока загрузятся начертания интерфейса: текстуры с надписями рисуются один
  * раз при старте, и без шрифта они остались бы с запасным. Не дольше maxMs.
  */
-export function fontsReady(maxMs = 1500) {
+export function fontsReady(maxMs = 1500): Promise<void> {
   const fonts = typeof document !== 'undefined' ? document.fonts : null;
   if (!fonts) return Promise.resolve();
   const load = Promise.all([400, 600, 700].map((w) => fonts.load(`${w} 16px "Fira Sans Condensed"`, 'Аа Zz 09')));
-  return Promise.race([load, new Promise((r) => setTimeout(r, maxMs))]).catch(() => {});
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, maxMs));
+  return Promise.race([load.then(() => undefined), timeout]).catch(() => undefined);
 }

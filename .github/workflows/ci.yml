@@ -38,6 +38,7 @@ jobs:
           npm run typecheck & pids[typecheck]=$!
           npm run lint      & pids[lint]=$!
           npm run design    & pids[design]=$!
+          npm run api       & pids[api]=$!
           npm run knip      & pids[knip]=$!
           npm test          & pids[test]=$!
           npm run build     & pids[build]=$!

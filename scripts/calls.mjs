@@ -14,11 +14,11 @@ const { cdp, stop } = await openGame();
 try {
   const out = await cdp.evaluate(`(() => {
     const B = window.__bajaj, G = B.G, r = G.renderer;
-    G.chooseGraphics('preset', '${preset}');
-    G.fuelM = 25000; G.cameraMode = 'third'; G.startGame(); B.setKeys({ gas: true });
+    B.chooseGraphics('preset', '${preset}');
+    G.fuelM = 25000; G.cameraMode = 'third'; B.startGame(); B.setKeys({ gas: true });
     for (let i = 0; i < 180; i++) {
-      G.speed = 80; B.fastForward(1 / 60); G.renderFrame(1 / 60);
-      if (G.ended) { G.startGame(); B.setKeys({ gas: true }); }
+      G.speed = 80; B.fastForward(1 / 60); B.renderFrame(1 / 60);
+      if (G.ended) { B.startGame(); B.setKeys({ gas: true }); }
     }
 
     // Источник меша: верхний объект сцены и узнаваемые группы на пути к нему.
@@ -56,7 +56,7 @@ try {
       if (p === 'сцена') { const s = source(object); sources[s] = (sources[s] || 0) + 1; }
       origDirect(camera, scene, geometry, material, object, group);
     };
-    try { G.renderFrame(1 / 60); } finally { r.render = origRender; r.renderBufferDirect = origDirect; }
+    try { B.renderFrame(1 / 60); } finally { r.render = origRender; r.renderBufferDirect = origDirect; }
 
     const total = Object.values(passes).reduce((a, b) => a + b, 0);
     const sorted = (o, n) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n));
