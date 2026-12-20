@@ -11,7 +11,7 @@
  */
 
 import { BIOMES } from '../world/biomes.ts';
-import { RAMP_LANE_WIDTH, goreOf } from './aux.ts';
+import { RAMP_LANE_WIDTH, goreOf } from './auxLanes.ts';
 import { branchForZone } from './branch.ts';
 import type { BranchSpec } from './branch.ts';
 import { layInterchange, rampBlend } from './interchange.ts';

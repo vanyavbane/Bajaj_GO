@@ -4,9 +4,7 @@
  * плотнее зона разрежения за ней.
  */
 
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
-}
+import { clamp } from '../math.ts';
 
 export interface DraftCandidate {
   /** Дистанция впереди от носа байка до заднего бампера машины, м. */

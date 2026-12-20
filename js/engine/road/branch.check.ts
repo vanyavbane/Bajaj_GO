@@ -10,7 +10,7 @@
 
 import { assert } from '../check.ts';
 import { BIOMES } from '../world/biomes.ts';
-import { goreOf } from './aux.ts';
+import { goreOf } from './auxLanes.ts';
 import { branchForZone } from './branch.ts';
 import { markingsOf } from './marking.ts';
 import { RoadNetwork } from './network.ts';

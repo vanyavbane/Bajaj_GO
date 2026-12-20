@@ -3,15 +3,8 @@
  * Связывает биом (асфальт, МКАД, горы, вантовый мост, тоннель), обочину,
  * уклон дороги, кривизну и погоду в единый WorldContact для физического движка.
  */
+import { clamp, lerp } from '../math.ts';
 import type { BiomeId } from './biomeTypes.ts';
-
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
 type SurfaceKind = 'asphalt' | 'highway' | 'bridge' | 'tunnel' | 'shoulder';
 

@@ -4,9 +4,7 @@
  * вилки / заднего амортизатора от ускорения, торможения, посадки и неровностей.
  */
 
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
-}
+import { clamp } from '../math.ts';
 
 export interface SuspensionState {
   /** Вертикальное смещение шасси, м (отрицательное — сжатие вниз). */

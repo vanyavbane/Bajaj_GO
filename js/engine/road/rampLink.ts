@@ -1,5 +1,5 @@
 /**
- * Узлы съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе (aux.ts).
+ * Узлы съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе (auxLanes.ts).
  *
  *   RampLink   — общее: ось полосы на шоссе — проекция оси съезда, поэтому
  *                полоса и съезд совпадают по построению, без второй формулы
@@ -7,8 +7,8 @@
  *   └─ Merge   — въезд на шоссе B: конец съезда становится разгонной полосой
  */
 
-import { RAMP_LANE_WIDTH, RAMP_SPEED } from './aux.ts';
-import type { AuxLane } from './aux.ts';
+import { RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
+import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
 import type { Handoff, Pass } from './junction.ts';
 import { PATH_STEP } from './path.ts';

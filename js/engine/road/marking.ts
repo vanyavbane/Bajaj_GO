@@ -19,7 +19,7 @@
  * от оси в попутную сторону. Кто рисует линию лентой, склеивает её по ключу.
  */
 
-import { goreOf } from './aux.ts';
+import { goreOf } from './auxLanes.ts';
 import type { Section } from './road.ts';
 
 type MarkColor = 'white' | 'yellow';

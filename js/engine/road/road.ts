@@ -2,7 +2,7 @@
  * Дорога = ось (RoadPath) + сечение + биом.
  * Шоссе и съезд — одна и та же дорога, разное только сечение:
  * у шоссе полосы биома, у съезда одна попутная полоса.
- * Узлы (rampLink.ts) надевают на шоссе вспомогательные полосы (aux.ts) —
+ * Узлы (rampLink.ts) надевают на шоссе вспомогательные полосы (auxLanes.ts) —
  * торможения перед съездом и разгонную после въезда. Ни одна другая
  * система не решает, «чья это кромка»: всё читается из section(s).
  * Дорога знает свои узлы и отвечает о себе: divergeHere, overpassAt, drivable.
@@ -13,8 +13,8 @@ import type { LaneLayout } from '../world/biomes.ts';
 import type { Lane, LaneDirection } from './lanes.ts';
 import { smoothstep } from './path.ts';
 import type { PathPoint, PathPose, RoadPath } from './path.ts';
-import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './aux.ts';
-import type { AuxLane } from './aux.ts';
+import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
+import type { AuxLane } from './auxLanes.ts';
 import type { AnyJunction, Crossing } from './junction.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
@@ -198,7 +198,7 @@ export abstract class Road {
     return this.aux.at(s);
   }
 
-  /** lat после шага prevS → s: полоса торможения уводит стоящего в ней вбок (aux.ts). */
+  /** lat после шага prevS → s: полоса торможения уводит стоящего в ней вбок (auxLanes.ts). */
   followLane(prevS: number, s: number, lat: number): number {
     return this.aux.follow(prevS, s, lat, (at, side) => {
       const sec = this.section(at);

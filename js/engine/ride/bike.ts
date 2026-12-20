@@ -1,12 +1,6 @@
 /** Байк: скорость, руль у кромок, трамплин и прыжок. Без Three.js и без DOM: кадр только применяет результат. */
 
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
+import { clamp, lerp } from '../math.ts';
 
 /** Мировой метр чуть длиннее реального: и меню, и байк, и трафик едут одним масштабом. */
 const WORLD_SPEED_SCALE = 1.45;

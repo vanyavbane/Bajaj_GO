@@ -1,11 +1,8 @@
 /** Машины трафика: шаг по полосе и перестроение, переработка позади, уступить под дальним светом. */
 
+import { clamp } from '../math.ts';
 import { worldMeters } from '../ride/bike.ts';
 import { besideWithLane, type Lane } from '../road/lanes.ts';
-
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
-}
 
 export interface TrafficMotion {
   laneIdx: number;

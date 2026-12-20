@@ -3,6 +3,7 @@
  * Переключения идут по скорости/оборотам, но физику заезда модуль не трогает —
  * он отдаёт только передачу и долю оборотов для тахометра и звука двигателя.
  */
+import { clamp } from '../math.ts';
 
 export const GEAR_COUNT = 6;
 
@@ -34,10 +35,6 @@ export interface GearboxState {
 
 function finite(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function clamp(v: number, a: number, b: number): number {
-  return Math.max(a, Math.min(b, v));
 }
 
 export function initialGearboxState(): GearboxState {
