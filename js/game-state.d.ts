@@ -919,14 +919,14 @@ export interface GameState {
   bikeSpotLights: THREE.SpotLight[];
   /** js/models/motorcycle/index.js */
   bikeThirdPersonBody: THREE.Group;
-  /** js/models/motorcycle/index.js: { pulsar: pulsarTp, boxer: boxerTp, avenger: aveng */
-  bikeThirdPersonVariants: AnyValue;
-  /** js/models/motorcycle/index.js: { boxer: new THREE.Group(), avenger: new THREE.Gro */
-  bikeVariantGroups: AnyValue;
-  /** js/models/motorcycle/index.js: {}; */
-  bikeVersionGroups: AnyValue;
-  /** js/models/motorcycle/index.js: {}; */
-  bikeWheelStyles: AnyValue;
+  /** js/models/motorcycle/index.ts */
+  bikeThirdPersonVariants: Record<BikeVariant, THREE.Group>;
+  /** js/models/motorcycle/index.ts */
+  bikeVariantGroups: { boxer: THREE.Group; avenger: THREE.Group };
+  /** js/models/motorcycle/index.ts */
+  bikeVersionGroups: Record<string, { chassis: THREE.Group; tp: THREE.Group; fender: THREE.Group; family: BikeVariant; style: string }>;
+  /** js/models/motorcycle/index.ts */
+  bikeWheelStyles: Record<string, { front: THREE.Group; rear: THREE.Group }>;
   /** js/graphics.js: sanitizeBodycam((() => { */
   bodycam: BodycamSettings;
   /** js/models/cockpit.js */
@@ -1042,8 +1042,8 @@ export interface GameState {
   pushEvent: (ev: FeedEvent) => void;
   /** js/effects.ts */
   pushFeed: (text: string | number, tone?: string, level?: number) => void;
-  /** js/decor/embankment.js: mats.lampGlow; */
-  quayLampMat: AnyValue;
+  /** js/decor/embankment.ts */
+  quayLampMat: THREE.MeshLambertMaterial;
   /** js/models/cockpit.js */
   quteCockpitGroup: THREE.Group;
   /** js/models/qute.js */
@@ -1065,16 +1065,16 @@ export interface GameState {
   rampsPool: RampItem[];
   /** js/models/motorcycle/index.js */
   rearWheelGroup: THREE.Group;
-  /** js/structures.js */
-  recycleRamps: AnyFn;
+  /** js/structures.ts */
+  recycleRamps: () => void;
   /** js/decor/cableBridge.js */
   resetCableBridge: AnyFn;
   /** js/loop/index.ts */
   resetDriftSmoke: () => void;
-  /** js/structures.js */
-  resetMegaStructures: AnyFn;
-  /** js/structures.js */
-  resetRamps: AnyFn;
+  /** js/structures.ts */
+  resetMegaStructures: () => void;
+  /** js/structures.ts */
+  resetRamps: () => void;
   /** js/roadside/index.js */
   /** js/effects.ts */
   resetSlowMo: () => void;
@@ -1194,16 +1194,16 @@ export interface GameState {
   updateCableBridge: AnyFn;
   /** js/camera/index.ts: createDashboard(); */
   updateCockpitDashboard: UpdateCockpitDashboardFn;
-  /** js/decor/embankment.js */
-  updateEmbankment: AnyFn;
+  /** js/decor/embankment.ts */
+  updateEmbankment: (dt?: number) => void;
   /** js/camera/index.ts: follow.updateFollowCamera; */
   updateFollowCamera: (dt: number, isQute: boolean) => void;
   /** js/lighting.ts */
   updateFrameLighting: () => void;
   /** js/decor/live.js */
   updateLiveDecor: AnyFn;
-  /** js/structures.js */
-  updateMegaStructures: AnyFn;
+  /** js/structures.ts */
+  updateMegaStructures: (dt: number) => void;
   /** js/pedestrians.js */
   updatePedestrians: AnyFn;
   /** js/roadReflection.ts */

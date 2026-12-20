@@ -12,6 +12,74 @@ export type UpdateCockpitDashboardFn = (
   highBeamActive: boolean
 ) => void;
 
+const TACH_BARS = 22;
+const rad = (deg: number): number => (deg * Math.PI) / 180;
+const formatGear = (gearText: string): string =>
+  gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT ? gearText : `G${gearText}`;
+
+function linearGrad(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  stops: Array<[number, string]>
+): CanvasGradient {
+  const g = ctx.createLinearGradient(0, 0, x1, y1);
+  for (const [offset, color] of stops) g.addColorStop(offset, color);
+  return g;
+}
+
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  font: string,
+  fill: string,
+  align: CanvasTextAlign = 'center'
+): void {
+  ctx.fillStyle = fill;
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+
+function drawCircle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  fill?: string,
+  stroke?: string | CanvasGradient,
+  lineWidth = 0
+): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke && lineWidth > 0) {
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+}
+
+function drawTachometer(
+  ctx: CanvasRenderingContext2D,
+  rpmFrac: number,
+  y: number,
+  h: number,
+  barW: number,
+  step: number
+): void {
+  for (let i = 0; i < TACH_BARS; i++) {
+    const active = i / TACH_BARS <= rpmFrac;
+    ctx.fillStyle = !active ? '#163042' : i > 17 ? '#ff1744' : i > 13 ? '#ffab00' : '#00e5ff';
+    ctx.fillRect(24 + i * step, y, barW, h);
+  }
+}
+
 /** Цифровая и круглая приборки плюс плашки третьего лица. Камеру не двигает. */
 export function createDashboard(): UpdateCockpitDashboardFn {
   const $ = G.$;
@@ -21,13 +89,28 @@ export function createDashboard(): UpdateCockpitDashboardFn {
   let lastDashKey = '';
   let lastThirdKey = '';
   let lastPills = '';
-  let dashGrad: CanvasGradient | null = null;
-  let dashGradYura: CanvasGradient | null = null;
+  let grads: {
+    roundBg: CanvasGradient;
+    roundChrome: CanvasGradient;
+    digBg: CanvasGradient;
+    digYura: CanvasGradient;
+  } | null = null;
+
+  function ensureGrads(ctx: CanvasRenderingContext2D) {
+    if (!grads) {
+      grads = {
+        roundBg: linearGrad(ctx, 0, 256, [[0, '#282828'], [0.55, '#1a1a1a'], [1, '#0e0e0e']]),
+        roundChrome: linearGrad(ctx, 512, 256, [[0, '#f4f4f4'], [0.32, '#9a9a9a'], [0.55, '#ededed'], [1, '#5f5f5f']]),
+        digBg: linearGrad(ctx, 0, 256, [[0, '#07131e'], [1, '#0d2233']]),
+        digYura: linearGrad(ctx, 0, 256, [[0, '#140824'], [1, '#220e3b']]),
+      };
+    }
+    return grads;
+  }
 
   /* ---------- Круглая аналоговая приборка Boxer / Avenger ---------- */
-  const roundDash: { bg: CanvasGradient | null; chrome: CanvasGradient | null } = { bg: null, chrome: null };
-
   function drawRoundDashboard(
+    ctx: CanvasRenderingContext2D,
     speedVal: number,
     distVal: number,
     scoreVal: number,
@@ -37,20 +120,9 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     rpmFrac: number,
     gearText: string
   ): void {
-    const ctx = G.dashCtx;
-    if (!roundDash.bg || !roundDash.chrome) {
-      roundDash.bg = ctx.createLinearGradient(0, 0, 0, 256);
-      roundDash.bg.addColorStop(0, '#282828');
-      roundDash.bg.addColorStop(0.55, '#1a1a1a');
-      roundDash.bg.addColorStop(1, '#0e0e0e');
-      roundDash.chrome = ctx.createLinearGradient(0, 0, 512, 256);
-      roundDash.chrome.addColorStop(0, '#f4f4f4');
-      roundDash.chrome.addColorStop(0.32, '#9a9a9a');
-      roundDash.chrome.addColorStop(0.55, '#ededed');
-      roundDash.chrome.addColorStop(1, '#5f5f5f');
-    }
-
-    ctx.fillStyle = roundDash.bg;
+    const { roundBg, roundChrome } = ensureGrads(ctx);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = roundBg;
     ctx.fillRect(0, 0, 512, 256);
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
     ctx.fillRect(10, 10, 492, 236);
@@ -59,49 +131,28 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     ctx.strokeRect(10, 10, 492, 236);
 
     // Тахометр: та же шкала, что и на цифровой приборке, но над круглыми циферблатами.
-    const tachBars = 22;
-    const tachGap = 2;
-    const tachW = 464;
-    const tachBarW = (tachW - tachGap * (tachBars - 1)) / tachBars;
-    for (let i = 0; i < tachBars; i++) {
-      const active = (i / tachBars) <= rpmFrac;
-      ctx.fillStyle = !active ? '#163042' : (i > 17 ? '#ff1744' : i > 13 ? '#ffab00' : '#00e5ff');
-      ctx.fillRect(24 + i * (tachBarW + tachGap), 14, tachBarW, 7);
-    }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffd54f';
-    ctx.font = canvasFont(900, 14);
-    ctx.fillText((gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT) ? gearText : `G${gearText}`, 256, 34);
+    const tachBarW = (464 - 2 * (TACH_BARS - 1)) / TACH_BARS;
+    drawTachometer(ctx, rpmFrac, 14, 7, tachBarW, tachBarW + 2);
+    drawText(ctx, formatGear(gearText), 256, 34, canvasFont(900, 14), '#ffd54f');
 
     const accent = `#${G.accentMat.color.getHexString()}`;
     const speedFrac = clamp(maxSpd > 0 ? speedVal / maxSpd : 0, 0, 1);
     const gaugeStart = 150;
     const gaugeSweep = 240;
-    const rad = (deg: number) => deg * Math.PI / 180;
 
-    function ring(x: number, y: number, r: number, width: number, stroke: string | CanvasGradient): void {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.lineWidth = width;
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
-    }
+    const drawDial = (x: number, y: number, r: number, bezelW: number, bg: string) => {
+      drawCircle(ctx, x, y, r, undefined, roundChrome, bezelW);
+      drawCircle(ctx, x, y, r - bezelW, undefined, '#3d3d3d', 2);
+      drawCircle(ctx, x, y, r - bezelW - 4, bg);
+    };
 
     /* --- Круглый спидометр --- */
     const cx = 128;
     const cy = 126;
     const R = 104;
-    ring(cx, cy, R, 8, roundDash.chrome);
-    ring(cx, cy, R - 8, 2, '#3d3d3d');
-    ctx.beginPath();
-    ctx.arc(cx, cy, R - 12, 0, Math.PI * 2);
-    ctx.fillStyle = '#151515';
-    ctx.fill();
+    drawDial(cx, cy, R, 8, '#151515');
 
     const maxTick = Math.max(10, Math.ceil(maxSpd / 10) * 10);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     for (let v = 0; v <= maxTick; v += 10) {
       const a = rad(gaugeStart + gaugeSweep * (v / maxTick));
       const major = v % 20 === 0;
@@ -114,10 +165,7 @@ export function createDashboard(): UpdateCockpitDashboardFn {
       ctx.lineWidth = major ? 2.5 : 1.4;
       ctx.stroke();
       if (major) {
-        const rt = R - 40;
-        ctx.fillStyle = '#d8d8d8';
-        ctx.font = canvasFont(700, 12);
-        ctx.fillText(String(v), cx + Math.cos(a) * rt, cy + Math.sin(a) * rt);
+        drawText(ctx, String(v), cx + Math.cos(a) * (R - 40), cy + Math.sin(a) * (R - 40), canvasFont(700, 12), '#d8d8d8');
       }
     }
 
@@ -131,10 +179,9 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     ctx.lineCap = 'butt';
 
     // Оранжевая стрелка.
-    const na = rad(gaugeStart + gaugeSweep * speedFrac);
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(na);
+    ctx.rotate(rad(gaugeStart + gaugeSweep * speedFrac));
     ctx.beginPath();
     ctx.moveTo(-14, 0);
     ctx.lineTo(0, -4.5);
@@ -144,72 +191,35 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     ctx.fillStyle = '#ff9800';
     ctx.fill();
     ctx.restore();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-    ctx.fillStyle = '#cfcfcf';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-    ctx.fillStyle = '#333333';
-    ctx.fill();
+    drawCircle(ctx, cx, cy, 7, '#cfcfcf');
+    drawCircle(ctx, cx, cy, 3, '#333333');
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = canvasFont(900, 40);
-    ctx.fillText(String(Math.round(speedVal)), cx, cy + 32);
-    ctx.fillStyle = '#bdbdbd';
-    ctx.font = canvasFont(700, 12);
-    ctx.fillText('км/ч', cx, cy + 56);
-
-    if (highBeamActive) {
-      ctx.beginPath();
-      ctx.arc(cx, cy - 58, 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#2196f3';
-      ctx.fill();
-      ctx.strokeStyle = '#90caf9';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
+    drawText(ctx, String(Math.round(speedVal)), cx, cy + 32, canvasFont(900, 40), '#ffffff');
+    drawText(ctx, 'км/ч', cx, cy + 56, canvasFont(700, 12), '#bdbdbd');
+    if (highBeamActive) drawCircle(ctx, cx, cy - 58, 6, '#2196f3', '#90caf9', 1.2);
 
     /* --- Круглый одометр --- */
     const ox = 372;
     const oy = 126;
     const OR = 92;
-    ring(ox, oy, OR, 7, roundDash.chrome);
-    ring(ox, oy, OR - 7, 2, '#3d3d3d');
-    ctx.beginPath();
-    ctx.arc(ox, oy, OR - 11, 0, Math.PI * 2);
-    ctx.fillStyle = '#141414';
-    ctx.fill();
+    drawDial(ox, oy, OR, 7, '#141414');
 
-    const hundredths = Math.max(0, Math.floor((distVal || 0) * 100));
-    const digitStr = String(hundredths).padStart(5, '0').slice(-5);
+    const digitStr = String(Math.max(0, Math.floor((distVal || 0) * 100))).padStart(5, '0').slice(-5);
     for (let i = 0; i < 5; i++) {
       const a = rad(215 + i * 27.5);
-      const dx = ox + Math.cos(a) * (OR - 24);
-      const dy = oy + Math.sin(a) * (OR - 24);
       ctx.save();
-      ctx.translate(dx, dy);
+      ctx.translate(ox + Math.cos(a) * (OR - 24), oy + Math.sin(a) * (OR - 24));
       ctx.fillStyle = '#0c0c0c';
       ctx.fillRect(-11, -14, 22, 28);
       ctx.strokeStyle = '#4a4a4a';
       ctx.lineWidth = 1;
       ctx.strokeRect(-11, -14, 22, 28);
-      ctx.fillStyle = '#f5f5f5';
-      ctx.font = '900 18px Consolas,monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(digitStr[i], 0, 1);
+      drawText(ctx, digitStr[i], 0, 1, '900 18px Consolas,monospace', '#f5f5f5');
       ctx.restore();
     }
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f2f2f2';
-    ctx.font = '900 26px Consolas,monospace';
-    ctx.fillText((distVal || 0).toFixed(2).padStart(6, '0'), ox, oy - 4);
-    ctx.fillStyle = '#9e9e9e';
-    ctx.font = canvasFont(700, 10);
-    ctx.fillText('ОБЩИЙ ПРОБЕГ', ox, oy + 30);
+    drawText(ctx, (distVal || 0).toFixed(2).padStart(6, '0'), ox, oy - 4, '900 26px Consolas,monospace', '#f2f2f2');
+    drawText(ctx, 'ОБЩИЙ ПРОБЕГ', ox, oy + 30, canvasFont(700, 10), '#9e9e9e');
 
     /* --- Баланс и множитель встречки --- */
     const scoreText = `${grouped(scoreVal)} ₽`;
@@ -222,18 +232,47 @@ export function createDashboard(): UpdateCockpitDashboardFn {
       wMult = ctx.measureText(multLabel).width;
     }
     const sx = 256 - (wScore + wMult) / 2;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffcc80';
-    ctx.font = canvasFont(800, 15);
-    ctx.fillText(scoreText, sx, 242);
-    if (multLabel) {
-      ctx.fillStyle = '#ff1744';
-      ctx.font = canvasFont(900, 16);
-      ctx.fillText(multLabel, sx + wScore, 242);
-    }
+    drawText(ctx, scoreText, sx, 242, canvasFont(800, 15), '#ffcc80', 'left');
+    if (multLabel) drawText(ctx, multLabel, sx + wScore, 242, canvasFont(900, 16), '#ff1744', 'left');
   }
 
-  function updateCockpitDashboard(
+  /* ---------- Цифровая приборка ---------- */
+  function drawDigitalDashboard(
+    ctx: CanvasRenderingContext2D,
+    isYura: boolean,
+    speedVal: number,
+    distText: string,
+    scoreVal: number,
+    multVal: number,
+    highBeamActive: boolean,
+    maxSpd: number,
+    rpmFrac: number,
+    gearText: string
+  ): void {
+    const { digBg, digYura } = ensureGrads(ctx);
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = isYura ? digYura : digBg;
+    ctx.fillRect(0, 0, 512, 256);
+
+    ctx.strokeStyle = isYura ? '#ff4081' : '#29b6f6';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 8, 496, 240);
+
+    drawTachometer(ctx, rpmFrac, 16, 16, 16, 21);
+
+    drawCircle(ctx, 470, 46, 16, highBeamActive ? '#00b0ff' : '#132a3a');
+    drawText(ctx, 'HI', 470, 51, canvasFont(900, 15), highBeamActive ? '#ffffff' : '#375368');
+    drawText(ctx, String(Math.round(speedVal)), 248, 142, canvasFont(900, 96), '#ffffff', 'right');
+    drawText(ctx, 'КМ/Ч', 264, 86, canvasFont(900, 20), '#4fc3f7', 'left');
+    drawText(ctx, `MAX ${Math.round(maxSpd)}`, 264, 112, canvasFont(900, 20), '#4fc3f7', 'left');
+    drawText(ctx, `GEAR ${gearText}`, 264, 148, canvasFont(900, 28), '#ffd54f', 'left');
+    drawText(ctx, 'ДИСТАНЦИЯ', 24, 178, canvasFont(800, 16), '#90caf9', 'left');
+    drawText(ctx, distText, 24, 208, canvasFont(900, 26), '#ffffff', 'left');
+    drawText(ctx, `РУБЛИ${multVal > 1 ? ` ×${multVal}` : ''}`, 264, 178, canvasFont(800, 16), '#ffcc80', 'left');
+    drawText(ctx, grouped(scoreVal), 264, 208, canvasFont(900, 26), '#ffb64e', 'left');
+  }
+
+  return function updateCockpitDashboard(
     now: number,
     speedVal: number,
     distVal: number,
@@ -247,9 +286,9 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     const isWalker = isWalkerBike(bike);
     const hudStyle = bike.hudStyle || 'digital';
     const gear = G.gearbox ? G.gearbox.gear : 0;
-    const gearText = isWalker ? WALKER_NO_GEAR_TEXT : (gear === 0 ? 'N' : String(gear));
+    const gearText = isWalker ? WALKER_NO_GEAR_TEXT : gear === 0 ? 'N' : String(gear);
     // Обороты и передача приходят из коробки, а не из скорости по вариаторной кривой.
-    const rpmFrac = isWalker ? 0 : (G.gearbox ? G.gearbox.rpmFrac : clamp(speedVal / maxSpd, 0, 1));
+    const rpmFrac = isWalker ? 0 : G.gearbox ? G.gearbox.rpmFrac : clamp(speedVal / maxSpd, 0, 1);
     const speedText = String(Math.round(speedVal));
     const distText = runDistance(distVal);
     const rubText = rubles(scoreVal);
@@ -259,7 +298,7 @@ export function createDashboard(): UpdateCockpitDashboardFn {
       if (thirdKey !== lastThirdKey) {
         lastThirdKey = thirdKey;
         $('tp-speed').textContent = speedText;
-        $('tp-gear').textContent = (gearText === 'N' || gearText === WALKER_NO_GEAR_TEXT) ? gearText : `G${gearText}`;
+        $('tp-gear').textContent = formatGear(gearText);
         $('tp-dist').textContent = distText;
         $('tp-rub').textContent = rubText;
       }
@@ -279,74 +318,10 @@ export function createDashboard(): UpdateCockpitDashboardFn {
     lastDashDraw = now;
 
     if (hudStyle === 'round') {
-      drawRoundDashboard(speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
-      G.dashTex.needsUpdate = true;
-      return;
+      drawRoundDashboard(G.dashCtx, speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
+    } else {
+      drawDigitalDashboard(G.dashCtx, effStats.isYura, speedVal, distText, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
     }
-
-    const isYura = effStats.isYura;
-
-    if (!dashGrad || !dashGradYura) {
-      dashGrad = G.dashCtx.createLinearGradient(0, 0, 0, 256);
-      dashGrad.addColorStop(0, '#07131e');
-      dashGrad.addColorStop(1, '#0d2233');
-      dashGradYura = G.dashCtx.createLinearGradient(0, 0, 0, 256);
-      dashGradYura.addColorStop(0, '#140824');
-      dashGradYura.addColorStop(1, '#220e3b');
-    }
-    G.dashCtx.fillStyle = isYura ? dashGradYura : dashGrad;
-    G.dashCtx.fillRect(0, 0, 512, 256);
-
-    G.dashCtx.strokeStyle = isYura ? '#ff4081' : '#29b6f6';
-    G.dashCtx.lineWidth = 5;
-    G.dashCtx.strokeRect(8, 8, 496, 240);
-
-    const bars = 22;
-    for (let i = 0; i < bars; i++) {
-      const active = (i / bars) <= rpmFrac;
-      G.dashCtx.fillStyle = !active ? '#163042' : (i > 17 ? '#ff1744' : i > 13 ? '#ffab00' : '#00e5ff');
-      G.dashCtx.fillRect(24 + i * 21, 16, 16, 16);
-    }
-
-    G.dashCtx.fillStyle = highBeamActive ? '#00b0ff' : '#132a3a';
-    G.dashCtx.beginPath();
-    G.dashCtx.arc(470, 46, 16, 0, Math.PI * 2);
-    G.dashCtx.fill();
-    G.dashCtx.fillStyle = highBeamActive ? '#ffffff' : '#375368';
-    G.dashCtx.font = canvasFont(900, 15);
-    G.dashCtx.textAlign = 'center';
-    G.dashCtx.fillText('HI', 470, 51);
-
-    G.dashCtx.fillStyle = '#ffffff';
-    G.dashCtx.font = canvasFont(900, 96);
-    G.dashCtx.textAlign = 'right';
-    G.dashCtx.fillText(String(Math.round(speedVal)), 248, 142);
-
-    G.dashCtx.textAlign = 'left';
-    G.dashCtx.fillStyle = '#4fc3f7';
-    G.dashCtx.font = canvasFont(900, 20);
-    G.dashCtx.fillText('КМ/Ч', 264, 86);
-    G.dashCtx.fillText(`MAX ${Math.round(maxSpd)}`, 264, 112);
-
-    G.dashCtx.fillStyle = '#ffd54f';
-    G.dashCtx.font = canvasFont(900, 28);
-    G.dashCtx.fillText(`GEAR ${gearText}`, 264, 148);
-
-    G.dashCtx.fillStyle = '#90caf9';
-    G.dashCtx.font = canvasFont(800, 16);
-    G.dashCtx.fillText('ДИСТАНЦИЯ', 24, 178);
-    G.dashCtx.fillStyle = '#ffffff';
-    G.dashCtx.font = canvasFont(900, 26);
-    G.dashCtx.fillText(distText, 24, 208);
-
-    G.dashCtx.fillStyle = '#ffcc80';
-    G.dashCtx.font = canvasFont(800, 16);
-    G.dashCtx.fillText(`РУБЛИ${multVal > 1 ? ` ×${multVal}` : ''}`, 264, 178);
-    G.dashCtx.fillStyle = '#ffb64e';
-    G.dashCtx.font = canvasFont(900, 26);
-    G.dashCtx.fillText(grouped(scoreVal), 264, 208);
-
     G.dashTex.needsUpdate = true;
-  }
-  return updateCockpitDashboard;
+  };
 }

@@ -5,12 +5,11 @@
  * справа брусчатая пешеходная зона, гранитный парапет, пандус к воде,
  * старинные фонари, синие знаки, пешеходы, тёмная река с рябью и катерами,
  * мосты через реку и силуэты противоположного берега. Кусками дороги,
- * экземплярами (decor/instanced.js): река, берег и мосты видны на всю
- * дальность кусков, остальное — как весь декор. Всё повёрнуто по курсу
- * дороги (раньше — по осям мира, и после съезда фасады вставали поперёк).
- * Ночь и вес биома под байком красят окна и фонари (G.updateEmbankment).
+ * экземплярами (decor/instanced.js). Ночь и вес биома под байком красят
+ * окна и фонари (G.updateEmbankment).
  * ========================================================================= */
 import * as THREE from 'three';
+import { fxRandom, makeRandom } from '../engine/random.js';
 import { smooth01 } from '../engine/road/profile.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { box, cylinder } from '../geom.js';
@@ -18,18 +17,14 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
-import { fxRandom, makeRandom } from '../engine/random.js';
 
-const EMBANKMENT_CFG = {
+const CFG = {
   CHUNK_M: 50,
-  VIEW_AHEAD: 1800,
-  VIEW_BEHIND: 260,
   FACADE_DEPTH: 15,
   FACADE_W: 16,
   FACADE_H_MIN: 16,
   FACADE_H_MAX: 26,
   PARAPET_DEPTH: 17,
-  WATER_DEPTH: 24,
   WATER_Y: -6,
   RIVER_LAT: 136,
   LAMP_STEP: 14,
@@ -37,98 +32,84 @@ const EMBANKMENT_CFG = {
   PED_COUNT: 26,
   BRIDGE_EVERY: 800,
   BANK_LAT: 130,
-  CAR_GAP: 1
 };
-
 
 const EMBANKMENT = biomeIndexOf('embankment');
 /** Река, дальний берег и мосты видны дальше остального декора. */
 const FAR_VIEW_M = 700;
 /** Мост через реку: настил, опоры, башни и арки — блоки одного материала. */
-const BRIDGE_BLOCKS = [
+const BRIDGE_BLOCKS: ReadonlyArray<[number, number, number, number, number, number]> = [
   [150, 1.2, 9, 0, -1.5, 0],
   [6, 6, 8, -55, -4.5, 0], [6, 6, 8, 0, -4.5, 0], [6, 6, 8, 55, -4.5, 0],
   [4, 14, 10, -70, 2, 0], [20, 1.4, 9, -35, -0.5, 0],
   [4, 14, 10, 70, 2, 0], [20, 1.4, 9, 35, -0.5, 0],
 ];
 
-function embK(rp, s) {
+function embK(rp: { mix: (s: number) => { from: number; to: number; t: number } }, s: number): number {
   if (EMBANKMENT < 0) return 0;
   const mix = rp.mix(s);
   const w = (mix.from === EMBANKMENT ? 1 - mix.t : 0) + (mix.to === EMBANKMENT ? mix.t : 0);
   return smooth01((w - 0.02) / 0.4);
 }
 
-export function initEmbankmentDecor() {
-  const CFG = EMBANKMENT_CFG;
+function forEachWindow(
+  w: number,
+  h: number,
+  rows: number,
+  fn: (r: number, c: number, x: number, y: number, ww: number, wh: number) => void,
+): void {
+  const cols = 4;
+  const cw = (w - 40) / cols;
+  const ch = (h - 70) / rows;
+  const ww = cw * 0.64;
+  const wh = ch * 0.62;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      fn(r, c, 20 + c * cw + cw * 0.18, 34 + r * ch + ch * 0.16, ww, wh);
+    }
+  }
+}
+
+export function initEmbankmentDecor(): void {
   /* ---------- Текстуры ---------- */
-  function facadeTexture(base, trim, wins) {
-    return G.createCanvasTexture(512, 512, (ctx, w, h) => {
+  const facadeTexture = (base: string, trim: string, wins: number) =>
+    G.createCanvasTexture(512, 512, (ctx, w, h) => {
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       // Рустовка: горизонтальные швы и вертикальные поля.
       ctx.strokeStyle = 'rgba(0,0,0,0.10)';
       ctx.lineWidth = 2;
-      for (let y = 0; y < h; y += 22) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-      }
+      for (let y = 0; y < h; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
       ctx.strokeStyle = 'rgba(0,0,0,0.06)';
-      for (let x = 0; x < w; x += 64) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-      }
-      // Окна с белыми наличниками и карнизаками.
-      const cols = 4, rows = wins;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cw = (w - 40) / cols;
-          const ch = (h - 70) / rows;
-          const x = 20 + c * cw + cw * 0.18;
-          const y = 34 + r * ch + ch * 0.16;
-          const ww = cw * 0.64;
-          const wh = ch * 0.62;
-          ctx.fillStyle = trim;
-          ctx.fillRect(x - 6, y - 8, ww + 12, wh + 16);
-          ctx.fillStyle = '#1e2c34';
-          ctx.fillRect(x, y, ww, wh);
-          ctx.fillStyle = 'rgba(255,255,255,0.28)';
-          ctx.fillRect(x, y, ww, wh * 0.28);
-          ctx.fillStyle = trim;
-          ctx.fillRect(x - 6, y + wh + 8, ww + 12, 6);
-        }
-      }
-      // Карниз и цоколь.
+      for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      forEachWindow(w, h, wins, (_r, _c, x, y, ww, wh) => {
+        ctx.fillStyle = trim;
+        ctx.fillRect(x - 6, y - 8, ww + 12, wh + 16);
+        ctx.fillStyle = '#1e2c34';
+        ctx.fillRect(x, y, ww, wh);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(x, y, ww, wh * 0.28);
+        ctx.fillStyle = trim;
+        ctx.fillRect(x - 6, y + wh + 8, ww + 12, 6);
+      });
       ctx.fillStyle = trim;
       ctx.fillRect(0, 0, w, 16);
       ctx.fillStyle = 'rgba(0,0,0,0.18)';
       ctx.fillRect(0, h - 30, w, 30);
     }, 1, 1);
-  }
 
-  function facadeWindowEmissiveTexture(wins) {
-    return G.createCanvasTexture(512, 512, (ctx, w, h) => {
+  const facadeWindowEmissiveTexture = (wins: number) =>
+    G.createCanvasTexture(512, 512, (ctx, w, h) => {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, w, h);
-      const cols = 4, rows = wins;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cw = (w - 40) / cols;
-          const ch = (h - 70) / rows;
-          const x = 20 + c * cw + cw * 0.18;
-          const y = 34 + r * ch + ch * 0.16;
-          const ww = cw * 0.64;
-          const wh = ch * 0.62;
-          // Не все окна горят — детерминированный паттерн.
-          const lit = ((r * 7 + c * 13) % 5) !== 0;
-          if (!lit) continue;
-          ctx.fillStyle = '#ffd978';
-          ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
-          // Тёплый отблеск в раме.
-          ctx.fillStyle = 'rgba(255,220,140,0.35)';
-          ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
-        }
-      }
+      forEachWindow(w, h, wins, (r, c, x, y, ww, wh) => {
+        if ((r * 7 + c * 13) % 5 === 0) return;
+        ctx.fillStyle = '#ffd978';
+        ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
+        ctx.fillStyle = 'rgba(255,220,140,0.35)';
+        ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
+      });
     }, 1, 1);
-  }
 
   const texTurq = facadeTexture('#8fbfb2', '#e8f0ea', 5);
   const texBeige = facadeTexture('#d9c69c', '#f2e8d4', 5);
@@ -148,8 +129,7 @@ export function initEmbankmentDecor() {
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3); ctx.stroke();
     }
   }, 6, 6);
-  waterTex.wrapS = THREE.RepeatWrapping;
-  waterTex.wrapT = THREE.RepeatWrapping;
+  waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
 
   const cobbleTex = G.createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#8d9298';
@@ -162,21 +142,21 @@ export function initEmbankmentDecor() {
       }
     }
   }, 4, 20);
-  cobbleTex.wrapS = THREE.RepeatWrapping;
-  cobbleTex.wrapT = THREE.RepeatWrapping;
+  cobbleTex.wrapS = cobbleTex.wrapT = THREE.RepeatWrapping;
 
-  /* ---------- Материалы ---------- */
-  const M = (color, extra) => new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true, transparent: true }, extra));
-  const facade = (map, emissiveMap) => new THREE.MeshLambertMaterial({ map, emissive: new THREE.Color(0xffc96b), emissiveMap, emissiveIntensity: 0, transparent: true });
+  /* ---------- Материалы и виды экземпляров ---------- */
+  const M = (color: number, extra?: THREE.MeshLambertMaterialParameters) =>
+    new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: true, ...extra });
+  const facadeMat = (map: THREE.Texture, emissiveMap: THREE.Texture) =>
+    new THREE.MeshLambertMaterial({ map, emissive: new THREE.Color(0xffc96b), emissiveMap, emissiveIntensity: 0, transparent: true });
   const mats = {
-    turq: facade(texTurq, winEmissive5),
-    beige: facade(texBeige, winEmissive5),
-    yellow: facade(texYellow, winEmissive4),
+    turq: facadeMat(texTurq, winEmissive5),
+    beige: facadeMat(texBeige, winEmissive5),
+    yellow: facadeMat(texYellow, winEmissive4),
     lampGlow: M(0xfff2c8, { emissive: 0xffd98a, emissiveIntensity: 0.9 }),
   };
   G.quayLampMat = mats.lampGlow;
 
-  /* ---------- Виды экземпляров ---------- */
   const unitBox = box(1, 1, 1);
   const plane = new THREE.PlaneGeometry(1, 1);
   defineKind('emb:turq', unitBox, mats.turq, { castShadow: true, max: 600 });
@@ -206,19 +186,16 @@ export function initEmbankmentDecor() {
   decorBuilders.push(({ rp, from, to, put: sink }) => {
     if (Math.max(embK(rp, from), embK(rp, (from + to) / 2), embK(rp, to)) < 0.02) return;
     const start = rp.road.pose(from);
-    const seed = Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0xe1) * 4294967296);
-    const rng = makeRandom(seed);
+    const rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0xe1) * 4294967296));
     const len = to - from;
 
-    /** Блок у дороги: подъём над полотном, поворот вокруг вертикали — от курса дороги. */
-    const put = (kind, s, lat, yOff, sx, sy, sz, yaw = 0) => {
+    const put = (kind: string, s: number, lat: number, yOff: number, sx: number, sy: number, sz: number, yaw = 0) => {
       rp.place(dummy, s, lat, yOff, yaw);
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
       sink(kind, m.copy(dummy.matrix));
     };
-    /** Полотно (река, брусчатка) на абсолютной высоте y, вдоль дороги. */
-    const putFlat = (kind, s, depth, y, width, length) => {
+    const putFlat = (kind: string, s: number, depth: number, y: number, width: number, length: number) => {
       const flank = rp.flank(s, 1, depth);
       if (!flank) return;
       rp.place(dummy, s, flank.lat, 0);
@@ -227,6 +204,14 @@ export function initEmbankmentDecor() {
       dummy.scale.set(width, length, 1);
       dummy.updateMatrix();
       sink(kind, m.copy(dummy.matrix));
+    };
+    const putLamp = (s: number, side: 1 | -1, headOff: number, poleOff: number, k: number, h: number) => {
+      const flank = rp.flank(s, side, headOff * k);
+      if (!flank) return;
+      const pole = flank.edge + side * poleOff * k;
+      put('emb:lampPole', s, pole, h * 0.5, k, h, k);
+      put('emb:lampArm', s, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k);
+      put('emb:lampHead', s, flank.lat, h - 0.15, k, k, k);
     };
 
     // Фасады слева: непрерывная линия классицизма с вариациями.
@@ -268,22 +253,8 @@ export function initEmbankmentDecor() {
       const k = embK(rp, s);
       if (k < 0.03) continue;
       const h = 5.2 * k;
-      const right = rp.flank(s, 1, 16.1 * k);
-      if (right) {
-        const pole = right.edge + 15.5 * k;
-        put('emb:lampPole', s, pole, h * 0.5, k, h, k);
-        put('emb:lampArm', s, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k);
-        put('emb:lampHead', s, right.lat, h - 0.15, k, k, k);
-      }
-      if (rng() < 0.5) {
-        const left = rp.flank(s + 7, -1, 13.1 * k);
-        if (left) {
-          const pole = left.edge - 12.5 * k;
-          put('emb:lampPole', s + 7, pole, h * 0.5, k, h, k);
-          put('emb:lampArm', s + 7, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k);
-          put('emb:lampHead', s + 7, left.lat, h - 0.15, k, k, k);
-        }
-      }
+      putLamp(s, 1, 16.1, 15.5, k, h);
+      if (rng() < 0.5) putLamp(s + 7, -1, 13.1, 12.5, k, h);
     }
 
     // Синие знаки вдоль пешеходной зоны.
@@ -309,8 +280,7 @@ export function initEmbankmentDecor() {
       if (flank) put('emb:bank', s, flank.lat, h * 0.5 - 2, w, h, 14);
     }
 
-    // Река и брусчатка: по сегменту на полкуска, внахлёст, чтобы не было щелей.
-    // Длина убывает с весом биома: полотно обрывается на границе биома.
+    // Река и брусчатка: по сегменту на полкуска, внахлёст.
     for (let d = 0; d < len; d += CFG.CHUNK_M) {
       const s = from + d + CFG.CHUNK_M * 0.5;
       const k = embK(rp, s);
@@ -320,7 +290,7 @@ export function initEmbankmentDecor() {
       putFlat('emb:cobble', s, 13, 0.06, 9 * k, flatLen);
     }
 
-    // Пешеходы на тротуаре и пешеходной зоне, катера на реке.
+    // Пешеходы и катера.
     for (let i = 0; i < CFG.PED_COUNT * (len / CFG.CHUNK_M); i++) {
       const s = from + rng() * len;
       const k = embK(rp, s);
@@ -372,9 +342,7 @@ export function initEmbankmentDecor() {
     const visK = smooth01(w / 0.35);
     const nightGlow = G.inTunnel ? 1 : (G.nightGlow || 0);
     const winGlow = nightGlow * visK * 1.15;
-    mats.turq.emissiveIntensity = winGlow;
-    mats.beige.emissiveIntensity = winGlow;
-    mats.yellow.emissiveIntensity = winGlow;
+    mats.turq.emissiveIntensity = mats.beige.emissiveIntensity = mats.yellow.emissiveIntensity = winGlow;
     mats.lampGlow.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK, 0.3);
     waterTex.offset.x += dt * 0.012;
     waterTex.offset.y += dt * 0.02;
