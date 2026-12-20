@@ -10,7 +10,9 @@ import { G } from '../state.js';
 export type DriftSmokeParticle = THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
 
 const _back = new THREE.Vector3();
+const _right = new THREE.Vector3();
 const _base = new THREE.Vector3();
+let dualTireToggle = 1;
 
 function ensureDriftSmoke(): void {
   if (G.driftSmoke.length) return;
@@ -30,17 +32,24 @@ function ensureDriftSmoke(): void {
   }
 }
 
-function spawnDriftSmoke(): void {
+function spawnDriftSmoke(isFourWheel: boolean): void {
   ensureDriftSmoke();
   const p = G.driftSmoke.find((x) => (x.userData.life as number) <= 0);
   if (!p) return;
   _back.set(0, 0, 0);
-  G.bikeRoot.getWorldDirection(_back).multiplyScalar(1.1);
+  G.bikeRoot.getWorldDirection(_back).multiplyScalar(isFourWheel ? 0.72 : 1.1);
   _base.copy(G.bikeRoot.position).add(_back);
+  if (isFourWheel) {
+    // Парный след из-под левого и правого задних колёс Qute (±0.68 м).
+    dualTireToggle = -dualTireToggle;
+    _right.set(1, 0, 0).applyQuaternion(G.bikeRoot.quaternion).multiplyScalar(dualTireToggle * 0.68);
+    _base.add(_right);
+  }
   _base.y = Math.max(G.roadY(G.playerS) + 0.15, _base.y - 0.45);
   p.position.copy(_base);
-  p.position.x += (fxRandom() - 0.5) * 0.5;
-  p.position.z += (fxRandom() - 0.5) * 0.5;
+  const jitter = isFourWheel ? 0.24 : 0.5;
+  p.position.x += (fxRandom() - 0.5) * jitter;
+  p.position.z += (fxRandom() - 0.5) * jitter;
   p.scale.setScalar(0.4 + fxRandom() * 0.4);
   p.material.opacity = 0.35;
   p.visible = true;
@@ -58,12 +67,13 @@ export function resetDriftSmoke(): void {
   }
 }
 
-export function updateDriftSmoke(dt: number, active: boolean): void {
+export function updateDriftSmoke(dt: number, active: boolean, isFourWheel = false): void {
   if (!G.driftSmoke.length) {
     if (active) ensureDriftSmoke();
     return;
   }
-  if (active && fxRandom() < dt * 18) spawnDriftSmoke();
+  const rate = isFourWheel ? 26 : 18;
+  if (active && fxRandom() < dt * rate) spawnDriftSmoke(isFourWheel);
   for (const p of G.driftSmoke) {
     const life = (p.userData.life as number) - dt;
     if ((p.userData.life as number) <= 0) {

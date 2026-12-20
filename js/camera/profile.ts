@@ -1,4 +1,4 @@
-import { isQuteBody } from '../engine/ride/vehicle.js';
+import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
@@ -47,8 +47,8 @@ export function getCamProfile(camProfiles: CamProfilesMap, bikeId = G.selectedBi
 export function applyCamProfileToCamera(camProfiles: CamProfilesMap, bike: BikeStats): void {
   if (!G.started || G.ended || G.cameraMode !== 'cockpit') return;
   const profile = getCamProfile(camProfiles, bike.id);
-  const isQute = isQuteBody(bike.vType);
-  G.riderPivot.position.set(0, isQute ? 1.33 : 1.56, isQute ? -0.14 : 0.35);
+  const seat = resolveVehicleProfile(bike);
+  G.riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
   G.camera.position.set(0, profile.height + G.accelPitchOffset * 0.35, 0);
   G.camera.fov = profile.fov;
   G.camera.aspect = innerWidth / innerHeight;

@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["js/main.js", "js/engine/**/*.check.ts", "scripts/*.mjs"],
+      "entry": ["js/main.ts", "js/engine/**/*.check.ts", "scripts/*.mjs"],
       "project": ["js/**/*.{js,ts}", "scripts/**/*.mjs"]
     },
     "packages/design": {

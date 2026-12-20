@@ -5,6 +5,7 @@
  */
 
 import { clamp } from '../math.ts';
+import type { VehicleHandlingProfile } from './chassis.ts';
 
 export interface SuspensionState {
   /** Вертикальное смещение шасси, м (отрицательное — сжатие вниз). */
@@ -30,8 +31,8 @@ export interface SuspensionSpec {
   speed: number;
   /** В воздухе (колёса вывешены, пружины разжаты). */
   airborne: boolean;
-  /** Qute (автомобильная подвеска жёстче по клевку). */
-  isQute: boolean;
+  /** Профиль шасси: жёсткость, демпфирование и клевок (мото мягче, авто жёстче). */
+  profile: Readonly<VehicleHandlingProfile>;
   /** Реальный профиль неровности под передним и задним колесом из WorldContact, м. */
   frontBumpM?: number;
   rearBumpM?: number;
@@ -108,14 +109,14 @@ export function stepSuspension(
   const latG = typeof spec.latAccel === 'number' && Number.isFinite(spec.latAccel) ? spec.latAccel : 0;
   const cornerSquat = clamp(latG * latG * 0.00018, 0, 0.032);
 
-  // Вертикальная пружина + демпфер (жёсткость k = 150, демпфер c = 18).
-  const heaveAcc = -150 * (s.heave - (worldHeave - cornerSquat)) - 18 * s.heaveVel;
+  const { profile } = spec;
+  // Вертикальная пружина + демпфер из профиля шасси (мото мягче, авто жёстче).
+  const heaveAcc = -profile.suspStiffness * (s.heave - (worldHeave - cornerSquat)) - profile.suspDamping * s.heaveVel;
   s.heaveVel = clamp(s.heaveVel + heaveAcc * step, -2.2, 2.2);
   s.heave = clamp(s.heave + s.heaveVel * step, -0.14, 0.07);
 
   // Клевок при торможении, приседание при разгоне + возбуждение тангажа от стыков под колёсами.
-  const pitchScale = spec.isQute ? 0.00055 : 0.00145;
-  const targetPitch = clamp(spec.accelDelta * pitchScale + worldPitch, -0.095, 0.075);
+  const targetPitch = clamp(spec.accelDelta * profile.pitchScale + worldPitch, -0.095, 0.075);
   const pitchAcc = -110 * (s.pitch - targetPitch) - 15 * s.pitchVel;
   s.pitchVel = clamp(s.pitchVel + pitchAcc * step, -3.5, 3.5);
   s.pitch = clamp(s.pitch + s.pitchVel * step, -0.13, 0.10);

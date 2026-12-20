@@ -1,4 +1,5 @@
 import { bodycamShake } from '../engine/graphics/bodycam.js';
+import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
@@ -8,7 +9,7 @@ import { applyBikeCustomization } from '../customization/index.js';
 export interface FollowCameraApi {
   syncVehicleAndCameraVisibility: (forceMenuThirdPerson?: boolean) => void;
   toggleCameraMode: () => void;
-  updateFollowCamera: (dt: number, isQute: boolean) => void;
+  updateFollowCamera: (dt: number, profile: Readonly<VehicleHandlingProfile>) => void;
 }
 
 /** Какая модель видна и куда смотрит камера. */
@@ -112,9 +113,11 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
   }
 
   let camBiomeRoll = 0;
+  let camLatSmooth = 0;
+  let camLatInit = false;
   let bodycamT = 0;
 
-  function updateFollowCamera(dt: number, isQute: boolean): void {
+  function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlingProfile>): void {
     bodycamT += dt;
     const isWalker = isWalkerBike(G.selectedBike());
     const bodycam = bodycamActive(isWalker);
@@ -131,10 +134,10 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
     }
     let targetRoll = 0;
     if (driving) {
-      const speedFactor = clamp(G.speed / 55, 0.3, 1.25);
-      targetRoll = clamp(-G.roads.embed(G.playerS, G.laneOffset).curvature * 5.5, -0.055, 0.055) * speedFactor;
+      const speedFactor = clamp(G.speed / 65, 0.25, 1.0);
+      targetRoll = clamp(-G.roads.embed(G.playerS, G.laneOffset).curvature * 2.6, -0.024, 0.024) * speedFactor;
     }
-    camBiomeRoll += (targetRoll - camBiomeRoll) * Math.min(1, dt * 6);
+    camBiomeRoll += (targetRoll - camBiomeRoll) * Math.min(1, dt * 3.5);
 
     if (!useThirdPersonCam) {
       if (G.camera.parent !== G.riderPivot) G.riderPivot.add(G.camera);
@@ -142,13 +145,11 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
       const bc = bodycam ? G.bodycam : null;
       const shake = bc ? bodycamShake(bc.shake || 0) : null;
       const t = bodycamT;
-      const cockpitY = isQute ? 1.33 : 1.56;
-      const cockpitZ = isQute ? -0.14 : 0.35;
       const stuntPitch = (G.started && !G.ended && G.stunt) ? G.stunt.pitch : 0;
       const stuntY = stuntPitch > 0 ? stuntPitch * 0.1 : stuntPitch * 0.08;
       const stuntZ = stuntPitch > 0 ? -stuntPitch * 0.08 : -stuntPitch * 0.06;
       const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
-      G.riderPivot.position.set(0, cockpitY + stuntY, cockpitZ + stuntZ);
+      G.riderPivot.position.set(0, handling.seatHeightM + stuntY, handling.seatForwardM + stuntZ);
 
       const susp = G.suspension;
       const physLean = typeof G.leanAngle === 'number' && Number.isFinite(G.leanAngle) ? G.leanAngle : 0;
@@ -157,8 +158,9 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
       let pz = bodycam ? 0.05 : 0;
       let rx = G.accelPitchOffset * 0.4 + stuntCamPitch + (susp ? susp.pitch * 0.25 : 0);
       let ry = 0;
-      // Голова райдера слегка стабилизирует горизонт при глубоком закладе мотоцикла.
-      let rz = (isQute ? -G.steerVisual * 0.025 : physLean * 0.22) + camBiomeRoll;
+      // Стабилизация горизонта задаётся профилем шасси: мотоциклист держит горизонт (68%),
+      // в автомобиле кабина мягко кренится вместе с кузовом (15%).
+      let rz = physLean * handling.cockpitHorizonKeep + camBiomeRoll * 0.5;
       if (bc && shake) {
         // Лёгкое «рукопожатие» — только синусы, без резких скачков.
         px += Math.sin(t * 7.2) * shake.pos * 0.45 + Math.cos(t * 11.3) * shake.pos * 0.2;
@@ -200,7 +202,16 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
           : (3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45))) + intro * 1.15;
 
       const camS = G.playerS - distBehind;
-      const camLatLogical = G.laneOffset * (isMenuView ? 0.82 : 0.92) + (isMenuView ? -1.4 : 0);
+      const distSq = G.camPosSmooth.distanceToSquared(G.bikeRoot.position);
+      if (!camLatInit || distSq > 2500) {
+        camLatSmooth = G.laneOffset;
+        camLatInit = true;
+      } else {
+        // Боковое смещение камеры сглаживается мягче байка: сначала смещается мотоцикл,
+        // затем камера плавно подтягивается за ним — без маятника и укачивания.
+        camLatSmooth += (G.laneOffset - camLatSmooth) * Math.min(1, dt * 5.2);
+      }
+      const camLatLogical = camLatSmooth * (isMenuView ? 0.82 : 0.78) + (isMenuView ? -1.4 : 0);
       // lat байка — в кадре его дороги; позади после съезда может лежать другая дорога.
       const camLat = G.roads.carry(camLatLogical, camS);
       const camPose = G.roads.embed(camS, camLat);
@@ -209,30 +220,29 @@ export function createFollow(getCamProfile: (bikeId?: string) => CamProfile): Fo
       const targetCamZ = camPose.z;
       const targetCamY = Math.max(minSafeY, G.roadY(G.playerS) + heightAboveRoad);
 
-      const distSq = G.camPosSmooth.distanceToSquared(G.bikeRoot.position);
       // Ось камеры теперь непрерывна на стыке ленты, поэтому ускорение
       // догона на 30 м только само создавало рывок. Быстрый догон нужен лишь
       // после телепорта, когда камера реально осталась далеко позади.
-      const followRate = distSq > 2500 ? 1 : Math.min(1, dt * 11.5);
+      const followRate = distSq > 2500 ? 1 : Math.min(1, dt * 8.5);
       G.camPosSmooth.x = lerp(G.camPosSmooth.x, targetCamX, followRate);
       G.camPosSmooth.y = lerp(G.camPosSmooth.y, targetCamY, followRate);
       G.camPosSmooth.z = lerp(G.camPosSmooth.z, targetCamZ, followRate);
       G.camera.position.copy(G.camPosSmooth);
 
       const lookAheadS = G.playerS + (isWalker ? (isMenuView ? 8 : 12) : (isMenuView ? 42 : 46));
-      const lookLatLogical = G.laneOffset * (isWalker ? 0.2 : (isMenuView ? 0.35 : 0.55));
+      const lookLatLogical = camLatSmooth * (isWalker ? 0.2 : (isMenuView ? 0.35 : 0.42));
       const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
       const lookPose = G.roads.embed(lookAheadS, lookLat);
       const targetLookX = lookPose.x;
       const targetLookZ = lookPose.z;
       const targetLookY = G.roadY(lookAheadS) + (isWalker ? 1.1 : 1.25) + G.jumpState.height * 0.25;
 
-      G.camLookSmooth.x = lerp(G.camLookSmooth.x, targetLookX, Math.min(1, dt * 13));
-      G.camLookSmooth.y = lerp(G.camLookSmooth.y, targetLookY, Math.min(1, dt * 13));
-      G.camLookSmooth.z = lerp(G.camLookSmooth.z, targetLookZ, Math.min(1, dt * 13));
+      G.camLookSmooth.x = lerp(G.camLookSmooth.x, targetLookX, Math.min(1, dt * 8.5));
+      G.camLookSmooth.y = lerp(G.camLookSmooth.y, targetLookY, Math.min(1, dt * 8.5));
+      G.camLookSmooth.z = lerp(G.camLookSmooth.z, targetLookZ, Math.min(1, dt * 8.5));
 
       G.camera.lookAt(G.camLookSmooth);
-      G.camera.rotation.z += -G.steerVisual * 0.025 + camBiomeRoll;
+      G.camera.rotation.z += -G.steerVisual * 0.010 + camBiomeRoll;
     }
   }
   return { syncVehicleAndCameraVisibility, toggleCameraMode, updateFollowCamera };

@@ -1,4 +1,5 @@
-import { playerHalfWidth, worldMeters } from '../engine/ride/bike.js';
+import { worldMeters } from '../engine/ride/bike.js';
+import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import {
   repairAllowed,
   repairCollision,
@@ -207,7 +208,7 @@ export function initRepair() {
     if (!G.started || G.ended || (G.jumpState && G.jumpState.airborne)) return;
     if (G.accidentCooldown > 0 || G.uiModal) return;
     const bikeLat = G.laneOffset;
-    const half = playerHalfWidth(!!(G.frameStats && G.frameStats.isQute));
+    const half = resolveVehicleProfile(G.selectedBike()).hitHalfWidthM;
     if (!checkRepairCollision(G.playerS, bikeLat, 1.7 + half)) return;
     G.accidentCooldown = 2.5;
     G.handleAccident(null);

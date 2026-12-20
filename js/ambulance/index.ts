@@ -8,7 +8,8 @@
  * ========================================================================= */
 import { clamp } from '../engine/math.js';
 import { runStream } from '../engine/random.js';
-import { playerHalfWidth, worldMeters } from '../engine/ride/bike.js';
+import { worldMeters } from '../engine/ride/bike.js';
+import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { besideWithLane, outerLane } from '../engine/road/lanes.js';
 import type { Road, RoadLane } from '../engine/road/road.js';
 import {
@@ -350,7 +351,7 @@ export function updateAmbulance(dt: number): void {
       halfLength: a.model.halfLength,
       halfWidth: a.model.halfWidth,
       roofHeight: a.model.roofHeight,
-      playerHalfW: playerHalfWidth(Boolean(G.frameStats?.isQute)),
+      playerHalfW: resolveVehicleProfile(G.selectedBike()).hitHalfWidthM,
     })) {
       G.crashGame();
       return;

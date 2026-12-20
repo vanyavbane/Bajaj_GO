@@ -7,6 +7,7 @@ import { assert } from '../check.ts';
  */
 import { classifyCarContact } from '../traffic/contact.ts';
 import { stepSpeed, stepSteer, velocityYaw, worldMeters } from './bike.ts';
+import { TWO_WHEEL_PROFILE } from './chassis.ts';
 import type { CarContact } from '../traffic/contact.ts';
 import type { SteerBody, SteerSpec } from './bike.ts';
 import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
@@ -20,7 +21,7 @@ const DT = 1 / 60;
 {
   const base: SteerSpec = {
     left: false, right: true, brake: false, speed: 120, airborne: false, curvature: 0,
-    isYura: false, wideTires: false, upgradedBrakes: false, roadEdge: 8,
+    profile: TWO_WHEEL_PROFILE, wideTires: false, upgradedBrakes: false, roadEdge: 8,
   };
   for (const spec of [
     { ...base, roadEdgeMin: -6.1, roadEdgeMax: 9.4 },
@@ -56,7 +57,7 @@ const DT = 1 / 60;
 {
   const baseHigh: SteerSpec = {
     left: false, right: true, steer: 1, brake: false, speed: 160, airborne: false, curvature: 0.012,
-    isYura: false, wideTires: false, upgradedBrakes: false, roadEdge: 20, roadEdgeMin: -20, roadEdgeMax: 20,
+    profile: TWO_WHEEL_PROFILE, wideTires: false, upgradedBrakes: false, roadEdge: 20, roadEdgeMin: -20, roadEdgeMax: 20,
   };
   const run = (spec: SteerSpec): SteerBody => {
     let b: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 };
@@ -92,7 +93,7 @@ const DT = 1 / 60;
 
 /* ---------- Скорость: газ, тормоз, накат ---------- */
 {
-  const spec = { gas: true, brake: false, maxSpeed: 140, accel: 40, brakeDecel: 90, isQute: false };
+  const spec = { gas: true, brake: false, maxSpeed: 140, accel: 40, brakeDecel: 90, profile: TWO_WHEEL_PROFILE };
   let v = 0;
   for (let i = 0; i < 60 * 30; i++) v = stepSpeed(v, DT, spec).speed;
   assert(v <= 140 + 1e-9 && v > 130, `газ разгоняет до максимума и не выше (${v.toFixed(1)})`);
@@ -116,7 +117,7 @@ const DT = 1 / 60;
   const neutral: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0, leanAngle: 0 };
   const curveSpec: SteerSpec = {
     left: false, right: false, brake: false, speed: 120, airborne: false, curvature: 0.008,
-    isYura: false, wideTires: false, upgradedBrakes: false, roadEdge: 20,
+    profile: TWO_WHEEL_PROFILE, wideTires: false, upgradedBrakes: false, roadEdge: 20,
   };
   let coasting = neutral;
   let braking = neutral;

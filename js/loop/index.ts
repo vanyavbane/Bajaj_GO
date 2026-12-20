@@ -104,17 +104,6 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // чтобы оверлей успевал скрыться вместе с открытием меню.
   G.updateTilt(now);
 
-  // Редактор локаций: отдельный интерфейс, своя камера, симуляция не тикает.
-  if (G.locationEditorActive) {
-    if (G.audio) G.audio.setGameplayActive(false);
-    G.setRainSound(0);
-    if (G.updateLocationEditor) G.updateLocationEditor(realDt, now);
-    if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
-    const ecam = G.editorCamera || G.camera;
-    if (draw) G.renderer.render(G.scene, ecam);
-    return;
-  }
-
   // Пауза и открытые модальные окна останавливают симуляцию целиком.
   if (G.paused || G.uiModal) {
     if (G.audio) G.audio.setGameplayActive(false);
@@ -135,7 +124,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // У пешего варианта нет двигателя: износ не должен поднимать его максималку до 45 км/ч.
   if (!isWalker) G.applyWearToStats(effStats);
   G.frameStats = effStats;
-  const isQute = effStats.isQute;
+  const { profile } = effStats;
 
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
   // и падают при переключении. Пеший вариант её вообще не использует.
@@ -163,9 +152,9 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо
   // в одном кадре видят одну и ту же точку маршрута.
   updateBiome(dt);
-  placePlayer(isQute, dt);
+  placePlayer(profile, dt);
   G.updateWeather(dt);
-  G.updateFollowCamera(dt, isQute);
+  G.updateFollowCamera(dt, profile);
   G.updateRoadSurface(G.playerS);
   G.updateAtmosphereAndTimeOfDay(dt, G.playerS);
   G.updateFrameLighting();
@@ -179,9 +168,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   G.updateDeliveryMarker();
   G.updatePedestrians(dt, now);
   updateAmbulance(dt);
-  G.updateTraffic(dt, now, isQute);
+  G.updateTraffic(dt, now, profile.hitHalfWidthM);
   updateTrafficExhaust(dt, now);
-  if (G.applyLocationEditorOverrides) G.applyLocationEditorOverrides();
   if (!draw) return;
   updateHud(now);
   if (G.renderFrame) G.renderFrame(realDt);
@@ -200,11 +188,6 @@ export function initLoop(): void {
   addEventListener('resize', () => {
     G.camera.aspect = innerWidth / innerHeight;
     G.camera.updateProjectionMatrix();
-    if (G.editorCamera && G.editorCamera.isPerspectiveCamera) {
-      G.editorCamera.aspect = innerWidth / innerHeight;
-      G.editorCamera.updateProjectionMatrix();
-    }
-    if (G.onEditorResize) G.onEditorResize(innerWidth, innerHeight);
     G.renderer.setSize(innerWidth, innerHeight);
     G.applyPostFxSize();
   });

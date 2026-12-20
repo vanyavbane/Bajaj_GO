@@ -1,5 +1,6 @@
 import { button, page, slider } from '@bajajgo/design';
 import * as THREE from 'three';
+import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { G } from '../state.js';
@@ -85,6 +86,7 @@ export function createCameraSettings({
 
     const bike = G.selectedBike();
     const isQute = isQuteBody(bike.vType);
+    const seat = resolveVehicleProfile(bike);
 
     const prevParent = G.camera.parent;
     prevPos.copy(G.camera.position);
@@ -97,7 +99,7 @@ export function createCameraSettings({
     G.camera.layers.enable(1);
 
     if (G.camera.parent !== G.riderPivot) G.riderPivot.add(G.camera);
-    G.riderPivot.position.set(0, isQute ? 1.33 : 1.56, isQute ? -0.14 : 0.35);
+    G.riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
     G.camera.position.set(0, draftCamHeight, 0);
     G.camera.rotation.set(0, 0, 0);
     G.camera.fov = draftCamFov;

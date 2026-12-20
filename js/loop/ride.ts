@@ -5,13 +5,14 @@
  * продвижение по маршруту, экономика, трамплины, медиана и очки.
  * ========================================================================= */
 import { fxRandom } from '../engine/random.js';
-import { playerHalfWidth, stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
+import { stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
+import { type VehicleHandlingProfile, resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { stepDraft } from '../engine/ride/draft.js';
 import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
 import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
-import { footfallSide, isWalkerBike, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
+import { footfallSide, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import type { LaneDirection } from '../engine/road/lanes.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { worldContactAt } from '../engine/world/surface.js';
@@ -34,7 +35,8 @@ export function riderDirection(): LaneDirection {
 
 export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: EffectiveStats): void {
   const prevSpeed = G.speed;
-  const isWalker = isWalkerBike(bike);
+  const profile = effStats.profile || resolveVehicleProfile(bike);
+  const isWalker = profile.kind === 'walker';
   G.accidentCooldown = Math.max(0, G.accidentCooldown - dt);
   medianCooldown = Math.max(0, medianCooldown - dt);
   // Пустой бак без эвакуатора: жёсткое ограничение 5 км/ч, не зависит от тюнинга.
@@ -59,7 +61,8 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
       gas: gasOn,
       brake: brakeOn,
       airborne: G.jumpState.airborne,
-      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType },
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType, variant: bike.variant },
+      profile,
     });
   }
 
@@ -87,8 +90,8 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
 
   G.draft = isWalker ? 0 : stepDraft(G.draft || 0, G.draftTarget || 0, dt);
-  const torqueMult = isWalker ? 1 : gearTorqueMultiplier(G.gearbox);
-  const engineBrake = isWalker || gasOn ? 0 : engineBrakeDecel(G.gearbox, prevSpeed);
+  const torqueMult = isWalker ? 1 : gearTorqueMultiplier(G.gearbox, profile);
+  const engineBrake = isWalker || gasOn ? 0 : engineBrakeDecel(G.gearbox, prevSpeed, profile);
 
   const stepped = stepSpeed(G.speed, dt, {
     gas: gasOn,
@@ -96,7 +99,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     maxSpeed: effectiveMaxSpeed,
     accel: effStats.accel,
     brakeDecel,
-    isQute: effStats.isQute,
+    profile,
     torqueMult,
     engineBrake,
     draft: G.draft,
@@ -116,7 +119,8 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
       gas: gasOn,
       brake: brakeOn,
       airborne: G.jumpState.airborne,
-      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType },
+      bike: { id: bike.id, maxSpeed: effStats.maxSpeed, vType: bike.vType, variant: bike.variant },
+      profile,
     });
   }
 
@@ -125,7 +129,11 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     fl.scale.z = 0.7 + fxRandom() * 0.9;
   }
 
-  updateDriftSmoke(dt, (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || (G.tireSlip || 0) > 0.25);
+  updateDriftSmoke(
+    dt,
+    (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || (G.tireSlip || 0) > 0.25,
+    profile.kind === 'four_wheel',
+  );
 
   const stuntDamp = 1 - clamp(Math.abs(G.stunt.pitch) / 0.5, 0, 0.85);
   G.accelPitchOffset = lerp(
@@ -134,7 +142,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     dt * 6
   );
 
-  steer(dt, now, effStats, stepped.accelDelta);
+  steer(dt, now, effStats, profile, stepped.accelDelta);
 
   G.suspension = isWalker
     ? initialSuspensionState()
@@ -142,7 +150,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
         accelDelta: stepped.accelDelta,
         speed: G.speed,
         airborne: G.jumpState.airborne,
-        isQute: effStats.isQute,
+        profile,
         frontBumpM: worldContact.frontBumpM,
         rearBumpM: worldContact.rearBumpM,
         latAccel: G.latAccel || 0,
@@ -183,7 +191,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
 
   // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.
   const surfaceRampHeight = isWalker ? 0 : rideRamps(prevS, bike);
-  stopAtMedian(prevS, playerHalfWidth(effStats.isQute));
+  stopAtMedian(prevS, profile.hitHalfWidthM);
   if (isWalker) {
     G.jumpState.height = 0;
     G.jumpState.pitch = 0;
@@ -195,8 +203,14 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   if (!isWalker) spinOwnWheels(forwardMeters);
 }
 
-/** Руль: клавиши, наклон или стик; трюки меняют чувствительность, физика — круг сцепления, ветер и заклад. */
-function steer(dt: number, now: number, effStats: EffectiveStats, longAccel = 0): void {
+/** Руль: клавиши, наклон или стик; физика шасси — 2-колёсная (мото) или 4-колёсная (авто). */
+function steer(
+  dt: number,
+  now: number,
+  effStats: EffectiveStats,
+  profile: Readonly<VehicleHandlingProfile>,
+  longAccel = 0
+): void {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
@@ -229,6 +243,7 @@ function steer(dt: number, now: number, effStats: EffectiveStats, longAccel = 0)
       leanAngle: G.leanAngle || 0,
       rearSlipAngle: G.rearSlipAngle || 0,
       slideTimer: G.slideTimer || 0,
+      swayEnergy: G.swayEnergy || 0,
     },
     dt,
     now,
@@ -241,8 +256,7 @@ function steer(dt: number, now: number, effStats: EffectiveStats, longAccel = 0)
       speed: G.speed,
       airborne: G.jumpState.airborne,
       curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
-      isQute: effStats.isQute,
-      isYura: effStats.isYura,
+      profile,
       wideTires: effStats.wideTires,
       upgradedBrakes: effStats.upgradedBrakes,
       tireGrip: (effStats.tireGripMult || 1) * (G.worldContact ? G.worldContact.gripMul : 1),
@@ -263,14 +277,12 @@ function steer(dt: number, now: number, effStats: EffectiveStats, longAccel = 0)
   G.tireSlip = steered.tireSlip;
   G.rearSlipAngle = steered.rearSlipAngle;
   G.slideTimer = steered.slideTimer;
+  G.swayEnergy = steered.swayEnergy;
   G.tractionRatio = steered.tractionRatio;
   if (steered.sliding) G.speed = Math.max(0, G.speed - (18 + steered.tireSlip * 16) * dt);
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
   G.jumpState.wobbleTimer = steered.wobbleTimer;
   if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);
-
-  for (const fp of G.quteFrontPivots) fp.rotation.y = -G.steerVisual * 0.42;
-  G.quteSteeringWheelPivot.rotation.z = -G.steerVisual * 0.88;
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */

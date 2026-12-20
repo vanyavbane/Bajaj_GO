@@ -15,7 +15,6 @@
  *   look.ts    — мигалка, LOD, колёса
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
-import { playerHalfWidth } from '../engine/ride/bike.js';
 import { draftFromCar } from '../engine/ride/draft.js';
 import {
   ONCOMING_PARAMS,
@@ -71,8 +70,7 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   return chosen;
 }
 
-export function updateTraffic(dt: number, now: number, isQute: boolean): void {
-  const playerHalfW = playerHalfWidth(isQute);
+export function updateTraffic(dt: number, now: number, playerHalfW: number): void {
   const menuDemo = !G.started && !G.ended;
   const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];
   const net = G.roads.net;

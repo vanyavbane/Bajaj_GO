@@ -1,6 +1,7 @@
 /** Стоппи, вили, дрифт: конфиг, состояние и чистый шаг без DOM/Three. */
 
 import { runStream } from '../random.ts';
+import { type VehicleHandlingProfile, resolveVehicleProfile } from './chassis.ts';
 
 /** Случайность подсистемы «stunts»: свой поток от зерна заезда. */
 const stuntsRandom = runStream('stunts');
@@ -63,6 +64,7 @@ interface StuntBike {
   id: string;
   maxSpeed: number; // effective max speed with tuning
   vType: string;
+  variant?: string;
 }
 
 export interface StuntInput {
@@ -72,6 +74,7 @@ export interface StuntInput {
   brake: boolean;
   airborne: boolean;
   bike: StuntBike;
+  profile?: Readonly<VehicleHandlingProfile>;
   rand?: () => number;
 }
 
@@ -81,11 +84,9 @@ function approach(cur: number, target: number, rate: number): number {
   return cur;
 }
 
-function isQuteOrYura(vType: string): boolean { return vType === 'qute' || vType === 'yura'; }
-function isYura(vType: string): boolean { return vType === 'yura'; }
-
 export function stepStunt(state: StuntState, input: StuntInput): StuntState {
   const { dt, speed, gas, brake, airborne, bike } = input;
+  const profile = input.profile ?? resolveVehicleProfile(bike);
   const rand = input.rand || stuntsRandom;
   const s: StuntState = { ...state };
 
@@ -107,7 +108,7 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     const brakeEdge = brake && !s.wasBraking;
     if (!airborne && brakeEdge && !s.brakeRollDone) {
       s.brakeRollDone = true;
-      if (speed >= STUNT.STOPPIE_MIN_START_SPEED && !isQuteOrYura(bike.vType) && rand() < STUNT.STOPPIE_CHANCE) {
+      if (speed >= STUNT.STOPPIE_MIN_START_SPEED && profile.canStoppie && rand() < STUNT.STOPPIE_CHANCE) {
         s.mode = 'stoppie';
         s.phase = 'rise';
       }
@@ -117,12 +118,12 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     const startEdge = s.wasStopped && gas && !brake && speed < 5;
     if (!airborne && s.mode === 'none' && startEdge && !s.startRollDone) {
       s.startRollDone = true;
-      if (isYura(bike.vType)) {
+      if (profile.canDriftLaunch) {
         if (rand() < STUNT.DRIFT_CHANCE) {
           s.mode = 'drift';
           s.phase = 'rise';
         }
-      } else if (!isQuteOrYura(bike.vType) && bike.maxSpeed > STUNT.WHEELIE_MIN_MAX_SPEED) {
+      } else if (profile.canWheelie && bike.maxSpeed > STUNT.WHEELIE_MIN_MAX_SPEED) {
         if (rand() < STUNT.WHEELIE_CHANCE) {
           s.mode = 'wheelie';
           s.phase = 'rise';

@@ -12,6 +12,7 @@ type AnyValue = any;
 import type { AudioSettings } from './engine/sound/audio.ts';
 import type { BodycamSettings } from './engine/graphics/bodycam.js';
 import type { GraphicsSettings } from './engine/graphics/quality.js';
+import type { VehicleHandlingProfile } from './engine/ride/chassis.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { StuntState } from './engine/ride/stunts.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
@@ -137,6 +138,8 @@ export interface BikeStats {
   noGearbox?: boolean;
   /** Принудительно поставить карточку сразу после указанного id. */
   shopAfter?: string;
+  /** Явный физический профиль шасси (2 колеса / 4 колеса / пеший). */
+  handlingProfile?: Readonly<VehicleHandlingProfile>;
 }
 
 export interface AudioManagerApi {
@@ -244,6 +247,8 @@ export interface EffectiveStats {
   wearBrakePct?: number;
   wearAccelPct?: number;
   wearSpeedPct?: number;
+  /** Физический профиль шасси для выбранного транспорта. */
+  profile: Readonly<VehicleHandlingProfile>;
 }
 
 export interface TuningRecord {
@@ -701,6 +706,7 @@ export interface GameState {
   rearSlipAngle?: number;
   /** Таймер активного подскальзывания, с. */
   slideTimer?: number;
+  swayEnergy?: number;
   /** Загрузка круга сцепления (demand / mu). */
   tractionRatio?: number;
   accelPitchOffset: number;
@@ -875,15 +881,6 @@ export interface GameState {
   resetRunPlayerStats: () => void;
   onAchievementUnlock: (item: { id?: string; title?: string; icon?: string; level?: number; unlocked?: boolean; type?: string }) => void;
 
-  /** Редактор локаций (только в DEV). */
-  locationEditorActive?: boolean;
-  editorCamera?: THREE.PerspectiveCamera;
-  openLocationEditor?: (opts?: { from?: string }) => void;
-  updateLocationEditor?: (dt: number, now?: number) => void;
-  applyLocationEditorOverrides?: () => void;
-  onEditorResize?: (w: number, h: number) => void;
-
-
   // ---- Поля G, найденные по присваиваниям (scripts: сгенерировано, уточнять по мере работы) ----
   /** Не найдено присваивание: кладётся в G иначе. */
   GameState?: AnyFn;
@@ -1000,10 +997,10 @@ export interface GameState {
   draw: GraphicsSettings;
   /** js/graphics.ts */
   graphics: GraphicsSettings;
-  /** js/catalog.js */
-  hasUpgradeInstalled: AnyFn;
-  /** js/catalog.js */
-  hasUpgradeOwned: AnyFn;
+  /** js/catalog.ts */
+  hasUpgradeInstalled: (bikeId: string, upgId: string) => boolean;
+  /** js/catalog.ts */
+  hasUpgradeOwned: (bikeId: string, upgId: string) => boolean;
   /** js/sky.js */
   hemiLight: THREE.HemisphereLight;
   /** js/effects.ts: []; */
@@ -1036,8 +1033,8 @@ export interface GameState {
   postFx: AnyValue;
   /** js/models/cockpit.js */
   pulsarCockpitGroup: THREE.Group;
-  /** js/catalog.js */
-  purchaseUpgrade: AnyFn;
+  /** js/catalog.ts */
+  purchaseUpgrade: (bike: BikeStats, upg: TuningUpgrade) => { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number };
   /** js/effects.ts */
   pushEvent: (ev: FeedEvent) => void;
   /** js/effects.ts */
@@ -1142,8 +1139,8 @@ export interface GameState {
   todHold?: number | null;
   /** js/camera/index.ts: follow.toggleCameraMode; */
   toggleCameraMode: () => void;
-  /** js/catalog.js */
-  toggleUpgrade: AnyFn;
+  /** js/catalog.ts */
+  toggleUpgrade: (bike: BikeStats, upg: TuningUpgrade) => { ok: boolean; installed: boolean };
   /** js/playerStats.js */
   trackBikeBought: AnyFn;
   /** js/playerStats.js */
@@ -1197,7 +1194,7 @@ export interface GameState {
   /** js/decor/embankment.ts */
   updateEmbankment: (dt?: number) => void;
   /** js/camera/index.ts: follow.updateFollowCamera; */
-  updateFollowCamera: (dt: number, isQute: boolean) => void;
+  updateFollowCamera: (dt: number, profile: Readonly<VehicleHandlingProfile>) => void;
   /** js/lighting.ts */
   updateFrameLighting: () => void;
   /** js/decor/live.js */

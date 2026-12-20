@@ -307,7 +307,7 @@ function renderStopTuning(message = '', statusType = ''): void {
       const bought = G.purchaseUpgrade(bike, upg);
       if (bought.ok && G.audio) G.audio.playSfx('purchase');
       if (!bought.ok) {
-        renderStopTuning(`Не хватает ${rubles(bought.missing)} на «${upg.shortName}»`, 'err');
+        renderStopTuning(`Не хватает ${rubles('missing' in bought ? bought.missing : 0)} на «${upg.shortName}»`, 'err');
         return;
       }
       G.syncVehicleAndCameraVisibility(true);

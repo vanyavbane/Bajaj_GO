@@ -40,9 +40,9 @@ for (const file of files) {
       }
     }
 
-    // 3. Dev-стили редактора локаций не должны попадать в прод-CSS
+    // 3. Dev-стили не должны попадать в прод-CSS
     if (/\.le-[a-z]/i.test(line)) {
-      issues.push(`${rel}:${ln}: стили .le-* должны жить в js/locationEditor/editor.css`);
+      issues.push(`${rel}:${ln}: устаревшие стили .le-* не должны попадать в прод-CSS`);
     }
   });
 }
@@ -63,7 +63,6 @@ function walkJs(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
-      if (ent.name === 'locationEditor') continue;
       walkJs(full);
     } else if (/\.(?:js|ts)$/.test(ent.name) && !ent.name.endsWith('.d.ts') && !ent.name.endsWith('.check.ts')) {
       const rel = path.relative(root, full).replace(/\\/g, '/');
@@ -95,7 +94,7 @@ if (randomIssues.length) {
 
 // 6. Перевод на TypeScript: число JS-файлов в js/ только уменьшается. Новый код —
 // сразу .ts; перевели папку — опустите порог до нового значения.
-const MAX_JS_FILES = 49;
+const MAX_JS_FILES = 0;
 let jsFiles = 0;
 (function countJs(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

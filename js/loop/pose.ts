@@ -8,8 +8,8 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { velocityYaw } from '../engine/ride/bike.js';
+import { ackermannAngles, type VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { STATIC_SAG, type SuspensionState } from '../engine/ride/suspension.js';
-import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
 
 const { clamp } = G;
@@ -24,11 +24,11 @@ let prevWorldX = Number.NaN;
 let prevWorldZ = Number.NaN;
 let bikeVelYaw = 0;
 
-export function placePlayer(isQute: boolean, dt = 0): void {
-  // Физический угол заклада мотоцикла из центробежной силы v²·κ и перестроения;
-  // у Qute — умеренный автомобильный крен наружу поворота.
+export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): void {
+  // Единый знак leanAngle из chassis.ts: у 2-колёсных >0 вправо (заклад внутрь),
+  // у 4-колёсных <0 при повороте вправо (автомобильный крен наружу).
   const physLean = typeof G.leanAngle === 'number' && Number.isFinite(G.leanAngle) ? G.leanAngle : G.steerVisual * 0.25;
-  const leanRoll = isQute ? clamp(physLean * 0.16, -0.09, 0.09) : -physLean;
+  const leanRoll = -physLean;
   const stuntPitch = G.stunt ? G.stunt.pitch : 0;
   const susp = G.suspension;
   const suspHeave = susp ? susp.heave : 0;
@@ -63,7 +63,7 @@ export function placePlayer(isQute: boolean, dt = 0): void {
         here.rx,
         here.rz,
       );
-      const yawAlpha = 1 - Math.exp(-dt / 0.055);
+      const yawAlpha = 1 - Math.exp(-dt / 0.09);
       bikeVelYaw += (targetYaw - bikeVelYaw) * yawAlpha;
       prevWorldX = _poseTarget.position.x;
       prevWorldZ = _poseTarget.position.z;
@@ -71,7 +71,7 @@ export function placePlayer(isQute: boolean, dt = 0): void {
   }
   bikePoseS = G.playerS;
 
-  const rearSlip = !isQute && typeof G.rearSlipAngle === 'number' && Number.isFinite(G.rearSlipAngle) ? G.rearSlipAngle : 0;
+  const rearSlip = typeof G.rearSlipAngle === 'number' && Number.isFinite(G.rearSlipAngle) ? G.rearSlipAngle : 0;
   _poseEuler.set(
     G.jumpState.pitch + stuntPitch + suspPitch,
     bikeVelYaw + driftYaw + rearSlip,
@@ -81,19 +81,35 @@ export function placePlayer(isQute: boolean, dt = 0): void {
   G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave, _poseTarget.position.z);
   G.bikeRoot.quaternion.copy(bikeBaseQuat!).multiply(_poseExtra);
 
-  animateBikeAssemblies(isQute, leanRoll, susp, rearSlip);
+  animateVehicleAssemblies(profile, leanRoll, susp, rearSlip);
 }
 
-function animateBikeAssemblies(
-  isQute: boolean,
+function animateVehicleAssemblies(
+  profile: Readonly<VehicleHandlingProfile>,
   leanRoll: number,
   susp: SuspensionState | null | undefined,
-  rearSlip = 0
+  rearSlip: number,
 ): void {
-  const isWalker = isWalkerBike(G.selectedBike ? G.selectedBike() : null);
-  if (isWalker || isQute) return;
+  if (profile.kind === 'walker') return;
 
-  // Поворот переднего колеса: учитывает контрруление при срыве заднего колеса (rearSlip).
+  // 4-колёсное шасси (Qute / Qute Юры): рулевая трапеция Аккермана и контрруление при заносе.
+  if (profile.kind === 'four_wheel') {
+    const centerSteer = clamp(
+      -G.steerVisual * (0.42 - clamp(G.speed / 260, 0, 0.22)) - rearSlip * 0.85,
+      -0.52,
+      0.52,
+    );
+    const { left, right } = ackermannAngles(centerSteer, profile.wheelbaseM, profile.halfWidthM * 1.8);
+    for (const fp of G.quteFrontPivots) {
+      fp.rotation.y = fp.position.x < 0 ? left : right;
+    }
+    if (G.quteSteeringWheelPivot) {
+      G.quteSteeringWheelPivot.rotation.z = clamp(-G.steerVisual * 0.88 - rearSlip * 1.1, -1.35, 1.35);
+    }
+    return;
+  }
+
+  // 2-колёсное шасси: поворот переднего колеса с контррулением при срыве заднего (rearSlip).
   if (G.frontSteerGroup) {
     const steerAngle = -G.steerVisual * (0.28 - clamp(G.speed / 220, 0, 0.16)) - rearSlip * 0.75;
     G.frontSteerGroup.rotation.y = clamp(steerAngle, -0.52, 0.52);
