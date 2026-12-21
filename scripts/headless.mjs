@@ -43,19 +43,29 @@ export function freePort(start) {
   });
 }
 
-export function waitFor(stream, pattern, timeoutMs) {
+/** Ждёт строку в выводе процесса; если процесс умер раньше, сразу показывает, что он написал. */
+export function waitFor(child, pattern, timeoutMs) {
   return new Promise((resolve, reject) => {
     let text = '';
-    const timer = setTimeout(() => reject(new Error(`нет строки «${pattern}»`)), timeoutMs);
+    const timer = setTimeout(
+      () => reject(new Error(`нет строки «${pattern}», вывод: ${text.trim().slice(-600) || 'пусто'}`)),
+      timeoutMs
+    );
     const onData = (chunk) => {
       text += chunk.toString();
       if (text.includes(pattern)) {
         clearTimeout(timer);
-        stream.off('data', onData);
+        child.stdout.off('data', onData);
+        child.stderr.off('data', onData);
         resolve(text);
       }
     };
-    stream.on('data', onData);
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`процесс вышел с кодом ${code} до «${pattern}»: ${text.trim().slice(-600)}`));
+    });
   });
 }
 
@@ -145,10 +155,10 @@ export async function openGame(opts = {}) {
   const port = await freePort(5221 + shift);
   const debugPort = await freePort(9335 + shift);
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
-  const viteArgs = built
-    ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
-    : // --bypass-lock: npm run dev может быть уже открыт, порт у проверки свой.
-      ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort', '--bypass-lock'];
+  // --bypass-lock: Vite пускает один процесс на проект, а здесь их несколько сразу
+  // (и npm run dev может быть открыт). Порт у каждого свой.
+  const viteArgs = ['vite', ...(built ? ['preview'] : []), '--port', String(port)];
+  viteArgs.push('--host', '127.0.0.1', '--strictPort', '--bypass-lock');
   const vite = spawn('npx', viteArgs, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -187,7 +197,7 @@ export async function openGame(opts = {}) {
   }
 
   try {
-    await Promise.all([waitFor(vite.stdout, 'Local:', 20000), waitFor(chrome.stderr, 'DevTools listening', 20000)]);
+    await Promise.all([waitFor(vite, 'Local:', 20000), waitFor(chrome, 'DevTools listening', 20000)]);
     const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
     const page = targets.find((item) => item.type === 'page');
     if (!page) throw new Error('Chrome не открыл вкладку');
