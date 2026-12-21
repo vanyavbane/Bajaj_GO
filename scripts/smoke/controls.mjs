@@ -19,17 +19,17 @@ export default async function controls(t) {
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma }));
   for (let i = 0; i < 20; i++) {
     orient(0);
-    await sleep(16);
+    B.fastForward(1 / 60);
   } // калибровка в покое
   for (let i = 0; i < 25; i++) {
     orient(20);
-    await sleep(16);
+    B.fastForward(1 / 60);
   } // наклон вправо
   const right = B.tilt.smoothed;
   B.setTiltInvert(true);
   for (let i = 0; i < 25; i++) {
     orient(20);
-    await sleep(16);
+    B.fastForward(1 / 60);
   }
   const inverted = B.tilt.smoothed;
   B.setTiltInvert(false);
