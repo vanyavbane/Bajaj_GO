@@ -28,12 +28,7 @@ export interface TrafficStep {
 
 /** Шаг чужой машины: ход, перестроение, затухание реакции на свет.
  *  flow задаёт направление явно. Без него его берёт полоса, на которой машина стоит. */
-export function stepTrafficCar(
-  car: TrafficMotion,
-  dt: number,
-  lanes: readonly Lane[],
-  flow?: 1 | -1,
-): TrafficStep {
+export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly Lane[], flow?: 1 | -1): TrafficStep {
   const here = lanes[car.laneIdx];
   const oncoming = flow == null ? here?.direction === 'against' : flow < 0;
   const move = worldMeters(car.speedKmh, dt);
@@ -110,7 +105,13 @@ export function trafficRecycle(carS: number, playerS: number): TrafficRecycle | 
 }
 
 /** В меню демо-байк не должен врезаться в стоящий в той же точке трафик. */
-export function menuTrafficNudge(carS: number, carLat: number, playerS: number, playerLat: number, menuDemo: boolean): number | null {
+export function menuTrafficNudge(
+  carS: number,
+  carLat: number,
+  playerS: number,
+  playerLat: number,
+  menuDemo: boolean
+): number | null {
   if (!menuDemo) return null;
   if (Math.abs(carS - playerS) < 9 && Math.abs(carLat - playerLat) < 2.5) return playerS + 45;
   return null;
@@ -129,7 +130,7 @@ export function highbeamYieldLane(
   playerS: number,
   playerLane: number,
   lanes: readonly Lane[],
-  laneWidth: number,
+  laneWidth: number
 ): number | null {
   if (!Number.isFinite(laneWidth) || laneWidth <= 0) {
     throw new Error(`laneWidth должен прийти из биома машины, получено ${laneWidth}`);

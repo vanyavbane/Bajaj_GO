@@ -29,7 +29,7 @@ function buildGazelleCab(
   idx: number,
   w: number,
   cabFront: number,
-  cabHeight: number,
+  cabHeight: number
 ): { cabZ: number; cabLen: number; cabTop: number } {
   const cabLen = 1.9;
   const cabZ = cabFront + cabLen / 2;
@@ -51,7 +51,10 @@ function buildGazelleCab(
     b(hiDetail, 0.05, 0.58, 0.95, carGlassMat, side * (w * 0.48 + 0.01), cabBottom + cabHeight * 0.68, cabZ + 0.15);
     b(hiDetail, 0.07, cabHeight * 0.82, 0.11, bodyMat, side * w * 0.47, cabCenterY, cabZ - 0.45);
     b(hiDetail, 0.07, cabHeight * 0.82, 0.11, bodyMat, side * w * 0.47, cabCenterY, cabZ + 0.45);
-    addDoor(hiDetail, side, w / 2, cabZ + 0.05, 1.5, cabHeight * 0.72, cabCenterY - 0.08, bodyMat, { verticalHandle: true, step: true });
+    addDoor(hiDetail, side, w / 2, cabZ + 0.05, 1.5, cabHeight * 0.72, cabCenterY - 0.08, bodyMat, {
+      verticalHandle: true,
+      step: true,
+    });
     addMirror(hiDetail, side, w / 2 + 0.06, cabBottom + cabHeight * 0.72, cabFront + 0.55, bodyMat, true);
     addHeadlight(hiDetail, side * w * 0.32, 0.98, cabFront - 0.12, 0.46, 0.24);
     addBlinker(hiDetail, blinkers, side * w * 0.43, 1.24, cabFront - 0.13, 0.16, 0.1);
@@ -73,7 +76,7 @@ export function buildGazelle(
   blinkers: THREE.Object3D[],
   idx: number,
   isVan: boolean,
-  roofMarkers = true,
+  roofMarkers = true
 ): VehicleBounds {
   const w = 3.84;
   const halfW = w / 2;
@@ -134,7 +137,11 @@ export function buildGazelle(
   addBlinker(hiDetail, blinkers, -w * 0.46, 0.92, halfL + 0.03, 0.16, 0.1);
   addBlinker(hiDetail, blinkers, w * 0.46, 0.92, halfL + 0.03, 0.16, 0.1);
 
-  addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.0, 1.65, 0.46, 0.3, { heavy: true, dualRear: true, caliper: true });
+  addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.0, 1.65, 0.46, 0.3, {
+    heavy: true,
+    dualRear: true,
+    caliper: true,
+  });
 
   // Маркеры на крыше кабины. У скорой на их месте синие маячки.
   if (roofMarkers) {

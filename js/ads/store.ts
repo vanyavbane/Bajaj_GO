@@ -2,26 +2,28 @@
 import type * as THREE from 'three';
 import type { AdManagerSlot, ExternalAdProvider } from '../game-state.d.ts';
 
-export const AD_UPLOADED_SHARE = 1.0;          // 0..1 — доля загруженных материалов в показе
-export const AD_MAX_ACTIVE_VIDEOS = 2;         // максимум одновременно воспроизводимых видео
-export const AD_VIDEO_MAX_DURATION_SEC = 10;   // лимит длительности видео
-export const AD_VIDEO_MAX_SIZE_MB = 10;        // лимит размера видео
-export const AD_VIDEO_MAX_RESOLUTION = 1024;   // макс. ширина видео по горизонтали
+export const AD_UPLOADED_SHARE = 1.0; // 0..1 — доля загруженных материалов в показе
+export const AD_MAX_ACTIVE_VIDEOS = 2; // максимум одновременно воспроизводимых видео
+export const AD_VIDEO_MAX_DURATION_SEC = 10; // лимит длительности видео
+export const AD_VIDEO_MAX_SIZE_MB = 10; // лимит размера видео
+export const AD_VIDEO_MAX_RESOLUTION = 1024; // макс. ширина видео по горизонтали
 export const AD_VIDEO_ACTIVE_DISTANCE_M = 120; // дистанция, на которой видео воспроизводится
-export const AD_AUTODETECT_ENABLED = true;     // включить автообнаружение файлов
+export const AD_AUTODETECT_ENABLED = true; // включить автообнаружение файлов
 
 export const DISCOVERY_KEY = 'bajajGO_adManagerDiscovery';
 export const ENABLED_KEY = 'bajajGO_adEnabled';
 export const SHARE_KEY = 'bajajGO_adUploadedShare';
 
-export const DISCOVERY_WARNING = 'AdManager: не удалось обнаружить файлы рекламы. '
-  + 'Создайте AdManager/manifest.json со списком файлов (см. AdManager/README.txt). '
-  + 'Игра продолжит работу с процедурной рекламой.';
+export const DISCOVERY_WARNING =
+  'AdManager: не удалось обнаружить файлы рекламы. ' +
+  'Создайте AdManager/manifest.json со списком файлов (см. AdManager/README.txt). ' +
+  'Игра продолжит работу с процедурной рекламой.';
 
-export const FILE_ORIGIN_WARNING = 'AdManager: страница открыта через file://. '
-  + 'Браузер не читает AdManager/manifest.json и папки. '
-  + 'Запустите игру через HTTP (npm run dev или python -m http.server в dist/). '
-  + 'Пока остаётся процедурная реклама.';
+export const FILE_ORIGIN_WARNING =
+  'AdManager: страница открыта через file://. ' +
+  'Браузер не читает AdManager/manifest.json и папки. ' +
+  'Запустите игру через HTTP (npm run dev или python -m http.server в dist/). ' +
+  'Пока остаётся процедурная реклама.';
 
 export type AdFolderKind = 'billboards' | 'overheads';
 export type AdDiscoverySource = 'manifest' | 'listing' | 'fallback';
@@ -116,7 +118,7 @@ export const state: AdState = {
   settingsBound: false,
   updateClock: 0,
   lastBillboard: '',
-  lastOverhead: ''
+  lastOverhead: '',
 };
 
 const materialIds = new WeakMap<object, number>();

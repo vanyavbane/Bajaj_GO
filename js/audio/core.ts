@@ -4,12 +4,7 @@
  * (двигатель, окружение, погода) через общий gameplayGain. Файлы грузятся
  * лениво и кэшируются; отсутствующий MP3 никогда не роняет игру.
  * ========================================================================= */
-import {
-  AUDIO_BUS_KEYS,
-  AUDIO_FILES,
-  saveAudioSettings,
-  type AudioStorage,
-} from '../engine/sound/audio.js';
+import { AUDIO_BUS_KEYS, AUDIO_FILES, saveAudioSettings, type AudioStorage } from '../engine/sound/audio.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { st } from './state.js';
 import { fxRandom } from '../engine/random.js';

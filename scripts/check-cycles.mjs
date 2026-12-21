@@ -8,7 +8,8 @@ import path from 'node:path';
 import { parseSync } from 'vite';
 
 const root = path.join(import.meta.dirname, '..');
-const files = fs.readdirSync(path.join(root, 'js'), { recursive: true })
+const files = fs
+  .readdirSync(path.join(root, 'js'), { recursive: true })
   .map((name) => path.join('js', String(name)))
   .filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts') && !name.endsWith('.check.ts'));
 const known = new Set(files);
@@ -129,7 +130,10 @@ for (const [file, mod] of modules) {
   }
 }
 if (issues.length) {
-  console.error(`циклы: ${issues.length} опасных чтений. Вынесите значение в модуль без импортов или читайте внутри функции\n  ` + issues.join('\n  '));
+  console.error(
+    `циклы: ${issues.length} опасных чтений. Вынесите значение в модуль без импортов или читайте внутри функции\n  ` +
+      issues.join('\n  ')
+  );
   process.exit(1);
 }
 const inCycle = [...sizes.values()].filter((n) => n > 1).reduce((a, b) => a + b, 0);

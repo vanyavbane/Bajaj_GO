@@ -87,7 +87,14 @@ function hexColor(value: number): string {
 export function showBiomeBanner(biome: BiomeDef): void {
   // Въезд в локацию — обычная плашка ленты по центру, а не отдельный баннер.
   if (pushEvent) {
-    pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
+    pushEvent({
+      kind: 'land',
+      key: 'biome',
+      value: biome.short || biome.name,
+      label: 'въезд',
+      long: true,
+      silent: true,
+    });
     return;
   }
   const els = bannerEls();
@@ -209,7 +216,13 @@ function splitInfo(): SplitInfo | null {
   const ix = G.roads.interchange();
   if (!ix || !(G.started && !G.ended) || G.roads.onBridge(G.playerS)) return null;
   if (ix.goreIn > SPLIT_BANNER_AHEAD) return null;
-  return { straight: ix.straight, exit: ix.exit, side: ix.zone.branch.side, exiting: !!ix.exiting, decided: ix.goreIn < 0 };
+  return {
+    straight: ix.straight,
+    exit: ix.exit,
+    side: ix.zone.branch.side,
+    exiting: !!ix.exiting,
+    decided: ix.goreIn < 0,
+  };
 }
 
 export function updateBiome(dt: number): void {

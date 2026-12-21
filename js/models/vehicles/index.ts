@@ -122,11 +122,24 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
 
   let bounds: VehicleBounds;
   if (type === 'qute_traffic') bounds = buildQute(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else if (type === 'gazelle_flatbed' || type === 'gazelle_van') bounds = buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, type === 'gazelle_van');
+  else if (type === 'gazelle_flatbed' || type === 'gazelle_van')
+    bounds = buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, type === 'gazelle_van');
   else if (type === 'kamaz') bounds = buildKamaz(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else if (type === 'truck') bounds = buildTruck(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, paint(trailerColor(variant)));
+  else if (type === 'truck')
+    bounds = buildTruck(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, paint(trailerColor(variant)));
   else if (type === 'bus') bounds = buildBus(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else bounds = buildPassenger(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, type, idx, PASSENGER_SPECS[type]);
+  else
+    bounds = buildPassenger(
+      hiDetail,
+      loDetail,
+      bodyMat,
+      wheels,
+      frontPivots,
+      blinkers,
+      type,
+      idx,
+      PASSENGER_SPECS[type]
+    );
 
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;

@@ -60,4 +60,3 @@ export function shoulderHeight(absLat: number, lats: ShoulderLats, shoulder: Sho
   }
   return shoulder.farY;
 }
-

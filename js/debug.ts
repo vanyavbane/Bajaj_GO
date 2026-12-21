@@ -166,12 +166,14 @@ export function initDebug(): void {
       repairEvent: repairSnapshot(),
       audio: G.audio ? G.audio.snapshot() : null,
       interchange: interchangeState(),
-      render: info ? {
-        calls: info.render.calls,
-        triangles: info.render.triangles,
-        geometries: info.memory.geometries,
-        textures: info.memory.textures,
-      } : null,
+      render: info
+        ? {
+            calls: info.render.calls,
+            triangles: info.render.triangles,
+            geometries: info.memory.geometries,
+            textures: info.memory.textures,
+          }
+        : null,
       scene: G.scene ? tally() : null,
       errors: errors.slice(),
     };
@@ -266,16 +268,18 @@ export function initDebug(): void {
     const rideState = G.roads.ride;
     const road = rideState ? G.roads.net.get(rideState.roadId) : null;
     const sec = G.roads.section(G.playerS);
-    return road && rideState ? {
-      id: road.id,
-      kind: road.kind,
-      s: round(rideState.s, 1),
-      lat: round(G.laneOffset, 2),
-      left: round(sec.left, 2),
-      right: round(sec.right, 2),
-      lanes: sec.lanes.map((lane) => ({ offset: round(lane.offset, 2), direction: lane.direction, aux: lane.aux })),
-      heading: round(G.roads.embed(G.playerS, 0).heading, 4),
-    } : null;
+    return road && rideState
+      ? {
+          id: road.id,
+          kind: road.kind,
+          s: round(rideState.s, 1),
+          lat: round(G.laneOffset, 2),
+          left: round(sec.left, 2),
+          right: round(sec.right, 2),
+          lanes: sec.lanes.map((lane) => ({ offset: round(lane.offset, 2), direction: lane.direction, aux: lane.aux })),
+          heading: round(G.roads.embed(G.playerS, 0).heading, 4),
+        }
+      : null;
   }
 
   /** Ставит байк в точку маршрута, не перезапуская заезд. Только для проверок. */
@@ -405,12 +409,29 @@ export function initDebug(): void {
       const sec = G.roads.section(G.playerS);
       return Math.max(0, sec.left - G.laneOffset, G.laneOffset - sec.right);
     },
-    snapshot, ride, setKeys, frame, errors, feed, placeAtExit, exitHint,
-    replayAfterMenu, teleport, probe, forceWeather, view, startAt,
-    forceRepair, repairApproach, repairSnapshot,
+    snapshot,
+    ride,
+    setKeys,
+    frame,
+    errors,
+    feed,
+    placeAtExit,
+    exitHint,
+    replayAfterMenu,
+    teleport,
+    probe,
+    forceWeather,
+    view,
+    startAt,
+    forceRepair,
+    repairApproach,
+    repairSnapshot,
     // Скорая: активность, фаза, одометр и полоса — для проверок.
     ambulance: () => ambulanceSnapshot(),
-    startAmbulance: () => { startAmbulance(); return ambulanceSnapshot(); },
+    startAmbulance: () => {
+      startAmbulance();
+      return ambulanceSnapshot();
+    },
     resetAmbulance: () => resetAmbulance(),
     /** Дороги: где байк, маршрут, развязка и вся сеть. console.log(__bajaj.roads().text) */
     roads: () => G.roads.snapshot(),
@@ -418,9 +439,26 @@ export function initDebug(): void {
     /** Остановки на трассе: тип и место. */
     exitPool,
     // Действия игры для сценариев проверок и снимков интерфейса.
-    startGame, renderMainMenu, togglePause, closeOverlayToGame, showEcoToast, handleAccident,
-    setControlMode, setTiltSensitivity, setTiltInvert, syncControlUi, onAchievementUnlock,
-    resetTrafficVehicle, chooseGraphics, renderFrame, frameProfile, syncVehicleAndCameraVisibility, environmentStats, getSeasonPass, setGraphicsLoad, pushEvent,
+    startGame,
+    renderMainMenu,
+    togglePause,
+    closeOverlayToGame,
+    showEcoToast,
+    handleAccident,
+    setControlMode,
+    setTiltSensitivity,
+    setTiltInvert,
+    syncControlUi,
+    onAchievementUnlock,
+    resetTrafficVehicle,
+    chooseGraphics,
+    renderFrame,
+    frameProfile,
+    syncVehicleAndCameraVisibility,
+    environmentStats,
+    getSeasonPass,
+    setGraphicsLoad,
+    pushEvent,
     /** Живое состояние погоды: проверки ставят влажность напрямую. */
     weather,
     BIOMES,

@@ -69,10 +69,26 @@ export interface SeasonPassSnapshot {
 }
 
 const BASE_REWARD_PATTERN = [
-  'money', 'sticker', 'sticker', 'sticker', 'money',
-  'sticker', 'tuning', 'sticker', 'sticker', 'money',
-  'sticker', 'sticker', 'sticker', 'money', 'sticker',
-  'tuning', 'sticker', 'sticker', 'sticker', 'sticker',
+  'money',
+  'sticker',
+  'sticker',
+  'sticker',
+  'money',
+  'sticker',
+  'tuning',
+  'sticker',
+  'sticker',
+  'money',
+  'sticker',
+  'sticker',
+  'sticker',
+  'money',
+  'sticker',
+  'tuning',
+  'sticker',
+  'sticker',
+  'sticker',
+  'sticker',
 ] as const;
 
 function moneyFor(month: number, level: number): number {
@@ -98,9 +114,10 @@ export function buildSeasonPassRewards(
   for (let month = 0; month < MONTHS_IN_YEAR; month++) {
     const levels: SeasonReward[] = [];
     for (let level = 1; level <= SEASON_PASS_LEVELS; level++) {
-      const kind = level === SEASON_PASS_LEVELS
-        ? 'jackpot'
-        : BASE_REWARD_PATTERN[(level - 1 + month * 3) % BASE_REWARD_PATTERN.length];
+      const kind =
+        level === SEASON_PASS_LEVELS
+          ? 'jackpot'
+          : BASE_REWARD_PATTERN[(level - 1 + month * 3) % BASE_REWARD_PATTERN.length];
       const items: SeasonRewardItem[] = [];
 
       const addSticker = () => {

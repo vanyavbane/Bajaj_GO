@@ -36,7 +36,7 @@ registerIconLibrary('default', {
     svg.setAttribute('fill', 'currentColor');
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-  }
+  },
 });
 
 /** Экранирует текст для вставки в HTML и атрибуты. */

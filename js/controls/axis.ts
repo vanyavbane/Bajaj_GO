@@ -31,9 +31,12 @@ export const TILT_FULL_ANGLE = 25;
 export function screenOrientationAngle(): number {
   const orientation = typeof screen !== 'undefined' ? screen.orientation : null;
   const legacyOrientation = (window as Window & { orientation?: number }).orientation;
-  const angle = orientation && Number.isFinite(Number(orientation.angle))
-    ? Number(orientation.angle)
-    : (Number.isFinite(Number(legacyOrientation)) ? Number(legacyOrientation) : 0);
+  const angle =
+    orientation && Number.isFinite(Number(orientation.angle))
+      ? Number(orientation.angle)
+      : Number.isFinite(Number(legacyOrientation))
+        ? Number(legacyOrientation)
+        : 0;
   return ((Math.round(angle) % 360) + 360) % 360;
 }
 

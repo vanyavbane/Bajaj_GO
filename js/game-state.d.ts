@@ -160,14 +160,17 @@ export interface AudioManagerApi {
     filterTo?: number;
   }): void;
   playClick(): void;
-  update(dt: number, opts: {
-    speed: number;
-    maxSpeed: number;
-    gas: boolean;
-    night: boolean;
-    rpmFrac?: number;
-    gear?: number;
-  }): void;
+  update(
+    dt: number,
+    opts: {
+      speed: number;
+      maxSpeed: number;
+      gas: boolean;
+      night: boolean;
+      rpmFrac?: number;
+      gear?: number;
+    }
+  ): void;
   load(key: string): Promise<AudioBuffer | null>;
   snapshot(): {
     settings: AudioSettings;
@@ -526,7 +529,6 @@ export interface SceneryEntry {
   spin: ScenerySpin | null;
 }
 
-
 /** Общее состояние игры. Известные поля типизированы, остальные пока any. */
 /** Точка на дороге сети: дорога, s на ней, смещение от её оси. */
 export interface RoadAnchor {
@@ -607,8 +609,6 @@ export interface GameState {
     [key: string]: THREE.Material;
   };
 
-
-
   /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.ts). */
   fuelM: number;
   limpMode: boolean;
@@ -619,7 +619,6 @@ export interface GameState {
   currentScreen: string;
 
   loadLevel: number;
-
 
   /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.ts). */
   outfit: import('./outfit.js').OutfitColors;

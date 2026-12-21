@@ -43,7 +43,10 @@ function spawnDriftSmoke(isFourWheel: boolean): void {
   if (isFourWheel) {
     // Парный след из-под левого и правого задних колёс Qute (±0.68 м).
     dualTireToggle = -dualTireToggle;
-    _right.set(1, 0, 0).applyQuaternion(G.bikeRoot.quaternion).multiplyScalar(dualTireToggle * 0.68);
+    _right
+      .set(1, 0, 0)
+      .applyQuaternion(G.bikeRoot.quaternion)
+      .multiplyScalar(dualTireToggle * 0.68);
     _base.add(_right);
   }
   _base.y = Math.max(G.roads.y(G.playerS) + 0.15, _base.y - 0.45);

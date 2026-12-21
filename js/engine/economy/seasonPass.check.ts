@@ -26,12 +26,15 @@ const seenStickers = new Set<string>();
 for (let m = 0; m < MONTHS_IN_YEAR; m++) {
   assert(table[m].length === SEASON_PASS_LEVELS, `в месяце ${m} 21 уровень`);
   const l10 = table[m][TOW_TOKEN_LEVEL - 1];
-  assert(l10.items.some((it) => it.kind === 'tow'), 'на L10 всегда жетон эвакуатора');
+  assert(
+    l10.items.some((it) => it.kind === 'tow'),
+    'на L10 всегда жетон эвакуатора'
+  );
   const l21 = table[m][SEASON_PASS_LEVELS - 1];
   assert(
-    l21.items.some((it) => it.kind === 'sticker')
-      && l21.items.some((it) => it.kind === 'money')
-      && l21.items.some((it) => it.kind === 'tuning'),
+    l21.items.some((it) => it.kind === 'sticker') &&
+      l21.items.some((it) => it.kind === 'money') &&
+      l21.items.some((it) => it.kind === 'tuning'),
     'на L21 всегда джекпот: наклейка + деньги + тюнинг'
   );
   for (const reward of table[m]) {
@@ -53,14 +56,20 @@ const migrated = normalizeSeasonPassState(
 assert(migrated.version === 2, 'версия мигрирована на v2');
 assert(migrated.level === 3 && migrated.progressM === 0, 'v1 6100 м -> L3 с нулевым остатком');
 assert(migrated.claimed['0-1'] === true, 'массив claimed перенесён в словарь');
-assert(migrated.unlockedCosmetics.length === 1 && migrated.unlockedCosmetics[0] === 's1', 'неизвестные наклейки отфильтрованы');
+assert(
+  migrated.unlockedCosmetics.length === 1 && migrated.unlockedCosmetics[0] === 's1',
+  'неизвестные наклейки отфильтрованы'
+);
 
 // 4. Начисление метров: перенос остатка между уровнями и потолок на L21.
 const fresh = normalizeSeasonPassState(null, () => true, '2026-12');
 const step1 = advanceSeasonMeters(fresh, 11000); // 5000 (L1) + 5500 (L2) + 500 остаток
 assert(step1.level === 2 && step1.progressM === 500 && step1.opened === 2, 'перенос остатка через 2 уровня');
 const capped = advanceSeasonMeters({ ...fresh, level: 20, progressM: 0 }, 999999);
-assert(capped.level === SEASON_PASS_LEVELS && capped.progressM === 0 && capped.opened === 1, 'потолок L21 с progressM = 0');
+assert(
+  capped.level === SEASON_PASS_LEVELS && capped.progressM === 0 && capped.opened === 1,
+  'потолок L21 с progressM = 0'
+);
 const noop = advanceSeasonMeters(fresh, -100);
 assert(noop.level === 0 && noop.progressM === 0 && noop.opened === 0, 'отрицательные метры игнорируются');
 

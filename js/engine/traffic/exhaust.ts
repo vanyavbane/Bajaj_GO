@@ -7,20 +7,20 @@
 /** Параметры эффекта: сюда крутить частоту, жизнь и размер дыма. */
 export const EXHAUST_PARAMS = {
   /** Доля дымящих грузовиков при каждом рождении из пула. */
-  truckSmokeChance: 0.30,
+  truckSmokeChance: 0.3,
   /** Доля дымящих легковых при каждом рождении из пула. */
-  carSmokeChance: 0.10,
+  carSmokeChance: 0.1,
   /** Общий пул частиц на всю сцену. */
   maxParticles: 220,
   /** Интервал между частицами одной машины, секунды. */
   spawnMinS: 0.11,
-  spawnMaxS: 0.20,
+  spawnMaxS: 0.2,
   /** Сколько живёт одна частица, секунды. */
   lifeMinS: 0.85,
   lifeMaxS: 1.55,
   /** Начальный диаметр частицы, метры. */
   startSizeMinM: 0.16,
-  startSizeMaxM: 0.30,
+  startSizeMaxM: 0.3,
   /** Во сколько раз частица вырастает к концу жизни. */
   growthPerLife: 1.7,
   /** Начальная непрозрачность. */
@@ -42,22 +42,14 @@ export const EXHAUST_PARAMS = {
 } as const;
 
 /** Тяжёлые машины: у них доля дыма 30 %, у остальных — 10 %. */
-const TRUCK_TYPES = new Set([
-  'kamaz',
-  'truck',
-  'bus',
-  'gazelle_flatbed',
-  'gazelle_van',
-]);
+const TRUCK_TYPES = new Set(['kamaz', 'truck', 'bus', 'gazelle_flatbed', 'gazelle_van']);
 
 export function isTruckTraffic(type: string): boolean {
   return TRUCK_TYPES.has(type);
 }
 
 export function smokeChanceFor(type: string): number {
-  return isTruckTraffic(type)
-    ? EXHAUST_PARAMS.truckSmokeChance
-    : EXHAUST_PARAMS.carSmokeChance;
+  return isTruckTraffic(type) ? EXHAUST_PARAMS.truckSmokeChance : EXHAUST_PARAMS.carSmokeChance;
 }
 
 /**

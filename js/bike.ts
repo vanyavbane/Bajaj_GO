@@ -2,9 +2,32 @@ import * as THREE from 'three';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeStats } from './game-state.d.ts';
 import { G } from './state.js';
-import { bikeThirdPersonRider, bikeThirdPersonRig, bikeThirdPersonVariants, bikeVariantGroups, buildMotorcycle, frontSteerGroup, frontWheelGroup, rearWheelGroup } from './models/motorcycle/index.js';
+import {
+  bikeThirdPersonRider,
+  bikeThirdPersonRig,
+  bikeThirdPersonVariants,
+  bikeVariantGroups,
+  buildMotorcycle,
+  frontSteerGroup,
+  frontWheelGroup,
+  rearWheelGroup,
+} from './models/motorcycle/index.js';
 import { buildQuteExterior, quteWheels } from './models/qute.js';
-import { avengerCockpitGroup, avengerCockpitTankGroup, bikeCockpitDashScreen, bikeCockpitGroup, bikeCockpitHandlebarGroup, bikeCockpitTankGroup, boxerCockpitGroup, boxerCockpitTankGroup, buildCockpits, dominarCockpitGroup, dominarCockpitTankGroup, pulsarCockpitGroup, roundDashBezelGroup } from './models/cockpit.js';
+import {
+  avengerCockpitGroup,
+  avengerCockpitTankGroup,
+  bikeCockpitDashScreen,
+  bikeCockpitGroup,
+  bikeCockpitHandlebarGroup,
+  bikeCockpitTankGroup,
+  boxerCockpitGroup,
+  boxerCockpitTankGroup,
+  buildCockpits,
+  dominarCockpitGroup,
+  dominarCockpitTankGroup,
+  pulsarCockpitGroup,
+  roundDashBezelGroup,
+} from './models/cockpit.js';
 import { getBikeTuningRecord, selectedBike } from './catalog.js';
 
 export let dashCtx: CanvasRenderingContext2D;
@@ -168,9 +191,15 @@ export function initBike(): void {
       frontSteerGroup.position.z = -1.42;
       frontWheelGroup.position.z = 0;
       for (const group of [
-        bikeCockpitGroup, bikeCockpitHandlebarGroup, pulsarCockpitGroup,
-        avengerCockpitGroup, boxerCockpitGroup, dominarCockpitGroup,
-        bikeCockpitTankGroup, boxerCockpitTankGroup, avengerCockpitTankGroup,
+        bikeCockpitGroup,
+        bikeCockpitHandlebarGroup,
+        pulsarCockpitGroup,
+        avengerCockpitGroup,
+        boxerCockpitGroup,
+        dominarCockpitGroup,
+        bikeCockpitTankGroup,
+        boxerCockpitTankGroup,
+        avengerCockpitTankGroup,
         dominarCockpitTankGroup,
       ]) {
         if (group) group.visible = false;
@@ -223,9 +252,14 @@ export function initBike(): void {
     const discs = (bike.tuneUpgradedBrakesGroup.userData.discs as THREE.Object3D[] | undefined) ?? [];
     if (isWalkerBike(selectedBike())) {
       for (const group of [
-        bike.tuneUpgradedBrakesGroup, bike.tuneZeroFilterGroup, bike.tuneCarbReplaceGroup,
-        bike.tuneCarbScrewMesh, bike.tuneIridiumPlugGroup, bike.tuneSprocketMesh,
-        bike.tuneChainGuard, bike.tuneBikeWindshieldExt,
+        bike.tuneUpgradedBrakesGroup,
+        bike.tuneZeroFilterGroup,
+        bike.tuneCarbReplaceGroup,
+        bike.tuneCarbScrewMesh,
+        bike.tuneIridiumPlugGroup,
+        bike.tuneSprocketMesh,
+        bike.tuneChainGuard,
+        bike.tuneBikeWindshieldExt,
       ]) {
         if (group) group.visible = false;
       }

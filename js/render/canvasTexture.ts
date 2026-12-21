@@ -10,7 +10,7 @@ export function createCanvasTexture(
   drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   repeatX = 1,
   repeatY = 1,
-  isSRGB = true,
+  isSRGB = true
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w;
@@ -32,7 +32,18 @@ export function createCanvasTexture(
   return tex;
 }
 
-const plateTexts = ['А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78', 'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52'];
+const plateTexts = [
+  'А123ВС 77',
+  'В456ЕК 50',
+  'Е789МН 99',
+  'К321ОР 47',
+  'М654СТ 78',
+  'Н987УХ 23',
+  'О147АВ 116',
+  'Р258ВЕ 61',
+  'С369КМ 36',
+  'Т741НР 52',
+];
 const plateMatCache = new Map<string, THREE.MeshStandardMaterial>();
 /** Материал номера: один на текст, текст детерминирован по id транспорта. */
 export function getPlateMat(key = ''): THREE.MeshStandardMaterial {

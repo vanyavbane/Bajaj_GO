@@ -7,8 +7,13 @@
 import { canvasFont, iconPaths } from '@bajajgo/design';
 import type * as THREE from 'three';
 import {
-  EXIT_HINT_ICONS, EXIT_HINT_LABELS, EXIT_META, EXIT_TYPES,
-  type ExitType, isHospitalExit, isRestaurantExit
+  EXIT_HINT_ICONS,
+  EXIT_HINT_LABELS,
+  EXIT_META,
+  EXIT_TYPES,
+  type ExitType,
+  isHospitalExit,
+  isRestaurantExit,
 } from '../catalog.js';
 import { createCanvasTexture } from '../../render/canvasTexture.js';
 
@@ -44,14 +49,7 @@ function fitFontSize(
   return size;
 }
 
-function roundRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-): void {
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);

@@ -53,7 +53,13 @@ export class RouteView {
       if (!leg || !net.has(leg.roadId)) break;
       const length = leg.exitS - leg.entryS;
       (legs[0] as RouteLeg).shiftIn = leg.shiftOut;
-      legs.unshift({ road: net.get(leg.roadId), odoFrom: odoFrom - length, odoTo: odoFrom, sFrom: leg.entryS, shiftIn: 0 });
+      legs.unshift({
+        road: net.get(leg.roadId),
+        odoFrom: odoFrom - length,
+        odoTo: odoFrom,
+        sFrom: leg.entryS,
+        shiftIn: 0,
+      });
       odoFrom -= length;
     }
     // Впереди — куда ведёт сеть. hold — стык для lat до увода полосы.
@@ -62,7 +68,13 @@ export class RouteView {
     for (const event of next.events) {
       const odoAt = last.odoFrom + (event.fromS - last.sFrom);
       last.odoTo = odoAt;
-      last = { road: net.get(event.to), odoFrom: odoAt, odoTo: Infinity, sFrom: event.hold.toS, shiftIn: event.hold.shift };
+      last = {
+        road: net.get(event.to),
+        odoFrom: odoAt,
+        odoTo: Infinity,
+        sFrom: event.hold.toS,
+        shiftIn: event.hold.shift,
+      };
       legs.push(last);
     }
     this.legs = legs;

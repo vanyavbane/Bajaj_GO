@@ -41,8 +41,17 @@ type BoxSpec = readonly [number, number, number, THREE.Material, number, number,
 const SIDES = [-1, 1] as const;
 
 function addBox(
-  target: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material,
-  x: number, y: number, z: number, rx = 0, ry = 0, rz = 0
+  target: THREE.Object3D,
+  w: number,
+  h: number,
+  d: number,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  ry = 0,
+  rz = 0
 ): THREE.Mesh {
   const m = new THREE.Mesh(box(w, h, d), mat);
   m.position.set(x, y, z);
@@ -56,8 +65,17 @@ function addBoxes(target: THREE.Object3D, list: readonly BoxSpec[]): void {
 }
 
 function addCyl(
-  target: THREE.Object3D, rt: number, rb: number, h: number, mat: THREE.Material,
-  x: number, y: number, z: number, rx = 0, rz = 0, seg = 10
+  target: THREE.Object3D,
+  rt: number,
+  rb: number,
+  h: number,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  rz = 0,
+  seg = 10
 ): THREE.Mesh {
   const m = new THREE.Mesh(cylinder(rt, rb, h, seg), mat);
   m.position.set(x, y, z);
@@ -67,8 +85,18 @@ function addCyl(
 }
 
 function addTorus(
-  target: THREE.Object3D, radius: number, tube: number, mat: THREE.Material,
-  x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, rSeg = 5, tSeg = 20
+  target: THREE.Object3D,
+  radius: number,
+  tube: number,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  ry = 0,
+  rz = 0,
+  rSeg = 5,
+  tSeg = 20
 ): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, rSeg, tSeg), mat);
   m.position.set(x, y, z);
@@ -77,12 +105,31 @@ function addTorus(
   return m;
 }
 
-function addRoundMirror(target: THREE.Object3D, x: number, y: number, z: number, r: number, depth: number, glassR: number, glassDepth: number, glassDz: number): void {
+function addRoundMirror(
+  target: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  depth: number,
+  glassR: number,
+  glassDepth: number,
+  glassDz: number
+): void {
   addCyl(target, r, r, depth, G.M.chrome, x, y, z, Math.PI / 2, 0, 12);
   addCyl(target, glassR, glassR, glassDepth, G.M.glass, x, y, z + glassDz, Math.PI / 2, 0, 12);
 }
 
-function addRoundHeadlight(target: THREE.Object3D, y: number, z: number, r: number, len: number, lensR: number, bezelR: number, bezelTube: number): void {
+function addRoundHeadlight(
+  target: THREE.Object3D,
+  y: number,
+  z: number,
+  r: number,
+  len: number,
+  lensR: number,
+  bezelR: number,
+  bezelTube: number
+): void {
   addCyl(target, r, r - 0.01, len, G.M.chrome, 0, y, z, Math.PI / 2);
   addCyl(target, lensR, lensR, 0.03, G.M.headlightMat, 0, y, z - len * 0.5, Math.PI / 2);
   addTorus(target, bezelR, bezelTube, G.M.chrome, 0, y, z - len * 0.5 - 0.01);
@@ -164,7 +211,11 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
     addTorus(neon, 0.042, 0.005, M.neonCyan, vx, -0.34, -0.9, 0, Math.PI / 2);
   }
 
-  for (const [x, w, h] of [[0.34, 0.12, 0.13], [0.12, 0.11, 0.14], [-0.18, 0.11, 0.12]]) {
+  for (const [x, w, h] of [
+    [0.34, 0.12, 0.13],
+    [0.12, 0.11, 0.14],
+    [-0.18, 0.11, 0.12],
+  ]) {
     const pedal = childGroup(q);
     pedal.position.set(x, -0.47, -0.62);
     addBoxes(pedal, [
@@ -197,7 +248,19 @@ function buildQuteCockpit(quteDashMat: THREE.Material): THREE.Mesh {
   const r = 0.215;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    addBox(wheel, 0.125, 0.042, 0.042, i === 3 ? accentMat : M.mattePlastic, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a + Math.PI / 2);
+    addBox(
+      wheel,
+      0.125,
+      0.042,
+      0.042,
+      i === 3 ? accentMat : M.mattePlastic,
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      0,
+      0,
+      0,
+      a + Math.PI / 2
+    );
   }
   addTorus(wheel, r, 0.013, M.rubber, 0, 0, 0.006, 0, 0, 0, 4, 24);
   addCyl(wheel, 0.068, 0.068, 0.048, M.metalDark, 0, 0, 0, Math.PI / 2);
@@ -225,7 +288,10 @@ export function buildCockpits() {
   quteCockpitGroup = childGroup(riderPivot);
 
   const bikeDashMat = new THREE.MeshBasicMaterial({
-    map: dashTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    map: dashTex,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const quteDashMat = new THREE.MeshBasicMaterial({ map: dashTex });
   const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
@@ -363,7 +429,20 @@ export function buildCockpits() {
   // Хром-ободки круглых приборов (видны только при hudStyle === 'round').
   roundDashBezelGroup = childGroup(bikeCockpitGroup);
   addTorus(roundDashBezelGroup, 0.119, 0.009, M.chrome, -0.145, -0.375, -0.807, -0.22, 0, 0, 6, 22);
-  roundDashBezelGroup.userData.odoBezel = addTorus(roundDashBezelGroup, 0.104, 0.009, M.chrome, 0.131, -0.375, -0.807, -0.22, 0, 0, 6, 22);
+  roundDashBezelGroup.userData.odoBezel = addTorus(
+    roundDashBezelGroup,
+    0.104,
+    0.009,
+    M.chrome,
+    0.131,
+    -0.375,
+    -0.807,
+    -0.22,
+    0,
+    0,
+    6,
+    22
+  );
   roundDashBezelGroup.visible = false;
 
   quteSteeringWheelPivot = new THREE.Group();

@@ -25,7 +25,7 @@ export function buildKamaz(
   wheels: THREE.Group[],
   frontPivots: THREE.Group[],
   blinkers: THREE.Object3D[],
-  idx: number,
+  idx: number
 ): VehicleBounds {
   const w = 3.9;
   const halfW = w / 2;

@@ -87,7 +87,7 @@ function isLaneClear(
   lat: number,
   rangeM: number,
   ignore?: TrafficCar,
-  checkTarget = false,
+  checkTarget = false
 ): boolean {
   for (const car of G.trafficPool) {
     if (car === ignore || !car.active || car.roadId !== roadId) continue;
@@ -172,7 +172,10 @@ function askTrafficToYield(a: Ambulance): void {
     const lanes = road?.section(car.roadS).lanes;
     const here = lanes?.[car.laneIdx];
     if (!road || !lanes || !here || here.direction !== 'with') continue;
-    const alt = besideWithLane(lanes.filter((lane) => lane.aux == null && lane.direction === 'with'), here.index);
+    const alt = besideWithLane(
+      lanes.filter((lane) => lane.aux == null && lane.direction === 'with'),
+      here.index
+    );
     if (alt?.direction === 'with' && isLaneClear(car.roadId, car.roadS, alt.offset, 24, car)) {
       car.targetLaneIdx = alt.index;
       car.changingLane = true;
@@ -208,8 +211,10 @@ export function resetAmbulance(): void {
 export function startAmbulance(): void {
   resetAmbulance();
   const model = ambulanceModel();
-  const spawnS = G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M
-    + ambulanceRandom() * (AMBULANCE_SPAWN_AHEAD_MAX_M - AMBULANCE_SPAWN_AHEAD_MIN_M);
+  const spawnS =
+    G.playerS +
+    AMBULANCE_SPAWN_AHEAD_MIN_M +
+    ambulanceRandom() * (AMBULANCE_SPAWN_AHEAD_MAX_M - AMBULANCE_SPAWN_AHEAD_MIN_M);
   const at = G.roads.locate(spawnS);
   const place = at.s > at.road.length ? G.roads.locate(G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M) : at;
   const lane = pickLane(coreLanes(place.road, place.s));
@@ -346,16 +351,18 @@ export function updateAmbulance(dt: number): void {
   // Байк задел скорую — смерть сразу, без окна лекарств и продолжения заезда.
   if (a.s != null) {
     const hitLat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
-    if (ambulanceContact({
-      dS: Math.abs(a.s - G.playerS),
-      dLat: Math.abs(hitLat - G.laneOffset),
-      airborne: G.jumpState.airborne,
-      height: G.jumpState.height,
-      halfLength: a.model.halfLength,
-      halfWidth: a.model.halfWidth,
-      roofHeight: a.model.roofHeight,
-      playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
-    })) {
+    if (
+      ambulanceContact({
+        dS: Math.abs(a.s - G.playerS),
+        dLat: Math.abs(hitLat - G.laneOffset),
+        airborne: G.jumpState.airborne,
+        height: G.jumpState.height,
+        halfLength: a.model.halfLength,
+        halfWidth: a.model.halfWidth,
+        roofHeight: a.model.roofHeight,
+        playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
+      })
+    ) {
       crashGame();
       return;
     }
@@ -367,8 +374,13 @@ export function updateAmbulance(dt: number): void {
   setBeaconGlow(a.model, lightsOn ? ambulanceBeacon(a.state.beaconT) : LIGHTS_OFF);
 
   // Мягкий коридор: пока игрок позади скорой, lane-assist держит его в её полосе.
-  if (lightsOn && a.s != null && G.playerS < a.s && a.s - G.playerS < PLAYER_CORRIDOR_M
-      && ambulanceLeadCorridor(G.playerS, a.s)) {
+  if (
+    lightsOn &&
+    a.s != null &&
+    G.playerS < a.s &&
+    a.s - G.playerS < PLAYER_CORRIDOR_M &&
+    ambulanceLeadCorridor(G.playerS, a.s)
+  ) {
     const lat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
     a.assist = lat;
     G.laneAssistTarget = lat;
@@ -381,10 +393,7 @@ export function updateAmbulance(dt: number): void {
     resetAmbulance();
     return;
   }
-  placeOnNetwork(
-    a.model.root, nowRoad, a.roadS, a.lateralOffset, 0.02,
-    a.steerAngle * 0.25, 0, -a.steerAngle * 0.08,
-  );
+  placeOnNetwork(a.model.root, nowRoad, a.roadS, a.lateralOffset, 0.02, a.steerAngle * 0.25, 0, -a.steerAngle * 0.08);
 
   // Ушла на дорогу вне маршрута и скрылась из виду — только тогда заканчиваем.
   if (a.s == null) {

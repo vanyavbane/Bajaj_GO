@@ -5,9 +5,8 @@
 // Запуск: npm run longrun. LONGRUN_SHORT=1 — три развязки вместо пяти (для e2e).
 import { openGame } from './headless.mjs';
 
-const PLAN = process.env.LONGRUN_SHORT === '1'
-  ? ['exit', 'straight', 'exit']
-  : ['exit', 'exit', 'straight', 'exit', 'straight'];
+const PLAN =
+  process.env.LONGRUN_SHORT === '1' ? ['exit', 'straight', 'exit'] : ['exit', 'exit', 'straight', 'exit', 'straight'];
 
 /** Один проезд развязки: подъезд за 150 м, руль клавишами, до 250 м после выхода. */
 const PASS = `async (mode) => {
@@ -94,7 +93,8 @@ try {
     const row = await cdp.evaluate(`(${PASS})(${JSON.stringify(mode)})`, 120000);
     rows.push(row);
     console.log(JSON.stringify(row));
-    if (row.lost) failures.push(`${mode}: байк потерял дорогу ${row.lost.roadId}, чистки ${JSON.stringify(row.pruneLog)}`);
+    if (row.lost)
+      failures.push(`${mode}: байк потерял дорогу ${row.lost.roadId}, чистки ${JSON.stringify(row.pruneLog)}`);
     if (row.errors.length) failures.push(`${mode}: ошибки ${JSON.stringify(row.errors)}`);
     if (mode === 'exit' && !row.tookRamp) failures.push(`${mode}: не попал на съезд`);
     if (mode === 'straight' && row.tookRamp) failures.push(`${mode}: ушёл на съезд`);

@@ -22,22 +22,26 @@ export function renderPauseMenu(): void {
   if (G.started && !G.ended) G.currentScreen = 'playing';
   const order = eco.order;
 
-  showScreen('sheet', sheet({
-    title: 'Пауза',
-    kicker: 'Заезд приостановлен · таймеры стоят',
-    icon: 'pause-fill',
-    body: stats([
-      { label: 'Пробег', value: runDistance(G.distance) },
-      { label: 'Заработано', value: `+${rubles(creditRun(G.score, G.bankedOrderRun))}`, tone: 'gold' },
-      { label: 'Топливо', value: `${Math.round(fuelPercent())}%` },
-      ...(order ? [{ label: order.restaurant, value: formatClock(order.timeLeft), tone: 'signal' as const }] : [])
-    ]),
-    actions: button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'Продолжить' })
-      + pair(
-        button({ id: 'pause-settings', icon: 'gear', label: 'Настройки' }),
-        button({ id: 'pause-menu', label: 'В меню' })
-      )
-  }));
+  showScreen(
+    'sheet',
+    sheet({
+      title: 'Пауза',
+      kicker: 'Заезд приостановлен · таймеры стоят',
+      icon: 'pause-fill',
+      body: stats([
+        { label: 'Пробег', value: runDistance(G.distance) },
+        { label: 'Заработано', value: `+${rubles(creditRun(G.score, G.bankedOrderRun))}`, tone: 'gold' },
+        { label: 'Топливо', value: `${Math.round(fuelPercent())}%` },
+        ...(order ? [{ label: order.restaurant, value: formatClock(order.timeLeft), tone: 'signal' as const }] : []),
+      ]),
+      actions:
+        button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'Продолжить' }) +
+        pair(
+          button({ id: 'pause-settings', icon: 'gear', label: 'Настройки' }),
+          button({ id: 'pause-menu', label: 'В меню' })
+        ),
+    })
+  );
 
   $('pause-resume').addEventListener('click', resumeGame);
   $('pause-menu').addEventListener('click', exitToMenuFromPause);
@@ -61,7 +65,7 @@ export function togglePause(): void {
 export function resumeGame(): void {
   G.paused = false;
   G.audio.setPaused(false);
-  G.currentScreen = (G.started && !G.ended) ? 'playing' : 'main';
+  G.currentScreen = G.started && !G.ended ? 'playing' : 'main';
   const overlay = $('overlay');
   overlay.style.display = 'none';
   overlay.innerHTML = '';

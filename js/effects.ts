@@ -175,7 +175,6 @@ export function clearFeed(): void {
   G.$('event-feed').replaceChildren();
 }
 
-
 export function tickJumpParticles(dt: number): void {
   for (const p of jumpParticles) {
     if (p.life > 0) {
@@ -192,8 +191,8 @@ export function tickJumpParticles(dt: number): void {
 }
 
 /* ---------- Slow-Mo при перелётах через 3+ машины ---------- */
-const SLOWMO_TARGET = 0.4;      // время мира замедляется до 40%
-const SLOWMO_MAX_SECONDS = 6;   // страховка, чтобы эффект не завис
+const SLOWMO_TARGET = 0.4; // время мира замедляется до 40%
+const SLOWMO_MAX_SECONDS = 6; // страховка, чтобы эффект не завис
 let slowMoActive = false;
 let slowMoEnding = false;
 let slowMoUsedThisJump = false;

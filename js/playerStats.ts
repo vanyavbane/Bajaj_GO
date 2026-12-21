@@ -148,12 +148,18 @@ export function getPlayerStats(): PlayerStatsSnapshot {
 
 export function trackMaxCombo(combo: number): void {
   const n = toNonNegativeInt(combo, 0);
-  if (n > stats.maxCombo) { stats.maxCombo = n; markDirty(); }
+  if (n > stats.maxCombo) {
+    stats.maxCombo = n;
+    markDirty();
+  }
 }
 
 export function trackMaxSpeed(speedKmh: number): void {
   const n = toNonNegativeNum(speedKmh, 0);
-  if (n > stats.maxSpeedKmh) { stats.maxSpeedKmh = n; markDirty(); }
+  if (n > stats.maxSpeedKmh) {
+    stats.maxSpeedKmh = n;
+    markDirty();
+  }
 }
 
 export function trackFlightDistance(meters: number): void {
@@ -177,12 +183,30 @@ export function trackStoppieDistance(meters: number): void {
   markDirty();
 }
 
-export function trackStoRepair(): void { stats.stoRepairs += 1; markDirty(); }
-export function trackFuelTowCall(): void { stats.fuelTowCalls += 1; markDirty(); }
-export function trackFuelTowRefusal(): void { stats.fuelTowRefusals += 1; markDirty(); }
-export function trackBikeBought(): void { stats.bikesBought += 1; markDirty(); }
-export function trackSuccessfulDelivery(): void { stats.successfulDeliveries += 1; markDirty(); }
-export function trackRampChoice(): void { stats.rampChoices += 1; markDirty(); }
+export function trackStoRepair(): void {
+  stats.stoRepairs += 1;
+  markDirty();
+}
+export function trackFuelTowCall(): void {
+  stats.fuelTowCalls += 1;
+  markDirty();
+}
+export function trackFuelTowRefusal(): void {
+  stats.fuelTowRefusals += 1;
+  markDirty();
+}
+export function trackBikeBought(): void {
+  stats.bikesBought += 1;
+  markDirty();
+}
+export function trackSuccessfulDelivery(): void {
+  stats.successfulDeliveries += 1;
+  markDirty();
+}
+export function trackRampChoice(): void {
+  stats.rampChoices += 1;
+  markDirty();
+}
 
 export function trackBiomeVisitByIndex(index: number): void {
   const biome = BIOMES[index];
@@ -234,10 +258,19 @@ export function initPlayerStats(): void {
   const saved = readJsonStorage<unknown>(STATS_KEY, null);
   if (saved) stats = normalizeStats(saved, ownedBikes.length);
 
-  addEventListener('pagehide', () => { creditRunBiomeDistance(); savePlayerStats(true); });
-  addEventListener('beforeunload', () => { creditRunBiomeDistance(); savePlayerStats(true); });
+  addEventListener('pagehide', () => {
+    creditRunBiomeDistance();
+    savePlayerStats(true);
+  });
+  addEventListener('beforeunload', () => {
+    creditRunBiomeDistance();
+    savePlayerStats(true);
+  });
   addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { creditRunBiomeDistance(); savePlayerStats(true); }
+    if (document.visibilityState === 'hidden') {
+      creditRunBiomeDistance();
+      savePlayerStats(true);
+    }
   });
 
   // Засчитываем уже посещённые биомы из существующих счётчиков.

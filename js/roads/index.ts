@@ -21,7 +21,17 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import { anchorAt, anchorOdo, anchorPoint, anchorRoad, placeAtAnchor } from './anchor.js';
-import { NOMINAL_WIDTH, cityWeight, dominant, embankmentWeight, hospitalAllowed, mkadWeight, poiAllowed, weight, weights } from './biomes.js';
+import {
+  NOMINAL_WIDTH,
+  cityWeight,
+  dominant,
+  embankmentWeight,
+  hospitalAllowed,
+  mkadWeight,
+  poiAllowed,
+  weight,
+  weights,
+} from './biomes.js';
 import { pruneLog, snapshot } from './debug.js';
 import { reset, step } from './drive.js';
 import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry.js';
@@ -32,7 +42,11 @@ import { clear, offRoute } from './space.js';
 import { world } from './world.js';
 
 /** Сеть, поездка и маршрут байка. До первого reset их нет — сажаем байк на сеть. */
-function seated(): { net: NonNullable<typeof world.net>; ride: NonNullable<typeof world.ride>; trip: NonNullable<typeof world.trip> } {
+function seated(): {
+  net: NonNullable<typeof world.net>;
+  ride: NonNullable<typeof world.ride>;
+  trip: NonNullable<typeof world.trip>;
+} {
   if (!world.net || !world.ride || !world.trip) reset();
   const { net, ride, trip } = world;
   if (!net || !ride || !trip) throw new Error('дороги: reset не посадил байк на сеть');

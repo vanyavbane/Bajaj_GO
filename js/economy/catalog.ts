@@ -68,7 +68,7 @@ export const RESTAURANTS: RestaurantInfo[] = [
   { name: 'Burger King', badge: 'BK', icon: 'basket', color: '#d62300' },
   { name: 'Суши Wok', badge: 'WOK', icon: 'cup-hot', color: '#ff6b00' },
   { name: 'Додо Пицца', badge: 'ДОДО', icon: 'cake2', color: '#ff5a00' },
-  { name: 'Пицца Хат', badge: 'PH', icon: 'cake', color: '#e4002b' }
+  { name: 'Пицца Хат', badge: 'PH', icon: 'cake', color: '#e4002b' },
 ];
 
 // Каждый ресторан — отдельная остановка со своим типом rest_0…rest_6.
@@ -79,10 +79,10 @@ export const EXIT_TYPES: ExitType[] = [...SERVICE_EXIT_TYPES, HOSPITAL_EXIT_TYPE
 
 /** Щит остановки: заголовок, подпись, плашка и цвет. */
 export const EXIT_META: Record<string, ExitMetaInfo> = {
-  fuel:     { title: 'АЗС',      sub: 'ДО 50 КМ/Ч',    badge: 'FUEL' },
-  sto:      { title: 'СТО',      sub: 'ДО 50 КМ/Ч',    badge: 'STO' },
-  tuning:   { title: 'ТЮНИНГ',   sub: 'ДО 50 КМ/Ч',    badge: 'TUNE' },
-  hospital: { title: 'БОЛЬНИЦА', sub: 'ДО 50 КМ/Ч',    badge: 'СКОРАЯ', color: '#e53935' }
+  fuel: { title: 'АЗС', sub: 'ДО 50 КМ/Ч', badge: 'FUEL' },
+  sto: { title: 'СТО', sub: 'ДО 50 КМ/Ч', badge: 'STO' },
+  tuning: { title: 'ТЮНИНГ', sub: 'ДО 50 КМ/Ч', badge: 'TUNE' },
+  hospital: { title: 'БОЛЬНИЦА', sub: 'ДО 50 КМ/Ч', badge: 'СКОРАЯ', color: '#e53935' },
 };
 for (let i = 0; i < RESTAURANTS.length; i++) {
   const r = RESTAURANTS[i];
@@ -90,7 +90,7 @@ for (let i = 0; i < RESTAURANTS.length; i++) {
     title: r.name.toUpperCase(),
     sub: 'ДОСТАВКА ЕДЫ',
     badge: r.badge,
-    color: r.color
+    color: r.color,
   };
 }
 
@@ -99,13 +99,13 @@ export const EXIT_HINT_ICONS: Record<string, string> = {
   fuel: 'fuel-pump',
   sto: 'wrench',
   tuning: 'tools',
-  hospital: 'hospital'
+  hospital: 'hospital',
 };
 export const EXIT_HINT_LABELS: Record<string, string> = {
   fuel: 'АЗС',
   sto: 'СТО',
   tuning: 'ТЮНИНГ',
-  hospital: 'БОЛЬНИЦА'
+  hospital: 'БОЛЬНИЦА',
 };
 for (let i = 0; i < RESTAURANTS.length; i++) {
   EXIT_HINT_ICONS[`rest_${i}`] = RESTAURANTS[i].icon;
@@ -129,7 +129,7 @@ export function restaurantIndex(type: unknown): number {
 /** Награда за заказ: база × (0.30 + 0.45 × доля оставшегося времени). */
 export function orderPayout(order: Pick<DeliveryOrder, 'timeLeft' | 'timeLimit' | 'baseReward'>): number {
   const frac = Math.max(0, Math.min(1, order.timeLeft / order.timeLimit));
-  return Math.round(order.baseReward * (0.30 + 0.45 * frac));
+  return Math.round(order.baseReward * (0.3 + 0.45 * frac));
 }
 
 export function formatClock(sec: number): string {

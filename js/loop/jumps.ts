@@ -67,13 +67,15 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
   for (const ramp of G.rampsPool) {
     const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
     const rampLat = ramp.lateralOffset;
-    const contact = !G.jumpState.airborne && rampUnderBike(G.playerS, prevS, bikeLat, {
-      s: ramp.s,
-      length: ramp.length,
-      width: ramp.width,
-      height: ramp.height,
-      lateralOffset: rampLat,
-    });
+    const contact =
+      !G.jumpState.airborne &&
+      rampUnderBike(G.playerS, prevS, bikeLat, {
+        s: ramp.s,
+        length: ramp.length,
+        width: ramp.width,
+        height: ramp.height,
+        lateralOffset: rampLat,
+      });
     if (contact) {
       surfaceRampHeight = contact.height;
 
@@ -82,7 +84,7 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         G.jumpState.airborne = true;
         G.jumpState.height = surfaceRampHeight + 0.08;
         G.jumpState.vy = jumpLaunchVy(G.speed, bike.massFactor);
-        G.jumpState.pitch = 0.20;
+        G.jumpState.pitch = 0.2;
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;

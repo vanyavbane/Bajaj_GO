@@ -53,22 +53,28 @@ export function handleAccident(car?: TrafficCar | null): void {
   G.speed = Math.max(0, G.speed * 0.2);
   const canPay = G.bankPoints >= MEDKIT_PRICE;
 
-  openModal(sheet({
-    title: 'ДТП',
-    kicker: `Заказ «${order.restaurant}» в пути`,
-    icon: 'exclamation-triangle-fill',
-    tone: 'danger',
-    aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
-    body: note('Скорая — и едешь дальше, заказ сохранится.')
-      + (canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err')),
-    actions: button({
-      id: 'acc-med',
-      variant: 'primary',
-      icon: 'hospital',
-      label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
-      disabled: !canPay
-    }) + button({ id: 'acc-end', label: 'Закончить заезд' })
-  }), 'critical', { tone: 'danger' });
+  openModal(
+    sheet({
+      title: 'ДТП',
+      kicker: `Заказ «${order.restaurant}» в пути`,
+      icon: 'exclamation-triangle-fill',
+      tone: 'danger',
+      aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+      body:
+        note('Скорая — и едешь дальше, заказ сохранится.') +
+        (canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err')),
+      actions:
+        button({
+          id: 'acc-med',
+          variant: 'primary',
+          icon: 'hospital',
+          label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
+          disabled: !canPay,
+        }) + button({ id: 'acc-end', label: 'Закончить заезд' }),
+    }),
+    'critical',
+    { tone: 'danger' }
+  );
 
   $('acc-med').addEventListener('click', () => {
     if (G.bankPoints < MEDKIT_PRICE) return;

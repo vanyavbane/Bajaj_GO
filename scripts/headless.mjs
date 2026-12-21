@@ -8,24 +8,20 @@ import { fileURLToPath } from 'node:url';
 
 function findChrome() {
   if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
-  const candidates = process.platform === 'darwin'
-    ? [
-        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/Applications/Chromium.app/Contents/MacOS/Chromium',
-        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-      ]
-    : process.platform === 'win32'
+  const candidates =
+    process.platform === 'darwin'
       ? [
-          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-          join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Chromium.app/Contents/MacOS/Chromium',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
         ]
-      : [
-          '/usr/bin/google-chrome',
-          '/usr/bin/google-chrome-stable',
-          '/usr/bin/chromium',
-          '/usr/bin/chromium-browser',
-        ];
+      : process.platform === 'win32'
+        ? [
+            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+            join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+          ]
+        : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
   for (const bin of candidates) {
     if (bin && existsSync(bin)) return bin;
   }
@@ -99,11 +95,15 @@ export function connect(url) {
     });
   }
   async function evaluate(expression, timeout = 8000) {
-    const result = await send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true
-    }, timeout);
+    const result = await send(
+      'Runtime.evaluate',
+      {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+      },
+      timeout
+    );
     if (result.exceptionDetails) {
       const detail = result.exceptionDetails;
       throw new Error(detail.text + ' ' + (detail.exception?.description || ''));
@@ -147,25 +147,37 @@ export async function openGame(opts = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
   const viteArgs = built
     ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
-    // --bypass-lock: npm run dev может быть уже открыт, порт у проверки свой.
-    : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort', '--bypass-lock'];
+    : // --bypass-lock: npm run dev может быть уже открыт, порт у проверки свой.
+      ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort', '--bypass-lock'];
   const vite = spawn('npx', viteArgs, {
     cwd: root,
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const ciFlags = (process.platform === 'linux' || process.env.CI)
-    ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : [];
-  const chrome = spawn(chromeBin, [
-    '--headless=new',
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${profile}`,
-    '--window-size=1280,800',
-    '--no-first-run',
-    '--disable-sync',
-    ...ciFlags,
-    'about:blank'
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const ciFlags =
+    process.platform === 'linux' || process.env.CI
+      ? [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--use-gl=angle',
+          '--use-angle=swiftshader',
+          '--enable-unsafe-swiftshader',
+        ]
+      : [];
+  const chrome = spawn(
+    chromeBin,
+    [
+      '--headless=new',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${profile}`,
+      '--window-size=1280,800',
+      '--no-first-run',
+      '--disable-sync',
+      ...ciFlags,
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   async function stop() {
     vite.kill('SIGTERM');
@@ -175,10 +187,7 @@ export async function openGame(opts = {}) {
   }
 
   try {
-    await Promise.all([
-      waitFor(vite.stdout, 'Local:', 20000),
-      waitFor(chrome.stderr, 'DevTools listening', 20000)
-    ]);
+    await Promise.all([waitFor(vite.stdout, 'Local:', 20000), waitFor(chrome.stderr, 'DevTools listening', 20000)]);
     const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
     const page = targets.find((item) => item.type === 'page');
     if (!page) throw new Error('Chrome не открыл вкладку');

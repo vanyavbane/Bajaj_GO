@@ -60,7 +60,7 @@ export function buildRepairSlots(count: number): RepairSlot[] {
     helm: new THREE.MeshLambertMaterial({ color: 0xff8f00, emissive: 0xff8f00, emissiveIntensity: 0.35 }),
     excav: new THREE.MeshLambertMaterial({ color: 0xf9a825 }),
     glass: new THREE.MeshLambertMaterial({ color: 0x263238 }),
-    light: new THREE.MeshLambertMaterial({ color: 0xffee58, emissive: 0xffee58, emissiveIntensity: 0.8 })
+    light: new THREE.MeshLambertMaterial({ color: 0xffee58, emissive: 0xffee58, emissiveIntensity: 0.8 }),
   };
   const coneGeo = new THREE.ConeGeometry(0.18, 0.48, 6);
   const tri = new THREE.Shape();
@@ -70,7 +70,14 @@ export function buildRepairSlots(count: number): RepairSlot[] {
   tri.closePath();
   const triGeo = new THREE.ShapeGeometry(tri);
 
-  function add(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  function add(
+    parent: THREE.Object3D,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    x: number,
+    y: number,
+    z: number
+  ): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
@@ -164,16 +171,21 @@ export function buildRepairSlots(count: number): RepairSlot[] {
       chunk.rotation.z = 0.15 * (i % 2 ? 1 : -1);
     }
 
-    const workers = [
-      makeWorker(near, -0.7, 0.4, 0.4),
-      makeWorker(near, 0.75, 0.15, -0.8)
-    ];
+    const workers = [makeWorker(near, -0.7, 0.4, 0.4), makeWorker(near, 0.75, 0.15, -0.8)];
     const digger = makeExcavator(near);
     group.visible = false;
     G.scene.add(group);
     return {
-      group, far, near, workers, digger,
-      active: false, s: 0, laneIdx: 0, lateralOffset: 0, length: 8
+      group,
+      far,
+      near,
+      workers,
+      digger,
+      active: false,
+      s: 0,
+      laneIdx: 0,
+      lateralOffset: 0,
+      length: 8,
     };
   }
 

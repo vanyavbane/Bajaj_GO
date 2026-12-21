@@ -80,9 +80,8 @@ export function renderSeasonPass(): void {
 
   const pct = data.progressPct;
   const nextLevel = data.nextLevel;
-  const nextText = nextLevel == null
-    ? 'Максимальный уровень'
-    : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
+  const nextText =
+    nextLevel == null ? 'Максимальный уровень' : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
   const leftLabel = String(data.level);
   const rightLabel = nextLevel == null ? 'MAX' : String(nextLevel);
 
@@ -95,35 +94,39 @@ export function renderSeasonPass(): void {
   }
   const tokenText = bonuses.join('');
 
-  const cards = data.rewards.map((reward) => {
-    const reached = data.level >= reward.level;
-    const claimed = !!reward.claimed;
-    const claimable = reached && !claimed;
-    const stateClass = claimed ? 'is-done' : (claimable ? 'is-ready' : 'is-locked');
-    const status = claimed
-      ? 'Получено'
-      : claimable
-        ? 'Забрать'
-        : meters(SEASON_PASS_LEVEL_DISTANCES[reward.level - 1] || 0);
-    const items = reward.items.map(rewardItem).join('');
-    const attrs = claimable
-      ? ` role="button" tabindex="0" data-claim-level="${reward.level}" title="Нажмите, чтобы забрать награду"`
-      : '';
-    return `<article class="sp-level ${stateClass}"${attrs}>
+  const cards = data.rewards
+    .map((reward) => {
+      const reached = data.level >= reward.level;
+      const claimed = !!reward.claimed;
+      const claimable = reached && !claimed;
+      const stateClass = claimed ? 'is-done' : claimable ? 'is-ready' : 'is-locked';
+      const status = claimed
+        ? 'Получено'
+        : claimable
+          ? 'Забрать'
+          : meters(SEASON_PASS_LEVEL_DISTANCES[reward.level - 1] || 0);
+      const items = reward.items.map(rewardItem).join('');
+      const attrs = claimable
+        ? ` role="button" tabindex="0" data-claim-level="${reward.level}" title="Нажмите, чтобы забрать награду"`
+        : '';
+      return `<article class="sp-level ${stateClass}"${attrs}>
       <header class="sp-level-head">
         <span class="sp-level-num">Уровень ${reward.level}</span>
         <span class="sp-level-status">${status}</span>
       </header>
       <div class="sp-level-rewards">${items}</div>
     </article>`;
-  }).join('');
+    })
+    .join('');
 
-  showScreen('page', page({
-    title: 'Сезонный пропуск',
-    crumb: 'Сезон',
-    backId: 'season-back',
-    aside: chip({ label: 'Уровень', value: `${data.level} / ${SEASON_PASS_LEVELS}` }),
-    body: `<section class="sp-hero">
+  showScreen(
+    'page',
+    page({
+      title: 'Сезонный пропуск',
+      crumb: 'Сезон',
+      backId: 'season-back',
+      aside: chip({ label: 'Уровень', value: `${data.level} / ${SEASON_PASS_LEVELS}` }),
+      body: `<section class="sp-hero">
       <div class="sp-hero-main">
         <p class="ds-kicker">Пробег сезона</p>
         <div class="sp-hero-level"><b>${data.level}</b><span>из ${SEASON_PASS_LEVELS}</span></div>
@@ -143,7 +146,8 @@ export function renderSeasonPass(): void {
         навсегда, даже после месячного сброса.</p>
     </section>
     <div class="sp-grid">${cards}</div>`,
-  }));
+    })
+  );
 
   $('season-back').addEventListener('click', renderMainMenu);
 

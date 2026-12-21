@@ -20,7 +20,7 @@ export function buildRoadsideSlots(
       idx: i,
       s: i * SLOT_STEP,
       billboard: null,
-      portal: null
+      portal: null,
     };
 
     if (i % 2 === 1) {
@@ -34,7 +34,7 @@ export function buildRoadsideSlots(
         biome: -1,
         side: i % 4 === 1 ? 1 : -1,
         adVersion: -1,
-        banner: null
+        banner: null,
       };
       G.scene.add(bb.group);
     }
@@ -54,7 +54,7 @@ export function buildRoadsideSlots(
       const citySigns = biomeSignTextures[0];
       const boardMat = new THREE.MeshStandardMaterial({
         map: citySigns[Math.floor(i / 6) % citySigns.length],
-        roughness: 0.45
+        roughness: 0.45,
       });
       const board = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.4, 0.22), boardMat);
       board.position.set(0, 7.1, 0);

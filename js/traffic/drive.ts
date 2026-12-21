@@ -130,7 +130,10 @@ export function holdForRepair(car: TrafficCar, oncoming: boolean, lanes: readonl
     car.speedKmh = Math.min(car.speedKmh, 14);
   }
   if (G.playerS > ev.s + ev.length && car.speedKmh < 2) {
-    const alt = besideWithLane(lanes.filter((lane) => lane.aux == null), car.laneIdx);
+    const alt = besideWithLane(
+      lanes.filter((lane) => lane.aux == null),
+      car.laneIdx
+    );
     if (alt && alt.index !== car.laneIdx && laneFree(car, alt, lanes)) {
       car.changingLane = true;
       car.targetLaneIdx = alt.index;

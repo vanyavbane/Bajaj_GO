@@ -4,8 +4,12 @@ import { G } from '../state.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
 import { clamp } from '../engine/math.js';
 import {
-  CAM_FOV_DEFAULT, CAM_FOV_MAX, CAM_FOV_MIN,
-  CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MAX, CAM_HEIGHT_MIN
+  CAM_FOV_DEFAULT,
+  CAM_FOV_MAX,
+  CAM_FOV_MIN,
+  CAM_HEIGHT_DEFAULT,
+  CAM_HEIGHT_MAX,
+  CAM_HEIGHT_MIN,
 } from './limits.js';
 import { riderPivot } from '../models/cockpit.js';
 
@@ -41,7 +45,7 @@ export function getCamProfile(bikeId = G.selectedBikeId): CamProfile {
   const defaultHeight = qute ? CAM_HEIGHT_QUTE : CAM_HEIGHT_DEFAULT;
   return {
     fov: clamp(Number.isFinite(fov) ? fov : CAM_FOV_DEFAULT, CAM_FOV_MIN, CAM_FOV_MAX),
-    height: clamp(Number.isFinite(height) ? height : defaultHeight, CAM_HEIGHT_MIN, CAM_HEIGHT_MAX)
+    height: clamp(Number.isFinite(height) ? height : defaultHeight, CAM_HEIGHT_MIN, CAM_HEIGHT_MAX),
   };
 }
 

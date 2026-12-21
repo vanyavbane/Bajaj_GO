@@ -13,7 +13,6 @@ import type { Ride } from './network.ts';
 import { RouteView } from './route.ts';
 import { Trip } from './trip.ts';
 
-
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);
 const MKAD = biomeIndexOf('mkad');
@@ -42,7 +41,10 @@ function assertContiguous(route: RouteView, tag: string): void {
   for (let i = 1; i < legs.length; i++) {
     const a = legs[i - 1]!;
     const b = legs[i]!;
-    assert(Math.abs(a.odoTo - b.odoFrom) < 1e-6, `${tag}: участки ${a.road.id}→${b.road.id} не стыкуются (${a.odoTo} / ${b.odoFrom})`);
+    assert(
+      Math.abs(a.odoTo - b.odoFrom) < 1e-6,
+      `${tag}: участки ${a.road.id}→${b.road.id} не стыкуются (${a.odoTo} / ${b.odoFrom})`
+    );
   }
   assert(legs[legs.length - 1]!.odoTo === Infinity, `${tag}: последний участок открыт вперёд`);
 }
@@ -66,7 +68,10 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   const route = new RouteView();
   route.build(exit.net, exit.trip, exit.ride, exit.odo, AHEAD);
   assertContiguous(route, 'на съезд');
-  assert(route.all().some((leg) => leg.road.kind === 'ramp'), 'в полосе торможения впереди на маршруте съезд');
+  assert(
+    route.all().some((leg) => leg.road.kind === 'ramp'),
+    'в полосе торможения впереди на маршруте съезд'
+  );
   const worstExit = assertSeamsHold(route, exit.ride.lat, 'на съезд');
 
   const straight = beforeGore(false);
@@ -92,7 +97,10 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   assert(route.carry(4, seam - 20, seam - 10) === 4, 'на одном участке carry ничего не меняет');
   // section и biome в точке берутся у дороги этого участка.
   const hit = route.at(seam + 5);
-  assert(hit.road === route.all()[1]!.road && Math.abs(hit.s - (route.all()[1]!.sFrom + 5)) < 1e-9, 'at(): дорога и s участка');
+  assert(
+    hit.road === route.all()[1]!.road && Math.abs(hit.s - (route.all()[1]!.sFrom + 5)) < 1e-9,
+    'at(): дорога и s участка'
+  );
 }
 
 /* ---------- Проезд через съезд: позади на маршруте пройденные дороги ---------- */
@@ -106,7 +114,7 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   for (let i = 0; i < 600; i++) {
     const sec = net.get(ride.roadId).section(ride.s);
     const aux = sec.lanes.find((lane) => lane.aux != null);
-    const goal = net.get(ride.roadId).kind === 'ramp' ? 0 : (aux ? aux.offset : ride.lat);
+    const goal = net.get(ride.roadId).kind === 'ramp' ? 0 : aux ? aux.offset : ride.lat;
     ride = { ...ride, lat: ride.lat + Math.max(-0.3, Math.min(0.3, goal - ride.lat)) };
     const moved = net.advance(ride, 2);
     for (const event of moved.events) {
@@ -125,13 +133,19 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   assert(kinds.has('diverge') && kinds.has('merge'), `съезд пройден целиком (${[...kinds].join(',')})`);
   assert(worst < 1e-6, `точка байка на маршруте и на сети совпадает (расхождение ${worst})`);
   const kindsBehind = route.all().map((leg) => leg.road.kind);
-  assert(kindsBehind.includes('ramp') && kindsBehind.filter((k) => k === 'highway').length >= 2, 'позади на маршруте A, съезд и B');
+  assert(
+    kindsBehind.includes('ramp') && kindsBehind.filter((k) => k === 'highway').length >= 2,
+    'позади на маршруте A, съезд и B'
+  );
 
   // Камера позади байка: точка Trip.behind совпадает с маршрутом на тот же одометр назад.
   const back = 30;
   const behind = trip.behind(ride, back);
   const viaRoute = route.embed(odo - back, route.carry(ride.lat, odo, odo - back));
-  assert(Math.hypot(behind.x - viaRoute.x, behind.z - viaRoute.z) < 0.05, 'Trip.behind и маршрут видят одну точку позади');
+  assert(
+    Math.hypot(behind.x - viaRoute.x, behind.z - viaRoute.z) < 0.05,
+    'Trip.behind и маршрут видят одну точку позади'
+  );
 }
 
 /* ---------- Нос клина: переход не двигает точку ни при каком lat ---------- */
@@ -150,7 +164,10 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   }
   assert(worst < 0.01, `переход на клине сдвигает точку на ${worst.toFixed(3)} м`);
   // Вход на съезд по оси полосы и «отрезок полотна» съезда согласованы.
-  assert(Math.abs(diverge.ramp.drivable().from - diverge.handoff().toS) < 1e-9, 'полотно съезда начинается там, куда ведёт переход');
+  assert(
+    Math.abs(diverge.ramp.drivable().from - diverge.handoff().toS) < 1e-9,
+    'полотно съезда начинается там, куда ведёт переход'
+  );
 }
 
 log?.('route ok');

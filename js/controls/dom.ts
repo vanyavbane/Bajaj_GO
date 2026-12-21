@@ -33,10 +33,22 @@ const flashBtn = byId('btn-flash-tilt');
 const controls = byId('controls');
 
 export const dom: ControlsDom = {
-  get overlay() { return overlay(); },
-  get zoneGas() { return zoneGas(); },
-  get zoneBrake() { return zoneBrake(); },
-  get flashBtn() { return flashBtn(); },
-  get controls() { return controls(); },
-  get stick() { return document.getElementById('stick'); },
+  get overlay() {
+    return overlay();
+  },
+  get zoneGas() {
+    return zoneGas();
+  },
+  get zoneBrake() {
+    return zoneBrake();
+  },
+  get flashBtn() {
+    return flashBtn();
+  },
+  get controls() {
+    return controls();
+  },
+  get stick() {
+    return document.getElementById('stick');
+  },
 };

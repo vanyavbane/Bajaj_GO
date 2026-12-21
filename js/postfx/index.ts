@@ -16,7 +16,7 @@ import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { FULLSCREEN_VERTEX } from './screenPass.js';
 import { SharpenPass } from './sharpen.js';
-import { detectWeakDevice, loadVisualSettings, } from './visual.js';
+import { detectWeakDevice, loadVisualSettings } from './visual.js';
 import { selectedBike } from '../catalog.js';
 import { weather } from '../weather.js';
 import { clamp, smoothstep } from '../engine/math.js';
@@ -69,7 +69,7 @@ function createPostFx() {
     depthBuffer: true,
     stencilBuffer: false,
     magFilter: THREE.LinearFilter,
-    minFilter: THREE.LinearFilter
+    minFilter: THREE.LinearFilter,
   });
   sceneRT.texture.colorSpace = THREE.LinearSRGBColorSpace;
   sceneRT.texture.name = 'BajajScene';
@@ -77,14 +77,14 @@ function createPostFx() {
     depthBuffer: true,
     stencilBuffer: false,
     magFilter: THREE.NearestFilter,
-    minFilter: THREE.NearestFilter
+    minFilter: THREE.NearestFilter,
   });
   maskRT.texture.generateMipmaps = false;
   maskRT.texture.name = 'BajajBikeMask';
   const depthBlitMat = new THREE.ShaderMaterial({
     uniforms: { tDepth: { value: null } },
     vertexShader: FULLSCREEN_VERTEX,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform sampler2D tDepth;
       varying vec2 vUv;
       void main() {
@@ -94,7 +94,7 @@ function createPostFx() {
     `,
     depthTest: false,
     depthWrite: true,
-    colorWrite: false
+    colorWrite: false,
   });
   const depthBlit = new FullScreenQuad(depthBlitMat);
   const maskMat = new THREE.MeshBasicMaterial({
@@ -102,7 +102,7 @@ function createPostFx() {
     fog: false,
     toneMapped: false,
     depthTest: true,
-    depthWrite: false
+    depthWrite: false,
   });
   const maskClear = new THREE.Color();
 
@@ -149,9 +149,7 @@ function createPostFx() {
     composer.setSize(innerWidth, innerHeight);
     const width = composer.renderTarget1.width;
     const height = composer.renderTarget1.height;
-    const sameDepth = sceneRT.width === width
-      && sceneRT.height === height
-      && sceneRT.depthTexture;
+    const sameDepth = sceneRT.width === width && sceneRT.height === height && sceneRT.depthTexture;
     sceneRT.setSize(width, height);
     maskRT.setSize(width, height);
     if (!sameDepth) attachSceneDepth(width, height);
@@ -184,16 +182,13 @@ function createPostFx() {
     camera.getWorldDirection(camDir);
     sunDir.copy(sunWorld).sub(camera.position);
     const inFront = sunDir.dot(camDir) > 0;
-    const onScreen = inFront
-      && sunNdc.z < 1
-      && Math.abs(sunNdc.x) <= 1.5
-      && Math.abs(sunNdc.y) <= 1.5;
+    const onScreen = inFront && sunNdc.z < 1 && Math.abs(sunNdc.x) <= 1.5 && Math.abs(sunNdc.y) <= 1.5;
 
     const inTunnel = !!playerInTunnel;
     const cloud = clamp(weather.cloud, 0, 1);
     const rain = clamp(weather.rain, 0, 1);
     // Ясное небо = 1, плотные тучи или дождь = 0.
-    const clearSky = (1 - smoothstep(0.12, 0.55, cloud)) * (1 - smoothstep(0.04, 0.30, rain));
+    const clearSky = (1 - smoothstep(0.12, 0.55, cloud)) * (1 - smoothstep(0.04, 0.3, rain));
     // Высота солнца: ночью (и глубоко за горизонтом) лучей нет.
     const elevation = sunBody.visible ? smoothstep(-8, 6, sunWorld.y) : 0;
     const enabled = !!G.visual.godRays && G.visual.godRaysIntensity > 0.01;
@@ -231,7 +226,7 @@ function createPostFx() {
 
     /* ---------- God Rays ---------- */
     const sunState = computeSunState();
-    const fadeRate = (sunState.tunnel || !sunState.onScreen) ? 7.0 : 0.75;
+    const fadeRate = sunState.tunnel || !sunState.onScreen ? 7.0 : 0.75;
     sunVisible += (sunState.target - sunVisible) * Math.min(1, dt * fadeRate);
     if (sunVisible < 0.001) sunVisible = 0;
 
@@ -243,11 +238,13 @@ function createPostFx() {
     gr.uSunVisible.value = sunVisible;
     const g = G.graphics;
     const postfxOn = g.postfx !== false;
-    godRaysPass.enabled = postfxOn && !!G.visual.godRays
-      && G.visual.godRaysIntensity > 0.01
-      && autoLevel > 0
-      && sunVisible > 0.01
-      && sunState.onScreen;
+    godRaysPass.enabled =
+      postfxOn &&
+      !!G.visual.godRays &&
+      G.visual.godRaysIntensity > 0.01 &&
+      autoLevel > 0 &&
+      sunVisible > 0.01 &&
+      sunState.onScreen;
 
     /* ---------- Motion Blur ---------- */
     const maxSpeed = (frameStats && frameStats.maxSpeed) || 120;
@@ -256,10 +253,8 @@ function createPostFx() {
     mb.uSpeedRatio.value = speedRatio;
     mb.uIntensity.value = (G.visual.motionBlurIntensity / 100) * autoLevel;
     mb.uComfort.value = G.visual.motionBlurComfort ? 1 : 0;
-    motionBlurPass.enabled = postfxOn && !!G.visual.motionBlur
-      && G.visual.motionBlurIntensity > 0.01
-      && autoLevel > 0
-      && speedRatio > 0.01;
+    motionBlurPass.enabled =
+      postfxOn && !!G.visual.motionBlur && G.visual.motionBlurIntensity > 0.01 && autoLevel > 0 && speedRatio > 0.01;
 
     /* ---------- Bloom / FXAA / мастер-тумблер ---------- */
     bloomPass.enabled = postfxOn && !!g.bloom && autoLevel >= 1;
@@ -360,7 +355,9 @@ function createPostFx() {
       for (const pass of passes) pass.enabled = true;
       composer.render(0);
     } finally {
-      passes.forEach((pass, i) => { pass.enabled = was[i]; });
+      passes.forEach((pass, i) => {
+        pass.enabled = was[i];
+      });
     }
   }
 

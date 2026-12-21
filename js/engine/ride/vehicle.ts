@@ -21,7 +21,7 @@ export interface PaintCustomization {
 export function bikePaint(
   bike: PaintBike | null | undefined,
   customColors: Record<string, number> | null | undefined,
-  customization?: PaintCustomization | null,
+  customization?: PaintCustomization | null
 ): number {
   if (!bike) return 0;
   // Кастомизация хранит цвет на байк; null — «заводской», тогда работает

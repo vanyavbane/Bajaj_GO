@@ -3,7 +3,9 @@ import { assert } from '../check.ts';
 import { placeIfMoved } from './stream.ts';
 
 const placed: number[] = [];
-const place = (at: number) => { placed.push(at); };
+const place = (at: number) => {
+  placed.push(at);
+};
 
 let key: number | string | undefined;
 key = placeIfMoved(key, 120, place);

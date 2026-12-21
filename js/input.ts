@@ -45,8 +45,15 @@ export function initInput(): void {
 
     if (isDown) {
       if (G.currentScreen === 'camsettings') {
-        if (e.key === 'Escape') { e.preventDefault(); leaveCameraSettings(); return; }
-        if (isCameraLetter(e)) { e.preventDefault(); return; }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          leaveCameraSettings();
+          return;
+        }
+        if (isCameraLetter(e)) {
+          e.preventDefault();
+          return;
+        }
       }
 
       if (G.currentScreen === 'settings') {
@@ -59,7 +66,10 @@ export function initInput(): void {
 
       if (isPauseKey(e)) {
         if (G.uiModal) {
-          if (G.modalKind === 'exit') { e.preventDefault(); closeOverlayToGame(); }
+          if (G.modalKind === 'exit') {
+            e.preventDefault();
+            closeOverlayToGame();
+          }
           return;
         }
         if (G.started && !G.ended) {
@@ -70,10 +80,22 @@ export function initInput(): void {
       }
 
       if (G.currentScreen === 'crash') {
-        if (e.key === 'Enter') { e.preventDefault(); startGame(); return; }
-        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          startGame();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          renderMainMenu();
+          return;
+        }
       } else if (G.currentScreen === 'shop') {
-        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          renderMainMenu();
+          return;
+        }
       } else if (G.currentScreen === 'customize') {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -94,8 +116,14 @@ export function initInput(): void {
         e.preventDefault();
         return;
       }
-      const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop'
-        && G.currentScreen !== 'customize' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
+      const cameraOpen =
+        !G.paused &&
+        !G.uiModal &&
+        !G.ended &&
+        G.currentScreen !== 'shop' &&
+        G.currentScreen !== 'customize' &&
+        G.currentScreen !== 'camsettings' &&
+        G.currentScreen !== 'settings';
       if (cameraOpen && isCameraKey(e)) {
         toggleCameraMode();
         e.preventDefault();
@@ -129,7 +157,11 @@ export function initInput(): void {
     if (!isDriveKey(k)) return;
     const down = (e: PointerEvent) => {
       e.preventDefault();
-      try { if (e.pointerId != null) btn.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
+      try {
+        if (e.pointerId != null) btn.setPointerCapture(e.pointerId);
+      } catch {
+        /* указатель уже отпущен */
+      }
       G.keys[k] = true;
       btn.classList.add('on');
     };
@@ -182,14 +214,20 @@ export function initInput(): void {
       e.preventDefault();
       stickPointer = e.pointerId;
       stick.held = true;
-      try { stickBase.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
+      try {
+        stickBase.setPointerCapture(e.pointerId);
+      } catch {
+        /* жест уже закончился */
+      }
       applyStick(e);
     });
     stickBase.addEventListener('pointermove', (e) => {
       if (e.pointerId !== stickPointer) return;
       applyStick(e);
     });
-    const endStick = (e: PointerEvent) => { if (e.pointerId === stickPointer) releaseStick(); };
+    const endStick = (e: PointerEvent) => {
+      if (e.pointerId === stickPointer) releaseStick();
+    };
     stickBase.addEventListener('pointerup', endStick);
     stickBase.addEventListener('pointercancel', endStick);
   }
@@ -213,12 +251,16 @@ export function initInput(): void {
     if (e.target instanceof Element && e.target.closest('#controls, #btn-pause')) return;
     swipeId = e.pointerId;
     swipeX = e.clientX;
-    try { view.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
+    try {
+      view.setPointerCapture(e.pointerId);
+    } catch {
+      /* жест уже закончился */
+    }
   });
   view.addEventListener('pointermove', (e) => {
     if (e.pointerId !== swipeId) return;
     const dx = e.clientX - swipeX;
-    const next: 'left' | 'right' | null = dx > 36 ? 'right' : (dx < -36 ? 'left' : null);
+    const next: 'left' | 'right' | null = dx > 36 ? 'right' : dx < -36 ? 'left' : null;
     if (next === swipeSteer) return;
     if (swipeSteer) {
       const held = document.querySelector(`.ctrl[data-key="${swipeSteer}"]`);
@@ -228,6 +270,10 @@ export function initInput(): void {
     stick.swipeActive = next !== null;
     if (next) G.keys[next] = true;
   });
-  view.addEventListener('pointerup', (e) => { if (e.pointerId === swipeId) clearSwipe(); });
-  view.addEventListener('pointercancel', (e) => { if (e.pointerId === swipeId) clearSwipe(); });
+  view.addEventListener('pointerup', (e) => {
+    if (e.pointerId === swipeId) clearSwipe();
+  });
+  view.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === swipeId) clearSwipe();
+  });
 }

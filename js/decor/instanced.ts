@@ -39,7 +39,7 @@ export function defineKind(
   name: string,
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
-  { castShadow = false, receiveShadow = false, max = 2000, view = DECOR_NEAR_M }: DefineKindOptions = {},
+  { castShadow = false, receiveShadow = false, max = 2000, view = DECOR_NEAR_M }: DefineKindOptions = {}
 ): void {
   const mesh = new THREE.InstancedMesh(geometry, material, max);
   mesh.name = 'decor:' + name;
@@ -75,8 +75,7 @@ export function instanceSink(): { out: Map<string, number[]>; put: (kind: string
 export function refreshInstances(chunks: ChunkInstances[]): void {
   const density = decorDensityFactor || 1;
   const far = drawDistanceMeters || Infinity;
-  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')
-    + ':' + density + ':' + far;
+  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
   if (next === key) return;
   key = next;
   for (const [name, kind] of kinds) {

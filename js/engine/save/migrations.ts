@@ -31,9 +31,7 @@ export interface Migration {
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: 2, what, run }.
  */
-const MIGRATIONS: Migration[] = [
-  { to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} },
-];
+const MIGRATIONS: Migration[] = [{ to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} }];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;
 

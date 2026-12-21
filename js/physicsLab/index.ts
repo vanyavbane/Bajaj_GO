@@ -109,7 +109,10 @@ export function initPhysicsLab(): void {
   document.body.appendChild(panel);
 
   const slidersRoot = within(panel, '#plab-sliders', HTMLElement);
-  const inputs = new Map<keyof SteerTuning, { input: HTMLInputElement; out: HTMLElement; fmt: (v: number) => string }>();
+  const inputs = new Map<
+    keyof SteerTuning,
+    { input: HTMLInputElement; out: HTMLElement; fmt: (v: number) => string }
+  >();
 
   for (const def of SLIDERS) {
     const fmt = def.fmt ?? ((v: number) => v.toFixed(1));
@@ -179,9 +182,13 @@ export function initPhysicsLab(): void {
   btnCopy.addEventListener('click', () => {
     void navigator.clipboard?.writeText(JSON.stringify(STEER_TUNING, null, 2));
     btnCopy.textContent = 'Скопировано!';
-    setTimeout(() => { btnCopy.textContent = 'Copy JSON'; }, 1000);
+    setTimeout(() => {
+      btnCopy.textContent = 'Copy JSON';
+    }, 1000);
   });
-  btnClose.addEventListener('click', () => { panel.hidden = true; });
+  btnClose.addEventListener('click', () => {
+    panel.hidden = true;
+  });
 
   window.addEventListener('keydown', (e) => {
     if (e.shiftKey && e.code === 'KeyP') {
@@ -221,16 +228,16 @@ export function initPhysicsLab(): void {
     const wc = motion.worldContact;
     const ix = G.roads?.interchange();
     telEl.textContent =
-      `скорость: ${G.speed.toFixed(0).padStart(3)} км/ч   лат. G: ${latG.toFixed(2)}\n`
-      + `заклад:   ${leanDeg >= 0 ? '+' : ''}${leanDeg.toFixed(1)}°     срыв:  ${slipDeg >= 0 ? '+' : ''}${slipDeg.toFixed(1)}°\n`
-      + `букс шин: ${String(slipPct).padStart(3)}%     вилка/зад: ${susp ? Math.round(susp.frontComp * 100) : 0}%/${susp ? Math.round(susp.rearComp * 100) : 0}%\n`
-      + `покрытие: ${wc ? wc.surfaceKind : '—'} (μ×${wc ? wc.gripMul.toFixed(2) : '1.00'}, wet ${wc ? wc.wet.toFixed(1) : '0.0'})\n`
-      + `ветер:    ${wc ? wc.crosswindMs.toFixed(1) : '0.0'} м/с  развилка: ${ix ? ix.zone.branch.kind : '—'}`;
+      `скорость: ${G.speed.toFixed(0).padStart(3)} км/ч   лат. G: ${latG.toFixed(2)}\n` +
+      `заклад:   ${leanDeg >= 0 ? '+' : ''}${leanDeg.toFixed(1)}°     срыв:  ${slipDeg >= 0 ? '+' : ''}${slipDeg.toFixed(1)}°\n` +
+      `букс шин: ${String(slipPct).padStart(3)}%     вилка/зад: ${susp ? Math.round(susp.frontComp * 100) : 0}%/${susp ? Math.round(susp.rearComp * 100) : 0}%\n` +
+      `покрытие: ${wc ? wc.surfaceKind : '—'} (μ×${wc ? wc.gripMul.toFixed(2) : '1.00'}, wet ${wc ? wc.wet.toFixed(1) : '0.0'})\n` +
+      `ветер:    ${wc ? wc.crosswindMs.toFixed(1) : '0.0'} м/с  развилка: ${ix ? ix.zone.branch.kind : '—'}`;
 
     const pct = Math.min(100, Math.round(tr * 100));
     trValEl.textContent = `${Math.round(tr * 100)}%`;
     trBarEl.style.width = `${pct}%`;
-    trBarEl.style.background = tr > STEER_TUNING.slideThreshold ? '#ef4444' : (tr > 0.72 ? '#f59e0b' : '#22c55e');
+    trBarEl.style.background = tr > STEER_TUNING.slideThreshold ? '#ef4444' : tr > 0.72 ? '#f59e0b' : '#22c55e';
   }
   requestAnimationFrame(tick);
 }

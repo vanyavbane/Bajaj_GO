@@ -21,15 +21,26 @@ export function buildFleet(): void {
   G.trafficPool = [];
   const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
   const vehicleTypes: TrafficModel[] = [
-    'sedan', 'sedan', 'sedan',
-    'hatchback', 'hatchback',
-    'crossover', 'crossover',
-    'taxi', 'taxi',
-    'suv', 'suv',
-    'gazelle_flatbed', 'gazelle_flatbed',
-    'gazelle_van', 'gazelle_van',
-    'kamaz', 'truck', 'bus',
-    'qute_traffic', 'qute_traffic',
+    'sedan',
+    'sedan',
+    'sedan',
+    'hatchback',
+    'hatchback',
+    'crossover',
+    'crossover',
+    'taxi',
+    'taxi',
+    'suv',
+    'suv',
+    'gazelle_flatbed',
+    'gazelle_flatbed',
+    'gazelle_van',
+    'gazelle_van',
+    'kamaz',
+    'truck',
+    'bus',
+    'qute_traffic',
+    'qute_traffic',
   ];
   const POOL_SIZE = Math.max(...BIOMES.map((biome) => biome.traffic.count));
 
@@ -57,7 +68,7 @@ export function buildFleet(): void {
       const r = traffic.pref.indexOf(G.trafficPool[i].model.type);
       return r < 0 ? 99 : r;
     };
-    order.sort((a, c) => (rank(a) - rank(c)) || (a - c));
+    order.sort((a, c) => rank(a) - rank(c) || a - c);
     const mask = new Uint8Array(POOL_SIZE);
     const limit = Math.min(traffic.count, POOL_SIZE);
     for (let k = 0; k < limit; k++) mask[order[k]] = 1;

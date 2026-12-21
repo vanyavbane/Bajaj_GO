@@ -79,12 +79,21 @@ try {
       await cdp.evaluate(`(${fn.toString()})(window.__smokeT)`, 30000);
     } catch (err) {
       // Повис или упал — говорим, в каком сценарии и на каком шаге, и что видно на странице.
-      const at = await cdp.evaluate(`JSON.stringify({ step: window.__smokeStep, s: window.__bajaj.G.playerS, ended: window.__bajaj.G.ended, modal: window.__bajaj.G.uiModal, errors: window.__bajaj.errors.slice(0, 3) })`, 3000).catch(() => 'страница не отвечает');
+      const at = await cdp
+        .evaluate(
+          `JSON.stringify({ step: window.__smokeStep, s: window.__bajaj.G.playerS, ended: window.__bajaj.G.ended, modal: window.__bajaj.G.uiModal, errors: window.__bajaj.errors.slice(0, 3) })`,
+          3000
+        )
+        .catch(() => 'страница не отвечает');
       result.issues.push(`сценарий «${name}»: ${err.message} · ${at}`);
       break;
     }
   }
-  const summary = JSON.parse(await cdp.evaluate(`JSON.stringify({ issues: window.__smokeT.issues, roads: window.__smokeT.out.roads, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`));
+  const summary = JSON.parse(
+    await cdp.evaluate(
+      `JSON.stringify({ issues: window.__smokeT.issues, roads: window.__smokeT.out.roads, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`
+    )
+  );
   result = { ...summary, issues: [...summary.issues, ...result.issues] };
   if (cdp.errors.length) result.issues.push('ошибки страницы: ' + cdp.errors.slice(0, 3).join(' | '));
 } finally {
@@ -121,7 +130,10 @@ if (!only.length) {
     // Исходники через dev-сервер (npm run dev): порядок загрузки модулей тут настоящий,
     // а сборка может скрыть чтение импорта до инициализации.
     bootCheck('dev-сервер', { dev: true, portShift: 40 }, async (cdp) => {
-      const s = await cdp.evaluate(`(() => { const B = window.__bajaj; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return B.G.playerS; })()`, 20000);
+      const s = await cdp.evaluate(
+        `(() => { const B = window.__bajaj; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return B.G.playerS; })()`,
+        20000
+      );
       return s > 5 ? null : `байк не едет: ${s} м за 3 с`;
     }),
   ]);

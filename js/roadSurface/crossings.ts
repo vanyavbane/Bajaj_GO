@@ -60,7 +60,10 @@ export function initCrossings(): (playerS: number) => void {
       const sec = over.section(s);
       const l = over.embed(s, sec.left - 0.6);
       const r = over.embed(s, sec.right + 0.6);
-      deck.push([{ x: l.x, y: l.y - 0.9, z: l.z }, { x: r.x, y: r.y - 0.9, z: r.z }]);
+      deck.push([
+        { x: l.x, y: l.y - 0.9, z: l.z },
+        { x: r.x, y: r.y - 0.9, z: r.z },
+      ]);
       for (const lat of [sec.left - 0.4, sec.right + 0.4]) {
         const p = over.embed(s, lat);
         const rail = new THREE.Mesh(railGeo, G.M.concrete);
@@ -107,8 +110,13 @@ export function initCrossings(): (playerS: number) => void {
       return Math.hypot(p.x - here.x, p.z - here.z) <= CROSSING_VIEW_M;
     });
     // Земля зависит от всех дорог вокруг: ключ — пересечения и состав сети.
-    const next = near.map((c) => `${c.over.id}@${Math.round(c.overS)}/${c.under.id}`).join(',')
-      + '|' + G.roads.net.all().map((r) => r.id).join(',');
+    const next =
+      near.map((c) => `${c.over.id}@${Math.round(c.overS)}/${c.under.id}`).join(',') +
+      '|' +
+      G.roads.net
+        .all()
+        .map((r) => r.id)
+        .join(',');
     if (next === key) return;
     key = next;
     for (const child of [...group.children]) {

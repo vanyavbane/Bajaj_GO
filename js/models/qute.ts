@@ -15,7 +15,14 @@ export let quteFrontPivots: THREE.Object3D[];
 export let quteExteriorGroup: THREE.Group;
 
 function mesh(
-  geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  ry = 0,
+  rz = 0
 ): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
@@ -40,17 +47,17 @@ export function buildQuteExterior() {
   const frontHood = mesh(box(1.38, 0.52, 0.65), tankMat, 0, 0.72, -1.52);
   frontHood.rotation.x = 0.18;
 
-  const roofTop = mesh(box(1.36, 0.10, 1.98), tankMat, 0, 1.66, -0.18);
+  const roofTop = mesh(box(1.36, 0.1, 1.98), tankMat, 0, 1.66, -0.18);
   roofTop.castShadow = true;
   for (const rx of [-0.42, 0, 0.42]) {
     quteExteriorGroup.add(mesh(box(0.08, 0.04, 1.82), accentMat, rx, 1.72, -0.18));
   }
 
   for (const side of [-1, 1]) {
-    const pillarF = mesh(box(0.09, 0.72, 0.10), tankMat, side * 0.65, 1.30, -1.08);
+    const pillarF = mesh(box(0.09, 0.72, 0.1), tankMat, side * 0.65, 1.3, -1.08);
     pillarF.rotation.x = -0.14;
-    const pillarM = mesh(box(0.09, 0.70, 0.12), G.M.mattePlastic, side * 0.66, 1.30, -0.15);
-    const pillarR = mesh(box(0.10, 0.70, 0.18), tankMat, side * 0.65, 1.30, 0.72);
+    const pillarM = mesh(box(0.09, 0.7, 0.12), G.M.mattePlastic, side * 0.66, 1.3, -0.15);
+    const pillarR = mesh(box(0.1, 0.7, 0.18), tankMat, side * 0.65, 1.3, 0.72);
 
     const handle1 = mesh(box(0.05, 0.06, 0.18), G.M.mattePlastic, side * 0.74, 0.88, -0.35);
     const handle2 = handle1.clone();
@@ -58,7 +65,7 @@ export function buildQuteExterior() {
 
     const mirrorArm = mesh(box(0.18, 0.05, 0.05), G.M.mattePlastic, side * 0.78, 1.12, -1.02);
     const mirrorHead = mesh(box(0.16, 0.14, 0.08), G.M.mattePlastic, side * 0.88, 1.14, -1.02);
-    const sideGlass = mesh(box(0.04, 0.56, 1.62), G.M.glassWindow, side * 0.67, 1.30, -0.16);
+    const sideGlass = mesh(box(0.04, 0.56, 1.62), G.M.glassWindow, side * 0.67, 1.3, -0.16);
 
     quteExteriorGroup.add(pillarF, pillarM, pillarR, handle1, handle2, mirrorArm, mirrorHead, sideGlass);
 
@@ -89,10 +96,10 @@ export function buildQuteExterior() {
     quteExteriorGroup.add(mesh(box(0.025, 0.5, 0.04), G.M.mattePlastic, side * 0.655, 1.28, -1.04));
   }
 
-  const quteWindshieldExtMesh = mesh(box(1.26, 0.64, 0.05), G.M.glassWindow, 0, 1.30, -1.12);
+  const quteWindshieldExtMesh = mesh(box(1.26, 0.64, 0.05), G.M.glassWindow, 0, 1.3, -1.12);
   quteWindshieldExtMesh.rotation.x = -0.14;
   // Тонировка, дворники и омыватели.
-  quteExteriorGroup.add(mesh(box(1.18, 0.10, 0.02), G.M.smokedGlass, 0, 1.58, -1.16, -0.14));
+  quteExteriorGroup.add(mesh(box(1.18, 0.1, 0.02), G.M.smokedGlass, 0, 1.58, -1.16, -0.14));
   quteExteriorGroup.add(mesh(box(0.5, 0.014, 0.025), G.M.mattePlastic, -0.2, 0.99, -1.16, -0.14));
   quteExteriorGroup.add(mesh(box(0.44, 0.014, 0.025), G.M.mattePlastic, 0.24, 0.99, -1.16, -0.14));
   quteExteriorGroup.add(mesh(box(0.04, 0.02, 0.03), G.M.mattePlastic, -0.5, 0.99, -1.17));
@@ -103,7 +110,7 @@ export function buildQuteExterior() {
   quteSmokedDeflectorExt.add(visorShield);
   quteExteriorGroup.add(quteSmokedDeflectorExt);
 
-  const rearGlassExt = mesh(box(1.18, 0.54, 0.05), G.M.glassWindow, 0, 1.30, 0.80);
+  const rearGlassExt = mesh(box(1.18, 0.54, 0.05), G.M.glassWindow, 0, 1.3, 0.8);
   const bumperF = mesh(box(1.48, 0.26, 0.22), G.M.mattePlastic, 0, 0.42, -1.78);
   const grille = mesh(box(0.86, 0.22, 0.06), G.M.metalDark, 0, 0.66, -1.79);
   const bumperR = mesh(box(1.48, 0.28, 0.22), G.M.mattePlastic, 0, 0.42, 1.06);
@@ -181,10 +188,10 @@ export function buildQuteExterior() {
 
   // Арки колёс: тёмный свод, наружная накладка, брызговик.
   for (const { wx, wz, front } of [
-    { wx: -0.70, wz: -1.24, front: true },
-    { wx: 0.70, wz: -1.24, front: true },
-    { wx: -0.70, wz: 0.62, front: false },
-    { wx: 0.70, wz: 0.62, front: false }
+    { wx: -0.7, wz: -1.24, front: true },
+    { wx: 0.7, wz: -1.24, front: true },
+    { wx: -0.7, wz: 0.62, front: false },
+    { wx: 0.7, wz: 0.62, front: false },
   ]) {
     quteExteriorGroup.add(mesh(box(0.2, 0.62, 0.78), G.M.mattePlastic, wx * 0.98, 0.5, wz));
     quteExteriorGroup.add(mesh(box(0.06, 0.08, 0.72), tankMat, wx * 1.035, 0.63, wz));
@@ -197,15 +204,15 @@ export function buildQuteExterior() {
   }
 
   for (const { wx, wz, front } of [
-    { wx: -0.70, wz: -1.24, front: true },
-    { wx: 0.70, wz: -1.24, front: true },
-    { wx: -0.70, wz: 0.62, front: false },
-    { wx: 0.70, wz: 0.62, front: false }
+    { wx: -0.7, wz: -1.24, front: true },
+    { wx: 0.7, wz: -1.24, front: true },
+    { wx: -0.7, wz: 0.62, front: false },
+    { wx: 0.7, wz: 0.62, front: false },
   ]) {
     const pivot = new THREE.Group();
     pivot.position.set(wx, 0.31, wz);
     const wMesh = new THREE.Group();
-    const tire = new THREE.Mesh(cylinder(0.31, 0.31, 0.20, 14), G.M.rubber);
+    const tire = new THREE.Mesh(cylinder(0.31, 0.31, 0.2, 14), G.M.rubber);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
     const rim = new THREE.Mesh(cylinder(0.19, 0.19, 0.21, 8), accentMat);
@@ -249,11 +256,11 @@ export function buildQuteExterior() {
 
   quteExteriorGroup.add(lowerBody, frontHood, roofTop, quteWindshieldExtMesh, rearGlassExt, bumperF, grille, bumperR);
 
-  const splitter = mesh(box(1.66, 0.10, 0.38), G.M.neonCyan, 0, 0.26, -1.86);
+  const splitter = mesh(box(1.66, 0.1, 0.38), G.M.neonCyan, 0, 0.26, -1.86);
   const diffuser = mesh(box(1.64, 0.12, 0.26), G.M.neonMagenta, 0, 0.26, 1.12);
 
   for (const side of [-1, 1]) {
-    const skirt = mesh(box(0.12, 0.10, 2.55), G.M.neonCyan, side * 0.79, 0.26, -0.32);
+    const skirt = mesh(box(0.12, 0.1, 2.55), G.M.neonCyan, side * 0.79, 0.26, -0.32);
     const fenderArch = mesh(box(0.14, 0.42, 2.75), G.M.mattePlastic, side * 0.76, 0.52, -0.32);
     const stripeTop = mesh(box(0.18, 0.02, 1.96), G.M.neonMagenta, side * 0.24, 1.725, -0.18);
     yuraTuningGroup.add(skirt, fenderArch, stripeTop);

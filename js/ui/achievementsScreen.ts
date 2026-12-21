@@ -43,9 +43,16 @@ export function renderAchievements(): void {
     const p = byId.get(def.id) || { id: def.id, value: 0, level: 0, unlocked: false };
     const thresholds = ACHIEVEMENT_THRESHOLDS[def.id] || [];
     const level = def.type === 'boolean' ? (p.unlocked ? 1 : 0) : Math.max(0, Math.min(5, p.level || 0));
-    const stateClass = def.type === 'boolean'
-      ? (p.unlocked ? 'is-done' : 'is-locked')
-      : (level >= 5 ? 'is-done' : (level > 0 ? 'is-progress' : 'is-locked'));
+    const stateClass =
+      def.type === 'boolean'
+        ? p.unlocked
+          ? 'is-done'
+          : 'is-locked'
+        : level >= 5
+          ? 'is-done'
+          : level > 0
+            ? 'is-progress'
+            : 'is-locked';
 
     let progressHtml = '';
     if (def.type === 'boolean') {
@@ -56,9 +63,10 @@ export function renderAchievements(): void {
       const prev = level > 0 ? (thresholds[level - 1] ?? 0) : 0;
       const pct = level >= 5 ? 100 : Math.max(0, Math.min(100, ((cur - prev) / Math.max(1, next - prev)) * 100));
       const levelText = achievementRoman(level);
-      const valueText = level >= 5
-        ? `${achievementValueText(def, cur)} · макс.`
-        : `${achievementValueText(def, cur)} / ${achievementValueText(def, next)}`;
+      const valueText =
+        level >= 5
+          ? `${achievementValueText(def, cur)} · макс.`
+          : `${achievementValueText(def, cur)} / ${achievementValueText(def, next)}`;
       // Уровень — только когда он есть: «Уровень —» на каждой плитке ничего не говорит.
       progressHtml = `
         ${level > 0 ? `<div class="ach-level">Уровень ${levelText}</div>` : ''}
@@ -78,12 +86,15 @@ export function renderAchievements(): void {
   }).join('');
 
   const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
-  showScreen('page', page({
-    title: 'Достижения',
-    backId: 'ach-back',
-    aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
-    body: `<div class="ach-grid">${tiles}</div>`,
-  }));
+  showScreen(
+    'page',
+    page({
+      title: 'Достижения',
+      backId: 'ach-back',
+      aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
+      body: `<div class="ach-grid">${tiles}</div>`,
+    })
+  );
 
   $('ach-back').addEventListener('click', renderMainMenu);
 }

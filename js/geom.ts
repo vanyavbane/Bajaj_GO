@@ -23,8 +23,11 @@ export function cylinder(
   height: number,
   segments: number
 ): THREE.CylinderGeometry {
-  return shared('cyl', [radiusTop, radiusBottom, height, segments], () =>
-    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments));
+  return shared(
+    'cyl',
+    [radiusTop, radiusBottom, height, segments],
+    () => new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments)
+  );
 }
 
 export function plane(w: number, h: number): THREE.PlaneGeometry {

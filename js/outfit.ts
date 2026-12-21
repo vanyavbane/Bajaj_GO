@@ -44,9 +44,7 @@ function getOutfitAchLevel(part: OutfitPart): number | null {
   const achId = OUTFIT_ACH_MAP[part];
   if (!achId) return null;
   const stats = getPlayerStats();
-  const a = Array.isArray(stats?.achievements)
-    ? stats.achievements.find((x: { id?: string }) => x.id === achId)
-    : null;
+  const a = Array.isArray(stats?.achievements) ? stats.achievements.find((x: { id?: string }) => x.id === achId) : null;
   return Math.max(0, Math.min(5, Number(a?.level) || 0));
 }
 

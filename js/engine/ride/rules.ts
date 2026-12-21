@@ -60,7 +60,7 @@ export function jumpBonus(count: number, jumpDist: number, softLanding: boolean)
 }
 
 export function distancePoints(speed: number, dt: number, direction: LaneDirection, comboCount: number): number {
-  return (speed * dt / 6) * oncomingMultiplier(direction) * comboDistanceMultiplier(comboCount);
+  return ((speed * dt) / 6) * oncomingMultiplier(direction) * comboDistanceMultiplier(comboCount);
 }
 
 export const COMBO_WINDOW = 4;

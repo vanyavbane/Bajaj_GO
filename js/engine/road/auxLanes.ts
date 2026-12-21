@@ -112,7 +112,7 @@ export class AuxLanes {
         return b.right - (a.right - lat) * ((b.right - b.left) / width);
       }
       if (aux.kind !== 'decel' || lat >= a.edge || !(a.edge - a.right > 0.2)) return lat;
-      const growth = Math.max(0, (b.edge - b.right) - (a.edge - a.right));
+      const growth = Math.max(0, b.edge - b.right - (a.edge - a.right));
       const mid = (a.edge + a.right) * 0.5;
       if (lat > mid) return Math.min(b.edge, lat + growth);
       const rightOfLane = Math.max(0, lat - a.right - growth);
@@ -122,7 +122,7 @@ export class AuxLanes {
       return b.left + (lat - a.left) * ((b.right - b.left) / width);
     }
     if (aux.kind !== 'decel' || lat <= a.edge || !(a.left > a.edge + 0.2)) return lat;
-    const growth = Math.max(0, (b.left - b.edge) - (a.left - a.edge));
+    const growth = Math.max(0, b.left - b.edge - (a.left - a.edge));
     const mid = (a.edge + a.left) * 0.5;
     if (lat < mid) return Math.max(b.edge, lat - growth);
     const leftOfLane = Math.max(0, a.left - lat - growth);

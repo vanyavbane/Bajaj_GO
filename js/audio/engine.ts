@@ -29,13 +29,16 @@ export function stopEngine(fade = 0): void {
   if (level && st.ctx) {
     rampParam(level.gain, 0, Math.max(0.1, fade || 0.1));
     const old = level;
-    window.setTimeout(() => {
-      try {
-        old.disconnect();
-      } catch {
-        /* нет подключения */
-      }
-    }, Math.ceil(Math.max(0.1, fade) * 1000) + 80);
+    window.setTimeout(
+      () => {
+        try {
+          old.disconnect();
+        } catch {
+          /* нет подключения */
+        }
+      },
+      Math.ceil(Math.max(0.1, fade) * 1000) + 80
+    );
   }
   st.engineLevel = null;
 }

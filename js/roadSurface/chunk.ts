@@ -247,12 +247,25 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
       // у съезда не бывает городских тротуаров и белых бордюров по бокам.
       if (!isRamp && cw > DRESS_MIN_WEIGHT) {
         const walk = sidewalkSpan(edge, side, cw);
-        const walkClear = (): boolean =>
-          clearAt(s, edge + side * 0.6) && clearAt(s, side < 0 ? walk.from : walk.to);
+        const walkClear = (): boolean => clearAt(s, edge + side * 0.6) && clearAt(s, side < 0 ? walk.from : walk.to);
         if (flat ? walkClear() : cached('walk' + tag, s, walkClear)) {
           const curb = curbSpan(edge, side, cw);
-          put('curb' + tag, G.M.curbWhite, [lift(road.embed(s, curb.from), CURB_Y_M), lift(road.embed(s, curb.to), CURB_Y_M)], s, false, breakEdge);
-          put('walk' + tag, G.M.sidewalk, [lift(road.embed(s, walk.from), SIDEWALK_Y_M), lift(road.embed(s, walk.to), SIDEWALK_Y_M)], s, false, breakEdge);
+          put(
+            'curb' + tag,
+            G.M.curbWhite,
+            [lift(road.embed(s, curb.from), CURB_Y_M), lift(road.embed(s, curb.to), CURB_Y_M)],
+            s,
+            false,
+            breakEdge
+          );
+          put(
+            'walk' + tag,
+            G.M.sidewalk,
+            [lift(road.embed(s, walk.from), SIDEWALK_Y_M), lift(road.embed(s, walk.to), SIDEWALK_Y_M)],
+            s,
+            false,
+            breakEdge
+          );
         }
       }
       // Отбойник на шоссе и на съезде (на съезде — только там, где есть зазор до чужого асфальта).
@@ -264,7 +277,14 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
           const g = guardHeights(guardW);
           const a = road.embed(s, lat - g.half);
           const b = road.embed(s, lat + g.half);
-          put('guardFace' + tag, guardMat, [lift(road.embed(s, lat), g.low), lift(road.embed(s, lat), g.high)], s, false, breakEdge);
+          put(
+            'guardFace' + tag,
+            guardMat,
+            [lift(road.embed(s, lat), g.low), lift(road.embed(s, lat), g.high)],
+            s,
+            false,
+            breakEdge
+          );
           put('guardTop' + tag, guardMat, [lift(a, g.high), lift(b, g.high)], s, false, breakEdge);
         }
       }

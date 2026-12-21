@@ -41,7 +41,6 @@ export function initRoadside() {
   initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
   initSignSites();
 
-
   /** Щиты и порталы ищут точки не дальше этого. */
   const SITE_VIEW_M = 600;
 
@@ -109,12 +108,12 @@ export function initRoadside() {
             // процедурная текстура. Без баннера материал остаётся прежним.
             const banner = AdManager
               ? AdManager.pickBannerForSlot({
-                kind: 'billboard',
-                id: 'billboard-' + slot.idx,
-                material: bb.faceMat,
-                slot,
-                sOffset: 6
-              })
+                  kind: 'billboard',
+                  id: 'billboard-' + slot.idx,
+                  material: bb.faceMat,
+                  slot,
+                  sOffset: 6,
+                })
               : null;
             bb.banner = banner;
             bb.faceMat.map = banner ? banner.texture : billboardTextures[texIndex];
@@ -130,9 +129,7 @@ export function initRoadside() {
         if (portal) {
           const dom = portal.biome;
           const list = biomeSignTextures[dom] || biomeSignTextures[0];
-          const texIndex = portal.metro
-            ? Math.floor(slot.idx / 6) % list.length
-            : portal.rot % list.length;
+          const texIndex = portal.metro ? Math.floor(slot.idx / 6) % list.length : portal.rot % list.length;
           if (po.biome !== dom || po.texIndex !== texIndex || po.adVersion !== adVersion) {
             po.biome = dom;
             po.texIndex = texIndex;
@@ -140,11 +137,11 @@ export function initRoadside() {
             // На оверхеде AdManager вернёт только изображение или постер видео.
             const banner = AdManager
               ? AdManager.pickBannerForSlot({
-                kind: 'overhead',
-                id: 'overhead-' + slot.idx,
-                material: po.boardMat,
-                slot
-              })
+                  kind: 'overhead',
+                  id: 'overhead-' + slot.idx,
+                  material: po.boardMat,
+                  slot,
+                })
               : null;
             po.banner = banner;
             po.boardMat.map = banner ? banner.texture : list[texIndex];
@@ -153,7 +150,6 @@ export function initRoadside() {
           }
         }
       }
-
     }
 
     nearestLampPositions.sort((a, b) => a.d - b.d);

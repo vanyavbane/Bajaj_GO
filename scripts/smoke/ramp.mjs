@@ -15,7 +15,8 @@ export default async function ramp(t) {
       B.setKeys({ gas: true });
       let airborne = false;
       // Машины на полосе трамплина не мешают: проверяем трамплин, а не аварию.
-      for (const car of G.trafficPool) if (car.active && Math.abs(car.s - ramp.s) < 120) B.resetTrafficVehicle(car, G.playerS + 400);
+      for (const car of G.trafficPool)
+        if (car.active && Math.abs(car.s - ramp.s) < 120) B.resetTrafficVehicle(car, G.playerS + 400);
       for (let i = 0; i < 180 && !airborne; i++) {
         G.accidentCooldown = 5;
         G.speed = 90;
@@ -23,9 +24,14 @@ export default async function ramp(t) {
         B.fastForward(1 / 60);
         airborne = G.jumpState.airborne;
       }
-      if (!airborne) issues.push('трамплин на ' + Math.round(ramp.s) + ' не подбросил байк' + (G.uiModal ? ' (открыто окно: ' + G.modalKind + ')' : ''));
+      if (!airborne)
+        issues.push(
+          'трамплин на ' +
+            Math.round(ramp.s) +
+            ' не подбросил байк' +
+            (G.uiModal ? ' (открыто окно: ' + G.modalKind + ')' : '')
+        );
       await play(3000);
     }
   }
-
 }

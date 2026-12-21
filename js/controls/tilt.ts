@@ -6,8 +6,13 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import {
-  CALIBRATION_KEY, CALIBRATION_MAX_AGE, CALIBRATION_SAMPLES, SENSOR_TIMEOUT,
-  screenOrientationAngle, tiltAxisForAngle, writeStorage
+  CALIBRATION_KEY,
+  CALIBRATION_MAX_AGE,
+  CALIBRATION_SAMPLES,
+  SENSOR_TIMEOUT,
+  screenOrientationAngle,
+  tiltAxisForAngle,
+  writeStorage,
 } from './axis.js';
 import { clearHintTimer, syncControlUi } from './ui.js';
 import { clearPointers } from './zones.js';
@@ -61,7 +66,7 @@ function finishCalibration(): void {
     gamma,
     calibratedAt: Date.now(),
     axis: tilt.axis,
-    angle: tilt.orientationAngle
+    angle: tilt.orientationAngle,
   };
   tilt.calibrating = false;
   tilt.calibrationSamples = [];
@@ -76,7 +81,7 @@ function beginCalibration(): void {
     gamma: 0,
     calibratedAt: 0,
     axis: tilt.axis,
-    angle: tilt.orientationAngle
+    angle: tilt.orientationAngle,
   };
   tilt.calibrationSamples = [];
   tilt.calibrating = true;
@@ -128,10 +133,11 @@ export function startTilt(): boolean {
   tilt.lastEventAt = 0;
   tilt.startedAt = performance.now();
   tilt.smoothed = 0;
-  const calibrationFresh = tilt.calibration.calibratedAt > 0
-    && tilt.calibration.axis === tilt.axis
-    && tilt.calibration.angle === tilt.orientationAngle
-    && Date.now() - tilt.calibration.calibratedAt < CALIBRATION_MAX_AGE;
+  const calibrationFresh =
+    tilt.calibration.calibratedAt > 0 &&
+    tilt.calibration.axis === tilt.axis &&
+    tilt.calibration.angle === tilt.orientationAngle &&
+    Date.now() - tilt.calibration.calibratedAt < CALIBRATION_MAX_AGE;
   if (!calibrationFresh) {
     tilt.calibrationAutoStop = false;
     beginCalibration();
@@ -178,7 +184,7 @@ export function probeTiltSensors(timeout = SENSOR_TIMEOUT): Promise<boolean> {
   if (!tilt.active) startTilt();
   const startedAt = performance.now();
   const hadEvents = tilt.eventCount > 0;
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const timer = window.setInterval(() => {
       const sawEvent = hadEvents || tilt.lastEventAt >= startedAt;
       const elapsed = performance.now() - startedAt;

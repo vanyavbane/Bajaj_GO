@@ -30,7 +30,11 @@ function parseArgs(argv) {
     else if (arg === '--open') opts.open = true;
     else if (arg.startsWith('--zone=')) opts.zone = Math.max(0, Math.floor(Number(arg.slice('--zone='.length)) || 0));
     else if (arg.startsWith('--shots=')) {
-      const list = arg.slice('--shots='.length).split(',').map((s) => s.trim()).filter(Boolean);
+      const list = arg
+        .slice('--shots='.length)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       opts.shots = list.includes('all') ? DEFAULT_SHOTS : list.filter((s) => s in SHOT_PRESETS);
     } else if (arg.startsWith('--tod=')) {
       opts.tod = arg.slice('--tod='.length);
@@ -45,7 +49,7 @@ function parseArgs(argv) {
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.built) process.env.BAJAJ_BUILT = '1';
-const todValue = opts.tod in TOD_PRESETS ? TOD_PRESETS[opts.tod] : (Number(opts.tod) || TOD_PRESETS.day);
+const todValue = opts.tod in TOD_PRESETS ? TOD_PRESETS[opts.tod] : Number(opts.tod) || TOD_PRESETS.day;
 
 const activePresets = opts.shots.map((name) => [name, SHOT_PRESETS[name]]);
 const shotSpecExpr = `{${activePresets.map(([k, v]) => `${JSON.stringify(k)}: ${v.camera}`).join(',')}}`;
@@ -53,7 +57,8 @@ const shotSpecExpr = `{${activePresets.map(([k, v]) => `${JSON.stringify(k)}: ${
 const { cdp, stop } = await openGame();
 
 try {
-  const raw = await cdp.evaluate(`(async () => {
+  const raw = await cdp.evaluate(
+    `(async () => {
     const B = window.__bajaj, G = B.G;
     B.startGame();
 
@@ -165,7 +170,9 @@ try {
       errors: B.errors || [],
       shots,
     });
-  })()`, 30000);
+  })()`,
+    30000
+  );
 
   const report = JSON.parse(raw);
   if (report.error) throw new Error(report.error);

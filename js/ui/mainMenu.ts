@@ -87,15 +87,28 @@ export function renderMainMenu(): void {
   const achOpen = achList.filter((a) => (Number(a.level) || 0) > 0).length;
   const season = getSeasonPass();
 
-  showScreen('main', hubScreen({
-    start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText() }),
-    items: [
-      hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
-      hubItem({ id: 'mm-achievements', index: 2, label: 'Достижения', meta: achList.length ? `${achOpen} / ${achList.length}` : '' }),
-      hubItem({ id: 'mm-settings', index: 3, label: 'Настройки', meta: `графика: ${String(graphicsLabel || '').toLowerCase()}` }),
-    ].join(''),
-    status: chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) })
-      + `<div class="mm-side">
+  showScreen(
+    'main',
+    hubScreen({
+      start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText() }),
+      items: [
+        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
+        hubItem({
+          id: 'mm-achievements',
+          index: 2,
+          label: 'Достижения',
+          meta: achList.length ? `${achOpen} / ${achList.length}` : '',
+        }),
+        hubItem({
+          id: 'mm-settings',
+          index: 3,
+          label: 'Настройки',
+          meta: `графика: ${String(graphicsLabel || '').toLowerCase()}`,
+        }),
+      ].join(''),
+      status:
+        chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }) +
+        `<div class="mm-side">
           <button type="button" class="mm-season" id="mm-season" title="Сезонный пропуск: 21 уровень за пробег">
             <span class="mm-season-tag">Сезон</span>
             <span class="mm-season-label">Сезонный пропуск</span>
@@ -103,21 +116,26 @@ export function renderMainMenu(): void {
           </button>
           ${debugRestorePanel()}
         </div>`,
-    bike: hubBike({
-      name: b.name,
-      linkId: 'mm-change-bike',
-      facts: [
-        ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
-        ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],
-        ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—'],
-      ],
-    }),
-    footer: builtAt,
-    tools: [
-      iconButton({ id: 'mm-cam-settings', icon: 'camera-video', title: 'Настройки камеры от первого лица (FOV, высота)' }),
-      iconButton({ id: 'mm-fs-btn', icon: 'arrows-fullscreen', title: 'Полный экран' }),
-    ].join(''),
-  }));
+      bike: hubBike({
+        name: b.name,
+        linkId: 'mm-change-bike',
+        facts: [
+          ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
+          ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],
+          ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—'],
+        ],
+      }),
+      footer: builtAt,
+      tools: [
+        iconButton({
+          id: 'mm-cam-settings',
+          icon: 'camera-video',
+          title: 'Настройки камеры от первого лица (FOV, высота)',
+        }),
+        iconButton({ id: 'mm-fs-btn', icon: 'arrows-fullscreen', title: 'Полный экран' }),
+      ].join(''),
+    })
+  );
 
   syncVehicleAndCameraVisibility(true);
 

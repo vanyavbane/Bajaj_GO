@@ -17,8 +17,8 @@ type RoadPlace = ReturnType<typeof roadPlace>;
 type SinkFn = (kind: string, matrix: THREE.Matrix4) => void;
 
 const TUNNEL_ID = (): number => (BIOMES || []).findIndex((b: { id: string }) => b.id === 'tunnel');
-const STEP = 10;           // шаг сегмента оболочки, м
-const LAMP_STEP = 18;      // шаг ламп, м
+const STEP = 10; // шаг сегмента оболочки, м
+const LAMP_STEP = 18; // шаг ламп, м
 
 function detailLevel(): number {
   const g = G.graphics;
@@ -44,9 +44,20 @@ export function initTunnelDecor(): void {
     ceiling: mat(0x5a4a3e, { roughness: 0.96 }),
     curb: mat(0x6a6662, { roughness: 0.9 }),
     seam: mat(0x4a4440, { roughness: 0.95 }),
-    lamp: new THREE.MeshStandardMaterial({ color: 0xffd39a, emissive: 0xff9a3a, emissiveIntensity: 2.6, roughness: 0.35, metalness: 0.1 }),
+    lamp: new THREE.MeshStandardMaterial({
+      color: 0xffd39a,
+      emissive: 0xff9a3a,
+      emissiveIntensity: 2.6,
+      roughness: 0.35,
+      metalness: 0.1,
+    }),
     lampOff: mat(0x6a6058),
-    green: new THREE.MeshStandardMaterial({ color: 0x7dff9a, emissive: 0x2dff5a, emissiveIntensity: 1.8, roughness: 0.4 }),
+    green: new THREE.MeshStandardMaterial({
+      color: 0x7dff9a,
+      emissive: 0x2dff5a,
+      emissiveIntensity: 1.8,
+      roughness: 0.4,
+    }),
     grate: mat(0x2e2f33, { roughness: 0.7, metalness: 0.35 }),
     niche: mat(0x1f1f22, { roughness: 0.95 }),
     sensor: mat(0x3a3f45, { roughness: 0.5, metalness: 0.35 }),
@@ -94,7 +105,7 @@ export function initTunnelDecor(): void {
     sx: number,
     sy: number,
     sz: number,
-    yawOff = 0,
+    yawOff = 0
   ): THREE.Matrix4 {
     const p = rp.road.pose(s);
     pos.set(p.x + p.rx * lat, p.y + y, p.z + p.rz * lat);
@@ -115,14 +126,14 @@ export function initTunnelDecor(): void {
     sx: number,
     sy: number,
     sz: number,
-    yawOff = 0,
+    yawOff = 0
   ): void {
     put('tunnel:' + kindName, placeAt(rp, s, lat, y, sx, sy, sz, yawOff).clone());
   }
 
   function tunnelWeight(rp: RoadPlace, s: number): number {
     const mix = rp.mix(s);
-    return (mix.from === tunnelIndex ? (1 - mix.t) : 0) + (mix.to === tunnelIndex ? mix.t : 0);
+    return (mix.from === tunnelIndex ? 1 - mix.t : 0) + (mix.to === tunnelIndex ? mix.t : 0);
   }
 
   function addPortal(put: SinkFn, rp: RoadPlace, s: number): void {
@@ -245,30 +256,30 @@ export function initTunnelDecor(): void {
 
       if (det >= 1) {
         // Green evacuation indicators / small lights
-        if ((Math.round(s / STEP) % 6) === 0) {
+        if (Math.round(s / STEP) % 6 === 0) {
           placeBox(put, 'green', rp, s, eL - 0.72, 1.2, 0.08, 0.18, 0.35);
         }
-        if ((Math.round(s / STEP) % 7) === 0) {
+        if (Math.round(s / STEP) % 7 === 0) {
           placeBox(put, 'green', rp, s, eR + 0.72, 0.7, 0.08, 0.18, 0.35);
         }
         // Drain grates on right shoulder
-        if ((Math.round(s / STEP) % 4) === 0) {
+        if (Math.round(s / STEP) % 4 === 0) {
           placeBox(put, 'grate', rp, s, eR + 0.55, 0.03, 0.5, 0.06, 0.8);
         }
       }
 
       if (det >= 2) {
         // Sensors/cameras on left wall
-        if ((Math.round(s / STEP) % 8) === 0) {
+        if (Math.round(s / STEP) % 8 === 0) {
           placeBox(put, 'sensor', rp, s, eL - 0.62, 2.8, 0.25, 0.22, 0.35);
           placeBox(put, 'sensor', rp, s, eL - 0.58, 2.55, 0.12, 0.45, 0.12);
         }
         // Right wall niche/technical door
-        if ((Math.round(s / STEP) % 18) === 0) {
+        if (Math.round(s / STEP) % 18 === 0) {
           placeBox(put, 'niche', rp, s, eR + 0.62, 1.5, 0.35, 3.0, 1.6);
         }
         // Ceiling stains / fixtures
-        if ((Math.round(s / STEP) % 5) === 0) {
+        if (Math.round(s / STEP) % 5 === 0) {
           placeBox(put, 'wallDark', rp, s, center + (s % 20 === 0 ? -2.5 : 2.2), ceilY - 0.02, 1.8, 0.06, 1.2);
         }
       }

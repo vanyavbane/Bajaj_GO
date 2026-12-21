@@ -7,10 +7,19 @@ export type DriveKey = 'left' | 'right' | 'gas' | 'brake';
 
 /** Руль, газ и тормоз. Пробел — тоже газ. */
 export const DRIVE_KEYS: Readonly<Record<string, DriveKey>> = {
-  arrowleft: 'left', a: 'left', ф: 'left',
-  arrowright: 'right', d: 'right', в: 'right',
-  arrowup: 'gas', w: 'gas', ц: 'gas', ' ': 'gas',
-  arrowdown: 'brake', s: 'brake', ы: 'brake',
+  arrowleft: 'left',
+  a: 'left',
+  ф: 'left',
+  arrowright: 'right',
+  d: 'right',
+  в: 'right',
+  arrowup: 'gas',
+  w: 'gas',
+  ц: 'gas',
+  ' ': 'gas',
+  arrowdown: 'brake',
+  s: 'brake',
+  ы: 'brake',
 };
 
 export function isPauseKey(e: KeyboardEvent): boolean {

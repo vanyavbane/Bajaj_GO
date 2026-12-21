@@ -9,13 +9,17 @@ import type { EffectiveStats } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
 import {
-  type DeliveryOrder, FUEL_RANGE_M, SERVICE_BASE_PRICE,
-  WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart
+  type DeliveryOrder,
+  FUEL_RANGE_M,
+  SERVICE_BASE_PRICE,
+  WEAR_CAP,
+  WEAR_LIMITS,
+  WEAR_PARTS,
+  type WearPart,
 } from './catalog.js';
 import { Order, Wear } from '../engine/save/schemas.js';
 import { selectedBike } from '../catalog.js';
 import { clamp } from '../engine/math.js';
-
 
 function readStoredNumber(key: string, fallback: number): number {
   const raw = readStorage(key);
@@ -55,7 +59,7 @@ export function saveEco(): void {
   writeJsonStorage('bajajGO_wear', {
     pads: Math.round(eco.wear.pads),
     oil: Math.round(eco.wear.oil),
-    plugs: Math.round(eco.wear.plugs)
+    plugs: Math.round(eco.wear.plugs),
   });
   writeStorage('bajajGO_limp', G.limpMode ? '1' : '0');
   const order = eco.order;
@@ -66,7 +70,7 @@ export function saveEco(): void {
       timeLimit: order.timeLimit,
       timeLeft: Number(order.timeLeft.toFixed(2)),
       baseReward: order.baseReward,
-      penaltyApplied: order.penaltyApplied
+      penaltyApplied: order.penaltyApplied,
     });
   } else {
     removeStorage('bajajGO_order');
@@ -86,8 +90,8 @@ export function applyWearToStats(stats: EffectiveStats): EffectiveStats {
   const padsFrac = clamp(eco.wear.pads / WEAR_LIMITS.pads, 0, 1);
   const oilFrac = clamp(eco.wear.oil / WEAR_LIMITS.oil, 0, 1);
   const plugsFrac = clamp(eco.wear.plugs / WEAR_LIMITS.plugs, 0, 1);
-  stats.brakeDecel *= (1 - 0.35 * padsFrac);
-  stats.accel *= (1 - 0.30 * oilFrac);
+  stats.brakeDecel *= 1 - 0.35 * padsFrac;
+  stats.accel *= 1 - 0.3 * oilFrac;
   stats.maxSpeed = Math.max(45, stats.maxSpeed * (1 - 0.18 * plugsFrac));
   stats.wearBrakePct = Math.round(padsFrac * 35);
   stats.wearAccelPct = Math.round(oilFrac * 30);
@@ -99,7 +103,7 @@ export function applyWearToStats(stats: EffectiveStats): EffectiveStats {
 export function servicePrice(part: WearPart): number {
   const bike = selectedBike();
   const factor = 1 + (bike.price > 0 ? bike.price / 24000 : 0);
-  return Math.round(SERVICE_BASE_PRICE[part] * factor / 50) * 50;
+  return Math.round((SERVICE_BASE_PRICE[part] * factor) / 50) * 50;
 }
 
 /** Проехали `traveled` метров: тратится топливо, изнашиваются детали. */

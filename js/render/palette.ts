@@ -34,13 +34,13 @@ export function paletteLook(mat: THREE.Material, glow: boolean): PaletteLook | n
   if (!mat || mat instanceof THREE.MeshPhysicalMaterial) return null;
   if (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshLambertMaterial)) return null;
   if (
-    mat.transparent
-    || mat.map
-    || mat.normalMap
-    || ('roughnessMap' in mat && mat.roughnessMap)
-    || ('metalnessMap' in mat && mat.metalnessMap)
-    || mat.alphaMap
-    || mat.emissiveMap
+    mat.transparent ||
+    mat.map ||
+    mat.normalMap ||
+    ('roughnessMap' in mat && mat.roughnessMap) ||
+    ('metalnessMap' in mat && mat.metalnessMap) ||
+    mat.alphaMap ||
+    mat.emissiveMap
   ) {
     return null;
   }

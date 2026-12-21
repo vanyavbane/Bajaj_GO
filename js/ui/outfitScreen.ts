@@ -8,7 +8,15 @@ import { button, icon, page } from '@bajajgo/design';
 import { outfitParts } from '../outfitRig.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
-import { applyOutfit, clampOutfitToAchievements, loadOutfit, normalizeOutfit, OUTFIT_COLORS, resetOutfit, saveOutfit } from '../outfit.js';
+import {
+  applyOutfit,
+  clampOutfitToAchievements,
+  loadOutfit,
+  normalizeOutfit,
+  OUTFIT_COLORS,
+  resetOutfit,
+  saveOutfit,
+} from '../outfit.js';
 import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
 import { getPlayerStats } from '../playerStats.js';
@@ -88,13 +96,13 @@ function startOutfitPreview(canvas: HTMLCanvasElement | null): void {
   // Платформа, как в витрине магазина
   const platform = new THREE.Mesh(
     new THREE.CylinderGeometry(0.72, 0.78, 0.08, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a3648, roughness: 0.72, metalness: 0.18 }),
+    new THREE.MeshStandardMaterial({ color: 0x2a3648, roughness: 0.72, metalness: 0.18 })
   );
   platform.position.y = -0.04;
   root.add(platform);
   const platformTop = new THREE.Mesh(
     new THREE.CircleGeometry(0.7, 48),
-    new THREE.MeshStandardMaterial({ color: 0x3a4a62, roughness: 0.55, metalness: 0.12 }),
+    new THREE.MeshStandardMaterial({ color: 0x3a4a62, roughness: 0.55, metalness: 0.12 })
   );
   platformTop.rotation.x = -Math.PI / 2;
   platformTop.position.y = 0.001;
@@ -116,7 +124,7 @@ function startOutfitPreview(canvas: HTMLCanvasElement | null): void {
   // Кадрируем по райдеру
   const maxDim = Math.max(size.x, size.y, 0.001);
   const fov = camera.fov * (Math.PI / 180);
-  let dist = (maxDim / 2) / Math.tan(fov / 2);
+  let dist = maxDim / 2 / Math.tan(fov / 2);
   dist *= 1.55;
   camera.position.set(0, size.y * 0.52, dist);
   camera.near = 0.1;
@@ -157,7 +165,9 @@ function startOutfitPreview(canvas: HTMLCanvasElement | null): void {
     rotY += dx * 0.008;
     velY = dx * 0.0003;
   };
-  const onUp = (): void => { dragging = false; };
+  const onUp = (): void => {
+    dragging = false;
+  };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
@@ -185,12 +195,19 @@ export function renderOutfit(): void {
   G.currentScreen = 'outfit';
   const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
   const current = clampOutfitToAchievements(rawOutfit);
-  if (current.helmet !== rawOutfit.helmet || current.jacket !== rawOutfit.jacket || current.pants !== rawOutfit.pants || current.boots !== rawOutfit.boots) {
+  if (
+    current.helmet !== rawOutfit.helmet ||
+    current.jacket !== rawOutfit.jacket ||
+    current.pants !== rawOutfit.pants ||
+    current.boots !== rawOutfit.boots
+  ) {
     saveOutfit(current);
     applyOutfit(current);
   }
   const achStats = getPlayerStats();
-  const achList: Array<{ id: string; level?: number }> = Array.isArray(achStats.achievements) ? achStats.achievements : [];
+  const achList: Array<{ id: string; level?: number }> = Array.isArray(achStats.achievements)
+    ? achStats.achievements
+    : [];
   const achLevel = (id: string): number => {
     const a = achList.find((x) => x.id === id);
     return Math.max(0, Math.min(5, Number(a?.level) || 0));
@@ -202,18 +219,21 @@ export function renderOutfit(): void {
     { id: 'boots', label: 'Ботинки', ach: 'mkadWarrior', achName: 'МКАД-ый воин' },
   ];
 
-  const overlay = showScreen('page', page({
-    title: 'Экипировка',
-    backId: 'outfit-back',
-    pad: false,
-    note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
-    actions: button({ id: 'outfit-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' }),
-    body: `
+  const overlay = showScreen(
+    'page',
+    page({
+      title: 'Экипировка',
+      backId: 'outfit-back',
+      pad: false,
+      note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
+      actions: button({ id: 'outfit-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' }),
+      body: `
       <div class="outfit-body">
         <div class="outfit-left">
-          ${cats.map((cat) => {
-            const lvl = achLevel(cat.ach);
-            return `
+          ${cats
+            .map((cat) => {
+              const lvl = achLevel(cat.ach);
+              return `
             <fieldset class="outfit-cat" data-cat="${cat.id}">
               <legend class="outfit-cat-title">${cat.label} <span class="outfit-cat-ach">${cat.achName}: ${achievementRoman(lvl)}</span></legend>
               <div class="outfit-swatches">
@@ -232,7 +252,8 @@ export function renderOutfit(): void {
                 }).join('')}
               </div>
             </fieldset>`;
-          }).join('')}
+            })
+            .join('')}
         </div>
         <div class="outfit-right">
           <div class="outfit-preview-wrap">
@@ -240,7 +261,8 @@ export function renderOutfit(): void {
           </div>
         </div>
       </div>`,
-  }));
+    })
+  );
 
   overlay.querySelectorAll('.outfit-swatch').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -251,7 +273,9 @@ export function renderOutfit(): void {
       const next = { ...(G.outfit || loadOutfit()), [part]: color };
       saveOutfit(next);
       applyOutfit(next);
-      overlay.querySelectorAll(`.outfit-swatch[data-part="${part}"]`).forEach((b) => b.classList.toggle('is-on', b === btn));
+      overlay
+        .querySelectorAll(`.outfit-swatch[data-part="${part}"]`)
+        .forEach((b) => b.classList.toggle('is-on', b === btn));
     });
   });
 

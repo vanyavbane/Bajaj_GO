@@ -19,15 +19,26 @@ import {
   stepAmbulance,
 } from './ambulance.ts';
 
-
 /* ---------- Скорость: не медленнее 55 и не медленнее игрока ---------- */
 assert(ambulanceTargetSpeedKmh(30) === 55, 'минимум 55 км/ч');
 assert(ambulanceTargetSpeedKmh(90) === 90, 'скорая не отстаёт от игрока');
 assert(ambulanceTargetSpeedKmh(Number.NaN) === 55, 'нечисловая скорость даёт минимум');
 
 /* ---------- Дистанции ---------- */
-assert(!ambulanceShouldYield(5, 0) && ambulanceShouldYield(6, 0) && ambulanceShouldYield(60, 0) && !ambulanceShouldYield(61, 0), 'уступка 6–60 м впереди скорой');
-assert(!ambulanceLeadCorridor(0, 7) && ambulanceLeadCorridor(0, 8) && ambulanceLeadCorridor(0, 15) && !ambulanceLeadCorridor(0, 16), 'коридор скорой 8–15 м');
+assert(
+  !ambulanceShouldYield(5, 0) &&
+    ambulanceShouldYield(6, 0) &&
+    ambulanceShouldYield(60, 0) &&
+    !ambulanceShouldYield(61, 0),
+  'уступка 6–60 м впереди скорой'
+);
+assert(
+  !ambulanceLeadCorridor(0, 7) &&
+    ambulanceLeadCorridor(0, 8) &&
+    ambulanceLeadCorridor(0, 15) &&
+    !ambulanceLeadCorridor(0, 16),
+  'коридор скорой 8–15 м'
+);
 
 /* ---------- Фазы: 1500 м → остановка → 4 с → конец ---------- */
 let s = createAmbulanceState();
@@ -47,7 +58,10 @@ assert(frozen === s, 'завершённая скорая больше не сч
 let kmh = 55;
 for (let i = 0; i < 100; i++) kmh = ambulanceStopSpeedKmh(kmh, 0.1);
 assert(kmh === 0, 'остановка без отрицательной скорости');
-assert(ambulanceStopSpeedKmh(60, 1 / 60) < 60 && ambulanceStopSpeedKmh(60, 1 / 60) > 59, 'за кадр скорость падает плавно');
+assert(
+  ambulanceStopSpeedKmh(60, 1 / 60) < 60 && ambulanceStopSpeedKmh(60, 1 / 60) > 59,
+  'за кадр скорость падает плавно'
+);
 
 /* ---------- Синие мигалки: попеременно, ~3 Гц ---------- */
 const left: number[] = [];
@@ -59,7 +73,10 @@ for (let i = 0; i < 120; i++) {
 }
 assert(left.filter((v) => v > 0.2).length > 10 && right.filter((v) => v > 0.2).length > 10, 'обе мигалки вспыхивают');
 assert(AMBULANCE_BEACON_HZ === 3, 'частота 3 Гц');
-assert(left.every((v, i) => !(v > 0.5 && right[i] > 0.5)), 'мигалки не горят одновременно');
+assert(
+  left.every((v, i) => !(v > 0.5 && right[i] > 0.5)),
+  'мигалки не горят одновременно'
+);
 
 /* ---------- Выбивание блокера с полосы ---------- */
 assert(AMBULANCE_RAM_GAP_M > 0, 'зазор удара задан');

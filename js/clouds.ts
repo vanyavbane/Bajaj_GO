@@ -26,12 +26,11 @@ interface CloudDrift {
   driftSpeed: number;
 }
 
-
 /** Облако: точка трансформации, его дрейф и коробки в локальных координатах. */
 export class CloudNode extends THREE.Group {
   constructor(
     readonly drift: CloudDrift,
-    readonly blocks: THREE.Matrix4[],
+    readonly blocks: THREE.Matrix4[]
   ) {
     super();
   }
@@ -77,7 +76,11 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
     const s = shape(i);
     const local: THREE.Matrix4[] = [];
     for (let b = 0; b < s.blocks; b++) {
-      _pos.set((b - s.blocks / 2) * s.stepX * s.scale, (b % 2) * s.stepY * s.scale, (fxRandom() - 0.5) * s.jitterZ * s.scale);
+      _pos.set(
+        (b - s.blocks / 2) * s.stepX * s.scale,
+        (b % 2) * s.stepY * s.scale,
+        (fxRandom() - 0.5) * s.jitterZ * s.scale
+      );
       _scl.set(s.w() * s.scale, s.h() * s.scale, s.d() * s.scale);
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
@@ -124,7 +127,9 @@ export function initClouds(): void {
     return {
       scale: 0.8 + layer * 0.45 + fxRandom() * 0.4,
       blocks: 3 + (i % 4),
-      stepX: 5.5, stepY: 1.4, jitterZ: 4,
+      stepX: 5.5,
+      stepY: 1.4,
+      jitterZ: 4,
       w: () => 9 + fxRandom() * 10,
       h: () => 2.4 + fxRandom() * 2.2,
       d: () => 7 + fxRandom() * 8,
@@ -155,7 +160,9 @@ export function initClouds(): void {
     return {
       scale: 1.15 + layer * 0.42 + fxRandom() * 0.55,
       blocks: 4 + (i % 4),
-      stepX: 7.2, stepY: 1.8, jitterZ: 5,
+      stepX: 7.2,
+      stepY: 1.8,
+      jitterZ: 5,
       w: () => 12 + fxRandom() * 14,
       h: () => 3.2 + fxRandom() * 3.0,
       d: () => 9 + fxRandom() * 11,

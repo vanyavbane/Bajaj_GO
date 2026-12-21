@@ -23,7 +23,8 @@ gameState.add('$');
 const bajaj = fieldsOf(read('js/dom.d.ts'), '__bajaj?: {', '    ');
 
 function scripts(dir) {
-  return fs.readdirSync(path.join(root, dir), { recursive: true })
+  return fs
+    .readdirSync(path.join(root, dir), { recursive: true })
     .map(String)
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => path.join(dir, name));

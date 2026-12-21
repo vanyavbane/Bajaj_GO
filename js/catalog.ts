@@ -51,25 +51,240 @@ export function initCatalog(): void {
   //   - FOUR_WHEEL_SPORT_PROFILE (Qute Юры Волкова),
   //   - WALKER_PROFILE (пеший режим).
   bikeCatalog = [
-    { id: 'ns125', name: 'Bajaj Pulsar NS125', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 127, price: 4500, color: 0xcbd0d6, accent: 0xd9363e, accel: 26, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'ns200', name: 'Bajaj Pulsar NS200', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 140, price: 8000, color: 0xc62832, accent: 0xff5252, accel: 31, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'n250', name: 'Bajaj Pulsar N250', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 155, price: 11000, color: 0x17191d, accent: 0xe53935, accel: 36, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'dominar400', name: 'Bajaj Dominar 400', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 180, price: 25000, color: 0x1b5e3a, accent: 0x69f0ae, accel: 44, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'dominar1000', name: 'Bajaj Dominar 1000RR', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 380, price: 80000, color: 0x10141d, accent: 0xffab00, accel: 82, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'qute', name: 'Bajaj Qute', vType: 'qute', typeLabel: 'Квадрицикл', maxSpeed: 120, price: 15000, color: 0xffca28, accent: 0x263238, accel: 22, massFactor: 0.84, variant: 'pulsar', hudStyle: 'digital', swatches: quteColorSwatches, handlingProfile: FOUR_WHEEL_PROFILE },
-    { id: 'qute_yura', name: 'Bajaj Qute ЮРЫ ВОЛКОВА', vType: 'yura', typeLabel: 'Квадрицикл (заряженный)', maxSpeed: 350, price: 120000, color: 0x161224, accent: 0x00e5ff, accel: 78, massFactor: 1.08, variant: 'pulsar', hudStyle: 'digital', swatches: yuraColorSwatches, handlingProfile: FOUR_WHEEL_SPORT_PROFILE },
+    {
+      id: 'ns125',
+      name: 'Bajaj Pulsar NS125',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 127,
+      price: 4500,
+      color: 0xcbd0d6,
+      accent: 0xd9363e,
+      accel: 26,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'ns200',
+      name: 'Bajaj Pulsar NS200',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 140,
+      price: 8000,
+      color: 0xc62832,
+      accent: 0xff5252,
+      accel: 31,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'n250',
+      name: 'Bajaj Pulsar N250',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 155,
+      price: 11000,
+      color: 0x17191d,
+      accent: 0xe53935,
+      accel: 36,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'dominar400',
+      name: 'Bajaj Dominar 400',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 180,
+      price: 25000,
+      color: 0x1b5e3a,
+      accent: 0x69f0ae,
+      accel: 44,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'dominar1000',
+      name: 'Bajaj Dominar 1000RR',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 380,
+      price: 80000,
+      color: 0x10141d,
+      accent: 0xffab00,
+      accel: 82,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'qute',
+      name: 'Bajaj Qute',
+      vType: 'qute',
+      typeLabel: 'Квадрицикл',
+      maxSpeed: 120,
+      price: 15000,
+      color: 0xffca28,
+      accent: 0x263238,
+      accel: 22,
+      massFactor: 0.84,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      swatches: quteColorSwatches,
+      handlingProfile: FOUR_WHEEL_PROFILE,
+    },
+    {
+      id: 'qute_yura',
+      name: 'Bajaj Qute ЮРЫ ВОЛКОВА',
+      vType: 'yura',
+      typeLabel: 'Квадрицикл (заряженный)',
+      maxSpeed: 350,
+      price: 120000,
+      color: 0x161224,
+      accent: 0x00e5ff,
+      accel: 78,
+      massFactor: 1.08,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      swatches: yuraColorSwatches,
+      handlingProfile: FOUR_WHEEL_SPORT_PROFILE,
+    },
     // Бесплатный пеший вариант: открывается после первого отказа от эвакуатора.
     // В магазине принудительно ставится сразу под Qute Юры Волкова.
-    { id: WALKER_ID, name: 'Мотоциклист без мотоцикла', vType: 'bike', typeLabel: 'Бег', maxSpeed: WALKER_MAX_SPEED_KMH, price: 0, color: 0x263238, accent: 0xffca28, accel: 6, massFactor: 0.8, variant: 'pulsar', hudStyle: 'digital', isWalker: true, noGearbox: true, shopAfter: 'qute_yura', handlingProfile: WALKER_PROFILE },
+    {
+      id: WALKER_ID,
+      name: 'Мотоциклист без мотоцикла',
+      vType: 'bike',
+      typeLabel: 'Бег',
+      maxSpeed: WALKER_MAX_SPEED_KMH,
+      price: 0,
+      color: 0x263238,
+      accent: 0xffca28,
+      accel: 6,
+      massFactor: 0.8,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      isWalker: true,
+      noGearbox: true,
+      shopAfter: 'qute_yura',
+      handlingProfile: WALKER_PROFILE,
+    },
 
     // --- 7 новых мотоциклов (ТЗ v19) ---
-    { id: 'boxer100es', name: 'Bajaj Boxer 100 ES', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 90, price: 0, color: 0x1a1a1a, accent: 0xd4a017, accel: 18, massFactor: 1.0, variant: 'boxer', hudStyle: 'round', handlingProfile: TWO_WHEEL_COMMUTER_PROFILE },
-    { id: 'boxer125', name: 'Bajaj Boxer 125', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 110, price: 3000, color: 0x1c2b3a, accent: 0xd4a017, accel: 22, massFactor: 1.0, variant: 'boxer', hudStyle: 'round', handlingProfile: TWO_WHEEL_COMMUTER_PROFILE },
-    { id: 'boxer150', name: 'Bajaj Boxer 150', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 127, price: 4000, color: 0x5a1b1b, accent: 0xc9a227, accel: 26, massFactor: 1.0, variant: 'boxer', hudStyle: 'round', handlingProfile: TWO_WHEEL_COMMUTER_PROFILE },
-    { id: 'pulsar150ns', name: 'Bajaj Pulsar 150 NS', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 130, price: 5000, color: 0x1f2f4a, accent: 0xff5252, accel: 27, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'pulsar180', name: 'Bajaj Pulsar 180 NS', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 132, price: 5500, color: 0x2a1a2e, accent: 0xffb300, accel: 28, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
-    { id: 'avenger220', name: 'Bajaj Avenger 220', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 135, price: 6500, color: 0x0a0a0a, accent: 0x8b0000, accel: 30, massFactor: 1.0, variant: 'avenger', hudStyle: 'round', handlingProfile: TWO_WHEEL_CRUISER_PROFILE },
-    { id: 'dominar250', name: 'Bajaj Dominar 250', vType: 'bike', typeLabel: 'Мотоцикл', maxSpeed: 155, price: 13000, color: 0xa5d6a7, accent: 0x66bb6a, accel: 36, massFactor: 1.0, variant: 'pulsar', hudStyle: 'digital', handlingProfile: TWO_WHEEL_PROFILE },
+    {
+      id: 'boxer100es',
+      name: 'Bajaj Boxer 100 ES',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 90,
+      price: 0,
+      color: 0x1a1a1a,
+      accent: 0xd4a017,
+      accel: 18,
+      massFactor: 1.0,
+      variant: 'boxer',
+      hudStyle: 'round',
+      handlingProfile: TWO_WHEEL_COMMUTER_PROFILE,
+    },
+    {
+      id: 'boxer125',
+      name: 'Bajaj Boxer 125',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 110,
+      price: 3000,
+      color: 0x1c2b3a,
+      accent: 0xd4a017,
+      accel: 22,
+      massFactor: 1.0,
+      variant: 'boxer',
+      hudStyle: 'round',
+      handlingProfile: TWO_WHEEL_COMMUTER_PROFILE,
+    },
+    {
+      id: 'boxer150',
+      name: 'Bajaj Boxer 150',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 127,
+      price: 4000,
+      color: 0x5a1b1b,
+      accent: 0xc9a227,
+      accel: 26,
+      massFactor: 1.0,
+      variant: 'boxer',
+      hudStyle: 'round',
+      handlingProfile: TWO_WHEEL_COMMUTER_PROFILE,
+    },
+    {
+      id: 'pulsar150ns',
+      name: 'Bajaj Pulsar 150 NS',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 130,
+      price: 5000,
+      color: 0x1f2f4a,
+      accent: 0xff5252,
+      accel: 27,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'pulsar180',
+      name: 'Bajaj Pulsar 180 NS',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 132,
+      price: 5500,
+      color: 0x2a1a2e,
+      accent: 0xffb300,
+      accel: 28,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
+    {
+      id: 'avenger220',
+      name: 'Bajaj Avenger 220',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 135,
+      price: 6500,
+      color: 0x0a0a0a,
+      accent: 0x8b0000,
+      accel: 30,
+      massFactor: 1.0,
+      variant: 'avenger',
+      hudStyle: 'round',
+      handlingProfile: TWO_WHEEL_CRUISER_PROFILE,
+    },
+    {
+      id: 'dominar250',
+      name: 'Bajaj Dominar 250',
+      vType: 'bike',
+      typeLabel: 'Мотоцикл',
+      maxSpeed: 155,
+      price: 13000,
+      color: 0xa5d6a7,
+      accent: 0x66bb6a,
+      accel: 36,
+      massFactor: 1.0,
+      variant: 'pulsar',
+      hudStyle: 'digital',
+      handlingProfile: TWO_WHEEL_PROFILE,
+    },
   ];
 
   // Каталог из 8 улучшений тюнинга (базовые эталонные цены указаны для Bajaj Pulsar NS125)
@@ -187,10 +402,10 @@ export function initCatalog(): void {
   const rawOwned = readSave('bajajGO_owned', OwnedBikes, [STARTER_BIKE_ID]);
   ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
-  ownedBikes = ownedBikes.filter(id => bikeCatalog.some(b => b.id === id));
+  ownedBikes = ownedBikes.filter((id) => bikeCatalog.some((b) => b.id === id));
   if (!ownedBikes.length) ownedBikes = [STARTER_BIKE_ID];
   G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
-  if (!bikeCatalog.some(b => b.id === G.selectedBikeId) || !ownedBikes.includes(G.selectedBikeId)) {
+  if (!bikeCatalog.some((b) => b.id === G.selectedBikeId) || !ownedBikes.includes(G.selectedBikeId)) {
     G.selectedBikeId = ownedBikes[0];
   }
 
@@ -237,7 +452,7 @@ export function hasUpgradeOwned(bikeId: string, upgId: string): boolean {
 
 export function purchaseUpgrade(
   bike: BikeStats,
-  upg: TuningUpgrade,
+  upg: TuningUpgrade
 ): { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number } {
   const rec = getBikeTuningRecord(bike.id);
   // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
@@ -275,7 +490,7 @@ export function toggleUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolea
 
 // Итоговые характеристики мотоцикла с учётом установленного тюнинга
 export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): EffectiveStats {
-  const base = bikeCatalog.find(x => x.id === bikeId) || bikeCatalog[0];
+  const base = bikeCatalog.find((x) => x.id === bikeId) || bikeCatalog[0];
   const profile = resolveVehicleProfile(base);
   // Шины кастомизации влияют только множителем сцепления/отклика.
   const tireGripMult = getTireGripMult(base.id);
@@ -354,9 +569,8 @@ export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): Effect
   };
 }
 
-
 export function selectedBike(): BikeStats {
-  return bikeCatalog.find(x => x.id === G.selectedBikeId) || bikeCatalog[0];
+  return bikeCatalog.find((x) => x.id === G.selectedBikeId) || bikeCatalog[0];
 }
 
 export function saveGarage(): void {

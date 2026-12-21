@@ -36,8 +36,14 @@ function playAchievementSound(): void {
   notes.forEach((freq, i) => {
     const dur = i === notes.length - 1 ? 0.45 : 0.12;
     G.audio.playTone({
-      freq, dur, type: 'sawtooth', level: 0.12, delay: i * 0.08,
-      bus: 'ui', filterFrom: 1800, filterTo: 900,
+      freq,
+      dur,
+      type: 'sawtooth',
+      level: 0.12,
+      delay: i * 0.08,
+      bus: 'ui',
+      filterFrom: 1800,
+      filterTo: 900,
     });
     G.audio.playTone({ freq: freq * 1.002, dur, type: 'square', level: 0.03, delay: i * 0.08, bus: 'ui' });
   });

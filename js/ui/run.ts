@@ -44,7 +44,7 @@ const HINT_KEY = 'bajajGO_hintRuns';
 
 function readHintRuns(): number {
   const raw = readStorage(HINT_KEY);
-  return raw === null ? 0 : (Number(raw) || 0);
+  return raw === null ? 0 : Number(raw) || 0;
 }
 
 function writeHintRuns(n: number): void {
@@ -187,20 +187,27 @@ export function crashGame(): void {
   $('badge-oncoming').hidden = true;
   clearFeed();
 
-  showScreen('sheet', sheet({
-    title: 'Авария',
-    kicker: 'Заезд окончен',
-    icon: 'exclamation-triangle-fill',
-    tone: 'danger',
-    body: stats([
-      { label: 'Пробег', value: runDistance(G.distance) },
-      { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' as const },
-      ...(G.totalCarsJumpedRun > 0 ? [{ label: 'Перелёты', value: `×${G.totalCarsJumpedRun}`, tone: 'signal' as const }] : []),
-      { label: 'Баланс', value: rubles(G.bankPoints) },
-    ]),
-    actions: button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' })
-      + button({ id: 'crash-menu', label: 'В главное меню' }),
-  }), { tone: 'danger' });
+  showScreen(
+    'sheet',
+    sheet({
+      title: 'Авария',
+      kicker: 'Заезд окончен',
+      icon: 'exclamation-triangle-fill',
+      tone: 'danger',
+      body: stats([
+        { label: 'Пробег', value: runDistance(G.distance) },
+        { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' as const },
+        ...(G.totalCarsJumpedRun > 0
+          ? [{ label: 'Перелёты', value: `×${G.totalCarsJumpedRun}`, tone: 'signal' as const }]
+          : []),
+        { label: 'Баланс', value: rubles(G.bankPoints) },
+      ]),
+      actions:
+        button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' }) +
+        button({ id: 'crash-menu', label: 'В главное меню' }),
+    }),
+    { tone: 'danger' }
+  );
 
   $('crash-restart').addEventListener('click', startGame);
   $('crash-menu').addEventListener('click', renderMainMenu);

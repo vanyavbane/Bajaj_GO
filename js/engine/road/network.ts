@@ -20,7 +20,7 @@ import type { Road } from './road.ts';
 import { ZONE_M, layZone, planHighway } from './zone.ts';
 import type { HighwaySpec, Zone } from './zone.ts';
 
-export {  ZONE_M } from './zone.ts';
+export { ZONE_M } from './zone.ts';
 
 /** За сколько метров до отхода съезда кладётся развязка. */
 const LAY_AHEAD_M = 900;
@@ -124,7 +124,6 @@ export class RoadNetwork {
     return false;
   }
 
-
   /** Все пересечения сети: мосты одной дороги над другой. */
   crossings(): Crossing[] {
     const out: Crossing[] = [];
@@ -138,7 +137,10 @@ export class RoadNetwork {
    * шоссе снова идут волнами биома и уходят ниже. Квадрат обрезается по ближайшей
    * такой точке любой дороги сети, иначе байк на ней проваливается под траву.
    */
-  groundAround(c: Crossing, maxHalf = GROUND_MAX_HALF_M): { x: number; z: number; heading: number; half: number; y: number } {
+  groundAround(
+    c: Crossing,
+    maxHalf = GROUND_MAX_HALF_M
+  ): { x: number; z: number; heading: number; half: number; y: number } {
     const p = c.over.pose(c.overS);
     let half = maxHalf;
     for (const road of this.roads.values()) {
@@ -164,7 +166,6 @@ export class RoadNetwork {
     for (const j of this.junctions) lines.push('  ' + j.describe());
     return lines.join('\n');
   }
-
 
   /** Первое шоссе, с которого начинается заезд. */
   firstRoad(): Highway {
@@ -192,7 +193,11 @@ export class RoadNetwork {
   layInterchange(id: string): void {
     const plan = this.plans.get(id);
     if (!plan || plan.laid) return;
-    const laid = layZone(plan, (prefix) => this.nextId(prefix), (spec) => this.addHighway(spec));
+    const laid = layZone(
+      plan,
+      (prefix) => this.nextId(prefix),
+      (spec) => this.addHighway(spec)
+    );
     this.roads.set(laid.ramp.id, laid.ramp);
     this.junctions.push(laid.diverge, laid.merge, laid.onward);
     if (laid.crossing) this.junctions.push(laid.crossing);

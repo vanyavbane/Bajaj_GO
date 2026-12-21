@@ -19,13 +19,7 @@ import { handleAccident } from '../economy/accident.js';
  * @param oncoming машина едет навстречу
  * @param playerHalfW половина ширины байка
  */
-export function meetBike(
-  car: TrafficCar,
-  odo: number,
-  carLat: number,
-  oncoming: boolean,
-  playerHalfW: number
-): void {
+export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming: boolean, playerHalfW: number): void {
   const kind = classifyCarContact({
     airborne: G.jumpState.airborne,
     height: G.jumpState.height,
@@ -69,12 +63,15 @@ export function meetBike(
     G.comboCount++;
     G.comboTimer = COMBO_WINDOW;
     trackMaxCombo(G.comboCount);
-    const pts = nearMissPoints(
-      G.comboCount,
-      G.roads.directionAt(G.playerS, G.laneOffset)
-    );
+    const pts = nearMissPoints(G.comboCount, G.roads.directionAt(G.playerS, G.laneOffset));
     G.score += pts;
     // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
-    pushEvent({ kind: 'combo', key: 'combo', value: `×${G.comboCount}`, label: `комбо +${pts} ₽`, level: G.comboCount });
+    pushEvent({
+      kind: 'combo',
+      key: 'combo',
+      value: `×${G.comboCount}`,
+      label: `комбо +${pts} ₽`,
+      level: G.comboCount,
+    });
   }
 }

@@ -2,13 +2,16 @@ import type { AdManagerApi } from '../game-state.d.ts';
 import { readStorage } from '../storage.js';
 import { discover, warnDiscoveryOnce } from './discover.js';
 import { loadFolder } from './media.js';
-import {
-  registerExternalProvider, reportClick, reportImpression, unregisterExternalProvider
-} from './providers.js';
+import { registerExternalProvider, reportClick, reportImpression, unregisterExternalProvider } from './providers.js';
 import { clearPlacements, getStats, pickBannerForSlot, update } from './slots.js';
 import {
-  AD_AUTODETECT_ENABLED, AD_UPLOADED_SHARE, type DiscoveryResult, ENABLED_KEY, SHARE_KEY,
-  bumpVersion, state
+  AD_AUTODETECT_ENABLED,
+  AD_UPLOADED_SHARE,
+  type DiscoveryResult,
+  ENABLED_KEY,
+  SHARE_KEY,
+  bumpVersion,
+  state,
 } from './store.js';
 
 export let AdManager: AdManagerApi;
@@ -27,9 +30,7 @@ function refreshSettings(): void {
   const rawShare = readStorage(SHARE_KEY);
   if (rawShare != null && rawShare !== '') {
     const share = Number(rawShare);
-    state.uploadedShare = Number.isFinite(share)
-      ? Math.max(0, Math.min(1, share))
-      : AD_UPLOADED_SHARE;
+    state.uploadedShare = Number.isFinite(share) ? Math.max(0, Math.min(1, share)) : AD_UPLOADED_SHARE;
   } else {
     state.uploadedShare = AD_UPLOADED_SHARE;
   }
@@ -73,10 +74,7 @@ async function runDiscoveryAndLoad(): Promise<void> {
   state.overheadsTotal = discovery.overheads.length;
   if (state.billboardsTotal + state.overheadsTotal === 0) warnDiscoveryOnce();
 
-  await Promise.all([
-    loadFolder('billboards', discovery.billboards),
-    loadFolder('overheads', discovery.overheads)
-  ]);
+  await Promise.all([loadFolder('billboards', discovery.billboards), loadFolder('overheads', discovery.overheads)]);
   state.ready = true;
 }
 
@@ -109,7 +107,7 @@ const api: AdManagerApi = {
   reportImpression,
   reportClick,
   registerSettingsListeners,
-  update
+  update,
 };
 
 export function initAdManager(): void {

@@ -27,7 +27,7 @@ export function buildQute(
   wheels: THREE.Group[],
   frontPivots: THREE.Group[],
   blinkers: THREE.Object3D[],
-  idx: number,
+  idx: number
 ): VehicleBounds {
   const w = 1.44;
   const halfW = w / 2;

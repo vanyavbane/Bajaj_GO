@@ -4,7 +4,6 @@ import { assert } from '../check.ts';
  */
 import { EXHAUST_PARAMS, isTruckTraffic, rollTrafficSmoke, smokeChanceFor } from './exhaust.ts';
 
-
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 
 assert(isTruckTraffic('kamaz'), 'КАМАЗ — грузовой');
@@ -17,8 +16,8 @@ assert(!isTruckTraffic('hatchback'), 'хэтчбек — не грузовой')
 assert(!isTruckTraffic('taxi'), 'такси — не грузовой');
 assert(!isTruckTraffic('qute_traffic'), 'кьют — не грузовой');
 
-assert(smokeChanceFor('kamaz') === 0.30, 'у грузовика 30%');
-assert(smokeChanceFor('sedan') === 0.10, 'у легковой 10%');
+assert(smokeChanceFor('kamaz') === 0.3, 'у грузовика 30%');
+assert(smokeChanceFor('sedan') === 0.1, 'у легковой 10%');
 
 assert(rollTrafficSmoke('truck', 0.0) === true, '0 < 0.30 — дымит');
 assert(rollTrafficSmoke('truck', 0.299) === true, '0.299 < 0.30 — дымит');

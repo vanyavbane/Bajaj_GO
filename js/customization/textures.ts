@@ -46,17 +46,35 @@ function badge(ctx: Ctx, w: number, h: number, r: number, fill: string, stroke?:
   ctx.fillStyle = fill;
   roundRect(ctx, -w / 2, -h / 2, w, h, r);
   ctx.fill();
-  if (stroke) { ctx.strokeStyle = stroke; if (lw) ctx.lineWidth = lw; ctx.stroke(); }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    if (lw) ctx.lineWidth = lw;
+    ctx.stroke();
+  }
 }
 
 /** Подпись с поджимом шрифта под maxWidth. */
-function label(ctx: Ctx, text: string, y: number, size: number, fill = '#11161d', stroke = 'rgba(255,255,255,0.9)', maxWidth = 0, rotate = 0): void {
+function label(
+  ctx: Ctx,
+  text: string,
+  y: number,
+  size: number,
+  fill = '#11161d',
+  stroke = 'rgba(255,255,255,0.9)',
+  maxWidth = 0,
+  rotate = 0
+): void {
   ctx.save();
   if (rotate) ctx.rotate(rotate);
   let fontSize = size;
-  const setFont = () => { ctx.font = `800 ${fontSize}px Impact, "Arial Black", sans-serif`; };
+  const setFont = () => {
+    ctx.font = `800 ${fontSize}px Impact, "Arial Black", sans-serif`;
+  };
   setFont();
-  while (maxWidth > 0 && fontSize > 9 && ctx.measureText(text).width > maxWidth) { fontSize -= 2; setFont(); }
+  while (maxWidth > 0 && fontSize > 9 && ctx.measureText(text).width > maxWidth) {
+    fontSize -= 2;
+    setFont();
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -100,7 +118,10 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     label(ctx, 'ДАЛА', 38, 54, '#1a1d22', 'rgba(255,255,255,0.95)');
     ctx.strokeStyle = '#1a1d22';
     ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(-62, 74); ctx.lineTo(62, 74); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-62, 74);
+    ctx.lineTo(62, 74);
+    ctx.stroke();
   },
   motocentrik(ctx) {
     badge(ctx, 208, 116, 18, '#10141a', '#ffcc33', 6);
@@ -108,8 +129,15 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     label(ctx, 'CENTRIK', 30, 28, '#f5f7fa', 'rgba(0,0,0,0)');
     ctx.strokeStyle = '#ffcc33';
     ctx.lineWidth = 5;
-    for (const x of [-64, 64]) { ctx.beginPath(); ctx.arc(x, 0, 18, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(46, 0); ctx.stroke();
+    for (const x of [-64, 64]) {
+      ctx.beginPath();
+      ctx.arc(x, 0, 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-46, 0);
+    ctx.lineTo(46, 0);
+    ctx.stroke();
   },
   speed(ctx) {
     ctx.fillStyle = '#1565c0';
@@ -127,30 +155,66 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
   desert(ctx) {
     disc(ctx, 48, -52, 30, '#ffca28', true);
     ctx.fillStyle = '#c98a3d';
-    ctx.beginPath(); ctx.moveTo(-108, 62); ctx.quadraticCurveTo(-42, 6, 24, 58); ctx.quadraticCurveTo(70, 90, 108, 60); ctx.lineTo(108, 88); ctx.lineTo(-108, 88); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-108, 62);
+    ctx.quadraticCurveTo(-42, 6, 24, 58);
+    ctx.quadraticCurveTo(70, 90, 108, 60);
+    ctx.lineTo(108, 88);
+    ctx.lineTo(-108, 88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = '#e2b06e';
-    ctx.beginPath(); ctx.moveTo(-108, 78); ctx.quadraticCurveTo(-28, 34, 46, 76); ctx.quadraticCurveTo(80, 92, 108, 78); ctx.lineTo(108, 92); ctx.lineTo(-108, 92); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-108, 78);
+    ctx.quadraticCurveTo(-28, 34, 46, 76);
+    ctx.quadraticCurveTo(80, 92, 108, 78);
+    ctx.lineTo(108, 92);
+    ctx.lineTo(-108, 92);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = '#2e7d32';
-    roundRect(ctx, -76, -34, 18, 72, 8); ctx.fill(); ctx.stroke();
-    roundRect(ctx, -100, -12, 26, 14, 6); ctx.fill(); ctx.stroke();
+    roundRect(ctx, -76, -34, 18, 72, 8);
+    ctx.fill();
+    ctx.stroke();
+    roundRect(ctx, -100, -12, 26, 14, 6);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillRect(-100, -34, 9, 28);
-    roundRect(ctx, -68, -50, 12, 22, 5); ctx.fill();
+    roundRect(ctx, -68, -50, 12, 22, 5);
+    ctx.fill();
     label(ctx, 'DESERT', 98, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
   },
   forest(ctx) {
-    for (const [x, baseY, h, w, fill] of [[-60, 64, 92, 34, '#2e7d32'], [-6, 76, 118, 42, '#43a047'], [54, 66, 86, 30, '#1b5e20']] as const) {
+    for (const [x, baseY, h, w, fill] of [
+      [-60, 64, 92, 34, '#2e7d32'],
+      [-6, 76, 118, 42, '#43a047'],
+      [54, 66, 86, 30, '#1b5e20'],
+    ] as const) {
       ctx.fillStyle = '#5d4037';
       ctx.fillRect(x - 4, baseY - 4, 8, 16);
       ctx.fillStyle = fill;
       poly(ctx, [x, baseY - h, x - w, baseY, x + w, baseY]);
     }
     ctx.fillStyle = '#1b5e20';
-    ctx.beginPath(); ctx.moveTo(-108, 80); ctx.quadraticCurveTo(0, 42, 108, 80); ctx.lineTo(108, 94); ctx.lineTo(-108, 94); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-108, 80);
+    ctx.quadraticCurveTo(0, 42, 108, 80);
+    ctx.lineTo(108, 94);
+    ctx.lineTo(-108, 94);
+    ctx.closePath();
+    ctx.fill();
     label(ctx, 'FOREST', 100, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
   },
   city(ctx) {
     disc(ctx, 56, -62, 24, '#ffb74d', true);
-    for (const [x, w, h, fill] of [[-96, 34, 74, '#37474f'], [-54, 40, 108, '#263238'], [-6, 30, 62, '#455a64'], [32, 44, 92, '#263238'], [84, 24, 56, '#37474f']] as const) {
+    for (const [x, w, h, fill] of [
+      [-96, 34, 74, '#37474f'],
+      [-54, 40, 108, '#263238'],
+      [-6, 30, 62, '#455a64'],
+      [32, 44, 92, '#263238'],
+      [84, 24, 56, '#37474f'],
+    ] as const) {
       ctx.fillStyle = fill;
       ctx.fillRect(x, 76 - h, w, h);
       ctx.strokeRect(x, 76 - h, w, h);
@@ -167,19 +231,34 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     disc(ctx, 46, -54, 26, '#ffcc33', true);
     ctx.strokeStyle = '#f5f7fa';
     ctx.lineWidth = 4;
-    for (const [x, y, r] of [[-58, -50, 12], [-28, -62, 9]]) { ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+    for (const [x, y, r] of [
+      [-58, -50, 12],
+      [-28, -62, 9],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
     for (let i = 0; i < 3; i++) {
       const y = 20 + i * 24;
       ctx.strokeStyle = i === 1 ? '#0288d1' : '#4fc3f7';
       ctx.lineWidth = 11;
-      ctx.beginPath(); ctx.moveTo(-100, y); ctx.quadraticCurveTo(-50, y - 18, 0, y); ctx.quadraticCurveTo(50, y + 18, 100, y); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-100, y);
+      ctx.quadraticCurveTo(-50, y - 18, 0, y);
+      ctx.quadraticCurveTo(50, y + 18, 100, y);
+      ctx.stroke();
     }
     label(ctx, 'SEA', 100, 22, '#f5f7fa', 'rgba(0,0,0,0.3)', 190);
   },
   turn_away(ctx) {
     badge(ctx, 216, 132, 18, '#ffd600', '#11161d', 8);
     ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(60, -44); ctx.lineTo(84, -30); ctx.lineTo(58, -18); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(60, -44);
+    ctx.lineTo(84, -30);
+    ctx.lineTo(58, -18);
+    ctx.stroke();
     label(ctx, 'ОТВЕРНИСЬ', -2, 44, '#11161d', 'rgba(255,255,255,0)', 190);
     label(ctx, 'НЕ ПОДГЛЯДЫВАЙ', 38, 18, '#6b5200', 'rgba(255,255,255,0)', 180);
   },
@@ -190,15 +269,25 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     ctx.strokeStyle = '#11161d';
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(0, -30, 30, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -30, 30, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.stroke();
     label(ctx, 'УЛЫБНИСЬ', 66, 32, '#11161d', 'rgba(255,255,255,0.9)', 200);
   },
   flip(ctx) {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-84, -58); ctx.lineTo(-84, -20); ctx.lineTo(-96, -32); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-72, -58); ctx.lineTo(-72, -20); ctx.lineTo(-60, -32); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-84, -58);
+    ctx.lineTo(-84, -20);
+    ctx.lineTo(-96, -32);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-72, -58);
+    ctx.lineTo(-72, -20);
+    ctx.lineTo(-60, -32);
+    ctx.stroke();
     label(ctx, 'ПЕРЕВЕРНИСЬ', 6, 38, '#ffffff', 'rgba(0,0,0,0.55)', 198, Math.PI);
   },
   not_critical(ctx) {
@@ -207,8 +296,14 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     label(ctx, 'ВСЁ НОРМАЛЬНО', 32, 16, '#f5f7fa', 'rgba(0,0,0,0)', 188);
   },
   '4k'(ctx) {
-    for (const [dx, dy, col] of [[-7, -5, '#e53935'], [7, 5, '#00e5ff']] as const) {
-      ctx.save(); ctx.translate(dx, dy); label(ctx, '4K', -4, 96, col, 'rgba(0,0,0,0)', 200); ctx.restore();
+    for (const [dx, dy, col] of [
+      [-7, -5, '#e53935'],
+      [7, 5, '#00e5ff'],
+    ] as const) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      label(ctx, '4K', -4, 96, col, 'rgba(0,0,0,0)', 200);
+      ctx.restore();
     }
     label(ctx, '4K', -4, 96, '#ffffff', 'rgba(0,0,0,0.6)', 200);
     label(ctx, 'ULTRA HD', 66, 20, '#11161d', 'rgba(255,255,255,0.85)', 170);
@@ -219,7 +314,12 @@ const STICKER_PAINTERS: Record<string, (ctx: Ctx) => void> = {
     ctx.clip();
     ctx.strokeStyle = '#ffd600';
     ctx.lineWidth = 14;
-    for (let x = -160; x < 160; x += 34) { ctx.beginPath(); ctx.moveTo(x, -80); ctx.lineTo(x + 70, 80); ctx.stroke(); }
+    for (let x = -160; x < 160; x += 34) {
+      ctx.beginPath();
+      ctx.moveTo(x, -80);
+      ctx.lineTo(x + 70, 80);
+      ctx.stroke();
+    }
     ctx.restore();
     badge(ctx, 200, 68, 8, 'rgba(17,22,29,0.93)');
     label(ctx, 'DOLBIT', -8, 40, '#ffd600', 'rgba(0,0,0,0)', 188);
@@ -246,39 +346,74 @@ const EMBLEM_SHAPES: Record<string, (ctx: Ctx) => void> = {
   },
   shield(ctx) {
     ctx.beginPath();
-    ctx.moveTo(-58, -64); ctx.lineTo(58, -64); ctx.lineTo(58, 8);
-    ctx.quadraticCurveTo(58, 52, 0, 72); ctx.quadraticCurveTo(-58, 52, -58, 8);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.moveTo(-58, -64);
+    ctx.lineTo(58, -64);
+    ctx.lineTo(58, 8);
+    ctx.quadraticCurveTo(58, 52, 0, 72);
+    ctx.quadraticCurveTo(-58, 52, -58, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   },
   circle(ctx) {
     ctx.lineWidth = 16;
-    ctx.beginPath(); ctx.arc(0, 0, 54, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 54, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
   },
   wing(ctx) {
     for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(s * 8, 28);
-      ctx.quadraticCurveTo(s * 74, -32, s * 96, -60); ctx.quadraticCurveTo(s * 52, -48, s * 8, -6);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s * 8, 28);
+      ctx.quadraticCurveTo(s * 74, -32, s * 96, -60);
+      ctx.quadraticCurveTo(s * 52, -48, s * 8, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
   },
   flame(ctx) {
-    ctx.beginPath(); ctx.moveTo(0, -76);
-    ctx.quadraticCurveTo(34, -34, 22, 4); ctx.quadraticCurveTo(54, -6, 48, 30); ctx.quadraticCurveTo(42, 70, 0, 76);
-    ctx.quadraticCurveTo(-42, 70, -48, 30); ctx.quadraticCurveTo(-54, -6, -22, 4); ctx.quadraticCurveTo(-34, -34, 0, -76);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -76);
+    ctx.quadraticCurveTo(34, -34, 22, 4);
+    ctx.quadraticCurveTo(54, -6, 48, 30);
+    ctx.quadraticCurveTo(42, 70, 0, 76);
+    ctx.quadraticCurveTo(-42, 70, -48, 30);
+    ctx.quadraticCurveTo(-54, -6, -22, 4);
+    ctx.quadraticCurveTo(-34, -34, 0, -76);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   },
   wave(ctx) {
     ctx.lineWidth = 14;
     for (let i = -1; i <= 1; i++) {
       const y = i * 34;
-      ctx.beginPath(); ctx.moveTo(-76, y); ctx.quadraticCurveTo(-38, y - 30, 0, y); ctx.quadraticCurveTo(38, y + 30, 76, y); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-76, y);
+      ctx.quadraticCurveTo(-38, y - 30, 0, y);
+      ctx.quadraticCurveTo(38, y + 30, 76, y);
+      ctx.stroke();
     }
   },
   skull(ctx) {
-    ctx.beginPath(); ctx.arc(0, -18, 54, Math.PI, 0);
-    for (const [x, y] of [[42, 24], [22, 24], [16, 56], [-16, 56], [-22, 24], [-42, 24]]) ctx.lineTo(x, y);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -18, 54, Math.PI, 0);
+    for (const [x, y] of [
+      [42, 24],
+      [22, 24],
+      [16, 56],
+      [-16, 56],
+      [-22, 24],
+      [-42, 24],
+    ])
+      ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     disc(ctx, -20, -16, 12, '#11161d');
     disc(ctx, 20, -16, 12, '#11161d');
   },
@@ -292,15 +427,27 @@ const EMBLEM_SHAPES: Record<string, (ctx: Ctx) => void> = {
     }
   },
   gear(ctx) {
-    for (let i = 0; i < 8; i++) { ctx.save(); ctx.rotate((i * Math.PI) / 4); ctx.fillRect(-9, -76, 18, 24); ctx.restore(); }
-    ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 4);
+      ctx.fillRect(-9, -76, 18, 24);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     disc(ctx, 0, 0, 18, '#11161d');
   },
   claw(ctx) {
     for (let i = -1; i <= 1; i++) {
-      ctx.beginPath(); ctx.moveTo(i * 34 - 16, -72);
-      ctx.quadraticCurveTo(i * 34 + 28, -8, i * 34 + 6, 72); ctx.quadraticCurveTo(i * 34 - 6, 6, i * 34 - 28, -66);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(i * 34 - 16, -72);
+      ctx.quadraticCurveTo(i * 34 + 28, -8, i * 34 + 6, 72);
+      ctx.quadraticCurveTo(i * 34 - 6, 6, i * 34 - 28, -66);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
   },
 };
@@ -331,7 +478,12 @@ function drawSeasonEmblem(ctx: Ctx, sticker: SeasonSticker): void {
   const polyPts = POLY_EMBLEMS[sticker.shapeId];
   if (polyPts) poly(ctx, polyPts);
   else if (EMBLEM_SHAPES[sticker.shapeId]) EMBLEM_SHAPES[sticker.shapeId](ctx);
-  else { ctx.beginPath(); ctx.arc(0, 0, 58, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  else {
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -387,31 +539,51 @@ export function makeStickerTexture(stickerId: string): THREE.CanvasTexture {
 export function getTreadTexture(kind: TireOption['tread']): THREE.CanvasTexture {
   const cached = treadTextureCache.get(kind);
   if (cached) return cached;
-  const tex = createCanvasTexture(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#1a1d22';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0b0d10';
-    if (kind === 'sport') {
-      for (let y = 0; y < h; y += 18) ctx.fillRect(0, y, w, 5);
-      for (let y = 4; y < h; y += 36) {
-        for (let x = -20; x < w + 20; x += 28) {
-          ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35); ctx.fillRect(0, 0, 18, 5); ctx.restore();
+  const tex = createCanvasTexture(
+    128,
+    128,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#1a1d22';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#0b0d10';
+      if (kind === 'sport') {
+        for (let y = 0; y < h; y += 18) ctx.fillRect(0, y, w, 5);
+        for (let y = 4; y < h; y += 36) {
+          for (let x = -20; x < w + 20; x += 28) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+            ctx.fillRect(0, 0, 18, 5);
+            ctx.restore();
+          }
         }
-      }
-    } else if (kind === 'offroad') {
-      for (let y = -10; y < h + 10; y += 20) {
-        for (let x = -10; x < w + 10; x += 24) {
-          ctx.save(); ctx.translate(x + ((y / 20) % 2) * 10, y); ctx.rotate(0.45); ctx.fillRect(-8, -4, 16, 8); ctx.restore();
+      } else if (kind === 'offroad') {
+        for (let y = -10; y < h + 10; y += 20) {
+          for (let x = -10; x < w + 10; x += 24) {
+            ctx.save();
+            ctx.translate(x + ((y / 20) % 2) * 10, y);
+            ctx.rotate(0.45);
+            ctx.fillRect(-8, -4, 16, 8);
+            ctx.restore();
+          }
         }
+        ctx.strokeStyle = '#2a2f36';
+        ctx.lineWidth = 2;
+        for (let y = 8; y < h; y += 20) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+      } else {
+        for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 4);
+        for (let y = 6; y < h; y += 32) for (let x = 6; x < w; x += 22) ctx.fillRect(x, y, 6, 4);
       }
-      ctx.strokeStyle = '#2a2f36';
-      ctx.lineWidth = 2;
-      for (let y = 8; y < h; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    } else {
-      for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 4);
-      for (let y = 6; y < h; y += 32) for (let x = 6; x < w; x += 22) ctx.fillRect(x, y, 6, 4);
-    }
-  }, 2, 2, true);
+    },
+    2,
+    2,
+    true
+  );
   tex.needsUpdate = true;
   treadTextureCache.set(kind, tex);
   return tex;

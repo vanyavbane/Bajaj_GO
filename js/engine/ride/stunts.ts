@@ -91,7 +91,10 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
   const s: StuntState = { ...state };
 
   const stopped = speed < 0.5;
-  if (stopped) { s.wasStopped = true; s.startRollDone = false; }
+  if (stopped) {
+    s.wasStopped = true;
+    s.startRollDone = false;
+  }
   if (!brake) s.brakeRollDone = false;
 
   // Airborne interrupts active stunt into fall.
@@ -140,7 +143,10 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     const targetHold = STUNT.STOPPIE_MAX_PITCH; // negative = nose down
     if (s.phase === 'rise') {
       s.pitch = approach(s.pitch, targetHold, (Math.abs(targetHold) / STUNT.STOPPIE_RISE_TIME) * dt);
-      if (s.pitch <= targetHold + 0.01) { s.pitch = targetHold; s.phase = 'hold'; }
+      if (s.pitch <= targetHold + 0.01) {
+        s.pitch = targetHold;
+        s.phase = 'hold';
+      }
       if (!brake && speed > STUNT.STOPPIE_HOLD_SPEED + 5) s.phase = 'fall';
     } else if (s.phase === 'hold') {
       s.pitch = approach(s.pitch, targetHold, dt * 1.5);
@@ -151,7 +157,11 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     }
     if (s.phase === 'fall') {
       s.pitch = approach(s.pitch, 0, (Math.abs(STUNT.STOPPIE_MAX_PITCH) / STUNT.STOPPIE_FALL_TIME) * dt);
-      if (s.pitch >= -0.001) { s.pitch = 0; s.mode = 'none'; s.phase = 'rise'; }
+      if (s.pitch >= -0.001) {
+        s.pitch = 0;
+        s.mode = 'none';
+        s.phase = 'rise';
+      }
     }
     if (s.mode === 'stoppie' && speed < 1 && !brake && s.phase !== 'fall') s.phase = 'fall';
     s.slip = approach(s.slip, 0, dt * 4);
@@ -162,7 +172,10 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     const target = STUNT.WHEELIE_MAX_PITCH; // positive = nose up
     if (s.phase === 'rise') {
       s.pitch = approach(s.pitch, target, (target / STUNT.WHEELIE_RISE_TIME) * dt);
-      if (s.pitch >= target - 0.01) { s.pitch = target; s.phase = 'hold'; }
+      if (s.pitch >= target - 0.01) {
+        s.pitch = target;
+        s.phase = 'hold';
+      }
       if (!gas || brake) s.phase = 'fall';
     }
     if (s.phase === 'hold') {
@@ -179,7 +192,11 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
         s.phase = 'hold';
       } else {
         s.pitch = approach(s.pitch, 0, (STUNT.WHEELIE_MAX_PITCH / STUNT.WHEELIE_FALL_TIME) * dt);
-        if (s.pitch <= 0.001) { s.pitch = 0; s.mode = 'none'; s.phase = 'rise'; }
+        if (s.pitch <= 0.001) {
+          s.pitch = 0;
+          s.mode = 'none';
+          s.phase = 'rise';
+        }
       }
     }
     s.slip = approach(s.slip, 0, dt * 4);
@@ -190,7 +207,10 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     if (s.phase === 'rise') {
       s.slip = approach(s.slip, STUNT.DRIFT_MAX_SLIP, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_RISE_TIME) * dt);
       s.smoke = approach(s.smoke, 1, dt * 2.5);
-      if (s.slip >= STUNT.DRIFT_MAX_SLIP - 0.01) { s.slip = STUNT.DRIFT_MAX_SLIP; s.phase = 'hold'; }
+      if (s.slip >= STUNT.DRIFT_MAX_SLIP - 0.01) {
+        s.slip = STUNT.DRIFT_MAX_SLIP;
+        s.phase = 'hold';
+      }
     }
     if (s.phase === 'hold') {
       s.slip = approach(s.slip, STUNT.DRIFT_MAX_SLIP, dt * 1.5);
@@ -200,7 +220,12 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
     if (s.phase === 'fall') {
       s.slip = approach(s.slip, 0, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_FALL_TIME) * dt);
       s.smoke = approach(s.smoke, 0, dt * 2.5);
-      if (s.slip <= 0.001) { s.slip = 0; s.smoke = 0; s.mode = 'none'; s.phase = 'rise'; }
+      if (s.slip <= 0.001) {
+        s.slip = 0;
+        s.smoke = 0;
+        s.mode = 'none';
+        s.phase = 'rise';
+      }
     }
     s.pitch = approach(s.pitch, 0, dt * 3);
   }

@@ -92,10 +92,25 @@ let grads: {
 function ensureGrads(ctx: CanvasRenderingContext2D) {
   if (!grads) {
     grads = {
-      roundBg: linearGrad(ctx, 0, 256, [[0, '#282828'], [0.55, '#1a1a1a'], [1, '#0e0e0e']]),
-      roundChrome: linearGrad(ctx, 512, 256, [[0, '#f4f4f4'], [0.32, '#9a9a9a'], [0.55, '#ededed'], [1, '#5f5f5f']]),
-      digBg: linearGrad(ctx, 0, 256, [[0, '#07131e'], [1, '#0d2233']]),
-      digYura: linearGrad(ctx, 0, 256, [[0, '#140824'], [1, '#220e3b']]),
+      roundBg: linearGrad(ctx, 0, 256, [
+        [0, '#282828'],
+        [0.55, '#1a1a1a'],
+        [1, '#0e0e0e'],
+      ]),
+      roundChrome: linearGrad(ctx, 512, 256, [
+        [0, '#f4f4f4'],
+        [0.32, '#9a9a9a'],
+        [0.55, '#ededed'],
+        [1, '#5f5f5f'],
+      ]),
+      digBg: linearGrad(ctx, 0, 256, [
+        [0, '#07131e'],
+        [1, '#0d2233'],
+      ]),
+      digYura: linearGrad(ctx, 0, 256, [
+        [0, '#140824'],
+        [1, '#220e3b'],
+      ]),
     };
   }
   return grads;
@@ -158,7 +173,14 @@ function drawRoundDashboard(
     ctx.lineWidth = major ? 2.5 : 1.4;
     ctx.stroke();
     if (major) {
-      drawText(ctx, String(v), cx + Math.cos(a) * (R - 40), cy + Math.sin(a) * (R - 40), canvasFont(700, 12), '#d8d8d8');
+      drawText(
+        ctx,
+        String(v),
+        cx + Math.cos(a) * (R - 40),
+        cy + Math.sin(a) * (R - 40),
+        canvasFont(700, 12),
+        '#d8d8d8'
+      );
     }
   }
 
@@ -197,7 +219,9 @@ function drawRoundDashboard(
   const OR = 92;
   drawDial(ox, oy, OR, 7, '#141414');
 
-  const digitStr = String(Math.max(0, Math.floor((distVal || 0) * 100))).padStart(5, '0').slice(-5);
+  const digitStr = String(Math.max(0, Math.floor((distVal || 0) * 100)))
+    .padStart(5, '0')
+    .slice(-5);
   for (let i = 0; i < 5; i++) {
     const a = rad(215 + i * 27.5);
     ctx.save();
@@ -298,7 +322,8 @@ export function updateCockpitDashboard(
     }
     let pills = '';
     if (multVal > 1) pills += `<span class="tp-pill x2">ВСТРЕЧКА ×${multVal}</span>`;
-    if (G.jumpState.airborne) pills += `<span class="tp-pill jump">ПЕРЕЛЁТ: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`;
+    if (G.jumpState.airborne)
+      pills += `<span class="tp-pill jump">ПЕРЕЛЁТ: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`;
     if (pills !== lastPills) {
       lastPills = pills;
       $('tp-extra').innerHTML = pills;
@@ -314,7 +339,18 @@ export function updateCockpitDashboard(
   if (hudStyle === 'round') {
     drawRoundDashboard(dashCtx, speedVal, distVal, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
   } else {
-    drawDigitalDashboard(dashCtx, effStats.isYura, speedVal, distText, scoreVal, multVal, highBeamActive, maxSpd, rpmFrac, gearText);
+    drawDigitalDashboard(
+      dashCtx,
+      effStats.isYura,
+      speedVal,
+      distText,
+      scoreVal,
+      multVal,
+      highBeamActive,
+      maxSpd,
+      rpmFrac,
+      gearText
+    );
   }
   dashTex.needsUpdate = true;
 }

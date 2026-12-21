@@ -10,7 +10,14 @@ import * as THREE from 'three';
 import { latePenalty, rubles } from '../engine/economy/money.js';
 import { placeIfMoved } from '../engine/world/stream.js';
 import { G } from '../state.js';
-import { type DeliveryOrder, ORDER_MAX_M, ORDER_MAX_TIME, ORDER_MIN_M, ORDER_MIN_TIME, orderPayout } from './catalog.js';
+import {
+  type DeliveryOrder,
+  ORDER_MAX_M,
+  ORDER_MAX_TIME,
+  ORDER_MIN_M,
+  ORDER_MIN_TIME,
+  orderPayout,
+} from './catalog.js';
 import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/index.js';
 import { eco, saveEco } from './store.js';
@@ -70,9 +77,14 @@ export function updateDeliveryMarker(): void {
   if (order && order.targetS != null) {
     deliveryMarker.visible = true;
     const lat = stopLane(order.targetS, 1);
-    deliveryParkS = placeIfMoved(deliveryParkS, order.targetS, (s) => {
-      placeOnRoad(deliveryMarker, s, lat, 0);
-    }, Math.round(lat * 50) + G.roads.version * 1e5);
+    deliveryParkS = placeIfMoved(
+      deliveryParkS,
+      order.targetS,
+      (s) => {
+        placeOnRoad(deliveryMarker, s, lat, 0);
+      },
+      Math.round(lat * 50) + G.roads.version * 1e5
+    );
   } else {
     deliveryMarker.visible = false;
     deliveryParkS = Number.NaN;
@@ -91,7 +103,7 @@ export function createOrder(restaurantName: string): DeliveryOrder {
     timeLimit,
     timeLeft: timeLimit,
     baseReward,
-    penaltyApplied: false
+    penaltyApplied: false,
   };
   eco.order = order;
   G.audio.playSfx('order_pickup');

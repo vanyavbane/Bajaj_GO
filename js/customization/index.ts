@@ -23,7 +23,8 @@ import {
   smokeColorOption,
   tireOption,
   type BikeCustomization,
-  type StickerPlacement } from './catalog.js';
+  type StickerPlacement,
+} from './catalog.js';
 import { bikeStickerGroup, ensurePlayerStickerGroup, syncStickerGroup } from './stickers3d.js';
 import {
   canCustomizeBike,
@@ -36,19 +37,22 @@ import {
   purchaseSticker,
   saveBikeCustomization,
   setBikeCustomization,
-  unlockLabel } from './store.js';
+  unlockLabel,
+} from './store.js';
 import { getTreadTexture, stickerDataUrl } from './textures.js';
 import { bikeCatalog, customColors } from '../catalog.js';
 import { playerTireMat, playerTreadMat } from '../bike.js';
 import { shopPreviewStickerGroup } from '../shopPreview.js';
 
-export let playerExhaustSmoke: {
-  active: boolean;
-  interval: number;
-  size: number;
-  colorHex: number;
-  timer: number;
-} | undefined;
+export let playerExhaustSmoke:
+  | {
+      active: boolean;
+      interval: number;
+      size: number;
+      colorHex: number;
+      timer: number;
+    }
+  | undefined;
 
 export let headlightVersion: number | undefined;
 
@@ -58,44 +62,24 @@ export let headlightGlowScale: number | undefined;
 
 export {
   CUSTOM_COLORS,
-  
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
   SEASON_COLORS,
-  
   SMOKE_COLORS,
   STICKER_LIMIT,
   STICKER_PRICE,
   STICKERS,
   TIRE_OPTIONS,
-  
   canCustomizeBike,
-  
-  
-  
-  
-  
-  
-  
-  
-  
   getTreadTexture,
   headlightOption,
   isCustomizationUnlocked,
-  
   isStickerOwned,
-  
-  
   purchaseSticker,
-  
-  
-  
   stickerDataUrl,
-  
   syncStickerGroup,
   tireOption,
   unlockLabel,
-  
 };
 
 const HEADLIGHT_BASE = { color: 0xfff8e1, emissive: 0xfff4d6 };

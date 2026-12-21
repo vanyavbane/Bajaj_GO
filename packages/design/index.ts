@@ -15,7 +15,9 @@ type Data = Record<string, string | number | boolean>;
 
 function dataAttrs(data: Data | undefined): string {
   if (!data) return '';
-  return Object.entries(data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
+  return Object.entries(data)
+    .map(([key, value]) => ` data-${key}="${esc(value)}"`)
+    .join('');
 }
 
 export interface ButtonOptions {
@@ -58,17 +60,20 @@ export function field(label: string, body: string): string {
 
 /** `body` — текст активной вкладки или тела всех вкладок по id. */
 export function tabs(items: [string, string][], active: string, body: string | Record<string, string> = ''): string {
-  const bodyFor = typeof body === 'string'
-    ? (id: string) => (id === active ? body : '')
-    : (id: string) => body[id] || '';
-  const nav = items.map(([id, label]) => {
-    return `<wa-tab slot="nav" class="ds-tab" panel="${esc(id)}" data-tab="${esc(id)}">${esc(label)}</wa-tab>`;
-  }).join('');
-  const panels = items.map(([id]) => {
-    const content = bodyFor(id);
-    const inner = content ? `<div class="ds-tab-body">${content}</div>` : '';
-    return `<wa-tab-panel name="${esc(id)}">${inner}</wa-tab-panel>`;
-  }).join('');
+  const bodyFor =
+    typeof body === 'string' ? (id: string) => (id === active ? body : '') : (id: string) => body[id] || '';
+  const nav = items
+    .map(([id, label]) => {
+      return `<wa-tab slot="nav" class="ds-tab" panel="${esc(id)}" data-tab="${esc(id)}">${esc(label)}</wa-tab>`;
+    })
+    .join('');
+  const panels = items
+    .map(([id]) => {
+      const content = bodyFor(id);
+      const inner = content ? `<div class="ds-tab-body">${content}</div>` : '';
+      return `<wa-tab-panel name="${esc(id)}">${inner}</wa-tab-panel>`;
+    })
+    .join('');
   return `<wa-tab-group class="ds-tabs" active="${esc(active)}">${nav}${panels}</wa-tab-group>`;
 }
 
@@ -115,19 +120,21 @@ export interface ChoiceCard {
 }
 
 export function choiceGrid(title: string, cards: ChoiceCard[]): string {
-  const items = cards.map((card) => {
-    const on = card.on ? ' ds-choice-on' : '';
-    const disabled = card.disabled ? ' disabled' : '';
-    const pressed = card.on ? 'true' : 'false';
-    const face = card.on ? 'variant="brand" appearance="accent"' : 'variant="neutral" appearance="outlined"';
-    return `<wa-button ${face} size="m" class="ds-choice${on}" aria-pressed="${pressed}"${disabled}${dataAttrs(card.data)}>
+  const items = cards
+    .map((card) => {
+      const on = card.on ? ' ds-choice-on' : '';
+      const disabled = card.disabled ? ' disabled' : '';
+      const pressed = card.on ? 'true' : 'false';
+      const face = card.on ? 'variant="brand" appearance="accent"' : 'variant="neutral" appearance="outlined"';
+      return `<wa-button ${face} size="m" class="ds-choice${on}" aria-pressed="${pressed}"${disabled}${dataAttrs(card.data)}>
       <span class="ds-choice-preview">${card.preview || ''}</span>
       <span class="ds-choice-copy">
         <span class="ds-choice-label">${esc(card.label)}</span>
         <span class="ds-choice-desc">${esc(card.detail)}</span>
       </span>
     </wa-button>`;
-  }).join('');
+    })
+    .join('');
   const legend = title ? `<legend class="ds-choice-title">${esc(title)}</legend>` : '';
   return `<fieldset class="ds-choices">${legend}<div class="ds-choice-grid" role="radiogroup"${title ? ` aria-label="${esc(title)}"` : ''}>${items}</div></fieldset>`;
 }
@@ -150,11 +157,15 @@ export function inline(label: string, control: string): string {
   return `<div class="ds-inline"><span>${esc(label)}</span>${control}</div>`;
 }
 
-export function stats(rows: { label: string; value: string; tone?: 'text' | 'gold' | 'signal' | 'good' | 'bad' }[]): string {
-  return `<dl class="ds-stats">${rows.map((row) => {
-    const tone = row.tone || 'text';
-    return `<div><dt>${esc(row.label)}</dt><dd class="ds-stat-${tone}">${esc(row.value)}</dd></div>`;
-  }).join('')}</dl>`;
+export function stats(
+  rows: { label: string; value: string; tone?: 'text' | 'gold' | 'signal' | 'good' | 'bad' }[]
+): string {
+  return `<dl class="ds-stats">${rows
+    .map((row) => {
+      const tone = row.tone || 'text';
+      return `<div><dt>${esc(row.label)}</dt><dd class="ds-stat-${tone}">${esc(row.value)}</dd></div>`;
+    })
+    .join('')}</dl>`;
 }
 
 export function logo(options: { left?: string; right?: string; compact?: boolean } = {}): string {
@@ -207,7 +218,14 @@ export function rows(inner: string): string {
   return `<ul class="ds-rows">${inner}</ul>`;
 }
 
-export function listItem(options: { icon: string; title: string; detail: string; price: string; disabled?: boolean; data?: Data }): string {
+export function listItem(options: {
+  icon: string;
+  title: string;
+  detail: string;
+  price: string;
+  disabled?: boolean;
+  data?: Data;
+}): string {
   const disabled = options.disabled ? ' disabled' : '';
   return `<li><wa-button variant="neutral" appearance="outlined" class="ds-list"${disabled}${dataAttrs(options.data)}>
     <span slot="start" class="ds-list-icon">${icon(options.icon)}</span>
@@ -222,7 +240,14 @@ export function listItem(options: { icon: string; title: string; detail: string;
  * Главное меню. `start` и `items` — из hubStart/hubItem, `status` — плашки
  * справа сверху (локация, баланс), `bike` — карточка выбранного мотоцикла.
  */
-export function hubScreen(parts: { start: string; items: string; status: string; bike?: string; footer: string; tools: string }): string {
+export function hubScreen(parts: {
+  start: string;
+  items: string;
+  status: string;
+  bike?: string;
+  footer: string;
+  tools: string;
+}): string {
   return `<div class="ds-hub">
     <div class="ds-hub-brand">${logo()}</div>
     <div class="ds-hub-status">${parts.status}</div>
@@ -246,7 +271,9 @@ export function hubItem(o: { id: string; index: number; label: string; meta?: st
 
 /** Карточка выбранного мотоцикла в хабе. */
 export function hubBike(o: { name: string; linkId?: string; link?: string; facts: [string, string][] }): string {
-  const link = o.linkId ? `<button type="button" class="ds-link" id="${esc(o.linkId)}">${esc(o.link || 'Сменить')} ›</button>` : '';
+  const link = o.linkId
+    ? `<button type="button" class="ds-link" id="${esc(o.linkId)}">${esc(o.link || 'Сменить')} ›</button>`
+    : '';
   return `<p class="ds-kicker">Выбранный мотоцикл</p>
     <div class="ds-hub-bike-name"><b>${esc(o.name)}</b>${link}</div>
     <div class="ds-hub-facts">${o.facts.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div>`;
@@ -279,9 +306,10 @@ export interface PageOptions {
 export function page(o: PageOptions): string {
   const crumb = o.crumb === '' ? '' : `<span class="up">${esc(o.crumb || 'Меню')} /</span>`;
   const aside = o.aside ? `<div class="ds-topbar-aside">${o.aside}</div>` : '';
-  const foot = o.actions || o.note
-    ? `<footer class="ds-actions"><p class="ds-actions-note">${o.note || ''}</p>${o.actions || ''}</footer>`
-    : '';
+  const foot =
+    o.actions || o.note
+      ? `<footer class="ds-actions"><p class="ds-actions-note">${o.note || ''}</p>${o.actions || ''}</footer>`
+      : '';
   const pad = o.pad === false ? '' : ' ds-page-pad';
   return `<section class="ds-page${o.className ? ' ' + o.className : ''}" aria-label="${esc(o.title)}">
     <header class="ds-topbar">
@@ -325,7 +353,14 @@ export function sheet(o: SheetOptions): string {
  * Строка выбираемого списка (мотоциклы в гараже): название, подпись, справа —
  * метки. Отмеченная строка — с акцентной полосой слева.
  */
-export function selectRow(o: { on?: boolean; locked?: boolean; title: string; sub?: string; side?: string; data?: Data }): string {
+export function selectRow(o: {
+  on?: boolean;
+  locked?: boolean;
+  title: string;
+  sub?: string;
+  side?: string;
+  data?: Data;
+}): string {
   const cls = `ds-select${o.on ? ' on' : ''}${o.locked ? ' locked' : ''}`;
   const cur = o.on ? ' aria-current="true"' : '';
   return `<li><button type="button" class="${cls}"${cur}${dataAttrs(o.data)}>
@@ -352,7 +387,15 @@ export function meterRow(o: { icon?: string; label: string; pct: number; action?
  * Строка с действием (детали тюнинга): иконка, название и короткая подпись,
  * справа метка (цена, статус) и кнопка. `title` — подсказка при наведении.
  */
-export function actionRow(o: { icon?: string; title: string; sub?: string; side?: string; action?: string; on?: boolean; hint?: string }): string {
+export function actionRow(o: {
+  icon?: string;
+  title: string;
+  sub?: string;
+  side?: string;
+  action?: string;
+  on?: boolean;
+  hint?: string;
+}): string {
   const hint = o.hint ? ` title="${esc(o.hint)}"` : '';
   return `<li class="ds-act${o.on ? ' on' : ''}"${hint}>
     ${o.icon ? `<span class="ds-act-icon">${icon(o.icon)}</span>` : ''}

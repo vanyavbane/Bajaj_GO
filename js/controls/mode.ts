@@ -77,7 +77,7 @@ export function startTiltSession(): void {
     resetTiltHints();
     return;
   }
-  requestTiltPermission().then(granted => {
+  requestTiltPermission().then((granted) => {
     if (!granted) {
       fallbackToButtons('Доступ к датчикам отклонён. Остаёмся на кнопках.');
       return;

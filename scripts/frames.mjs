@@ -11,7 +11,8 @@ ensureBuilt();
 const preset = ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
 const { cdp, stop } = await openGame();
 try {
-  const out = await cdp.evaluate(`(() => {
+  const out = await cdp.evaluate(
+    `(() => {
     const B = window.__bajaj, G = B.G;
     B.chooseGraphics('preset', '${preset}');
     const r = G.renderer, info = r.info;
@@ -47,7 +48,9 @@ try {
       'смена уровня автокачества': levels,
       'шаги последнего кадра, мс': Object.fromEntries(Object.entries(B.frameProfile).map(([k, v]) => [k, +v.toFixed(2)])),
     }, null, 1);
-  })()`, 300000);
+  })()`,
+    300000
+  );
   console.log(out);
   if (cdp.errors.length) console.log('ошибки страницы:', cdp.errors.slice(0, 3).join(' | '));
 } finally {

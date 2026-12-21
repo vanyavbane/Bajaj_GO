@@ -10,7 +10,14 @@ import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { AUDIO_BUS_KEYS, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
-import { leaveSettings, setControlsInfo, setControlsNotice, setSettingsReturn, type SettingsOrigin, type SettingsTab } from './chrome.js';
+import {
+  leaveSettings,
+  setControlsInfo,
+  setControlsNotice,
+  setSettingsReturn,
+  type SettingsOrigin,
+  type SettingsTab,
+} from './chrome.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 import {
   BODYCAM_SLIDERS,
@@ -41,12 +48,13 @@ const TAB_ITEMS: [SettingsTab, string][] = [
 ];
 
 function createOptionRenderer(g: GraphicsSettings): OptionRenderer {
-  return (key, value, label) => button({
-    variant: 'choice',
-    label,
-    pressed: key === 'preset' ? (value === 'auto' ? g.auto : !g.auto && g.preset === value) : g[key] === value,
-    data: { gfx: key, value },
-  });
+  return (key, value, label) =>
+    button({
+      variant: 'choice',
+      label,
+      pressed: key === 'preset' ? (value === 'auto' ? g.auto : !g.auto && g.preset === value) : g[key] === value,
+      data: { gfx: key, value },
+    });
 }
 
 function owned(root: HTMLElement, id: string): HTMLElement | null {
@@ -112,19 +120,39 @@ function bindTabEvents(root: HTMLElement, tab: SettingsTab, from: SettingsOrigin
   }
 
   if (tab === 'lighting') {
-    const openSub = (render: () => void) => () => { G.currentScreen = 'settings'; render(); };
-    owned(root, 'fx-open-mb')?.addEventListener('click', openSub(() => renderMotionBlurSettings(() => renderSettings('lighting', from), from === 'pause')));
-    owned(root, 'fx-open-gr')?.addEventListener('click', openSub(() => renderGodRaysSettings(() => renderSettings('lighting', from), from === 'pause')));
+    const openSub = (render: () => void) => () => {
+      G.currentScreen = 'settings';
+      render();
+    };
+    owned(root, 'fx-open-mb')?.addEventListener(
+      'click',
+      openSub(() => renderMotionBlurSettings(() => renderSettings('lighting', from), from === 'pause'))
+    );
+    owned(root, 'fx-open-gr')?.addEventListener(
+      'click',
+      openSub(() => renderGodRaysSettings(() => renderSettings('lighting', from), from === 'pause'))
+    );
     bindSchema(root, LIGHTING_CONTROLS, 'lighting', from);
     return;
   }
 
   if (tab === 'camera') {
-    owned(root, 'settings-cam')?.addEventListener('click', () => { toggleCameraMode(); renderSettings('camera', from); });
-    owned(root, 'settings-cam-fov')?.addEventListener('click', () => renderCameraSettings(() => renderSettings('camera', from)));
+    owned(root, 'settings-cam')?.addEventListener('click', () => {
+      toggleCameraMode();
+      renderSettings('camera', from);
+    });
+    owned(root, 'settings-cam-fov')?.addEventListener('click', () =>
+      renderCameraSettings(() => renderSettings('camera', from))
+    );
     const bc = G.bodycam || BODYCAM_DEFAULTS;
-    owned(root, 'bc-first')?.addEventListener('click', () => { setBodycamValue('firstPerson', !bc.firstPerson); renderSettings('camera', from); });
-    owned(root, 'bc-enabled')?.addEventListener('click', () => { setBodycamValue('enabled', !bc.enabled); renderSettings('camera', from); });
+    owned(root, 'bc-first')?.addEventListener('click', () => {
+      setBodycamValue('firstPerson', !bc.firstPerson);
+      renderSettings('camera', from);
+    });
+    owned(root, 'bc-enabled')?.addEventListener('click', () => {
+      setBodycamValue('enabled', !bc.enabled);
+      renderSettings('camera', from);
+    });
     for (const s of BODYCAM_SLIDERS) {
       bindRange(root, s.id, s.valId, s.min, s.max, s.reset, (v) => setBodycamValue(s.key, v));
     }
@@ -175,7 +203,10 @@ function bindTabEvents(root: HTMLElement, tab: SettingsTab, from: SettingsOrigin
         if (valueEl) valueEl.textContent = String(Math.round(percent));
       });
     }
-    owned(root, 'tilt-invert')?.addEventListener('click', () => { setTiltInvert(!tilt.invert); renderSettings('controls', from); });
+    owned(root, 'tilt-invert')?.addEventListener('click', () => {
+      setTiltInvert(!tilt.invert);
+      renderSettings('controls', from);
+    });
     owned(root, 'tilt-calibrate')?.addEventListener('click', () => {
       const calibration = calibrateTilt();
       if (!calibration) return;
@@ -183,9 +214,11 @@ function bindTabEvents(root: HTMLElement, tab: SettingsTab, from: SettingsOrigin
       renderSettings('controls', from);
       void calibration.then((ok) => {
         if (G.currentScreen !== 'settings') return;
-        setControlsInfo(ok
-          ? 'Калибровка сохранена. Наклон снова считается от текущего положения.'
-          : 'Датчики не прислали показания. Попробуйте ещё раз на телефоне.');
+        setControlsInfo(
+          ok
+            ? 'Калибровка сохранена. Наклон снова считается от текущего положения.'
+            : 'Датчики не прислали показания. Попробуйте ещё раз на телефоне.'
+        );
         renderSettings('controls', from);
       });
     });
@@ -197,16 +230,26 @@ function bindTabEvents(root: HTMLElement, tab: SettingsTab, from: SettingsOrigin
     renderSettings('sound', from);
   });
   for (const bus of AUDIO_BUS_KEYS) {
-    bindRange(root, `vol-${bus}`, `vol-${bus}-val`, 0, 100, DEFAULT_AUDIO_SETTINGS[bus] || 0, (v) => G.audio.setVolume(bus, v));
+    bindRange(root, `vol-${bus}`, `vol-${bus}-val`, 0, 100, DEFAULT_AUDIO_SETTINGS[bus] || 0, (v) =>
+      G.audio.setVolume(bus, v)
+    );
   }
-  owned(root, 'sound-reset')?.addEventListener('click', () => { G.audio.reset(); renderSettings('sound', from); });
+  owned(root, 'sound-reset')?.addEventListener('click', () => {
+    G.audio.reset();
+    renderSettings('sound', from);
+  });
 }
 
 function panelBody(overlay: HTMLElement, tab: SettingsTab): HTMLElement | null {
   return overlay.querySelector<HTMLElement>(`wa-tab-panel[name="${tab}"] .ds-tab-body`);
 }
 
-function refreshTabPanel(overlay: HTMLElement, tab: SettingsTab, from: SettingsOrigin, option: OptionRenderer): boolean {
+function refreshTabPanel(
+  overlay: HTMLElement,
+  tab: SettingsTab,
+  from: SettingsOrigin,
+  option: OptionRenderer
+): boolean {
   const host = panelBody(overlay, tab);
   if (!host) return false;
   host.innerHTML = settingsTabBody(tab, G.graphics, G.visual, option);
@@ -217,10 +260,11 @@ function refreshTabPanel(overlay: HTMLElement, tab: SettingsTab, from: SettingsO
 export function renderSettings(tab: SettingsTab = 'graphics', from: SettingsOrigin = 'menu'): void {
   const overlay = $('overlay');
   const tabGroup = overlay.querySelector<WaTabGroupElement>('wa-tab-group.ds-tabs');
-  const stay = G.currentScreen === 'settings'
-    && overlay.classList.contains('mode-page')
-    && !!tabGroup
-    && !!overlay.querySelector('#settings-back');
+  const stay =
+    G.currentScreen === 'settings' &&
+    overlay.classList.contains('mode-page') &&
+    !!tabGroup &&
+    !!overlay.querySelector('#settings-back');
 
   G.currentScreen = 'settings';
   setSettingsReturn(() => (from === 'pause' ? renderPauseMenu() : renderMainMenu()));
@@ -231,13 +275,16 @@ export function renderSettings(tab: SettingsTab = 'graphics', from: SettingsOrig
 
   const renderFull = (): void => {
     const bodies = Object.fromEntries(TAB_ITEMS.map(([id]) => [id, settingsTabBody(id, g, v, option)]));
-    showScreen('page', page({
-      title: 'Настройки',
-      crumb: from === 'pause' ? 'Пауза' : 'Меню',
-      backId: 'settings-back',
-      pad: false,
-      body: tabs(TAB_ITEMS, tab, bodies),
-    }));
+    showScreen(
+      'page',
+      page({
+        title: 'Настройки',
+        crumb: from === 'pause' ? 'Пауза' : 'Меню',
+        backId: 'settings-back',
+        pad: false,
+        body: tabs(TAB_ITEMS, tab, bodies),
+      })
+    );
     $('settings-back').addEventListener('click', () => leaveSettings());
     for (const [panelTab] of TAB_ITEMS) bindTabEvents(panelBody(overlay, panelTab) || overlay, panelTab, from, overlay);
     overlay.querySelector<WaTabGroupElement>('wa-tab-group.ds-tabs')?.addEventListener('wa-tab-show', (event) => {
@@ -248,13 +295,19 @@ export function renderSettings(tab: SettingsTab = 'graphics', from: SettingsOrig
     });
   };
 
-  if (!stay) { renderFull(); return; }
+  if (!stay) {
+    renderFull();
+    return;
+  }
 
   const card = overlay.querySelector<HTMLElement>('.ds-page-body');
   const scroll = card ? card.scrollTop : 0;
   // «Графика» и «Освещение» делят состояние G.graphics: обновляем обе вкладки.
   const toRefresh: SettingsTab[] = tab === 'graphics' || tab === 'lighting' ? ['graphics', 'lighting'] : [tab];
-  if (!toRefresh.every((t) => refreshTabPanel(overlay, t, from, option))) { renderFull(); return; }
+  if (!toRefresh.every((t) => refreshTabPanel(overlay, t, from, option))) {
+    renderFull();
+    return;
+  }
   if (tabGroup) tabGroup.active = tab;
   if (card) card.scrollTop = scroll;
 }

@@ -89,13 +89,11 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
   for (let i = 0; i < G.trafficPool.length; i++) {
     const car = G.trafficPool[i];
     if (car.active && !net.has(car.roadId)) hide(car);
-    const biomeHere = car.active
-      ? net.get(car.roadId).biome(car.roadS)
-      : null;
+    const biomeHere = car.active ? net.get(car.roadId).biome(car.roadS) : null;
     // Машины пробки у ремонта держатся, даже если биом их больше не просит.
-    const wantActive = car.repairQueued || (biomeHere
-      ? activeMask[biomeHere.t < 0.5 ? biomeHere.from : biomeHere.to] || mask
-      : mask)[i] === 1;
+    const wantActive =
+      car.repairQueued ||
+      (biomeHere ? activeMask[biomeHere.t < 0.5 ? biomeHere.from : biomeHere.to] || mask : mask)[i] === 1;
 
     if (!car.active) {
       if (!wantActive) continue;
@@ -125,18 +123,27 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     const aheadOdo = car.s == null ? Infinity : car.s - G.playerS;
 
     // Моргание — только визуал. Общий glow-материал не трогаем, меняем scale спрайтов.
-    const canFlash = playerOnOncoming && oncoming && flashers.has(car)
-      && car.oncoming.phase !== 'tumble' && car.oncoming.phase !== 'down';
+    const canFlash =
+      playerOnOncoming &&
+      oncoming &&
+      flashers.has(car) &&
+      car.oncoming.phase !== 'tumble' &&
+      car.oncoming.phase !== 'down';
     setHeadGlow(car, stepOncomingFlash(car.oncoming, dt, canFlash && inFlashRange(aheadOdo)));
 
     // Один бросок 2% за жизнь машины, в момент входа в зону реакции.
     if (
-      reactionActive && playerOnOncoming && oncoming && !car.changingLane
-      && car.oncoming.phase === 'idle' && !car.oncoming.rolled && inReactionRange(aheadOdo)
+      reactionActive &&
+      playerOnOncoming &&
+      oncoming &&
+      !car.changingLane &&
+      car.oncoming.phase === 'idle' &&
+      !car.oncoming.rolled &&
+      inReactionRange(aheadOdo)
     ) {
       if (rollOncoming(car.oncoming)) {
         const alt = chooseOncomingLane(lanes, car.laneIdx, (candidate) => laneFree(car, candidate, lanes));
-        const toLat = alt == null ? car.lateralOffset : lanes[alt]?.offset ?? car.lateralOffset;
+        const toLat = alt == null ? car.lateralOffset : (lanes[alt]?.offset ?? car.lateralOffset);
         beginOncomingManeuver(car.oncoming, alt, car.lateralOffset, toLat);
         if (alt != null) {
           car.targetLaneIdx = alt;
@@ -249,7 +256,7 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
       car.oncoming.height,
       vehicleYaw,
       car.oncoming.pitch,
-      car.oncoming.roll,
+      car.oncoming.roll
     );
     car.model.root.visible = true;
 

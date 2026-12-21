@@ -3,8 +3,12 @@ import type { AdManagerBanner, AdManagerSlot, AdManagerStats } from '../game-sta
 import { G } from '../state.js';
 import { countPlayingVideos, ensureVideoTexture, pauseVideo, playVideo, updateVideoPlayback } from './playback.js';
 import {
-  AD_MAX_ACTIVE_VIDEOS, AD_VIDEO_ACTIVE_DISTANCE_M,
-  type AdAsset, type AdFolderKind, type VideoPlacement, state
+  AD_MAX_ACTIVE_VIDEOS,
+  AD_VIDEO_ACTIVE_DISTANCE_M,
+  type AdAsset,
+  type AdFolderKind,
+  type VideoPlacement,
+  state,
 } from './store.js';
 import { placementKey, slotVisible, slotWorldS } from './track.js';
 import { fxRandom } from '../engine/random.js';
@@ -40,7 +44,7 @@ function makeBanner(asset: AdAsset, texture: THREE.Texture, isVideo: boolean): A
     videoTexture: asset.videoTexture || undefined,
     posterTexture: asset.posterTexture || undefined,
     bannerId: asset.bannerId,
-    file: asset.file
+    file: asset.file,
   };
 }
 
@@ -72,7 +76,7 @@ function deliverAsset(asset: AdAsset, kind: AdFolderKind, slot: AdManagerSlot, k
     asset,
     material: slot.material || null,
     slot: slot.slot || null,
-    sOffset: Number.isFinite(slot.sOffset) ? Number(slot.sOffset) : 0
+    sOffset: Number.isFinite(slot.sOffset) ? Number(slot.sOffset) : 0,
   };
   state.placements.set(key, placement);
 
@@ -121,7 +125,7 @@ export function getStats(): AdManagerStats {
     billboardsLoaded: state.billboards.length,
     overheadsLoaded: state.overheads.length,
     billboardsTotal: state.billboardsTotal,
-    overheadsTotal: state.overheadsTotal
+    overheadsTotal: state.overheadsTotal,
   };
 }
 

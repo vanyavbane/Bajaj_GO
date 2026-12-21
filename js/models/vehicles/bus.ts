@@ -26,7 +26,7 @@ export function buildBus(
   wheels: THREE.Group[],
   frontPivots: THREE.Group[],
   blinkers: THREE.Object3D[],
-  idx: number,
+  idx: number
 ): VehicleBounds {
   const w = 3.7;
   const halfW = w / 2;

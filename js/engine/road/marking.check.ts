@@ -13,7 +13,6 @@ import { Path, straight } from './path.ts';
 import { Highway, LANE_MIN_M } from './road.ts';
 import { DASH_LEN_M, DASH_PERIOD_M, DIVIDER_MIN_M, dashCenters, dashOn, markingsOf } from './marking.ts';
 
-
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
 const MOUNTAIN = biomeIndexOf('mountain');
@@ -23,7 +22,8 @@ assert(dashOn(0) && dashOn(3.9) && !dashOn(4.1) && !dashOn(11.9) && dashOn(12), 
 assert(dashOn(-12) && !dashOn(-1), 'рисунок штриха и до нуля тот же');
 assert(dashCenters(0, 30).join(',') === '2,14,26', `середины штрихов: ${dashCenters(0, 30).join(',')}`);
 assert(dashCenters(2, 2).length === 1 && dashCenters(2.1, 13.9).length === 0, 'границы отрезка штрихов');
-for (const c of dashCenters(-50, 50)) assert(dashOn(c - DASH_LEN_M / 2 + 0.01) && dashOn(c + DASH_LEN_M / 2 - 0.01), 'середина — посреди штриха');
+for (const c of dashCenters(-50, 50))
+  assert(dashOn(c - DASH_LEN_M / 2 + 0.01) && dashOn(c + DASH_LEN_M / 2 - 0.01), 'середина — посреди штриха');
 assert(DASH_PERIOD_M > DASH_LEN_M, 'промежуток у штриха есть');
 
 /* ---------- Город: устоявшееся сечение ---------- */
@@ -37,14 +37,26 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   const m = markingsOf(sec);
   const lat = (key: string) => m.lines.find((line) => line.key === key)?.lat;
   assert(sec.lanes.length === 4 && sec.strips.length === 4, 'в городе 4 полосы');
-  assert(Math.abs(lat('edgeL')! + 9.2) < 1e-6 && Math.abs(lat('edgeR')! - 9.2) < 1e-6, 'краевые линии в 0.3 м от кромки');
-  assert(m.axis === 0 && Math.abs(lat('axisL')! + 0.2) < 1e-6 && Math.abs(lat('axisR')! - 0.2) < 1e-6, 'двойная сплошная на оси');
+  assert(
+    Math.abs(lat('edgeL')! + 9.2) < 1e-6 && Math.abs(lat('edgeR')! - 9.2) < 1e-6,
+    'краевые линии в 0.3 м от кромки'
+  );
+  assert(
+    m.axis === 0 && Math.abs(lat('axisL')! + 0.2) < 1e-6 && Math.abs(lat('axisR')! - 0.2) < 1e-6,
+    'двойная сплошная на оси'
+  );
   assert(Math.abs(lat('with1')! - 4.75) < 1e-6 && Math.abs(lat('against1')! + 4.75) < 1e-6, 'штрихи между полосами');
   assert(m.lines.filter((line) => line.dash).length === 2 && !m.gore, 'больше штрихов нет');
   // Полосы те же, что у биома: смещения и скорости.
   const layout = BIOMES[CITY]!;
-  assert(sec.lanes.map((lane) => lane.offset.toFixed(3)).join(' ') === '-7.125 -2.375 2.375 7.125', 'смещения полос города');
-  assert(sec.lanes.every((lane, i) => lane.speed === layout.speeds[i]), 'скорости полос города');
+  assert(
+    sec.lanes.map((lane) => lane.offset.toFixed(3)).join(' ') === '-7.125 -2.375 2.375 7.125',
+    'смещения полос города'
+  );
+  assert(
+    sec.lanes.every((lane, i) => lane.speed === layout.speeds[i]),
+    'скорости полос города'
+  );
 }
 
 /* ---------- Однородное сечение — общее и только для чтения ---------- */
@@ -88,17 +100,21 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
     for (const lane of sec.lanes) {
       assert(lane.offset > sec.left && lane.offset < sec.right, `полоса за кромкой на s=${s}`);
       let best = Infinity;
-      for (const before of prevLanes) if (before.direction === lane.direction) best = Math.min(best, Math.abs(before.offset - lane.offset));
+      for (const before of prevLanes)
+        if (before.direction === lane.direction) best = Math.min(best, Math.abs(before.offset - lane.offset));
       if (prevLanes.length === sec.lanes.length) maxLaneJump = Math.max(maxLaneJump, best);
     }
     for (const strip of sec.strips) assert(strip.right > strip.left, `пустая полоса на s=${s}`);
     for (let i = 1; i < sec.strips.length; i++) {
       assert(Math.abs(sec.strips[i]!.left - sec.strips[i - 1]!.right) < 1e-9, `полосы не стык в стык на s=${s}`);
     }
-    assert(sec.lanes.every((lane) => {
-      const strip = sec.strips.find((item) => item.left < lane.offset && item.right > lane.offset);
-      return strip != null && strip.right - strip.left >= LANE_MIN_M;
-    }), `полоса уже ${LANE_MIN_M} м на s=${s}`);
+    assert(
+      sec.lanes.every((lane) => {
+        const strip = sec.strips.find((item) => item.left < lane.offset && item.right > lane.offset);
+        return strip != null && strip.right - strip.left >= LANE_MIN_M;
+      }),
+      `полоса уже ${LANE_MIN_M} м на s=${s}`
+    );
     counts.add(sec.lanes.length);
     prev = m;
     prevLanes = sec.lanes;
@@ -111,12 +127,20 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   assert(mkad.lanes.length === 8 && Math.abs(mkad.right - 17.2) < 1e-6, 'МКАД: 8 полос, 34.4 м');
   assert(markingsOf(mkad).lines.filter((line) => line.dash).length === 6, 'МКАД: по три штриха в каждую сторону');
   const mountain = road.section(2500);
-  assert(mountain.lanes.length === 2 && markingsOf(mountain).lines.filter((line) => line.dash).length === 0, 'горы: 2 полосы, без штрихов');
+  assert(
+    mountain.lanes.length === 2 && markingsOf(mountain).lines.filter((line) => line.dash).length === 0,
+    'горы: 2 полосы, без штрихов'
+  );
 }
 
 /* ---------- Развязка: штрих перед полосой торможения, потом края клина ---------- */
 {
-  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: CITY, visits: BIOMES.map(() => 0), firstDiverge: 900 });
+  const net = new RoadNetwork({
+    start: { x: 0, z: 0, heading: 0 },
+    biome: CITY,
+    visits: BIOMES.map(() => 0),
+    firstDiverge: 900,
+  });
   const host = net.firstRoad();
   net.layInterchange(host.id);
   const diverge = host.divergeHere()!;
@@ -132,14 +156,20 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
     if (m.gore) {
       sawGore = true;
       afterGore = true;
-      assert(keys.includes('goreA') && keys.includes('goreB') && !keys.includes('aux'), `клин открыт, а штрих остался на s=${s.toFixed(0)}`);
+      assert(
+        keys.includes('goreA') && keys.includes('goreB') && !keys.includes('aux'),
+        `клин открыт, а штрих остался на s=${s.toFixed(0)}`
+      );
       const edgeR = m.lines.find((line) => line.key === 'edgeR')!;
       assert(edgeR.lat > m.gore.to, 'краевая линия снаружи полосы торможения');
     } else {
       assert(!afterGore, `клин снова закрылся на s=${s.toFixed(0)}`);
       sawAux = true;
       const aux = m.lines.find((line) => line.key === 'aux');
-      assert(aux != null && Math.abs(aux.lat - sec.coreRight) < 1e-9, `штрих перед полосой торможения на кромке хода, s=${s.toFixed(0)}`);
+      assert(
+        aux != null && Math.abs(aux.lat - sec.coreRight) < 1e-9,
+        `штрих перед полосой торможения на кромке хода, s=${s.toFixed(0)}`
+      );
     }
   }
   assert(sawAux && sawGore, `у развязки есть и штрих (${sawAux}), и клин (${sawGore})`);

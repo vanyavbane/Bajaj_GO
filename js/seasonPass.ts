@@ -15,7 +15,8 @@ import {
   seasonPassSnapshot,
   type SeasonPassSnapshot,
   type SeasonPassState,
-  type SeasonReward } from './engine/economy/seasonPass.js';
+  type SeasonReward,
+} from './engine/economy/seasonPass.js';
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
@@ -24,25 +25,14 @@ import { saveBikeCustomization } from './customization/store.js';
 
 export let seasonPassUnlockedCosmetics: string[];
 
-export {
-  
-  SEASON_PASS_LEVELS,
-  SEASON_PASS_LEVEL_DISTANCES,
-  
-  
-  
-  
-};
+export { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES };
 
 const STORE_KEY = 'bajajGO_seasonPass';
 
-const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(
-  SEASON_STICKER_IDS,
-  (id) => {
-    const sticker = getSeasonSticker(id);
-    return sticker ? sticker.name : id;
-  }
-);
+const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(SEASON_STICKER_IDS, (id) => {
+  const sticker = getSeasonSticker(id);
+  return sticker ? sticker.name : id;
+});
 
 let state: SeasonPassState = normalizeSeasonPassState(null, (id) => Boolean(getSeasonSticker(id)));
 let runCreditedM = 0;
@@ -138,8 +128,9 @@ function checkMonthlyReset(silent = false): boolean {
   const now = currentMonthKey();
   if (state.lastResetMonth === now) return false;
   const hadProgress = state.level > 0 || state.progressM > 0 || Object.keys(state.claimed).length > 0;
-  const pending = (SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || [])
-    .filter((reward) => state.level >= reward.level && !state.claimed[reward.key]);
+  const pending = (SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || []).filter(
+    (reward) => state.level >= reward.level && !state.claimed[reward.key]
+  );
   for (const reward of pending) {
     state.claimed[reward.key] = true;
     grantReward(reward);
@@ -238,8 +229,14 @@ export function initSeasonPass(): void {
 
   saveState();
 
-  addEventListener('pagehide', () => { creditSeasonPassDistance(); saveState(); });
-  addEventListener('beforeunload', () => { creditSeasonPassDistance(); saveState(); });
+  addEventListener('pagehide', () => {
+    creditSeasonPassDistance();
+    saveState();
+  });
+  addEventListener('beforeunload', () => {
+    creditSeasonPassDistance();
+    saveState();
+  });
   addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       creditSeasonPassDistance();

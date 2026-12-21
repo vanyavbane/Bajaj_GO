@@ -38,11 +38,71 @@ interface PassengerSpec {
 }
 
 export const PASSENGER_SPECS: Readonly<Record<PassengerKey, PassengerSpec>> = {
-  sedan: { w: 1.82, L: 4.52, roof: 1.65, r: 0.4, ww: 0.26, zF: -1.38, zR: 1.36, cabH: 0.58, cabLen: 2.05, cabZ: -0.1, style: 'sedan' },
-  hatchback: { w: 1.76, L: 4.0, roof: 1.55, r: 0.38, ww: 0.24, zF: -1.22, zR: 1.18, cabH: 0.52, cabLen: 2.1, cabZ: 0.05, style: 'hatch' },
-  crossover: { w: 1.92, L: 4.68, roof: 1.78, r: 0.46, ww: 0.28, zF: -1.44, zR: 1.4, cabH: 0.62, cabLen: 2.4, cabZ: 0.0, style: 'crossover' },
-  taxi: { w: 1.82, L: 4.52, roof: 1.7, r: 0.4, ww: 0.26, zF: -1.38, zR: 1.36, cabH: 0.6, cabLen: 2.05, cabZ: -0.08, style: 'taxi' },
-  suv: { w: 2.08, L: 4.7, roof: 1.95, r: 0.48, ww: 0.32, zF: -1.46, zR: 1.42, cabH: 0.68, cabLen: 2.45, cabZ: 0.0, style: 'suv' },
+  sedan: {
+    w: 1.82,
+    L: 4.52,
+    roof: 1.65,
+    r: 0.4,
+    ww: 0.26,
+    zF: -1.38,
+    zR: 1.36,
+    cabH: 0.58,
+    cabLen: 2.05,
+    cabZ: -0.1,
+    style: 'sedan',
+  },
+  hatchback: {
+    w: 1.76,
+    L: 4.0,
+    roof: 1.55,
+    r: 0.38,
+    ww: 0.24,
+    zF: -1.22,
+    zR: 1.18,
+    cabH: 0.52,
+    cabLen: 2.1,
+    cabZ: 0.05,
+    style: 'hatch',
+  },
+  crossover: {
+    w: 1.92,
+    L: 4.68,
+    roof: 1.78,
+    r: 0.46,
+    ww: 0.28,
+    zF: -1.44,
+    zR: 1.4,
+    cabH: 0.62,
+    cabLen: 2.4,
+    cabZ: 0.0,
+    style: 'crossover',
+  },
+  taxi: {
+    w: 1.82,
+    L: 4.52,
+    roof: 1.7,
+    r: 0.4,
+    ww: 0.26,
+    zF: -1.38,
+    zR: 1.36,
+    cabH: 0.6,
+    cabLen: 2.05,
+    cabZ: -0.08,
+    style: 'taxi',
+  },
+  suv: {
+    w: 2.08,
+    L: 4.7,
+    roof: 1.95,
+    r: 0.48,
+    ww: 0.32,
+    zF: -1.46,
+    zR: 1.42,
+    cabH: 0.68,
+    cabLen: 2.45,
+    cabZ: 0.0,
+    style: 'suv',
+  },
 };
 
 export function buildPassenger(
@@ -54,7 +114,7 @@ export function buildPassenger(
   blinkers: THREE.Object3D[],
   _type: PassengerKey,
   idx: number,
-  spec: PassengerSpec,
+  spec: PassengerSpec
 ): VehicleBounds {
   const { w, L, roof, r, ww, zF, zR, cabH, cabLen, cabZ, style } = spec;
   const halfW = w / 2;
@@ -165,7 +225,16 @@ export function buildPassenger(
     // Шашечки по борту.
     for (const side of [-1, 1]) {
       for (let i = 0; i < 6; i += 1) {
-        b(hiDetail, 0.02, 0.11, 0.11, i % 2 ? G.M.mattePlastic : bodyMat, side * (halfW + 0.055), 0.62, -0.9 + i * 0.24);
+        b(
+          hiDetail,
+          0.02,
+          0.11,
+          0.11,
+          i % 2 ? G.M.mattePlastic : bodyMat,
+          side * (halfW + 0.055),
+          0.62,
+          -0.9 + i * 0.24
+        );
       }
       b(hiDetail, 0.02, 0.05, 0.7, G.M.mattePlastic, side * (halfW + 0.055), 0.5, 0.5);
     }

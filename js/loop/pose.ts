@@ -19,7 +19,6 @@ import { quteFrontPivots, quteWheels } from '../models/qute.js';
 import { quteSteeringWheelPivot } from '../models/cockpit.js';
 import { tailLightBrakeMat } from '../bike.js';
 
-
 const _poseTarget = new THREE.Object3D();
 const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _poseExtra = new THREE.Quaternion();
@@ -35,22 +34,24 @@ let bikeVelYaw = 0;
 export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): void {
   // Единый знак leanAngle из chassis.ts: у 2-колёсных >0 вправо (заклад внутрь),
   // у 4-колёсных <0 при повороте вправо (автомобильный крен наружу).
-  const physLean = typeof motion.leanAngle === 'number' && Number.isFinite(motion.leanAngle) ? motion.leanAngle : G.steerVisual * 0.25;
+  const physLean =
+    typeof motion.leanAngle === 'number' && Number.isFinite(motion.leanAngle) ? motion.leanAngle : G.steerVisual * 0.25;
   const leanRoll = -physLean;
   const stuntPitch = G.stunt ? G.stunt.pitch : 0;
   const susp = G.suspension;
   const suspHeave = susp ? susp.heave : 0;
   const suspPitch = susp ? susp.pitch : 0;
-  const driftYaw = G.stunt && G.stunt.mode === 'drift'
-    ? G.stunt.slip * 0.45 * (G.steerVisual !== 0 ? Math.sign(G.steerVisual) : 1)
-    : 0;
+  const driftYaw =
+    G.stunt && G.stunt.mode === 'drift'
+      ? G.stunt.slip * 0.45 * (G.steerVisual !== 0 ? Math.sign(G.steerVisual) : 1)
+      : 0;
   const jump = Number.isFinite(G.jumpState.height) ? G.jumpState.height : 0;
 
   // База едет по дороге; прыжок, подвеска, реальный курс скорости и руль накладываются сверху.
   placeOnRoad(_poseTarget, G.playerS, G.laneOffset, jump, 0, 0, 0);
   const targetY = _poseTarget.position.y - jump;
-  const teleported = !Number.isFinite(bikeBaseY) || !hasBikeBase
-    || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
+  const teleported =
+    !Number.isFinite(bikeBaseY) || !hasBikeBase || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
   if (teleported) {
     bikeBaseY = targetY;
     bikeBaseQuat.copy(_poseTarget.quaternion);
@@ -70,7 +71,7 @@ export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): 
         here.fx,
         here.fz,
         here.rx,
-        here.rz,
+        here.rz
       );
       const yawAlpha = 1 - Math.exp(-dt / 0.09);
       bikeVelYaw += (targetYaw - bikeVelYaw) * yawAlpha;
@@ -80,12 +81,9 @@ export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): 
   }
   bikePoseS = G.playerS;
 
-  const rearSlip = typeof motion.rearSlipAngle === 'number' && Number.isFinite(motion.rearSlipAngle) ? motion.rearSlipAngle : 0;
-  _poseEuler.set(
-    G.jumpState.pitch + stuntPitch + suspPitch,
-    bikeVelYaw + driftYaw + rearSlip,
-    leanRoll,
-  );
+  const rearSlip =
+    typeof motion.rearSlipAngle === 'number' && Number.isFinite(motion.rearSlipAngle) ? motion.rearSlipAngle : 0;
+  _poseEuler.set(G.jumpState.pitch + stuntPitch + suspPitch, bikeVelYaw + driftYaw + rearSlip, leanRoll);
   _poseExtra.setFromEuler(_poseEuler);
   G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave, _poseTarget.position.z);
   G.bikeRoot.quaternion.copy(bikeBaseQuat).multiply(_poseExtra);
@@ -97,17 +95,13 @@ function animateVehicleAssemblies(
   profile: Readonly<VehicleHandlingProfile>,
   leanRoll: number,
   susp: SuspensionState | null | undefined,
-  rearSlip: number,
+  rearSlip: number
 ): void {
   if (profile.kind === 'walker') return;
 
   // 4-колёсное шасси (Qute / Qute Юры): рулевая трапеция Аккермана и контрруление при заносе.
   if (profile.kind === 'four_wheel') {
-    const centerSteer = clamp(
-      -G.steerVisual * (0.42 - clamp(G.speed / 260, 0, 0.22)) - rearSlip * 0.85,
-      -0.52,
-      0.52,
-    );
+    const centerSteer = clamp(-G.steerVisual * (0.42 - clamp(G.speed / 260, 0, 0.22)) - rearSlip * 0.85, -0.52, 0.52);
     const { left, right } = ackermannAngles(centerSteer, profile.wheelbaseM, profile.halfWidthM * 1.8);
     for (const fp of quteFrontPivots) {
       fp.rotation.y = fp.position.x < 0 ? left : right;

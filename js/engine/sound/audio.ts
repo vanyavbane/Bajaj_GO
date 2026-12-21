@@ -34,14 +34,37 @@ export type AudioStorage = {
 };
 
 export const ENGINE_IDS = [
-  'ns125', 'ns200', 'n250', 'dominar400', 'dominar1000', 'qute', 'qute_yura',
-  'boxer100es', 'boxer125', 'boxer150', 'pulsar150ns', 'pulsar180',
-  'avenger220', 'dominar250',
+  'ns125',
+  'ns200',
+  'n250',
+  'dominar400',
+  'dominar1000',
+  'qute',
+  'qute_yura',
+  'boxer100es',
+  'boxer125',
+  'boxer150',
+  'pulsar150ns',
+  'pulsar180',
+  'avenger220',
+  'dominar250',
 ] as const;
 
 export const SFX_KEYS = [
-  'crash', 'jump_launch', 'jump_land', 'jump_overfly', 'near_miss', 'high_beam',
-  'order_pickup', 'order_deliver', 'order_fail', 'refuel', 'repair', 'purchase', 'click', 'scrape',
+  'crash',
+  'jump_launch',
+  'jump_land',
+  'jump_overfly',
+  'near_miss',
+  'high_beam',
+  'order_pickup',
+  'order_deliver',
+  'order_fail',
+  'refuel',
+  'repair',
+  'purchase',
+  'click',
+  'scrape',
 ] as const;
 
 const AMBIENT_KEYS = ['city_day', 'city_night', 'wind_high_speed'] as const;
@@ -71,20 +94,20 @@ export interface EngineVoice {
 
 /** Разные характеры двигателей для случая, когда MP3-файла нет. */
 export const ENGINE_VOICES: Readonly<Record<string, EngineVoice>> = Object.freeze({
-  ns125:       { baseHz: 118, detune: 8,  filterHz: 900,  type: 'sawtooth' },
-  ns200:       { baseHz: 104, detune: 11, filterHz: 820,  type: 'sawtooth' },
-  n250:        { baseHz: 92,  detune: 13, filterHz: 740,  type: 'sawtooth' },
-  dominar400:  { baseHz: 76,  detune: 17, filterHz: 640,  type: 'sawtooth' },
+  ns125: { baseHz: 118, detune: 8, filterHz: 900, type: 'sawtooth' },
+  ns200: { baseHz: 104, detune: 11, filterHz: 820, type: 'sawtooth' },
+  n250: { baseHz: 92, detune: 13, filterHz: 740, type: 'sawtooth' },
+  dominar400: { baseHz: 76, detune: 17, filterHz: 640, type: 'sawtooth' },
   dominar1000: { baseHz: 132, detune: 23, filterHz: 1500, type: 'sawtooth' },
-  qute:        { baseHz: 84,  detune: 19, filterHz: 680,  type: 'square' },
-  qute_yura:   { baseHz: 96,  detune: 27, filterHz: 1250, type: 'square', electricHz: 720 },
-  boxer100es:  { baseHz: 128, detune: 6,  filterHz: 760,  type: 'triangle' },
-  boxer125:    { baseHz: 112, detune: 9,  filterHz: 800,  type: 'triangle' },
-  boxer150:    { baseHz: 102, detune: 10, filterHz: 860,  type: 'triangle' },
-  pulsar150ns: { baseHz: 110, detune: 12, filterHz: 940,  type: 'sawtooth' },
-  pulsar180:   { baseHz: 98,  detune: 14, filterHz: 880,  type: 'sawtooth' },
-  avenger220:  { baseHz: 78,  detune: 16, filterHz: 560,  type: 'sawtooth' },
-  dominar250:  { baseHz: 88,  detune: 12, filterHz: 700,  type: 'sawtooth' },
+  qute: { baseHz: 84, detune: 19, filterHz: 680, type: 'square' },
+  qute_yura: { baseHz: 96, detune: 27, filterHz: 1250, type: 'square', electricHz: 720 },
+  boxer100es: { baseHz: 128, detune: 6, filterHz: 760, type: 'triangle' },
+  boxer125: { baseHz: 112, detune: 9, filterHz: 800, type: 'triangle' },
+  boxer150: { baseHz: 102, detune: 10, filterHz: 860, type: 'triangle' },
+  pulsar150ns: { baseHz: 110, detune: 12, filterHz: 940, type: 'sawtooth' },
+  pulsar180: { baseHz: 98, detune: 14, filterHz: 880, type: 'sawtooth' },
+  avenger220: { baseHz: 78, detune: 16, filterHz: 560, type: 'sawtooth' },
+  dominar250: { baseHz: 88, detune: 12, filterHz: 700, type: 'sawtooth' },
 });
 
 /** Один тон синтетического эффекта; параметры — как у playTone. */
@@ -99,15 +122,28 @@ export interface SfxTone {
 
 /** Чем звучит эффект, пока его MP3 нет в sounds/sfx/. */
 export const SFX_TONES: Readonly<Partial<Record<SfxKey, readonly SfxTone[]>>> = Object.freeze({
-  click:         [{ freq: 1250, sweepTo: 820, dur: 0.035, type: 'triangle', level: 0.05 }],
-  high_beam:     [{ freq: 2100, sweepTo: 1300, dur: 0.03, type: 'square', level: 0.018 }],
-  scrape:        [{ freq: 2600, sweepTo: 700, dur: 0.14, type: 'sawtooth', level: 0.03 }],
-  jump_launch:   [{ freq: 150, sweepTo: 330, dur: 0.2, type: 'triangle', level: 0.05 }],
-  order_pickup:  [{ freq: 523, dur: 0.1, type: 'triangle', level: 0.06 }, { freq: 784, dur: 0.14, type: 'triangle', level: 0.06, delay: 0.09 }],
-  order_deliver: [{ freq: 523, dur: 0.1, type: 'triangle', level: 0.06 }, { freq: 659, dur: 0.1, type: 'triangle', level: 0.06, delay: 0.09 }, { freq: 1047, dur: 0.22, type: 'triangle', level: 0.06, delay: 0.18 }],
-  refuel:        [{ freq: 220, sweepTo: 440, dur: 0.35, type: 'sine', level: 0.06 }],
-  repair:        [{ freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025 }, { freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025, delay: 0.12 }],
-  purchase:      [{ freq: 988, dur: 0.08, type: 'square', level: 0.025 }, { freq: 1319, dur: 0.2, type: 'square', level: 0.025, delay: 0.08 }],
+  click: [{ freq: 1250, sweepTo: 820, dur: 0.035, type: 'triangle', level: 0.05 }],
+  high_beam: [{ freq: 2100, sweepTo: 1300, dur: 0.03, type: 'square', level: 0.018 }],
+  scrape: [{ freq: 2600, sweepTo: 700, dur: 0.14, type: 'sawtooth', level: 0.03 }],
+  jump_launch: [{ freq: 150, sweepTo: 330, dur: 0.2, type: 'triangle', level: 0.05 }],
+  order_pickup: [
+    { freq: 523, dur: 0.1, type: 'triangle', level: 0.06 },
+    { freq: 784, dur: 0.14, type: 'triangle', level: 0.06, delay: 0.09 },
+  ],
+  order_deliver: [
+    { freq: 523, dur: 0.1, type: 'triangle', level: 0.06 },
+    { freq: 659, dur: 0.1, type: 'triangle', level: 0.06, delay: 0.09 },
+    { freq: 1047, dur: 0.22, type: 'triangle', level: 0.06, delay: 0.18 },
+  ],
+  refuel: [{ freq: 220, sweepTo: 440, dur: 0.35, type: 'sine', level: 0.06 }],
+  repair: [
+    { freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025 },
+    { freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025, delay: 0.12 },
+  ],
+  purchase: [
+    { freq: 988, dur: 0.08, type: 'square', level: 0.025 },
+    { freq: 1319, dur: 0.2, type: 'square', level: 0.025, delay: 0.08 },
+  ],
 });
 
 /** Гул города из шума, пока нет MP3: срез фильтра (Гц) и громкость. */

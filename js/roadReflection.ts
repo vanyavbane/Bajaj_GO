@@ -124,7 +124,10 @@ function patchRoadMaterial(mat: THREE.Material, uniforms: ReflectionUniforms): v
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRoadWorldPos;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRoadWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace(
+        '#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvRoadWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAGMENT_COMMON_PATCH)
       .replace('#include <emissivemap_fragment>', FRAGMENT_EMISSIVE_PATCH);
@@ -152,7 +155,11 @@ function applyObliqueClip(mirrorCamera: THREE.Camera): void {
   p[14] = _clipPlane.constant * scale - 1;
 }
 
-function syncMirrorCamera(camera: THREE.PerspectiveCamera, mirror: THREE.PerspectiveCamera, uniforms: ReflectionUniforms): void {
+function syncMirrorCamera(
+  camera: THREE.PerspectiveCamera,
+  mirror: THREE.PerspectiveCamera,
+  uniforms: ReflectionUniforms
+): void {
   camera.getWorldPosition(_pos);
   _pos.y = 2 * ROAD_Y - _pos.y;
   mirror.position.copy(_pos);
@@ -189,7 +196,9 @@ let lastScale = 0;
 let roadMeshes: THREE.Object3D[] = [];
 let roadMeshesKey = '';
 
-const ensurePatched = () => { for (const m of roadMats()) patchRoadMaterial(m, uniforms); };
+const ensurePatched = () => {
+  for (const m of roadMats()) patchRoadMaterial(m, uniforms);
+};
 
 function resizeForQuality(draw: GraphicsSettings): void {
   const scale = draw.preset === 'ultra' || draw.reflectionEvery === 1 ? 0.75 : 0.5;
@@ -197,7 +206,9 @@ function resizeForQuality(draw: GraphicsSettings): void {
   const w = Math.max(2, Math.floor(size.x * scale));
   const h = Math.max(2, Math.floor(size.y * scale));
   if (w === lastW && h === lastH && scale === lastScale) return;
-  lastW = w; lastH = h; lastScale = scale;
+  lastW = w;
+  lastH = h;
+  lastScale = scale;
   rt.setSize(w, h);
   uniforms.uReflectionTexel.value.set(1 / w, 1 / h);
 }
@@ -212,14 +223,23 @@ function setRoadVisible(visible: boolean): void {
     if (G.M?.lineYellow) mats.add(G.M.lineYellow);
     roadMeshes = [];
     G.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && !Array.isArray(obj.material) && (mats.has(obj.material) || obj.material.userData?._rrRoadMark)) {
+      if (
+        obj instanceof THREE.Mesh &&
+        !Array.isArray(obj.material) &&
+        (mats.has(obj.material) || obj.material.userData?._rrRoadMark)
+      ) {
         roadMeshes.push(obj);
       }
     });
   }
   for (const obj of roadMeshes) {
-    if (!visible) { obj.userData._rrVisSaved = obj.visible; obj.visible = false; }
-    else if (obj.userData._rrVisSaved !== undefined) { obj.visible = Boolean(obj.userData._rrVisSaved); delete obj.userData._rrVisSaved; }
+    if (!visible) {
+      obj.userData._rrVisSaved = obj.visible;
+      obj.visible = false;
+    } else if (obj.userData._rrVisSaved !== undefined) {
+      obj.visible = Boolean(obj.userData._rrVisSaved);
+      delete obj.userData._rrVisSaved;
+    }
   }
 }
 
@@ -236,8 +256,12 @@ export function updateRoadReflection(dt: number): void {
   G.camera.getWorldPosition(uniforms.uCamPos.value);
   ensurePatched();
 
-  const want = draw.reflectionMode === 'pmrem' && !!draw.roadReflections && draw.postfx !== false
-    && wet > 0.01 && uniforms.uReflectionStrength.value > 0.001;
+  const want =
+    draw.reflectionMode === 'pmrem' &&
+    !!draw.roadReflections &&
+    draw.postfx !== false &&
+    wet > 0.01 &&
+    uniforms.uReflectionStrength.value > 0.001;
   uniforms.uHasReflection.value = want ? 1 : 0;
   if (!want) return;
 

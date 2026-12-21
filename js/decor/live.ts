@@ -46,7 +46,8 @@ export function initLiveDecor(): void {
 
 function placeWindmills(): void {
   const bike = G.bikeRoot.position;
-  const sites = G.roadChunks.sitesNear(bike.x, bike.z, WINDMILL_VIEW_M)
+  const sites = G.roadChunks
+    .sitesNear(bike.x, bike.z, WINDMILL_VIEW_M)
     .filter((site): site is Extract<typeof site, { kind: 'windmill' }> => site.kind === 'windmill')
     .sort((a, b) => a.d - b.d)
     .slice(0, WINDMILLS);

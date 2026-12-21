@@ -20,20 +20,46 @@ export const outfitParts: OutfitParts = {};
 type SideKey = 'L' | 'R';
 type OutfitMatKey = keyof OutfitParts;
 
-interface LimbPose { sX: number; sY: number; sZ: number; eX: number; hX: number; kX: number }
+interface LimbPose {
+  sX: number;
+  sY: number;
+  sZ: number;
+  eX: number;
+  hX: number;
+  kX: number;
+}
 interface Pose {
-  hipsY: number; hipsRotX: number; hipsRotZ: number;
-  torsoRotX: number; torsoRotY: number; torsoRotZ: number;
-  headRotX: number; headRotY: number; headRotZ: number;
-  L: LimbPose; R: LimbPose;
+  hipsY: number;
+  hipsRotX: number;
+  hipsRotZ: number;
+  torsoRotX: number;
+  torsoRotY: number;
+  torsoRotZ: number;
+  headRotX: number;
+  headRotY: number;
+  headRotZ: number;
+  L: LimbPose;
+  R: LimbPose;
 }
 interface SideJoints {
-  shoulder: THREE.Group; elbow: THREE.Group; hand: THREE.Group;
-  hip: THREE.Group; knee: THREE.Group; boot: THREE.Group;
+  shoulder: THREE.Group;
+  elbow: THREE.Group;
+  hand: THREE.Group;
+  hip: THREE.Group;
+  knee: THREE.Group;
+  boot: THREE.Group;
 }
 
 const SCALAR_KEYS = [
-  'hipsY', 'hipsRotX', 'hipsRotZ', 'torsoRotX', 'torsoRotY', 'torsoRotZ', 'headRotX', 'headRotY', 'headRotZ',
+  'hipsY',
+  'hipsRotX',
+  'hipsRotZ',
+  'torsoRotX',
+  'torsoRotY',
+  'torsoRotZ',
+  'headRotX',
+  'headRotY',
+  'headRotZ',
 ] as const;
 const LIMB_KEYS = ['sX', 'sY', 'sZ', 'eX', 'hX', 'kX'] as const;
 const SIDE_KEYS: readonly SideKey[] = ['L', 'R'];
@@ -49,9 +75,15 @@ const envelope = (t: number, rise: number, hold: number, hz: number) => {
 };
 
 const basePose = (): Pose => ({
-  hipsY: 0, hipsRotX: 0, hipsRotZ: 0,
-  torsoRotX: 0, torsoRotY: 0, torsoRotZ: 0,
-  headRotX: 0, headRotY: 0, headRotZ: 0,
+  hipsY: 0,
+  hipsRotX: 0,
+  hipsRotZ: 0,
+  torsoRotX: 0,
+  torsoRotY: 0,
+  torsoRotZ: 0,
+  headRotX: 0,
+  headRotY: 0,
+  headRotZ: 0,
   L: { sX: 0, sY: 0, sZ: 0.08, eX: 0.08, hX: 0, kX: 0 },
   R: { sX: 0, sY: 0, sZ: -0.08, eX: 0.08, hX: 0, kX: 0 },
 });
@@ -75,7 +107,14 @@ export function buildDetailedRider(_mode = 'stand') {
   const mat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(params);
 
   const helmetMat = sharedMat('helmetMat', { color: 0x111111, roughness: 0.32, metalness: 0.18 });
-  const visorMat = sharedMat('visorMat', { color: 0x1a2230, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.72, envMapIntensity: 1.2 });
+  const visorMat = sharedMat('visorMat', {
+    color: 0x1a2230,
+    roughness: 0.05,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.72,
+    envMapIntensity: 1.2,
+  });
   const jacketMat = sharedMat('jacketMat', { color: 0x111111, roughness: 0.72, metalness: 0.06 });
   const stripeMat = sharedMat('stripeMat', { color: 0xd9363e, roughness: 0.45, metalness: 0.15 });
   const pantsMat = sharedMat('pantsMat', { color: 0x111111, roughness: 0.78, metalness: 0.05 });
@@ -94,16 +133,48 @@ export function buildDetailedRider(_mode = 'stand') {
     parent.add(node);
     return node;
   };
-  const mesh = (parent: THREE.Object3D, mMat: THREE.Material, geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+  const mesh = (
+    parent: THREE.Object3D,
+    mMat: THREE.Material,
+    geo: THREE.BufferGeometry,
+    x = 0,
+    y = 0,
+    z = 0,
+    rx = 0,
+    ry = 0,
+    rz = 0
+  ) => {
     const m = new THREE.Mesh(geo, mMat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
     parent.add(m);
     return m;
   };
-  const box = (p: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-    mesh(p, m, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz);
-  const symBox = (p: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, rz = 0) => {
+  const box = (
+    p: THREE.Object3D,
+    m: THREE.Material,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    rx = 0,
+    ry = 0,
+    rz = 0
+  ) => mesh(p, m, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz);
+  const symBox = (
+    p: THREE.Object3D,
+    m: THREE.Material,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    rx = 0,
+    rz = 0
+  ) => {
     for (const s of [-1, 1]) box(p, m, w, h, d, s * x, y, z, rx, 0, s * rz);
   };
   const sph = (p: THREE.Object3D, m: THREE.Material, r: number, x: number, y: number, z: number) =>
@@ -133,8 +204,16 @@ export function buildDetailedRider(_mode = 'stand') {
   // Голова и шлем
   const head = group(torso, 0, 0.86, 0);
   const helmet = group(head);
-  mesh(helmet, helmetMat, new THREE.SphereGeometry(0.25, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62)).scale.set(1, 1.06, 1.02);
-  mesh(helmet, helmetMat, new THREE.SphereGeometry(0.246, 24, 12, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.3)).scale.set(1, 1.05, 1.02);
+  mesh(helmet, helmetMat, new THREE.SphereGeometry(0.25, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62)).scale.set(
+    1,
+    1.06,
+    1.02
+  );
+  mesh(
+    helmet,
+    helmetMat,
+    new THREE.SphereGeometry(0.246, 24, 12, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.3)
+  ).scale.set(1, 1.05, 1.02);
   mesh(helmet, darkMat, new THREE.TorusGeometry(0.208, 0.022, 8, 20), 0, -0.115, 0, Math.PI / 2).scale.set(1, 1.05, 1);
   box(helmet, helmetMat, 0.3, 0.14, 0.16, 0, -0.14, -0.13, 0.16);
   box(helmet, darkMat, 0.36, 0.15, 0.02, 0, -0.02, -0.19, -0.1);
@@ -214,9 +293,12 @@ export function buildDetailedRider(_mode = 'stand') {
     o.torsoRotX = Math.sin(t * 1.1) * 0.008;
     o.headRotY = Math.sin(t * 0.6 + 0.5) * 0.04;
     o.headRotX = Math.sin(t * 0.9) * 0.015;
-    o.L.sX = 0.05 + b * 0.02; o.R.sX = 0.05 + (1 - b) * 0.02;
-    o.L.sZ = 0.1; o.R.sZ = -0.1;
-    o.L.eX = 0.1; o.R.eX = 0.1;
+    o.L.sX = 0.05 + b * 0.02;
+    o.R.sX = 0.05 + (1 - b) * 0.02;
+    o.L.sZ = 0.1;
+    o.R.sZ = -0.1;
+    o.L.eX = 0.1;
+    o.R.eX = 0.1;
     return o;
   };
   const walkPose = (t: number): Pose => {
@@ -228,11 +310,16 @@ export function buildDetailedRider(_mode = 'stand') {
     o.torsoRotX = 0.03;
     o.headRotY = c * 0.03;
     o.headRotX = 0.02;
-    o.L.hX = c * 0.45; o.R.hX = -c * 0.45;
-    o.L.kX = Math.max(0, -c) * 0.55; o.R.kX = Math.max(0, c) * 0.55;
-    o.L.sX = -c * 0.35 + 0.08; o.R.sX = c * 0.35 + 0.08;
-    o.L.sZ = 0.12; o.R.sZ = -0.12;
-    o.L.eX = 0.18 + Math.max(0, c) * 0.25; o.R.eX = 0.18 + Math.max(0, -c) * 0.25;
+    o.L.hX = c * 0.45;
+    o.R.hX = -c * 0.45;
+    o.L.kX = Math.max(0, -c) * 0.55;
+    o.R.kX = Math.max(0, c) * 0.55;
+    o.L.sX = -c * 0.35 + 0.08;
+    o.R.sX = c * 0.35 + 0.08;
+    o.L.sZ = 0.12;
+    o.R.sZ = -0.12;
+    o.L.eX = 0.18 + Math.max(0, c) * 0.25;
+    o.R.eX = 0.18 + Math.max(0, -c) * 0.25;
     return o;
   };
   const helmetPose = (t: number): Pose => {

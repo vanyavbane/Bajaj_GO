@@ -3,4 +3,5 @@ set -e
 
 npm run typecheck
 npx biome lint --staged --no-errors-on-unmatched
+npx biome format --staged --no-errors-on-unmatched
 npx knip --no-progress

@@ -63,7 +63,9 @@ export function showEcoToast(value: string, bad = false, label = ''): void {
   }
   el.className = `show${bad ? ' bad' : ''}`;
   if (toastTimer) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { el.className = ''; }, 4500);
+  toastTimer = window.setTimeout(() => {
+    el.className = '';
+  }, 4500);
 }
 
 export function hideEcoToast(): void {

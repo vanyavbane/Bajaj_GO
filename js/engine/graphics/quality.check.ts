@@ -11,9 +11,8 @@ import {
   materialTier,
   effectiveGraphics,
   stepGovernor,
-  sanitizeGraphics
+  sanitizeGraphics,
 } from './quality.ts';
-
 
 const low = copyPreset('low');
 const medium = copyPreset('medium');
@@ -24,7 +23,10 @@ assert(low.shadows === 'off' && low.drawDistance === 300, 'низкий прес
 assert(medium.shadows === 'low' && medium.pixelRatio === 1.5, 'средний пресет включает лёгкие тени');
 assert(high.reflectionMode === 'pmrem' && high.shadowSize === 2048, 'высокий пресет включает PMREM');
 assert(ultra.shadowSize === 4096 && ultra.drawDistance === 1500, 'ультра получает максимум');
-assert(high.drawDistance > medium.drawDistance && medium.drawDistance > low.drawDistance, 'дальность растёт по пресетам');
+assert(
+  high.drawDistance > medium.drawDistance && medium.drawDistance > low.drawDistance,
+  'дальность растёт по пресетам'
+);
 assert(ultra.shadowSize > high.shadowSize, 'размер карты теней растёт');
 assert(!low.roadReflections && !medium.roadReflections, 'planar reflection не включается на Low/Medium');
 assert(high.roadReflections && ultra.roadReflections, 'planar reflection доступна на High/Ultra');
@@ -52,7 +54,10 @@ const s = copyPreset('ultra');
 assert(applyGraphicsValue(s, 'preset', 'auto'), 'авто меняет настройки');
 assert(s.auto === true, 'авто помечается');
 const autoStrong = copyPreset('low');
-assert(applyGraphicsValue(autoStrong, 'preset', 'auto', { cores: 8, dpr: 1, webgl2: true }) && autoStrong.preset === 'high', 'авто учитывает устройство');
+assert(
+  applyGraphicsValue(autoStrong, 'preset', 'auto', { cores: 8, dpr: 1, webgl2: true }) && autoStrong.preset === 'high',
+  'авто учитывает устройство'
+);
 assert(applyGraphicsValue(s, 'reflectionMode', 'off') && s.reflections === false, 'отражения выключаются парой');
 assert(!applyGraphicsValue(s, 'reflectionMode', 'off'), 'повторное применение ничего не меняет');
 assert(applyGraphicsValue(s, 'lodDistance', 9999) && s.lodDistance === 320, 'дистанция LOD ограничивается');
@@ -60,17 +65,41 @@ assert(!applyGraphicsValue(s, 'unknownKey', 1), 'неизвестный ключ
 assert(low.trafficExhaust && high.trafficExhaust, 'выхлоп трафика включён по умолчанию');
 assert(sanitizeGraphics({}).trafficExhaust === true, 'старые сохранения получают включённый выхлоп');
 assert(applyGraphicsValue(s, 'trafficExhaust', 'false') && s.trafficExhaust === false, 'выхлоп трафика выключается');
-assert(applyGraphicsValue(s, 'trafficExhaust', 'true') && s.trafficExhaust === true, 'выхлоп трафика включается обратно');
+assert(
+  applyGraphicsValue(s, 'trafficExhaust', 'true') && s.trafficExhaust === true,
+  'выхлоп трафика включается обратно'
+);
 
 const ultraSet = copyPreset('ultra');
 const half = effectiveGraphics(ultraSet, 0.5);
-assert(half.pixelRatio <= 1.5 && half.bloom === false && half.reflectionEvery >= 2, 'половинный уровень снижает разрешение, bloom и частоту зеркала');
+assert(
+  half.pixelRatio <= 1.5 && half.bloom === false && half.reflectionEvery >= 2,
+  'половинный уровень снижает разрешение, bloom и частоту зеркала'
+);
 const zero = effectiveGraphics(ultraSet, 0);
-assert(zero.pixelRatio === 1 && zero.fxaa === false && zero.reflectionEvery === 3, 'нулевой уровень — минимум разрешения и обновлений');
+assert(
+  zero.pixelRatio === 1 && zero.fxaa === false && zero.reflectionEvery === 3,
+  'нулевой уровень — минимум разрешения и обновлений'
+);
 // То, что пересобирает шейдеры или меняет картинку, автоснижение не трогает.
 for (const lvl of [0.5, 0]) {
   const e = effectiveGraphics(ultraSet, lvl);
-  for (const key of ['shadows', 'shadowSize', 'shadowDistance', 'reflectionMode', 'reflections', 'roadReflections', 'fog', 'fogDensity', 'drawDistance', 'lamps', 'toneMapping', 'density', 'postfx', 'envIntensity'] as const) {
+  for (const key of [
+    'shadows',
+    'shadowSize',
+    'shadowDistance',
+    'reflectionMode',
+    'reflections',
+    'roadReflections',
+    'fog',
+    'fogDensity',
+    'drawDistance',
+    'lamps',
+    'toneMapping',
+    'density',
+    'postfx',
+    'envIntensity',
+  ] as const) {
     assert(e[key] === ultraSet[key], `уровень ${lvl} не меняет ${key}`);
   }
 }
@@ -107,7 +136,10 @@ assert(flaps <= 1, 'пилообразный FPS не раскачивает у�
 // Ярус материалов: дешёвый Lambert там, где PBR не виден.
 assert(materialTier(copyPreset('low')) === 'lite', 'низкий пресет — дешёвые материалы');
 assert(materialTier(copyPreset('medium')) === 'pbr', 'средний (с тенями) — PBR');
-assert(materialTier(copyPreset('high')) === 'pbr' && materialTier(copyPreset('ultra')) === 'pbr', 'высокий и ультра — PBR');
+assert(
+  materialTier(copyPreset('high')) === 'pbr' && materialTier(copyPreset('ultra')) === 'pbr',
+  'высокий и ультра — PBR'
+);
 assert(materialTier({ ...copyPreset('low'), shadows: 'low' }) === 'pbr', 'свой набор с тенями — PBR');
 for (const lvl of [0.5, 0]) {
   assert(materialTier(effectiveGraphics(copyPreset('high'), lvl)) === 'pbr', 'регулятор не меняет ярус материалов');

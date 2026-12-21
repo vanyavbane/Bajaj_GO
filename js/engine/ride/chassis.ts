@@ -169,7 +169,7 @@ export const FOUR_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freez
   windSensitivity: 0.55,
   suspStiffness: 210,
   suspDamping: 24,
-  pitchScale: 0.00050,
+  pitchScale: 0.0005,
   engineBrakeScale: 0.72,
   shiftDipMult: 0.84,
   baseBrakeDecel: 76,
@@ -196,7 +196,7 @@ export const FOUR_WHEEL_SPORT_PROFILE: Readonly<VehicleHandlingProfile> = Object
   suspDamping: 26,
   pitchScale: 0.00042,
   engineBrakeScale: 0.65,
-  shiftDipMult: 0.90,
+  shiftDipMult: 0.9,
   baseBrakeDecel: 84,
   canDriftLaunch: true,
 });
@@ -267,7 +267,6 @@ export function resolveVehicleProfile(vehicle: VehicleDescriptor | null | undefi
   return TWO_WHEEL_PROFILE;
 }
 
-
 /**
  * Геометрия Аккермана для передней оси 4-колёсного автомобиля:
  * внутреннее колесо поворачивается на больший угол, чем внешнее.
@@ -276,7 +275,7 @@ export function resolveVehicleProfile(vehicle: VehicleDescriptor | null | undefi
 export function ackermannAngles(
   steerRad: number,
   wheelbaseM: number,
-  trackWidthM: number,
+  trackWidthM: number
 ): { left: number; right: number } {
   const absAngle = Math.abs(steerRad);
   if (absAngle < 1e-4 || wheelbaseM <= 0 || trackWidthM <= 0) {
@@ -288,7 +287,5 @@ export function ackermannAngles(
   const inner = Math.atan(L / Math.max(0.25, turnRadius - halfW));
   const outer = Math.atan(L / (turnRadius + halfW));
   // steerRad > 0 — поворот влево (левое колесо внутреннее), < 0 — вправо (правое внутреннее).
-  return steerRad > 0
-    ? { left: inner, right: outer }
-    : { left: -outer, right: -inner };
+  return steerRad > 0 ? { left: inner, right: outer } : { left: -outer, right: -inner };
 }

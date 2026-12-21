@@ -5,7 +5,14 @@ import { buildDetailedRider } from '../../outfitRig.js';
 import { G } from '../../state.js';
 import { FRONT_Z, REAR_Z, SIDES, bx, cl } from './kit.js';
 import {
-  type WheelStyleOpts, buildBars, buildEngine, buildFork, buildFrame, buildSeatTail, buildTank, buildWheelStyle,
+  type WheelStyleOpts,
+  buildBars,
+  buildEngine,
+  buildFork,
+  buildFrame,
+  buildSeatTail,
+  buildTank,
+  buildWheelStyle,
 } from './parts.js';
 import { BIKE_SPECS } from './specs.js';
 import { playerTireMat, playerTreadMat } from '../../bike.js';
@@ -19,7 +26,10 @@ export let frontWheelGroup: THREE.Group;
 
 export let bikeWheelStyles: Record<string, { front: THREE.Group; rear: THREE.Group }>;
 
-export let bikeVersionGroups: Record<string, { chassis: THREE.Group; tp: THREE.Group; fender: THREE.Group; family: BikeVariant; style: string }>;
+export let bikeVersionGroups: Record<
+  string,
+  { chassis: THREE.Group; tp: THREE.Group; fender: THREE.Group; family: BikeVariant; style: string }
+>;
 
 export let bikeVariantGroups: { boxer: THREE.Group; avenger: THREE.Group };
 
@@ -39,9 +49,20 @@ export let bikeChassisGroup: THREE.Group;
  */
 
 interface WheelGeomOpts {
-  r: number; w: number; rimR: number; rimW: number;
-  wallR: number; wallW: number; wallX: number; lipR: number; lipX: number;
-  treadR: number; treadW: number; grooveX: number; lugs: number; lugW: number;
+  r: number;
+  w: number;
+  rimR: number;
+  rimW: number;
+  wallR: number;
+  wallW: number;
+  wallX: number;
+  lipR: number;
+  lipX: number;
+  treadR: number;
+  treadW: number;
+  grooveX: number;
+  lugs: number;
+  lugW: number;
 }
 
 const WHEEL_DEFS: Record<string, WheelStyleOpts> = {
@@ -89,18 +110,40 @@ export function buildMotorcycle() {
   // Передний тормозной суппорт — поворачивается с вилкой, но не крутится с колесом.
   bx(frontSteerGroup, G.M.goldMetal, 0.055, 0.11, 0.085, 0.105, 0.06, 0.15);
   const { tire: fTire, rim: fRim } = buildBaseWheel(frontWheelGroup, {
-    r: 0.33, w: 0.16, rimR: 0.19, rimW: 0.17,
-    wallR: 0.305, wallW: 0.03, wallX: 0.072, lipR: 0.295, lipX: 0.088,
-    treadR: 0.335, treadW: 0.1, grooveX: 0.03, lugs: 24, lugW: 0.085,
+    r: 0.33,
+    w: 0.16,
+    rimR: 0.19,
+    rimW: 0.17,
+    wallR: 0.305,
+    wallW: 0.03,
+    wallX: 0.072,
+    lipR: 0.295,
+    lipX: 0.088,
+    treadR: 0.335,
+    treadW: 0.1,
+    grooveX: 0.03,
+    lugs: 24,
+    lugW: 0.085,
   });
   bikeChassisGroup.add(frontSteerGroup);
 
   rearWheelGroup = new THREE.Group();
   rearWheelGroup.position.set(0, 0.34, REAR_Z);
   const { tire: rTire, rim: rRim } = buildBaseWheel(rearWheelGroup, {
-    r: 0.34, w: 0.22, rimR: 0.2, rimW: 0.23,
-    wallR: 0.315, wallW: 0.036, wallX: 0.1, lipR: 0.305, lipX: 0.118,
-    treadR: 0.345, treadW: 0.13, grooveX: 0.045, lugs: 28, lugW: 0.11,
+    r: 0.34,
+    w: 0.22,
+    rimR: 0.2,
+    rimW: 0.23,
+    wallR: 0.315,
+    wallW: 0.036,
+    wallX: 0.1,
+    lipR: 0.305,
+    lipX: 0.118,
+    treadR: 0.345,
+    treadW: 0.13,
+    grooveX: 0.045,
+    lugs: 28,
+    lugW: 0.11,
   });
   bikeChassisGroup.add(rearWheelGroup);
   // Задний тормозной суппорт на маятнике.
@@ -126,14 +169,18 @@ export function buildMotorcycle() {
   bikeChassisGroup.add(bikeThirdPersonBody);
 
   const tpVariants: Record<BikeVariant, THREE.Group> = {
-    pulsar: new THREE.Group(), boxer: new THREE.Group(), avenger: new THREE.Group(),
+    pulsar: new THREE.Group(),
+    boxer: new THREE.Group(),
+    avenger: new THREE.Group(),
   };
   bikeThirdPersonBody.add(tpVariants.pulsar, tpVariants.boxer, tpVariants.avenger);
   bikeThirdPersonVariants = tpVariants;
 
   // Прокси-группы крыльев, чтобы сохранить bikeParts.frontFenders[variant].
   const frontFenders: Record<BikeVariant, THREE.Group> = {
-    pulsar: new THREE.Group(), boxer: new THREE.Group(), avenger: new THREE.Group(),
+    pulsar: new THREE.Group(),
+    boxer: new THREE.Group(),
+    avenger: new THREE.Group(),
   };
   bikeChassisGroup.add(frontFenders.pulsar);
   bikeVariantGroups.boxer.add(frontFenders.boxer);
@@ -247,7 +294,14 @@ export function buildMotorcycle() {
     mergeStatic(style.front);
     mergeStatic(style.rear);
   }
-  for (const g of [tuneUpgradedBrakesGroup, tuneZeroFilterGroup, tuneCarbReplaceGroup, tuneIridiumPlugGroup, tuneSprocketMesh, tuneBikeWindshieldExt]) {
+  for (const g of [
+    tuneUpgradedBrakesGroup,
+    tuneZeroFilterGroup,
+    tuneCarbReplaceGroup,
+    tuneIridiumPlugGroup,
+    tuneSprocketMesh,
+    tuneBikeWindshieldExt,
+  ]) {
     mergeStatic(g);
   }
   const wheelKeep: THREE.Object3D[] = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...brakeDiscs, tuneSprocketMesh];
@@ -255,7 +309,10 @@ export function buildMotorcycle() {
   mergeStatic(rearWheelGroup, { keep: wheelKeep });
 
   return {
-    fTire, fRim, rTire, rRim,
+    fTire,
+    fRim,
+    rTire,
+    rRim,
     frontFender: versionFenders[0],
     frontFenders,
     allFenders: versionFenders,

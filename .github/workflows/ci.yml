@@ -37,6 +37,7 @@ jobs:
           declare -A pids
           npm run typecheck & pids[typecheck]=$!
           npm run lint      & pids[lint]=$!
+          npm run format:check & pids[format]=$!
           npm run design    & pids[design]=$!
           npm run api       & pids[api]=$!
           npm run cycles    & pids[cycles]=$!

@@ -5,12 +5,14 @@ import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
 import { showScreen } from '../ui/screen.js';
 import {
-  CAM_FOV_DEFAULT, CAM_FOV_MAX, CAM_FOV_MIN,
-  CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MAX, CAM_HEIGHT_MIN
+  CAM_FOV_DEFAULT,
+  CAM_FOV_MAX,
+  CAM_FOV_MIN,
+  CAM_HEIGHT_DEFAULT,
+  CAM_HEIGHT_MAX,
+  CAM_HEIGHT_MIN,
 } from './limits.js';
-import {
-  applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles
-} from './profile.js';
+import { applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles } from './profile.js';
 import { selectedBike } from '../catalog.js';
 import { renderMainMenu } from '../ui/mainMenu.js';
 import { clamp } from '../engine/math.js';
@@ -130,7 +132,7 @@ export function leaveCameraSettings(): void {
   }
   // Возвращаем экран в корректное состояние, чтобы Esc снова работал
   // как пауза/возврат, а не как повторный выход из настроек.
-  G.currentScreen = (G.started && !G.ended) ? 'playing' : 'main';
+  G.currentScreen = G.started && !G.ended ? 'playing' : 'main';
   const fn = camPreviewReturn;
   camPreviewReturn = null;
   if (fn) fn();
@@ -147,14 +149,17 @@ export function renderCameraSettings(returnFn?: () => void): void {
   draftCamFov = profile.fov;
   draftCamHeight = profile.height;
 
-  showScreen('page', page({
-    title: 'Камера · первое лицо',
-    crumb: 'Меню',
-    backId: 'cam-back',
-    note: `Профиль: <b>${b.name}</b> · только для кокпита`,
-    actions: button({ id: 'cam-reset', icon: 'arrow-counterclockwise', label: 'По умолчанию' })
-      + button({ id: 'cam-apply', variant: 'primary', icon: 'check-lg', label: 'Применить' }),
-    body: `
+  showScreen(
+    'page',
+    page({
+      title: 'Камера · первое лицо',
+      crumb: 'Меню',
+      backId: 'cam-back',
+      note: `Профиль: <b>${b.name}</b> · только для кокпита`,
+      actions:
+        button({ id: 'cam-reset', icon: 'arrow-counterclockwise', label: 'По умолчанию' }) +
+        button({ id: 'cam-apply', variant: 'primary', icon: 'check-lg', label: 'Применить' }),
+      body: `
       <div class="cam-settings-body">
         <div class="cam-settings-col">
           ${slider({
@@ -166,7 +171,7 @@ export function renderCameraSettings(returnFn?: () => void): void {
             step: 1,
             value: Math.round(draftCamFov),
             suffix: '°',
-            hint: `${CAM_FOV_MIN}° — узкий кадр · ${CAM_FOV_MAX}° — широкий обзор`
+            hint: `${CAM_FOV_MIN}° — узкий кадр · ${CAM_FOV_MAX}° — широкий обзор`,
           })}
           ${slider({
             id: 'cam-height',
@@ -177,7 +182,7 @@ export function renderCameraSettings(returnFn?: () => void): void {
             step: 0.05,
             value: draftCamHeight.toFixed(2),
             suffix: ' м',
-            hint: `${CAM_HEIGHT_MIN.toFixed(2)} м — ниже · +${CAM_HEIGHT_MAX.toFixed(2)} м — выше`
+            hint: `${CAM_HEIGHT_MIN.toFixed(2)} м — ниже · +${CAM_HEIGHT_MAX.toFixed(2)} м — выше`,
           })}
           <div class="cam-status" id="cam-status"></div>
         </div>
@@ -187,8 +192,9 @@ export function renderCameraSettings(returnFn?: () => void): void {
             <div id="cam-preview"></div>
           </div>
         </div>
-      </div>`
-  }));
+      </div>`,
+    })
+  );
 
   const fovEl = byId('cam-fov', HTMLInputElement);
   const heightEl = byId('cam-height', HTMLInputElement);
@@ -233,4 +239,3 @@ export function renderCameraSettings(returnFn?: () => void): void {
 
   $('cam-back').addEventListener('click', leaveCameraSettings);
 }
-

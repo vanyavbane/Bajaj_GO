@@ -78,7 +78,12 @@ function buildMaterials(): SceneryMaterials {
     rockDark: new THREE.MeshLambertMaterial({ color: 0x525761, flatShading: true }),
     mkadPanel: new THREE.MeshStandardMaterial({ color: 0x4b5665, roughness: 0.82 }),
     mkadPanelLight: new THREE.MeshStandardMaterial({ color: 0x727f8e, roughness: 0.78 }),
-    mkadGlass: new THREE.MeshStandardMaterial({ color: 0x9fc4e0, emissive: 0x2d4f66, emissiveIntensity: 0.9, roughness: 0.35 }),
+    mkadGlass: new THREE.MeshStandardMaterial({
+      color: 0x9fc4e0,
+      emissive: 0x2d4f66,
+      emissiveIntensity: 0.9,
+      roughness: 0.35,
+    }),
     mkadConcrete: new THREE.MeshStandardMaterial({ color: 0x8d939b, roughness: 0.9 }),
     mkadMetal: new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.55, metalness: 0.55 }),
     mkadLight: new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffb74d, emissiveIntensity: 1.8 }),
@@ -101,7 +106,7 @@ function addBox(
   d: number,
   x: number,
   y: number,
-  z: number,
+  z: number
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(box(w, h, d), mat);
   mesh.position.set(x, y, z);
@@ -257,7 +262,9 @@ function buildVariant(biome: number, variant: number): BuiltVariant {
   const id = BIOMES[biome]?.id;
   if (id === 'field') return buildFieldVariant(variant);
   if (id === 'mkad') return buildMkadVariant(variant);
-  throw new Error(`Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в roadside.js`);
+  throw new Error(
+    `Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в roadside.js`
+  );
 }
 
 /** Шаблон модели: группа, поворот к дороге, габарит, ступица мельницы. */
@@ -287,7 +294,10 @@ function template(biome: number, variant: number): SceneryTemplate {
 /** Ступица мельницы с лопастями — для живого декора (decor/live.ts). */
 export function windmillHubTemplate(): THREE.Object3D {
   for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
-  const mesh = template(BIOMES.findIndex((b) => b.id === 'field'), 1).spinMesh;
+  const mesh = template(
+    BIOMES.findIndex((b) => b.id === 'field'),
+    1
+  ).spinMesh;
   if (!mesh) throw new Error('У мельницы поля нет ступицы');
   return mesh;
 }
@@ -311,7 +321,7 @@ export function initSceneryDecor(): void {
           const mix = rp.mix(s);
           const bw = (mix.from === biome ? 1 - mix.t : 0) + (mix.to === biome ? mix.t : 0);
           if (bw <= 0.02) continue;
-          const variant = ((i * 3 + (side > 0 ? 2 : 0) + biome) % 5 + 5) % 5;
+          const variant = (((i * 3 + (side > 0 ? 2 : 0) + biome) % 5) + 5) % 5;
           const t = template(biome, variant);
           const scale = BIOMES[biome]?.sceneryScale || 1;
           const extra = ((i + biome) % 3) * 2.2;

@@ -48,7 +48,7 @@ export function initGore(): () => void {
     // Сигнальная тумба (буфер безопасности) на самом острие островка.
     const bollard = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.34, 0.95, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.5 })
     );
     bollard.position.set(0, 0.48, -0.5);
     goreSign.add(bollard);
@@ -57,12 +57,13 @@ export function initGore(): () => void {
 
   const shrubs = new THREE.Group();
   // Кусты стоят глубоко на травяном островке за щитом, не залезая на асфальт.
-  const shrubSpots: [number, number, number][] = [[-0.8, -7.8, 0.65], [0.6, -9.2, 0.85], [0.0, -11.4, 0.95]];
+  const shrubSpots: [number, number, number][] = [
+    [-0.8, -7.8, 0.65],
+    [0.6, -9.2, 0.85],
+    [0.0, -11.4, 0.95],
+  ];
   shrubSpots.forEach((spot, i) => {
-    const bush = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, spot[2], 0.7),
-      i % 2 ? G.M.tree2 : G.M.tree1,
-    );
+    const bush = new THREE.Mesh(new THREE.BoxGeometry(0.7, spot[2], 0.7), i % 2 ? G.M.tree2 : G.M.tree1);
     bush.position.set(spot[0], spot[2] / 2, spot[1]);
     shrubs.add(bush);
   });

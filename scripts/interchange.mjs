@@ -122,18 +122,21 @@ try {
     for (const [name, data] of Object.entries(run.shots)) files[name] = await saveShot(`${mode}-${name}`, data);
     delete run.shots;
     console.log(JSON.stringify({ ...run, files }, null, 2));
-    if (run.errors.length || cdp.errors.length) failures.push(`${mode}: ошибки страницы ${JSON.stringify([...run.errors, ...cdp.errors])}`);
+    if (run.errors.length || cdp.errors.length)
+      failures.push(`${mode}: ошибки страницы ${JSON.stringify([...run.errors, ...cdp.errors])}`);
     if (run.ended) failures.push(`${mode}: заезд кончился`);
     if (run.maxJump > 1.5) failures.push(`${mode}: байк прыгнул на ${run.maxJump} м`);
     if (mode === 'exit') {
       if (!run.roads.some((r) => r.endsWith(':ramp'))) failures.push('съезд: байк не попал на съезд');
       if (run.finalKind !== 'highway') failures.push('съезд: байк не вышел на шоссе B');
-      if (Math.abs(run.turned - run.expectedTurn) > 0.25) failures.push(`съезд (${run.branch}): курс повернул на ${run.turned}, ждали ${run.expectedTurn}`);
+      if (Math.abs(run.turned - run.expectedTurn) > 0.25)
+        failures.push(`съезд (${run.branch}): курс повернул на ${run.turned}, ждали ${run.expectedTurn}`);
       if (run.finalBiome !== run.ix.exit) failures.push(`съезд: биом ${run.finalBiome}, ждали ${run.ix.exit}`);
     } else {
       if (run.roads.some((r) => r.endsWith(':ramp'))) failures.push('прямо: байк ушёл на съезд');
       if (run.hasOverpass) {
-        if (run.bridgeClearance == null || run.bridgeClearance < 5) failures.push(`прямо: над B только ${run.bridgeClearance} м`);
+        if (run.bridgeClearance == null || run.bridgeClearance < 5)
+          failures.push(`прямо: над B только ${run.bridgeClearance} м`);
         if (!(run.underTraffic > 0)) failures.push('прямо: на шоссе B под мостом нет машин');
       }
     }

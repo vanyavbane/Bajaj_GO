@@ -141,7 +141,7 @@ export function rollOncoming(state: OncomingState, rng: () => number = oncomingR
 export function chooseOncomingLane(
   lanes: readonly Lane[],
   laneIdx: number,
-  free: (lane: Lane) => boolean,
+  free: (lane: Lane) => boolean
 ): number | null {
   const here = lanes[laneIdx];
   if (!here || here.direction !== 'against') return null;
@@ -163,7 +163,7 @@ export function beginOncomingManeuver(
   state: OncomingState,
   targetLaneIdx: number | null,
   fromLat: number,
-  toLat: number,
+  toLat: number
 ): void {
   state.phase = 'maneuver';
   state.targetLaneIdx = targetLaneIdx;
@@ -182,11 +182,7 @@ export function beginOncomingManeuver(
  * Сбитая скорой машина: сразу кувырок, без манёвра и поворотника.
  * `lateralM` — на сколько метров её уносит вбок (к обочине).
  */
-export function beginKnockedTumble(
-  state: OncomingState,
-  dir: 1 | -1,
-  lateralM: number,
-): void {
+export function beginKnockedTumble(state: OncomingState, dir: 1 | -1, lateralM: number): void {
   state.phase = 'tumble';
   state.targetLaneIdx = null;
   state.wasChanging = false;
@@ -210,7 +206,7 @@ export function stepOncomingManeuver(
   state: OncomingState,
   dt: number,
   changingLane: boolean,
-  stillWrongWay: boolean,
+  stillWrongWay: boolean
 ): ManeuverEnd {
   if (state.phase !== 'maneuver') return 'none';
   const byLane = state.wasChanging && !changingLane;

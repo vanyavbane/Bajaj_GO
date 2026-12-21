@@ -78,7 +78,13 @@ export function markingsOf(sec: Section): Markings {
       continue;
     }
     if (Math.min(a.right - a.left, b.right - b.left) < DIVIDER_MIN_M) continue;
-    lines.push({ key: `${a.direction}${Math.max(a.rank, b.rank)}`, lat: at, width: LINE_WIDTH_M, color: 'white', dash: true });
+    lines.push({
+      key: `${a.direction}${Math.max(a.rank, b.rank)}`,
+      lat: at,
+      width: LINE_WIDTH_M,
+      color: 'white',
+      dash: true,
+    });
   }
   const gore = goreOf(sec);
   if (gore) {

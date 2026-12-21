@@ -22,7 +22,7 @@ export function velocityYaw(
   fz: number,
   rx: number,
   rz: number,
-  maxAngle = 0.42,
+  maxAngle = 0.42
 ): number {
   const dFwd = dx * fx + dz * fz;
   if (!(dFwd > 0.02)) return 0;
@@ -55,8 +55,15 @@ export interface SpeedStep {
 
 export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep {
   const { gas, brake, maxSpeed, accel, brakeDecel, profile } = spec;
-  const torqueMult = clamp(typeof spec.torqueMult === 'number' && Number.isFinite(spec.torqueMult) ? spec.torqueMult : 1, 0.5, 1.5);
-  const engineBrake = Math.max(0, typeof spec.engineBrake === 'number' && Number.isFinite(spec.engineBrake) ? spec.engineBrake : 0);
+  const torqueMult = clamp(
+    typeof spec.torqueMult === 'number' && Number.isFinite(spec.torqueMult) ? spec.torqueMult : 1,
+    0.5,
+    1.5
+  );
+  const engineBrake = Math.max(
+    0,
+    typeof spec.engineBrake === 'number' && Number.isFinite(spec.engineBrake) ? spec.engineBrake : 0
+  );
   const draft = clamp(typeof spec.draft === 'number' && Number.isFinite(spec.draft) ? spec.draft : 0, 0, 1);
   const rollMul = clamp(typeof spec.rollMul === 'number' && Number.isFinite(spec.rollMul) ? spec.rollMul : 1, 0.5, 4);
   // В воздушном мешке эффективная максималка чуть выше (+8%) и разгон бодрее (+18%).
@@ -213,17 +220,13 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const wet = clamp(Number(spec.wet) || 0, 0, 1);
   const wetSlip = 1 + wet * (isFourWheel ? 0.36 : 0.45);
   // Эффективный коэффициент сцепления шин (у 4-колёсных выше за счёт 4 пятен контакта).
-  const muEff = clamp(
-    tireGrip * (spec.wideTires ? 1.12 : 1.0) * (1 - (isFourWheel ? 0.28 : 0.34) * wet),
-    0.38,
-    2.1,
-  );
+  const muEff = clamp(tireGrip * (spec.wideTires ? 1.12 : 1.0) * (1 - (isFourWheel ? 0.28 : 0.34) * wet), 0.38, 2.1);
   // Круг сцепления (Kamm circle): торможение/разгон в дуге забирает часть бокового держака.
   const longAcc = typeof spec.longAccel === 'number' && Number.isFinite(spec.longAccel) ? spec.longAccel : 0;
   const maxLong = spec.upgradedBrakes ? 115 : 85;
   const longLoad = clamp(Math.abs(longAcc) / maxLong, 0, 0.9);
   const kammScale = Math.sqrt(Math.max(0.28, 1 - longLoad * longLoad * (isFourWheel ? 0.52 : 0.62)));
-  const grip = (spec.wideTires ? 0.82 : 1) * wetSlip / (tireGrip * kammScale);
+  const grip = ((spec.wideTires ? 0.82 : 1) * wetSlip) / (tireGrip * kammScale);
 
   // Боковая скорость питается от сглаженного прогрессивного steerVisual.
   const progSteer = Math.sign(steerVisual) * Math.abs(steerVisual) ** nonlinearExp;
@@ -236,9 +239,11 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const aSteer = dt > 1e-4 ? clamp((lateralVelocity - body.lateralVelocity) / dt, -14, 14) : 0;
   const latAccel = aCentrip + aSteer * 0.45;
   const prevLean = typeof body.leanAngle === 'number' && Number.isFinite(body.leanAngle) ? body.leanAngle : 0;
-  const prevRearSlip = typeof body.rearSlipAngle === 'number' && Number.isFinite(body.rearSlipAngle) ? body.rearSlipAngle : 0;
+  const prevRearSlip =
+    typeof body.rearSlipAngle === 'number' && Number.isFinite(body.rearSlipAngle) ? body.rearSlipAngle : 0;
   const prevSway = typeof body.swayEnergy === 'number' && Number.isFinite(body.swayEnergy) ? body.swayEnergy : 0;
-  let slideTimer = typeof body.slideTimer === 'number' && Number.isFinite(body.slideTimer) ? Math.max(0, body.slideTimer - dt) : 0;
+  let slideTimer =
+    typeof body.slideTimer === 'number' && Number.isFinite(body.slideTimer) ? Math.max(0, body.slideTimer - dt) : 0;
 
   // Маятниковая раскачка (Scandinavian flick) для 4-колёсных автомобилей:
   // быстрая перекладка руля против текущего крена/боковой скорости перебрасывает вес,
@@ -247,12 +252,9 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   let swayEnergy = isFourWheel && !spec.airborne ? prevSway * Math.exp(-dt * swayDecay) : 0;
   if (isFourWheel && !spec.airborne && spec.speed > 45 && dir !== 0) {
     const speedFactor = clamp((spec.speed - 45) / 65, 0, 1.3);
-    const reversingSteer = body.steerVisual * dir < -0.08
-      ? Math.abs(body.steerVisual) * Math.abs(dir)
-      : 0;
-    const reversingLat = body.lateralVelocity * dir < -0.9
-      ? clamp(Math.abs(body.lateralVelocity) / 5.5, 0, 1.2) * Math.abs(dir)
-      : 0;
+    const reversingSteer = body.steerVisual * dir < -0.08 ? Math.abs(body.steerVisual) * Math.abs(dir) : 0;
+    const reversingLat =
+      body.lateralVelocity * dir < -0.9 ? clamp(Math.abs(body.lateralVelocity) / 5.5, 0, 1.2) * Math.abs(dir) : 0;
     const flickInput = Math.max(reversingSteer, reversingLat * 0.85);
     if (flickInput > 0) {
       swayEnergy = Math.min(1.5, swayEnergy + flickInput * dt * 8.2 * speedFactor);
@@ -262,7 +264,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
 
   // Загрузка круга сцепления.
   const latG = Math.abs(aCentrip * 0.32 + aSteer * 0.1 + steerVisual * (spec.speed > 50 ? 1.6 : 0.5)) / 9.81;
-  const longG = (Math.abs(longAcc) / 3.6) / 9.81 * 0.38 + (spec.brake && spec.speed > 40 ? 0.24 : 0);
+  const longG = (Math.abs(longAcc) / 3.6 / 9.81) * 0.38 + (spec.brake && spec.speed > 40 ? 0.24 : 0);
   const demandG = Math.hypot(latG, longG);
   const tractionRatio = spec.airborne || spec.speed < 35 ? 0 : demandG / muEff;
   const overLimit = Math.max(0, tractionRatio - STEER_TUNING.slideThreshold);
@@ -274,15 +276,19 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   if (isFourWheel && overLimit > 0 && profile.understeerFactor > 0) {
     const activeUndersteer = profile.understeerFactor * Math.max(0.25, 1 - swayOverload * 0.8);
     const understeerMul = 1 / (1 + overLimit * activeUndersteer * 2.2);
-    lateralVelocity = body.lateralVelocity + (rawTargetLat * understeerMul - body.lateralVelocity) * Math.min(1, dt * latInertia);
+    lateralVelocity =
+      body.lateralVelocity + (rawTargetLat * understeerMul - body.lateralVelocity) * Math.min(1, dt * latInertia);
   }
 
   // Срыв сцепления: у 2-колёсных — срыв заднего колеса; у 4-колёсных — управляемый занос (от oversteer или раскачки).
-  const slipDir = Math.abs(aCentrip + aSteer) > 0.4
-    ? Math.sign(aCentrip + aSteer)
-    : (Math.abs(steerVisual) > 0.05 ? Math.sign(steerVisual) : Math.sign(prevRearSlip));
+  const slipDir =
+    Math.abs(aCentrip + aSteer) > 0.4
+      ? Math.sign(aCentrip + aSteer)
+      : Math.abs(steerVisual) > 0.05
+        ? Math.sign(steerVisual)
+        : Math.sign(prevRearSlip);
   const effectiveOversteer = profile.oversteerBias + swayOverload * 0.44;
-  const slideTrigger = isFourWheel ? (0.14 - effectiveOversteer * 0.2) : 0.16;
+  const slideTrigger = isFourWheel ? 0.14 - effectiveOversteer * 0.2 : 0.16;
   const minSlideSpeed = swayOverload > 0.12 ? 45 : 55;
   if (effectiveOverLimit > Math.max(0.05, slideTrigger) && !spec.airborne && spec.speed > minSlideSpeed) {
     slideTimer = Math.min(1.4, slideTimer + dt * (1.2 + effectiveOverLimit * 2.5));
@@ -303,21 +309,20 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
       targetRearSlip = clamp(-slipDir * (effectiveOverLimit * 0.42 + (sliding ? 0.15 : 0)) * driftScale, -0.36, 0.36);
     }
   }
-  const rearSlipAngle = prevRearSlip + (targetRearSlip - prevRearSlip) * Math.min(1, dt * (effectiveOverLimit > 0 ? 6.5 : recoverRate));
+  const rearSlipAngle =
+    prevRearSlip + (targetRearSlip - prevRearSlip) * Math.min(1, dt * (effectiveOverLimit > 0 ? 6.5 : recoverRate));
 
   // Центробежная сила в повороте + боковой порыв ветра + снос при скольжении.
   const speedCurve = spec.speed * (spec.speed * 0.5 + 45);
   const intoCurve = Math.sign(spec.curvature) * dir > 0 ? Math.min(1, Math.abs(dir) * 1.65) : 0;
-  const centrifugal = -spec.curvature * speedCurve * profile.centrifugalCoeff
-    * grip * (1 - 0.66 * intoCurve);
-  const slip = (spec.speed > 140 && Math.abs(dir - steerVisual) > 0.32)
-    ? dir * (spec.speed - 140) * (isFourWheel ? 0.015 + profile.oversteerBias * 0.03 : 0.018) * grip
-    : 0;
+  const centrifugal = -spec.curvature * speedCurve * profile.centrifugalCoeff * grip * (1 - 0.66 * intoCurve);
+  const slip =
+    spec.speed > 140 && Math.abs(dir - steerVisual) > 0.32
+      ? dir * (spec.speed - 140) * (isFourWheel ? 0.015 + profile.oversteerBias * 0.03 : 0.018) * grip
+      : 0;
   const windMs = typeof spec.crosswindMs === 'number' && Number.isFinite(spec.crosswindMs) ? spec.crosswindMs : 0;
   const windPush = windMs * Math.abs(windMs) * 0.004 * profile.windSensitivity * clamp(spec.speed / 120, 0.15, 1.25);
-  const slideWash = sliding
-    ? -slipDir * ((isFourWheel ? 1.5 : 2.2) + overLimit * 4.2) * (counterSteer ? 0.45 : 1)
-    : 0;
+  const slideWash = sliding ? -slipDir * ((isFourWheel ? 1.5 : 2.2) + overLimit * 4.2) * (counterSteer ? 0.45 : 1) : 0;
   const slipDriftVel = lerp(body.slipDriftVel, (centrifugal + slip + windPush + slideWash) * air, dt * 4.5);
   const laneOffset = body.laneOffset + (lateralVelocity + slipDriftVel + wobblePenalty) * dt;
 
@@ -332,26 +337,31 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
     targetLean = spec.airborne
       ? progSteer * 0.14
       : clamp(
-        Math.atan2(aCentrip * 0.85 + aSteer * 0.14 + progSteer * (1.35 + fast * 2.1), 9.81) + extraSlideLean,
-        -profile.maxRollRad,
-        profile.maxRollRad,
-      );
+          Math.atan2(aCentrip * 0.85 + aSteer * 0.14 + progSteer * (1.35 + fast * 2.1), 9.81) + extraSlideLean,
+          -profile.maxRollRad,
+          profile.maxRollRad
+        );
   } else if (profile.rollModel === 'outward') {
     const swayRollMul = 1 + swayOverload * 0.25;
     const rollCap = profile.maxRollRad * swayRollMul;
     targetLean = spec.airborne
       ? 0
       : clamp(
-        -Math.atan2(aCentrip * 0.75 + aSteer * 0.25 + progSteer * (0.9 + fast * 1.1), 9.81) * 0.34 * swayRollMul,
-        -rollCap,
-        rollCap,
-      );
+          -Math.atan2(aCentrip * 0.75 + aSteer * 0.25 + progSteer * (0.9 + fast * 1.1), 9.81) * 0.34 * swayRollMul,
+          -rollCap,
+          rollCap
+        );
   }
   const leanAngle = prevLean + (targetLean - prevLean) * Math.min(1, dt * rollRate);
 
-  const tireSlip = spec.airborne || spec.speed < 40
-    ? 0
-    : clamp(Math.max((Math.abs(slipDriftVel) - 1.6) / 4.2, effectiveOverLimit * 1.4, Math.abs(rearSlipAngle) * 2.4), 0, 1);
+  const tireSlip =
+    spec.airborne || spec.speed < 40
+      ? 0
+      : clamp(
+          Math.max((Math.abs(slipDriftVel) - 1.6) / 4.2, effectiveOverLimit * 1.4, Math.abs(rearSlipAngle) * 2.4),
+          0,
+          1
+        );
 
   const minGiven = spec.roadEdgeMin;
   const maxGiven = spec.roadEdgeMax;
@@ -452,10 +462,14 @@ export function stepJump(jump: JumpMotion, dt: number, gas: boolean, brake: bool
   return { vy, height, pitch: lerp(jump.pitch, target, dt * 5.5), landed: height <= 0 };
 }
 
-export function stepGroundedPose(jump: JumpMotion, dt: number, surfaceHeight: number, accelPitch: number): { height: number; pitch: number } {
+export function stepGroundedPose(
+  jump: JumpMotion,
+  dt: number,
+  surfaceHeight: number,
+  accelPitch: number
+): { height: number; pitch: number } {
   return {
     height: lerp(jump.height, surfaceHeight, dt * 18),
     pitch: lerp(jump.pitch, surfaceHeight > 0.05 ? 0.15 : accelPitch, dt * 10),
   };
 }
-

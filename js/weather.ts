@@ -37,11 +37,11 @@ function approach(current: number, target: number, step: number): number {
 /* ---------- Состояние, которое читают атмосфера, свет и дорога ---------- */
 /** Состояние погоды: его читают атмосфера, свет, дорога и физика. */
 export const weather: WeatherState = {
-  rain: 0,          // текущая сила дождя (0…1)
-  cloud: 0,         // плотность грозовых туч (0…1)
-  wet: 0,           // влажность дороги (0…1), сохнет медленнее
-  raining: false,   // идёт ли запланированный эпизод дождя
-  elapsed: 0,       // секунды активного заезда
+  rain: 0, // текущая сила дождя (0…1)
+  cloud: 0, // плотность грозовых туч (0…1)
+  wet: 0, // влажность дороги (0…1), сохнет медленнее
+  raining: false, // идёт ли запланированный эпизод дождя
+  elapsed: 0, // секунды активного заезда
   nextRainAt: 0,
   rainEndsAt: 0,
   flashes: [],
@@ -138,8 +138,8 @@ function updateFlash(dt: number): void {
   if (flashT >= 0) {
     flashT += dt;
     let op = 0;
-    if (flashT < 0.05) op = 0.20 * (flashT / 0.05);
-    else if (flashT < 0.10) op = 0.05;
+    if (flashT < 0.05) op = 0.2 * (flashT / 0.05);
+    else if (flashT < 0.1) op = 0.05;
     else if (flashT < 0.16) op = 0.15;
     else op = Math.max(0, 0.15 * (1 - (flashT - 0.16) / 0.16));
     flashEl.style.opacity = op.toFixed(3);
@@ -219,12 +219,7 @@ function updateDrops(dt: number): void {
     dropY[i] += dropVY[i] * dt;
     dropZ[i] += dropVZ[i] * dt;
 
-    if (
-      dropY[i] < groundY - 1.5
-      || dropZ[i] > pz + 20
-      || dropZ[i] < pz - 165
-      || Math.abs(dropX[i] - px) > 58
-    ) {
+    if (dropY[i] < groundY - 1.5 || dropZ[i] > pz + 20 || dropZ[i] < pz - 165 || Math.abs(dropX[i] - px) > 58) {
       respawnDrop(i, px, pz, groundY);
     }
 

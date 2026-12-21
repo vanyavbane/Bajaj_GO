@@ -1,16 +1,19 @@
-
 import { meters, rubles } from '../engine/economy/money.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
-import { clearAccident, } from './accident.js';
+import { clearAccident } from './accident.js';
 import { WEAR_PARTS, formatClock, isHospitalExit, orderPayout } from './catalog.js';
 import { openFuelEmpty, openStopMenu } from './menus.js';
-import { buildDeliveryMarker, placeOrderForRun, } from './orders.js';
+import { buildDeliveryMarker, placeOrderForRun } from './orders.js';
 import { closeOverlayToGame, hideEcoToast, showEcoToast } from './overlay.js';
 import { togglePause } from './pause.js';
 import {
-  buildStopTextures, ensureStopPool, onStopEntered, resetStops,
-  spawnEmergencyFuelStop, syncStopTrack, 
+  buildStopTextures,
+  ensureStopPool,
+  onStopEntered,
+  resetStops,
+  spawnEmergencyFuelStop,
+  syncStopTrack,
 } from './stops/index.js';
 import { eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
 import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
@@ -71,7 +74,7 @@ export function updateEcoHud(now: number): void {
   $('eco-fuel-val').textContent = `${Math.round(fuelPct)}%`;
   const fuelBar = $('eco-fuel-bar');
   fuelBar.style.width = `${fuelPct.toFixed(1)}%`;
-  fuelBar.className = fuelPct < 12 ? 'low' : (fuelPct < 32 ? 'mid' : '');
+  fuelBar.className = fuelPct < 12 ? 'low' : fuelPct < 32 ? 'mid' : '';
   const fuelMeter = fuelBar.parentElement;
   if (fuelMeter) fuelMeter.setAttribute('aria-valuenow', String(Math.round(fuelPct)));
 
@@ -82,7 +85,7 @@ export function updateEcoHud(now: number): void {
     if (val) val.textContent = `${Math.round(left)}%`;
     if (bar) {
       bar.style.width = `${Math.max(2, left).toFixed(0)}%`;
-      bar.className = left < 20 ? 'low' : (left < 45 ? 'mid' : '');
+      bar.className = left < 20 ? 'low' : left < 45 ? 'mid' : '';
       const meter = bar.parentElement;
       if (meter) meter.setAttribute('aria-valuenow', String(Math.round(left)));
     }
@@ -94,9 +97,8 @@ export function updateEcoHud(now: number): void {
     orderHud.hidden = false;
     orderHud.classList.toggle('late', order.timeLeft <= 0);
     $('order-title').textContent = `ЗАКАЗ · ${order.restaurant}`;
-    $('order-time').textContent = order.timeLeft >= 0
-      ? formatClock(order.timeLeft)
-      : `−${formatClock(-order.timeLeft)}`;
+    $('order-time').textContent =
+      order.timeLeft >= 0 ? formatClock(order.timeLeft) : `−${formatClock(-order.timeLeft)}`;
     $('order-dist').textContent = meters(Math.max(0, order.remainingM));
     $('order-reward').textContent = `~${rubles(orderPayout(order))}`;
   } else {
@@ -116,7 +118,7 @@ export function restoreStats(): { fuel: number; pads: number; oil: number; plugs
     pads: Math.round(wearLeftPct('pads')),
     oil: Math.round(wearLeftPct('oil')),
     plugs: Math.round(wearLeftPct('plugs')),
-    limp: G.limpMode
+    limp: G.limpMode,
   };
 }
 
@@ -140,7 +142,7 @@ export function initEconomy(): void {
     openStopMenu(exit);
   });
 
-  $('btn-pause').addEventListener('click', e => {
+  $('btn-pause').addEventListener('click', (e) => {
     e.preventDefault();
     if (G.started && !G.ended && !G.uiModal) togglePause();
   });

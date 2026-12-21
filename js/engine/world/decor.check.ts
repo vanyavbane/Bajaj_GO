@@ -1,8 +1,16 @@
 import { assert } from '../check.ts';
-import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor, type DecorBox, type DecorRoom, type DecorSide } from './decor.ts';
+import {
+  decorBand,
+  decorClearOfCity,
+  decorClosed,
+  decorFree,
+  fitDecor,
+  type DecorBox,
+  type DecorRoom,
+  type DecorSide,
+} from './decor.ts';
 
 const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
-
 
 const barn: DecorBox = { minX: -4, maxX: 4, minZ: -5, maxZ: 5 };
 

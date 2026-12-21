@@ -36,8 +36,9 @@ export function initialWalkerState(): WalkerStepState {
  * три четверти цикла. Поэтому счётчик шагов — `floor(phase * 2 + 0.5)`.
  */
 export function stepWalker(prev: WalkerStepState | null | undefined, meters: number): WalkerStepState {
-  const phase = Math.max(0, prev && Number.isFinite(prev.phase) ? prev.phase : 0)
-    + Math.max(0, Number.isFinite(meters) ? meters : 0) / WALKER_STRIDE_METERS;
+  const phase =
+    Math.max(0, prev && Number.isFinite(prev.phase) ? prev.phase : 0) +
+    Math.max(0, Number.isFinite(meters) ? meters : 0) / WALKER_STRIDE_METERS;
   return { phase, footfalls: Math.floor(phase * 2 + 0.5 + 1e-9) };
 }
 
@@ -46,5 +47,5 @@ export function walkerPoseTime(phase: number): number {
 }
 
 export function footfallSide(index: number): 'L' | 'R' {
-  return (Math.max(0, Math.floor(index)) % 2 === 0) ? 'L' : 'R';
+  return Math.max(0, Math.floor(index)) % 2 === 0 ? 'L' : 'R';
 }

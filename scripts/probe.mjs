@@ -272,7 +272,18 @@ const SCENARIOS = {
   }`,
 };
 
-const ORDER = ['abort', 'late', 'crashOnRamp', 'restartOnRamp', 'towNearGore', 'bridge', 'bridgeDrive', 'mountains', 'mountainDrive', 'menu'];
+const ORDER = [
+  'abort',
+  'late',
+  'crashOnRamp',
+  'restartOnRamp',
+  'towNearGore',
+  'bridge',
+  'bridgeDrive',
+  'mountains',
+  'mountainDrive',
+  'menu',
+];
 /** Сценарию с перезагрузкой нужен его подготовительный шаг. */
 const SETUP = { bridgeDrive: 'bridge', mountainDrive: 'mountains' };
 const picked = process.argv[2] ? process.argv[2].split(',') : null;
@@ -296,7 +307,12 @@ try {
       await cdp.send('Page.reload');
       const t0 = Date.now();
       while (Date.now() - t0 < 12000) {
-        if (await cdp.evaluate(`!window.__probeOldPage && !!window.__bajaj && !!document.querySelector('#mm-start')`).catch(() => false)) break;
+        if (
+          await cdp
+            .evaluate(`!window.__probeOldPage && !!window.__bajaj && !!document.querySelector('#mm-start')`)
+            .catch(() => false)
+        )
+          break;
         await new Promise((r) => setTimeout(r, 200));
       }
       // Дальше страница живёт сама: следующая перезагрузка плана не подменяет.

@@ -339,7 +339,7 @@ export function wavyPath(
   start: PathStart,
   length: number,
   lateral: (u: number) => number,
-  height: (u: number) => number,
+  height: (u: number) => number
 ): Path {
   const fx = Math.sin(start.heading);
   const fz = -Math.cos(start.heading);

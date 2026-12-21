@@ -45,9 +45,13 @@ const FAR_VIEW_M = 700;
 /** Мост через реку: настил, опоры, башни и арки — блоки одного материала. */
 const BRIDGE_BLOCKS: ReadonlyArray<[number, number, number, number, number, number]> = [
   [150, 1.2, 9, 0, -1.5, 0],
-  [6, 6, 8, -55, -4.5, 0], [6, 6, 8, 0, -4.5, 0], [6, 6, 8, 55, -4.5, 0],
-  [4, 14, 10, -70, 2, 0], [20, 1.4, 9, -35, -0.5, 0],
-  [4, 14, 10, 70, 2, 0], [20, 1.4, 9, 35, -0.5, 0],
+  [6, 6, 8, -55, -4.5, 0],
+  [6, 6, 8, 0, -4.5, 0],
+  [6, 6, 8, 55, -4.5, 0],
+  [4, 14, 10, -70, 2, 0],
+  [20, 1.4, 9, -35, -0.5, 0],
+  [4, 14, 10, 70, 2, 0],
+  [20, 1.4, 9, 35, -0.5, 0],
 ];
 
 function embK(rp: { mix: (s: number) => { from: number; to: number; t: number } }, s: number): number {
@@ -61,7 +65,7 @@ function forEachWindow(
   w: number,
   h: number,
   rows: number,
-  fn: (r: number, c: number, x: number, y: number, ww: number, wh: number) => void,
+  fn: (r: number, c: number, x: number, y: number, ww: number, wh: number) => void
 ): void {
   const cols = 4;
   const cw = (w - 40) / cols;
@@ -83,43 +87,65 @@ export let updateEmbankment: (dt?: number) => void = () => {
 export function initEmbankmentDecor(): void {
   /* ---------- Текстуры ---------- */
   const facadeTexture = (base: string, trim: string, wins: number) =>
-    createCanvasTexture(512, 512, (ctx, w, h) => {
-      ctx.fillStyle = base;
-      ctx.fillRect(0, 0, w, h);
-      // Рустовка: горизонтальные швы и вертикальные поля.
-      ctx.strokeStyle = 'rgba(0,0,0,0.10)';
-      ctx.lineWidth = 2;
-      for (let y = 0; y < h; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(0,0,0,0.06)';
-      for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-      forEachWindow(w, h, wins, (_r, _c, x, y, ww, wh) => {
+    createCanvasTexture(
+      512,
+      512,
+      (ctx, w, h) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, w, h);
+        // Рустовка: горизонтальные швы и вертикальные поля.
+        ctx.strokeStyle = 'rgba(0,0,0,0.10)';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 22) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+        for (let x = 0; x < w; x += 64) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        forEachWindow(w, h, wins, (_r, _c, x, y, ww, wh) => {
+          ctx.fillStyle = trim;
+          ctx.fillRect(x - 6, y - 8, ww + 12, wh + 16);
+          ctx.fillStyle = '#1e2c34';
+          ctx.fillRect(x, y, ww, wh);
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.fillRect(x, y, ww, wh * 0.28);
+          ctx.fillStyle = trim;
+          ctx.fillRect(x - 6, y + wh + 8, ww + 12, 6);
+        });
         ctx.fillStyle = trim;
-        ctx.fillRect(x - 6, y - 8, ww + 12, wh + 16);
-        ctx.fillStyle = '#1e2c34';
-        ctx.fillRect(x, y, ww, wh);
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.fillRect(x, y, ww, wh * 0.28);
-        ctx.fillStyle = trim;
-        ctx.fillRect(x - 6, y + wh + 8, ww + 12, 6);
-      });
-      ctx.fillStyle = trim;
-      ctx.fillRect(0, 0, w, 16);
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(0, h - 30, w, 30);
-    }, 1, 1);
+        ctx.fillRect(0, 0, w, 16);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(0, h - 30, w, 30);
+      },
+      1,
+      1
+    );
 
   const facadeWindowEmissiveTexture = (wins: number) =>
-    createCanvasTexture(512, 512, (ctx, w, h) => {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, w, h);
-      forEachWindow(w, h, wins, (r, c, x, y, ww, wh) => {
-        if ((r * 7 + c * 13) % 5 === 0) return;
-        ctx.fillStyle = '#ffd978';
-        ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
-        ctx.fillStyle = 'rgba(255,220,140,0.35)';
-        ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
-      });
-    }, 1, 1);
+    createCanvasTexture(
+      512,
+      512,
+      (ctx, w, h) => {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+        forEachWindow(w, h, wins, (r, c, x, y, ww, wh) => {
+          if ((r * 7 + c * 13) % 5 === 0) return;
+          ctx.fillStyle = '#ffd978';
+          ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
+          ctx.fillStyle = 'rgba(255,220,140,0.35)';
+          ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
+        });
+      },
+      1,
+      1
+    );
 
   const texTurq = facadeTexture('#8fbfb2', '#e8f0ea', 5);
   const texBeige = facadeTexture('#d9c69c', '#f2e8d4', 5);
@@ -127,38 +153,59 @@ export function initEmbankmentDecor(): void {
   const winEmissive5 = facadeWindowEmissiveTexture(5);
   const winEmissive4 = facadeWindowEmissiveTexture(4);
 
-  const waterTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#1d3a5c';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 260; i++) {
-      const y = fxRandom() * h;
-      const x = fxRandom() * w;
-      const len = 8 + fxRandom() * 30;
-      ctx.strokeStyle = `rgba(150,200,240,${0.05 + fxRandom() * 0.16})`;
-      ctx.lineWidth = 1 + fxRandom() * 2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3); ctx.stroke();
-    }
-  }, 6, 6);
+  const waterTex = createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#1d3a5c';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 260; i++) {
+        const y = fxRandom() * h;
+        const x = fxRandom() * w;
+        const len = 8 + fxRandom() * 30;
+        ctx.strokeStyle = `rgba(150,200,240,${0.05 + fxRandom() * 0.16})`;
+        ctx.lineWidth = 1 + fxRandom() * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3);
+        ctx.stroke();
+      }
+    },
+    6,
+    6
+  );
   waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
 
-  const cobbleTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#8d9298';
-    ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 16) {
-      for (let x = 0; x < w; x += 24) {
-        const off = (y / 16) % 2 === 0 ? 0 : 12;
-        ctx.fillStyle = `rgb(${120 + fxRandom() * 30},${124 + fxRandom() * 30},${130 + fxRandom() * 30})`;
-        ctx.fillRect(x + off, y + 1, 22, 14);
+  const cobbleTex = createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#8d9298';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16) {
+        for (let x = 0; x < w; x += 24) {
+          const off = (y / 16) % 2 === 0 ? 0 : 12;
+          ctx.fillStyle = `rgb(${120 + fxRandom() * 30},${124 + fxRandom() * 30},${130 + fxRandom() * 30})`;
+          ctx.fillRect(x + off, y + 1, 22, 14);
+        }
       }
-    }
-  }, 4, 20);
+    },
+    4,
+    20
+  );
   cobbleTex.wrapS = cobbleTex.wrapT = THREE.RepeatWrapping;
 
   /* ---------- Материалы и виды экземпляров ---------- */
   const M = (color: number, extra?: THREE.MeshLambertMaterialParameters) =>
     new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: true, ...extra });
   const facadeMat = (map: THREE.Texture, emissiveMap: THREE.Texture) =>
-    new THREE.MeshLambertMaterial({ map, emissive: new THREE.Color(0xffc96b), emissiveMap, emissiveIntensity: 0, transparent: true });
+    new THREE.MeshLambertMaterial({
+      map,
+      emissive: new THREE.Color(0xffc96b),
+      emissiveMap,
+      emissiveIntensity: 0,
+      transparent: true,
+    });
   const mats = {
     turq: facadeMat(texTurq, winEmissive5),
     beige: facadeMat(texBeige, winEmissive5),
@@ -185,7 +232,12 @@ export function initEmbankmentDecor(): void {
   defineKind('emb:boatCabin', unitBox, M(0x1e5fa8), { max: 120, view: FAR_VIEW_M });
   defineKind('emb:bank', unitBox, M(0x3d4650), { max: 1400, view: FAR_VIEW_M });
   defineKind('emb:bridge', unitBox, M(0x6a7076), { max: 160, view: FAR_VIEW_M });
-  defineKind('emb:river', plane, new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2a5a8a, transparent: true, opacity: 0.94 }), { max: 300, view: FAR_VIEW_M });
+  defineKind(
+    'emb:river',
+    plane,
+    new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2a5a8a, transparent: true, opacity: 0.94 }),
+    { max: 300, view: FAR_VIEW_M }
+  );
   defineKind('emb:cobble', plane, new THREE.MeshLambertMaterial({ map: cobbleTex, transparent: true }), { max: 300 });
 
   const dummy = new THREE.Object3D();
@@ -347,10 +399,10 @@ export function initEmbankmentDecor(): void {
 
   /** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
   updateEmbankment = (dt = 0) => {
-    const w = EMBANKMENT >= 0 ? (G.roads.weights(G.playerS)[EMBANKMENT] || 0) : 0;
+    const w = EMBANKMENT >= 0 ? G.roads.weights(G.playerS)[EMBANKMENT] || 0 : 0;
     const op = smooth01((w - 0.02) / 0.4);
     const visK = smooth01(w / 0.35);
-    const nightGlow = playerInTunnel ? 1 : (nightGlowLevel || 0);
+    const nightGlow = playerInTunnel ? 1 : nightGlowLevel || 0;
     const winGlow = nightGlow * visK * 1.15;
     mats.turq.emissiveIntensity = mats.beige.emissiveIntensity = mats.yellow.emissiveIntensity = winGlow;
     mats.lampGlow.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK, 0.3);

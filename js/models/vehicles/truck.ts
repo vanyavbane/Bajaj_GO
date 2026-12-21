@@ -28,7 +28,7 @@ export function buildTruck(
   frontPivots: THREE.Group[],
   blinkers: THREE.Object3D[],
   idx: number,
-  trailerMat: THREE.Material,
+  trailerMat: THREE.Material
 ): VehicleBounds {
   const w = 3.9;
   const halfW = w / 2;
@@ -77,14 +77,32 @@ export function buildTruck(
   for (const side of [-1, 1]) {
     b(hiDetail, 0.03, 0.26, trailerLen * 0.96, G.M.filterRed, side * (halfW + 0.02), 1.55, trailerZ);
     for (let i = 0; i < 7; i += 1) {
-      b(hiDetail, 0.05, trailerH * 0.88, 0.06, G.M.mattePlastic, side * (halfW + 0.01), trailerBottom + trailerH / 2, trailerZ - 2.4 + i * 0.8);
+      b(
+        hiDetail,
+        0.05,
+        trailerH * 0.88,
+        0.06,
+        G.M.mattePlastic,
+        side * (halfW + 0.01),
+        trailerBottom + trailerH / 2,
+        trailerZ - 2.4 + i * 0.8
+      );
     }
     // Боковые юбки.
     b(hiDetail, 0.06, 0.3, trailerLen * 0.9, G.M.metalDark, side * (halfW - 0.1), 0.85, trailerZ);
   }
   // Задние двери прицепа.
   for (const side of [-1, 1]) {
-    b(hiDetail, w * 0.47, trailerH * 0.92, 0.07, trailerMat, side * w * 0.235, trailerBottom + trailerH * 0.48, halfL + 0.02);
+    b(
+      hiDetail,
+      w * 0.47,
+      trailerH * 0.92,
+      0.07,
+      trailerMat,
+      side * w * 0.235,
+      trailerBottom + trailerH * 0.48,
+      halfL + 0.02
+    );
     b(hiDetail, 0.05, 0.22, 0.05, G.M.chrome, side * w * 0.06, 1.55, halfL + 0.07);
     for (let i = 0; i < 3; i += 1) {
       b(hiDetail, 0.04, 0.16, 0.04, G.M.chrome, side * w * 0.4, 1.3 + i * 0.55, halfL + 0.06);
@@ -108,7 +126,11 @@ export function buildTruck(
   }
 
   // Оси: передняя, задняя тягача (сдвоенная) и две оси прицепа.
-  addWheelSet(hiDetail, wheels, frontPivots, halfW, -3.6, [-1.9], 0.5, 0.34, { heavy: true, dualRear: true, caliper: true });
+  addWheelSet(hiDetail, wheels, frontPivots, halfW, -3.6, [-1.9], 0.5, 0.34, {
+    heavy: true,
+    dualRear: true,
+    caliper: true,
+  });
   for (const z of [1.3, 2.5]) {
     addWheelSet(hiDetail, wheels, frontPivots, halfW, null, [z], 0.5, 0.34, { heavy: true });
   }

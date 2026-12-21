@@ -35,8 +35,16 @@ interface DoorOptions {
 
 const TAU = Math.PI * 2;
 const PLATE_TEXT = [
-  'А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78',
-  'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52',
+  'А123ВС 77',
+  'В456ЕК 50',
+  'Е789МН 99',
+  'К321ОР 47',
+  'М654СТ 78',
+  'Н987УХ 23',
+  'О147АВ 116',
+  'Р258ВЕ 61',
+  'С369КМ 36',
+  'Т741НР 52',
 ];
 
 /* ---------- материалы ---------- */
@@ -56,13 +64,48 @@ export function paint(color: number): THREE.MeshStandardMaterial {
   return mat;
 }
 
-export const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
-export const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
-export const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
-export const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
-export const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb300, emissive: 0xff8f00, emissiveIntensity: 1.25, roughness: 0.35 });
-export const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
-export const redReflectorMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0x7f0000, emissiveIntensity: 0.45, roughness: 0.4 });
+export const headMat = new THREE.MeshStandardMaterial({
+  color: 0xfff8e1,
+  emissive: 0xffe082,
+  emissiveIntensity: 1.7,
+  roughness: 0.18,
+});
+export const tailMat = new THREE.MeshStandardMaterial({
+  color: 0xff1744,
+  emissive: 0xd50000,
+  emissiveIntensity: 1.15,
+  roughness: 0.3,
+});
+export const brakeMat = new THREE.MeshStandardMaterial({
+  color: 0xff5252,
+  emissive: 0xff1744,
+  emissiveIntensity: 1.4,
+  roughness: 0.3,
+});
+export const reverseMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  emissive: 0xfff7e0,
+  emissiveIntensity: 1.0,
+  roughness: 0.25,
+});
+export const amberMat = new THREE.MeshStandardMaterial({
+  color: 0xffb300,
+  emissive: 0xff8f00,
+  emissiveIntensity: 1.25,
+  roughness: 0.35,
+});
+export const drlMat = new THREE.MeshStandardMaterial({
+  color: 0xf4f8ff,
+  emissive: 0xdfe9ff,
+  emissiveIntensity: 1.5,
+  roughness: 0.2,
+});
+export const redReflectorMat = new THREE.MeshStandardMaterial({
+  color: 0xb71c1c,
+  emissive: 0x7f0000,
+  emissiveIntensity: 0.45,
+  roughness: 0.4,
+});
 export const bedMat = new THREE.MeshStandardMaterial({ color: 0x5d646e, roughness: 0.72, metalness: 0.2 });
 export const crateMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 });
 export const tentMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
@@ -76,8 +119,18 @@ export const carGlassMat = new THREE.MeshStandardMaterial({
   opacity: 0.62,
 });
 export const alertMat = new THREE.MeshBasicMaterial({ color: 0xffab00 });
-export const taxiSignMat = new THREE.MeshStandardMaterial({ color: 0xffeb3b, emissive: 0xffa000, emissiveIntensity: 1.0, roughness: 0.3 });
-export const busSignMat = new THREE.MeshStandardMaterial({ color: 0xfff3c0, emissive: 0xffd54f, emissiveIntensity: 0.9, roughness: 0.35 });
+export const taxiSignMat = new THREE.MeshStandardMaterial({
+  color: 0xffeb3b,
+  emissive: 0xffa000,
+  emissiveIntensity: 1.0,
+  roughness: 0.3,
+});
+export const busSignMat = new THREE.MeshStandardMaterial({
+  color: 0xfff3c0,
+  emissive: 0xffd54f,
+  emissiveIntensity: 0.9,
+  roughness: 0.35,
+});
 
 // Блик фары встречной машины: additive-спрайт, а не постобработка.
 let headGlowMat: THREE.SpriteMaterial | null = null;
@@ -129,7 +182,7 @@ function add(
   x: number,
   y: number,
   z: number,
-  castShadow = false,
+  castShadow = false
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(x, y, z);
@@ -150,7 +203,7 @@ export function b(
   x: number,
   y: number,
   z: number,
-  castShadow = false,
+  castShadow = false
 ): THREE.Mesh {
   return add(parent, box(w, h, d), mat, x, y, z, castShadow);
 }
@@ -163,7 +216,7 @@ export function cylX(
   x: number,
   y: number,
   z: number,
-  seg = 12,
+  seg = 12
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(cylinder(radius, radius, width, seg), mat);
   mesh.rotation.z = Math.PI / 2;
@@ -180,7 +233,7 @@ export function cylY(
   x: number,
   y: number,
   z: number,
-  seg = 10,
+  seg = 10
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(cylinder(radius, radius, height, seg), mat);
   mesh.position.set(x, y, z);
@@ -197,7 +250,7 @@ function addWheel(
   radius: number,
   width: number,
   isFront: boolean,
-  opts: WheelOptions = {},
+  opts: WheelOptions = {}
 ): void {
   const pivot = new THREE.Group();
   pivot.position.set(x, radius, z);
@@ -253,7 +306,7 @@ export function addWheelSet(
   zR: number | number[],
   radius: number,
   width: number,
-  opts: WheelOptions = {},
+  opts: WheelOptions = {}
 ): void {
   const x = halfW - 0.02;
   if (zF != null) {
@@ -266,7 +319,7 @@ export function addWheelSet(
       addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, -(x - width - 0.06), z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, (x - width - 0.06), z, radius, width, false, opts);
+      addWheel(hiDetail, wheels, frontPivots, x - width - 0.06, z, radius, width, false, opts);
     } else {
       addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
@@ -281,7 +334,7 @@ export function addArch(
   z: number,
   radius: number,
   bodyMat: THREE.Material,
-  blackPlastic = false,
+  blackPlastic = false
 ): void {
   const x = side * (halfW + 0.005);
   const trim = blackPlastic ? G.M.mattePlastic : bodyMat;
@@ -304,7 +357,7 @@ export function addDoor(
   height: number,
   y: number,
   bodyMat: THREE.Material,
-  opts: DoorOptions = {},
+  opts: DoorOptions = {}
 ): void {
   const x = side * (halfW + 0.025);
   const dk = G.M.mattePlastic;
@@ -337,7 +390,7 @@ export function addMirror(
   y: number,
   z: number,
   bodyMat: THREE.Material,
-  big = false,
+  big = false
 ): void {
   const s = side;
   const scale = big ? 1.55 : 1;
@@ -378,7 +431,7 @@ export function addBlinker(
   y: number,
   z: number,
   w = 0.12,
-  h = 0.09,
+  h = 0.09
 ): void {
   const mesh = b(parent, w, h, 0.05, amberMat, x, y, z);
   mesh.visible = false;
@@ -391,7 +444,7 @@ export function addPlate(
   x: number,
   y: number,
   z: number,
-  yellow = false,
+  yellow = false
 ): THREE.Mesh {
   return b(parent, 0.52, 0.13, 0.02, plateMaterial(idx, yellow), x, y, z);
 }
@@ -408,7 +461,7 @@ export function roundedRoof(
   len: number,
   z: number,
   mat: THREE.Material,
-  steps = 2,
+  steps = 2
 ): void {
   for (let i = 0; i < steps; i += 1) {
     const inset = (i + 1) * 0.06;

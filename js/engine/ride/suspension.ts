@@ -61,7 +61,7 @@ export function initialSuspensionState(): SuspensionState {
 export function impulseLanding(
   prev: SuspensionState | null | undefined,
   impactVy: number,
-  hard: boolean,
+  hard: boolean
 ): SuspensionState {
   const s = prev ? { ...prev } : initialSuspensionState();
   const mag = clamp(Math.abs(impactVy) * (hard ? 0.22 : 0.14), 0.35, 1.85);
@@ -75,7 +75,7 @@ export function impulseLanding(
 export function stepSuspension(
   prev: SuspensionState | null | undefined,
   dt: number,
-  spec: SuspensionSpec,
+  spec: SuspensionSpec
 ): SuspensionState {
   const s = prev ? { ...prev } : initialSuspensionState();
   const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05);
@@ -99,14 +99,13 @@ export function stepSuspension(
   const front = spec.frontBumpM;
   const rear = spec.rearBumpM;
   const hasWorldBumps = typeof front === 'number' && typeof rear === 'number';
-  const worldHeave = hasWorldBumps && spec.speed > 3
-    ? ((front + rear) * 0.5)
-    : (spec.speed > 5
-      ? (Math.sin(s.bumpPhase) * 0.65 + Math.sin(s.bumpPhase * 2.37) * 0.35) * 0.008 * speedFrac
-      : 0);
-  const worldPitch = hasWorldBumps && spec.speed > 3
-    ? clamp((front - rear) * 0.7, -0.05, 0.05)
-    : 0;
+  const worldHeave =
+    hasWorldBumps && spec.speed > 3
+      ? (front + rear) * 0.5
+      : spec.speed > 5
+        ? (Math.sin(s.bumpPhase) * 0.65 + Math.sin(s.bumpPhase * 2.37) * 0.35) * 0.008 * speedFrac
+        : 0;
+  const worldPitch = hasWorldBumps && spec.speed > 3 ? clamp((front - rear) * 0.7, -0.05, 0.05) : 0;
   // Центробежная нагрузка в повороте слегка поджимает шасси к асфальту.
   const latG = typeof spec.latAccel === 'number' && Number.isFinite(spec.latAccel) ? spec.latAccel : 0;
   const cornerSquat = clamp(latG * latG * 0.00018, 0, 0.032);
@@ -121,7 +120,7 @@ export function stepSuspension(
   const targetPitch = clamp(spec.accelDelta * profile.pitchScale + worldPitch, -0.095, 0.075);
   const pitchAcc = -110 * (s.pitch - targetPitch) - 15 * s.pitchVel;
   s.pitchVel = clamp(s.pitchVel + pitchAcc * step, -3.5, 3.5);
-  s.pitch = clamp(s.pitch + s.pitchVel * step, -0.13, 0.10);
+  s.pitch = clamp(s.pitch + s.pitchVel * step, -0.13, 0.1);
 
   // Ход передней вилки и заднего амортизатора (0…1).
   s.frontComp = clamp(STATIC_SAG - s.heave * 5.2 - s.pitch * 4.5, 0, 1);

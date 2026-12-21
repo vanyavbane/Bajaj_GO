@@ -25,8 +25,12 @@ function runOne(name) {
     });
     let out = '';
     let err = '';
-    child.stdout.on('data', (chunk) => { out += chunk; });
-    child.stderr.on('data', (chunk) => { err += chunk; });
+    child.stdout.on('data', (chunk) => {
+      out += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      err += chunk;
+    });
     child.on('close', (status) => {
       resolve({ name, status: status ?? 1, ms: Math.round(performance.now() - t0), out, err });
     });
@@ -60,7 +64,8 @@ async function runAll() {
       failed += 1;
       // Node печатает строку исходника, каретку и только потом «Error: сообщение» — берём сообщение.
       const lines = (r.err || r.out).split('\n');
-      const reason = lines.find((line) => /^\w*Error\b/.test(line)) || lines.find((line) => line.trim()) || `код ${r.status}`;
+      const reason =
+        lines.find((line) => /^\w*Error\b/.test(line)) || lines.find((line) => line.trim()) || `код ${r.status}`;
       console.log(`  FAIL  ${label} ${String(r.ms).padStart(4)} мс  ${reason.trim()}`);
     }
   }

@@ -7,20 +7,57 @@ import { accentMat, tailLightBrakeMat, tankMat } from '../../bike.js';
 /** Рама, мотор, вилка, бак, сиденье и руль одной версии. */
 
 export interface WheelStyleOpts {
-  spokes?: number; spokeW?: number; spokeD?: number; spokeMat?: THREE.Material;
-  whitewall?: boolean; disc?: boolean; perf?: boolean; drum?: boolean;
+  spokes?: number;
+  spokeW?: number;
+  spokeD?: number;
+  spokeMat?: THREE.Material;
+  whitewall?: boolean;
+  disc?: boolean;
+  perf?: boolean;
+  drum?: boolean;
 }
 
 export interface BikeSpec {
-  id?: string; family: import('../../game-state.js').BikeVariant; style: string;
-  goldShocks?: boolean; forwardControls?: boolean; chainGuard?: boolean;
-  liquid?: boolean; fins?: number; radiator?: boolean; oilCooler?: boolean;
-  darkExhaust?: boolean; dualExhaust?: boolean; sideVents?: boolean;
-  zAxle?: number; zHead?: number; darkFork?: boolean; forkGaiters?: boolean;
-  fenderKind?: string; caliperGold?: boolean; headlight?: string; sportFairing?: boolean;
-  windscreen?: boolean; tail?: string; spoiler?: boolean; bars?: string;
-  roundDash?: boolean; twinGauges?: boolean; aluPegs?: boolean; extras?: string;
-  tank?: { kind?: string; w?: number; h?: number; len?: number; y?: number; z?: number; stripe?: boolean; goldMold?: boolean; pads?: boolean };
+  id?: string;
+  family: import('../../game-state.js').BikeVariant;
+  style: string;
+  goldShocks?: boolean;
+  forwardControls?: boolean;
+  chainGuard?: boolean;
+  liquid?: boolean;
+  fins?: number;
+  radiator?: boolean;
+  oilCooler?: boolean;
+  darkExhaust?: boolean;
+  dualExhaust?: boolean;
+  sideVents?: boolean;
+  zAxle?: number;
+  zHead?: number;
+  darkFork?: boolean;
+  forkGaiters?: boolean;
+  fenderKind?: string;
+  caliperGold?: boolean;
+  headlight?: string;
+  sportFairing?: boolean;
+  windscreen?: boolean;
+  tail?: string;
+  spoiler?: boolean;
+  bars?: string;
+  roundDash?: boolean;
+  twinGauges?: boolean;
+  aluPegs?: boolean;
+  extras?: string;
+  tank?: {
+    kind?: string;
+    w?: number;
+    h?: number;
+    len?: number;
+    y?: number;
+    z?: number;
+    stripe?: boolean;
+    goldMold?: boolean;
+    pads?: boolean;
+  };
   seat?: { kind?: string; leather?: boolean; stripe?: boolean };
 }
 
@@ -47,8 +84,14 @@ export function buildWheelStyle(radius: number, width: number, opts: WheelStyleO
     if (opts.disc) {
       cl(group, M.chrome, radius * 0.74, radius * 0.74, 0.022, s * (face + 0.018), 0, 0, 'x', 16);
       cl(group, M.metalDark, radius * 0.46, radius * 0.46, 0.03, s * (face + 0.012), 0, 0, 'x', 12);
-      if (opts.perf) radial(6, radius * 0.53, (_, y, z) => bx(group, M.metalDark, 0.05, 0.05, 0.03, s * (face + 0.032), y, z));
-      radial(5, radius * 0.29, (_, y, z) => cl(group, M.chrome, 0.018, 0.018, 0.034, s * (face + 0.03), y, z, 'x', 6), 0.3);
+      if (opts.perf)
+        radial(6, radius * 0.53, (_, y, z) => bx(group, M.metalDark, 0.05, 0.05, 0.03, s * (face + 0.032), y, z));
+      radial(
+        5,
+        radius * 0.29,
+        (_, y, z) => cl(group, M.chrome, 0.018, 0.018, 0.034, s * (face + 0.03), y, z, 'x', 6),
+        0.3
+      );
       torus(group, M.chrome, radius * 0.72, 0.008, s * (face + 0.026), 0, 0, 'x');
     }
     if (opts.drum) {
@@ -71,7 +114,8 @@ export function buildFrame(v: THREE.Object3D, spec: BikeSpec): void {
     bx(v, M.metalDark, 0.05, 0.06, 0.58, s * 0.13, 0.68, -0.3, 0.12);
     bx(v, M.metalDark, 0.055, 0.075, 0.66, s * 0.17, 0.45, 0.4, -0.13);
     cl(v, shockMat, 0.028, 0.032, 0.52, s * 0.25, 0.56, 0.46, 'y', 8).rotation.x = -0.22;
-    for (let i = 0; i < 3; i++) torus(v, shockMat, 0.045, 0.011, s * 0.25, 0.42 + i * 0.1, 0.38 + i * 0.025, 'y').rotation.x -= 0.22;
+    for (let i = 0; i < 3; i++)
+      torus(v, shockMat, 0.045, 0.011, s * 0.25, 0.42 + i * 0.1, 0.38 + i * 0.025, 'y').rotation.x -= 0.22;
     cl(v, M.rubber, 0.036, 0.036, 0.12, s * 0.25, 0.72, 0.52, 'y', 8).rotation.x = -0.22;
     bx(v, M.metalDark, 0.05, 0.03, 0.06, s * 0.25, 0.82, 0.55);
     if (spec.forwardControls) {
@@ -205,7 +249,20 @@ function buildHeadlight(v: THREE.Object3D, spec: BikeSpec, zAxle: number): void 
   } else if (kind === 'claw' || kind === 'led') {
     const sport = kind === 'led' && spec.sportFairing;
     for (const s of SIDES) {
-      bx(v, tankMat, 0.2, 0.24, sport ? 0.26 : 0.2, s * 0.15, 0.98, zAxle + 0.02, sport ? 0.22 : 0.12, s * 0.24, s * 0.12, true);
+      bx(
+        v,
+        tankMat,
+        0.2,
+        0.24,
+        sport ? 0.26 : 0.2,
+        s * 0.15,
+        0.98,
+        zAxle + 0.02,
+        sport ? 0.22 : 0.12,
+        s * 0.24,
+        s * 0.12,
+        true
+      );
       bx(v, accentMat, 0.02, 0.1, 0.13, s * 0.255, 0.99, zAxle - 0.04, 0.12, s * 0.24, s * 0.12);
     }
     bx(v, M.mattePlastic, 0.3, 0.16, 0.09, 0, 0.9, zAxle - 0.05, 0.1);
@@ -369,7 +426,17 @@ export function buildSeatTail(tp: THREE.Object3D, spec: BikeSpec): void {
 export function buildBars(tp: THREE.Object3D, spec: BikeSpec): void {
   const M = G.M;
   const kind = spec.bars || 'flat';
-  const mirror = (s: -1 | 1, x: number, y: number, z: number, r: number, d: number, gr: number, gd: number, seg = 10) => {
+  const mirror = (
+    s: -1 | 1,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    d: number,
+    gr: number,
+    gd: number,
+    seg = 10
+  ) => {
     cl(tp, M.chrome, r, r, d, s * x, y, z, 'z', seg);
     cl(tp, M.glass, gr, gr, gd, s * x, y, z - 0.02, 'z', seg);
   };

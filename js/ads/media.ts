@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import { FOLDERS, assetUrl, isVideoFile } from './files.js';
 import { pauseVideo } from './playback.js';
 import {
-  AD_VIDEO_MAX_DURATION_SEC, AD_VIDEO_MAX_RESOLUTION, AD_VIDEO_MAX_SIZE_MB,
-  type AdAsset, type AdFolderKind, type AssetMeta,
-  bumpVersion, state
+  AD_VIDEO_MAX_DURATION_SEC,
+  AD_VIDEO_MAX_RESOLUTION,
+  AD_VIDEO_MAX_SIZE_MB,
+  type AdAsset,
+  type AdFolderKind,
+  type AssetMeta,
+  bumpVersion,
+  state,
 } from './store.js';
 
 /** Картинки и видео: загрузка, постер, выгрузка. Выбор щита сюда не входит. */
@@ -19,12 +24,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
   });
 }
 
-function waitForMediaEvent(
-  target: EventTarget,
-  okEvent: string,
-  timeoutMs: number,
-  errorLabel: string
-): Promise<void> {
+function waitForMediaEvent(target: EventTarget, okEvent: string, timeoutMs: number, errorLabel: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const onDone = () => {
       cleanup();
@@ -87,11 +87,16 @@ function createFallbackPoster(label: string): THREE.CanvasTexture {
 
 function textureFromDataUrl(dataUrl: string): Promise<THREE.Texture> {
   return new Promise((resolve, reject) => {
-    new THREE.TextureLoader().load(dataUrl, (texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.needsUpdate = true;
-      resolve(texture);
-    }, undefined, reject);
+    new THREE.TextureLoader().load(
+      dataUrl,
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.needsUpdate = true;
+        resolve(texture);
+      },
+      undefined,
+      reject
+    );
   });
 }
 
@@ -109,7 +114,7 @@ async function createVideoPoster(
       await waitForMediaEvent(video, 'seeked', 6000, 'media error');
     }
     const width = Math.min(video.videoWidth || 1024, 1024);
-    const height = Math.max(1, Math.round(width * (video.videoHeight || 576) / (video.videoWidth || 1024)));
+    const height = Math.max(1, Math.round((width * (video.videoHeight || 576)) / (video.videoWidth || 1024)));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -173,11 +178,11 @@ export async function loadImageAsset(
     height: image.naturalHeight || image.height,
     lastActive: 0,
     playing: false,
-    external: !!(meta?.external),
+    external: !!meta?.external,
     provider: meta?.provider || null,
     providerBannerId: meta?.providerBannerId || '',
     bannerId: makeBannerId(file, meta),
-    disabled: false
+    disabled: false,
   };
 }
 
@@ -235,11 +240,11 @@ export async function loadVideoAsset(
       height: video.videoHeight,
       lastActive: 0,
       playing: false,
-      external: !!(meta?.external),
+      external: !!meta?.external,
       provider: meta?.provider || null,
       providerBannerId: meta?.providerBannerId || '',
       bannerId: makeBannerId(file, meta),
-      disabled: false
+      disabled: false,
     };
   } catch (error) {
     console.warn(`AdManager: не удалось загрузить ${file}`, error);
@@ -254,31 +259,25 @@ export async function loadVideoAsset(
   }
 }
 
-async function loadAsset(
-  kind: AdFolderKind,
-  file: string,
-  meta?: AssetMeta | null
-): Promise<AdAsset | null> {
+async function loadAsset(kind: AdFolderKind, file: string, meta?: AssetMeta | null): Promise<AdAsset | null> {
   const url = meta?.url || assetUrl(FOLDERS[kind], file);
   if (isVideoFile(file)) return loadVideoAsset(url, file, kind, meta);
   return loadImageAsset(url, file, kind, meta);
 }
 
-async function runWithConcurrency<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>
-): Promise<void> {
+async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
   if (!items.length) return;
   let next = 0;
   const runners = Math.max(1, Math.min(limit, items.length));
-  await Promise.all(Array.from({ length: runners }, async () => {
-    while (next < items.length) {
-      const item = items[next];
-      next += 1;
-      await worker(item);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: runners }, async () => {
+      while (next < items.length) {
+        const item = items[next];
+        next += 1;
+        await worker(item);
+      }
+    })
+  );
 }
 
 export async function loadFolder(kind: AdFolderKind, files: string[]): Promise<void> {

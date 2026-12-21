@@ -6,7 +6,7 @@ import { ScreenPass, type ScreenPassUniforms } from './screenPass.js';
  * Сила зависит от скорости, растёт к краям, в центре ослаблена, верх/низ
  * не размываются. Приставка значения — доля от максимума (0…1).
  * ------------------------------------------------------------------------ */
-const MOTION_BLUR_FRAGMENT = /* glsl */`
+const MOTION_BLUR_FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform sampler2D tMask;
   uniform vec2 uResolution;
@@ -66,7 +66,7 @@ export class MotionBlurPass extends ScreenPass<MotionBlurUniforms> {
         uSpeedRatio: { value: 0 },
         uIntensity: { value: 0 },
         uComfort: { value: 0 },
-        tMask: { value: null }
+        tMask: { value: null },
       },
       true
     );
