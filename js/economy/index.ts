@@ -28,7 +28,6 @@ let lastEcoHudDraw = 0;
 export function prepareRunEconomy(): void {
   G.paused = false;
   G.uiModal = false;
-  G.modalKind = '';
   G.accidentCooldown = 0;
   clearAccident();
   resetAmbulance();
@@ -111,7 +110,7 @@ export function restoreStats(): { fuel: number; pads: number; oil: number; plugs
   restoreAll();
   lastEcoHudDraw = 0;
   updateEcoHud(performance.now());
-  if (G.uiModal && G.modalKind === 'critical') closeOverlayToGame();
+  if (G.uiModal) closeOverlayToGame();
   showEcoToast('Как новый', false, 'бак и детали');
   return {
     fuel: Math.round(fuelPercent()),
@@ -125,7 +124,6 @@ export function restoreStats(): { fuel: number; pads: number; oil: number; plugs
 export function initEconomy(): void {
   G.paused = false;
   G.uiModal = false;
-  G.modalKind = '';
   G.accidentCooldown = 0;
   G.bankedOrderRun = 0;
   loadEco();

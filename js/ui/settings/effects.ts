@@ -1,10 +1,10 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
-import { type Html, button, check, html, inline, page, slider } from '@bajajgo/design';
+import { type Html, button, check, html, inline, slider } from '@bajajgo/design';
 import type { VisualSettings } from '../../game-state.d.ts';
 import { saveVisualSettings } from '../../postfx/visual.js';
 import { G } from '../../state.js';
-import { showScreen } from '../screen.js';
-import { continueFromSettings, leaveSettings, setSettingsReturn } from './chrome.js';
+import { showPage } from '../screen.js';
+import { resumeGame } from '../../economy/pause.js';
 
 interface EffectPage {
   title: string;
@@ -15,9 +15,7 @@ interface EffectPage {
   extra?: (set: (patch: Partial<VisualSettings>) => void) => Html;
 }
 
-function renderEffectPage(spec: EffectPage, back: () => void, fromPause: boolean): void {
-  G.currentScreen = 'settings';
-  setSettingsReturn(back);
+function renderEffectPage(spec: EffectPage, back: () => void): void {
   const v = G.visual;
   const on = v[spec.toggle];
   const save = (patch: Partial<VisualSettings>) => {
@@ -26,23 +24,19 @@ function renderEffectPage(spec: EffectPage, back: () => void, fromPause: boolean
   };
   const set = (patch: Partial<VisualSettings>) => {
     save(patch);
-    renderEffectPage(spec, back, fromPause);
+    renderEffectPage(spec, back);
   };
 
-  showScreen(
-    'page',
-    page({
-      title: spec.title,
-      crumb: 'Настройки',
-      onBack: leaveSettings,
-      note: spec.note,
-      actions: [
-        button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: () => set(spec.defaults()) }),
-        fromPause
-          ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: continueFromSettings })
-          : '',
-      ],
-      body: html`<div class="ds-narrow">
+  showPage('effect', {
+    title: spec.title,
+    crumb: 'Настройки',
+    onBack: back,
+    note: spec.note,
+    actions: [
+      button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: () => set(spec.defaults()) }),
+      G.paused ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resumeGame }) : '',
+    ],
+    body: html`<div class="ds-narrow">
         ${inline(
           'Включить эффект',
           button({
@@ -65,11 +59,10 @@ function renderEffectPage(spec: EffectPage, back: () => void, fromPause: boolean
         )}
         ${spec.extra?.(set)}
       </div>`,
-    })
-  );
+  });
 }
 
-export function renderMotionBlurSettings(back: () => void, fromPause: boolean): void {
+export function renderMotionBlurSettings(back: () => void): void {
   renderEffectPage(
     {
       title: 'Motion blur',
@@ -88,12 +81,11 @@ export function renderMotionBlurSettings(back: () => void, fromPause: boolean): 
           onChange: (motionBlurComfort) => set({ motionBlurComfort }),
         }),
     },
-    back,
-    fromPause
+    back
   );
 }
 
-export function renderGodRaysSettings(back: () => void, fromPause: boolean): void {
+export function renderGodRaysSettings(back: () => void): void {
   renderEffectPage(
     {
       title: 'Лучи от солнца',
@@ -105,7 +97,6 @@ export function renderGodRaysSettings(back: () => void, fromPause: boolean): voi
         { key: 'godRaysLength', label: 'Длина лучей' },
       ],
     },
-    back,
-    fromPause
+    back
   );
 }

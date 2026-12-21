@@ -12,6 +12,8 @@ import { chooseGraphics, setBodycamValue, setGraphicsValue } from '../../graphic
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 
+export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
+
 type GfxControl =
   | { kind: 'choice'; key: keyof GraphicsSettings; label: string; options: [string | number | boolean, string][] }
   | {
@@ -369,7 +371,6 @@ const SOUND_SLIDERS: readonly [AudioBus, string, string][] = [
 export interface TabActions {
   redraw: () => void;
   reopen: () => void;
-  fromPause: boolean;
 }
 
 /** Кнопка «Вкл / Выкл». */
@@ -416,8 +417,8 @@ export function graphicsTab({ redraw }: TabActions): Html {
   ];
 }
 
-export function lightingTab({ redraw, reopen, fromPause }: TabActions): Html {
-  const openEffect = (label: string, on: boolean, open: (back: () => void, fromPause: boolean) => void) =>
+export function lightingTab({ redraw, reopen }: TabActions): Html {
+  const openEffect = (label: string, on: boolean, open: (back: () => void) => void) =>
     inline(
       label,
       button({
@@ -425,7 +426,7 @@ export function lightingTab({ redraw, reopen, fromPause }: TabActions): Html {
         label: `${on ? 'Вкл' : 'Выкл'} ›`,
         pressed: on,
         title: 'Настроить',
-        onClick: () => open(reopen, fromPause),
+        onClick: () => open(reopen),
       })
     );
   return [

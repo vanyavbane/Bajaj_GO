@@ -32,8 +32,8 @@ export function fallbackToButtons(message: string): void {
   G.controlModeNotice = message;
   showEcoToast(message, true);
   syncControlUi();
-  if (G.currentScreen === 'settings' && renderSettings) {
-    renderSettings('controls', G.paused ? 'pause' : 'menu');
+  if (G.currentScreen === 'settings') {
+    renderSettings('controls');
   }
 }
 

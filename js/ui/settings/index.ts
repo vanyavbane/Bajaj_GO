@@ -2,15 +2,22 @@
  * UI: НАСТРОЙКИ
  * -------------------------------------------------------------------------
  * Общий экран с вкладками. Содержимое вкладок — tabs.ts, подэкраны эффектов —
- * effects.ts, возврат — chrome.ts.
+ * effects.ts.
  * ========================================================================= */
-import { page, tabs } from '@bajajgo/design';
+import { tabs } from '@bajajgo/design';
 import { renderPauseMenu } from '../../economy/pause.js';
 import { G } from '../../state.js';
 import { renderMainMenu } from '../mainMenu.js';
-import { showScreen } from '../screen.js';
-import { type SettingsOrigin, type SettingsTab, isSettingsReturn, leaveSettings, setSettingsReturn } from './chrome.js';
-import { type TabActions, cameraTab, controlsTab, graphicsTab, lightingTab, soundTab } from './tabs.js';
+import { showPage } from '../screen.js';
+import {
+  type SettingsTab,
+  type TabActions,
+  cameraTab,
+  controlsTab,
+  graphicsTab,
+  lightingTab,
+  soundTab,
+} from './tabs.js';
 
 const TAB_ITEMS: [SettingsTab, string][] = [
   ['graphics', 'Графика'],
@@ -22,49 +29,44 @@ const TAB_ITEMS: [SettingsTab, string][] = [
 
 let openTab: SettingsTab = 'graphics';
 
-export function renderSettings(tab: SettingsTab = 'graphics', from: SettingsOrigin = 'menu'): void {
+/** Настройки открывают из меню и из паузы: туда же ведёт «Назад». */
+export function renderSettings(tab: SettingsTab = 'graphics'): void {
   openTab = tab;
-  G.currentScreen = 'settings';
-  const back = from === 'pause' ? renderPauseMenu : renderMainMenu;
   const leave = () => {
     G.controlModeNotice = '';
-    back();
+    if (G.paused) renderPauseMenu();
+    else renderMainMenu();
   };
-  setSettingsReturn(leave);
 
   const draw = (): void => {
-    showScreen(
-      'page',
-      page({
-        title: 'Настройки',
-        crumb: from === 'pause' ? 'Пауза' : 'Меню',
-        onBack: leaveSettings,
-        pad: false,
-        body: tabs(
-          TAB_ITEMS,
-          openTab,
-          {
-            graphics: graphicsTab(actions),
-            lighting: lightingTab(actions),
-            camera: cameraTab(actions),
-            controls: controlsTab(actions),
-            sound: soundTab(actions),
-          },
-          (id) => {
-            openTab = id;
-            draw();
-          }
-        ),
-      })
-    );
+    showPage('settings', {
+      title: 'Настройки',
+      crumb: G.paused ? 'Пауза' : 'Меню',
+      onBack: leave,
+      pad: false,
+      body: tabs(
+        TAB_ITEMS,
+        openTab,
+        {
+          graphics: graphicsTab(actions),
+          lighting: lightingTab(actions),
+          camera: cameraTab(actions),
+          controls: controlsTab(actions),
+          sound: soundTab(actions),
+        },
+        (id) => {
+          openTab = id;
+          draw();
+        }
+      ),
+    });
   };
   const actions: TabActions = {
     // Ответ датчиков может прийти, когда игрок уже ушёл отсюда или на подэкран.
     redraw: () => {
-      if (G.currentScreen === 'settings' && isSettingsReturn(leave)) draw();
+      if (G.currentScreen === 'settings') draw();
     },
-    reopen: () => renderSettings(openTab, from),
-    fromPause: from === 'pause',
+    reopen: () => renderSettings(openTab),
   };
   draw();
 }

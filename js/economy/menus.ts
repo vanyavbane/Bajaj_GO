@@ -35,12 +35,12 @@ import {
   hasUpgradeInstalled,
   hasUpgradeOwned,
   purchaseUpgrade,
-  saveGarage,
   selectedBike,
   toggleUpgrade,
   tuningCatalog,
 } from '../catalog.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { pay } from '../wallet.js';
 
 /** Баланс в шапке шторки — у всех окон остановок одинаково. */
 const bank = () => chip({ label: 'Баланс', value: rubles(G.bankPoints) });
@@ -100,7 +100,7 @@ function renderRestaurantMenu(index: number): void {
         exitButton(),
       ],
     }),
-    'exit'
+    { onBack: closeOverlayToGame }
   );
 }
 
@@ -125,12 +125,10 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
   const full = G.fuelM >= FUEL_RANGE_M - 1;
   const canPay = G.bankPoints >= REFUEL_PRICE;
   const refuel = () => {
-    if (G.bankPoints < REFUEL_PRICE || G.fuelM >= FUEL_RANGE_M - 1) return;
-    G.bankPoints -= REFUEL_PRICE;
+    if (G.fuelM >= FUEL_RANGE_M - 1 || !pay(REFUEL_PRICE)) return;
     G.fuelM = FUEL_RANGE_M;
     G.limpMode = false;
     G.audio.playSfx('refuel');
-    saveGarage();
     saveEco();
     renderFuelMenu({ message: 'Бак заправлен полностью. Можно ехать дальше!' });
   };
@@ -164,7 +162,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
         exitButton(leave),
       ],
     }),
-    'exit'
+    { onBack: leave }
   );
 }
 
@@ -210,10 +208,7 @@ export function openFuelEmpty(): void {
           label: `Эвакуатор до АЗС — ${TOW_PRICE} ₽`,
           disabled: !canPay,
           onClick: () => {
-            if (G.bankPoints < TOW_PRICE) return;
-            G.bankPoints -= TOW_PRICE;
-            saveGarage();
-            towToFuelStop();
+            if (pay(TOW_PRICE)) towToFuelStop();
           },
         }),
         towTokens > 0
@@ -233,8 +228,7 @@ export function openFuelEmpty(): void {
           },
         }),
       ],
-    }),
-    'critical'
+    })
   );
 }
 
@@ -271,17 +265,15 @@ function renderServiceMenu(message = ''): void {
       body: [message ? callout(message, 'ok') : '', html`<ul class="ds-meters">${list}</ul>`],
       actions: exitButton(),
     }),
-    'exit'
+    { onBack: closeOverlayToGame }
   );
 }
 
 function replacePart(part: (typeof WEAR_PARTS)[number]): void {
   const price = servicePrice(part);
-  if (eco.wear[part] < 300 || G.bankPoints < price) return;
-  G.bankPoints -= price;
+  if (eco.wear[part] < 300 || !pay(price)) return;
   eco.wear[part] = 0;
   G.audio.playSfx('repair');
-  saveGarage();
   saveEco();
   trackStoRepair();
   renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
@@ -338,7 +330,7 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
       ],
       actions: exitButton(),
     }),
-    'exit'
+    { onBack: closeOverlayToGame }
   );
 }
 

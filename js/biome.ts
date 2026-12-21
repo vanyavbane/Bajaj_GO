@@ -67,7 +67,7 @@ function hexColor(value: number): string {
 }
 
 /** Въезд в локацию — плашка в ленте событий. */
-export function announceBiome(biome: BiomeDef): void {
+function announceBiome(biome: BiomeDef): void {
   pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
 }
 

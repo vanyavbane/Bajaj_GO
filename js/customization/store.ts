@@ -28,6 +28,7 @@ import {
   type UnlockRule,
 } from './catalog.js';
 import { getPlayerStats } from '../playerStats.js';
+import { pay } from '../wallet.js';
 import { customColors, saveGarage } from '../catalog.js';
 import { seasonPassUnlockedCosmetics } from '../seasonPass.js';
 
@@ -199,10 +200,7 @@ export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boole
   if (option.id === 'none') return { ok: false, reason: 'none' };
   if (isStickerOwned(option.id)) return { ok: true, owned: true };
   if (!isCustomizationUnlocked(option)) return { ok: false, reason: 'locked' };
-  if (!Number.isFinite(G.bankPoints) || G.bankPoints < STICKER_PRICE) {
-    return { ok: false, reason: 'money' };
-  }
-  G.bankPoints -= STICKER_PRICE;
+  if (!pay(STICKER_PRICE)) return { ok: false, reason: 'money' };
   ownedStickerList().push(option.id);
   saveBikeCustomization();
   G.audio.playSfx('purchase');

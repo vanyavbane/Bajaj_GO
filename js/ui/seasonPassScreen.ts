@@ -4,13 +4,12 @@
  * 21 уровень за пробег сезона, сетка наград месяца и прогресс до
  * следующего. Достигнутые награды нужно забрать вручную нажатием.
  * ========================================================================= */
-import { type Html, chip, html, icon, nothing, page, tag } from '@bajajgo/design';
+import { type Html, chip, html, icon, nothing, tag } from '@bajajgo/design';
 import { meters, rubles } from '../engine/economy/money.js';
 import { stickerDataUrl } from '../customization/index.js';
 import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES, claimSeasonReward, getSeasonPass } from '../seasonPass.js';
 import type { SeasonPassRewardItem } from '../game-state.d.ts';
-import { G } from '../state.js';
-import { showScreen } from './screen.js';
+import { showPage } from './screen.js';
 import { renderMainMenu } from './mainMenu.js';
 
 /** Одна награда уровня: наклейка, деньги, тюнинг или жетон эвакуатора. */
@@ -41,8 +40,6 @@ function rewardItem(item: SeasonPassRewardItem): Html {
 }
 
 export function renderSeasonPass(): void {
-  G.currentScreen = 'seasonPass';
-
   const data = getSeasonPass();
 
   const pct = data.progressPct;
@@ -86,14 +83,12 @@ export function renderSeasonPass(): void {
     </article>`;
   });
 
-  showScreen(
-    'page',
-    page({
-      title: 'Сезонный пропуск',
-      crumb: 'Сезон',
-      onBack: renderMainMenu,
-      aside: chip({ label: 'Уровень', value: `${data.level} / ${SEASON_PASS_LEVELS}` }),
-      body: html`<section class="sp-hero">
+  showPage('seasonPass', {
+    title: 'Сезонный пропуск',
+    crumb: 'Сезон',
+    onBack: renderMainMenu,
+    aside: chip({ label: 'Уровень', value: `${data.level} / ${SEASON_PASS_LEVELS}` }),
+    body: html`<section class="sp-hero">
       <div class="sp-hero-main">
         <p class="ds-kicker">Пробег сезона</p>
         <div class="sp-hero-level"><b>${data.level}</b><span>из ${SEASON_PASS_LEVELS}</span></div>
@@ -113,6 +108,5 @@ export function renderSeasonPass(): void {
         навсегда, даже после месячного сброса.</p>
     </section>
     <div class="sp-grid">${cards}</div>`,
-    })
-  );
+  });
 }

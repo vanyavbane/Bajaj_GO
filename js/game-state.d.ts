@@ -616,8 +616,7 @@ export interface GameState {
   bankedOrderRun: number;
   paused: boolean;
   uiModal: boolean;
-  modalKind: string | null;
-  currentScreen: string;
+  currentScreen: ScreenId;
 
   loadLevel: number;
 
@@ -750,3 +749,19 @@ declare global {
     } | null;
   }
 }
+
+/** Что открыто: заезд ('playing'), меню, страница или шторка. Меняет только js/ui/screen.ts. */
+export type ScreenId =
+  | 'playing'
+  | 'main'
+  | 'pause'
+  | 'modal'
+  | 'crash'
+  | 'settings'
+  | 'effect'
+  | 'camsettings'
+  | 'shop'
+  | 'customize'
+  | 'outfit'
+  | 'achievements'
+  | 'seasonPass';

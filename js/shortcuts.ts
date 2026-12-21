@@ -37,11 +37,6 @@ function cameraLetter(e: KeyboardEvent): boolean {
   return k === 't' || k === 'c' || k === 'v' || k === 'е' || k === 'с' || k === 'м';
 }
 
-/** Буква T / C / V. На экране настроек камеры этих букв достаточно, код клавиши не нужен. */
-export function isCameraLetter(e: KeyboardEvent): boolean {
-  return cameraLetter(e);
-}
-
 /** T / C / V и те же физические клавиши переключают вид камеры. */
 export function isCameraKey(e: KeyboardEvent): boolean {
   return cameraLetter(e) || e.code === 'KeyT' || e.code === 'KeyC' || e.code === 'KeyV';

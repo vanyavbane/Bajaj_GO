@@ -20,7 +20,7 @@ import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
 import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
-import { saveGarage } from './catalog.js';
+import { earn } from './wallet.js';
 import { saveBikeCustomization } from './customization/store.js';
 
 export let seasonPassUnlockedCosmetics: string[];
@@ -50,8 +50,7 @@ function syncUnlockedCosmetics(): void {
 function grantReward(reward: SeasonReward): void {
   for (const item of reward.items) {
     if (item.kind === 'money') {
-      G.bankPoints = (Number(G.bankPoints) || 0) + item.amount;
-      saveGarage();
+      earn(item.amount);
     } else if (item.kind === 'tuning') {
       state.freeTuningTokens += Math.max(1, Number(item.count) || 1);
     } else if (item.kind === 'tow') {
@@ -59,8 +58,7 @@ function grantReward(reward: SeasonReward): void {
     } else if (item.kind === 'sticker') {
       if (state.unlockedCosmetics.includes(item.id)) {
         // Повтор через год (или ручная правка): компенсируем деньгами.
-        G.bankPoints = (Number(G.bankPoints) || 0) + 100;
-        saveGarage();
+        earn(100);
       } else {
         state.unlockedCosmetics.push(item.id);
         if (Array.isArray(G.ownedStickers) && !G.ownedStickers.includes(item.id)) {

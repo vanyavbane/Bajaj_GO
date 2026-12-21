@@ -13,7 +13,7 @@ import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
 import { runStream } from '../engine/random.js';
 import { endSlowMo } from '../effects.js';
-import { saveGarage } from '../catalog.js';
+import { pay } from '../wallet.js';
 import { crashGame } from '../ui/run.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 
@@ -76,16 +76,13 @@ export function handleAccident(car?: TrafficCar | null): void {
         button({ label: 'Закончить заезд', onClick: () => endRun(impactSpeed) }),
       ],
     }),
-    'critical',
     { tone: 'danger' }
   );
 }
 
 /** Скорая оплачена: заезд и заказ продолжаются. */
 function payMedics(): void {
-  if (G.bankPoints < MEDKIT_PRICE) return;
-  G.bankPoints -= MEDKIT_PRICE;
-  saveGarage();
+  if (!pay(MEDKIT_PRICE)) return;
   clearAroundBike();
   pendingAccidentCar = null;
   G.accidentCooldown = 2.5;
@@ -100,6 +97,5 @@ function endRun(impactSpeed: number): void {
   eco.order = null;
   saveEco();
   G.uiModal = false;
-  G.modalKind = '';
   crashGame(impactSpeed);
 }

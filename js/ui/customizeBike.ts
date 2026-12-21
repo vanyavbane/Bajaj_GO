@@ -14,7 +14,6 @@ import {
   html,
   icon,
   nothing,
-  page,
   swatch,
   tabs,
   tag,
@@ -47,7 +46,7 @@ import {
 import { rubles } from '../engine/economy/money.js';
 import type { BikeCustomization, StickerPlacement } from '../game-state.d.ts';
 import { G } from '../state.js';
-import { showScreen } from './screen.js';
+import { showPage } from './screen.js';
 import { renderShop } from './shop.js';
 import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
@@ -74,14 +73,6 @@ const STICKER_GROUPS: readonly [string, string][] = [
 let activeTab: CustomTab = 'color';
 /** Ответ на последнее нажатие: показывается до следующего. */
 let message = '';
-/** Выход с открытого экрана: сохранить или отменить правку наклеек. */
-let leaveOpen: (() => void) | null = null;
-
-/** Escape на экране кастомизации: тот же выход, что и кнопка «Назад». */
-export function leaveBikeCustomization(): void {
-  if (leaveOpen) leaveOpen();
-  else renderShop();
-}
 
 const colorCss = (hex: number) => `#${(hex & 0xffffff).toString(16).padStart(6, '0')}`;
 const lockBadge = (unlocked: boolean) =>
@@ -240,7 +231,6 @@ export function renderBikeCustomization(
     return;
   }
   activeTab = tab;
-  G.currentScreen = 'customize';
   G.shopPreviewId = bike.id;
   beginStickerEdit(bike.id);
 
@@ -332,16 +322,14 @@ export function renderBikeCustomization(
     ),
   };
 
-  showScreen(
-    'page',
-    page({
-      title: 'Кастомизация',
-      crumb: 'Гараж',
-      onBack: () => finish(false),
-      pad: false,
-      className: 'customize-page',
-      aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
-      body: html`<div class="customize-grid">
+  showPage('customize', {
+    title: 'Кастомизация',
+    crumb: 'Гараж',
+    onBack: () => finish(false),
+    pad: false,
+    className: 'customize-page',
+    aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+    body: html`<div class="customize-grid">
       <div class="customize-stage">
         <div id="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
         <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ' · не куплен'}</p>
@@ -350,14 +338,12 @@ export function renderBikeCustomization(
         activeTab = id;
       })}</div>
     </div>`,
-      actions: [
-        button({ label: 'Отмена', onClick: () => finish(false) }),
-        button({ variant: 'primary', icon: 'check-lg', label: 'Сохранить', onClick: () => finish(true) }),
-      ],
-    })
-  );
+    actions: [
+      button({ label: 'Отмена', onClick: () => finish(false) }),
+      button({ variant: 'primary', icon: 'check-lg', label: 'Сохранить', onClick: () => finish(true) }),
+    ],
+  });
 
   message = '';
-  leaveOpen = () => finish(false);
   openShopPreview(bike.id);
 }

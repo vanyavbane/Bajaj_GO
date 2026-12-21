@@ -8,7 +8,7 @@ import { button, sheet, stats, trends } from '@bajajgo/design';
 import { isNightish } from '../engine/sound/audio.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.js';
-import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
+import { rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
 import type { RunCounters } from '../engine/ride/runHistory.js';
 import { beginCrashCamera, endCrashCamera } from '../camera/crash.js';
@@ -16,19 +16,17 @@ import { resetCrash, startCrash } from '../crash/index.js';
 import { resetRunStats, runTimeline } from '../runStats.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
-import { hideScreen, showScreen } from './screen.js';
+import { clearRunEffects, creditRunDistance, leaveRun } from './runEnd.js';
+import { enterScreen, hideScreen, showScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
-import { resetAmbulance } from '../ambulance/index.js';
-import { biomeState, announceBiome, resetBiomeRun, updateBiome } from '../biome.js';
-import { creditSeasonPassDistance, resetRunSeasonPass } from '../seasonPass.js';
-import { creditRunBiomeDistance, resetRunPlayerStats, savePlayerStats } from '../playerStats.js';
-import { creditRunMileage, resetRunMileage } from '../mileage.js';
-import { clearFeed, resetSlowMo } from '../effects.js';
-import { saveGarage, selectedBike } from '../catalog.js';
-import { stopTilt } from '../controls/tilt.js';
+import { resetBiomeRun, updateBiome } from '../biome.js';
+import { resetRunSeasonPass } from '../seasonPass.js';
+import { resetRunPlayerStats } from '../playerStats.js';
+import { resetRunMileage } from '../mileage.js';
+import { clearFeed } from '../effects.js';
+import { selectedBike } from '../catalog.js';
 import { startTiltSession } from '../controls/mode.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
-import { resetWeather } from '../weather.js';
 import { syncControlUi } from '../controls/ui.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { renderMainMenu } from './mainMenu.js';
@@ -40,7 +38,7 @@ import { closeShopPreview } from '../shopPreview.js';
 import { START_LANE } from '../roads/drive.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/index.js';
-import { BIOMES } from '../engine/world/biomes.js';
+import { bankRun } from '../wallet.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -70,7 +68,6 @@ export function startGame(): void {
   resetCrash();
   endCrashCamera();
   resetRunStats();
-  G.currentScreen = 'playing';
   G.started = true;
   G.ended = false;
   G.gearbox = initialGearboxState();
@@ -79,28 +76,21 @@ export function startGame(): void {
     bikeThirdPersonRig.applyWalk(0);
   }
   G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
-  resetSlowMo();
-  resetWeather();
-  resetAmbulance();
+  clearRunEffects();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
   // Кусок, не дописанный до аварии/выхода, зачисляем до обнуления заезда.
-  creditRunMileage();
+  creditRunDistance();
   resetRunMileage();
-  creditRunBiomeDistance();
-  creditSeasonPassDistance();
   resetRunPlayerStats();
   resetDriftSmoke();
   resetRun(G, START_LANE);
   resetRunSeasonPass();
   G.laneAssistTarget = null;
   updateBiome(0);
-  if (biomeState) announceBiome(BIOMES[biomeState.dominant] ?? BIOMES[0]);
-  $('jump-live').hidden = true;
-  $('badge-beam').hidden = true;
-  $('badge-oncoming').hidden = true;
+  // Дорога уже объявила въезд в биом: на старте эта плашка не нужна.
   clearFeed();
 
   for (let i = 0; i < NUM_ROADSIDE_SLOTS; i++) {
@@ -166,34 +156,13 @@ export function crashGame(impactSpeedKmh: number): void {
   G.started = false;
   G.gearbox = initialGearboxState();
   G.runIntro = 0;
-  G.currentScreen = 'crash';
-  if (G.audio) {
-    G.audio.playSfx('crash');
-    G.audio.stopRun();
-  }
-  resetSlowMo();
-  resetWeather();
-  resetAmbulance();
-  stopTilt();
+  // Enter и Escape работают сразу, не дожидаясь окна с итогами.
+  enterScreen('crash', renderMainMenu);
+  G.audio.playSfx('crash');
+  leaveRun();
   if (navigator.vibrate) navigator.vibrate(40);
-
-  creditRunMileage();
-  creditRunBiomeDistance();
-  creditSeasonPassDistance();
-  savePlayerStats(true);
-  const earned = creditRun(G.score, G.bankedOrderRun);
-  G.bankPoints += earned;
-  G.bankedOrderRun = 0;
-  saveGarage();
+  const earned = bankRun();
   G.roads.persist();
-
-  $('hud').hidden = true;
-  $('tp-hud').hidden = true;
-  $('controls').hidden = true;
-  $('jump-live').hidden = true;
-  $('badge-beam').hidden = true;
-  $('badge-oncoming').hidden = true;
-  clearFeed();
 
   beginCrashCamera();
   startCrash(impactSpeedKmh, () => showResults(earned));
@@ -219,6 +188,7 @@ function showResults(earned: number, scrub: number | null = null): void {
   const index = scrub === null ? last : Math.round(scrub * last);
   const at = index / Math.max(1, last);
   showScreen(
+    'crash',
     'sheet',
     sheet({
       title: 'Авария',
@@ -254,6 +224,6 @@ function showResults(earned: number, scrub: number | null = null): void {
         button({ label: 'В главное меню', onClick: renderMainMenu }),
       ],
     }),
-    { tone: 'danger', live: true }
+    { tone: 'danger', live: true, onBack: renderMainMenu }
   );
 }

@@ -3,14 +3,14 @@
  * -------------------------------------------------------------------------
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
-import { type Html, button, chip, html, page, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
+import { type Html, button, chip, html, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.js';
 import { canCustomizeBike } from '../customization/index.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
-import { showScreen } from './screen.js';
+import { showPage } from './screen.js';
 import { getPlayerStats, trackBikeBought } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
 import { bikeCatalog, customColors, getBikeEffectiveStats, ownedBikes, saveGarage, tuningCatalog } from '../catalog.js';
@@ -18,6 +18,7 @@ import { getBikeCustomization, setBikeCustomization } from '../customization/sto
 import { renderMainMenu } from './mainMenu.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview } from '../shopPreview.js';
+import { pay } from '../wallet.js';
 
 interface ShopBike {
   id: string;
@@ -31,8 +32,6 @@ interface ShopBike {
 }
 
 export function renderShop(): void {
-  G.currentScreen = 'shop';
-
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
   // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
   // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
@@ -95,8 +94,7 @@ export function renderShop(): void {
     renderShop();
   };
   const buy = () => {
-    if (ownedBikes.includes(previewBike.id) || G.bankPoints < previewBike.price || previewLockReason) return;
-    G.bankPoints -= previewBike.price;
+    if (ownedBikes.includes(previewBike.id) || previewLockReason || !pay(previewBike.price)) return;
     ownedBikes.push(previewBike.id);
     G.audio.playSfx('purchase');
     trackBikeBought();
@@ -201,15 +199,13 @@ export function renderShop(): void {
     );
   }
 
-  showScreen(
-    'page',
-    page({
-      title: 'Гараж',
-      onBack: renderMainMenu,
-      aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
-      pad: false,
-      className: 'shop-page',
-      body: html`<div class="shop-grid">
+  showPage('shop', {
+    title: 'Гараж',
+    onBack: renderMainMenu,
+    aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+    pad: false,
+    className: 'shop-page',
+    body: html`<div class="shop-grid">
       <ul class="ds-select-list shop-list" aria-label="Мотоциклы">${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
@@ -231,10 +227,9 @@ export function renderShop(): void {
         ${paint}
       </div>
     </div>`,
-      note: statusLine,
-      actions: html`<div class="shop-actions">${actionBtn}${customizeBtn}</div>`,
-    })
-  );
+    note: statusLine,
+    actions: html`<div class="shop-actions">${actionBtn}${customizeBtn}</div>`,
+  });
 
   openShopPreview(previewBike.id);
 }

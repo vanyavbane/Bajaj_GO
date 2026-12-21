@@ -3,10 +3,9 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { type Html, chip, html, page } from '@bajajgo/design';
+import { type Html, chip, html } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
-import { G } from '../state.js';
-import { showScreen } from './screen.js';
+import { showPage } from './screen.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 import type { AchievementDef } from '../achievements.js';
 import { getPlayerStats } from '../playerStats.js';
@@ -31,8 +30,6 @@ function achievementValueText(def: AchievementDef, value: number): string {
 }
 
 export function renderAchievements(): void {
-  G.currentScreen = 'achievements';
-
   const stats = getPlayerStats();
   const progress: AchievementProgressItem[] = Array.isArray(stats.achievements) ? stats.achievements : [];
   const byId = new Map<string, AchievementProgressItem>(progress.map((p) => [p.id, p]));
@@ -84,13 +81,10 @@ export function renderAchievements(): void {
   });
 
   const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
-  showScreen(
-    'page',
-    page({
-      title: 'Достижения',
-      onBack: renderMainMenu,
-      aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
-      body: html`<div class="ach-grid">${tiles}</div>`,
-    })
-  );
+  showPage('achievements', {
+    title: 'Достижения',
+    onBack: renderMainMenu,
+    aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
+    body: html`<div class="ach-grid">${tiles}</div>`,
+  });
 }

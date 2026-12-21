@@ -4,10 +4,10 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, html, page, swatch } from '@bajajgo/design';
+import { button, html, swatch } from '@bajajgo/design';
 import { outfitParts } from '../outfitRig.js';
 import { G } from '../state.js';
-import { showScreen } from './screen.js';
+import { showPage } from './screen.js';
 import {
   applyOutfit,
   clampOutfitToAchievements,
@@ -194,13 +194,7 @@ export function renderOutfit(): void {
   startOutfitPreview(canvas instanceof HTMLCanvasElement ? canvas : null);
 }
 
-function leaveOutfit(): void {
-  disposeOutfitPreview();
-  renderMainMenu();
-}
-
 function drawOutfit(): void {
-  G.currentScreen = 'outfit';
   const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
   const current = clampOutfitToAchievements(rawOutfit);
   if (
@@ -238,15 +232,13 @@ function drawOutfit(): void {
     drawOutfit();
   };
 
-  showScreen(
-    'page',
-    page({
-      title: 'Экипировка',
-      onBack: leaveOutfit,
-      pad: false,
-      note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
-      actions: button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: reset }),
-      body: html`
+  showPage('outfit', {
+    title: 'Экипировка',
+    onBack: renderMainMenu,
+    pad: false,
+    note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
+    actions: button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: reset }),
+    body: html`
       <div class="outfit-body">
         <div class="outfit-left">
           ${cats.map((cat) => {
@@ -272,6 +264,5 @@ function drawOutfit(): void {
           </div>
         </div>
       </div>`,
-    })
-  );
+  });
 }

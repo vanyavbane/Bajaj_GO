@@ -15,6 +15,7 @@ import type { BikeStats, ColorSwatch, EffectiveStats, TuningRecord, TuningUpgrad
 import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
 import { consumeFreeTuningToken, getFreeTuningTokens } from './seasonPass.js';
+import { loadWallet, pay } from './wallet.js';
 import { getTireGripMult, getTireType } from './customization/store.js';
 
 export let ownedBikes: string[];
@@ -397,8 +398,7 @@ export function initCatalog(): void {
   ];
 
   // Деньги, гараж и выбранный байк. Старые сохранения со списком ns125 работают как есть.
-  const storedBank = Number(readStorage('bajajGO_bank'));
-  G.bankPoints = Number.isFinite(storedBank) && storedBank > 0 ? Math.floor(storedBank) : 0;
+  loadWallet();
   const rawOwned = readSave('bajajGO_owned', OwnedBikes, [STARTER_BIKE_ID]);
   ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
@@ -470,8 +470,7 @@ export function purchaseUpgrade(
     return { ok: true, free: true };
   }
   const price = getUpgradePrice(bike, upg);
-  if (G.bankPoints < price) return { ok: false, missing: shortfall(price, G.bankPoints) };
-  G.bankPoints -= price;
+  if (!pay(price)) return { ok: false, missing: shortfall(price, G.bankPoints) };
   rec.owned.push(upg.id);
   rec.installed.push(upg.id);
   saveGarage();
@@ -574,8 +573,6 @@ export function selectedBike(): BikeStats {
 }
 
 export function saveGarage(): void {
-  if (!Number.isFinite(G.bankPoints) || G.bankPoints < 0) G.bankPoints = 0;
-  writeStorage('bajajGO_bank', String(Math.floor(G.bankPoints)));
   writeJsonStorage('bajajGO_owned', ownedBikes);
   writeStorage('bajajGO_selected', G.selectedBikeId);
   writeJsonStorage('bajajGO_lighting', G.graphics);

@@ -13,19 +13,16 @@ import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
+import { leaveRun } from './runEnd.js';
 import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
-import { SEASON_PASS_LEVELS, creditSeasonPassDistance, getSeasonPass } from '../seasonPass.js';
+import { SEASON_PASS_LEVELS, getSeasonPass } from '../seasonPass.js';
 import { biomeRouteText } from '../biome.js';
-import { resetAmbulance } from '../ambulance/index.js';
-import { creditRunBiomeDistance, getPlayerStats, savePlayerStats } from '../playerStats.js';
-import { creditRunMileage, getBikeMileage } from '../mileage.js';
-import { clearFeed, resetSlowMo } from '../effects.js';
+import { getPlayerStats } from '../playerStats.js';
+import { getBikeMileage } from '../mileage.js';
 import { getBikeEffectiveStats, selectedBike, tuningCatalog } from '../catalog.js';
-import { stopTilt } from '../controls/tilt.js';
-import { resetWeather } from '../weather.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { renderCameraSettings } from '../camera/settings.js';
@@ -33,8 +30,6 @@ import { closeShopPreview } from '../shopPreview.js';
 import { graphicsLabel } from '../graphics.js';
 
 declare const __BUILD_TIME__: string | undefined;
-
-const $ = G.$;
 
 /** Подпись сборки: время сборки Vite или «сборка dev». */
 const builtAt = buildStamp();
@@ -54,31 +49,13 @@ function buildStamp(): string {
 }
 
 export function renderMainMenu(): void {
-  // Пробег заезда дописывается в счётчик выбранного мотоцикла и на выходе
-  // в меню, и в аварии: оба пути ведут сюда.
-  creditRunMileage();
-  creditRunBiomeDistance();
-  creditSeasonPassDistance();
-  savePlayerStats(true);
+  leaveRun();
   closeShopPreview();
   resetCrash();
   endCrashCamera();
   disposeOutfitPreview();
-  G.currentScreen = 'main';
   G.started = false;
   G.ended = false;
-  stopTilt();
-  $('hud').hidden = true;
-  $('tp-hud').hidden = true;
-  $('controls').hidden = true;
-  $('jump-live').hidden = true;
-  $('badge-beam').hidden = true;
-  $('badge-oncoming').hidden = true;
-  clearFeed();
-  resetSlowMo();
-  resetWeather();
-  resetAmbulance();
-  G.audio.stopRun();
 
   const b = selectedBike();
   const eff = getBikeEffectiveStats(b.id);
@@ -90,6 +67,7 @@ export function renderMainMenu(): void {
   const season = getSeasonPass();
 
   showScreen(
+    'main',
     'main',
     hubScreen({
       start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText(), onClick: startGame }),
@@ -107,7 +85,7 @@ export function renderMainMenu(): void {
           index: 3,
           label: 'Настройки',
           meta: `графика: ${String(graphicsLabel || '').toLowerCase()}`,
-          onClick: () => renderSettings('graphics', 'menu'),
+          onClick: () => renderSettings(),
         }),
       ],
       status: [

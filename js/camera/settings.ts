@@ -1,9 +1,9 @@
-import { button, html, page, slider } from '@bajajgo/design';
+import { button, html, slider } from '@bajajgo/design';
 import * as THREE from 'three';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { G } from '../state.js';
-import { showScreen } from '../ui/screen.js';
+import { showPage } from '../ui/screen.js';
 import {
   CAM_FOV_DEFAULT,
   CAM_FOV_MAX,
@@ -120,21 +120,17 @@ export function renderCameraPreview(now: number): void {
   G.camera.updateMatrixWorld(true);
 }
 
-export function leaveCameraSettings(): void {
+function leaveCameraSettings(): void {
   camPreviewActive = false;
   if (camPreviewRenderer && camPreviewRenderer.domElement.parentElement) {
     camPreviewRenderer.domElement.parentElement.removeChild(camPreviewRenderer.domElement);
   }
-  // Возвращаем экран в корректное состояние, чтобы Esc снова работал
-  // как пауза/возврат, а не как повторный выход из настроек.
-  G.currentScreen = G.started && !G.ended ? 'playing' : 'main';
   const fn = camPreviewReturn;
   camPreviewReturn = null;
   if (fn) fn();
 }
 
 export function renderCameraSettings(returnFn: () => void): void {
-  G.currentScreen = 'camsettings';
   camPreviewReturn = returnFn;
   camPreviewActive = true;
   camPreviewLastFrame = 0;
@@ -162,17 +158,15 @@ function drawCameraSettings(status = ''): void {
     drawCameraSettings('Сброшено по умолчанию');
   };
 
-  showScreen(
-    'page',
-    page({
-      title: 'Камера · первое лицо',
-      onBack: leaveCameraSettings,
-      note: html`Профиль: <b>${b.name}</b> · только для кокпита`,
-      actions: [
-        button({ icon: 'arrow-counterclockwise', label: 'По умолчанию', onClick: reset }),
-        button({ variant: 'primary', icon: 'check-lg', label: 'Применить', onClick: apply }),
-      ],
-      body: html`<div class="cam-settings-body">
+  showPage('camsettings', {
+    title: 'Камера · первое лицо',
+    onBack: leaveCameraSettings,
+    note: html`Профиль: <b>${b.name}</b> · только для кокпита`,
+    actions: [
+      button({ icon: 'arrow-counterclockwise', label: 'По умолчанию', onClick: reset }),
+      button({ variant: 'primary', icon: 'check-lg', label: 'Применить', onClick: apply }),
+    ],
+    body: html`<div class="cam-settings-body">
         <div class="cam-settings-col">
           ${slider({
             label: 'Угол обзора (FOV)',
@@ -209,6 +203,5 @@ function drawCameraSettings(status = ''): void {
           </div>
         </div>
       </div>`,
-    })
-  );
+  });
 }

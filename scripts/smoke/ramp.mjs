@@ -29,7 +29,7 @@ export default async function ramp(t) {
           'трамплин на ' +
             Math.round(ramp.s) +
             ' не подбросил байк' +
-            (G.uiModal ? ' (открыто окно: ' + G.modalKind + ')' : '')
+            (G.uiModal ? ' (открыто окно: ' + G.currentScreen + ')' : '')
         );
       await play(3000);
     }

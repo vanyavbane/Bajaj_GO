@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { type Html, button, html, render } from '@bajajgo/design';
 import { G } from '../state.js';
+import { syncControlUi } from '../controls/ui.js';
 import { hideScreen, showScreen } from '../ui/screen.js';
 
 const $ = G.$;
@@ -13,22 +14,20 @@ let toastTimer = 0;
 
 /**
  * Открывает шторку поверх заезда (разметка — sheet() пакета).
- * `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак.
+ * `onBack` — куда ведёт Escape; у аварии и пустого бака его нет: надо выбрать.
  */
-export function openModal(view: Html, kind: 'exit' | 'critical' = 'exit', opts: { tone?: 'danger' } = {}): void {
+export function openModal(view: Html, opts: { tone?: 'danger'; onBack?: () => void } = {}): void {
   G.uiModal = true;
-  G.modalKind = kind;
-  showScreen('sheet', view, opts);
+  showScreen('modal', 'sheet', view, opts);
 }
 
 /** Закрывает окно и возвращает HUD заезда. */
 export function closeOverlayToGame(): void {
   G.uiModal = false;
-  G.modalKind = '';
   hideScreen();
   if (G.started && !G.ended) {
     $('hud').hidden = false;
-    $('controls').hidden = false;
+    syncControlUi();
   }
   G.lastTime = performance.now();
 }

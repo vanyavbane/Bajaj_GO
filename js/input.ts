@@ -1,15 +1,11 @@
 import { G } from './state.js';
-import { DRIVE_KEYS, isCameraKey, isCameraLetter, isHighBeamKey, isPauseKey } from './shortcuts.js';
+import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isPauseKey } from './shortcuts.js';
 import type { DriveKey } from './shortcuts.js';
-import { leaveBikeCustomization } from './ui/customizeBike.js';
-import { leaveSettings } from './ui/settings/chrome.js';
-import { closeOverlayToGame } from './economy/overlay.js';
 import { togglePause } from './economy/pause.js';
-import { renderMainMenu } from './ui/mainMenu.js';
 import { startGame } from './ui/run.js';
+import { goBack } from './ui/screen.js';
 import { triggerHighBeam } from './highbeam.js';
 import { toggleCameraMode } from './camera/follow.js';
-import { leaveCameraSettings } from './camera/settings.js';
 import { stick } from './controls/state.js';
 
 function isDriveKey(value: string | undefined): value is DriveKey {
@@ -44,70 +40,21 @@ export function initInput(): void {
     const k = e.key.toLowerCase();
 
     if (isDown) {
-      if (G.currentScreen === 'camsettings') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          leaveCameraSettings();
-          return;
-        }
-        if (isCameraLetter(e)) {
-          e.preventDefault();
-          return;
-        }
+      // В настройках из паузы Escape возвращает на шаг назад, а не в заезд.
+      const closes = e.key === 'Escape' || (G.uiModal && isPauseKey(e));
+      if (closes && goBack()) {
+        e.preventDefault();
+        return;
       }
-
-      if (G.currentScreen === 'settings') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          leaveSettings();
-          return;
-        }
+      if (isPauseKey(e) && G.started && !G.ended && !G.uiModal) {
+        e.preventDefault();
+        togglePause();
+        return;
       }
-
-      if (isPauseKey(e)) {
-        if (G.uiModal) {
-          if (G.modalKind === 'exit') {
-            e.preventDefault();
-            closeOverlayToGame();
-          }
-          return;
-        }
-        if (G.started && !G.ended) {
-          e.preventDefault();
-          togglePause();
-          return;
-        }
-      }
-
-      if (G.currentScreen === 'crash') {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          startGame();
-          return;
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          renderMainMenu();
-          return;
-        }
-      } else if (G.currentScreen === 'shop') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          renderMainMenu();
-          return;
-        }
-      } else if (G.currentScreen === 'customize') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          leaveBikeCustomization();
-          return;
-        }
-      } else if (G.currentScreen === 'seasonPass') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          renderMainMenu();
-          return;
-        }
+      if (e.key === 'Enter' && G.currentScreen === 'crash') {
+        e.preventDefault();
+        startGame();
+        return;
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
@@ -116,14 +63,7 @@ export function initInput(): void {
         e.preventDefault();
         return;
       }
-      const cameraOpen =
-        !G.paused &&
-        !G.uiModal &&
-        !G.ended &&
-        G.currentScreen !== 'shop' &&
-        G.currentScreen !== 'customize' &&
-        G.currentScreen !== 'camsettings' &&
-        G.currentScreen !== 'settings';
+      const cameraOpen = G.currentScreen === 'playing' || G.currentScreen === 'main';
       if (cameraOpen && isCameraKey(e)) {
         toggleCameraMode();
         e.preventDefault();
