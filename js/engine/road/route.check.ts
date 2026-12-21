@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Маршрут по одометру (RouteView) и пройденный путь (Trip).
  *
@@ -13,7 +13,6 @@ import type { Ride } from './network.ts';
 import { RouteView } from './route.ts';
 import { Trip } from './trip.ts';
 
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);
 const MKAD = biomeIndexOf('mkad');
 const AHEAD = 480;
@@ -80,7 +79,7 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   assertContiguous(route2, 'прямо');
   assert(!route2.all().some((leg) => leg.road.kind === 'ramp'), 'в своей полосе съезда на маршруте нет');
 
-  log?.(`route: стыки держатся (худший ${worstExit.toFixed(4)} м)`);
+  log(`route: стыки держатся (худший ${worstExit.toFixed(4)} м)`);
 }
 
 /* ---------- carry: перенос lat туда и обратно — тождество ---------- */
@@ -170,4 +169,4 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   );
 }
 
-log?.('route ok');
+log('route ok');

@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Развязка в каждом биоме: зона (zone.ts), узлы и проезд через них.
  *
@@ -17,7 +17,6 @@ import { RoadNetwork } from './network.ts';
 import type { HandoffEvent, Ride } from './network.ts';
 import { headingDelta } from './path.ts';
 
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);
 /** Порог скачка за шаг: выше руля, ниже прошлого бага на клине. */
 const JUMP_M = 0.1;
@@ -155,4 +154,4 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
 }
 
 assert(checked >= 5, `проверено биомов: ${checked}`);
-log?.(`zone ok (${checked} биомов)`);
+log(`zone ok (${checked} биомов)`);

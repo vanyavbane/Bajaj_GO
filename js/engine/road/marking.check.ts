@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Разметка (marking.ts) и полосы на смене биома.
  *
@@ -179,5 +179,4 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   assert(rm.lines.map((line) => line.key).join(',') === 'edgeL,edgeR' && rm.axis == null, 'на съезде только края');
 }
 
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
-log?.('marking: ok');
+log('marking: ok');

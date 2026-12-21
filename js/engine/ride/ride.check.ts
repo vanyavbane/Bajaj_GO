@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Физика байка и правила очков: то, что игрок чувствует руками.
  * Проверяются договорённости, а не формулы: руль не выводит за кромку,
@@ -13,7 +13,6 @@ import type { SteerBody, SteerSpec } from './bike.ts';
 import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
 import { distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
 
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const DT = 1 / 60;
 
 /* ---------- Руль: кромки асфальта держат байк ---------- */
@@ -313,4 +312,4 @@ const DT = 1 / 60;
   assert(shortfall(250, 300) === 0 && shortfall(250, 100.5) === 150, 'нехватка денег округляется вверх');
 }
 
-log?.('motion ok');
+log('motion ok');

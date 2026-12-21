@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
-import { createCanvasTexture } from '../../render/canvasTexture.js';
+import { plateMaterial } from '../plate.js';
 import { glowTex } from '../../scene.js';
 
 export let trafficGlowMat: THREE.SpriteMaterial | undefined;
@@ -18,6 +18,18 @@ export interface VehicleBounds {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+}
+
+/** Что получает сборщик каждой машины: куда класть детали и что двигается отдельно. */
+export interface VehicleKit {
+  hiDetail: THREE.Object3D;
+  loDetail: THREE.Object3D;
+  bodyMat: THREE.Material;
+  wheels: THREE.Group[];
+  frontPivots: THREE.Group[];
+  blinkers: THREE.Object3D[];
+  /** Номер машины в пуле: от него окрас, номер и мелкие отличия. */
+  idx: number;
 }
 
 interface WheelOptions {
@@ -34,18 +46,6 @@ interface DoorOptions {
 }
 
 const TAU = Math.PI * 2;
-const PLATE_TEXT = [
-  'А123ВС 77',
-  'В456ЕК 50',
-  'Е789МН 99',
-  'К321ОР 47',
-  'М654СТ 78',
-  'Н987УХ 23',
-  'О147АВ 116',
-  'Р258ВЕ 61',
-  'С369КМ 36',
-  'Т741НР 52',
-];
 
 /* ---------- материалы ---------- */
 
@@ -147,30 +147,6 @@ function getHeadGlowMat(): THREE.SpriteMaterial {
     trafficGlowMat = headGlowMat;
   }
   return headGlowMat;
-}
-
-const plateMats = new Map<string, THREE.MeshStandardMaterial>();
-function plateMaterial(idx: number, yellow: boolean): THREE.MeshStandardMaterial {
-  const key = (yellow ? 'y' : 'w') + (idx % PLATE_TEXT.length);
-  let mat = plateMats.get(key);
-  if (!mat) {
-    const text = PLATE_TEXT[idx % PLATE_TEXT.length] ?? 'А123ВС 77';
-    const tex = createCanvasTexture(256, 64, (ctx, w, h) => {
-      ctx.fillStyle = yellow ? '#f2c200' : '#f5f5f5';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = yellow ? '#3a2c00' : '#181818';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      ctx.fillStyle = '#111111';
-      ctx.font = 'bold 38px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 2);
-    });
-    mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1 });
-    plateMats.set(key, mat);
-  }
-  return mat;
 }
 
 /* ---------- геометрия ---------- */

@@ -59,7 +59,7 @@ interface Vec3Like {
   z: number;
 }
 
-type RibbonRow = [Vec3Like, Vec3Like, number];
+export type RibbonRow = [Vec3Like, Vec3Like, number];
 type QuadPoints = [Vec3Like, Vec3Like, Vec3Like, Vec3Like];
 
 interface RibbonRun {
@@ -105,7 +105,7 @@ export const chunkMats: {
 const TEX_LEN_M = 350;
 
 /** Лента по рядам: каждый ряд — [левая точка, правая точка, s]. Нормаль вверх. */
-function ribbon(rows: RibbonRow[], material: THREE.Material, group: THREE.Group, receive = true): void {
+export function ribbon(rows: RibbonRow[], material: THREE.Material, group: THREE.Group, receive = true): void {
   if (rows.length < 2) return;
   const pos = new Float32Array(rows.length * 6);
   const uv = new Float32Array(rows.length * 4);

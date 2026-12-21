@@ -45,14 +45,14 @@ function buildModel(): AmbulanceModel {
   const loDetail = new THREE.Group();
   root.add(hiDetail, loDetail);
 
-  const wheels: THREE.Object3D[] = [];
-  const frontPivots: THREE.Object3D[] = [];
+  const wheels: THREE.Group[] = [];
+  const frontPivots: THREE.Group[] = [];
   const blinkers: THREE.Object3D[] = [];
   const bodyMat = paint(0xf4f5f7);
   const redMat = paint(0xd32f2f);
   const crossMat = new THREE.MeshBasicMaterial({ color: 0xd32f2f, toneMapped: false });
 
-  const bounds = buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, 91, true, false);
+  const bounds = buildGazelle({ hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx: 91 }, true, false);
 
   // Красная полоса по бортам и красный крест — скорая, а не обычный фургон.
   const halfW = bounds.halfWidth;

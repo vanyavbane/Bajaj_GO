@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
 import {
   ONCOMING_PARAMS,
@@ -15,8 +15,6 @@ import {
   stepOncomingManeuver,
   stepOncomingTumble,
 } from './oncoming.ts';
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 
 /* ---------- Дистанции ---------- */
 assert(!inFlashRange(19) && inFlashRange(20) && inFlashRange(80) && !inFlashRange(81), 'окно моргания 20–80 м');
@@ -131,4 +129,4 @@ assert(
 );
 assert(!reused.knocked && reused.tumbleLateral === ONCOMING_PARAMS.tumbleLateral, 'сброс чистит следы удара скорой');
 
-log?.('oncoming ok');
+log('oncoming ok');

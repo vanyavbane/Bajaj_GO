@@ -16,6 +16,7 @@ import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
+import { waterTexture } from './waterTexture.js';
 import { hash01 } from './place.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 import { playerInTunnel } from '../atmosphere.js';
@@ -153,28 +154,7 @@ export function initEmbankmentDecor(): void {
   const winEmissive5 = facadeWindowEmissiveTexture(5);
   const winEmissive4 = facadeWindowEmissiveTexture(4);
 
-  const waterTex = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#1d3a5c';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 260; i++) {
-        const y = fxRandom() * h;
-        const x = fxRandom() * w;
-        const len = 8 + fxRandom() * 30;
-        ctx.strokeStyle = `rgba(150,200,240,${0.05 + fxRandom() * 0.16})`;
-        ctx.lineWidth = 1 + fxRandom() * 2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3);
-        ctx.stroke();
-      }
-    },
-    6,
-    6
-  );
-  waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
+  const waterTex = waterTexture('#1d3a5c', '150,200,240', 6, 6);
 
   const cobbleTex = createCanvasTexture(
     256,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { FRONT_Z, SIDES, bx, cl, torus } from './kit.js';
-import { getPlateMat } from '../../render/canvasTexture.js';
+import { plateFor } from '../plate.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../../bike.js';
 
 /** Рама, мотор, вилка, бак, сиденье и руль одной версии. */
@@ -410,7 +410,7 @@ export function buildSeatTail(tp: THREE.Object3D, spec: BikeSpec): void {
       if (spec.spoiler) bx(tp, tankMat, 0.4, 0.04, 0.24, 0, 1.14, 0.92, 0.4);
     }
   }
-  bx(tp, getPlateMat(spec.id), 0.2, 0.1, 0.018, 0, 0.75, 1.04, -0.18);
+  bx(tp, plateFor(spec.id), 0.2, 0.1, 0.018, 0, 0.75, 1.04, -0.18);
   bx(tp, M.chrome, 0.22, 0.02, 0.03, 0, 0.805, 1.04, -0.18);
   for (const s of SIDES) {
     bx(tp, M.drlMat, 0.035, 0.016, 0.02, s * 0.08, 0.81, 1.03);

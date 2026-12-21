@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Трафик: дистанция до машины впереди и шаг по полосе.
  * Раньше у машин не было дистанции: одна полоса — одна скорость, и машины,
@@ -7,8 +7,6 @@ import { assert } from '../check.ts';
  */
 import { FOLLOW_LOOK_M, MIN_GAP_M, followSpeed } from './traffic.ts';
 import { worldMeters } from '../ride/bike.ts';
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 
 /* ---------- Правила ---------- */
 assert(followSpeed(90, null, 0) === 90, 'впереди свободно — своя скорость');
@@ -51,4 +49,4 @@ for (const [fast, slow, start] of [
   );
 }
 
-log?.('traffic ok');
+log('traffic ok');

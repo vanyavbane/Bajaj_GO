@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 import { Path, bend, headingDelta, sidestep, straight } from './path.ts';
 import { INTERCHANGE, divergeGap, hump, layInterchange, rampBlend, rampLaneOpen } from './interchange.ts';
 
@@ -150,4 +150,4 @@ for (const heading of [0, 0.4, -0.7, 2.1]) {
   assert(rampBlend(ix, 0) === 0 && rampBlend(ix, ix.rampMergeS) === 1, `${tag}: смесь биомов 0 у клина, 1 у слияния`);
 }
 
-(globalThis as { console?: { log: (message: string) => void } }).console?.log('interchange ok');
+log('interchange ok');

@@ -4,13 +4,12 @@
 // сколько раз перерисовано небо и собран PMREM, кадр p50/p95/p99/макс,
 // цену смены уровня автокачества и профиль шагов кадра (B.frameProfile).
 // Запуск: npm run frames [-- low|medium|high|ultra]. Цифры — для «до и после».
-import { ensureBuilt, openGame } from './headless.mjs';
+import { ensureBuilt, presetArg, withGame } from './headless.mjs';
 
 ensureBuilt();
 
-const preset = ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
-const { cdp, stop } = await openGame();
-try {
+const preset = presetArg();
+await withGame(async (cdp) => {
   const out = await cdp.evaluate(
     `(() => {
     const B = window.__bajaj, G = B.G;
@@ -53,6 +52,4 @@ try {
   );
   console.log(out);
   if (cdp.errors.length) console.log('ошибки страницы:', cdp.errors.slice(0, 3).join(' | '));
-} finally {
-  await stop();
-}
+});

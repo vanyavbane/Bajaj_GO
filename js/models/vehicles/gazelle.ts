@@ -20,7 +20,7 @@ import {
   roundedRoof,
   tentMat,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
 function buildGazelleCab(
   hiDetail: THREE.Object3D,
@@ -68,13 +68,7 @@ function buildGazelleCab(
 }
 
 export function buildGazelle(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Object3D[],
-  frontPivots: THREE.Object3D[],
-  blinkers: THREE.Object3D[],
-  idx: number,
+  { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx }: VehicleKit,
   isVan: boolean,
   roofMarkers = true
 ): VehicleBounds {

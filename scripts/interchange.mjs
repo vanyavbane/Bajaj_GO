@@ -5,11 +5,12 @@
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openGame } from './headless.mjs';
+import { DRIVER } from './drive.mjs';
+import { report, withGame } from './headless.mjs';
 
 /** Код сценария внутри страницы. Возвращает след и итог одного проезда. */
 const DRIVE = `async (mode) => {
-  const B = window.__bajaj, G = B.G;
+  ${DRIVER}
   const now = () => B.clock();
   const sleep = async (ms) => {
     B.fastForward(ms / 1000);
@@ -18,15 +19,7 @@ const DRIVE = `async (mode) => {
   B.view('third');
   B.startGame();
   await sleep(300);
-  const ix = G.roads.interchange();
-  const branch = ix.zone.branch;
-  const withLanes = G.roads.withLanes(G.playerS);
-  const startLat = mode === 'exit'
-    ? (branch.side === -1 ? -Math.abs(withLanes.at(-1).offset) : withLanes.at(-1).offset)
-    : withLanes[0].offset;
-  B.teleport(G.playerS + ix.divergeIn - 150, startLat);
-  G.speed = 100;
-  B.setKeys({ gas: true, brake: false, left: false, right: false });
+  const { ix, branch } = approach(mode, 100);
   // Позиция байка обновится только в следующем кадре: телепорт — не скачок.
   await sleep(250);
   const startHeading = G.roads.embed(G.playerS, 0).heading;
@@ -42,15 +35,7 @@ const DRIVE = `async (mode) => {
   while (now() - t0 < 45000) {
     G.accidentCooldown = 5;
     const road = G.roads.net.get(G.roads.ride.roadId);
-    const sec = G.roads.section(G.playerS);
-    const aux = sec.lanes.find((l) => l.aux);
-    const core = sec.lanes.filter((l) => l.direction === 'with' && !l.aux);
-    let want = mode === 'exit'
-      ? (aux && aux.aux === 'decel' ? aux.offset : core.at(-1).offset)
-      : core[0].offset;
-    if (road.kind === 'ramp') want = 0;
-    if (aux && aux.aux === 'accel') want = core.at(-1).offset;
-    B.setKeys({ right: G.laneOffset < want - 0.35, left: G.laneOffset > want + 0.35 });
+    const aux = steer(mode, road);
     const p = G.bikeRoot.position;
     const here = { x: p.x, y: p.y, z: p.z, t: now() };
     if (prev) {
@@ -113,9 +98,8 @@ function saveShot(name, dataUrl) {
   return writeFile(file, Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')).then(() => file);
 }
 
-const { cdp, stop } = await openGame();
 const failures = [];
-try {
+await withGame(async (cdp) => {
   for (const mode of ['exit', 'straight']) {
     const run = await cdp.evaluate(`(${DRIVE})(${JSON.stringify(mode)})`, 60000);
     const files = {};
@@ -141,12 +125,5 @@ try {
       }
     }
   }
-} finally {
-  cdp.ws.close();
-  await stop();
-}
-if (failures.length) {
-  console.error('ПРОВАЛ:\n' + failures.join('\n'));
-  process.exit(1);
-}
-console.log('развязка ok');
+});
+report('развязка', failures);

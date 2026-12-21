@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 import { BIOME_NEXT, BIOMES, laneLayoutOf, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
 import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from '../road/lanes.ts';
 import { stepTrafficCar } from '../traffic/traffic.ts';
@@ -183,4 +183,4 @@ const merged = stepTrafficCar(
 );
 assert(merged.s > 10 && !merged.oncoming, 'на съезде бывшая встречная едет вперёд и перестраивается');
 
-(globalThis as { console?: { log: (message: string) => void } }).console?.log('biome catalog ok');
+log('biome catalog ok');

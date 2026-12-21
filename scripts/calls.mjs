@@ -5,13 +5,12 @@
 //   по проходам — тени, зеркало мокрой дороги, сцена, маска байка, постобработка;
 //   по источникам — трафик, асфальт, декор, байк, облака и т.д. (основной проход).
 // Запуск: npm run calls [-- low|medium|high|ultra]. Правило — docs/GRAPHICS.md, п. 8.
-import { ensureBuilt, openGame } from './headless.mjs';
+import { ensureBuilt, presetArg, withGame } from './headless.mjs';
 
 ensureBuilt();
 
-const preset = ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
-const { cdp, stop } = await openGame();
-try {
+const preset = presetArg();
+await withGame(async (cdp) => {
   const out = await cdp.evaluate(
     `(() => {
     const B = window.__bajaj, G = B.G, r = G.renderer;
@@ -72,6 +71,4 @@ try {
   );
   console.log(out);
   if (cdp.errors.length) console.log('ошибки страницы:', cdp.errors.slice(0, 3));
-} finally {
-  await stop();
-}
+});

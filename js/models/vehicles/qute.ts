@@ -1,7 +1,6 @@
 /* =========================================================================
  * ТРАФИК: Qute в потоке
  * ========================================================================= */
-import type * as THREE from 'three';
 import { G } from '../../state.js';
 import {
   addArch,
@@ -18,17 +17,17 @@ import {
   cylY,
   roundedRoof,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
-export function buildQute(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Group[],
-  frontPivots: THREE.Group[],
-  blinkers: THREE.Object3D[],
-  idx: number
-): VehicleBounds {
+export function buildQute({
+  hiDetail,
+  loDetail,
+  bodyMat,
+  wheels,
+  frontPivots,
+  blinkers,
+  idx,
+}: VehicleKit): VehicleBounds {
   const w = 1.44;
   const halfW = w / 2;
   const L = 2.75;

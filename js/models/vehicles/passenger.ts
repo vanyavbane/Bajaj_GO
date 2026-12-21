@@ -1,7 +1,6 @@
 /* =========================================================================
  * ТРАФИК: легковые: седан, хэтчбек, кроссовер, такси, внедорожник
  * ========================================================================= */
-import type * as THREE from 'three';
 import { G } from '../../state.js';
 import {
   addArch,
@@ -19,7 +18,7 @@ import {
   roundedRoof,
   taxiSignMat,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
 type PassengerKey = 'sedan' | 'hatchback' | 'crossover' | 'taxi' | 'suv';
 
@@ -106,14 +105,7 @@ export const PASSENGER_SPECS: Readonly<Record<PassengerKey, PassengerSpec>> = {
 };
 
 export function buildPassenger(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Group[],
-  frontPivots: THREE.Group[],
-  blinkers: THREE.Object3D[],
-  _type: PassengerKey,
-  idx: number,
+  { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx }: VehicleKit,
   spec: PassengerSpec
 ): VehicleBounds {
   const { w, L, roof, r, ww, zF, zR, cabH, cabLen, cabZ, style } = spec;

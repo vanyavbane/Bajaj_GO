@@ -28,6 +28,27 @@ export interface BranchSpec {
   readonly shape?: Partial<InterchangeShape>;
 }
 
+/** Съезд 45° без моста: левый и правый — зеркало друг друга. */
+const TURN_45 = {
+  angleRad: Math.PI / 4,
+  rampLanes: 1,
+  hasOverpass: false,
+  shape: {
+    taper: 60,
+    decel: 80,
+    peel: 140,
+    peelShift: 14,
+    goreGap: 3.8,
+    run: 25,
+    turn: 220,
+    out: 30,
+    accel: 130,
+    merge: 70,
+    rise: 0,
+    bLead: 50,
+  },
+};
+
 export const BRANCH_SPECS: Readonly<Record<BranchKind, BranchSpec>> = {
   'right-90': {
     kind: 'right-90',
@@ -57,48 +78,8 @@ export const BRANCH_SPECS: Readonly<Record<BranchKind, BranchSpec>> = {
       bLead: 50,
     },
   },
-  'right-45': {
-    kind: 'right-45',
-    side: 1,
-    angleRad: Math.PI / 4,
-    rampLanes: 1,
-    hasOverpass: false,
-    shape: {
-      taper: 60,
-      decel: 80,
-      peel: 140,
-      peelShift: 14,
-      goreGap: 3.8,
-      run: 25,
-      turn: 220,
-      out: 30,
-      accel: 130,
-      merge: 70,
-      rise: 0,
-      bLead: 50,
-    },
-  },
-  'left-45': {
-    kind: 'left-45',
-    side: -1,
-    angleRad: Math.PI / 4,
-    rampLanes: 1,
-    hasOverpass: false,
-    shape: {
-      taper: 60,
-      decel: 80,
-      peel: 140,
-      peelShift: 14,
-      goreGap: 3.8,
-      run: 25,
-      turn: 220,
-      out: 30,
-      accel: 130,
-      merge: 70,
-      rise: 0,
-      bLead: 50,
-    },
-  },
+  'right-45': { kind: 'right-45', side: 1, ...TURN_45 },
+  'left-45': { kind: 'left-45', side: -1, ...TURN_45 },
 };
 
 /**

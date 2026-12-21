@@ -9,6 +9,20 @@ import { createCanvasTexture } from '../render/canvasTexture.js';
 
 type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
+/** Простой щит: цветной заголовок и белая строка под ним. */
+const textBoard =
+  (background: string, color: string, title: string, line: string): Paint =>
+  (ctx, w, h) => {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = color;
+    ctx.font = '900 42px Arial';
+    ctx.fillText(title, 26, 74);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 24px Arial';
+    ctx.fillText(line, 26, 126);
+  };
+
 /** Рисует щиты и указатели. Возвращает их и номера щитов каждого биома. */
 export function buildRoadsideTextures() {
   const billboardTextures: THREE.CanvasTexture[] = [];
@@ -108,46 +122,10 @@ export function buildRoadsideTextures() {
         ctx.font = '900 24px Arial';
         ctx.fillText('QUTE ЮРЫ ВОЛКОВА · 350 КМ/Ч', 48, 174);
       },
-      (ctx, w, h) => {
-        ctx.fillStyle = '#142238';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#4fc3f7';
-        ctx.font = '900 42px Arial';
-        ctx.fillText('ГРУЗОПЕРЕВОЗКИ 24/7', 28, 74);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 24px Arial';
-        ctx.fillText('ИП СОКОЛОВ · БЫСТРО', 28, 126);
-      },
-      (ctx, w, h) => {
-        ctx.fillStyle = '#241236';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#ea80fc';
-        ctx.font = '900 42px Arial';
-        ctx.fillText('VOXEL TUNING', 26, 74);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 24px Arial';
-        ctx.fillText('НУЛЕВИК · КАРБЮРАТОР · ТОРМОЗА', 26, 126);
-      },
-      (ctx, w, h) => {
-        ctx.fillStyle = '#1b3826';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#ffd54f';
-        ctx.font = '900 42px Arial';
-        ctx.fillText('AB_ПОКОС', 24, 74);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 24px Arial';
-        ctx.fillText('Покос участков ДОРОГО', 24, 126);
-      },
-      (ctx, w, h) => {
-        ctx.fillStyle = '#2d1c14';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#ff9e80';
-        ctx.font = '900 42px Arial';
-        ctx.fillText('БЕНЗИН АИ-100', 26, 74);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 24px Arial';
-        ctx.fillText('ДЛЯ ЗАРЯЖЕННЫХ QUTE', 26, 126);
-      },
+      textBoard('#142238', '#4fc3f7', 'ГРУЗОПЕРЕВОЗКИ 24/7', 'ИП СОКОЛОВ · БЫСТРО'),
+      textBoard('#241236', '#ea80fc', 'VOXEL TUNING', 'НУЛЕВИК · КАРБЮРАТОР · ТОРМОЗА'),
+      textBoard('#1b3826', '#ffd54f', 'AB_ПОКОС', 'Покос участков ДОРОГО'),
+      textBoard('#2d1c14', '#ff9e80', 'БЕНЗИН АИ-100', 'ДЛЯ ЗАРЯЖЕННЫХ QUTE'),
     ];
     for (const fn of specs) billboardTextures.push(createCanvasTexture(512, 192, fn));
     if (billboardTextures.length !== PROCEDURAL_BOARDS) {

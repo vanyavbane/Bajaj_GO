@@ -1,10 +1,8 @@
-import { assert } from '../check.ts';
+import { assert, assertNear, log } from '../check.ts';
 /**
  * Коробка: нейтраль, переключения по оборотам, гистерезис и сброс оборотов.
  * Чистые проверки — без DOM, WebAudio и localStorage.
  */
-declare const console: { log(message: string): void };
-
 import {
   GEAR_COUNT,
   GEAR_DOWNSHIFT,
@@ -22,10 +20,6 @@ import {
   type GearboxState,
 } from './gearbox.ts';
 
-function near(a: number, b: number, message: string, eps = 1e-9): void {
-  assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
-}
-
 /** Несколько кадров снимают задержку переключения. */
 function advance(state: GearboxState, speed: number, maxSpeed = 100): GearboxState {
   let next = state;
@@ -41,11 +35,11 @@ for (let gear = 1; gear <= GEAR_COUNT; gear++) {
 
 const idle = initialGearboxState();
 assert(idle.gear === 0 && idle.rpmFrac === RPM_IDLE, 'старт на нейтрали с холостыми');
-near(gearRpmFrac(0, 0), RPM_IDLE, 'нейтраль не крутит тахометр');
-near(gearRpmFrac(1, 0), RPM_LOW, 'первая передача начинается с низких оборотов');
-near(gearRpmFrac(1, GEAR_UPSHIFT[0]), RPM_REDLINE, 'первая передача доходит до красной зоны');
-near(gearRpmFrac(3, GEAR_UPSHIFT[2]), RPM_REDLINE, 'третья передача доходит до красной зоны');
-near(gearRpmFrac(6, 1), RPM_REDLINE, 'шестая передача доходит до красной зоны');
+assertNear(gearRpmFrac(0, 0), RPM_IDLE, 'нейтраль не крутит тахометр');
+assertNear(gearRpmFrac(1, 0), RPM_LOW, 'первая передача начинается с низких оборотов');
+assertNear(gearRpmFrac(1, GEAR_UPSHIFT[0]), RPM_REDLINE, 'первая передача доходит до красной зоны');
+assertNear(gearRpmFrac(3, GEAR_UPSHIFT[2]), RPM_REDLINE, 'третья передача доходит до красной зоны');
+assertNear(gearRpmFrac(6, 1), RPM_REDLINE, 'шестая передача доходит до красной зоны');
 assert(gearRpmFrac(2, 0.2) > gearRpmFrac(2, 0.17), 'обороты растут внутри передачи');
 assert(gearRpmFrac(3, 0.3) < gearRpmFrac(2, 0.3), 'высшая передача на той же скорости крутит тише');
 
@@ -110,4 +104,4 @@ assert(
   'на нейтрали торможения двигателем нет'
 );
 
-console.log('gearbox.check: ok');
+log('gearbox.check: ok');

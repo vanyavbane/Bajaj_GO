@@ -15,8 +15,7 @@ import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
-import { fxRandom } from '../engine/random.js';
-import { createCanvasTexture } from '../render/canvasTexture.js';
+import { waterTexture } from './waterTexture.js';
 import { nightGlowLevel } from '../lighting.js';
 import { BIOMES } from '../engine/world/biomes.js';
 
@@ -50,29 +49,7 @@ export let resetCableBridge: () => void = () => {
 export function initCableBridgeDecor(): void {
   const BRIDGE_INDEX = (BIOMES || []).findIndex((b: { id: string }) => b.id === 'cable_bridge');
 
-  const waterTex = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#18354d';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 240; i++) {
-        const x = fxRandom() * w;
-        const y = fxRandom() * h;
-        const len = 10 + fxRandom() * 34;
-        ctx.strokeStyle = `rgba(150,205,240,${0.04 + fxRandom() * 0.14})`;
-        ctx.lineWidth = 1 + fxRandom() * 2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3);
-        ctx.stroke();
-      }
-    },
-    5,
-    12
-  );
-  waterTex.wrapS = THREE.RepeatWrapping;
-  waterTex.wrapT = THREE.RepeatWrapping;
+  const waterTex = waterTexture('#18354d', '150,205,240', 5, 12);
 
   const mat = (color: number, opacity = 1, extra: THREE.MeshLambertMaterialParameters = {}) =>
     new THREE.MeshLambertMaterial(

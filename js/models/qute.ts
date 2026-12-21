@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 import { box, cylinder } from '../geom.js';
-import { getPlateMat } from '../render/canvasTexture.js';
+import { plateFor } from './plate.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../bike.js';
 
 export let yuraTuningGroup: THREE.Group;
@@ -29,6 +29,13 @@ function mesh(
   m.rotation.set(rx, ry, rz);
   return m;
 }
+
+const WHEELS = [
+  { wx: -0.7, wz: -1.24, front: true },
+  { wx: 0.7, wz: -1.24, front: true },
+  { wx: -0.7, wz: 0.62, front: false },
+  { wx: 0.7, wz: 0.62, front: false },
+];
 
 export function buildQuteExterior() {
   quteExteriorGroup = new THREE.Group();
@@ -151,8 +158,8 @@ export function buildQuteExterior() {
   quteExteriorGroup.add(mesh(box(0.9, 0.05, 0.02), G.M.chrome, 0, 0.6, 1.19));
 
   // Номера и подсветка.
-  quteExteriorGroup.add(mesh(box(0.4, 0.13, 0.02), getPlateMat('qute'), 0, 0.42, -1.9));
-  quteExteriorGroup.add(mesh(box(0.4, 0.13, 0.02), getPlateMat('qute'), 0, 0.42, 1.18));
+  quteExteriorGroup.add(mesh(box(0.4, 0.13, 0.02), plateFor('qute'), 0, 0.42, -1.9));
+  quteExteriorGroup.add(mesh(box(0.4, 0.13, 0.02), plateFor('qute'), 0, 0.42, 1.18));
   for (const lx of [-0.14, 0.14]) {
     quteExteriorGroup.add(mesh(box(0.05, 0.02, 0.02), G.M.drlMat, lx, 0.5, -1.9));
     quteExteriorGroup.add(mesh(box(0.05, 0.02, 0.02), G.M.drlMat, lx, 0.5, 1.18));
@@ -187,12 +194,7 @@ export function buildQuteExterior() {
   }
 
   // Арки колёс: тёмный свод, наружная накладка, брызговик.
-  for (const { wx, wz, front } of [
-    { wx: -0.7, wz: -1.24, front: true },
-    { wx: 0.7, wz: -1.24, front: true },
-    { wx: -0.7, wz: 0.62, front: false },
-    { wx: 0.7, wz: 0.62, front: false },
-  ]) {
+  for (const { wx, wz, front } of WHEELS) {
     quteExteriorGroup.add(mesh(box(0.2, 0.62, 0.78), G.M.mattePlastic, wx * 0.98, 0.5, wz));
     quteExteriorGroup.add(mesh(box(0.06, 0.08, 0.72), tankMat, wx * 1.035, 0.63, wz));
     quteExteriorGroup.add(mesh(box(0.06, 0.28, 0.08), tankMat, wx * 1.035, 0.5, wz - 0.36));
@@ -203,12 +205,7 @@ export function buildQuteExterior() {
     }
   }
 
-  for (const { wx, wz, front } of [
-    { wx: -0.7, wz: -1.24, front: true },
-    { wx: 0.7, wz: -1.24, front: true },
-    { wx: -0.7, wz: 0.62, front: false },
-    { wx: 0.7, wz: 0.62, front: false },
-  ]) {
+  for (const { wx, wz, front } of WHEELS) {
     const pivot = new THREE.Group();
     pivot.position.set(wx, 0.31, wz);
     const wMesh = new THREE.Group();

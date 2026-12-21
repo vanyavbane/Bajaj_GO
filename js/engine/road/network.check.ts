@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
 import { RoadNetwork, ZONE_M } from './network.ts';
 import type { Ride } from './network.ts';
@@ -6,7 +6,6 @@ import { headingDelta } from './path.ts';
 import { Trip } from './trip.ts';
 import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
 
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 const zeros = (): number[] => BIOMES.map(() => 0);
 const MKAD = biomeIndexOf('mkad');
 
@@ -317,7 +316,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   );
 }
 
-log?.('network ok');
+log('network ok');
 
 /* ---------- Узлы живут в своих дорогах ---------- */
 {
@@ -430,5 +429,5 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
     'на B развязка кончается с разгонной полосой'
   );
   assert(net.inJunction(b, hostTo + 50, 100), 'запас margin расширяет развязку');
-  log?.('развязка как место: ok');
+  log('развязка как место: ok');
 }

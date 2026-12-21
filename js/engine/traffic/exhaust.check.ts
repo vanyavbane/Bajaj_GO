@@ -1,10 +1,8 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Выхлоп трафика: доли 30/10 и стабильность броска.
  */
 import { EXHAUST_PARAMS, isTruckTraffic, rollTrafficSmoke, smokeChanceFor } from './exhaust.ts';
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 
 assert(isTruckTraffic('kamaz'), 'КАМАЗ — грузовой');
 assert(isTruckTraffic('truck'), 'фура — грузовая');
@@ -43,4 +41,4 @@ assert(EXHAUST_PARAMS.maxParticles >= 150 && EXHAUST_PARAMS.maxParticles <= 300,
 assert(EXHAUST_PARAMS.spawnMinS > 0 && EXHAUST_PARAMS.spawnMaxS >= EXHAUST_PARAMS.spawnMinS, 'интервал спавна валиден');
 assert(EXHAUST_PARAMS.lifeMaxS > EXHAUST_PARAMS.lifeMinS, 'время жизни валидно');
 
-log?.('exhaust ok');
+log('exhaust ok');

@@ -18,16 +18,10 @@ import {
   cylY,
   roundedRoof,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
 export function buildTruck(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Group[],
-  frontPivots: THREE.Group[],
-  blinkers: THREE.Object3D[],
-  idx: number,
+  { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx }: VehicleKit,
   trailerMat: THREE.Material
 ): VehicleBounds {
   const w = 3.9;

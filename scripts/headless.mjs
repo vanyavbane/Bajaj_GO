@@ -238,3 +238,28 @@ export async function openGame(opts = {}) {
     throw err;
   }
 }
+
+/** Открывает игру, отдаёт её `run` и закрывает, чем бы он ни кончился. */
+export async function withGame(run, opts) {
+  const { cdp, stop } = await openGame(opts);
+  try {
+    return await run(cdp);
+  } finally {
+    cdp.ws.close();
+    await stop();
+  }
+}
+
+/** Итог проверки: список провалов и код 1 или «<имя> ok». */
+export function report(name, failures) {
+  if (failures.length) {
+    console.error('ПРОВАЛ:\n' + failures.join('\n'));
+    process.exit(1);
+  }
+  console.log(name + ' ok');
+}
+
+/** Пресет графики из командной строки: `npm run calls -- low`. */
+export function presetArg() {
+  return ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
+}
