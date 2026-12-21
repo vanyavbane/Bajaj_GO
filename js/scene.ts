@@ -36,6 +36,9 @@ export function initScene(): void {
   G.renderer.shadowMap.type = THREE.PCFShadowMap;
   root.appendChild(G.renderer.domElement);
 
+  /** Одна плитка асфальта, метры. */
+  const ASPHALT_TILE_M = 14;
+
   function createAsphaltMap(): THREE.CanvasTexture {
     const w = 256;
     const h = 256;
@@ -52,12 +55,10 @@ export function initScene(): void {
           ctx.fillStyle = `rgb(${v},${v + 2},${v + 7})`;
           ctx.fillRect(x, y, 2, 2);
         }
-        ctx.fillStyle = 'rgba(14,18,26,0.34)';
-        ctx.fillRect(w * 0.12, 0, w * 0.18, h);
-        ctx.fillRect(w * 0.68, 0, w * 0.18, h);
       },
-      1,
-      26,
+      // Развёртка асфальта — метры мира (roadSurface/chunk.ts).
+      1 / ASPHALT_TILE_M,
+      1 / ASPHALT_TILE_M,
       true
     );
   }

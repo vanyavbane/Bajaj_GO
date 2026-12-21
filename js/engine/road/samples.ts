@@ -16,14 +16,17 @@ export interface ChunkSample {
 const SEAM_EPS = 1e-3;
 
 /**
- * Собирает упорядоченный список точек s для куска [from, to] дороги.
+ * Собирает упорядоченный список точек s для куска [start, end] дороги.
  */
-export function chunkSamples(road: Road, from: number, to: number, maxStep = 2): ChunkSample[] {
+export function chunkSamples(road: Road, start: number, end: number, maxStep = 2): ChunkSample[] {
+  // Разрыв ровно на границе куска: каждый кусок берёт сечение со своей стороны от него.
+  const onNose = (s: number) => road.noses().some((at) => Math.abs(at - s) <= SEAM_EPS);
+  const from = onNose(start) ? start + SEAM_EPS : start;
+  const to = onNose(end) ? end - SEAM_EPS : end;
   const length = to - from;
   if (!(length > 0)) return [{ s: from, breakEdge: false }];
   const steps = Math.max(1, Math.ceil(length / maxStep));
 
-  /** @type {Map<number, boolean>} */
   const points = new Map<number, boolean>();
   const add = (s: number, breakEdge = false) => {
     const clamped = Math.max(from, Math.min(to, s));
@@ -36,19 +39,10 @@ export function chunkSamples(road: Road, from: number, to: number, maxStep = 2):
   }
 
   // Точные разрывы сечения от узлов diverge/merge на этой дороге.
-  for (const j of road.junctions) {
-    if (j.kind === 'diverge' && j.host === road) {
-      const g = j.goreS;
-      if (g > from + SEAM_EPS && g < to - SEAM_EPS) {
-        add(g - SEAM_EPS, false);
-        add(g + SEAM_EPS, true);
-      }
-    } else if (j.kind === 'merge' && j.host === road) {
-      const a = j.hostFrom;
-      if (a > from + SEAM_EPS && a < to - SEAM_EPS) {
-        add(a - SEAM_EPS, false);
-        add(a + SEAM_EPS, true);
-      }
+  for (const at of road.noses()) {
+    if (at > from + SEAM_EPS && at < to - SEAM_EPS) {
+      add(at - SEAM_EPS, false);
+      add(at + SEAM_EPS, true);
     }
   }
 

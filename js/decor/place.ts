@@ -23,6 +23,9 @@ import { placeOnNetwork } from '../road.js';
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
 
+/** Шаг проверки габарита вдоль дороги, метры. */
+const FOOTPRINT_STEP_M = 8;
+
 function smooth01(v: number): number {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);
@@ -58,6 +61,19 @@ export function roadPlace(road: Road) {
   const clearAt = (s: number, lat: number, margin: number): boolean => {
     const p = road.embed(s, lat);
     return G.roads.clear(p.x, p.z, margin, road);
+  };
+
+  /**
+   * Габарит объекта (полуразмеры поперёк и вдоль дороги) не задевает чужой асфальт.
+   * Длинное — забор, экран, дом — проверяется по всей длине: рядом с развязкой чужая дорога
+   * подходит под углом, и середина свободна, а конец лежит на полосе.
+   */
+  const footprintClear = (s: number, lat: number, across: number, along: number): boolean => {
+    if (!clearAt(s, lat, across)) return false;
+    for (let d = along; d > 1; d -= FOOTPRINT_STEP_M) {
+      if (!clearAt(s - d, lat, across) || !clearAt(s + d, lat, across)) return false;
+    }
+    return true;
   };
 
   /** Сторона дороги в точке: город, вода, свободно до чужого асфальта, мост. */
@@ -106,12 +122,7 @@ export function roadPlace(road: Road) {
       const sign = side < 0 ? -1 : 1;
       const lat = edge(s, sign) + sign * depth;
       // В зоне развязки проверяем реальный габарит дома (центр + перед/зад), чтобы углы не вылезали на чужое шоссе.
-      if (net.inJunction(road, s, 260)) {
-        const margin = inset + 1.2;
-        if (!clearAt(s, lat, margin)) return null;
-        if (inset > 2 && (!clearAt(s - inset, lat, margin) || !clearAt(s + inset, lat, margin))) return null;
-      }
-      return lat;
+      return net.inJunction(road, s, 260) && !footprintClear(s, lat, inset + 1.2, inset) ? null : lat;
     },
 
     /** Лес и горы: глубина за кромкой не в ряду домов, не в воде, не на чужой дороге. */
@@ -131,18 +142,23 @@ export function roadPlace(road: Road) {
     /** lat объекта с габаритом box (поворот yaw, масштаб scale) по правилам fitDecor. */
     fit(s: number, side: number, box: DecorBox, yaw = 0, scale = 1, extra = 0): number | null {
       const here = room(s, side);
-      return fitDecor({ ...here, edge: edge(s, side < 0 ? -1 : 1), box, yaw, scale, extra });
+      const lat = fitDecor({ ...here, edge: edge(s, side < 0 ? -1 : 1), box, yaw, scale, extra });
+      if (lat == null || !net.inJunction(road, s, 260)) return lat;
+      const x = Math.max(-box.minX, box.maxX) * scale;
+      const z = Math.max(-box.minZ, box.maxZ) * scale;
+      const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+      return footprintClear(s, lat, x * c + z * n + 1.2, x * n + z * c) ? lat : null;
     },
 
     /** Точка на depth метров за кромкой, если весь габарит (margin, halfAlong) не залезает на чужой асфальт. */
     flank(s: number, side: number, depth: number, margin = 1.5, halfAlong = 0): { edge: number; lat: number } | null {
       if (road.crossingAt(s, Math.max(12, halfAlong + 4)) != null) return null;
+      // За чужим асфальтом обочина уже не наша: вдоль съезда декор ставит съезд.
+      if (room(s, side).free < depth + margin) return null;
       const sign = side < 0 ? -1 : 1;
       const e = edge(s, sign);
       const lat = e + sign * Math.max(0, Number.isFinite(depth) ? depth : 0);
-      if (!clearAt(s, lat, margin)) return null;
-      if (halfAlong > 1 && (!clearAt(s - halfAlong, lat, margin) || !clearAt(s + halfAlong, lat, margin))) return null;
-      return { edge: e, lat };
+      return footprintClear(s, lat, margin, halfAlong) ? { edge: e, lat } : null;
     },
 
     /**

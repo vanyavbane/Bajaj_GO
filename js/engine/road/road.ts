@@ -1,21 +1,21 @@
 /**
- * Дорога = ось (RoadPath) + сечение + биом.
+ * Дорога = ось (Path) + сечение + биом.
  * Шоссе и съезд — одна и та же дорога, разное только сечение:
  * у шоссе полосы биома, у съезда одна попутная полоса.
  * Узлы (rampLink.ts) надевают на шоссе вспомогательные полосы (auxLanes.ts) —
  * торможения перед съездом и разгонную после въезда. Ни одна другая
  * система не решает, «чья это кромка»: всё читается из section(s).
- * Дорога знает свои узлы и отвечает о себе: divergeHere, overpassAt, drivable.
+ * Дорога знает свои узлы и отвечает о себе: overpassAt, drivable.
  */
 
 import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
 import type { LaneLayout } from '../world/biomes.ts';
 import type { Lane, LaneDirection } from './lanes.ts';
 import { smoothstep } from './path.ts';
-import type { PathPoint, PathPose, RoadPath } from './path.ts';
+import type { Path, PathPoint, PathPose } from './path.ts';
 import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
 import type { AuxLane } from './auxLanes.ts';
-import type { AnyJunction, Continue, Crossing } from './junction.ts';
+import type { AnyJunction, Crossing } from './junction.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
 export type RoadKind = 'highway' | 'ramp';
@@ -89,19 +89,30 @@ export interface CoreSection {
 export abstract class Road {
   readonly id: string;
   readonly kind: RoadKind;
-  readonly path: RoadPath;
+  readonly path: Path;
   private readonly aux = new AuxLanes();
   /** Узлы, в которых участвует дорога. Их сюда кладёт сам узел (Junction.attach). */
   private readonly links: AnyJunction[] = [];
 
-  protected constructor(id: string, kind: RoadKind, path: RoadPath) {
+  protected constructor(id: string, kind: RoadKind, path: Path) {
     this.id = id;
     this.kind = kind;
     this.path = path;
   }
 
-  get length(): number {
-    return this.path.length;
+  /** Известный кусок дороги: s первой и последней точки оси. */
+  get from(): number {
+    return this.path.from;
+  }
+
+  get to(): number {
+    return this.path.to;
+  }
+
+  /** Оставляет от дороги отрезок [from, to]. Метры s прежние. Узлы вне отрезка убирает сеть. */
+  trim(from: number, to: number): void {
+    this.path.trim(from, to);
+    this.aux.trim(this.from, this.to);
   }
 
   /** Сечение без узлов: только то, что дорога несёт сама. */
@@ -133,29 +144,22 @@ export abstract class Road {
     return this.links;
   }
 
-  /** Отход съезда с этого шоссе, если развязка уже положена. */
-  divergeHere(): Diverge | null {
-    for (const j of this.links) if (j.kind === 'diverge' && j.host === this) return j;
-    return null;
-  }
-
-  /** Въезд съезда на эту дорогу (разгонная полоса), если есть. */
-  mergeHere(): Merge | null {
-    for (const j of this.links) if (j.kind === 'merge' && j.host === this) return j;
-    return null;
-  }
-
-  /** Стык «прямо», с которого дорога начинается: за ним прошлое шоссе. */
-  entry(): Continue | null {
-    for (const j of this.links) if (j.kind === 'continue' && j.to === this) return j;
-    return null;
-  }
-
   /** Пересечения, в которых участвует дорога, сверху или снизу. */
   crossings(): Crossing[] {
     const out: Crossing[] = [];
     for (const j of this.links) if (j.kind === 'crossing') out.push(j);
     return out;
+  }
+
+  /**
+   * Где правая кромка шоссе прыгает: нос клина (полоса торможения стала съездом)
+   * и начало разгонной (съезд стал полосой). Ленты вдоль кромки здесь рвутся.
+   */
+  noses(): number[] {
+    return this.links.flatMap((j) => {
+      if (j.kind === 'crossing' || j.host !== this) return [];
+      return j.kind === 'diverge' ? j.goreS : j.hostFrom;
+    });
   }
 
   /** Точка s — на пролёте над другой дорогой (под ней ни откосов, ни насыпи). */
@@ -175,7 +179,7 @@ export abstract class Road {
    * съезд переопределяет: до клина он полоса торможения A, после — разгонная полоса B.
    */
   drivable(): Span {
-    return { from: 0, to: this.length };
+    return { from: this.from, to: this.to };
   }
 
   /** Отрезок дороги, который рисуется полотном. Для обычного шоссе равен drivable(). */
@@ -186,7 +190,7 @@ export abstract class Road {
   /** Строка для отладки. */
   describe(): string {
     const links = this.links.map((j) => j.kind).join(', ') || 'без узлов';
-    return `${this.id} ${this.kind} ${this.length.toFixed(0)} м · ${links}`;
+    return `${this.id} ${this.kind} @${this.from.toFixed(0)}..${this.to.toFixed(0)} · ${links}`;
   }
 
   /* ---------- Сечение ---------- */
@@ -291,42 +295,69 @@ function layoutOf(biome: number): LaneLayout {
   return layout;
 }
 
-/** Пролёт вантового моста на шоссе: от и до, метры s этого шоссе. */
-export interface BridgeSpan {
-  from: number;
-  to: number;
-}
-
 /** Въезд на мост и съезд с него, метры: вес моста растёт и гаснет на них. */
 const BRIDGE_FADE_M = 50;
+
+/** Кусок шоссе, метры от начала куска: ось, биомы на ней и вантовый мост, если он есть. */
+export interface HighwayPiece {
+  path: Path;
+  stretches: readonly BiomeStretch[];
+  bridge: Span | null;
+}
 
 /**
  * Шоссе: полосы биома, двустороннее движение.
  * Смена биома идёт BIOME_FADE_M метров: ширина плавно, набор полос — у того, кого больше.
- * Может нести вантовый мост (bridge) — это не узел, а участок самого шоссе над водой.
+ * Может нести вантовые мосты (bridges) — это не узлы, а участки самого шоссе над водой.
+ *
+ * Шоссе одно от начала до конца, сколько бы развязок на нём ни было: за каждой
+ * сеть достраивает следующий кусок (grow), а позади байка отрезает (trim).
  */
 export class Highway extends Road {
-  readonly stretches: readonly BiomeStretch[];
-  /** Вантовый мост на этом шоссе, если оно в биоме моста. */
-  readonly bridge: BridgeSpan | null;
+  private stretches: BiomeStretch[] = [];
+  private spans: Span[] = [];
 
-  constructor(id: string, path: RoadPath, stretches: readonly BiomeStretch[], bridge: BridgeSpan | null = null) {
-    super(id, 'highway', path);
-    if (stretches.length === 0 || stretches[0]?.from !== 0) {
-      throw new Error(`Шоссе ${id}: первый отрезок биома начинается с 0`);
+  constructor(id: string, piece: HighwayPiece) {
+    super(id, 'highway', piece.path);
+    if (piece.stretches[0]?.from !== piece.path.from) {
+      throw new Error(`Шоссе ${id}: первый отрезок биома начинается с начала дороги`);
     }
-    this.stretches = stretches;
-    this.bridge = bridge;
+    this.dress(piece, 0);
+  }
+
+  /** Вантовые мосты на этом шоссе, по порядку. */
+  get bridges(): readonly Span[] {
+    return this.spans;
+  }
+
+  /** Достраивает шоссе с конца. Метры в куске — от его начала. */
+  grow(piece: HighwayPiece): void {
+    const at = this.to;
+    this.path.append(piece.path);
+    this.dress(piece, at);
+  }
+
+  private dress(piece: HighwayPiece, at: number): void {
+    for (const { from, biome } of piece.stretches) {
+      if (this.stretches.at(-1)?.biome !== biome) this.stretches.push({ from: at + from, biome });
+    }
+    if (piece.bridge) this.spans.push({ from: at + piece.bridge.from, to: at + piece.bridge.to });
+  }
+
+  override trim(from: number, to: number): void {
+    super.trim(from, to);
+    // Биом до обрезанного начала нужен, только пока идёт смена с него.
+    while ((this.stretches[1]?.from ?? Infinity) + BIOME_FADE_M <= this.from) this.stretches.shift();
+    this.spans = this.spans.filter((span) => span.to + BRIDGE_FADE_M >= this.from);
   }
 
   /** 0 на берегу, 1 на пролёте, между ними — въезд и съезд. */
   override bridgeWeight(s: number): number {
-    const b = this.bridge;
-    if (!b) return 0;
-    if (s <= b.from - BRIDGE_FADE_M || s >= b.to + BRIDGE_FADE_M) return 0;
-    if (s < b.from) return (s - (b.from - BRIDGE_FADE_M)) / BRIDGE_FADE_M;
-    if (s > b.to) return (b.to + BRIDGE_FADE_M - s) / BRIDGE_FADE_M;
-    return 1;
+    for (const { from, to } of this.spans) {
+      const inside = Math.min(s - from, to - s);
+      if (inside > -BRIDGE_FADE_M) return Math.min(1, 1 + inside / BRIDGE_FADE_M);
+    }
+    return 0;
   }
 
   /** Вне смены биома сечение шоссе зависит только от биома. */
@@ -429,7 +460,7 @@ export class Ramp extends Road {
   private readonly blend: (s: number) => BiomeMix;
   readonly lanes: number;
 
-  constructor(id: string, path: RoadPath, blend: (s: number) => BiomeMix, lanes = 1) {
+  constructor(id: string, path: Path, blend: (s: number) => BiomeMix, lanes = 1) {
     super(id, 'ramp', path);
     this.blend = blend;
     this.lanes = Math.max(1, lanes);
@@ -453,13 +484,13 @@ export class Ramp extends Road {
   /** От носа клина до начала разгонной полосы: остальное рисует и везёт шоссе. */
   override drivable(): Span {
     const { diverge, merge } = this.rampEnds();
-    return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.length };
+    return { from: diverge ? diverge.rampFrom : 0, to: merge ? merge.rampEnd : this.to };
   }
 
   /** Визуальный отрезок съезда: начинается с точной проекции угла среза клина (rampSeamFrom). */
   override visualSpan(): Span {
     const { diverge, merge } = this.rampEnds();
-    return { from: diverge ? diverge.rampSeamFrom : 0, to: merge ? merge.rampEnd : this.length };
+    return { from: diverge ? diverge.rampSeamFrom : 0, to: merge ? merge.rampEnd : this.to };
   }
 
   protected override plainKey(): string {

@@ -1,7 +1,7 @@
 /**
  * Узлы съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе (auxLanes.ts).
  *
- *   RampLink   — общее: ось полосы на шоссе — проекция оси съезда, поэтому
+ *   RampLink   — общее: кромки полосы на шоссе — проекции кромок съезда, поэтому
  *                полоса и съезд совпадают по построению, без второй формулы
  *   ├─ Diverge — отход с шоссе A: полоса торможения, на носу клина выбор
  *   └─ Merge   — въезд на шоссе B: конец съезда становится разгонной полосой
@@ -12,21 +12,34 @@ import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
 import type { AnyJunction, Handoff, Pass } from './junction.ts';
 import { PATH_STEP } from './path.ts';
-import type { Ramp, Road } from './road.ts';
+import type { Ramp, Road, Span } from './road.ts';
 
-/** Таблица смещения оси съезда в кадре шоссе, по метру s шоссе. */
-function sampleCenters(host: Road, ramp: Road, hostFrom: number, hostTo: number, rampOffset: number): Float64Array {
-  const count = Math.max(2, Math.ceil((hostTo - hostFrom) / PATH_STEP) + 1);
-  const lats = new Float64Array(count);
-  let near = hostFrom;
-  for (let i = 0; i < count; i++) {
-    const sHost = Math.min(hostTo, hostFrom + i * PATH_STEP);
-    const p = ramp.embed(sHost + rampOffset, 0);
-    const hit = host.path.project(p.x, p.z, near, 30);
-    near = hit.s;
-    lats[i] = hit.lat;
+/**
+ * Кромка съезда (`lat` от его оси) в кадре шоссе: таблица смещений по метру s шоссе.
+ * Точка кромки проецируется на шоссе и ложится в таблицу по своему s там, а не по s съезда:
+ * отходя под углом, съезд проходит больше метров, чем шоссе. Поэтому полоса кончается
+ * ровно там, где начинается полотно съезда, без уступа.
+ */
+function sampleEdge(host: Road, ramp: Road, from: number, to: number, rampOffset: number, lat: number): Float64Array {
+  const table = new Float64Array(Math.max(2, Math.ceil((to - from) / PATH_STEP) + 1));
+  const project = (s: number, near: number) => {
+    const p = ramp.embed(s + rampOffset, lat);
+    return host.path.project(p.x, p.z, near, 30);
+  };
+  let s = from - PATH_STEP * 4;
+  let prev = project(s, from);
+  let next = prev;
+  for (let i = 0; i < table.length; i++) {
+    const want = from + i * PATH_STEP;
+    while (next.s < want && s < to + 30) {
+      s += PATH_STEP;
+      prev = next;
+      next = project(s, next.s);
+    }
+    const t = next.s > prev.s ? Math.min(1, (want - prev.s) / (next.s - prev.s)) : 1;
+    table[i] = prev.lat + (next.lat - prev.lat) * t;
   }
-  return lats;
+  return table;
 }
 
 function tableAt(table: Float64Array, from: number, s: number): number {
@@ -38,7 +51,7 @@ function tableAt(table: Float64Array, from: number, s: number): number {
 
 /**
  * Узел съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе,
- * ось которой — проекция оси съезда. Полосу узел сам надевает на шоссе.
+ * кромки которой — проекции кромок съезда. Полосу узел сам надевает на шоссе.
  */
 abstract class RampLink extends Junction {
   abstract override readonly kind: 'diverge' | 'merge';
@@ -58,15 +71,17 @@ abstract class RampLink extends Junction {
     super();
     this.host = host;
     this.ramp = ramp;
-    const centers = sampleCenters(host, ramp, from, to, rampOffset);
+    const half = ramp.lanes * RAMP_LANE_WIDTH * 0.5;
+    const inner = sampleEdge(host, ramp, from, to, rampOffset, -half);
+    const outer = sampleEdge(host, ramp, from, to, rampOffset, half);
     this.lane = {
       kind,
       lanes: ramp.lanes,
       from,
       to,
-      width: ramp.lanes * RAMP_LANE_WIDTH,
       speed: RAMP_SPEED,
-      center: (s) => tableAt(centers, from, s),
+      inner: (s) => tableAt(inner, from, s),
+      outer: (s) => tableAt(outer, from, s),
       open,
     };
     host.addAux(this.lane);
@@ -74,6 +89,11 @@ abstract class RampLink extends Junction {
 
   roads(): Road[] {
     return [this.host, this.ramp];
+  }
+
+  /** Ось полосы на шоссе в точке s. */
+  center(s: number): number {
+    return (this.lane.inner(s) + this.lane.outer(s)) * 0.5;
   }
 
   /** Переход с дороги, где ride был, на другую сторону узла. */
@@ -114,14 +134,18 @@ export class Diverge extends RampLink {
   takesRamp(latOnHost: number): boolean {
     const sec = this.host.section(this.goreS - 1e-6);
     const edge = sec.coreRight;
-    const inner = this.lane.center(this.goreS) - this.lane.width * 0.5;
+    const inner = this.lane.inner(this.goreS);
     if (inner > edge + 0.05) return latOnHost >= inner;
     return latOnHost > edge;
   }
 
+  spanOn(road: Road): Span {
+    return road === this.host ? { from: this.hostFrom, to: this.goreS } : { from: 0, to: this.rampFrom };
+  }
+
   /** Переход на оси полосы торможения. */
   handoff(): Handoff {
-    return this.handoffAt(this.lane.center(this.goreS));
+    return this.handoffAt(this.center(this.goreS));
   }
 
   /**
@@ -157,10 +181,8 @@ export class Diverge extends RampLink {
    * в разные s; берущий меньший гарантирует геометрически точный стык без щели и без магических констант.
    */
   get rampSeamFrom(): number {
-    const center = this.lane.center(this.goreS);
-    const half = this.lane.width * 0.5;
-    const leftS = this.handoffAt(center - half).toS;
-    const rightS = this.handoffAt(center + half).toS;
+    const leftS = this.handoffAt(this.lane.inner(this.goreS)).toS;
+    const rightS = this.handoffAt(this.lane.outer(this.goreS)).toS;
     return Math.max(0, Math.min(leftS, rightS) - 0.1);
   }
 
@@ -197,8 +219,12 @@ export class Merge extends RampLink {
     this.attach();
   }
 
+  spanOn(road: Road): Span {
+    return road === this.host ? { from: this.hostFrom, to: this.hostTo } : { from: this.rampEnd, to: this.ramp.to };
+  }
+
   handoff(): Handoff {
-    return { fromS: this.rampEnd, toS: this.hostFrom, shift: this.lane.center(this.hostFrom) };
+    return { fromS: this.rampEnd, toS: this.hostFrom, shift: this.center(this.hostFrom) };
   }
 
   override pass(road: Road, _prevS: number, s: number): Pass | null {

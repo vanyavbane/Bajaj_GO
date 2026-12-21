@@ -6,20 +6,21 @@
  * и выбрасывает дороги, которых не видно.
  *
  * Игрок — запись Ride {roadId, s, lat}. advance() двигает её, а переводит
- * на другую дорогу узел текущей дороги (junction.ts): Continue — на конце шоссе
- * в A', Diverge — на клине в съезд, Merge — в конце съезда в B.
+ * на другую дорогу узел текущей дороги (junction.ts): Diverge — на клине в съезд,
+ * Merge — в конце съезда в B. Прямо шоссе не кончается: сеть достраивает его впереди
+ * и отрезает далеко позади, метры s при этом не меняются.
  *
  * Отладка: describe() — текстовый снимок сети, дорог и узлов.
  */
 
 import type { AnyJunction, Crossing, Handoff, JunctionKind } from './junction.ts';
-import { overlapS } from './overlap.ts';
+import { freeSpan, overlapS } from './overlap.ts';
 import { PATH_STEP } from './path.ts';
 import type { PathPose, PathStart } from './path.ts';
 import { Highway } from './road.ts';
-import type { Road } from './road.ts';
-import { ZONE_M, layZone, planHighway } from './zone.ts';
-import type { HighwaySpec, Zone } from './zone.ts';
+import type { Road, Span } from './road.ts';
+import { ZONE_M, Zone, layZone, onwardSpec, planZone } from './zone.ts';
+import type { ZoneSpec } from './zone.ts';
 
 export { ZONE_M } from './zone.ts';
 
@@ -32,6 +33,10 @@ const GROUND_Y = -0.12;
 const GROUND_MAX_HALF_M = 900;
 /** Зазор от точки, где дорога уходит ниже земли, до края квадрата. */
 const GROUND_MARGIN_M = 15;
+/** Обрезок старого шоссе короче этого не оставляем. */
+const MIN_REST_M = 100;
+/** Хвост позади отрезается кусками не короче этого: каждый раз — перекладка точек пути. */
+const TRIM_STEP_M = 500;
 
 export interface Ride {
   roadId: string;
@@ -68,14 +73,16 @@ export interface NetworkStart {
 
 export class RoadNetwork {
   private readonly roads = new Map<string, Road>();
-  private readonly plans = new Map<string, Zone>();
+  /** Зоны каждого шоссе по порядку. Последняя ещё не положена: за ней шоссе вырастет. */
+  private readonly zones = new Map<string, Zone[]>();
   /** Старт заезда и его развязка: меню может уехать далеко, а новый заезд начинается здесь. */
   private readonly pinned = new Set<string>();
   readonly junctions: AnyJunction[] = [];
   private serial = 0;
+  private readonly origin: Highway;
 
   constructor(opts: NetworkStart) {
-    this.addHighway({
+    this.origin = this.addHighway({
       start: opts.start,
       biome: opts.biome,
       visits: opts.visits,
@@ -101,9 +108,9 @@ export class RoadNetwork {
     return [...this.roads.values()];
   }
 
-  /** Зона шоссе: его развязка, пара биомов и где что на нём. Null у съезда. */
-  zoneOf(id: string): Zone | null {
-    return this.plans.get(id) ?? null;
+  /** Зоны шоссе по порядку: их развязки, пары биомов и где что на нём. У съезда зон нет. */
+  zonesOf(id: string): readonly Zone[] {
+    return this.zones.get(id) ?? [];
   }
 
   /**
@@ -113,18 +120,14 @@ export class RoadNetwork {
    * За концом дороги — не развязка: там ничего не известно.
    */
   inJunction(road: Road, s: number, margin = 0): boolean {
-    if (s > road.length) return false;
+    if (s > road.to) return false;
     if (road.kind === 'ramp') return true;
-    const zone = this.zoneOf(road.id);
-    if (zone && s >= zone.divergeS - margin && s <= zone.clearS + margin) return true;
-    // На B развязка — от моста до конца разгонной полосы.
-    const merge = road.mergeHere();
-    if (merge && s <= merge.hostTo + margin) return true;
-    for (const c of road.crossings()) {
-      const at = c.over === road ? c.overS : c.underS;
-      if (Math.abs(s - at) < CROSSING_HALF_M + margin) return true;
-    }
-    return false;
+    if (this.zonesOf(road.id).some((z) => s >= z.divergeS - margin && s <= z.clearS + margin)) return true;
+    return road.junctions.some((j) => {
+      // На B развязка — от моста до конца разгонной полосы.
+      if (j.kind === 'merge') return s <= j.hostTo + margin;
+      return j.kind === 'crossing' && Math.abs(s - (j.over === road ? j.overS : j.underS)) < CROSSING_HALF_M + margin;
+    });
   }
 
   /** Все пересечения сети: мосты одной дороги над другой. */
@@ -147,7 +150,7 @@ export class RoadNetwork {
     const p = c.over.pose(c.overS);
     let half = maxHalf;
     for (const road of this.roads.values()) {
-      for (let s = 0; s <= road.length; s += 4) {
+      for (let s = road.from; s <= road.to; s += 4) {
         const q = road.pose(s);
         if (q.y >= GROUND_Y + 0.07) continue;
         const dx = q.x - p.x;
@@ -163,8 +166,8 @@ export class RoadNetwork {
   describe(): string {
     const lines: string[] = [];
     for (const road of this.roads.values()) {
-      const zone = this.plans.get(road.id);
-      lines.push(road.describe() + (zone ? ' · ' + zone.describe() : ''));
+      lines.push(road.describe());
+      for (const zone of this.zonesOf(road.id)) lines.push('  ' + zone.describe());
     }
     for (const j of this.junctions) lines.push('  ' + j.describe());
     return lines.join('\n');
@@ -172,9 +175,7 @@ export class RoadNetwork {
 
   /** Первое шоссе, с которого начинается заезд. */
   firstRoad(): Highway {
-    const first = this.roads.values().next().value;
-    if (!(first instanceof Highway)) throw new Error('Сеть пуста');
-    return first;
+    return this.origin;
   }
 
   /* ---------- Постройка ---------- */
@@ -184,39 +185,50 @@ export class RoadNetwork {
     return `${prefix}${this.serial}`;
   }
 
-  /** Шоссе с планом развязки: строит zone.ts, сеть регистрирует. */
-  private addHighway(spec: HighwaySpec): Zone {
-    const plan = planHighway(this.nextId('H'), spec);
-    this.roads.set(plan.road.id, plan.road);
-    this.plans.set(plan.road.id, plan);
-    return plan;
+  /** Новое шоссе с первой зоной. */
+  private addHighway(spec: ZoneSpec): Highway {
+    const { piece, plan } = planZone(spec);
+    const road = new Highway(this.nextId('H'), piece);
+    this.roads.set(road.id, road);
+    this.zones.set(road.id, [new Zone(road, 0, plan)]);
+    return road;
   }
 
-  /** Кладёт развязку шоссе: съезд, шоссе B и продолжение прямо. Повторный вызов ничего не делает. */
+  /**
+   * Кладёт следующую развязку шоссе: съезд и шоссе B. Само шоссе вырастает на зону
+   * вперёд, поэтому неположенная развязка на нём есть всегда — и она последняя.
+   */
   layInterchange(id: string): void {
-    const plan = this.plans.get(id);
-    if (!plan || plan.laid) return;
+    const zones = this.zones.get(id);
+    const zone = zones?.at(-1);
+    if (!zones || !zone || zone.laid) return;
     const laid = layZone(
-      plan,
+      zone,
       (prefix) => this.nextId(prefix),
       (spec) => this.addHighway(spec)
     );
     this.roads.set(laid.ramp.id, laid.ramp);
-    this.junctions.push(laid.diverge, laid.merge, laid.onward, laid.crossing);
-    plan.laid = laid;
+    this.junctions.push(laid.diverge, laid.merge, laid.crossing);
+    zone.laid = laid;
+
+    const { road } = zone;
+    const { piece, plan } = planZone(onwardSpec(zone));
+    const at = road.to;
+    road.grow(piece);
+    zones.push(new Zone(road, at, plan));
   }
 
   /**
-   * Оставляет шоссе и уже положенную развязку при чистке.
+   * Оставляет шоссе целиком и уже положенные развязки при чистке.
    * Снимается, когда заезд начался и эти дороги снова можно выбросить позади.
    */
   pinStart(id: string): void {
     this.pinned.add(id);
-    const laid = this.plans.get(id)?.laid;
-    if (!laid) return;
-    this.pinned.add(laid.ramp.id);
-    this.pinned.add(laid.b.id);
-    this.pinned.add(laid.next.id);
+    for (const { laid } of this.zonesOf(id)) {
+      if (!laid) continue;
+      this.pinned.add(laid.ramp.id);
+      this.pinned.add(laid.b.id);
+    }
   }
 
   unpinAll(): void {
@@ -231,8 +243,11 @@ export class RoadNetwork {
   layAhead(ride: Ride, reach = LAY_AHEAD_M): void {
     const road = this.roads.get(ride.roadId);
     if (!road) return;
-    const plan = this.plans.get(road.id);
-    if (plan && ride.s <= plan.endS && ride.s > plan.divergeS - reach) this.layInterchange(road.id);
+    for (;;) {
+      const next = this.zonesOf(road.id).at(-1);
+      if (!next || next.laid || ride.s <= next.divergeS - reach) break;
+      this.layInterchange(road.id);
+    }
     for (const j of road.junctions) {
       const exit = j.exitFrom(road);
       if (!exit || ride.s > exit.fromS) continue;
@@ -245,35 +260,64 @@ export class RoadNetwork {
   travel(ride: Ride, ds: number): { ride: Ride; events: HandoffEvent[] } {
     const known = this.serial;
     this.layAhead(ride, LAY_AHEAD_M + Math.max(0, ds));
-    if (this.serial !== known) this.yieldGround(ride.roadId);
+    if (this.serial !== known) this.yieldGround(ride);
     return this.advance(ride, ds);
   }
 
   /**
    * Дорога, на которую уже не приехать, уступает место новой: маршрут петляет, и
-   * свежая развязка может лечь поперёк ветки, мимо которой байк проехал. Без узла
-   * это перекрёсток двух шоссе на одной высоте, поэтому старая ветка уходит.
+   * свежая развязка может лечь поперёк ветки, мимо которой байк проехал. Мимо узла
+   * это перекрёсток двух дорог на одной высоте. У старого шоссе остаётся свободный
+   * кусок рядом с байком, старый съезд уходит целиком.
    */
-  private yieldGround(current: string): void {
-    const ahead = this.reachable(current);
+  private yieldGround(ride: Ride): void {
+    const ahead = this.reachable(ride);
     const live = [...ahead].map((id) => this.get(id));
-    this.drop(
-      this.all().filter(
-        (old) => !ahead.has(old.id) && !this.pinned.has(old.id) && live.some((r) => overlapS(old, r) != null)
-      )
-    );
+    const p = this.poseOf(ride);
+    const gone: Road[] = [];
+    for (const old of this.all()) {
+      if (ahead.has(old.id) || this.pinned.has(old.id)) continue;
+      if (live.every((road) => overlapS(old, road) == null)) continue;
+      const free = old.kind === 'highway' ? freeSpan(old, old.path.project(p.x, p.z).s, live) : null;
+      if (free && free.to - free.from > MIN_REST_M) this.cut(old, free);
+      else gone.push(old);
+    }
+    this.drop(gone);
   }
 
-  /** Дорога `from` и все, куда с неё можно доехать вперёд. */
-  private reachable(from: string): Set<string> {
-    const seen = new Set([from]);
-    const queue = [from];
-    while (queue.length) {
-      const road = this.roads.get(queue.pop() as string);
-      for (const next of road ? this.exitsOf(road) : []) {
-        if (seen.has(next.id)) continue;
-        seen.add(next.id);
-        queue.push(next.id);
+  /** Укорачивает шоссе до `span`: зоны и узлы вне его уходят, съезды этих узлов — тоже. */
+  private cut(road: Road, span: Span): void {
+    const outside = (at: Span) => at.to < span.from || at.from > span.to;
+    const ramps: Road[] = [];
+    for (const j of [...road.junctions]) {
+      if (!outside(j.spanOn(road))) continue;
+      if (j.kind === 'crossing') this.unlink(j);
+      else ramps.push(j.ramp);
+    }
+    this.drop(ramps);
+    road.trim(span.from, span.to);
+    const zones = this.zones.get(road.id);
+    if (zones) {
+      const kept = zones.filter((z) => !outside({ from: z.divergeS, to: z.endS }));
+      this.zones.set(road.id, kept);
+    }
+  }
+
+  private unlink(j: AnyJunction): void {
+    j.detach();
+    this.junctions.splice(this.junctions.indexOf(j), 1);
+  }
+
+  /** Дорога ride и все, куда с неё ещё можно доехать: съезды позади не в счёт. */
+  private reachable(ride: Ride): Set<string> {
+    const seen = new Set([ride.roadId]);
+    const queue = [{ road: this.get(ride.roadId), s: ride.s }];
+    for (let at = queue.pop(); at; at = queue.pop()) {
+      for (const j of at.road.junctions) {
+        const exit = j.exitFrom(at.road);
+        if (!exit || exit.fromS < at.s || seen.has(exit.to.id)) continue;
+        seen.add(exit.to.id);
+        queue.push({ road: exit.to, s: exit.toS });
       }
     }
     return seen;
@@ -284,36 +328,44 @@ export class RoadNetwork {
     if (roads.length === 0) return;
     for (const { id } of roads) {
       this.roads.delete(id);
-      this.plans.delete(id);
+      this.zones.delete(id);
     }
-    for (let i = this.junctions.length - 1; i >= 0; i--) {
-      const j = this.junctions[i] as AnyJunction;
-      if (j.roads().every((road) => this.roads.has(road.id))) continue;
-      j.detach();
-      this.junctions.splice(i, 1);
+    for (const j of [...this.junctions]) {
+      if (!j.roads().every((road) => this.roads.has(road.id))) this.unlink(j);
     }
   }
 
   /**
-   * Выбрасывает дороги, которых не видно: всё, что дальше `radius` от точки,
-   * не в `keep` и не впереди от дороги игрока `current`. Узлы с ними уходят тоже.
+   * Выбрасывает дороги, которых не видно: всё, что дальше `radius` от байка,
+   * не в `keep` и не впереди на его пути. Узлы с ними уходят тоже, а за ними и
+   * хвост шоссе, по которому байк едет.
    */
-  prune(keep: ReadonlySet<string>, current: string, x: number, z: number, radius: number): string[] {
+  prune(keep: ReadonlySet<string>, ride: Ride, radius: number): string[] {
+    const { x, z } = this.poseOf(ride);
     // Всё, куда можно доехать вперёд от дороги игрока, остаётся: развязка кладётся
     // заранее, и её шоссе B может лежать дальше радиуса, но байк туда ещё приедет.
     // Обход только от текущей дороги: развязки позади достижимы от пройденных дорог,
     // но туда уже не вернуться.
-    const ahead = this.reachable(current);
+    const ahead = this.reachable(ride);
     const dropped = this.all().filter((road) => {
       if (ahead.has(road.id) || keep.has(road.id) || this.pinned.has(road.id)) return false;
-      for (let s = 0; s <= road.length; s += 25) {
+      for (let s = road.from; s <= road.to; s += 25) {
         const p = road.pose(s);
         if (Math.hypot(p.x - x, p.z - z) < radius) return false;
       }
       return true;
     });
     this.drop(dropped);
+    this.trimBehind(ride, radius);
     return dropped.map((road) => road.id);
+  }
+
+  /** Отрезает у шоссе байка хвост дальше `radius` позади, но не ближе первого живого узла. */
+  private trimBehind(ride: Ride, radius: number): void {
+    const road = this.get(ride.roadId);
+    if (road.kind !== 'highway' || this.pinned.has(road.id)) return;
+    const from = Math.min(ride.s - radius, ...road.junctions.map((j) => j.spanOn(road).from));
+    if (from - road.from > TRIM_STEP_M) this.cut(road, { from, to: road.to });
   }
 
   /* ---------- Движение ---------- */
@@ -340,10 +392,9 @@ export class RoadNetwork {
         if (j.kind === 'crossing') continue;
         const pass = j.pass(road, prevS, cur.s, cur.lat);
         if (!pass) continue;
-        const biome = pass.to.kind === 'highway' ? (this.plans.get(pass.to.id)?.biome ?? null) : null;
+        const biome = pass.to.kind === 'highway' ? pass.to.biome(pass.toS).to : null;
         const crossed: Handoff = { fromS: pass.fromS, toS: pass.toS, shift: pass.shift };
-        const diverge = j.kind === 'diverge' ? road.divergeHere() : null;
-        const hold = diverge ? diverge.handoffAt(holdLat) : crossed;
+        const hold = j.kind === 'diverge' ? j.handoffAt(holdLat) : crossed;
         events.push({ ...crossed, kind: j.kind, from: road.id, to: pass.to.id, biome, hold });
         holdLat += hold.shift;
         prevS = pass.toS;
@@ -357,36 +408,11 @@ export class RoadNetwork {
   }
 
   /**
-   * Ход против дороги: так едут встречные. Стык «прямо» возвращает на прошлое шоссе.
-   * Назад ехать некуда — s уходит ниже нуля.
-   */
-  retreat(ride: Ride, ds: number): Ride {
-    let cur: Ride = { ...ride, s: ride.s - ds };
-    while (cur.s < 0) {
-      const seam = this.get(cur.roadId).entry();
-      if (!seam) break;
-      cur = { ...cur, roadId: seam.from.id, s: seam.endS + cur.s };
-    }
-    return cur;
-  }
-
-  /**
-   * Дороги, по которым пройдут ближайшие `look` метров хода: по дороге или против неё.
+   * Дороги, по которым пройдут ближайшие `look` метров хода вперёд.
    * У каждой — точка входа в её кадре и метры хода до неё.
    */
-  lookAlong(ride: Ride, dir: 1 | -1, look: number): Stretch[] {
+  lookAhead(ride: Ride, look: number): Stretch[] {
     const out: Stretch[] = [{ ...ride, at: 0 }];
-    if (dir < 0) {
-      // retreat возвращает на дорогу за стыком: точка входа — её конец у стыка.
-      let cur = out[0] as Stretch;
-      while (cur.at + cur.s < look) {
-        const seam = this.get(cur.roadId).entry();
-        if (!seam) break;
-        cur = { roadId: seam.from.id, s: seam.endS, lat: cur.lat, at: cur.at + cur.s };
-        out.push(cur);
-      }
-      return out;
-    }
     for (const event of this.advance(ride, look).events) {
       const from = out[out.length - 1] as Stretch;
       out.push({
@@ -397,11 +423,6 @@ export class RoadNetwork {
       });
     }
     return out;
-  }
-
-  /** Куда можно уехать с дороги вперёд: съезд, шоссе после въезда, продолжение прямо. */
-  private exitsOf(road: Road): Road[] {
-    return road.junctions.flatMap((j) => j.exitFrom(road)?.to ?? []);
   }
 
   private hand(ride: Ride, h: Handoff, to: string): Ride {

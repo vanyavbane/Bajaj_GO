@@ -1,10 +1,12 @@
 /**
- * Постройка зоны: шоссе со своей будущей развязкой.
+ * Постройка зоны: кусок шоссе со своей будущей развязкой.
  *
- * Шоссе строится сразу вместе с планом развязки: волны биома гаснут к началу
- * и к месту отхода съезда, поэтому развязка всегда стоит на ровном прямом месте,
- * а поза в точке отхода известна заранее — это просто start + f · u.
- * Съезд, шоссе B и продолжение прямо (A') кладёт layZone(), когда игрок подъезжает.
+ * Шоссе — одна дорога, и растёт оно зонами: planZone() строит следующий кусок
+ * сразу вместе с планом развязки. Волны биома гаснут к началу куска и к месту
+ * отхода съезда, поэтому развязка всегда стоит на ровном прямом месте, куски
+ * сходятся без излома, а поза в точке отхода известна заранее — start + f · u.
+ * Съезд и шоссе B кладёт layZone(), когда игрок подъезжает; тогда же сеть
+ * достраивает само шоссе куском из onwardSpec().
  *
  * Здесь только постройка: функции возвращают дороги и узлы, а хранит их
  * RoadNetwork (network.ts). Номера дорог выдаёт сеть.
@@ -14,12 +16,13 @@ import { BIOMES } from '../world/biomes.ts';
 import { goreOf } from './auxLanes.ts';
 import { exitForZone, layInterchange, rampBlend } from './interchange.ts';
 import type { ExitSpec, Interchange } from './interchange.ts';
-import { Continue, Crossing } from './junction.ts';
+import { Crossing } from './junction.ts';
 import { Diverge, Merge } from './rampLink.ts';
 import { Path, wavyPath } from './path.ts';
 import type { PathPiece, PathStart } from './path.ts';
 import { makeProfile } from './profile.ts';
-import { BIOME_FADE_M, Highway, Ramp } from './road.ts';
+import { BIOME_FADE_M, Ramp } from './road.ts';
+import type { Highway, HighwayPiece } from './road.ts';
 import { biomeChoices, visitAfter } from './plan.ts';
 import type { ZoneChoice } from './plan.ts';
 
@@ -34,9 +37,20 @@ const BRIDGE_SPAN_M = 600;
 /** Хвост шоссе после развязки: на нём биом сменяется на биом прямого хода. */
 const TAIL_M = BIOME_FADE_M + 50;
 
+/** План зоны до постройки шоссе: метры от начала её куска. */
+export interface ZonePlan {
+  /** Номер зоны по маршруту: фаза волн и щиты. */
+  zone: number;
+  biome: number;
+  visits: number[];
+  choice: ZoneChoice;
+  divergeS: number;
+  ix: Interchange;
+}
+
 /**
- * Зона — шоссе и его развязка. Что шоссе знает о развязке ещё до того, как она
- * положена, в метрах s этого шоссе. Игра не складывает числа геометрии сама:
+ * Зона — участок шоссе с одной развязкой. Что шоссе знает о развязке ещё до того,
+ * как она положена, в метрах s этого шоссе. Игра не складывает числа геометрии сама:
  * «где нос клина», «какой отрезок занят развязкой» — здесь, а где мост, знает
  * узел пересечения (Road.crossings).
  *
@@ -44,26 +58,29 @@ const TAIL_M = BIOME_FADE_M + 50;
  */
 export class Zone {
   readonly road: Highway;
-  /** Номер зоны по маршруту: фаза волн и щиты. */
   readonly zone: number;
   readonly biome: number;
   readonly visits: number[];
   readonly choice: ZoneChoice;
   /** Начало клина полосы торможения. */
   readonly divergeS: number;
+  /** Конец зоны: дальше следующая, на том же шоссе. */
+  readonly endS: number;
   /** Геометрия развязки, метры от начала клина (interchange.ts). */
   readonly ix: Interchange;
-  /** Съезд, B, продолжение и узлы — когда развязку положили. */
+  /** Съезд, B и узлы — когда развязку положили. */
   laid: LaidZone | null = null;
 
-  constructor(f: Pick<Zone, 'road' | 'zone' | 'biome' | 'visits' | 'choice' | 'divergeS' | 'ix'>) {
-    this.road = f.road;
-    this.zone = f.zone;
-    this.biome = f.biome;
-    this.visits = f.visits;
-    this.choice = f.choice;
-    this.divergeS = f.divergeS;
-    this.ix = f.ix;
+  /** Зона последнего куска шоссе, который начался на `at`. */
+  constructor(road: Highway, at: number, plan: ZonePlan) {
+    this.road = road;
+    this.zone = plan.zone;
+    this.biome = plan.biome;
+    this.visits = plan.visits;
+    this.choice = plan.choice;
+    this.divergeS = at + plan.divergeS;
+    this.endS = road.to;
+    this.ix = plan.ix;
   }
 
   /** Нос клина: здесь кончается асфальт между ходом и съездом, здесь решается, куда едет байк. */
@@ -74,11 +91,6 @@ export class Zone {
   /** Развязка кончилась: мост позади, шоссе снова на земле и само по себе. */
   get clearS(): number {
     return this.divergeS + this.ix.clearS;
-  }
-
-  /** Конец шоссе: дальше продолжение прямо. */
-  get endS(): number {
-    return this.road.length;
   }
 
   /** Точка указателя на носу клина: чуть за концом асфальта, посередине зазора. lat — от оси шоссе. */
@@ -99,19 +111,17 @@ export class Zone {
   }
 }
 
-/** Положенная развязка: съезд, шоссе B, продолжение прямо и узлы между ними. */
+/** Положенная развязка: съезд, шоссе B и узлы между ними. */
 export interface LaidZone {
   ramp: Ramp;
   b: Highway;
-  next: Highway;
   diverge: Diverge;
   merge: Merge;
   crossing: Crossing;
-  onward: Continue;
 }
 
-/** Где начинается шоссе и где на нём отход его развязки. */
-export interface HighwaySpec {
+/** Где начинается кусок шоссе и где на нём отход развязки. */
+export interface ZoneSpec {
   start: PathStart;
   /** Подход до прямой: B приходит к развязке не всегда прямо. Лежит внутри `calmUntil`. */
   lead?: readonly PathPiece[];
@@ -150,8 +160,8 @@ function rightLaneOffset(biome: number): number {
   return (b.lanes - 1) * 0.5 * b.laneWidth;
 }
 
-/** Шоссе с планом своей развязки. Сама развязка ещё не положена. */
-export function planHighway(id: string, spec: HighwaySpec): Zone {
+/** Кусок шоссе и план развязки на нём. Сама развязка ещё не положена. */
+export function planZone(spec: ZoneSpec): { piece: HighwayPiece; plan: ZonePlan } {
   const { start, biome, visits, zone, calmUntil } = spec;
   const choice = biomeChoices(biome, visits);
   // Шоссе вантового моста: пролёт прямо после ровного начала, развязка — после моста.
@@ -159,7 +169,7 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
   const bridge = bridged ? { from: calmUntil + BRIDGE_AFTER_M, to: calmUntil + BRIDGE_AFTER_M + BRIDGE_SPAN_M } : null;
   const divergeAt = Math.max(spec.divergeS, calmUntil + CALM_M * 2 + 100, bridge ? bridge.to + CALM_M : 0);
   const lead = spec.lead ? Path.build(start, spec.lead) : null;
-  const straightFrom = lead ? lead.length : 0;
+  const straightFrom = lead ? lead.to : 0;
   const base = lead ? lead.pose(straightFrom) : { ...start, fx: Math.sin(start.heading), fz: -Math.cos(start.heading) };
   const origin: PathStart = {
     x: base.x + base.fx * (divergeAt - straightFrom),
@@ -190,26 +200,36 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
   // На ровном участке s и u сдвинуты на постоянную: волны удлинили путь.
   const stretch = path.project(origin.x, origin.z, divergeAt + 40, 200).s - divergeAt;
   // У моста волн нет (амплитуда биома нулевая), поэтому s пролёта совпадает с u.
-  const road = new Highway(
-    id,
-    path,
-    [
-      { from: 0, biome },
-      { from: clearU + stretch, biome: choice.straight },
-    ],
-    bridge
-  );
-  return new Zone({ road, zone, biome, visits, choice, divergeS: divergeAt + stretch, ix });
+  const stretches = [
+    { from: 0, biome },
+    { from: clearU + stretch, biome: choice.straight },
+  ];
+  return {
+    piece: { path, stretches, bridge },
+    plan: { zone, biome, visits, choice, divergeS: divergeAt + stretch, ix },
+  };
+}
+
+/** Следующий кусок того же шоссе, за развязкой зоны: в биоме прямого хода, с конца прошлого. */
+export function onwardSpec({ road, zone, visits, choice, divergeS, endS }: Zone): ZoneSpec {
+  return {
+    start: road.pose(endS),
+    biome: choice.straight,
+    visits: visitAfter(visits, choice.straight),
+    zone: zone + 1,
+    calmUntil: 0,
+    divergeS: ZONE_M - (endS - divergeS),
+  };
 }
 
 /**
- * Кладёт развязку шоссе: съезд, шоссе B и продолжение прямо, с узлами между ними.
+ * Кладёт развязку зоны: съезд и шоссе B, с узлами между ними.
  * `nextId` выдаёт номер новой дороги, `addHighway` строит и регистрирует шоссе в сети.
  */
 export function layZone(
   plan: Zone,
   nextId: (prefix: string) => string,
-  addHighway: (spec: HighwaySpec) => Zone
+  addHighway: (spec: ZoneSpec) => Highway
 ): LaidZone {
   const { ix, road: host, choice, divergeS } = plan;
   const { spec, bridge } = ix;
@@ -230,29 +250,17 @@ export function layZone(
     zone: plan.zone + 1,
     calmUntil: ix.bMergeS + 100,
     divergeS: ix.bAccelS + Math.max(ZONE_M - ix.accelS, 400),
-  }).road;
-
-  // A': продолжение прямо с конца шоссе, в биоме прямого хода.
-  const next = addHighway({
-    start: host.pose(plan.endS),
-    biome: choice.straight,
-    visits: visitAfter(plan.visits, choice.straight),
-    zone: plan.zone + 1,
-    calmUntil: 0,
-    divergeS: ZONE_M - (plan.endS - divergeS),
-  }).road;
+  });
 
   const hostS = divergeS + bridge.hostS;
   return {
     ramp,
     b,
-    next,
     diverge: new Diverge({ host, ramp, hostFrom: divergeS, goreS: plan.goreS, taper: spec.taper }),
     merge: new Merge({ host: b, ramp, rampEnd: ix.accelS, hostFrom: ix.bAccelS, hostTo: ix.bMergeS }),
     crossing:
       bridge.over === 'host'
         ? new Crossing(host, hostS, b, bridge.otherS)
         : new Crossing(ramp, bridge.otherS, host, hostS),
-    onward: new Continue(host, plan.endS, next),
   };
 }

@@ -10,7 +10,7 @@ const net = new RoadNetwork({
 });
 const host = net.firstRoad();
 net.layInterchange(host.id);
-const diverge = host.divergeHere();
+const diverge = net.zonesOf(host.id)[0]?.laid?.diverge;
 assert(diverge != null, 'развязка положена');
 
 const goreS = diverge!.goreS;
@@ -48,3 +48,9 @@ assert(shortPts.length >= 4, `короткий кусок имеет >=4 точ�
 for (let i = 1; i < shortPts.length; i++) {
   assert(shortPts[i]!.s - shortPts[i - 1]!.s <= 2 + 1e-6, 'шаг не превышает maxStep');
 }
+
+// Разрыв на самой границе кусков: сечение по обе стороны — своё, лента не тянется наискосок через шоссе.
+const left = chunkSamples(host, goreS - 50, goreS, 2);
+const right = chunkSamples(host, goreS, goreS + 50, 2);
+const [last, first] = [host.section(left.at(-1)!.s), host.section(right[0]!.s)];
+assert(last.right > first.right + 3, 'граница кусков на goreS: слева полоса торможения ещё есть, справа её нет');

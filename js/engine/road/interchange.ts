@@ -190,7 +190,7 @@ function crossingOf(path: Path, origin: PathStart): { hostS: number; otherS: num
     return { lat: dz * fx - dx * fz, along: dx * fx + dz * fz };
   };
   let prev = at(0);
-  for (let s = 1; s <= path.length; s++) {
+  for (let s = 1; s <= path.to; s++) {
     const cur = at(s);
     if (cur.lat * prev.lat <= 0 && cur.lat !== prev.lat) {
       const t = prev.lat / (prev.lat - cur.lat);
@@ -205,7 +205,7 @@ function crossingOf(path: Path, origin: PathStart): { hostS: number; otherS: num
 function startFor(pieces: readonly PathPiece[], end: PathStart): PathStart {
   const heading = pieces.reduce((h, piece) => h - piece.turn(1), end.heading);
   const free = Path.build({ x: 0, z: 0, heading }, pieces);
-  const last = free.pose(free.length);
+  const last = free.pose(free.to);
   return { x: end.x - last.x, z: end.z - last.z, heading };
 }
 
@@ -252,8 +252,8 @@ export function layInterchange({ spec, origin, aRight, bRight, bRightLane }: Int
     goreS,
     accelS,
     mergeS,
-    bAccelS: lead.length,
-    bMergeS: lead.length + spec.accel + spec.merge,
+    bAccelS: lead.to,
+    bMergeS: lead.to + spec.accel + spec.merge,
   };
   if (under) {
     // A поднимается сразу за клином, поэтому R остаётся на земле.

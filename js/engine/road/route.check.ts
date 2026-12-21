@@ -8,6 +8,7 @@ import { assert, log } from '../check.ts';
  * ошибка — на стыке съезда всё разъезжается, хотя сеть сама по себе верна.
  */
 import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
+import { RAMP_LANE_WIDTH } from './auxLanes.ts';
 import { RoadNetwork } from './network.ts';
 import type { Ride } from './network.ts';
 import { RouteView } from './route.ts';
@@ -22,7 +23,7 @@ function beforeGore(wantExit: boolean): { net: RoadNetwork; trip: Trip; ride: Ri
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const diverge = host.divergeHere()!;
+  const diverge = net.zonesOf(host.id)[0]!.laid!.diverge;
   const s = diverge.goreS - 40;
   const sec = host.section(s);
   // Прогноз «если руль не трогать»: lat берётся у носа клина, где полоса уже ушла вбок.
@@ -152,8 +153,8 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   // Съезд у клина уже повёрнут к шоссе: постоянная поправка s и lat давала скачок 17–30 см.
   const { net } = beforeGore(true);
   const host = net.firstRoad();
-  const diverge = host.divergeHere()!;
-  const center = diverge.lane.center(diverge.goreS);
+  const diverge = net.zonesOf(host.id)[0]!.laid!.diverge;
+  const center = diverge.center(diverge.goreS);
   let worst = 0;
   for (const lat of [center - 2, center - 1, center, center + 1, center + 2]) {
     const h = diverge.handoffAt(lat);
@@ -162,6 +163,14 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
     worst = Math.max(worst, Math.hypot(b.x - a.x, b.z - a.z));
   }
   assert(worst < 0.01, `переход на клине сдвигает точку на ${worst.toFixed(3)} м`);
+  // Кромки полосы торможения на носу клина лежат на кромках съезда: разметка и отбойник без уступа.
+  for (const [lat, side] of [
+    [diverge.lane.inner(diverge.goreS), -1],
+    [diverge.lane.outer(diverge.goreS), 1],
+  ] as const) {
+    const off = lat + diverge.handoffAt(lat).shift - side * RAMP_LANE_WIDTH * 0.5;
+    assert(Math.abs(off) < 0.005, `кромка съезда на клине сдвинута на ${off.toFixed(3)} м`);
+  }
   // Вход на съезд по оси полосы и «отрезок полотна» съезда согласованы.
   assert(
     Math.abs(diverge.ramp.drivable().from - diverge.handoff().toS) < 1e-9,

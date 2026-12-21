@@ -216,7 +216,7 @@ const SCENARIOS = {
     }
     B.setKeys({ gas: false, left: false, right: false });
     const first = G.roads.net.firstRoad();
-    if (!first.bridge) issues.push('у первого шоссе моста нет: биом ' + B.BIOMES[G.currentBiome].id);
+    if (!first.bridges.length) issues.push('у первого шоссе моста нет: биом ' + B.BIOMES[G.currentBiome].id);
     if (!sawBridge) issues.push('байк не проехал пролёт (макс. вес ' + maxW.toFixed(2) + ')');
     localStorage.removeItem('bajajGO_roadPlan');
     return done({ biome: B.BIOMES[G.currentBiome].id, sawBridge, maxW });
@@ -229,9 +229,9 @@ const SCENARIOS = {
   mountainDrive: `async () => {${PRELUDE}
     await freshRun(); watch();
     const host = G.roads.net.firstRoad();
-    const plan = G.roads.net.zoneOf(host.id);
+    const plan = G.roads.net.zonesOf(host.id)[0];
     let maxGrade = 0;
-    for (let s = 1; s < host.length - 1; s += 2) maxGrade = Math.max(maxGrade, Math.abs(host.path.y(s + 1) - host.path.y(s - 1)) / 2);
+    for (let s = 1; s < host.to - 1; s += 2) maxGrade = Math.max(maxGrade, Math.abs(host.path.y(s + 1) - host.path.y(s - 1)) / 2);
     const yAtDiverge = host.path.y(plan.divergeS);
     await toDiverge(150);
     const t0 = now();

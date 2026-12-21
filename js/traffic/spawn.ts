@@ -156,7 +156,7 @@ function parkedOnRoad(model: TrafficCarModel, road: Road, roadS0: number): Traff
     if (attempt % 2 === 0) {
       idx = pickLane(lanes, model);
     } else {
-      roadS = Math.min(road.length - 1, roadS + SPAWN_GAP_M);
+      roadS = Math.min(road.to - 1, roadS + SPAWN_GAP_M);
       lanes = road.section(roadS).lanes;
       idx = pickLane(lanes, model);
     }

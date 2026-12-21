@@ -1,7 +1,8 @@
 /**
  * Путь дороги в мире.
  * Ломаная с параметром длины дуги: s — метры вдоль пути, не координата Z.
- * Любая дорога — шоссе, съезд, перпендикулярная трасса — это RoadPath.
+ * Любая дорога — шоссе, съезд, перпендикулярная трасса — это Path.
+ * Путь растёт вперёд (append) и укорачивается с концов (trim): s точки при этом не меняется.
  * Отличается только сечение, которое на него надето (road.ts).
  *
  * Курс θ: 0 — вдоль −Z, плюс — поворот вправо.
@@ -40,20 +41,6 @@ export interface PathHit {
   lat: number;
   /** Расстояние от оси в плане, метры. */
   dist: number;
-}
-
-/**
- * Всё, что дорога знает о своей оси. Реализации: Path (ломаная) и любые
- * обёртки над старыми функциями профиля, пока они ещё живут.
- */
-export interface RoadPath {
-  readonly length: number;
-  pose(s: number): PathPose;
-  embed(s: number, lat: number): PathPoint;
-  y(s: number): number;
-  project(x: number, z: number, near?: number, window?: number): PathHit;
-  /** Ближайшая точка оси, если она не дальше `maxDist`. Иначе null. Быстро: по сетке. */
-  nearest(x: number, z: number, maxDist: number): PathHit | null;
 }
 
 /** Ячейка сетки пути, метры. Вопрос «рядом ли дорога» смотрит только соседние ячейки. */
@@ -114,13 +101,32 @@ function lerpAt(arr: Float64Array, f: number): number {
   return (arr[i] ?? 0) * (1 - t) + (arr[i + 1] ?? 0) * t;
 }
 
-export class Path implements RoadPath {
-  readonly length: number;
-  private readonly xs: Float64Array;
-  private readonly zs: Float64Array;
-  private readonly ys: Float64Array;
-  private readonly hs: Float64Array;
-  private readonly ks: Float64Array;
+/** Кривизна в точках по курсу соседних. */
+function curvatures(hs: Float64Array): Float64Array {
+  const last = hs.length - 1;
+  return hs.map((_, i) => {
+    const lo = Math.max(0, i - 1);
+    const hi = Math.min(last, i + 1);
+    return headingDelta(hs[lo] ?? 0, hs[hi] ?? 0) / ((hi - lo) * PATH_STEP);
+  });
+}
+
+/** Точки `a`, за ними точки `b` без первой: она совпадает с последней точкой `a`. */
+function joined(a: Float64Array, b: Float64Array): Float64Array {
+  const out = new Float64Array(a.length + b.length - 1);
+  out.set(a);
+  out.set(b.subarray(1), a.length);
+  return out;
+}
+
+export class Path {
+  /** Метка s первой точки. Не ноль, когда у пути обрезали начало. */
+  from = 0;
+  private xs: Float64Array;
+  private zs: Float64Array;
+  private ys: Float64Array;
+  private hs: Float64Array;
+  private ks: Float64Array;
   /** Сетка: ячейка → индексы точек пути в ней. Строится при первом nearest(). */
   private grid: Map<number, number[]> | null = null;
 
@@ -131,14 +137,45 @@ export class Path implements RoadPath {
     this.zs = zs;
     this.ys = ys;
     this.hs = hs;
-    const ks = new Float64Array(count);
-    for (let i = 0; i < count; i++) {
-      const lo = Math.max(0, i - 1);
-      const hi = Math.min(count - 1, i + 1);
-      ks[i] = hi > lo ? headingDelta(hs[lo] ?? 0, hs[hi] ?? 0) / ((hi - lo) * PATH_STEP) : 0;
-    }
-    this.ks = ks;
-    this.length = (count - 1) * PATH_STEP;
+    this.ks = curvatures(hs);
+  }
+
+  /** Метка s последней точки. */
+  get to(): number {
+    return this.from + (this.xs.length - 1) * PATH_STEP;
+  }
+
+  /** Продолжает путь другим: его первая точка — конец этого. */
+  append(next: Path): void {
+    const at = this.xs.length - 1;
+    const gap = Math.hypot((next.xs[0] ?? 0) - (this.xs[at] ?? 0), (next.zs[0] ?? 0) - (this.zs[at] ?? 0));
+    if (gap > 1e-6) throw new Error(`Path: продолжение начинается в ${gap.toFixed(3)} м от конца`);
+    // Курс продолжается без скачка на оборот: его интерполируют линейно.
+    const end = this.hs[at] ?? 0;
+    const turns = end + headingDelta(end, next.hs[0] ?? 0) - (next.hs[0] ?? 0);
+    this.xs = joined(this.xs, next.xs);
+    this.zs = joined(this.zs, next.zs);
+    this.ys = joined(this.ys, next.ys);
+    this.hs = joined(
+      this.hs,
+      next.hs.map((h) => h + turns)
+    );
+    this.ks = curvatures(this.hs);
+    this.grid = null;
+  }
+
+  /** Оставляет от пути отрезок [from, to]. Метки s точек прежние. */
+  trim(from: number, to: number): void {
+    const i0 = Math.max(0, Math.floor((from - this.from) / PATH_STEP));
+    const i1 = Math.min(this.xs.length, Math.ceil((to - this.from) / PATH_STEP) + 1);
+    if (i1 - i0 < 2) throw new Error('Path: от пути ничего не осталось');
+    this.xs = this.xs.slice(i0, i1);
+    this.zs = this.zs.slice(i0, i1);
+    this.ys = this.ys.slice(i0, i1);
+    this.hs = this.hs.slice(i0, i1);
+    this.ks = this.ks.slice(i0, i1);
+    this.from += i0 * PATH_STEP;
+    this.grid = null;
   }
 
   /** Собирает путь из кусков. Высота — функция длины дуги этого пути. */
@@ -236,7 +273,7 @@ export class Path implements RoadPath {
     const c1x = Math.floor((x + reach) / GRID_CELL);
     const c0z = Math.floor((z - reach) / GRID_CELL);
     const c1z = Math.floor((z + reach) / GRID_CELL);
-    let bestS = -1;
+    let bestS: number | null = null;
     let bestD2 = maxDist * maxDist;
     for (let cx = c0x; cx <= c1x; cx++) {
       for (let cz = c0z; cz <= c1z; cz++) {
@@ -254,7 +291,7 @@ export class Path implements RoadPath {
         }
       }
     }
-    if (bestS < 0) return null;
+    if (bestS == null) return null;
     return this.hit(bestS, bestD2, x, z);
   }
 
@@ -268,7 +305,7 @@ export class Path implements RoadPath {
     const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
     const px = ax + dx * t - x;
     const pz = az + dz * t - z;
-    segment.s = (i + t) * PATH_STEP;
+    segment.s = this.from + (i + t) * PATH_STEP;
     segment.d2 = px * px + pz * pz;
   }
 
@@ -279,9 +316,9 @@ export class Path implements RoadPath {
 
   /** Поза на оси. За концами путь продолжается прямой по курсу конца, на высоте конца. */
   pose(s: number): PathPose {
-    const clamped = Math.min(this.length, Math.max(0, s));
+    const clamped = Math.min(this.to, Math.max(this.from, s));
     const over = s - clamped;
-    const f = clamped / PATH_STEP;
+    const f = (clamped - this.from) / PATH_STEP;
     const heading = lerpAt(this.hs, f);
     const fx = Math.sin(heading);
     const fz = -Math.cos(heading);
@@ -299,7 +336,7 @@ export class Path implements RoadPath {
   }
 
   y(s: number): number {
-    return lerpAt(this.ys, Math.min(this.length, Math.max(0, s)) / PATH_STEP);
+    return lerpAt(this.ys, (s - this.from) / PATH_STEP);
   }
 
   /** Точка в `lat` метрах вправо от оси. Полотно без крена. */
@@ -317,8 +354,8 @@ export class Path implements RoadPath {
     let i0 = 0;
     let i1 = last;
     if (near != null && Number.isFinite(near)) {
-      i0 = Math.max(0, Math.floor((near - window) / PATH_STEP));
-      i1 = Math.min(last, Math.ceil((near + window) / PATH_STEP));
+      i0 = Math.max(0, Math.floor((near - window - this.from) / PATH_STEP));
+      i1 = Math.min(last, Math.ceil((near + window - this.from) / PATH_STEP));
     }
     let bestS = 0;
     let bestD2 = Infinity;
@@ -348,7 +385,7 @@ export function wavyPath(
 ): Path {
   const fx = Math.sin(base.heading);
   const fz = -Math.cos(base.heading);
-  const from = lead ? lead.length : 0;
+  const from = lead ? lead.to : 0;
   const points: PathPoint[] = [];
   for (let u = 0; u <= length + 1e-6; u += PATH_STEP) {
     if (lead && u < from) {

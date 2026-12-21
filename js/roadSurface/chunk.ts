@@ -25,6 +25,7 @@ import {
   metroWeightOf,
   mixWeight,
   sidewalkSpan,
+  walkWeight,
 } from '../engine/road/dressing.js';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { DASH_LEN_M, dashCenters, markingsOf } from '../engine/road/marking.js';
@@ -99,13 +100,22 @@ export const chunkMats: {
 };
 
 /**
- * Текстуры асфальта и тротуара повторяются по длине: v = s дороги / TEX_LEN_M.
- * Повторы текстур (repeat в scene.js) подобраны под 350 м длины.
+ * Как текстура ложится на ленту. 'along' — вдоль дороги: v = s / TEX_LEN_M, поперёк —
+ * от края до края. 'world' — по метрам мира: так лежит асфальт, поэтому у любых двух
+ * дорог, где бы они ни сошлись и какой бы ширины ни были, рисунок общий и шва нет.
  */
+type Mapping = 'along' | 'world';
+/** Повторы текстуры тротуара (repeat в scene.ts) подобраны под 350 м длины. */
 const TEX_LEN_M = 350;
 
 /** Лента по рядам: каждый ряд — [левая точка, правая точка, s]. Нормаль вверх. */
-export function ribbon(rows: RibbonRow[], material: THREE.Material, group: THREE.Group, receive = true): void {
+export function ribbon(
+  rows: RibbonRow[],
+  material: THREE.Material,
+  group: THREE.Group,
+  receive = true,
+  mapping: Mapping = 'along'
+): void {
   if (rows.length < 2) return;
   const pos = new Float32Array(rows.length * 6);
   const uv = new Float32Array(rows.length * 4);
@@ -113,7 +123,7 @@ export function ribbon(rows: RibbonRow[], material: THREE.Material, group: THREE
   rows.forEach(([l, r, s], i) => {
     pos.set([l.x, l.y, l.z, r.x, r.y, r.z], i * 6);
     const v = s / TEX_LEN_M;
-    uv.set([0, v, 1, v], i * 4);
+    uv.set(mapping === 'world' ? [l.x, l.z, r.x, r.z] : [0, v, 1, v], i * 4);
     if (i > 0) {
       const a = (i - 1) * 2;
       // Против часовой, если смотреть сверху: нормаль вверх, иначе асфальт виден только снизу.
@@ -209,6 +219,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
   const asphaltMat = road.kind === 'ramp' ? (chunkMats.ramp ?? G.M.road) : G.M.road;
   const guardMat = chunkMats.guard ?? G.M.chrome;
   const sh = shoulderProfile;
+  const noses = road.noses();
 
   for (let i = 0; i < samples.length; i++) {
     curIdx = i;
@@ -243,13 +254,16 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
     for (const side of [-1, 1] as const) {
       const edge = side < 0 ? sec.left : sec.right;
       const tag = side < 0 ? 'L' : 'R';
+      const free = flat ? freeBeyond(road, s, side, edge) : Infinity;
+      const toNose = side > 0 ? Math.min(Infinity, ...noses.map((at) => Math.abs(s - at))) : Infinity;
+      const ww = walkWeight(cw, toNose, free);
       // Бордюр и тротуар — только на основном шоссе в городе, но не на скоростном съезде (ramp):
       // у съезда не бывает городских тротуаров и белых бордюров по бокам.
-      if (!isRamp && cw > DRESS_MIN_WEIGHT) {
-        const walk = sidewalkSpan(edge, side, cw);
+      if (!isRamp && ww > DRESS_MIN_WEIGHT) {
+        const walk = sidewalkSpan(edge, side, ww);
         const walkClear = (): boolean => clearAt(s, edge + side * 0.6) && clearAt(s, side < 0 ? walk.from : walk.to);
         if (flat ? walkClear() : cached('walk' + tag, s, walkClear)) {
-          const curb = curbSpan(edge, side, cw);
+          const curb = curbSpan(edge, side, ww);
           put(
             'curb' + tag,
             G.M.curbWhite,
@@ -307,7 +321,6 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
       }
       if (flat) {
         // В развязке трава всегда ниже асфальта (иначе лезет зелёной полосой поверх съезда у клина).
-        const free = freeBeyond(road, s, side, edge);
         if (free < 0.8) continue;
         lipY = Math.min(lipY, -cy - 0.04);
         bermY = Math.min(bermY, -cy - 0.04);
@@ -331,16 +344,17 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
     }
   }
 
-  for (const run of runs.values()) {
+  for (const [key, run] of runs) {
+    const mapping = key === 'asphalt' ? 'world' : 'along';
     let piece: RibbonRow[] = [];
     for (const row of run.rows) {
       if (row) piece.push(row);
       else {
-        ribbon(piece, run.mat, group, run.receive);
+        ribbon(piece, run.mat, group, run.receive, mapping);
         piece = [];
       }
     }
-    ribbon(piece, run.mat, group, run.receive);
+    ribbon(piece, run.mat, group, run.receive, mapping);
   }
 
   // Штрихи — отдельными четырёхугольниками по рисунку s дороги (marking.ts).
@@ -430,6 +444,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
 export function buildDecor(road: Road, from: number, to: number): ChunkDecor {
   const decor = new THREE.Group();
   decor.name = 'decor';
+  decor.userData = { roadId: road.id, from, to };
   const sink = instanceSink();
   const ctx: DecorContext = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
   for (const build of decorBuilders) build(ctx);

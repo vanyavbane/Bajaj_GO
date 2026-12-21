@@ -28,10 +28,12 @@ const PASS = `async (mode) => {
   const { exit } = approach(mode, 110);
   await sleep(250);
   const startRoad = G.roads.ride.roadId;
+  // Прямо — то же шоссе: развязка пройдена, когда кончилась её зона.
+  const { endS } = G.roads.interchange().zone;
   // Курс самой дороги в её конце, там она прямая: под байком шоссе виляет волнами биома, а начало B бывает с поворотом.
   const axis = () => {
     const road = G.roads.net.get(G.roads.ride.roadId);
-    return road.pose(road.length).heading;
+    return road.pose(road.to).heading;
   };
   const startHeading = axis();
   const seen = new Set();
@@ -47,7 +49,7 @@ const PASS = `async (mode) => {
     const road = G.roads.net.get(G.roads.ride.roadId);
     seen.add(road.kind);
     steer(mode, road);
-    if (road.kind === 'highway' && road.id !== startRoad) leftAt = leftAt ?? G.playerS;
+    if (road.kind === 'highway' && (road.id !== startRoad || G.roads.ride.s > endS)) leftAt = leftAt ?? G.playerS;
     if (leftAt != null && G.playerS - leftAt > 250) break;
     await sleep(60);
   }

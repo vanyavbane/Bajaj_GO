@@ -186,7 +186,7 @@ function seatRamp(ramp: RampItem, odo: number): void {
   let s = findSafeRampS(odo);
   // За концом известной дороги трамплин не ставим: ближе, на самой дороге.
   const at = G.roads.locate(s);
-  if (at.s > at.road.length) s -= at.s - at.road.length + 30;
+  if (at.s > at.road.to) s -= at.s - at.road.to + 30;
   ramp.anchor = G.roads.anchorAt(s, G.roads.randomWithLane(s));
   ramp.s = s;
   ramp.lateralOffset = ramp.anchor.lat;
@@ -235,7 +235,7 @@ function seatMega(ms: THREE.Object3D, odo: number): boolean {
   const d = megaData(ms);
   const s = clearOfJunction(ms, odo);
   const at = G.roads.locate(s);
-  if (at.s > at.road.length) {
+  if (at.s > at.road.to) {
     d.anchor = null;
     d.s = NaN;
     ms.visible = false;

@@ -151,11 +151,11 @@ export function faceTraffic(car: TrafficCar, flow: number, dt: number): void {
   car.heading += turn * Math.min(1, dt * 2.4);
 }
 
-/** Сдвиг машины по сети: попутные вперёд через узлы, встречные назад через стык «прямо». False — дорога кончилась. */
+/** Сдвиг машины по сети: попутные вперёд через узлы, встречные назад по своей дороге. False — дорога кончилась. */
 export function moveAlongNetwork(car: TrafficCar, ds: number): boolean {
   const net = G.roads.net;
   const ride = { roadId: car.roadId, s: car.roadS, lat: car.lateralOffset };
-  const moved = ds >= 0 ? net.advance(ride, ds).ride : net.retreat(ride, -ds);
+  const moved = ds >= 0 ? net.advance(ride, ds).ride : { ...ride, s: ride.s + ds };
   if (moved.roadId !== car.roadId) {
     // Номера полос на новой дороге свои: машина садится в ближайшую.
     car.laneIdx = -1;
@@ -165,8 +165,8 @@ export function moveAlongNetwork(car: TrafficCar, ds: number): boolean {
   car.roadId = moved.roadId;
   car.roadS = moved.s;
   car.lateralOffset = moved.lat;
-  // Развязку впереди ещё не положили или дорога началась здесь: машина уходит из вида.
-  return moved.s > 0 && moved.s <= net.get(moved.roadId).length;
+  const road = net.get(moved.roadId);
+  return moved.s > road.from && moved.s <= road.to;
 }
 
 /** Машины в одной полосе, если их оси ближе этого, метры. */
@@ -180,7 +180,7 @@ type Follower = Pick<TrafficCar, 'roadId' | 'roadS' | 'lateralOffset'> & { model
 /**
  * Ближайшая машина впереди в той же полосе и зазор до неё между бамперами.
  * Впереди — по ходу полосы (у встречных s убывает) и через узлы сети: лидер
- * за концом шоссе или уже на съезде тоже виден. Null — до `look` метров свободно.
+ * уже на съезде или на шоссе за въездом тоже виден. Null — до `look` метров свободно.
  */
 export function leaderOf(
   me: Follower,
@@ -188,11 +188,9 @@ export function leaderOf(
   look = FOLLOW_LOOK_M,
   counts: (other: TrafficCar) => boolean = () => true
 ): { car: TrafficCar; gap: number } | null {
-  const path = G.roads.net.lookAlong(
-    { roadId: me.roadId, s: me.roadS, lat: me.lateralOffset },
-    flow,
-    look + LONGEST_PAIR_M
-  );
+  const here = { roadId: me.roadId, s: me.roadS, lat: me.lateralOffset };
+  // Встречные едут против дороги, а её узлы ведут только вперёд: их путь — своя дорога.
+  const path = flow > 0 ? G.roads.net.lookAhead(here, look + LONGEST_PAIR_M) : [{ ...here, at: 0 }];
   let best: TrafficCar | null = null;
   let bestGap = look;
   for (const other of G.trafficPool) {

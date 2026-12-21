@@ -26,22 +26,74 @@ export interface OffRoutePiece {
 /** Потолок поиска свободного места за кромкой: дальше чужой асфальт не проверяем. */
 export const FREE_OPEN_M = 95;
 
-/** Габарит дороги в плане, с запасом на ширину. Чтобы не проецировать точку на далёкие дороги. */
-const boxes = new WeakMap<Road, RoadBounds>();
+/** Отрезок дороги: габарит в плане по оси и сколько узлов дороги рядом с ним. */
+export interface RoadSlab {
+  box: RoadBounds;
+  links: number;
+}
 
-export function roadBounds(road: Road): RoadBounds {
-  let box = boxes.get(road);
-  if (box) return box;
-  box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-  for (let s = 0; s <= road.length; s += 10) {
+/** Длина отрезка, метры. Кратна куску полотна: кусок лежит в одном отрезке. */
+const SLAB_M = 200;
+/** Узел ближе этого меняет вид отрезка: разметку, откос, место под дома. */
+const LINK_REACH_M = 300;
+
+interface RoadPlanView {
+  /** Состояние дороги, для которого посчитано: концы и число узлов. */
+  from: number;
+  to: number;
+  links: number;
+  box: RoadBounds;
+  /** По номеру отрезка: floor(s / SLAB_M). */
+  slabs: Map<number, RoadSlab>;
+}
+
+const views = new WeakMap<Road, RoadPlanView>();
+
+/** Габарит оси дороги на отрезке [from, to]. */
+export function boundsOf(road: Road, from: number, to: number): RoadBounds {
+  const box: RoadBounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (let s = from; ; s = Math.min(to, s + 10)) {
     const p = road.pose(s);
     box.minX = Math.min(box.minX, p.x);
     box.maxX = Math.max(box.maxX, p.x);
     box.minZ = Math.min(box.minZ, p.z);
     box.maxZ = Math.max(box.maxZ, p.z);
+    if (s >= to) return box;
   }
-  boxes.set(road, box);
-  return box;
+}
+
+/** Габариты дороги, целиком и по отрезкам. Пересчитываются, когда дорога выросла, укоротилась или сменила узлы. */
+function viewOf(road: Road): RoadPlanView {
+  const known = views.get(road);
+  const links = road.junctions.length;
+  if (known && known.from === road.from && known.to === road.to && known.links === links) return known;
+  const spans = road.junctions.map((j) => j.spanOn(road));
+  const slabs = new Map<number, RoadSlab>();
+  for (let k = Math.floor(road.from / SLAB_M); k * SLAB_M < road.to; k++) {
+    const from = Math.max(road.from, k * SLAB_M);
+    const to = Math.min(road.to, (k + 1) * SLAB_M);
+    const beside = spans.filter((j) => j.from < to + LINK_REACH_M && j.to > from - LINK_REACH_M).length;
+    slabs.set(k, { box: boundsOf(road, from, to), links: beside });
+  }
+  const view = { from: road.from, to: road.to, links, box: boundsOf(road, road.from, road.to), slabs };
+  views.set(road, view);
+  return view;
+}
+
+/** Габариты ближе `pad` метров друг к другу. */
+function near(a: RoadBounds, b: RoadBounds, pad: number): boolean {
+  return !(a.maxX + pad < b.minX || b.maxX + pad < a.minX || a.maxZ + pad < b.minZ || b.maxZ + pad < a.minZ);
+}
+
+/** Отрезок дороги, в котором лежит s. */
+export function slabAt(road: Road, s: number): RoadSlab | undefined {
+  return viewOf(road).slabs.get(Math.floor(s / SLAB_M));
+}
+
+/** Отрезки дороги ближе `pad` метров к габариту `box`. */
+export function slabsNear(road: Road, box: RoadBounds, pad: number): RoadSlab[] {
+  const view = viewOf(road);
+  return near(view.box, box, pad) ? [...view.slabs.values()].filter((slab) => near(slab.box, box, pad)) : [];
 }
 
 /**
@@ -50,14 +102,13 @@ export function roadBounds(road: Road): RoadBounds {
  */
 export function clear(x: number, z: number, margin = 1, except: Road | null = null): boolean {
   if (!world.net) return true;
+  const spot = { minX: x, maxX: x, minZ: z, maxZ: z };
   for (const road of world.net.all()) {
     if (road === except) continue;
-    const box = roadBounds(road);
-    const pad = 40 + margin;
-    if (x < box.minX - pad || x > box.maxX + pad || z < box.minZ - pad || z > box.maxZ + pad) continue;
+    if (slabsNear(road, spot, 40 + margin).length === 0) continue;
     // Шире самого широкого сечения (МКАД с полосой торможения) асфальт не бывает.
     const hit = road.path.nearest(x, z, 30 + margin);
-    if (!hit || hit.s <= 0 || hit.s >= road.length) continue;
+    if (!hit || hit.s <= road.from || hit.s >= road.to) continue;
     const span = road.drivable();
     if (hit.s < span.from || hit.s > span.to) continue;
     const sec = road.section(hit.s);

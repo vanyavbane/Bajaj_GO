@@ -43,6 +43,8 @@ const CFG = {
 const EMBANKMENT = biomeIndexOf('embankment');
 /** Река, дальний берег и мосты видны дальше остального декора. */
 const FAR_VIEW_M = 700;
+/** Дома дальнего берега не ближе этого к любой другой дороге, метры. */
+const BANK_CLEAR_M = 40;
 /** Мост через реку: настил, опоры, башни и арки — блоки одного материала. */
 const BRIDGE_BLOCKS: ReadonlyArray<[number, number, number, number, number, number]> = [
   [150, 1.2, 9, 0, -1.5, 0],
@@ -318,7 +320,8 @@ export function initEmbankmentDecor(): void {
       const depth = CFG.BANK_LAT + rng() * 50;
       const h = (12 + rng() * 22) * k;
       const w = 16 + rng() * 14;
-      const flank = rp.flank(s, 1, depth);
+      // Дальний берег — фон: рядом с другой дорогой развязки это была бы глухая коробка у обочины.
+      const flank = rp.flank(s, 1, depth, BANK_CLEAR_M, w / 2);
       if (flank) put('emb:bank', s, flank.lat, h * 0.5 - 2, w, h, 14);
     }
 

@@ -24,7 +24,7 @@ export function createCanvasTexture(
   tex.magFilter = THREE.LinearFilter;
   tex.anisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
   if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
-  if (repeatX > 1 || repeatY > 1) {
+  if (repeatX !== 1 || repeatY !== 1) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
