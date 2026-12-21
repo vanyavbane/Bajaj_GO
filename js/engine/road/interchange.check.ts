@@ -1,6 +1,7 @@
 import { assert, log } from '../check.ts';
 import { Path, bend, headingDelta, sidestep, straight } from './path.ts';
-import { INTERCHANGE, divergeGap, hump, layInterchange, rampBlend, rampLaneOpen } from './interchange.ts';
+import { RAMP_LANE_WIDTH } from './auxLanes.ts';
+import { EXITS, exitForZone, hump, layInterchange, rampBlend } from './interchange.ts';
 
 /* ---------- Path ---------- */
 
@@ -52,102 +53,87 @@ assert(Math.abs(stepEnd.x - 6) < 0.05, 'перестроение сдвигае�
 assert(Math.abs(stepEnd.heading) < 1e-6, 'после перестроения курс прежний');
 
 assert(
-  hump(0, 100, 7) === 7 && hump(100, 100, 7) === 0 && hump(-150, 100, 7) === 0,
-  'горб: вершина в центре, ноль на краях'
+  hump(0, 100, 50) === 7.5 && hump(-100, 100, 50) === 0 && hump(50, 100, 50) === 0 && hump(-60, 100, 50) > 0,
+  'горб: вершина в центре, ноль на краях, подъём и спуск своей длины'
 );
 
-/* ---------- Развязка ---------- */
+/* ---------- Развязка: один свод правил на все типы и ширины дорог ---------- */
 
-// A — МКАД: 8 полос по 4.3. B — город: 4 полосы по 4.75, две встречные слева.
-const aRightEdge = 4 * 4.3;
-const bRightEdge = 2 * 4.75;
-const bRightLane = 1.5 * 4.75;
+assert(
+  [0, 1, 2, 3, 4].map((z) => exitForZone(z).kind).join() === 'right-90,y-fork,right-45,left-45,right-90',
+  'тип развязки идёт по циклу зон'
+);
 
-for (const heading of [0, 0.4, -0.7, 2.1]) {
-  const ix = layInterchange({
-    origin: { x: 120, z: -3000, heading },
-    aRightEdge,
-    bRightEdge,
-    bRightLane,
-    rampWidth: 4.75,
-  });
-  const tag = `курс ${heading}`;
+// Ширины дорог: МКАД (8 полос по 4.3), горы (2 по 4.6).
+const WIDE = { edge: 4 * 4.3, lane: 3.5 * 4.3 };
+const NARROW = { edge: 4.6, lane: 2.3 };
+const DEG = Math.PI / 180;
 
-  const rampEnd = ix.ramp.pose(ix.ramp.length);
-  const turned = headingDelta(heading, rampEnd.heading);
-  assert(Math.abs(turned - Math.PI / 2) < (3 * Math.PI) / 180, `${tag}: съезд поворачивает направо на 90° ± 3°`);
+for (const spec of Object.values(EXITS)) {
+  for (const [a, b] of [
+    [WIDE, WIDE],
+    [WIDE, NARROW],
+    [NARROW, WIDE],
+    [NARROW, NARROW],
+  ] as const) {
+    for (const heading of [0, 2.1]) {
+      const tag = `${spec.kind}, A ${a.edge} м, B ${b.edge} м, курс ${heading}`;
+      const origin = { x: 120, z: -3000, heading };
+      const ix = layInterchange({ spec, origin, aRight: a.edge, bRight: b.edge, bRightLane: b.lane });
+      const half = (spec.lanes * RAMP_LANE_WIDTH) / 2;
+      const hostPath = Path.build(origin, [straight(Math.ceil(ix.clearS))], (s) => ix.hostY(s));
+      const bPath = Path.build(ix.bStart, [...spec.lead, straight(600)]);
+      const { ramp } = ix;
 
-  // Конец R лежит на крайней правой попутной полосе B, курс совпадает.
-  const onB = ix.b.project(rampEnd.x, rampEnd.z);
-  assert(Math.abs(onB.lat - bRightLane) < 0.05, `${tag}: R приходит в правую попутную B (${onB.lat.toFixed(3)})`);
-  const bPose = ix.b.pose(onB.s);
-  assert(
-    Math.abs(headingDelta(bPose.heading, rampEnd.heading)) < (0.5 * Math.PI) / 180,
-    `${tag}: курс R совпадает с B`
-  );
-  assert(Math.abs(onB.s - ix.bMergeS) < 0.5, `${tag}: слияние на bMergeS`);
+      // Съезд поворачивает на угол типа и кончается в правой попутной B, по её курсу.
+      const end = ramp.pose(ramp.length);
+      assert(Math.abs(headingDelta(heading, end.heading) - spec.turn) < 0.5 * DEG, `${tag}: поворот съезда`);
+      const onB = bPath.project(end.x, end.z);
+      assert(Math.abs(onB.lat - b.lane) < 0.1, `${tag}: R приходит в правую попутную B (${onB.lat.toFixed(3)})`);
+      assert(Math.abs(headingDelta(bPath.pose(onB.s).heading, end.heading)) < 0.5 * DEG, `${tag}: курс R и B`);
+      assert(Math.abs(onB.s - ix.bMergeS) < 0.5, `${tag}: слияние на bMergeS`);
 
-  // Разгонная полоса идёт вдоль правой кромки B, не заезжая на неё.
-  const accelS = ix.rampMergeS - ix.shape.accel;
-  for (let s = accelS; s <= ix.rampMergeS; s += 10) {
-    const p = ix.ramp.pose(s);
-    const hit = ix.b.project(p.x, p.z);
-    assert(Math.abs(hit.lat - (bRightEdge + 4.75 / 2)) < 0.05, `${tag}: разгонная у кромки B на s=${s}`);
-  }
+      for (let s = 0; s <= ramp.length; s += 4) {
+        const p = ramp.pose(s);
+        const onA = hostPath.project(p.x, p.z);
+        const nearB = bPath.project(p.x, p.z);
+        if (s <= spec.taper + spec.decel) {
+          assert(Math.abs(onA.lat - a.edge - half) < 0.05, `${tag}: полоса торможения вдоль A @${s}`);
+          assert(Math.abs(onA.s - s) < 0.05, `${tag}: до отвода s на A и на R совпадают @${s}`);
+        }
+        if (s >= ix.accelS && s <= ix.mergeS)
+          assert(Math.abs(nearB.lat - b.edge - half) < 0.05, `${tag}: разгонная у кромки B @${s}`);
+        // До разгонной полосы R не наезжает на B, после клина — на A. Кроме моста.
+        if (s < ix.accelS) assert(nearB.dist > b.edge + half - 0.05, `${tag}: R на асфальте B @${s}`);
+        if (s > ix.goreS && Math.abs(p.y - hostPath.y(onA.s)) < 5)
+          assert(onA.dist > a.edge + half, `${tag}: R на асфальте A @${s}`);
+      }
+      const atGore = ramp.pose(ix.goreS);
+      const gap = hostPath.project(atGore.x, atGore.z).lat - half - a.edge;
+      assert(Math.abs(gap - spec.goreGap) < 0.1, `${tag}: асфальт клина кончается на goreGap (${gap.toFixed(3)})`);
 
-  // R не трогает встречку B и не залезает на A после клина.
-  for (let s = 0; s <= ix.ramp.length; s += 4) {
-    const p = ix.ramp.pose(s);
-    const onA = ix.a.project(p.x, p.z);
-    if (onA.s > 0 && onA.s < ix.a.length - 1 && onA.dist < 200) {
-      assert(onA.lat >= aRightEdge + 4.75 / 2 - 0.05, `${tag}: R справа от A на s=${s}`);
+      // Мост: одна точка на обеих дорогах, просвет, клин и въезд на земле, уклон до 7%.
+      const { over, hostS, otherS } = ix.bridge;
+      const other = over === 'host' ? bPath : ramp;
+      const ap = hostPath.pose(hostS);
+      const op = other.pose(otherS);
+      assert(Math.hypot(ap.x - op.x, ap.z - op.z) < 0.1, `${tag}: мост — одна точка`);
+      assert(Math.abs(ap.y - op.y) >= 7, `${tag}: просвет моста ${Math.abs(ap.y - op.y).toFixed(1)} м`);
+      assert((over === 'ramp') === spec.turn < 0, `${tag}: влево — эстакада, вправо — A над B`);
+      for (const y of [ix.hostY(ix.goreS), ix.hostY(ix.clearS), ramp.y(ix.goreS), ramp.y(ix.accelS)])
+        assert(y < 0.05, `${tag}: на концах развязки дороги на земле (${y.toFixed(3)})`);
+      let grade = 0;
+      for (const path of [hostPath, ramp])
+        for (let s = 0; s < path.length; s++) grade = Math.max(grade, Math.abs(path.y(s + 1) - path.y(s)));
+      assert(grade < 0.07, `${tag}: уклон ${grade.toFixed(3)}`);
+      assert(ix.clearS > ix.goreS + 100 && ix.clearS > hostS, `${tag}: развязка кончается за мостом`);
+
+      // B — настоящее шоссе: до развязки видна дорога, а не обрубок у разгонной полосы.
+      const from = hostPath.project(ix.bStart.x, ix.bStart.z);
+      assert(from.dist > 250, `${tag}: B начинается в ${from.dist.toFixed(0)} м от A`);
+      assert(rampBlend(ix, 0) === 0 && rampBlend(ix, ix.mergeS) === 1, `${tag}: смесь биомов 0 у клина, 1 у слияния`);
     }
-    const nearB = ix.b.project(p.x, p.z);
-    if (nearB.dist < bRightEdge + 30) {
-      assert(nearB.lat > 0, `${tag}: R подходит к B со стороны попутных на s=${s}`);
-    }
   }
-
-  // Отход зеркален въезду: полоса торможения прилегает к A, потом плавный отвод.
-  for (let s = 0; s <= ix.rampPeelS; s += 5) {
-    const p = ix.ramp.pose(s);
-    const onA = ix.a.project(p.x, p.z);
-    assert(Math.abs(onA.lat - (aRightEdge + 4.75 / 2)) < 0.05, `${tag}: полоса торможения вдоль кромки A на s=${s}`);
-    assert(Math.abs(onA.s - s) < 0.05, `${tag}: до отвода s на A и на R совпадают`);
-  }
-  assert(
-    rampLaneOpen(ix, 0) === 0 && rampLaneOpen(ix, ix.shape.taper) === 1,
-    `${tag}: полоса торможения растёт из нуля за клин`
-  );
-  assert(divergeGap(ix, ix.rampPeelS) === 0, `${tag}: до отвода зазора нет`);
-  assert(
-    Math.abs(divergeGap(ix, ix.rampGoreS) - ix.shape.goreGap) < 1e-3,
-    `${tag}: асфальт клина кончается на goreGap`
-  );
-  {
-    const p = ix.ramp.pose(ix.rampGoreS);
-    const onA = ix.a.project(p.x, p.z);
-    const gap = onA.lat - 4.75 / 2 - aRightEdge;
-    assert(Math.abs(gap - ix.shape.goreGap) < 0.1, `${tag}: зазор в мире совпадает с divergeGap (${gap.toFixed(3)})`);
-  }
-
-  // Пересечение: оси A и B сходятся в одной точке, A там на горбе.
-  const ac = ix.a.pose(ix.aCrossS);
-  const bc = ix.b.pose(ix.bCrossS);
-  assert(Math.hypot(ac.x - bc.x, ac.z - bc.z) < 0.05, `${tag}: aCrossS и bCrossS — одна точка`);
-  assert(ac.y - bc.y >= 5.5, `${tag}: под мостом A есть 5.5 м`);
-  assert(ix.a.y(ix.aGoreS) < 0.05, `${tag}: у клина A ещё на земле, R не отрывается ступенькой`);
-  assert(ix.aCrossS > ix.aGoreS + 100, `${tag}: мост дальше клина`);
-
-  // Уклон горба не круче 8%.
-  let grade = 0;
-  for (let s = 0; s < ix.a.length; s += 2) grade = Math.max(grade, Math.abs(ix.a.y(s + 1) - ix.a.y(s)));
-  assert(grade < 0.08, `${tag}: уклон горба ${grade.toFixed(3)}`);
-
-  // B видно слева от моста.
-  assert(ix.bCrossS >= INTERCHANGE.bLead - 1e-6, `${tag}: у B есть подход слева`);
-
-  assert(rampBlend(ix, 0) === 0 && rampBlend(ix, ix.rampMergeS) === 1, `${tag}: смесь биомов 0 у клина, 1 у слияния`);
 }
 
 log('interchange ok');

@@ -91,7 +91,7 @@ function telemetry(): string {
     `заклад:   ${leanDeg >= 0 ? '+' : ''}${leanDeg.toFixed(1)}°     срыв:  ${slipDeg >= 0 ? '+' : ''}${slipDeg.toFixed(1)}°\n` +
     `букс шин: ${String(slipPct).padStart(3)}%     вилка/зад: ${susp ? Math.round(susp.frontComp * 100) : 0}%/${susp ? Math.round(susp.rearComp * 100) : 0}%\n` +
     `покрытие: ${wc ? wc.surfaceKind : '—'} (μ×${wc ? wc.gripMul.toFixed(2) : '1.00'}, wet ${wc ? wc.wet.toFixed(1) : '0.0'})\n` +
-    `ветер:    ${wc ? wc.crosswindMs.toFixed(1) : '0.0'} м/с  развилка: ${ix ? ix.zone.branch.kind : '—'}`
+    `ветер:    ${wc ? wc.crosswindMs.toFixed(1) : '0.0'} м/с  развилка: ${ix ? ix.zone.ix.spec.kind : '—'}`
   );
 }
 

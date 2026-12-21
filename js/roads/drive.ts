@@ -124,7 +124,7 @@ export function step(dt = 0): void {
 
   const ds = odo() - lastOdo;
   lastOdo = odo();
-  const moved = net.advance({ ...ride, lat: G.laneOffset }, ds);
+  const moved = net.travel({ ...ride, lat: G.laneOffset }, ds);
   for (const event of moved.events) {
     trip.record(event);
     // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.

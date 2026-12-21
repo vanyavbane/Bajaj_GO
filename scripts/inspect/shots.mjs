@@ -54,7 +54,7 @@ export const SHOT_PRESETS = {
     desc: 'Вид строго сверху на выход съезда R2 в разгонную полосу шоссе B',
     camera: `(ctx) => {
       if (!ctx.ramp) return null;
-      const s = ctx.ix.zone.ix.rampMergeS;
+      const s = ctx.ix.zone.ix.mergeS;
       const p = ctx.ramp.embed(s, 0);
       const pose = ctx.ramp.pose(s);
       return {
@@ -69,9 +69,9 @@ export const SHOT_PRESETS = {
     title: 'Мост развязки',
     desc: 'Вид 3/4 на путепровод шоссе A над шоссе B, опоры и просвет',
     camera: `(ctx) => {
-      const s = ctx.ix.zone.crossS;
-      const p = ctx.host.embed(s, 0);
-      const pose = ctx.host.pose(s);
+      const { over, overS } = ctx.ix.zone.laid.crossing;
+      const p = over.embed(overS, 0);
+      const pose = over.pose(overS);
       return {
         pos: ctx.rel(p, pose, -32, 14, 24),
         look: ctx.rel(p, pose, 0, 3.5, 0),

@@ -1,7 +1,7 @@
 /* =========================================================================
  * ПОЛОТНО: МОСТ РАЗВЯЗКИ И ЗЕМЛЯ ВОКРУГ
  * -------------------------------------------------------------------------
- * Настил, парапеты и опоры моста A над B, ровная трава вокруг пересечения.
+ * Настил, парапеты и опоры моста (под любым углом к нижней дороге), ровная трава вокруг.
  * Пересобираются, только когда сменилась сеть дорог.
  * ========================================================================= */
 import * as THREE from 'three';
@@ -28,10 +28,10 @@ export function initCrossings(): (playerS: number) => void {
   function drawCrossing(c: Crossing): void {
     const over = c.over;
     const under = c.under;
-    const half = under.section(c.underS).right + 6;
     const deck: RibbonRow[] = [];
     const railGeo = new THREE.BoxGeometry(0.4, 1.1, 1.05);
-    for (let s = c.overS - half - 4; s <= c.overS + half + 4; s += 1) {
+    const half = c.reach(over) + 10;
+    for (let s = c.overS - half; s <= c.overS + half; s += 1) {
       const sec = over.section(s);
       const l = over.embed(s, sec.left - 0.6);
       const r = over.embed(s, sec.right + 0.6);
@@ -46,12 +46,16 @@ export function initCrossings(): (playerS: number) => void {
     }
     // Настил видно и сверху (с моста), и снизу (с шоссе B под ним).
     ribbon(deck, deckMat, group);
+    // Опоры стоят вдоль обочин нижней дороги, примерно через 5 м под настилом.
     const sec = over.section(c.overS);
-    for (const side of [-1, 1] as const) {
-      const foot = under.embed(c.underS, side * (under.section(c.underS).right + 2.5));
-      const onOver = over.path.project(foot.x, foot.z, c.overS, 40);
-      for (const lat of [sec.left + 2, sec.left / 2, 0, sec.right / 2, sec.right - 2]) {
-        const top = over.embed(onOver.s, lat);
+    const low = under.section(c.underS);
+    const from = sec.left + 1;
+    const width = sec.right - 1 - from;
+    const gaps = Math.max(1, Math.round(width / 5));
+    for (const edge of [low.left - 2.5, low.right + 2.5]) {
+      for (let i = 0; i <= gaps; i++) {
+        const lat = from + (width * i) / gaps;
+        const top = over.embed(c.overAt(edge, lat), lat);
         const h = Math.max(0.5, top.y - 0.9);
         const pier = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, 1.2), G.M.concrete);
         pier.position.set(top.x, h / 2, top.z);

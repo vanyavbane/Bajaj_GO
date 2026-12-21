@@ -71,7 +71,7 @@ export function initGore(): () => void {
   G.scene.add(goreSign);
   let signKey = '';
 
-  function drawSign(straight: number, exit: number, side: number): void {
+  function drawSign(straight: number, exit: number): void {
     const ctx = signTexCanvas.getContext('2d');
     if (!ctx) return;
     const w = signTexCanvas.width;
@@ -89,13 +89,8 @@ export function initGore(): () => void {
       ctx.font = canvasFont(700, 44);
       ctx.fillText(biome.short.toUpperCase(), x0 + w / 4, 194);
     };
-    if (side === -1) {
-      half(0, '↖', BIOMES[exit]);
-      half(w / 2, '↑', BIOMES[straight]);
-    } else {
-      half(0, '↑', BIOMES[straight]);
-      half(w / 2, '↗', BIOMES[exit]);
-    }
+    half(0, '↑', BIOMES[straight]);
+    half(w / 2, '↗', BIOMES[exit]);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(w / 2 - 2, 26, 4, h - 52);
     signTex.needsUpdate = true;
@@ -107,11 +102,10 @@ export function initGore(): () => void {
       goreSign.visible = false;
       return;
     }
-    const side = ix.zone.branch.side;
-    const key = `${ix.host.id}|${ix.straight}|${ix.exit}|${side}`;
+    const key = `${ix.host.id}|${ix.straight}|${ix.exit}`;
     if (key !== signKey) {
       signKey = key;
-      drawSign(ix.straight, ix.exit, side);
+      drawSign(ix.straight, ix.exit);
       const nose = ix.zone.nose();
       placeOnNetwork(goreSign, ix.host, nose.s, nose.lat, 0, 0);
     }

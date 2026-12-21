@@ -12,7 +12,7 @@ import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
 import type { AnyJunction, Handoff, Pass } from './junction.ts';
 import { PATH_STEP } from './path.ts';
-import type { Road } from './road.ts';
+import type { Ramp, Road } from './road.ts';
 
 /** Таблица смещения оси съезда в кадре шоссе, по метру s шоссе. */
 function sampleCenters(host: Road, ramp: Road, hostFrom: number, hostTo: number, rampOffset: number): Float64Array {
@@ -43,15 +43,32 @@ function tableAt(table: Float64Array, from: number, s: number): number {
 abstract class RampLink extends Junction {
   abstract override readonly kind: 'diverge' | 'merge';
   readonly host: Road;
-  readonly ramp: Road;
+  readonly ramp: Ramp;
   readonly lane: AuxLane;
 
-  protected constructor(host: Road, ramp: Road, lane: Omit<AuxLane, 'center'>, rampOffset: number) {
+  protected constructor(
+    host: Road,
+    ramp: Ramp,
+    kind: AuxLane['kind'],
+    from: number,
+    to: number,
+    rampOffset: number,
+    open: AuxLane['open']
+  ) {
     super();
     this.host = host;
     this.ramp = ramp;
-    const centers = sampleCenters(host, ramp, lane.from, lane.to, rampOffset);
-    this.lane = { ...lane, center: (s) => tableAt(centers, lane.from, s) };
+    const centers = sampleCenters(host, ramp, from, to, rampOffset);
+    this.lane = {
+      kind,
+      lanes: ramp.lanes,
+      from,
+      to,
+      width: ramp.lanes * RAMP_LANE_WIDTH,
+      speed: RAMP_SPEED,
+      center: (s) => tableAt(centers, from, s),
+      open,
+    };
     host.addAux(this.lane);
   }
 
@@ -71,43 +88,21 @@ export class Diverge extends RampLink {
   readonly kind = 'diverge';
   readonly hostFrom: number;
   readonly goreS: number;
-  readonly rampOffset: number;
 
-  /**
-   * @param host шоссе A
-   * @param ramp съезд R; до клина его s совпадает с s шоссе плюс `rampOffset`
-   * @param hostFrom s на A, где начинается клин полосы торможения
-   * @param goreS s на A, где кончается асфальт клина
-   * @param taper длина клина, на которой полоса растёт из нуля
-   */
-  constructor(
-    host: Road,
-    ramp: Road,
-    hostFrom: number,
-    goreS: number,
-    taper: number,
-    rampOffset: number,
-    side: 1 | -1 = 1,
-    lanes = 1
-  ) {
-    super(
-      host,
-      ramp,
-      {
-        kind: 'decel',
-        side,
-        lanes,
-        from: hostFrom,
-        to: goreS,
-        width: lanes * RAMP_LANE_WIDTH,
-        speed: RAMP_SPEED,
-        open: (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)),
-      },
-      rampOffset
-    );
+  constructor(f: {
+    /** Шоссе A и съезд R; до клина s съезда — это s шоссе минус `hostFrom`. */
+    host: Road;
+    ramp: Ramp;
+    /** s на A: начало клина полосы торможения и нос, где кончается асфальт клина. */
+    hostFrom: number;
+    goreS: number;
+    /** Длина, на которой полоса растёт из нуля. */
+    taper: number;
+  }) {
+    const { host, ramp, hostFrom, goreS, taper } = f;
+    super(host, ramp, 'decel', hostFrom, goreS, -hostFrom, (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)));
     this.hostFrom = hostFrom;
     this.goreS = goreS;
-    this.rampOffset = rampOffset;
     this.attach();
   }
 
@@ -118,15 +113,8 @@ export class Diverge extends RampLink {
    */
   takesRamp(latOnHost: number): boolean {
     const sec = this.host.section(this.goreS - 1e-6);
-    const half = this.lane.width * 0.5;
-    if (this.lane.side === -1) {
-      const edge = sec.coreLeft;
-      const inner = this.lane.center(this.goreS) + half;
-      if (edge - inner > 0.05) return latOnHost <= inner;
-      return latOnHost < edge;
-    }
     const edge = sec.coreRight;
-    const inner = this.lane.center(this.goreS) - half;
+    const inner = this.lane.center(this.goreS) - this.lane.width * 0.5;
     if (inner > edge + 0.05) return latOnHost >= inner;
     return latOnHost > edge;
   }
@@ -144,7 +132,7 @@ export class Diverge extends RampLink {
    */
   handoffAt(latOnHost: number): Handoff {
     const p = this.host.embed(this.goreS, latOnHost);
-    const hit = this.ramp.path.project(p.x, p.z, this.goreS + this.rampOffset, 20);
+    const hit = this.ramp.path.project(p.x, p.z, this.goreS - this.hostFrom, 20);
     return { fromS: this.goreS, toS: hit.s, shift: hit.lat - latOnHost };
   }
 
@@ -152,6 +140,10 @@ export class Diverge extends RampLink {
   override pass(road: Road, prevS: number, s: number, lat: number): Pass | null {
     if (road !== this.host || !(prevS < this.goreS && s >= this.goreS) || !this.takesRamp(lat)) return null;
     return { ...this.handoffAt(lat), to: this.ramp };
+  }
+
+  override exitFrom(road: Road): Pass | null {
+    return road === this.host ? { ...this.handoff(), to: this.ramp } : null;
   }
 
   /** s на съезде, где он отделился от шоссе и стал отдельным полотном. */
@@ -187,29 +179,18 @@ export class Merge extends RampLink {
   readonly hostFrom: number;
   readonly hostTo: number;
 
-  /**
-   * @param host шоссе B
-   * @param ramp съезд R
-   * @param rampEnd s на R, где съезд становится разгонной полосой B
-   * @param hostFrom s на B в этой точке
-   * @param hostTo s на B, где разгонная полоса кончилась
-   */
-  constructor(host: Road, ramp: Road, rampEnd: number, hostFrom: number, hostTo: number, side: 1 | -1 = 1, lanes = 1) {
-    super(
-      host,
-      ramp,
-      {
-        kind: 'accel',
-        side,
-        lanes,
-        from: hostFrom,
-        to: hostTo,
-        width: lanes * RAMP_LANE_WIDTH,
-        speed: RAMP_SPEED,
-        open: () => 1,
-      },
-      rampEnd - hostFrom
-    );
+  constructor(f: {
+    /** Шоссе B и съезд R. */
+    host: Road;
+    ramp: Ramp;
+    /** s на R, где съезд становится разгонной полосой B, и s на B в этой точке. */
+    rampEnd: number;
+    hostFrom: number;
+    /** s на B, где разгонная полоса кончилась. */
+    hostTo: number;
+  }) {
+    const { host, ramp, rampEnd, hostFrom, hostTo } = f;
+    super(host, ramp, 'accel', hostFrom, hostTo, rampEnd - hostFrom, () => 1);
     this.rampEnd = rampEnd;
     this.hostFrom = hostFrom;
     this.hostTo = hostTo;
@@ -221,8 +202,11 @@ export class Merge extends RampLink {
   }
 
   override pass(road: Road, _prevS: number, s: number): Pass | null {
-    if (road !== this.ramp || s < this.rampEnd) return null;
-    return { ...this.handoff(), to: this.host };
+    return s < this.rampEnd ? null : this.exitFrom(road);
+  }
+
+  override exitFrom(road: Road): Pass | null {
+    return road === this.ramp ? { ...this.handoff(), to: this.host } : null;
   }
 
   describe(): string {

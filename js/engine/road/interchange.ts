@@ -1,264 +1,282 @@
 /**
- * Развязка зоны: шоссе A, однополосный съезд R и перпендикулярное шоссе B.
+ * Развязка: шоссе A, съезд R и шоссе B. Одна укладка на все типы.
  *
- *    B ←════════╪═══════════→ B   (попутные B справа по его ходу)
- *               ║мост A      ↗ разгонная полоса
- *               ║         ╱  R: одна полоса, поворот направо на 90°
- *               ║     ╱
- *               ║ ╱ ← клин: здесь байк уже на R или ещё на A
- *               A
+ *   вправо (90°, 45°, Y 35°)            влево (45°)
  *
- * Съезд уходит направо до пересечения и подходит к B со стороны его попутных.
- * Поэтому мост нужен только самой A: она проходит над B горбом.
+ *            A    ↗ B                    ↖ B      A
+ *            ║  ↗╱  R                      ╲╲R    ║
+ *       мост ║ ╱ ╱                      ⤴    ╲════╬═╗ мост
+ *          ╱ ║  ╱                       ╱         ║ ║ R
+ *    B →  ╱  ║╱ ← клин                 B  клин →  ║╱
+ *            A                                    A
+ *
+ * Правила одни для всех:
+ *   - съезд отходит справа. Дорога двусторонняя: слева от попутных встречка, и съезд
+ *     влево — это эстакада, а не полоса через встречных;
+ *   - R кончается разгонной полосой справа от B, B — настоящее шоссе с обеих сторон;
+ *   - мост не объявляют, его находят: чья ось легла поперёк A, с тем и пересечение.
+ *     B проходит под A, съезд — над A. На развязку ровно один мост.
+ *
+ * Тип развязки — строка таблицы EXITS: угол, полосы, длины. Своего кода у типа нет.
  * Здесь только геометрия. Полосы, биомы и трафик надеваются в road.ts.
  */
 
-import { BRANCH_SPECS } from './branch.ts';
-import type { BranchSpec } from './branch.ts';
+import { RAMP_LANE_WIDTH } from './auxLanes.ts';
 import { Path, bend, sidestep, smoothstep, straight } from './path.ts';
-import type { PathStart } from './path.ts';
+import type { PathPiece, PathStart } from './path.ts';
 
-export interface InterchangeShape {
-  /** Клин полосы торможения: полоса растёт из нуля у кромки A. */
-  taper: number;
-  /** Полоса торможения вдоль кромки A, на всю ширину. */
-  decel: number;
-  /** Отвод: R плавно уходит вправо от кромки A. */
-  peel: number;
-  /** Насколько ось R отходит вбок за отвод. */
-  peelShift: number;
+export type ExitKind = 'right-90' | 'y-fork' | 'right-45' | 'left-45';
+
+export interface ExitSpec {
+  readonly kind: ExitKind;
+  /** Поворот от курса A к курсу B, рад: плюс — вправо. */
+  readonly turn: number;
+  /** Число полос съезда. */
+  readonly lanes: number;
+  /** Клин: полоса торможения растёт из нуля у кромки A. */
+  readonly taper: number;
+  /** Полоса торможения на всю ширину. */
+  readonly decel: number;
+  /** Отвод: R уходит вправо от кромки A на `peelShift` метров. */
+  readonly peel: number;
+  readonly peelShift: number;
   /** Зазор между кромками A и R, с которого начинается трава клина. До него — асфальт с разметкой. */
-  goreGap: number;
-  /** Прямой участок после отвода. */
-  run: number;
-  /** Поворот на 90°. Средний радиус ≈ turn · 2 / π. */
-  turn: number;
+  readonly goreGap: number;
+  /** Прямая после отвода. */
+  readonly run: number;
+  /** Длина поворота. Наименьший радиус ≈ length / (1.5 · turn). */
+  readonly bend: number;
   /** Прямая после поворота, до разгонной полосы. */
-  out: number;
+  readonly out: number;
   /** Разгонная полоса вдоль кромки B. */
-  accel: number;
+  readonly accel: number;
   /** Перестроение с разгонной в крайнюю правую полосу B. */
-  merge: number;
-  /** Высота горба A над B, метры. */
-  rise: number;
-  /** Сколько B видно слева от моста. */
-  bLead: number;
-  /** Сколько B идёт после слияния. */
-  bAfter: number;
-  /** Сколько A идёт после моста. */
-  aAfter: number;
+  readonly merge: number;
+  /** B до начала разгонной полосы, от дальнего конца: откуда шоссе приходит. */
+  readonly lead: readonly PathPiece[];
 }
 
-export const INTERCHANGE: InterchangeShape = {
+const DEG = Math.PI / 180;
+/** B подходит прямо и проходит под A: за мостом остаётся ещё полкилометра. */
+const RIGHT_45 = {
+  lanes: 1,
   taper: 60,
-  decel: 90,
+  decel: 80,
   peel: 140,
   peelShift: 14,
-  goreGap: 3.5,
-  run: 30,
-  turn: 320,
-  out: 40,
-  accel: 150,
-  merge: 80,
-  rise: 7.5,
-  bLead: 500,
-  bAfter: 1200,
-  aAfter: 900,
+  goreGap: 3.8,
+  run: 25,
+  bend: 220,
+  out: 30,
+  accel: 130,
+  merge: 70,
 };
 
+export const EXITS: Readonly<Record<ExitKind, ExitSpec>> = {
+  'right-90': {
+    kind: 'right-90',
+    turn: 90 * DEG,
+    lanes: 1,
+    taper: 60,
+    decel: 90,
+    peel: 140,
+    peelShift: 14,
+    goreGap: 3.5,
+    run: 30,
+    bend: 320,
+    out: 40,
+    accel: 150,
+    merge: 80,
+    lead: [straight(760)],
+  },
+  'y-fork': {
+    ...RIGHT_45,
+    kind: 'y-fork',
+    turn: 35 * DEG,
+    lanes: 2,
+    taper: 70,
+    peel: 150,
+    peelShift: 18,
+    goreGap: 4.5,
+    bend: 210,
+    accel: 120,
+    lead: [straight(800)],
+  },
+  'right-45': { ...RIGHT_45, kind: 'right-45', turn: 45 * DEG, lead: [straight(760)] },
+  'left-45': {
+    ...RIGHT_45,
+    kind: 'left-45',
+    turn: -45 * DEG,
+    // Эстакада: подъём, пролёт над A и спуск до разгонной полосы.
+    run: 40,
+    bend: 280,
+    out: 90,
+    // B приходит издалека слева, у A поворачивает и уходит обратно влево: A оно не задевает.
+    lead: [straight(420), bend(-90 * DEG, 320)],
+  },
+};
+
+/** Тип развязки по номеру зоны: цикл начинается с классической развязки 90°. */
+const ZONE_CYCLE: readonly ExitKind[] = ['right-90', 'y-fork', 'right-45', 'left-45'];
+
+export function exitForZone(zone: number): ExitSpec {
+  const n = ZONE_CYCLE.length;
+  return EXITS[ZONE_CYCLE[((zone % n) + n) % n] as ExitKind];
+}
+
+/** Высота проезжей части моста над нижней дорогой, метры. */
+const RISE_M = 7.5;
+/** A свободно от съезда-эстакады через столько метров после пролёта. */
+const CLEAR_AFTER_SPAN_M = 60;
+
 export interface InterchangeInput {
-  /** Поза A в начале отхода съезда. */
+  spec: ExitSpec;
+  /** Поза A в начале клина. Отсюда A прямое. */
   origin: PathStart;
-  /** Правая кромка асфальта A от её оси (для левого съезда берётся симметрично −aRightEdge). */
-  aRightEdge: number;
-  /** Правая кромка асфальта B от её оси. */
-  bRightEdge: number;
-  /** Смещение крайней правой попутной полосы B. */
+  /** Правая кромка асфальта A от её оси. */
+  aRight: number;
+  /** Правая кромка асфальта B и ось его крайней правой попутной полосы. */
+  bRight: number;
   bRightLane: number;
-  /** Ширина полосы/ветки съезда. */
-  rampWidth: number;
-  /** Декларативный тип ветвления (по умолчанию — правый 90° с эстакадой). */
-  branch?: BranchSpec;
-  shape?: Partial<InterchangeShape>;
 }
 
 export interface Interchange {
-  branch: BranchSpec;
-  shape: InterchangeShape;
-  a: Path;
-  ramp: Path;
-  b: Path;
-  /** s на R, где кончается полоса торможения и начинается отвод. */
-  rampPeelS: number;
-  /** s на R, где кончается асфальт клина: дальше между A и R трава, R отдельная дорога. */
-  rampGoreS: number;
-  /** s на A, где стоит клин. */
-  aGoreS: number;
-  /** s на A и на B в точке пересечения осей (или конец зоны развязки без моста). */
-  aCrossS: number;
-  bCrossS: number;
-  /** Половина длины горба A (0 для развилок без эстакады). */
-  humpHalf: number;
-  /** На R: начало перестроения в полосу B и конец съезда. */
-  rampMergeS: number;
-  /** s на B, где R уже стал её правой полосой. */
-  bMergeS: number;
-  /** Смещение оси R от оси A в начале. */
-  rampStartLat: number;
+  readonly spec: ExitSpec;
+  readonly ramp: Path;
+  /** Поза B в начале подхода `spec.lead`. */
+  readonly bStart: PathStart;
+  /** Нос клина: кончается асфальт между A и R. s на A от начала клина; на R — то же число. */
+  readonly goreS: number;
+  /** Дальше развязка A не занимает, s на A от начала клина. */
+  readonly clearS: number;
+  /** На R: начало разгонной полосы и её конец. */
+  readonly accelS: number;
+  readonly mergeS: number;
+  /** На B: начало разгонной полосы и точка, где R уже стал правой полосой. */
+  readonly bAccelS: number;
+  readonly bMergeS: number;
+  /** Мост: кто над кем и где, s на A от начала клина и s второй дороги. */
+  readonly bridge: { readonly over: 'host' | 'ramp'; readonly hostS: number; readonly otherS: number };
+  /** Высота A, s от начала клина. */
+  hostY(s: number): number;
 }
 
 /** t, при котором smoothstep(t) = v. */
 function inverseSmoothstep(v: number): number {
-  const target = Math.min(1, Math.max(0, v));
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) * 0.5;
-    if (smoothstep(mid) < target) lo = mid;
+    if (smoothstep(mid) < v) lo = mid;
     else hi = mid;
   }
   return (lo + hi) * 0.5;
 }
 
-/** Горб: косинус без излома на концах. */
-export function hump(d: number, half: number, rise: number): number {
-  if (!(half > 0) || Math.abs(d) >= half) return 0;
-  return rise * 0.5 * (1 + Math.cos((Math.PI * d) / half));
+/** Горб моста: косинус без излома, подъём `up` метров до вершины, спуск `down` после. */
+export function hump(d: number, up: number, down: number, rise = RISE_M): number {
+  const half = d < 0 ? up : down;
+  return Math.abs(d) >= half ? 0 : rise * 0.5 * (1 + Math.cos((Math.PI * d) / half));
 }
 
-export function layInterchange(input: InterchangeInput): Interchange {
-  const branch = input.branch ?? BRANCH_SPECS['right-90'];
-  const shape: InterchangeShape = { ...INTERCHANGE, ...(branch.shape ?? {}), ...(input.shape ?? {}) };
-  const { origin } = input;
-  const side = branch.side;
-  const rampHalf = input.rampWidth * 0.5;
-  const rampStartLat = side * (input.aRightEdge + rampHalf);
+/** Где ось `path` пересекает прямую A от `origin` вперёд: s на обеих. null — не пересекает. */
+function crossingOf(path: Path, origin: PathStart): { hostS: number; otherS: number } | null {
   const fx = Math.sin(origin.heading);
   const fz = -Math.cos(origin.heading);
-  const rx = -fz;
-  const rz = fx;
+  const at = (s: number): { lat: number; along: number } => {
+    const p = path.pose(s);
+    const dx = p.x - origin.x;
+    const dz = p.z - origin.z;
+    return { lat: dz * fx - dx * fz, along: dx * fx + dz * fz };
+  };
+  let prev = at(0);
+  for (let s = 1; s <= path.length; s++) {
+    const cur = at(s);
+    if (cur.lat * prev.lat <= 0 && cur.lat !== prev.lat) {
+      const t = prev.lat / (prev.lat - cur.lat);
+      return { hostS: prev.along + (cur.along - prev.along) * t, otherS: s - 1 + t };
+    }
+    prev = cur;
+  }
+  return null;
+}
 
-  // R: клин и полоса торможения вдоль кромки A (правой или левой), отвод, прямая, поворот,
-  // прямая, разгонная полоса и плавное слияние в правый попутный ход B.
-  const accelLat = input.bRightEdge + rampHalf;
-  const mergeShift = -(accelLat - input.bRightLane);
-  const rampStart: PathStart = {
-    x: origin.x + rx * rampStartLat,
-    z: origin.z + rz * rampStartLat,
+/** Старт пути из `pieces`, который кончается в позе `end`. */
+function startFor(pieces: readonly PathPiece[], end: PathStart): PathStart {
+  const heading = pieces.reduce((h, piece) => h - piece.turn(1), end.heading);
+  const free = Path.build({ x: 0, z: 0, heading }, pieces);
+  const last = free.pose(free.length);
+  return { x: end.x - last.x, z: end.z - last.z, heading };
+}
+
+export function layInterchange({ spec, origin, aRight, bRight, bRightLane }: InterchangeInput): Interchange {
+  const half = spec.lanes * RAMP_LANE_WIDTH * 0.5;
+  const peelS = spec.taper + spec.decel;
+  const goreS = peelS + spec.peel * inverseSmoothstep(spec.goreGap / spec.peelShift);
+  const accelS = peelS + spec.peel + spec.run + spec.bend + spec.out;
+  const mergeS = accelS + spec.accel;
+
+  // R: полоса торможения вдоль A, отвод, поворот, разгонная вдоль B и слияние в его правую полосу.
+  const startLat = aRight + half;
+  const accelLat = bRight + half;
+  const start: PathStart = {
+    x: origin.x + Math.cos(origin.heading) * startLat,
+    z: origin.z + Math.sin(origin.heading) * startLat,
     heading: origin.heading,
   };
   const pieces = [
-    straight(shape.taper + shape.decel),
-    sidestep(side * shape.peelShift, shape.peel),
-    straight(shape.run),
-    bend(side * branch.angleRad, shape.turn),
-    straight(shape.out),
-    straight(shape.accel),
-    sidestep(mergeShift, shape.merge),
+    straight(peelS),
+    sidestep(spec.peelShift, spec.peel),
+    straight(spec.run),
+    bend(spec.turn, spec.bend),
+    straight(spec.out + spec.accel),
+    sidestep(bRightLane - accelLat, spec.merge),
   ];
-  const ramp = Path.build(rampStart, pieces);
-  const rampPeelS = shape.taper + shape.decel;
-  const rampGoreS = rampPeelS + shape.peel * inverseSmoothstep(shape.goreGap / shape.peelShift);
-  const accelS = rampPeelS + shape.peel + shape.run + shape.turn + shape.out;
-  const rampMergeS = accelS + shape.accel;
+  const flat = Path.build(start, pieces);
 
-  const atAccel = ramp.pose(accelS);
-  const bAxisX = atAccel.x - atAccel.rx * accelLat;
-  const bAxisZ = atAccel.z - atAccel.rz * accelLat;
-  const bfx = atAccel.fx;
-  const bfz = atAccel.fz;
-  const aGoreS = rampGoreS;
+  // B лежит слева от разгонной полосы и приходит туда по своему подходу.
+  const joint = flat.pose(accelS);
+  const bStart = startFor(spec.lead, {
+    x: joint.x - joint.rx * accelLat,
+    z: joint.z - joint.rz * accelLat,
+    heading: joint.heading,
+  });
+  const lead = Path.build(bStart, spec.lead);
 
-  if (branch.hasOverpass) {
-    // Классическая развязка с эстакадой: B пересекает A под мостом.
-    const det = bfx * fz - fx * bfz;
-    if (Math.abs(det) < 1e-6) throw new Error('Развязка: B параллельна A');
-    const ox = bAxisX - origin.x;
-    const oz = bAxisZ - origin.z;
-    const aCrossS = (bfx * oz - ox * bfz) / det;
-    const t = (fx * oz - fz * ox) / det;
-    const crossX = origin.x + fx * aCrossS;
-    const crossZ = origin.z + fz * aCrossS;
-    const bStart: PathStart = {
-      x: crossX - bfx * shape.bLead,
-      z: crossZ - bfz * shape.bLead,
-      heading: atAccel.heading,
-    };
-    const bCrossS = shape.bLead;
-    const bAccelS = bCrossS - t;
-    const bMergeS = bAccelS + shape.accel + shape.merge;
-    const b = Path.build(bStart, [straight(bMergeS + shape.bAfter)]);
-
-    const humpHalf = Math.max(120, aCrossS - aGoreS);
-    const aLength = aCrossS + humpHalf + shape.aAfter;
-    const a = Path.build(origin, [straight(aLength)], (s) => hump(s - aCrossS, humpHalf, shape.rise));
-
+  const under = crossingOf(lead, origin);
+  const above = crossingOf(flat, origin);
+  if (!under === !above) throw new Error(`Развязка ${spec.kind}: A пересекает не ровно одна дорога`);
+  const common = {
+    spec,
+    bStart,
+    goreS,
+    accelS,
+    mergeS,
+    bAccelS: lead.length,
+    bMergeS: lead.length + spec.accel + spec.merge,
+  };
+  if (under) {
+    // A поднимается сразу за клином, поэтому R остаётся на земле.
+    const climb = under.hostS - goreS;
     return {
-      branch,
-      shape,
-      a,
-      ramp,
-      b,
-      rampPeelS,
-      rampGoreS,
-      aGoreS,
-      aCrossS,
-      bCrossS,
-      humpHalf,
-      rampMergeS,
-      bMergeS,
-      rampStartLat,
+      ...common,
+      ramp: flat,
+      clearS: under.hostS + climb,
+      bridge: { over: 'host', ...under },
+      hostY: (s) => hump(s - under.hostS, climb, climb),
     };
   }
-
-  // Бесшовная развилка без эстакады (Y-развилка, скоростные съезды 45° вправо/влево):
-  // B начинается сразу за коротким подходом перед разгонной полосой и не пересекает A.
-  const bAccelS = shape.bLead;
-  const bStart: PathStart = {
-    x: bAxisX - bfx * bAccelS,
-    z: bAxisZ - bfz * bAccelS,
-    heading: atAccel.heading,
-  };
-  const bMergeS = bAccelS + shape.accel + shape.merge;
-  const b = Path.build(bStart, [straight(bMergeS + shape.bAfter)]);
-  const aCrossS = aGoreS + 140;
-  const humpHalf = 40;
-  const aLength = aCrossS + humpHalf + shape.aAfter;
-  const a = Path.build(origin, [straight(aLength)]);
-
+  const { hostS, otherS } = above!;
   return {
-    branch,
-    shape,
-    a,
-    ramp,
-    b,
-    rampPeelS,
-    rampGoreS,
-    aGoreS,
-    aCrossS,
-    bCrossS: 0,
-    humpHalf,
-    rampMergeS,
-    bMergeS,
-    rampStartLat,
+    ...common,
+    ramp: Path.build(start, pieces, (s) => hump(s - otherS, otherS - goreS, accelS - otherS)),
+    clearS: hostS + CLEAR_AFTER_SPAN_M,
+    bridge: { over: 'ramp', hostS, otherS },
+    hostY: () => 0,
   };
-}
-
-/** Ширина полосы R в доле от полной: на клине торможения растёт из нуля у кромки A. */
-export function rampLaneOpen(ix: Interchange, rampS: number): number {
-  return Math.min(1, Math.max(0, rampS / ix.shape.taper));
-}
-
-/**
- * Зазор между правой кромкой A и левой кромкой R, метры.
- * Пока он меньше goreGap, клин залит асфальтом и расчерчен; дальше трава.
- */
-export function divergeGap(ix: Interchange, rampS: number): number {
-  return ix.shape.peelShift * smoothstep((rampS - ix.rampPeelS) / ix.shape.peel);
 }
 
 /** Доля пройденного съезда для смеси биомов A → B: 0 у клина, 1 у слияния. */
 export function rampBlend(ix: Interchange, rampS: number): number {
-  const span = ix.rampMergeS - ix.rampGoreS;
-  return smoothstep((rampS - ix.rampGoreS) / Math.max(1, span));
+  return smoothstep((rampS - ix.goreS) / (ix.mergeS - ix.goreS));
 }

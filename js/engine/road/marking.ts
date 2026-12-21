@@ -91,10 +91,8 @@ export function markingsOf(sec: Section): Markings {
     lines.push({ key: 'goreA', lat: gore.from + 0.1, width: GORE_WIDTH_M, color: 'white', dash: false });
     lines.push({ key: 'goreB', lat: gore.to - 0.1, width: GORE_WIDTH_M, color: 'white', dash: false });
   } else {
-    const auxLane = sec.lanes.find((lane) => lane.aux != null);
-    if (auxLane) {
-      const boundary = auxLane.side === 'left' ? sec.coreLeft : sec.coreRight;
-      lines.push({ key: 'aux', lat: boundary, width: LINE_WIDTH_M, color: 'white', dash: true });
+    if (sec.lanes.some((lane) => lane.aux != null)) {
+      lines.push({ key: 'aux', lat: sec.coreRight, width: LINE_WIDTH_M, color: 'white', dash: true });
     }
   }
   // Внутренние штрихи для многополосной ветки (например, 2-полосная Y-развилка).

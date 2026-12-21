@@ -6,13 +6,14 @@
  *   ├─ RampLink         — узел съезда: шоссе + съезд + вспомогательная полоса (rampLink.ts)
  *   │  ├─ Diverge       — отход: полоса торможения на A, на клине выбор
  *   │  └─ Merge         — въезд: разгонная полоса на B, конец съезда
- *   └─ Crossing         — пролёт: A проходит над B. Никого не переводит
+ *   └─ Crossing         — пролёт одной дороги над другой, под любым углом. Никого не переводит
  *
  * Узел сам регистрируется в своих дорогах (Road.junctions), поэтому дорога
  * отвечает на вопросы о себе — «где я отдельное полотно», «есть ли подо мной
  * пролёт» — без перебора всей сети.
  */
 
+import { headingDelta } from './path.ts';
 import type { Road } from './road.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
@@ -60,6 +61,11 @@ export abstract class Junction {
     return null;
   }
 
+  /** Куда узел выводит с дороги `road`, если ехать вперёд. Null — никуда. */
+  exitFrom(_road: Road): Pass | null {
+    return null;
+  }
+
   /** Строка для отладки: тип, дороги, ключевые s. */
   abstract describe(): string;
 }
@@ -88,8 +94,11 @@ export class Continue extends Junction {
   }
 
   override pass(road: Road, _prevS: number, s: number): Pass | null {
-    if (road !== this.from || s < this.endS) return null;
-    return { fromS: this.endS, toS: 0, shift: 0, to: this.to };
+    return s < this.endS ? null : this.exitFrom(road);
+  }
+
+  override exitFrom(road: Road): Pass | null {
+    return road === this.from ? { fromS: this.endS, toS: 0, shift: 0, to: this.to } : null;
   }
 
   describe(): string {
@@ -129,9 +138,31 @@ export class Crossing extends Junction {
     return this.over.path.y(this.overS) - this.under.path.y(this.underS);
   }
 
-  /** Половина пролёта по верхней дороге: ширина нижней от оси до кромки. */
-  spanHalf(): number {
-    return this.under.section(this.underS).right;
+  /** Половина ширины дороги в точке пересечения. */
+  private halfOf(road: Road): number {
+    const sec = road.section(road === this.over ? this.overS : this.underS);
+    return Math.max(-sec.left, sec.right);
+  }
+
+  /**
+   * Сколько метров дороги `road` в каждую сторону от точки пересечения занимает другая.
+   * Под прямым углом — половина её ширины, наискосок — больше на долю своей ширины.
+   */
+  reach(road: Road): number {
+    const other = road === this.over ? this.under : this.over;
+    const angle = this.angle();
+    return (this.halfOf(other) + this.halfOf(road) * Math.abs(Math.cos(angle))) / Math.abs(Math.sin(angle));
+  }
+
+  /** Угол от курса нижней дороги к курсу верхней. */
+  private angle(): number {
+    return headingDelta(this.under.pose(this.underS).heading, this.over.pose(this.overS).heading);
+  }
+
+  /** s верхней дороги, где её точка с боковым `lat` стоит над `underLat` нижней: так опоры встают вдоль кромки. */
+  overAt(underLat: number, lat: number): number {
+    const angle = this.angle();
+    return this.overS + (underLat - lat * Math.cos(angle)) / Math.sin(angle);
   }
 
   /**
@@ -139,9 +170,8 @@ export class Crossing extends Junction {
    * Для верхней дороги — это пролёт, для нижней — место под мостом.
    */
   covers(road: Road, s: number, margin = 0): boolean {
-    if (road === this.over) return Math.abs(s - this.overS) < this.spanHalf() + margin;
-    if (road === this.under) return Math.abs(s - this.underS) < this.over.section(this.overS).right + margin;
-    return false;
+    const at = road === this.over ? this.overS : road === this.under ? this.underS : null;
+    return at != null && Math.abs(s - at) < this.reach(road) + margin;
   }
 
   describe(): string {

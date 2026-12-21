@@ -25,11 +25,14 @@ const PASS = `async (mode) => {
     }
     await new Promise((r) => setTimeout(r, 0));
   };
-  const { ix, branch } = approach(mode, 110);
+  const { exit } = approach(mode, 110);
   await sleep(250);
   const startRoad = G.roads.ride.roadId;
-  // Курс самой дороги в её начале: под байком шоссе виляет волнами биома, в горах — на 0.3 рад.
-  const axis = () => G.roads.net.get(G.roads.ride.roadId).pose(0).heading;
+  // Курс самой дороги в её конце, там она прямая: под байком шоссе виляет волнами биома, а начало B бывает с поворотом.
+  const axis = () => {
+    const road = G.roads.net.get(G.roads.ride.roadId);
+    return road.pose(road.length).heading;
+  };
   const startHeading = axis();
   const seen = new Set();
   let leftAt = null;
@@ -56,8 +59,8 @@ const PASS = `async (mode) => {
   turned = Math.atan2(Math.sin(turned), Math.cos(turned));
   return {
     mode,
-    branch: branch.kind,
-    expectedTurn: +(branch.side * branch.angleRad).toFixed(2),
+    type: exit.kind,
+    expectedTurn: +exit.turn.toFixed(2),
     tookRamp: seen.has('ramp'),
     turned: +turned.toFixed(2),
     roads: G.roads.net.all().length,
@@ -87,7 +90,7 @@ await withGame(async (cdp) => {
     if (mode === 'exit' && !row.tookRamp) failures.push(`${mode}: не попал на съезд`);
     if (mode === 'straight' && row.tookRamp) failures.push(`${mode}: ушёл на съезд`);
     if (mode === 'exit' && Math.abs(row.turned - row.expectedTurn) > 0.05) {
-      failures.push(`${mode} (${row.branch}): повернул на ${row.turned}, ждали ${row.expectedTurn}`);
+      failures.push(`${mode} (${row.type}): повернул на ${row.turned}, ждали ${row.expectedTurn}`);
     }
     // Шаг симуляции дольше этого — рывок кадра, заметный игроку (норма 7–15 мс).
     if (row.worstOff > 0.6) failures.push(`${mode}: байк выезжал за асфальт на ${row.worstOff} м`);

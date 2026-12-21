@@ -61,16 +61,15 @@ export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: reado
 
 /**
  * Попутная в крайней к съезду полосе видит полосу торможения — часть машин уходит на съезд.
- * На левый съезд через встречные полосы трафик не режет. Только пока полоса прилегает
+ * Только пока полоса прилегает
  * к ходу: когда зазор клина открылся, в зазоре сеть тянет машину обратно к ходу.
  */
 export function considerExit(car: TrafficCar, lanes: readonly RoadLane[]): void {
   if (!car.wantsExit || car.changingLane || car.ambulanceYield) return;
   const aux = lanes.find((lane) => lane.aux === 'decel');
   if (!aux) return;
-  if (aux.side === 'left' && lanes.some((lane) => lane.direction === 'against')) return;
   const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
-  const outer = aux.side === 'left' ? core[0] : core[core.length - 1];
+  const outer = core[core.length - 1];
   if (!outer || car.laneIdx !== outer.index) return;
   if (goreOf(G.roads.net.get(car.roadId).section(car.roadS))) return;
   if (!laneFree(car, aux, lanes)) return;
@@ -166,7 +165,8 @@ export function moveAlongNetwork(car: TrafficCar, ds: number): boolean {
     car.roadId = moved.ride.roadId;
     car.roadS = moved.ride.s;
     car.lateralOffset = moved.ride.lat;
-    return true;
+    // Развязку впереди ещё не положили: дорога кончилась, машина уходит из вида.
+    return car.roadS <= net.get(car.roadId).length;
   }
   car.roadS += ds;
   return car.roadS > 0;

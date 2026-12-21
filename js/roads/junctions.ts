@@ -50,7 +50,7 @@ export function interchange(): UpcomingInterchange | null {
       host: leg.road,
       goreS: zone.goreS,
       ramp: leg.road.divergeHere()?.ramp ?? null,
-      rampGoreS: zone.ix.rampGoreS,
+      rampGoreS: zone.ix.goreS,
     };
   }
   return null;

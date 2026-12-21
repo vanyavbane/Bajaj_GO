@@ -19,7 +19,7 @@ const DRIVE = `async (mode) => {
   B.view('third');
   B.startGame();
   await sleep(300);
-  const { ix, branch } = approach(mode, 100);
+  const { ix, exit } = approach(mode, 100);
   // Позиция байка обновится только в следующем кадре: телепорт — не скачок.
   await sleep(250);
   const startHeading = G.roads.embed(G.playerS, 0).heading;
@@ -66,7 +66,6 @@ const DRIVE = `async (mode) => {
         crossedAt = G.playerS;
       }
       if (crossedAt != null && G.playerS - crossedAt > 150) break;
-      if (!branch.hasOverpass && road.id !== ix.host.id) break;
     }
     await sleep(60);
   }
@@ -75,9 +74,8 @@ const DRIVE = `async (mode) => {
   return {
     // Только данные: в ix лежат живые дороги, а они ссылаются друг на друга через узлы.
     mode,
-    branch: branch.kind,
-    hasOverpass: branch.hasOverpass,
-    expectedTurn: +(branch.side * branch.angleRad).toFixed(3),
+    type: exit.kind,
+    expectedTurn: +exit.turn.toFixed(3),
     ix: { straight: ix.straight, exit: ix.exit, divergeIn: ix.divergeIn, goreIn: ix.goreIn },
     roads,
     maxJump: +maxJump.toFixed(2),
@@ -114,15 +112,13 @@ await withGame(async (cdp) => {
       if (!run.roads.some((r) => r.endsWith(':ramp'))) failures.push('съезд: байк не попал на съезд');
       if (run.finalKind !== 'highway') failures.push('съезд: байк не вышел на шоссе B');
       if (Math.abs(run.turned - run.expectedTurn) > 0.25)
-        failures.push(`съезд (${run.branch}): курс повернул на ${run.turned}, ждали ${run.expectedTurn}`);
+        failures.push(`съезд (${run.type}): курс повернул на ${run.turned}, ждали ${run.expectedTurn}`);
       if (run.finalBiome !== run.ix.exit) failures.push(`съезд: биом ${run.finalBiome}, ждали ${run.ix.exit}`);
     } else {
       if (run.roads.some((r) => r.endsWith(':ramp'))) failures.push('прямо: байк ушёл на съезд');
-      if (run.hasOverpass) {
-        if (run.bridgeClearance == null || run.bridgeClearance < 5)
-          failures.push(`прямо: над B только ${run.bridgeClearance} м`);
-        if (!(run.underTraffic > 0)) failures.push('прямо: на шоссе B под мостом нет машин');
-      }
+      if (run.bridgeClearance == null || run.bridgeClearance < 5)
+        failures.push(`прямо: над B только ${run.bridgeClearance} м`);
+      if (!(run.underTraffic > 0)) failures.push('прямо: на шоссе B под мостом нет машин');
     }
   }
 });

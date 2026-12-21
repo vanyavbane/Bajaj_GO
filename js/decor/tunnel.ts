@@ -18,6 +18,8 @@ type SinkFn = (kind: string, matrix: THREE.Matrix4) => void;
 
 const TUNNEL_ID = (): number => (BIOMES || []).findIndex((b: { id: string }) => b.id === 'tunnel');
 const STEP = 10; // шаг сегмента оболочки, м
+/** Оболочка кончается порталом за столько метров до развязки. */
+const JUNCTION_GAP_M = 30;
 const LAMP_STEP = 18; // шаг ламп, м
 
 function detailLevel(): number {
@@ -131,19 +133,18 @@ export function initTunnelDecor(): void {
     put('tunnel:' + kindName, placeAt(rp, s, lat, y, sx, sy, sz, yawOff).clone());
   }
 
+  /** Вес тоннеля. Развязка всегда под открытым небом: стены перегородили бы съезд, а свод лёг бы на мост. */
   function tunnelWeight(rp: RoadPlace, s: number): number {
+    if (G.roads.net.inJunction(rp.road, s, JUNCTION_GAP_M)) return 0;
     const mix = rp.mix(s);
     return (mix.from === tunnelIndex ? 1 - mix.t : 0) + (mix.to === tunnelIndex ? mix.t : 0);
   }
 
   function addPortal(put: SinkFn, rp: RoadPlace, s: number): void {
     const det = detailLevel();
-    const w = tunnelWeight(rp, s);
-    if (w < 0.05 || w > 0.98) return;
-    // place portal rocks only once near the transition crossing
-    const before = tunnelWeight(rp, s - STEP);
-    const after = tunnelWeight(rp, s + STEP);
-    if (!((before < 0.5 && after >= 0.5) || (before >= 0.5 && after < 0.5))) return;
+    // Портал — на первом и последнем сегменте оболочки.
+    const covered = (at: number) => tunnelWeight(rp, at) >= 0.5;
+    if (!covered(s) || (covered(s - STEP) && covered(s + STEP))) return;
     const eL = rp.edge(s, -1);
     const eR = rp.edge(s, 1);
     const roadW = eR - eL;

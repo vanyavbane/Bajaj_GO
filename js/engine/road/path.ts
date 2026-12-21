@@ -334,22 +334,30 @@ export class Path implements RoadPath {
 }
 
 /**
- * Шоссе с волнами: прямая от `start` по курсу, ось смещена вбок на lateral(u),
- * высота — height(u), где u — метры вдоль прямой. Путь переразбит по длине дуги.
- * Так волны биома (profile.ts) надеваются на шоссе любого курса.
+ * Шоссе с волнами: прямая от `base` по курсу, ось смещена вбок на lateral(u),
+ * высота — height(u). Путь переразбит по длине дуги. Так волны биома (profile.ts)
+ * надеваются на шоссе любого курса. `lead` — подход, который кончается в `base`:
+ * u меряется от начала подхода, на нём самом волн вбок нет.
  */
 export function wavyPath(
-  start: PathStart,
+  base: PathStart,
   length: number,
   lateral: (u: number) => number,
-  height: (u: number) => number
+  height: (u: number) => number,
+  lead: Path | null = null
 ): Path {
-  const fx = Math.sin(start.heading);
-  const fz = -Math.cos(start.heading);
+  const fx = Math.sin(base.heading);
+  const fz = -Math.cos(base.heading);
+  const from = lead ? lead.length : 0;
   const points: PathPoint[] = [];
   for (let u = 0; u <= length + 1e-6; u += PATH_STEP) {
+    if (lead && u < from) {
+      points.push({ ...lead.embed(u, 0), y: height(u) });
+      continue;
+    }
     const lat = lateral(u);
-    points.push({ x: start.x + fx * u - fz * lat, y: height(u), z: start.z + fz * u + fx * lat });
+    const d = u - from;
+    points.push({ x: base.x + fx * d - fz * lat, y: height(u), z: base.z + fz * d + fx * lat });
   }
   return Path.fromPoints(points);
 }
