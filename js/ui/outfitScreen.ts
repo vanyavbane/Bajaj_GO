@@ -61,9 +61,8 @@ export function disposeOutfitPreview(): void {
 }
 
 function buildStandingRider() {
-  const rig = buildDetailedRider('stand');
+  const rig = buildDetailedRider();
   // В предпросмотре шлем смотрит в камеру
-  rig.joints.helmet.rotation.y = Math.PI;
   return rig;
 }
 

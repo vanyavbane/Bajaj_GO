@@ -488,15 +488,6 @@
   (`spokedDrum`, `spokedDisc`, `alloy5`, `alloyPerf`, `cruiser5`) общие и
   переключаются вместе с версией. Цвета бака и акцентов берутся из каталога,
   `hc()` для кастомных цветов продолжает работать.
-- **~день** — публичные сущности не переименованы: `bikeChassisGroup`,
-  `frontWheelGroup`, `rearWheelGroup`, `bikeVariantGroups` (`boxer`, `avenger`),
-  `bikeThirdPersonBody`, `bikeThirdPersonVariants` (`pulsar`, `boxer`,
-  `avenger`), `bikeThirdPersonRider`, `bikeCockpitGroup`, `quteCockpitGroup`,
-  `bikeParts` (`fTire`, `fRim`, `rTire`, `rRim`, `frontFender`,
-  `frontFenders`), `applyBikeVariant`, `applyVisualTuningToModel`. Физика,
-  `A0`/`R0`/`C0`, LOD, HUD, экономика, сохранения и камеры не менялись;
-  `rearWheelGroup.position.z` остался `0.68`, а `frontWheelGroup.position.z` —
-  `-1.42`, кроме существующего переключения Avenger на `-1.78`.
 - **~день** — новые материалы в `js/scene.ts`: `rubberDark`, `leather`,
   `headlightMat`, `drlMat`, `amberMat`, `plateMat`; номера — через
   `G.getPlateMat(key)`, чтобы не плодить материалы.
@@ -1108,3 +1099,8 @@
   - **Явная привязка профилей в каталоге и рулевая кинематика Аккермана (`catalog.ts`, `chassis.ts`, `loop/pose.ts`, `loop/ride.ts`):** `js/catalog.ts` переведён на строгий TS — каждая модель в `bikeCatalog` явно указывает `handlingProfile`, `EffectiveStats.profile` и `baseBrakeDecel` берутся напрямую из профиля; в `chassis.ts` добавлена чистая функция `ackermannAngles(steerRad, wheelbaseM, trackWidthM)`; анимация передней оси и рулевого колеса Qute вынесена из `ride.ts` в `pose.ts` с геометрией Аккермана, скоростным ограничением угла и контррулением при заносе (`rearSlip`). Проверено `npm test` (28/28), `biome`, `knip`, `build` и `smoke` (10 сценариев).
   - **Маятниковый занос от раскачки для 4-колёсных (`bike.ts`, `driftSmoke.ts`, `ride.ts`, `chassis.check.ts`):** для `four_wheel` добавлена энергия поперечной раскачки `swayEnergy` (Scandinavian flick) — при плавном повороте обычный Qute остаётся стабильным (`understeer`), а при быстрой перекладке влево-вправо на скорости >45 км/ч вес разгружает заднюю ось и срывает корму в управляемый занос с контррулём и парным дымом из-под обоих задних колёс (`±0.68 м`).
   - **Профиль шасси — единственный источник правды:** удалены `profileFromFlags`, флаги `isQute`/`isYura` из `SpeedSpec`/`SteerSpec`/`SuspensionSpec` (профиль теперь обязателен) и `playerHalfWidth(isQute)`. Ширина контакта (`hitHalfWidthM`) и точка глаз в кокпите (`seatHeightM`/`seatForwardM`) живут в профиле; `placePlayer`, `updateFollowCamera`, `updateTraffic`, ремонт, скорая и экран камеры читают их из профиля вместо `isQute ? … : …` в пяти местах. `isQuteBody` остался только для выбора 3D-модели.
+- **21.12.2026 — колёса и устройство техники:**
+  - Было: положение колёс записано числами в пяти файлах. База моделей 2.10–2.46 м при 1.36–1.49 м в физике, в гараже переднее колесо сдвигалось второй раз, вилка не поворачивалась с колесом, гонщик сидел лицом назад и не доставал до руля.
+  - Стало: одна геометрия `js/engine/ride/bikeFrame.ts` на модель, физику, гонщика и витрину. Устройство описано в ARCHITECTURE, раздел про мотоциклы.
+  - Правило: координаты осей, руля и подножек пишутся только в `bikeFrame.ts`. Деталь между двумя точками строится `tube`/`beam` по её концам, а не углом и серединой.
+  - Старые места наклеек переносятся при загрузке один раз (`placeVersion: 2`).

@@ -23,6 +23,7 @@ import settings from './smoke/settings.mjs';
 import snapshot from './smoke/snapshot.mjs';
 import sound from './smoke/sound.mjs';
 import start from './smoke/start.mjs';
+import vehicles from './smoke/vehicles.mjs';
 
 /** Вызовов отрисовки в основном проходе на старте в городе. Было ~4900 до склейки, сейчас ~490. */
 const DRAW_CALL_BUDGET = 750;
@@ -30,6 +31,7 @@ const DRAW_CALL_BUDGET = 750;
 /** Сценарии по порядку: [имя, функция]. `npm run smoke -- трамплин` — только этот (и старт). */
 const STAGES = [
   ['старт', start],
+  ['машины', vehicles],
   ['ремонт', repair],
   ['трамплин', ramp],
   ['декор', decor],

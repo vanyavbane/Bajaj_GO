@@ -11,114 +11,20 @@ import {
   syncStickerGroup,
   tireOption,
 } from './customization/index.js';
-import { bikePaint } from './engine/ride/vehicle.js';
+import { bikePaint, isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeCustomization, BikeStats } from './game-state.d.ts';
 import { G } from './state.js';
 import { bikeCatalog, customColors, selectedBike } from './catalog.js';
 import { getBikeCustomization } from './customization/store.js';
-import { accentMat, applyBikeVariant, bikeParts, playerTireMat, playerTreadMat, tankMat } from './bike.js';
-import {
-  bikeChassisGroup,
-  bikeThirdPersonBody,
-  bikeThirdPersonRider,
-  bikeThirdPersonVariants,
-  bikeVariantGroups,
-  bikeVersionGroups,
-  bikeWheelStyles,
-  frontWheelGroup,
-  rearWheelGroup,
-} from './models/motorcycle/index.js';
+import { accentMat, dressPlayerVehicle, playerTireMat, playerTreadMat, tankMat } from './bike.js';
+import { bikeChassisGroup, bikeThirdPersonRider, showThirdPersonBike } from './models/motorcycle/index.js';
+import { syncVehicleAndCameraVisibility } from './camera/follow.js';
 import { quteExteriorGroup, yuraTuningGroup } from './models/qute.js';
 
 export let shopPreviewActive: boolean | undefined;
 
 export let shopPreviewStickerGroup: THREE.Group | null | undefined;
-
-type NodePath = number[];
-
-const TUNING_PART_NAMES = [
-  'tuneUpgradedBrakesGroup',
-  'tuneZeroFilterGroup',
-  'tuneCarbReplaceGroup',
-  'tuneCarbScrewMesh',
-  'tuneIridiumPlugGroup',
-  'tuneSprocketMesh',
-  'tuneChainGuard',
-  'tuneBikeWindshieldExt',
-] as const;
-
-function pathFrom(root: THREE.Object3D | null | undefined, node: THREE.Object3D | null | undefined): NodePath | null {
-  if (!root || !node) return null;
-  const path: NodePath = [];
-  for (let cur: THREE.Object3D | null = node; cur && cur !== root; cur = cur.parent) {
-    if (!cur.parent) return null;
-    const idx = cur.parent.children.indexOf(cur);
-    if (idx < 0) return null;
-    path.unshift(idx);
-  }
-  return path;
-}
-
-function nodeAt(root: THREE.Object3D, path: NodePath | null): THREE.Object3D | null {
-  if (!path) return null;
-  let node: THREE.Object3D | undefined = root;
-  for (const idx of path) if (!(node = node?.children[idx])) return null;
-  return node;
-}
-
-function setNodeVisible(root: THREE.Object3D, path: NodePath | null, visible: boolean): void {
-  const node = nodeAt(root, path);
-  if (node) node.visible = visible;
-}
-
-function buildVehiclePaths() {
-  const chassis = bikeChassisGroup;
-  const versions: Record<string, { nodes: (NodePath | null)[]; style: string | null }> = {};
-  for (const [id, data] of Object.entries(
-    (bikeVersionGroups || {}) as Record<
-      string,
-      { chassis?: THREE.Object3D; tp?: THREE.Object3D; fender?: THREE.Object3D; style?: string }
-    >
-  )) {
-    versions[id] = {
-      nodes: [pathFrom(chassis, data.chassis), pathFrom(chassis, data.tp), pathFrom(chassis, data.fender)],
-      style: data.style ?? null,
-    };
-  }
-  const wheels: Record<string, (NodePath | null)[]> = {};
-  for (const [style, pair] of Object.entries(
-    (bikeWheelStyles || {}) as Record<string, { front?: THREE.Object3D; rear?: THREE.Object3D }>
-  )) {
-    wheels[style] = [pathFrom(chassis, pair.front), pathFrom(chassis, pair.rear)];
-  }
-  const parts = bikeParts;
-  const variants = (bikeVariantGroups || {}) as Record<string, THREE.Object3D | undefined>;
-  const tpVariants = (bikeThirdPersonVariants || {}) as Record<string, THREE.Object3D | undefined>;
-  const quteRoot = quteExteriorGroup;
-  return {
-    rider: pathFrom(chassis, bikeThirdPersonRider),
-    frontWheel: pathFrom(chassis, frontWheelGroup),
-    versions,
-    wheels,
-    tuning: TUNING_PART_NAMES.map((name) => pathFrom(chassis, parts[name])).filter((p): p is NodePath => p !== null),
-    containers: [
-      bikeThirdPersonBody,
-      variants.boxer,
-      variants.avenger,
-      tpVariants.pulsar,
-      tpVariants.boxer,
-      tpVariants.avenger,
-      frontWheelGroup,
-      rearWheelGroup,
-    ]
-      .map((node) => pathFrom(chassis, node))
-      .filter((p): p is NodePath => p !== null),
-    quteYura: pathFrom(quteRoot, yuraTuningGroup),
-    quteWindshield: pathFrom(quteRoot, parts.tuneBikeWindshieldExt),
-  };
-}
-type VehiclePaths = ReturnType<typeof buildVehiclePaths>;
 
 function createPreviewScene() {
   const scene = new THREE.Scene();
@@ -163,44 +69,22 @@ function makePodium(radius: number): THREE.Group {
   return group;
 }
 
-function cloneVehicle(bike: BikeStats, p: VehiclePaths): THREE.Object3D {
-  const isWalker = isWalkerBike(bike);
-  const isQute = bike.vType === 'qute' || bike.vType === 'yura';
-  const selected = selectedBike();
-  const needWalkOverride = isWalker && !isWalkerBike(selected) && typeof applyBikeVariant === 'function';
-  if (needWalkOverride) applyBikeVariant!(bike);
-  try {
-    let root: THREE.Object3D;
-    if (isWalker) {
-      root = new THREE.Group();
-      const rider = bikeThirdPersonRider.clone(true);
-      rider.visible = true;
-      root.add(rider);
-    } else if (isQute) {
-      root = quteExteriorGroup.clone(true);
-      setNodeVisible(root, p.quteYura, bike.vType === 'yura');
-      setNodeVisible(root, p.quteWindshield, false);
-    } else {
-      root = bikeChassisGroup.clone(true);
-      for (const path of p.containers) setNodeVisible(root, path, true);
-      for (const [id, data] of Object.entries(p.versions)) {
-        for (const path of data.nodes) setNodeVisible(root, path, id === bike.id);
-      }
-      setNodeVisible(root, p.rider, false);
-      const chosenStyle = p.versions[bike.id]?.style ?? null;
-      for (const [style, wheelNodes] of Object.entries(p.wheels)) {
-        for (const path of wheelNodes) setNodeVisible(root, path, style === chosenStyle);
-      }
-      const frontWheel = nodeAt(root, p.frontWheel);
-      if (frontWheel) frontWheel.position.z = bike.variant === 'avenger' ? -1.78 : -1.42;
-      for (const path of p.tuning) setNodeVisible(root, path, false);
-    }
-    root.visible = true;
-    root.traverse((obj) => obj.layers.set(0));
-    return root;
-  } finally {
-    if (needWalkOverride) applyBikeVariant!(selected);
-  }
+/** Копия техники из каталога: на миг переодеваем модель игрока и снимаем с неё слепок. */
+function cloneVehicle(bike: BikeStats): THREE.Object3D {
+  dressPlayerVehicle(bike);
+  showThirdPersonBike(true);
+  const source = isWalkerBike(bike)
+    ? bikeThirdPersonRider
+    : isQuteBody(bike.vType)
+      ? quteExteriorGroup
+      : bikeChassisGroup;
+  yuraTuningGroup.visible = isYuraType(bike.vType);
+  const root = source.clone(true);
+  // Вернуть модель игрока: видимость решает камера, как после смены техники.
+  syncVehicleAndCameraVisibility(!G.started || G.ended);
+  root.visible = true;
+  root.traverse((obj) => obj.layers.set(0));
+  return root;
 }
 
 function isVisibleInPreview(obj: THREE.Object3D, root: THREE.Object3D): boolean {
@@ -233,7 +117,6 @@ let active = false;
 let builtKey = '';
 let renderer: THREE.WebGLRenderer | null = null;
 let ps: PreviewScene | null = null;
-let paths: VehiclePaths | null = null;
 let previewRoot: THREE.Object3D | null = null;
 let previewStickerGroup: THREE.Group | null = null;
 let lastTime = 0;
@@ -344,9 +227,9 @@ function ensureRenderer(): THREE.WebGLRenderer | null {
 
 function rebuild(bike: BikeStats, color: number, customization: BikeCustomization | null): void {
   const view = (ps ??= createPreviewScene());
-  const root = cloneVehicle(bike, (paths ??= buildVehiclePaths()));
+  const root = cloneVehicle(bike);
   const cfg = customization || { sticker: 'none', headlight: 'halogen', tires: 'road' };
-  const customizable = !isWalkerBike(bike) && bike.vType !== 'qute' && bike.vType !== 'yura';
+  const customizable = !isWalkerBike(bike) && !isQuteBody(bike.vType);
 
   view.tank.color.setHex(color);
   view.accent.color.setHex(bike.accent);

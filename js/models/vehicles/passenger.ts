@@ -3,8 +3,9 @@
  * ========================================================================= */
 import { G } from '../../state.js';
 import {
-  addArch,
+  ARCH_GAP,
   addBlinker,
+  addBody,
   addDoor,
   addHeadlight,
   addMirror,
@@ -113,12 +114,25 @@ export function buildPassenger(
   const halfL = L / 2;
   const belt = roof - cabH - 0.1;
   const lowerBottom = 0.3;
-  const bodyH = belt - lowerBottom;
-  const bodyY = lowerBottom + bodyH / 2;
   const blackPlastic = style === 'suv' || style === 'crossover';
 
   // Нижняя часть кузова и капот/багажник.
-  b(hiDetail, w, bodyH, L * 0.98, bodyMat, 0, bodyY, 0, true);
+  addBody(hiDetail, bodyMat, {
+    w,
+    bottom: lowerBottom,
+    top: belt,
+    front: -halfL * 0.98,
+    back: halfL * 0.98,
+    wheels: [zF, zR],
+    wheelR: r,
+    wheelW: ww,
+    trim: blackPlastic ? G.M.mattePlastic : bodyMat,
+  });
+  // Борт между колёсными арками: двери и пороги не заходят на колёса.
+  const sideFront = zF + r + ARCH_GAP;
+  const sideBack = zR - r - ARCH_GAP;
+  const sideLen = sideBack - sideFront;
+  const sideZ = (sideFront + sideBack) / 2;
 
   const cabinFront = cabZ - cabLen / 2;
   const cabinRear = cabZ + cabLen / 2;
@@ -143,21 +157,17 @@ export function buildPassenger(
     b(hiDetail, 0.07, cabH, 0.09, G.M.mattePlastic, px, belt + cabH / 2, cabZ);
     b(hiDetail, 0.07, cabH * 0.92, 0.11, bodyMat, px, belt + cabH / 2, cabinRear - 0.04);
     // Двери: передняя и задняя.
-    const doorLen = cabLen * 0.39;
-    addDoor(hiDetail, side, halfW, cabZ - cabLen * 0.22, doorLen, belt - 0.42, (0.38 + belt) / 2, bodyMat);
-    addDoor(hiDetail, side, halfW, cabZ + cabLen * 0.22, doorLen, belt - 0.42, (0.38 + belt) / 2, bodyMat);
+    const doorFront = Math.max(sideFront, cabinFront) + 0.03;
+    const doorLen = (Math.min(sideBack, cabinRear) - doorFront) / 2 - 0.03;
+    for (const z of [doorFront + doorLen / 2, doorFront + doorLen * 1.5 + 0.03])
+      addDoor(hiDetail, side, halfW, z, doorLen, belt - 0.42, (0.38 + belt) / 2, bodyMat);
     // Зеркало у передней стойки.
-    addMirror(hiDetail, side, halfW + 0.05, belt + cabH * 0.62, cabinFront + 0.05, bodyMat, false);
+    addMirror(hiDetail, side, w * 0.43, belt + cabH * 0.62, cabinFront + 0.05, bodyMat, false);
     // Порог с накладкой и хром-полосой.
-    b(hiDetail, 0.08, 0.12, cabLen * 0.9, G.M.mattePlastic, side * (halfW + 0.01), 0.4, cabZ);
-    b(hiDetail, 0.02, 0.035, cabLen * 0.8, G.M.chrome, side * (halfW + 0.06), 0.5, cabZ);
+    b(hiDetail, 0.08, 0.12, sideLen, G.M.mattePlastic, side * (halfW + 0.01), 0.4, sideZ);
+    b(hiDetail, 0.02, 0.035, sideLen * 0.9, G.M.chrome, side * (halfW + 0.06), 0.5, sideZ);
   }
 
-  // Арки и колёса.
-  addArch(hiDetail, -1, halfW, zF, r, bodyMat, blackPlastic);
-  addArch(hiDetail, 1, halfW, zF, r, bodyMat, blackPlastic);
-  addArch(hiDetail, -1, halfW, zR, r, bodyMat, blackPlastic);
-  addArch(hiDetail, 1, halfW, zR, r, bodyMat, blackPlastic);
   addWheelSet(hiDetail, wheels, frontPivots, halfW, zF, zR, r, ww, { caliper: true });
 
   // Бамперы, решётка, оптика и номера.
@@ -205,7 +215,7 @@ export function buildPassenger(
   // Тёмный пластик по низу у кроссоверов и SUV.
   if (blackPlastic) {
     for (const side of [-1, 1]) {
-      b(hiDetail, 0.045, 0.22, L * 0.78, G.M.mattePlastic, side * (halfW + 0.02), 0.42, 0);
+      b(hiDetail, 0.045, 0.22, sideLen, G.M.mattePlastic, side * (halfW + 0.02), 0.42, sideZ);
       b(hiDetail, w * 1.0, 0.1, 0.3, G.M.mattePlastic, 0, 0.38, -halfL - 0.05);
       b(hiDetail, w * 1.0, 0.1, 0.3, G.M.mattePlastic, 0, 0.38, halfL + 0.05);
     }
@@ -240,5 +250,5 @@ export function buildPassenger(
   b(loDetail, w, roof - 0.22, L * 0.98, bodyMat, 0, (roof - 0.22) / 2 + 0.05, 0);
   b(loDetail, w * 0.84, cabH + 0.08, cabLen, carGlassMat, 0, belt + cabH / 2, cabZ);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof + (style === 'taxi' ? 0.24 : 0) };
+  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof + (style === 'taxi' ? 0.24 : 0), wheelRadius: r };
 }

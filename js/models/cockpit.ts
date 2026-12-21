@@ -30,8 +30,6 @@ export let bikeCockpitHandlebarGroup: THREE.Group;
 
 export let bikeCockpitGroup: THREE.Group;
 
-export let bikeCockpitDashScreen: THREE.Mesh;
-
 export let avengerCockpitTankGroup: THREE.Group;
 
 export let avengerCockpitGroup: THREE.Group;
@@ -325,7 +323,6 @@ export function buildCockpits() {
   bikeDashScreen.rotation.x = -0.22;
   bikeDashScreen.renderOrder = 2;
   bikeCockpitGroup.add(bikeDashScreen);
-  bikeCockpitDashScreen = bikeDashScreen;
 
   addBox(bikeCockpitGroup, 1.12, 0.055, 0.06, M.chrome, 0, -0.24, -0.92);
   bikeCockpitHandlebarGroup = childGroup(bikeCockpitGroup);

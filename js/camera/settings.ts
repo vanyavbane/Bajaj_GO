@@ -15,7 +15,7 @@ import {
 import { applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles } from './profile.js';
 import { selectedBike } from '../catalog.js';
 import { bikeCockpitGroup, quteCockpitGroup, riderPivot } from '../models/cockpit.js';
-import { bikeThirdPersonBody } from '../models/motorcycle/index.js';
+import { bikeThirdPersonBody, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
 import { quteExteriorGroup } from '../models/qute.js';
 
 export let camPreviewActive = false;
@@ -99,14 +99,17 @@ export function renderCameraPreview(now: number): void {
   const visQuteExterior = quteExteriorGroup.visible;
   bikeCockpitGroup.visible = !isQute;
   quteCockpitGroup.visible = isQute;
-  bikeThirdPersonBody.visible = false;
+  const visRider = riderSeat.visible;
+  showThirdPersonBike(false);
+  riderSeat.visible = false;
   quteExteriorGroup.visible = false;
 
   pr.render(G.scene, G.camera);
 
   bikeCockpitGroup.visible = visBikeCockpit;
   quteCockpitGroup.visible = visQuteCockpit;
-  bikeThirdPersonBody.visible = visThirdBody;
+  showThirdPersonBike(visThirdBody);
+  riderSeat.visible = visRider;
   quteExteriorGroup.visible = visQuteExterior;
 
   riderPivot.position.copy(prevPivot);

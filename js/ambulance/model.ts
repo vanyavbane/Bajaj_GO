@@ -25,6 +25,7 @@ export interface AmbulanceModel {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+  wheelRadius: number;
 }
 
 let cached: AmbulanceModel | null = null;
@@ -89,6 +90,7 @@ function buildModel(): AmbulanceModel {
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,
+    wheelRadius: bounds.wheelRadius,
   };
 }
 

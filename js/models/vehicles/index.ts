@@ -37,6 +37,7 @@ interface VehicleModel {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+  wheelRadius: number;
   exhaust: THREE.Vector3[];
   type: TrafficModel;
 }
@@ -191,6 +192,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,
+    wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
     type,
   };

@@ -61,7 +61,7 @@ export function puffSmoke(at: { x: number; y: number; z: number }, kind: 'smoke'
 
 function spawnDriftSmoke(isFourWheel: boolean): void {
   _back.set(0, 0, 0);
-  G.bikeRoot.getWorldDirection(_back).multiplyScalar(isFourWheel ? 0.72 : 1.1);
+  G.bikeRoot.getWorldDirection(_back).multiplyScalar(0.72);
   _base.copy(G.bikeRoot.position).add(_back);
   if (isFourWheel) {
     // Парный след из-под левого и правого задних колёс Qute (±0.68 м).

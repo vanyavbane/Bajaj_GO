@@ -10,8 +10,8 @@ import { customColors, saveGarage, selectedBike } from '../catalog.js';
 import { getBikeCustomization } from '../customization/store.js';
 import { updateBikeStickerVisibility } from '../customization/stickers3d.js';
 import { clamp, lerp } from '../engine/math.js';
-import { accentMat, applyVisualTuningToModel, tankMat, yuraUnderGlowLight } from '../bike.js';
-import { bikeChassisGroup, bikeThirdPersonBody } from '../models/motorcycle/index.js';
+import { accentMat, dressPlayerVehicle, tankMat, yuraUnderGlowLight } from '../bike.js';
+import { bikeChassisGroup, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
 import { bikeCockpitGroup, quteCockpitGroup, quteYuraInteriorNeon, riderPivot } from '../models/cockpit.js';
 import { camLookSmooth, camPosSmooth } from './index.js';
 import { quteExteriorGroup, yuraTuningGroup } from '../models/qute.js';
@@ -37,7 +37,7 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   tankMat.color.setHex(bikePaint(b, customColors, customization));
   accentMat.color.setHex(b.accent);
 
-  applyVisualTuningToModel();
+  dressPlayerVehicle(b);
   applyBikeCustomization(b.id);
 
   // Бодикам — это первое лицо даже если глобально выбран режим third.
@@ -46,6 +46,7 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
     updateBikeStickerVisibility(effectiveThirdPerson && !isQute && !isWalker);
   }
 
+  riderSeat.visible = effectiveThirdPerson && !isQute;
   if (isQute) {
     bikeChassisGroup.visible = false;
     quteExteriorGroup.visible = effectiveThirdPerson;
@@ -57,8 +58,8 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   } else {
     quteExteriorGroup.visible = false;
     quteCockpitGroup.visible = false;
-    bikeChassisGroup.visible = true;
-    bikeThirdPersonBody.visible = effectiveThirdPerson;
+    bikeChassisGroup.visible = !isWalker;
+    showThirdPersonBike(effectiveThirdPerson);
     bikeCockpitGroup.visible = !effectiveThirdPerson;
     yuraUnderGlowLight.intensity = 0;
   }

@@ -18,6 +18,8 @@ export interface VehicleBounds {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+  /** По нему крутятся колёса: оборот — это пройденная окружность. */
+  wheelRadius: number;
 }
 
 /** Что получает сборщик каждой машины: куда класть детали и что двигается отдельно. */
@@ -42,7 +44,8 @@ interface WheelOptions {
 interface DoorOptions {
   verticalHandle?: boolean;
   lock?: boolean;
-  step?: boolean;
+  /** Где висит подножка: рядом с колесом, а не поверх него. */
+  stepZ?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -264,13 +267,19 @@ function addWheel(
     const a = (i / 5) * TAU;
     b(spin, 0.03, 0.04, 0.04, G.M.metalDark, faceX, Math.cos(a) * radius * 0.32, Math.sin(a) * radius * 0.32);
   }
+  // Суппорт стоит на месте: он на поворотном узле, а не на крутящемся колесе.
   if (opts.caliper) {
-    b(spin, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, -sideSign * (width * 0.18), radius * 0.12, 0);
+    b(pivot, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, -sideSign * (width / 2 + 0.03), radius * 0.45, 0);
   }
 
   hiDetail.add(pivot);
   wheels.push(spin);
   if (isFront) frontPivots.push(pivot);
+}
+
+/** От борта до середины колеса: шина не выступает за кузов. */
+function wheelInset(width: number): number {
+  return width / 2 + 0.03;
 }
 
 export function addWheelSet(
@@ -284,7 +293,7 @@ export function addWheelSet(
   width: number,
   opts: WheelOptions = {}
 ): void {
-  const x = halfW - 0.02;
+  const x = halfW - wheelInset(width);
   if (zF != null) {
     addWheel(hiDetail, wheels, frontPivots, -x, zF, radius, width, true, { ...opts, caliper: true });
     addWheel(hiDetail, wheels, frontPivots, x, zF, radius, width, true, { ...opts, caliper: true });
@@ -303,25 +312,69 @@ export function addWheelSet(
   }
 }
 
-export function addArch(
-  parent: THREE.Object3D,
-  side: number,
-  halfW: number,
-  z: number,
-  radius: number,
-  bodyMat: THREE.Material,
-  blackPlastic = false
-): void {
-  const x = side * (halfW + 0.005);
-  const trim = blackPlastic ? G.M.mattePlastic : bodyMat;
-  // Внутренняя арка: тёмный свод, чтобы из-под крыла не просвечивал фон.
-  b(parent, 0.07, radius * 1.45, radius * 2.05, G.M.mattePlastic, side * (halfW - 0.12), radius, z);
-  // Внешняя накладка по контуру арки.
-  b(parent, 0.07, 0.08, radius * 2.12, trim, x, radius * 1.5, z);
-  b(parent, 0.07, radius * 0.9, 0.09, trim, x, radius * 1.3, z - radius * 0.98);
-  b(parent, 0.07, radius * 0.9, 0.09, trim, x, radius * 1.3, z + radius * 0.98);
-  // Брызговик за аркой.
-  b(parent, 0.06, 0.24, 0.1, G.M.mattePlastic, x, radius * 0.85, z + radius + 0.08);
+interface BodyShape {
+  w: number;
+  bottom: number;
+  top: number;
+  front: number;
+  back: number;
+  /** Оси, которые проходят через этот кузов. */
+  wheels: readonly number[];
+  wheelR: number;
+  wheelW: number;
+  /** Накладка по кромке арки. */
+  trim?: THREE.Material;
+}
+
+/** Зазор между шиной и кромкой арки. */
+export const ARCH_GAP = 0.07;
+
+/**
+ * Кузов с настоящими колёсными нишами. Середина сплошная, по бортам кузов
+ * прерывается над каждым колесом, поэтому колесо стоит внутри, а не снаружи.
+ */
+export function addBody(parent: THREE.Object3D, mat: THREE.Material, shape: BodyShape): void {
+  const { w, bottom, top, front, back, wheelR: r, wheelW, trim = mat } = shape;
+  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return;
+    b(parent, x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, true);
+  };
+  const half = w / 2;
+  // Глубина ниши с запасом на поворот колеса.
+  const core = half - wheelW - 0.12;
+  const reach = r + ARCH_GAP;
+  const archTop = r + reach;
+  slab(-core, core, bottom, top, front, back);
+  for (const side of [-1, 1]) {
+    const slabSide = (y0: number, y1: number, z0: number, z1: number) =>
+      slab(side < 0 ? -half : core, side < 0 ? -core : half, y0, y1, z0, z1);
+    let from = front;
+    for (const z of [...shape.wheels].sort((p, q) => p - q)) {
+      const a = Math.max(front, z - reach);
+      const c = Math.min(back, z + reach);
+      slabSide(bottom, top, from, a);
+      slabSide(Math.max(bottom, archTop), top, a, c);
+      // Скруглённые верхние углы арки.
+      const step = r * 0.3;
+      if (archTop - step > bottom) {
+        if (z - reach >= front) slabSide(archTop - step, archTop, a, a + step);
+        if (z + reach <= back) slabSide(archTop - step, archTop, c - step, c);
+      }
+      b(
+        parent,
+        0.02,
+        Math.min(top, archTop) - bottom,
+        c - a,
+        G.M.mattePlastic,
+        side * core,
+        (bottom + Math.min(top, archTop)) / 2,
+        (a + c) / 2
+      );
+      if (archTop < top) b(parent, 0.05, 0.06, c - a - step * 2, trim, side * half, archTop + 0.03, (a + c) / 2);
+      from = c;
+    }
+    slabSide(bottom, top, from, back);
+  }
 }
 
 export function addDoor(
@@ -353,22 +406,24 @@ export function addDoor(
   b(parent, 0.02, 0.025, len * 0.86, G.M.chrome, cx, y + height * 0.45, z);
   b(parent, 0.025, 0.04, len * 0.9, dk, cx, y - height * 0.34, z);
   if (opts.lock !== false) b(parent, 0.02, 0.03, 0.03, G.M.chrome, cx, y + height * 0.15, z - len * 0.34);
-  if (opts.step) {
-    b(parent, 0.5, 0.07, 0.55, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, z);
-    b(parent, 0.06, 0.16, 0.6, G.M.metalDark, side * (halfW - 0.42), y - height / 2 - 0.05, z);
+  if (opts.stepZ !== undefined) {
+    b(parent, 0.4, 0.07, 0.4, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, opts.stepZ);
+    b(parent, 0.06, 0.16, 0.4, G.M.metalDark, side * (halfW - 0.36), y - height / 2 - 0.05, opts.stepZ);
   }
 }
 
+/** Зеркало на борту `side`; `halfW` — расстояние от середины машины до крепления. */
 export function addMirror(
   parent: THREE.Object3D,
   side: number,
-  x: number,
+  halfW: number,
   y: number,
   z: number,
   bodyMat: THREE.Material,
   big = false
 ): void {
   const s = side;
+  const x = side * halfW;
   const scale = big ? 1.55 : 1;
   b(parent, 0.18 * scale, 0.035, 0.035, G.M.mattePlastic, x + s * 0.1 * scale, y + 0.03, z);
   b(parent, 0.18 * scale, 0.035, 0.035, G.M.mattePlastic, x + s * 0.1 * scale, y - 0.03, z);

@@ -8,6 +8,7 @@
  * suspension.ts, stunts.ts, gearbox.ts, loop/pose.ts, loop/ride.ts и camera/follow.ts.
  */
 
+import { BIKE_FRAMES } from './bikeFrame.ts';
 import { isQuteBody, isYuraType } from './vehicle.ts';
 import { isWalkerBike } from './walker.ts';
 
@@ -67,7 +68,7 @@ export interface VehicleHandlingProfile {
 /** Двухколёсный спорт-стрит / нейкед (Pulsar / Dominar): глубокий заклад, чёткая перекладка. */
 export const TWO_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   kind: 'two_wheel',
-  wheelbaseM: 1.36,
+  wheelbaseM: BIKE_FRAMES.pulsar.wheelbaseM,
   halfWidthM: 0.42,
   hitHalfWidthM: 0.38,
   seatHeightM: 1.56,
@@ -105,7 +106,7 @@ export const TWO_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze
 /** Двухколёсный дорожный утилитарник (Boxer): лёгкий и юркий в городе, мягкая подвеска. */
 export const TWO_WHEEL_COMMUTER_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   ...TWO_WHEEL_PROFILE,
-  wheelbaseM: 1.29,
+  wheelbaseM: BIKE_FRAMES.boxer.wheelbaseM,
   steerRespSlow: 4.4,
   steerRespFast: 3.9,
   latSpeedSlow: 5.4,
@@ -123,7 +124,7 @@ export const TWO_WHEEL_COMMUTER_PROFILE: Readonly<VehicleHandlingProfile> = Obje
 /** Двухколёсный круизёр / чоппер (Avenger 220): длинная база, плавная перекладка, ниже заклад. */
 export const TWO_WHEEL_CRUISER_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   ...TWO_WHEEL_PROFILE,
-  wheelbaseM: 1.49,
+  wheelbaseM: BIKE_FRAMES.avenger.wheelbaseM,
   steerRespSlow: 3.5,
   steerRespFast: 3.6,
   latSpeedSlow: 4.5,

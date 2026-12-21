@@ -64,7 +64,7 @@ export function showDetail(car: TrafficCar, distToPlayer: number, step: { move: 
   car.model.loDetail.visible = useLod;
 
   if (!useLod) {
-    const wheelSpin = step.move * 1.6;
+    const wheelSpin = step.move / car.model.wheelRadius;
     for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
     for (const fp of car.model.frontPivots) fp.rotation.y = -car.steerAngle;
   }

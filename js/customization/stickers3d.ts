@@ -4,7 +4,7 @@
  * Геометрия, материалы, кольцо выделения и синхронизация мешей наклеек.
  * ========================================================================= */
 import * as THREE from 'three';
-import { BIKE_SPECS } from '../models/motorcycle/specs.js';
+import { tankOf } from '../models/motorcycle/specs.js';
 import { numberOr, type StickerPlacement } from './catalog.js';
 import { makeStickerTexture } from './textures.js';
 import { bikeChassisGroup } from '../models/motorcycle/index.js';
@@ -13,10 +13,7 @@ export let bikeStickerGroup: THREE.Group | undefined;
 
 /** Общий размер наклейки: чуть меньше бака, чтобы читалась и не вылезала. */
 function stickerSize(bikeId: string): number {
-  const spec = (BIKE_SPECS as Record<string, { tank?: { len?: number; h?: number } }>)[bikeId] || null;
-  const tank = spec?.tank || {};
-  const len = numberOr(tank.len, 0.72);
-  const h = numberOr(tank.h, 0.36);
+  const { len, h } = tankOf(bikeId);
   return Math.max(0.13, Math.min(0.26, Math.min(len * 0.3, h * 0.55)));
 }
 

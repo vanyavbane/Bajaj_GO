@@ -51,7 +51,7 @@
 |   | `js/models/vehicles/` | `kit.ts` (материалы и общие детали), `passenger.ts`, `gazelle.ts`, `kamaz.ts`, `truck.ts`, `bus.ts`, `qute.ts`, `index.ts` — `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex`, локальные точки выхлопа `exhaust` |
 |   | `js/geom.ts` | общий кэш `BoxGeometry` / `CylinderGeometry` / `PlaneGeometry` |
 |   | `js/mergeStatic.ts` | `mergeStatic(root, { keep })`: склеивает неподвижные видимые меши модели в один меш на материал. Дома, фонари, машины (кроме колёс, поворотников, метки), облака, слой дорог вне маршрута |
-| 10 | `js/bike.ts` | сборка байка: материалы, фары, `applyBikeVariant` (Pulsar / Boxer / Avenger), `applyVisualTuningToModel` |
+| 10 | `js/bike.ts` | материалы и фары игрока; `dressPlayerVehicle(bike)` приводит модель к технике из каталога: версия, кокпит, тюнинг |
 |   | `js/models/motorcycle/` | `specs.ts` — пропорции 12 версий, `parts.ts` — рама и обвес, `kit.ts` — примитивы, `index.ts` — сборка, колёса, тюнинг и райдер |
 |   | `js/models/qute.ts` | Bajaj Qute и обвес Юры. Пропорции не менять |
 |   | `js/models/cockpit.ts` | кокпит мотоцикла (Pulsar / Boxer / Avenger) и Qute от первого лица; кокпит — дочерний к `G.riderPivot`, а не к камере |
@@ -598,27 +598,31 @@ overheads показывают постер. Загрузка асинхронн
   (утилитарный дорожник) или `avenger` (круизер). `hudStyle` задаёт приборку:
   `digital` — штатная панель, `round` — аналоговый спидометр и одометр
   (Boxer'ы и Avenger).
-- Внутри трёх семейств собраны 12 отдельных версий (`G.bikeVersionGroups[id]`):
-  у каждой своя группа шасси, третьего лица и переднего крыла. `applyBikeVariant()`
-  показывает ровно одну версию и переключает общий стиль колёс
-  (`G.bikeWheelStyles`: `spokedDrum`, `spokedDisc`, `alloy5`, `alloyPerf`,
-  `cruiser5`), семейные контейнеры `bikeVariantGroups` / `bikeThirdPersonVariants`,
-  посадку райдера и вынос переднего колеса Avenger
-  (`G.frontWheelGroup.position.z = -1.78`).
-- Общие колёса, двигатель, выхлоп и слоты тюнинга одни на все модели, поэтому
-  тюнинг визуально работает на любом байке: `tuneBikeWindshieldExt`,
-  `tuneZeroFilterGroup`, `tuneCarbReplaceGroup`, `tuneCarbScrewMesh`,
-  `tuneIridiumPlugGroup`, `tuneSprocketMesh`, `tuneChainGuard`,
-  `tuneUpgradedBrakesGroup`. Диски тормозов висят на группах колёс и переезжают
-  вместе с Avenger. Широкие шины масштабируют `fTire/fRim/rTire/rRim`
-  (`1.52 / 1.40 / 1.64 / 1.44`), крылья — `1.38`.
+- Геометрия мотоцикла — `js/engine/ride/bikeFrame.ts`, единственный источник:
+  база, оси, наклон вилки, рукоятки, подножки, посадка. Из неё берут числа
+  модель, физика (`chassis.ts`), гонщик и наклейки. Своих координат осей в
+  деталях нет: передний край бака, рама и выхлоп считаются от `BikeFrame`.
+  Проверка — `bikeFrame.check.ts`: база модели совпадает с физикой, колесо не
+  задевает двигатель, руки и ноги гонщика достают.
+- Внутри трёх семейств собраны 12 версий (`BIKE_SPECS`). `showBikeVersion(id)`
+  показывает одну и ставит оси, `poseBike(pose)` двигает руль, подвеску и
+  гонщика. Всё, что поворачивает руль (вилка, фара, крыло, колесо, руль),
+  лежит в одной группе и вращается вокруг наклонной оси колонки.
+- Гонщик дотягивается до рукояток и подножек сам (`js/riderIk.ts`): углы рук и
+  ног считаются от точек, подбирать их под новый байк не нужно.
+- Тюнинг: `buildMotorcycle()` отдаёт группы по id покупки, `dressPlayerVehicle`
+  показывает купленные. Витрина магазина снимает копию с той же модели.
+- Машины трафика и Qute: кузов с колёсными нишами строит `addBody`
+  (`js/models/vehicles/kit.ts`), колёса ставит `addWheelSet` заподлицо с
+  бортом. Скорость вращения — `метры / wheelRadius`. Smoke-сценарий «машины»
+  ловит колесо, торчащее за кузов, и разные борта.
 - Кокпиты: базовый Pulsar (`G.pulsarCockpitGroup`), Boxer, Dominar и Avenger
   (`G.avengerCockpitGroup` — высокий руль, зеркала, длинная вилка); базовый бак —
   `G.bikeCockpitTankGroup`, у семейств свои tank-группы. Руль и зеркала Pulsar —
   `G.bikeCockpitHandlebarGroup`. Цифровая и аналоговая приборки рисуются в один
   `G.dashTex`, поэтому экран не скрывается; `G.roundDashBezelGroup` — только
   декоративные хром-ободки, видны при `hudStyle === 'round'`.
-- Qute: пропорции, позиции колёс, передних пивотов и руля не менялись; добавлены
+- Qute: у модели есть
   арки, двери, решётка, оптика, номера, поворотники, зеркала, крыша, стёкла,
   пороги, бамперы, спицы колёс и детали Юры. В кокпите — педали газа/тормоза
   ниже руля, коврик, дефлекторы, обод руля и рычаг КПП.

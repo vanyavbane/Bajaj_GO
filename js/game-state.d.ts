@@ -82,20 +82,6 @@ export interface SeasonPassSnapshot {
 
 export type VehicleKind = 'bike' | 'qute' | 'yura';
 
-/** Анимации райдера: посадка на байк и бег без мотоцикла. */
-export interface RiderRigApi {
-  applyRide(): void;
-  applyWalk(phaseTime: number): void;
-  applyLimp(k: number, t: number, flail: number): void;
-  joints?: {
-    hips: THREE.Group;
-    torso: THREE.Group;
-    head: THREE.Group;
-    helmet: THREE.Group;
-    sides: Record<string, unknown>;
-  };
-}
-
 /** Внешняя модель мотоцикла: обычный Pulsar, простой Boxer или чоппер Avenger. */
 export type BikeVariant = 'pulsar' | 'boxer' | 'avenger';
 
@@ -267,6 +253,7 @@ export interface TrafficCar {
     halfWidth: number;
     halfLength: number;
     roofHeight: number;
+    wheelRadius: number;
     /** Локальные точки выхлопа для дыма. */
     exhaust: THREE.Vector3[];
   };

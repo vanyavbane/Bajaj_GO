@@ -6,7 +6,8 @@
  * ========================================================================= */
 import { isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import { BIKE_SPECS } from '../models/motorcycle/specs.js';
+import { BIKE_FRAMES } from '../engine/ride/bikeFrame.js';
+import { BIKE_SPECS, tankOf } from '../models/motorcycle/specs.js';
 import { G } from '../state.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
 import {
@@ -47,16 +48,7 @@ export function defaultStickerPlacement(
   stickerId: string,
   forcedUid?: string
 ): StickerPlacement {
-  const spec =
-    (BIKE_SPECS as Record<string, { tank?: { w?: number; h?: number; y?: number; z?: number; len?: number } }>)[
-      bikeId
-    ] || null;
-  const tank = spec?.tank || {};
-  const w = numberOr(tank.w, 0.52);
-  const h = numberOr(tank.h, 0.36);
-  const y = numberOr(tank.y, 0.95);
-  const z = numberOr(tank.z, -0.52);
-  const len = numberOr(tank.len, 0.7);
+  const { w, h, len, y, z } = tankOf(bikeId);
   const side = index % 2 === 0 ? 1 : -1;
   const spreadZ = ((index % 3) - 1) * Math.min(0.12, len * 0.18);
   const spreadY = (Math.floor(index / 6) % 2) * Math.min(0.05, h * 0.16);
@@ -70,6 +62,28 @@ export function defaultStickerPlacement(
     ny: 0,
     nz: 0,
   };
+}
+
+/** Версия места наклеек: 2 — после исправления колёсной базы моделей (12.2026). */
+const PLACE_VERSION = 2;
+
+/**
+ * Старые наклейки стояли на растянутом байке. Переносит их вдоль байка по
+ * приметам: передняя ось, края бака, задняя ось. Высота и бок не изменились.
+ */
+function moveOldSticker(p: StickerPlacement, bikeId: string): void {
+  const spec = BIKE_SPECS[bikeId];
+  if (!spec) return;
+  const { frontZ, rearZ } = BIKE_FRAMES[spec.family];
+  const tank = tankOf(bikeId);
+  const was = [spec.family === 'avenger' ? -1.78 : -1.42, -0.87, -0.17, 0.68];
+  const now = [frontZ, tank.z - tank.len / 2, tank.z + tank.len / 2, rearZ];
+  if (p.z <= was[0]) p.z += now[0] - was[0];
+  else if (p.z >= was[3]) p.z += now[3] - was[3];
+  else {
+    const i = p.z < was[1] ? 0 : p.z < was[2] ? 1 : 2;
+    p.z = now[i] + ((p.z - was[i]) / (was[i + 1] - was[i])) * (now[i + 1] - now[i]);
+  }
 }
 
 function normalizeStickerPlacement(raw: unknown, index: number): StickerPlacement | null {
@@ -242,6 +256,7 @@ export function setBikeCustomization(
 
 export function saveBikeCustomization(): void {
   writeJsonStorage(STORE_KEY, {
+    placeVersion: PLACE_VERSION,
     bikeCustomization: storageObj(),
     ownedStickers: ownedStickerList().slice(),
   });
@@ -249,10 +264,11 @@ export function saveBikeCustomization(): void {
 }
 
 export function loadBikeCustomization(): Record<string, BikeCustomization> {
-  const parsed = readJsonStorage<{ bikeCustomization?: Record<string, unknown>; ownedStickers?: unknown[] } | null>(
-    STORE_KEY,
-    null
-  );
+  const parsed = readJsonStorage<{
+    bikeCustomization?: Record<string, unknown>;
+    ownedStickers?: unknown[];
+    placeVersion?: number;
+  } | null>(STORE_KEY, null);
   const src =
     parsed && typeof parsed === 'object' && parsed.bikeCustomization && typeof parsed.bikeCustomization === 'object'
       ? parsed.bikeCustomization
@@ -275,7 +291,11 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
     }
   }
   const out: Record<string, BikeCustomization> = {};
-  for (const [bikeId, raw] of Object.entries(src)) out[bikeId] = normalizeBikeCustomization(raw, bikeId);
+  const moved = parsed?.placeVersion === PLACE_VERSION;
+  for (const [bikeId, raw] of Object.entries(src)) {
+    out[bikeId] = normalizeBikeCustomization(raw, bikeId);
+    if (!moved) for (const p of out[bikeId].stickers) moveOldSticker(p, bikeId);
+  }
   G.bikeCustomization = out;
   return out;
 }

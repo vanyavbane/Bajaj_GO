@@ -1,10 +1,23 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
-import { FRONT_Z, SIDES, bx, cl, torus } from './kit.js';
+import {
+  AXLE_Y,
+  type BarsKind,
+  type BikeFrame,
+  ENGINE_FRONT_Z,
+  HEAD_Y,
+  barsZ,
+  forkZ,
+} from '../../engine/ride/bikeFrame.js';
+import { SIDES, arcFender, beam, bx, cl, torus, tube } from './kit.js';
+import { tankBox } from './specs.js';
 import { plateFor } from '../plate.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../../bike.js';
 
-/** Рама, мотор, вилка, бак, сиденье и руль одной версии. */
+/**
+ * Рама, мотор, вилка, бак, сиденье и руль одной версии. Всё, что крепится к
+ * осям и колонке, строится от BikeFrame: своих координат колёс здесь нет.
+ */
 
 export interface WheelStyleOpts {
   spokes?: number;
@@ -31,8 +44,6 @@ export interface BikeSpec {
   darkExhaust?: boolean;
   dualExhaust?: boolean;
   sideVents?: boolean;
-  zAxle?: number;
-  zHead?: number;
   darkFork?: boolean;
   forkGaiters?: boolean;
   fenderKind?: string;
@@ -42,7 +53,7 @@ export interface BikeSpec {
   windscreen?: boolean;
   tail?: string;
   spoiler?: boolean;
-  bars?: string;
+  bars: BarsKind;
   roundDash?: boolean;
   twinGauges?: boolean;
   aluPegs?: boolean;
@@ -51,9 +62,6 @@ export interface BikeSpec {
     kind?: string;
     w?: number;
     h?: number;
-    len?: number;
-    y?: number;
-    z?: number;
     stripe?: boolean;
     goldMold?: boolean;
     pads?: boolean;
@@ -105,38 +113,53 @@ export function buildWheelStyle(radius: number, width: number, opts: WheelStyleO
 
 /* ---------- общие узлы ---------- */
 
-export function buildFrame(v: THREE.Object3D, spec: BikeSpec): void {
+export function buildFrame(v: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
   const shockMat = spec.goldShocks ? M.goldMetal : M.chrome;
-  const pegZ = spec.forwardControls ? -0.98 : 0.02;
+  const head = (y: number) => [y, forkZ(f, y) + 0.05] as const;
+  const seat = [0.8, 0.12] as const;
+  const pivot = [0.42, 0.1] as const;
+  const axle = [AXLE_Y, f.rearZ] as const;
   for (const s of SIDES) {
-    bx(v, M.metalDark, 0.05, 0.06, 0.62, s * 0.115, 0.83, -0.78, 0.24);
-    bx(v, M.metalDark, 0.05, 0.06, 0.58, s * 0.13, 0.68, -0.3, 0.12);
-    bx(v, M.metalDark, 0.055, 0.075, 0.66, s * 0.17, 0.45, 0.4, -0.13);
-    cl(v, shockMat, 0.028, 0.032, 0.52, s * 0.25, 0.56, 0.46, 'y', 8).rotation.x = -0.22;
-    for (let i = 0; i < 3; i++)
-      torus(v, shockMat, 0.045, 0.011, s * 0.25, 0.42 + i * 0.1, 0.38 + i * 0.025, 'y').rotation.x -= 0.22;
-    cl(v, M.rubber, 0.036, 0.036, 0.12, s * 0.25, 0.72, 0.52, 'y', 8).rotation.x = -0.22;
-    bx(v, M.metalDark, 0.05, 0.03, 0.06, s * 0.25, 0.82, 0.55);
-    if (spec.forwardControls) {
-      bx(v, M.chrome, 0.05, 0.05, 0.46, s * 0.3, 0.33, -0.82, 0.05);
-      bx(v, M.chrome, 0.028, 0.03, 0.42, s * 0.24, 0.3, -0.74, 0.25);
+    beam(v, M.metalDark, 0.05, 0.06, s * 0.1, head(0.98), seat);
+    beam(v, M.metalDark, 0.05, 0.06, s * 0.12, head(0.84), [0.5, ENGINE_FRONT_Z + 0.03]);
+    beam(v, M.metalDark, 0.05, 0.06, s * 0.12, seat, pivot);
+    beam(v, M.metalDark, 0.045, 0.05, s * 0.14, seat, [0.84, f.rearZ + 0.12]);
+    // Маятник: от рамы до задней оси, снаружи шины и диска.
+    beam(v, M.metalDark, 0.05, 0.075, s * 0.215, pivot, axle);
+    const low = [AXLE_Y + 0.08, f.rearZ - 0.08] as const;
+    const high = [0.82, f.rearZ - 0.2] as const;
+    tube(v, shockMat, 0.028, s * 0.26, low, high);
+    for (let i = 1; i <= 4; i++) {
+      const k = i / 5.5;
+      const coil = torus(v, shockMat, 0.045, 0.011, s * 0.26, low[0] + (high[0] - low[0]) * k, low[1] - 0.12 * k, 'y');
+      coil.rotation.x -= 0.28;
     }
-    bx(v, M.metalDark, 0.2, 0.045, 0.07, s * 0.32, 0.34, pegZ);
-    bx(v, M.rubber, 0.13, 0.035, 0.075, s * 0.38, 0.34, pegZ);
-    bx(v, M.metalDark, 0.16, 0.04, 0.06, s * 0.31, 0.44, 0.42);
-    bx(v, M.rubber, 0.1, 0.03, 0.065, s * 0.36, 0.44, 0.42);
+    bx(v, M.metalDark, 0.14, 0.03, 0.06, s * 0.2, high[0], high[1]);
+    // Подножки: гонщика — там, куда ставит ноги посадка, пассажира — на маятнике.
+    beam(v, M.metalDark, 0.05, 0.045, s * 0.24, [0.46, -0.2], [f.peg.y, f.peg.z]);
+    bx(v, M.metalDark, 0.2, 0.045, 0.07, s * 0.3, f.peg.y, f.peg.z);
+    bx(v, M.rubber, 0.13, 0.035, 0.075, s * f.peg.x, f.peg.y, f.peg.z);
+    bx(v, M.metalDark, 0.16, 0.04, 0.06, s * 0.31, 0.46, 0.34);
+    bx(v, M.rubber, 0.1, 0.03, 0.065, s * 0.36, 0.46, 0.34);
   }
-  bx(v, M.metalDark, 0.36, 0.055, 0.07, 0, 0.92, -1.06);
-  bx(v, M.metalDark, 0.42, 0.05, 0.07, 0, 0.63, -0.28);
-  bx(v, M.metalDark, 0.3, 0.05, 0.06, 0, 0.5, 0.24);
-  cl(v, M.metalDark, 0.07, 0.07, 0.3, 0, 1.0, -1.13, 'y', 8);
-  for (let i = 0; i < 3; i++) bx(v, M.metalDark, 0.025, 0.025, 0.5, -0.15, 0.43 + i * 0.012, 0.26 + i * 0.08);
-  if (spec.chainGuard) bx(v, M.chrome, 0.035, 0.055, 0.82, -0.18, 0.5, 0.3);
+  bx(v, M.metalDark, 0.36, 0.05, 0.07, 0, 0.44, 0.1);
+  beam(v, M.metalDark, 0.13, 0.12, 0, head(0.84), head(1.0));
+  cl(v, M.chrome, 0.018, 0.018, 0.5, 0, AXLE_Y, f.rearZ, 'x', 8);
+  // Цепь: верхняя и нижняя ветви слева.
+  beam(v, M.metalDark, 0.02, 0.025, -0.17, [0.46, 0.02], [AXLE_Y + 0.1, f.rearZ]);
+  beam(v, M.metalDark, 0.02, 0.025, -0.17, [0.34, 0.02], [AXLE_Y - 0.1, f.rearZ]);
+  if (spec.chainGuard) beam(v, M.chrome, 0.035, 0.055, -0.175, [0.52, 0.04], [AXLE_Y + 0.17, f.rearZ + 0.04]);
 }
 
-export function buildEngine(v: THREE.Object3D, spec: BikeSpec): void {
+/** Двигатель собран вокруг z = −0.42 и стоит целиком ближе к седлу. */
+export const ENGINE_SHIFT_Z = 0.22;
+
+export function buildEngine(parent: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
+  const v = new THREE.Group();
+  v.position.z = ENGINE_SHIFT_Z;
+  parent.add(v);
   bx(v, M.metalDark, 0.44, 0.3, 0.52, 0, 0.42, -0.42, 0, 0, 0, true);
   cl(v, M.chrome, 0.115, 0.115, 0.05, 0.245, 0.42, -0.42, 'x', 12);
   cl(v, M.metalDark, 0.1, 0.1, 0.04, -0.245, 0.42, -0.42, 'x', 10);
@@ -167,14 +190,15 @@ export function buildEngine(v: THREE.Object3D, spec: BikeSpec): void {
   cl(v, M.chrome, 0.03, 0.03, 0.025, -0.2, 0.69, -0.42, 'y', 8);
 
   const pipeMat = spec.darkExhaust ? M.metalDark : M.chrome;
-  cl(v, pipeMat, 0.036, 0.03, 0.74, 0.2, 0.53, -0.28, 'z', 8).rotation.x -= 0.22;
-  cl(v, pipeMat, 0.075, 0.06, 0.94, 0.29, 0.36, 0.24, 'z', 10, true).rotation.x += 0.02;
-  for (let i = 0; i < 3; i++) bx(v, M.metalDark, 0.02, 0.06, 0.22, 0.345, 0.42, -0.02 + i * 0.22);
-  cl(v, M.metalDark, 0.055, 0.045, 0.16, 0.29, 0.36, 0.78, 'z', 8);
-  if (spec.dualExhaust) {
-    cl(v, pipeMat, 0.033, 0.028, 0.7, -0.2, 0.52, -0.3, 'z', 8).rotation.x -= 0.22;
-    cl(v, pipeMat, 0.07, 0.055, 0.88, -0.29, 0.37, 0.22, 'z', 10, true).rotation.x += 0.02;
-    for (const z of [0, 0.3]) bx(v, M.metalDark, 0.02, 0.05, 0.2, -0.345, 0.43, z);
+  for (const s of spec.dualExhaust ? SIDES : ([1] as const)) {
+    // Колено от цилиндра под двигатель, дальше глушитель снаружи маятника.
+    tube(parent, pipeMat, 0.034, s * 0.2, [0.66, ENGINE_FRONT_Z + 0.06], [0.36, ENGINE_FRONT_Z + 0.02]);
+    tube(parent, pipeMat, 0.034, s * 0.24, [0.36, ENGINE_FRONT_Z + 0.02], [0.33, -0.04]);
+    const from = [0.34, -0.06] as const;
+    const to = [0.42, f.rearZ + 0.24] as const;
+    tube(parent, pipeMat, 0.068, s * 0.315, from, to, 10);
+    beam(parent, M.metalDark, 0.02, 0.055, s * 0.386, [0.37, 0.12], [0.41, f.rearZ + 0.1]);
+    tube(parent, M.metalDark, 0.05, s * 0.315, to, [0.427, f.rearZ + 0.31], 8);
   }
 
   for (const s of SIDES) {
@@ -186,66 +210,61 @@ export function buildEngine(v: THREE.Object3D, spec: BikeSpec): void {
   }
 }
 
-export function buildFork(v: THREE.Object3D, spec: BikeSpec, fenderGroup: THREE.Object3D): void {
+/** Передок в системе байка: поворачивается с рулём, но не ходит с подвеской. */
+export function buildFork(v: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
-  const zAxle = spec.zAxle || FRONT_Z;
-  const zTop = spec.zHead || -1.14;
-  const dy = 1.05 - 0.34;
-  const dz = zTop - zAxle;
-  const len = Math.hypot(dy, dz);
-  const angle = Math.asin(dz / len);
-  const midY = (1.05 + 0.34) / 2;
-  const midZ = (zTop + zAxle) / 2;
   const forkMat = spec.darkFork ? M.metalDark : M.chrome;
-
+  const at = (y: number) => [y, forkZ(f, y)] as const;
   for (const s of SIDES) {
-    cl(v, forkMat, 0.032, 0.036, len, s * 0.11, midY, midZ, 'y', 8).rotation.x = angle;
-    bx(v, M.rubber, 0.075, 0.1, 0.08, s * 0.11, 0.43, zAxle + 0.07);
-    if (spec.forkGaiters) {
-      for (let i = 0; i < 3; i++) {
-        const y = 0.5 + i * 0.1;
-        bx(v, M.rubber, 0.07, 0.05, 0.07, s * 0.11, y, midZ + (y - midY) * (dz / dy));
-      }
-    }
-    const calMat = spec.caliperGold ? M.goldMetal : s > 0 ? M.filterRed : M.metalDark;
-    bx(v, calMat, s > 0 ? 0.06 : 0.055, s > 0 ? 0.12 : 0.1, s > 0 ? 0.12 : 0.1, s * 0.135, 0.41, zAxle + 0.12);
-    bx(v, M.metalDark, 0.02, 0.05, 0.06, s * 0.135, 0.375, zAxle + 0.12);
-    cl(v, M.chrome, 0.012, 0.012, 0.03, s * 0.168, 0.455, zAxle + 0.12, 'x', 6);
+    tube(v, forkMat, 0.03, s * 0.17, at(AXLE_Y), at(HEAD_Y));
+    tube(v, M.metalDark, 0.042, s * 0.17, at(AXLE_Y - 0.03), at(0.62));
+    if (spec.forkGaiters)
+      for (const y of [0.66, 0.73, 0.8]) tube(v, M.rubber, 0.046, s * 0.17, at(y - 0.025), at(y + 0.025));
   }
-  bx(v, M.metalDark, 0.32, 0.055, 0.1, 0, 1.03, zTop - 0.01);
-  bx(v, M.chrome, 0.28, 0.035, 0.08, 0, 1.0, zTop);
-  bx(v, M.metalDark, 0.055, 0.1, 0.1, 0.135, 0.42, 0.56);
-  bx(v, M.filterRed, 0.05, 0.08, 0.08, 0.135, 0.4, 0.585);
-
-  buildHeadlight(v, spec, zAxle);
-
-  const wing = spec.fenderKind || 'plain';
-  bx(fenderGroup, tankMat, 0.25, 0.09, 0.52, 0, 0.66, zAxle, 0.14, 0, 0, true);
-  bx(fenderGroup, tankMat, 0.21, 0.06, 0.24, 0, 0.59, zAxle - 0.24, 0.3);
-  if (wing === 'chrome') bx(fenderGroup, M.chrome, 0.05, 0.025, 0.38, 0, 0.715, zAxle, 0.14);
-  else if (wing === 'accent') {
-    bx(fenderGroup, accentMat, 0.2, 0.02, 0.3, 0, 0.705, zAxle, 0.14);
-    bx(fenderGroup, M.mattePlastic, 0.27, 0.02, 0.08, 0, 0.63, zAxle + 0.18, 0.14);
-  } else if (wing === 'cruiser') {
-    bx(fenderGroup, tankMat, 0.26, 0.08, 0.34, 0, 0.61, zAxle + 0.24, 0.2);
-    bx(fenderGroup, M.chrome, 0.045, 0.025, 0.62, 0, 0.695, zAxle + 0.02, 0.12);
-  } else bx(fenderGroup, M.chrome, 0.04, 0.02, 0.3, 0, 0.7, zAxle, 0.14);
+  bx(v, M.metalDark, 0.42, 0.05, 0.1, 0, HEAD_Y, forkZ(f, HEAD_Y));
+  bx(v, M.metalDark, 0.42, 0.05, 0.1, 0, 0.82, forkZ(f, 0.82));
+  buildHeadlight(v, spec, forkZ(f, 0.93) - 0.1);
 }
 
-function buildHeadlight(v: THREE.Object3D, spec: BikeSpec, zAxle: number): void {
+/** Крыло и суппорты: начало координат — передняя ось, ходят вместе с колесом. */
+export function buildFrontAxle(v: THREE.Object3D, spec: BikeSpec): void {
+  const M = G.M;
+  const wing = spec.fenderKind || 'plain';
+  const cruiser = wing === 'cruiser';
+  arcFender(v, tankMat, 0.22, 0.385, -0.55, cruiser ? 1.5 : 1.15, cruiser ? 8 : 6);
+  if (wing === 'accent') arcFender(v, accentMat, 0.12, 0.402, -0.3, 0.7, 4, 0.015);
+  else arcFender(v, M.chrome, 0.045, 0.404, -0.4, cruiser ? 1.3 : 0.8, cruiser ? 6 : 4, 0.018);
+  for (const s of SIDES) {
+    bx(v, M.metalDark, 0.03, 0.03, 0.16, s * 0.12, 0.3, 0.1, 0.35);
+    if (!spec.style.startsWith('spokedDrum')) {
+      const calMat = spec.caliperGold ? M.goldMetal : s > 0 ? M.filterRed : M.metalDark;
+      bx(v, calMat, 0.05, 0.12, 0.08, s * 0.135, 0.1, 0.17, 0.5);
+    }
+  }
+  cl(v, M.chrome, 0.016, 0.016, 0.4, 0, 0, 0, 'x', 8);
+}
+
+/** Задний суппорт: начало координат — задняя ось. */
+export function buildRearCaliper(v: THREE.Object3D): void {
+  bx(v, G.M.metalDark, 0.055, 0.1, 0.1, 0.155, 0.08, -0.16);
+  bx(v, G.M.filterRed, 0.05, 0.08, 0.08, 0.165, 0.07, -0.15);
+}
+
+/** Фара; `zLamp` — середина корпуса перед вилкой. */
+function buildHeadlight(v: THREE.Object3D, spec: BikeSpec, zLamp: number): void {
   const M = G.M;
   const kind = spec.headlight || 'round';
   if (kind === 'round' || kind === 'cruiser') {
     const big = kind === 'cruiser';
     const r = big ? 0.16 : 0.135;
-    cl(v, M.chrome, r, r * 0.9, big ? 0.2 : 0.16, 0, 0.93, zAxle - 0.04, 'z', 16, true);
-    cl(v, M.goldMetal, r * 0.78, r * 0.7, 0.02, 0, 0.93, zAxle - 0.1, 'z', 14);
-    cl(v, M.headlightMat, r * 0.42, r * 0.42, 0.035, 0, 0.93, zAxle - 0.125, 'z', 10);
-    cl(v, M.glass, r * 0.86, r * 0.86, 0.03, 0, 0.93, zAxle - 0.14, 'z', 16);
-    torus(v, M.chrome, r * 0.9, 0.012, 0, 0.93, zAxle - 0.15, 'z');
-    torus(v, M.drlMat, r * 0.8, 0.007, 0, 0.93, zAxle - 0.155, 'z');
-    bx(v, M.chrome, big ? 0.3 : 0.24, 0.035, 0.16, 0, big ? 1.11 : 1.05, zAxle - 0.06, 0.28);
-    bx(v, M.metalDark, 0.05, 0.08, 0.12, 0, 0.93, zAxle + 0.08, 0.1);
+    cl(v, M.chrome, r, r * 0.9, big ? 0.2 : 0.16, 0, 0.93, zLamp - 0.04, 'z', 16, true);
+    cl(v, M.goldMetal, r * 0.78, r * 0.7, 0.02, 0, 0.93, zLamp - 0.1, 'z', 14);
+    cl(v, M.headlightMat, r * 0.42, r * 0.42, 0.035, 0, 0.93, zLamp - 0.125, 'z', 10);
+    cl(v, M.glass, r * 0.86, r * 0.86, 0.03, 0, 0.93, zLamp - 0.14, 'z', 16);
+    torus(v, M.chrome, r * 0.9, 0.012, 0, 0.93, zLamp - 0.15, 'z');
+    torus(v, M.drlMat, r * 0.8, 0.007, 0, 0.93, zLamp - 0.155, 'z');
+    bx(v, M.chrome, big ? 0.3 : 0.24, 0.035, 0.16, 0, big ? 1.11 : 1.05, zLamp - 0.06, 0.28);
+    bx(v, M.metalDark, 0.05, 0.08, 0.12, 0, 0.93, zLamp + 0.08, 0.1);
   } else if (kind === 'claw' || kind === 'led') {
     const sport = kind === 'led' && spec.sportFairing;
     for (const s of SIDES) {
@@ -257,39 +276,35 @@ function buildHeadlight(v: THREE.Object3D, spec: BikeSpec, zAxle: number): void 
         sport ? 0.26 : 0.2,
         s * 0.15,
         0.98,
-        zAxle + 0.02,
+        zLamp + 0.02,
         sport ? 0.22 : 0.12,
         s * 0.24,
         s * 0.12,
         true
       );
-      bx(v, accentMat, 0.02, 0.1, 0.13, s * 0.255, 0.99, zAxle - 0.04, 0.12, s * 0.24, s * 0.12);
+      bx(v, accentMat, 0.02, 0.1, 0.13, s * 0.255, 0.99, zLamp - 0.04, 0.12, s * 0.24, s * 0.12);
     }
-    bx(v, M.mattePlastic, 0.3, 0.16, 0.09, 0, 0.9, zAxle - 0.05, 0.1);
-    bx(v, M.headlightMat, kind === 'led' ? 0.24 : 0.2, kind === 'led' ? 0.09 : 0.13, 0.04, 0, 0.9, zAxle - 0.11);
-    bx(v, M.drlMat, 0.22, 0.018, 0.03, 0, kind === 'led' ? 0.97 : 0.99, zAxle - 0.12);
+    bx(v, M.mattePlastic, 0.3, 0.16, 0.09, 0, 0.9, zLamp - 0.05, 0.1);
+    bx(v, M.headlightMat, kind === 'led' ? 0.24 : 0.2, kind === 'led' ? 0.09 : 0.13, 0.04, 0, 0.9, zLamp - 0.11);
+    bx(v, M.drlMat, 0.22, 0.018, 0.03, 0, kind === 'led' ? 0.97 : 0.99, zLamp - 0.12);
     if (kind === 'led') {
-      bx(v, M.tankMat, 0.36, 0.1, 0.2, 0, 1.12, zAxle + 0.05, 0.2);
-      if (spec.windscreen) bx(v, M.smokedGlass, 0.4, 0.28, 0.02, 0, 1.26, zAxle + 0.12, -0.42);
-    } else bx(v, M.tankMat, 0.3, 0.05, 0.24, 0, 1.11, zAxle + 0.06, 0.16);
+      bx(v, tankMat, 0.36, 0.1, 0.2, 0, 1.12, zLamp + 0.05, 0.2);
+      if (spec.windscreen) bx(v, M.smokedGlass, 0.4, 0.28, 0.02, 0, 1.26, zLamp + 0.12, -0.42);
+    } else bx(v, tankMat, 0.3, 0.05, 0.24, 0, 1.11, zLamp + 0.06, 0.16);
   }
   for (const s of SIDES) {
-    bx(v, M.chrome, 0.02, 0.02, 0.2, s * 0.29, 0.91, zAxle - 0.02);
-    bx(v, M.amberMat, 0.055, 0.05, 0.07, s * 0.33, 0.91, zAxle - 0.1);
+    bx(v, M.chrome, 0.02, 0.02, 0.2, s * 0.29, 0.91, zLamp - 0.02);
+    bx(v, M.amberMat, 0.055, 0.05, 0.07, s * 0.33, 0.91, zLamp - 0.1);
   }
 }
 
 /* ---------- бак, сиденье, хвост ---------- */
 
-export function buildTank(tp: THREE.Object3D, spec: BikeSpec): void {
+export function buildTank(tp: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
   const t = spec.tank || {};
   const kind = t.kind || 'plain';
-  const w = t.w || 0.52;
-  const h = t.h || 0.36;
-  const len = t.len || 0.68;
-  const y = t.y || 0.95;
-  const z = t.z || -0.52;
+  const { w, h, len, y, z } = tankBox(spec, f);
 
   if (kind === 'plain') {
     bx(tp, tankMat, w, h, len, 0, y, z, 0, 0, 0, true);
@@ -306,7 +321,7 @@ export function buildTank(tp: THREE.Object3D, spec: BikeSpec): void {
     cl(tp, M.chrome, 0.06, 0.06, 0.035, 0, y + h / 2 + 0.13, z - 0.08, 'y', 10);
     for (const s of SIDES) {
       bx(tp, accentMat, 0.02, 0.08, len * 0.55, s * (w / 2 + 0.012), y + 0.02, z, 0.1);
-      if (t.pads) bx(tp, M.mattePlastic, 0.06, 0.19, 0.3, s * (w / 2 + 0.035), y - 0.04, z + 0.02);
+      if (t.pads) bx(tp, M.mattePlastic, 0.06, 0.19, 0.2, s * (w / 2 + 0.035), y - 0.04, z + 0.02);
     }
   } else if (kind === 'muscular') {
     bx(tp, tankMat, w, h, len, 0, y + 0.02, z, 0, 0, 0, true);
@@ -327,16 +342,16 @@ export function buildTank(tp: THREE.Object3D, spec: BikeSpec): void {
     }
     cl(tp, M.chrome, 0.055, 0.055, 0.035, 0, y + h / 2 + 0.18, z - 0.12, 'y', 10);
   } else if (kind === 'teardrop') {
-    bx(tp, tankMat, w, h, len * 0.55, 0, y + 0.02, z - 0.14, 0, 0, 0, true);
-    bx(tp, tankMat, w * 1.04, h * 0.84, len * 0.5, 0, y - 0.03, z + 0.22);
-    bx(tp, tankMat, w * 0.74, h * 0.5, len * 0.44, 0, y - 0.08, z + 0.55);
-    cl(tp, M.chrome, 0.07, 0.07, 0.045, 0, y + h / 2 + 0.13, z - 0.18, 'y', 10);
+    bx(tp, tankMat, w, h, len * 0.55, 0, y + 0.02, z - len * 0.14, 0, 0, 0, true);
+    bx(tp, tankMat, w * 1.04, h * 0.84, len * 0.5, 0, y - 0.03, z + len * 0.22);
+    bx(tp, tankMat, w * 0.74, h * 0.5, len * 0.44, 0, y - 0.08, z + len * 0.55);
+    cl(tp, M.chrome, 0.07, 0.07, 0.045, 0, y + h / 2 + 0.13, z - len * 0.18, 'y', 10);
     for (const s of SIDES) {
-      bx(tp, accentMat, 0.02, 0.07, len * 0.95, s * (w / 2 + 0.025), y - 0.02, z + 0.12);
-      bx(tp, M.chrome, 0.02, 0.025, len * 0.8, s * (w / 2 + 0.04), y + 0.1, z + 0.1);
+      bx(tp, accentMat, 0.02, 0.07, len * 0.95, s * (w / 2 + 0.025), y - 0.02, z + len * 0.12);
+      bx(tp, M.chrome, 0.02, 0.025, len * 0.8, s * (w / 2 + 0.04), y + 0.1, z + len * 0.1);
     }
-    bx(tp, M.chrome, 0.025, 0.03, len * 1.02, 0, y + h / 2 + 0.15, z + 0.12);
-    bx(tp, M.chrome, 0.09, 0.055, 0.12, 0, y + 0.04, z - 0.62);
+    bx(tp, M.chrome, 0.025, 0.03, len * 0.95, 0, y + h / 2 + 0.15, z + len * 0.12);
+    bx(tp, M.chrome, 0.09, 0.055, 0.12, 0, y + 0.04, z - len * 0.4);
   }
   for (const s of SIDES) {
     bx(tp, accentMat, 0.015, 0.045, 0.14, s * (w / 2 + 0.05), y + 0.04, z - 0.1);
@@ -345,35 +360,40 @@ export function buildTank(tp: THREE.Object3D, spec: BikeSpec): void {
   cl(tp, M.chrome, 0.075, 0.075, 0.012, 0, y + h / 2 + 0.075, z - 0.18, 'y', 14);
 }
 
-export function buildSeatTail(tp: THREE.Object3D, spec: BikeSpec): void {
+/** Хвост собран вокруг заднего колеса на этом z и едет вместе с осью. */
+const TAIL_AXLE_Z = 0.68;
+
+export function buildSeatTail(parent: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
+  let tp = parent;
   const seat = spec.seat || {};
   const kind = seat.kind || 'step';
   const leather = seat.leather ? M.leather : M.mattePlastic;
 
   if (kind === 'flat') {
-    bx(tp, leather, 0.42, 0.13, 0.94, 0, 0.88, 0.2, 0, 0, 0, true);
-    bx(tp, M.chrome, 0.3, 0.014, 0.82, 0, 0.95, 0.2);
-    bx(tp, M.chrome, 0.04, 0.03, 0.3, 0.22, 0.92, 0.38);
-    if (seat.leather) for (const s of SIDES) bx(tp, M.goldMetal, 0.012, 0.014, 0.8, s * 0.085, 0.948, 0.18);
+    bx(tp, leather, 0.42, 0.13, 0.72, 0, 0.88, 0.24, 0, 0, 0, true);
+    bx(tp, M.chrome, 0.3, 0.014, 0.62, 0, 0.95, 0.24);
+    bx(tp, M.chrome, 0.04, 0.03, 0.26, 0.22, 0.92, 0.38);
+    if (seat.leather) for (const s of SIDES) bx(tp, M.goldMetal, 0.012, 0.014, 0.6, s * 0.085, 0.958, 0.24);
   } else if (kind === 'cruiser') {
-    bx(tp, leather, 0.44, 0.14, 0.54, 0, 0.78, 0.06, 0, 0, 0, true);
-    bx(tp, leather, 0.42, 0.16, 0.42, 0, 0.86, 0.45, 0, 0, 0, true);
-    bx(tp, M.chrome, 0.3, 0.014, 0.72, 0, 0.855, 0.24);
-    for (const s of SIDES) {
-      bx(tp, M.chrome, 0.035, 0.44, 0.05, s * 0.28, 1.08, 0.73);
-      bx(tp, M.chrome, 0.035, 0.05, 0.32, s * 0.2, 1.28, 0.66, -0.4);
-    }
-    bx(tp, M.mattePlastic, 0.32, 0.16, 0.12, 0, 1.24, 0.79);
-    bx(tp, M.chrome, 0.33, 0.04, 0.13, 0, 1.33, 0.79);
+    bx(tp, leather, 0.44, 0.14, 0.4, 0, 0.78, 0.12, 0, 0, 0, true);
+    bx(tp, leather, 0.42, 0.16, 0.3, 0, 0.86, 0.45, 0, 0, 0, true);
+    bx(tp, M.chrome, 0.3, 0.014, 0.5, 0, 0.855, 0.3);
+    for (const s of SIDES) beam(tp, M.chrome, 0.035, 0.05, s * 0.2, [0.86, 0.6], [1.3, 0.68]);
+    bx(tp, M.mattePlastic, 0.36, 0.2, 0.08, 0, 1.2, 0.64, 0.18);
+    bx(tp, M.chrome, 0.42, 0.04, 0.05, 0, 1.31, 0.68);
   } else {
-    bx(tp, leather, 0.4, 0.12, 0.5, 0, 0.9, 0.02, 0, 0, 0, true);
-    bx(tp, leather, 0.36, 0.13, 0.36, 0, 0.98, 0.38, 0, 0, 0, true);
-    bx(tp, M.chrome, 0.26, 0.012, 0.72, 0, 0.955, 0.2);
-    if (seat.stripe) bx(tp, accentMat, 0.22, 0.014, 0.5, 0, 0.965, 0.05);
-    for (const s of SIDES) bx(tp, M.metalDark, 0.05, 0.045, 0.28, s * 0.22, 0.94, 0.44);
+    bx(tp, leather, 0.4, 0.12, 0.42, 0, 0.9, 0.12, 0, 0, 0, true);
+    bx(tp, leather, 0.36, 0.13, 0.28, 0, 0.98, 0.42, 0, 0, 0, true);
+    bx(tp, M.chrome, 0.26, 0.012, 0.56, 0, 0.955, 0.22);
+    if (seat.stripe) bx(tp, accentMat, 0.22, 0.014, 0.36, 0, 0.965, 0.1);
+    for (const s of SIDES) bx(tp, M.metalDark, 0.05, 0.045, 0.24, s * 0.22, 0.94, 0.42);
   }
 
+  // Дальше всё считается от заднего колеса.
+  tp = new THREE.Group();
+  tp.position.z = f.rearZ - TAIL_AXLE_Z;
+  parent.add(tp);
   const tailKind = spec.tail || 'flat';
   if (tailKind === 'long') {
     bx(tp, tankMat, 0.3, 0.09, 0.56, 0, 0.68, 0.72, -0.08, 0, 0, true);
@@ -423,9 +443,15 @@ export function buildSeatTail(tp: THREE.Object3D, spec: BikeSpec): void {
   bx(tp, M.chrome, 0.25, 0.02, 0.055, 0, 0.6, 0.94);
 }
 
-export function buildBars(tp: THREE.Object3D, spec: BikeSpec): void {
+/** Руль собран вокруг этого z и ставится на верх вилки. */
+export const BARS_Z = -1.02;
+
+export function buildBars(parent: THREE.Object3D, spec: BikeSpec, f: BikeFrame): void {
   const M = G.M;
-  const kind = spec.bars || 'flat';
+  const tp = new THREE.Group();
+  tp.position.z = barsZ(f) - BARS_Z;
+  parent.add(tp);
+  const kind = spec.bars;
   const mirror = (
     s: -1 | 1,
     x: number,

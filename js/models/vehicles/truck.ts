@@ -5,6 +5,7 @@ import type * as THREE from 'three';
 import { G } from '../../state.js';
 import {
   addBlinker,
+  addBody,
   addDoor,
   addHeadlight,
   addMirror,
@@ -35,8 +36,19 @@ export function buildTruck(
   const cabBottom = 0.95;
   const cabH = 2.25;
 
-  b(hiDetail, w * 0.76, 0.26, L, G.M.metalDark, 0, 0.85, 0, true);
-  b(hiDetail, w * 0.98, cabH, cabLen, bodyMat, 0, cabBottom + cabH / 2, cabZ, true);
+  b(hiDetail, w * 0.5, 0.26, L, G.M.metalDark, 0, 0.85, 0, true);
+  const wheelR = 0.5;
+  const wheelW = 0.34;
+  addBody(hiDetail, bodyMat, {
+    w,
+    bottom: cabBottom,
+    top: cabBottom + cabH,
+    front: cabFront,
+    back: cabFront + cabLen,
+    wheels: [-3.6, -1.9],
+    wheelR,
+    wheelW,
+  });
 
   // Обтекатель крыши.
   b(hiDetail, w * 0.98, 0.2, 1.0, bodyMat, 0, 3.2, cabZ + 0.2, true);
@@ -45,8 +57,11 @@ export function buildTruck(
 
   b(hiDetail, w * 0.86, 0.78, 0.08, carGlassMat, 0, 2.45, cabFront - 0.01);
   for (const side of [-1, 1]) {
-    b(hiDetail, 0.06, 0.64, 0.9, carGlassMat, side * (w * 0.49), 2.35, cabZ + 0.25);
-    addDoor(hiDetail, side, halfW, cabZ + 0.15, 1.8, 1.45, 1.8, bodyMat, { verticalHandle: true, step: true });
+    b(hiDetail, 0.06, 0.64, 0.9, carGlassMat, side * halfW, 2.35, cabZ + 0.25);
+    addDoor(hiDetail, side, halfW, cabZ + 0.15, 1.8, 1.45, 1.8, bodyMat, {
+      verticalHandle: true,
+      stepZ: cabFront + 0.24,
+    });
     addMirror(hiDetail, side, halfW + 0.08, 2.5, cabFront + 0.75, bodyMat, true);
     addHeadlight(hiDetail, side * w * 0.3, 1.1, cabFront - 0.12, 0.5, 0.26);
     addBlinker(hiDetail, blinkers, side * w * 0.42, 1.38, cabFront - 0.13, 0.18, 0.11);
@@ -66,7 +81,17 @@ export function buildTruck(
   const trailerBottom = 0.9;
   const trailerTop = 3.0;
   const trailerH = trailerTop - trailerBottom;
-  b(hiDetail, w, trailerH, trailerLen, trailerMat, 0, trailerBottom + trailerH / 2, trailerZ, true);
+  const trailerWheels = [1.3, 2.5];
+  addBody(hiDetail, trailerMat, {
+    w,
+    bottom: trailerBottom,
+    top: trailerTop,
+    front: trailerZ - trailerLen / 2,
+    back: halfL,
+    wheels: trailerWheels,
+    wheelR,
+    wheelW,
+  });
   roundedRoof(hiDetail, w, trailerTop, trailerLen, trailerZ, trailerMat, 3);
   for (const side of [-1, 1]) {
     b(hiDetail, 0.03, 0.26, trailerLen * 0.96, G.M.filterRed, side * (halfW + 0.02), 1.55, trailerZ);
@@ -82,8 +107,8 @@ export function buildTruck(
         trailerZ - 2.4 + i * 0.8
       );
     }
-    // Боковые юбки.
-    b(hiDetail, 0.06, 0.3, trailerLen * 0.9, G.M.metalDark, side * (halfW - 0.1), 0.85, trailerZ);
+    // Боковая юбка — до первой оси прицепа.
+    b(hiDetail, 0.06, 0.3, 1.5, G.M.metalDark, side * (halfW - 0.1), 0.8, -0.2);
   }
   // Задние двери прицепа.
   for (const side of [-1, 1]) {
@@ -120,17 +145,17 @@ export function buildTruck(
   }
 
   // Оси: передняя, задняя тягача (сдвоенная) и две оси прицепа.
-  addWheelSet(hiDetail, wheels, frontPivots, halfW, -3.6, [-1.9], 0.5, 0.34, {
+  addWheelSet(hiDetail, wheels, frontPivots, halfW, -3.6, [-1.9], wheelR, wheelW, {
     heavy: true,
     dualRear: true,
     caliper: true,
   });
-  for (const z of [1.3, 2.5]) {
-    addWheelSet(hiDetail, wheels, frontPivots, halfW, null, [z], 0.5, 0.34, { heavy: true });
+  for (const z of trailerWheels) {
+    addWheelSet(hiDetail, wheels, frontPivots, halfW, null, [z], wheelR, wheelW, { heavy: true });
   }
 
   // LOD.
   b(loDetail, w, 2.4, L * 0.98, bodyMat, 0, 2.0, 0);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: cabRoof };
+  return { halfWidth: halfW, halfLength: halfL, roofHeight: cabRoof, wheelRadius: wheelR };
 }

@@ -1,52 +1,77 @@
 import * as THREE from 'three';
-import type { BikeVariant } from '../../game-state.js';
-import { mergeStatic } from '../../mergeStatic.js';
-import { buildDetailedRider } from '../../outfitRig.js';
-import { G } from '../../state.js';
-import { FRONT_Z, REAR_Z, SIDES, bx, cl } from './kit.js';
 import {
+  AXLE_Y,
+  BIKE_FRAMES,
+  type BikeFrame,
+  FRONT_TIRE_R,
+  HEAD_Y,
+  REAR_TIRE_R,
+  barsZ,
+  forkZ,
+  gripOf,
+} from '../../engine/ride/bikeFrame.js';
+import { mergeStatic } from '../../mergeStatic.js';
+import { type RideSeat, type RiderRig, HIPS_Y, buildDetailedRider } from '../../outfitRig.js';
+import { G } from '../../state.js';
+import { SIDES, bx, cl } from './kit.js';
+import {
+  BARS_Z,
+  ENGINE_SHIFT_Z,
+  type BikeSpec,
   type WheelStyleOpts,
   buildBars,
   buildEngine,
   buildFork,
   buildFrame,
+  buildFrontAxle,
+  buildRearCaliper,
   buildSeatTail,
   buildTank,
   buildWheelStyle,
 } from './parts.js';
 import { BIKE_SPECS } from './specs.js';
 import { playerTireMat, playerTreadMat } from '../../bike.js';
-import type { RiderRigApi } from '../../game-state.d.ts';
-
-export let frontSteerGroup: THREE.Group;
-
-export let rearWheelGroup: THREE.Group;
-
-export let frontWheelGroup: THREE.Group;
-
-export let bikeWheelStyles: Record<string, { front: THREE.Group; rear: THREE.Group }>;
-
-export let bikeVersionGroups: Record<
-  string,
-  { chassis: THREE.Group; tp: THREE.Group; fender: THREE.Group; family: BikeVariant; style: string }
->;
-
-export let bikeVariantGroups: { boxer: THREE.Group; avenger: THREE.Group };
-
-export let bikeThirdPersonVariants: Record<BikeVariant, THREE.Group>;
-
-export let bikeThirdPersonBody: THREE.Group;
-
-export let bikeThirdPersonRig: RiderRigApi;
-
-export let bikeThirdPersonRider: THREE.Group;
-
-export let bikeChassisGroup: THREE.Group;
 
 /**
- * Мотоциклы игрока. Одна рама и колёса, двенадцать версий в трёх семействах.
- * Версии переключает bike.js через bikeVersionGroups.
+ * Мотоциклы игрока: двенадцать версий на общих колёсах.
+ *
+ *   bikeChassisGroup            весь мотоцикл
+ *   ├─ frontSteerGroup          всё, что поворачивает руль: вилка, фара
+ *   │  ├─ frontAxle             ходит с подвеской: колесо, крыло, суппорты
+ *   │  └─ bars                  руль и приборы, только в третьем лице
+ *   ├─ rearAxle                 заднее колесо и суппорт
+ *   ├─ рама и двигатель версии
+ *   └─ bikeThirdPersonBody      бак и седло, только в третьем лице
+ *   riderSeat                   гонщик: отдельно, пеший ходит без мотоцикла
+ *
+ * Детали версии строятся в системе байка от BikeFrame. Где стоят оси, меняет
+ * только showBikeVersion, где они сейчас — только poseBike.
  */
+export let bikeChassisGroup: THREE.Group;
+export let bikeThirdPersonBody: THREE.Group;
+export let riderSeat: THREE.Group;
+export let bikeThirdPersonRider: THREE.Group;
+export let bikeThirdPersonRig: RiderRig;
+
+let frontSteerGroup: THREE.Group;
+let frontAxle: THREE.Group;
+let rearAxle: THREE.Group;
+let frontWheelGroup: THREE.Group;
+let rearWheelGroup: THREE.Group;
+let bars: THREE.Group;
+let windshield: THREE.Group;
+
+interface BikeVersion {
+  spec: BikeSpec;
+  frame: BikeFrame;
+  /** Все группы версии: показываются и прячутся вместе. */
+  groups: THREE.Group[];
+  fender: THREE.Group;
+}
+
+let versions: Record<string, BikeVersion> = {};
+let wheelStyles: Record<string, THREE.Group[]> = {};
+let shown: BikeVersion;
 
 interface WheelGeomOpts {
   r: number;
@@ -100,15 +125,21 @@ function buildBaseWheel(group: THREE.Group, o: WheelGeomOpts): { tire: THREE.Mes
 }
 
 export function buildMotorcycle() {
-  bikeChassisGroup = new THREE.Group();
-  G.bikeRoot.add(bikeChassisGroup);
+  const child = (parent: THREE.Object3D) => {
+    const g = new THREE.Group();
+    parent.add(g);
+    return g;
+  };
+  bikeChassisGroup = child(G.bikeRoot);
+  frontSteerGroup = child(bikeChassisGroup);
+  frontAxle = child(frontSteerGroup);
+  bars = child(frontSteerGroup);
+  rearAxle = child(bikeChassisGroup);
+  frontWheelGroup = child(frontAxle);
+  rearWheelGroup = child(rearAxle);
+  bikeThirdPersonBody = child(bikeChassisGroup);
+  riderSeat = child(G.bikeRoot);
 
-  frontSteerGroup = new THREE.Group();
-  frontSteerGroup.position.set(0, 0.34, FRONT_Z);
-  frontWheelGroup = new THREE.Group();
-  frontSteerGroup.add(frontWheelGroup);
-  // Передний тормозной суппорт — поворачивается с вилкой, но не крутится с колесом.
-  bx(frontSteerGroup, G.M.goldMetal, 0.055, 0.11, 0.085, 0.105, 0.06, 0.15);
   const { tire: fTire, rim: fRim } = buildBaseWheel(frontWheelGroup, {
     r: 0.33,
     w: 0.16,
@@ -119,16 +150,12 @@ export function buildMotorcycle() {
     wallX: 0.072,
     lipR: 0.295,
     lipX: 0.088,
-    treadR: 0.335,
+    treadR: FRONT_TIRE_R,
     treadW: 0.1,
     grooveX: 0.03,
     lugs: 24,
     lugW: 0.085,
   });
-  bikeChassisGroup.add(frontSteerGroup);
-
-  rearWheelGroup = new THREE.Group();
-  rearWheelGroup.position.set(0, 0.34, REAR_Z);
   const { tire: rTire, rim: rRim } = buildBaseWheel(rearWheelGroup, {
     r: 0.34,
     w: 0.22,
@@ -139,195 +166,187 @@ export function buildMotorcycle() {
     wallX: 0.1,
     lipR: 0.305,
     lipX: 0.118,
-    treadR: 0.345,
+    treadR: REAR_TIRE_R,
     treadW: 0.13,
     grooveX: 0.045,
     lugs: 28,
     lugW: 0.11,
   });
-  bikeChassisGroup.add(rearWheelGroup);
-  // Задний тормозной суппорт на маятнике.
-  bx(bikeChassisGroup, G.M.goldMetal, 0.055, 0.09, 0.08, 0.125, 0.42, REAR_Z - 0.14);
 
   // Стили колёс: спицы у Boxer, литые у Pulsar/Dominar, круизерные у Avenger.
-  bikeWheelStyles = {};
-  const wheelDetailGroups: THREE.Group[] = [];
+  wheelStyles = {};
   for (const [key, opts] of Object.entries(WHEEL_DEFS)) {
     const front = buildWheelStyle(0.33, 0.16, opts);
     const rear = buildWheelStyle(0.34, 0.22, opts);
     frontWheelGroup.add(front);
     rearWheelGroup.add(rear);
-    bikeWheelStyles[key] = { front, rear };
-    wheelDetailGroups.push(front, rear);
+    wheelStyles[key] = [front, rear];
   }
 
-  /* Семейные контейнеры: публичные имена сохранены. */
-  bikeVariantGroups = { boxer: new THREE.Group(), avenger: new THREE.Group() };
-  bikeChassisGroup.add(bikeVariantGroups.boxer, bikeVariantGroups.avenger);
-
-  bikeThirdPersonBody = new THREE.Group();
-  bikeChassisGroup.add(bikeThirdPersonBody);
-
-  const tpVariants: Record<BikeVariant, THREE.Group> = {
-    pulsar: new THREE.Group(),
-    boxer: new THREE.Group(),
-    avenger: new THREE.Group(),
-  };
-  bikeThirdPersonBody.add(tpVariants.pulsar, tpVariants.boxer, tpVariants.avenger);
-  bikeThirdPersonVariants = tpVariants;
-
-  // Прокси-группы крыльев, чтобы сохранить bikeParts.frontFenders[variant].
-  const frontFenders: Record<BikeVariant, THREE.Group> = {
-    pulsar: new THREE.Group(),
-    boxer: new THREE.Group(),
-    avenger: new THREE.Group(),
-  };
-  bikeChassisGroup.add(frontFenders.pulsar);
-  bikeVariantGroups.boxer.add(frontFenders.boxer);
-  bikeVariantGroups.avenger.add(frontFenders.avenger);
-
-  bikeVersionGroups = {};
-  const versionFenders: THREE.Group[] = [];
-  const versionChassis: THREE.Group[] = [];
-
+  versions = {};
   for (const [id, spec] of Object.entries(BIKE_SPECS)) {
     spec.id = id;
-    const family = spec.family;
-    const chassisParent = family === 'pulsar' ? bikeChassisGroup : bikeVariantGroups[family];
-    const chassis = new THREE.Group();
-    const tp = new THREE.Group();
-    const fender = new THREE.Group();
-    chassisParent.add(chassis);
-    tpVariants[family].add(tp);
-    frontFenders[family].add(fender);
-
-    buildFrame(chassis, spec);
-    buildEngine(chassis, spec);
-    buildFork(chassis, spec, fender);
-    buildTank(tp, spec);
-    buildSeatTail(tp, spec);
-    buildBars(tp, spec);
-
-    bikeVersionGroups[id] = { chassis, tp, fender, family, style: spec.style };
-    versionFenders.push(fender);
-    versionChassis.push(chassis);
+    const frame = BIKE_FRAMES[spec.family];
+    const chassis = child(bikeChassisGroup);
+    const fork = child(frontSteerGroup);
+    const fender = child(frontAxle);
+    const caliper = child(rearAxle);
+    const body = child(bikeThirdPersonBody);
+    const handlebar = child(bars);
+    buildFrame(chassis, spec, frame);
+    buildEngine(chassis, spec, frame);
+    buildFork(fork, spec, frame);
+    buildFrontAxle(fender, spec);
+    if (!spec.style.startsWith('spoked')) buildRearCaliper(caliper);
+    buildTank(body, spec, frame);
+    buildSeatTail(body, spec, frame);
+    buildBars(handlebar, spec, frame);
+    versions[id] = { spec, frame, fender, groups: [chassis, fork, fender, caliper, body, handlebar] };
   }
 
   /* ---------- гонщик ---------- */
-  const riderRig = buildDetailedRider('seat');
-  const riderGroup = riderRig.group;
-  // Сидячая поза на баджадже. Пеший вариант меняет её через applyWalk.
-  riderGroup.position.set(0, 0.78, 0.08);
-  riderGroup.rotation.x = -0.34;
-  riderRig.applyRide();
-  riderRig.joints.helmet.rotation.y = Math.PI; // визор вперёд по ходу байка
-  bikeThirdPersonBody.add(riderGroup);
-  bikeThirdPersonRider = riderGroup;
-  bikeThirdPersonRig = riderRig;
+  bikeThirdPersonRig = buildDetailedRider();
+  bikeThirdPersonRider = bikeThirdPersonRig.group;
+  // Модель гонщика смотрит в +z, байк едет в −z.
+  bikeThirdPersonRider.rotation.y = Math.PI;
+  riderSeat.add(bikeThirdPersonRider);
 
-  /* ---------- тюнинг ---------- */
-  const tuneUpgradedBrakesGroup = new THREE.Group();
-  const brakeDiscs: THREE.Mesh[] = [];
+  /* ---------- тюнинг: детали по id покупки ---------- */
+  const frontDiscs = child(frontWheelGroup);
+  const frontCalipers = child(frontAxle);
   for (const s of SIDES) {
-    brakeDiscs.push(cl(frontWheelGroup, G.M.chrome, 0.245, 0.245, 0.026, s * 0.105, 0, 0, 'x', 14));
-    brakeDiscs.push(cl(frontWheelGroup, G.M.goldMetal, 0.16, 0.16, 0.03, s * 0.105, 0, 0, 'x', 10));
-    bx(tuneUpgradedBrakesGroup, G.M.goldMetal, 0.08, 0.15, 0.14, s * 0.125, 0.43, -1.3);
+    cl(frontDiscs, G.M.chrome, 0.245, 0.245, 0.026, s * 0.105, 0, 0, 'x', 14);
+    cl(frontDiscs, G.M.goldMetal, 0.16, 0.16, 0.03, s * 0.105, 0, 0, 'x', 10);
+    bx(frontCalipers, G.M.goldMetal, 0.07, 0.15, 0.12, s * 0.135, 0.1, 0.17, 0.5);
   }
-  brakeDiscs.push(cl(rearWheelGroup, G.M.chrome, 0.21, 0.21, 0.025, 0.135, 0, 0, 'x', 12));
-  bx(tuneUpgradedBrakesGroup, G.M.goldMetal, 0.075, 0.12, 0.12, 0.15, 0.44, 0.58);
-  tuneUpgradedBrakesGroup.userData = { discs: brakeDiscs };
-  bikeChassisGroup.add(tuneUpgradedBrakesGroup);
+  const rearDisc = child(rearWheelGroup);
+  cl(rearDisc, G.M.chrome, 0.21, 0.21, 0.025, 0.135, 0, 0, 'x', 12);
+  const rearCaliper = child(rearAxle);
+  bx(rearCaliper, G.M.goldMetal, 0.075, 0.12, 0.12, 0.16, 0.08, -0.15);
 
-  const tuneZeroFilterGroup = new THREE.Group();
-  cl(tuneZeroFilterGroup, G.M.chrome, 0.045, 0.045, 0.18, 0.26, 0.62, -0.46, 'x', 10);
-  cl(tuneZeroFilterGroup, G.M.filterRed, 0.062, 0.092, 0.18, 0.35, 0.62, -0.39, 'z', 12);
-  cl(tuneZeroFilterGroup, G.M.chrome, 0.064, 0.064, 0.025, 0.35, 0.62, -0.29, 'z', 12);
-  bikeChassisGroup.add(tuneZeroFilterGroup);
+  const engineBay = child(bikeChassisGroup);
+  engineBay.position.z = ENGINE_SHIFT_Z;
+  const filter = child(engineBay);
+  cl(filter, G.M.chrome, 0.045, 0.045, 0.18, 0.26, 0.62, -0.46, 'x', 10);
+  cl(filter, G.M.filterRed, 0.062, 0.092, 0.18, 0.35, 0.62, -0.39, 'z', 12);
+  cl(filter, G.M.chrome, 0.064, 0.064, 0.025, 0.35, 0.62, -0.29, 'z', 12);
+  const carb = child(engineBay);
+  bx(carb, G.M.chrome, 0.18, 0.18, 0.16, -0.26, 0.62, -0.5);
+  bx(carb, G.M.copperMetal, 0.15, 0.1, 0.14, -0.26, 0.5, -0.5);
+  cl(carb, G.M.goldMetal, 0.065, 0.045, 0.1, -0.37, 0.62, -0.5, 'x', 10);
+  const carbScrew = child(engineBay);
+  cl(carbScrew, G.M.goldMetal, 0.032, 0.032, 0.09, -0.27, 0.68, -0.38, 'x', 8);
+  const plugs = child(engineBay);
+  bx(plugs, G.M.iridiumBlue, 0.08, 0.14, 0.08, 0.25, 0.73, -0.68);
+  cl(plugs, G.M.iridiumBlue, 0.018, 0.018, 0.24, 0.25, 0.84, -0.68);
 
-  const tuneCarbReplaceGroup = new THREE.Group();
-  bx(tuneCarbReplaceGroup, G.M.chrome, 0.18, 0.18, 0.16, -0.26, 0.62, -0.5);
-  bx(tuneCarbReplaceGroup, G.M.copperMetal, 0.15, 0.1, 0.14, -0.26, 0.5, -0.5);
-  cl(tuneCarbReplaceGroup, G.M.goldMetal, 0.065, 0.045, 0.1, -0.37, 0.62, -0.5, 'x', 10);
-  bikeChassisGroup.add(tuneCarbReplaceGroup);
+  const sprocket = child(rearWheelGroup);
+  cl(sprocket, G.M.goldMetal, 0.24, 0.24, 0.032, -0.14, 0, 0, 'x', 16);
+  cl(sprocket, G.M.metalDark, 0.14, 0.14, 0.036, -0.14, 0, 0, 'x', 10);
+  const chainGuard = child(bikeChassisGroup);
+  bx(chainGuard, G.M.goldMetal, 0.035, 0.07, 0.46, -0.185, 0.51, 0.28);
 
-  const tuneCarbScrewMesh = cl(bikeChassisGroup, G.M.goldMetal, 0.032, 0.032, 0.09, -0.27, 0.68, -0.38, 'x', 8);
+  windshield = child(bars);
+  bx(windshield, G.M.smokedGlass, 0.48, 0.44, 0.035, 0, 1.32, -1.04, -0.44);
+  bx(windshield, G.M.smokedGlass, 0.38, 0.14, 0.032, 0, 1.5, -0.95, -0.3);
+  for (const s of SIDES) bx(windshield, G.M.metalDark, 0.035, 0.24, 0.04, s * 0.18, 1.22, -1.02, -0.44);
 
-  const tuneIridiumPlugGroup = new THREE.Group();
-  bx(tuneIridiumPlugGroup, G.M.iridiumBlue, 0.08, 0.14, 0.08, 0.25, 0.73, -0.68);
-  cl(tuneIridiumPlugGroup, G.M.iridiumBlue, 0.018, 0.018, 0.24, 0.25, 0.84, -0.68);
-  bikeChassisGroup.add(tuneIridiumPlugGroup);
-
-  const tuneSprocketMesh = new THREE.Group();
-  cl(tuneSprocketMesh, G.M.goldMetal, 0.24, 0.24, 0.032, -0.14, 0, 0, 'x', 16);
-  cl(tuneSprocketMesh, G.M.metalDark, 0.14, 0.14, 0.036, -0.14, 0, 0, 'x', 10);
-  rearWheelGroup.add(tuneSprocketMesh);
-
-  const tuneChainGuard = bx(bikeChassisGroup, G.M.goldMetal, 0.035, 0.09, 0.88, -0.16, 0.44, 0.22);
-
-  const tuneBikeWindshieldExt = new THREE.Group();
-  bx(tuneBikeWindshieldExt, G.M.smokedGlass, 0.48, 0.44, 0.035, 0, 1.32, -1.04, -0.44);
-  bx(tuneBikeWindshieldExt, G.M.smokedGlass, 0.38, 0.14, 0.032, 0, 1.5, -0.95, -0.3);
-  for (const s of SIDES) bx(tuneBikeWindshieldExt, G.M.metalDark, 0.035, 0.24, 0.04, s * 0.18, 1.22, -1.02, -0.44);
-  bikeChassisGroup.add(tuneBikeWindshieldExt);
-
-  // По умолчанию показываем стартовый Boxer 100 ES.
-  for (const [id, data] of Object.entries(bikeVersionGroups)) {
-    const on = id === 'boxer100es';
-    data.chassis.visible = data.tp.visible = data.fender.visible = on;
-  }
-  for (const [key, style] of Object.entries(bikeWheelStyles)) {
-    style.front.visible = style.rear.visible = key === 'spokedDrum';
-  }
-  bikeVariantGroups.boxer.visible = true;
-  bikeVariantGroups.avenger.visible = false;
-  tpVariants.pulsar.visible = false;
-  tpVariants.boxer.visible = true;
-  tpVariants.avenger.visible = false;
+  const tuning: Record<string, THREE.Object3D[]> = {
+    new_brakes: [frontDiscs, frontCalipers, rearDisc, rearCaliper],
+    zero_filter: [filter],
+    carb_replace: [carb],
+    carb_tune: [carbScrew],
+    iridium_plugs: [plugs],
+    speed_sprocket: [sprocket, chainGuard],
+    windshield: [windshield],
+  };
 
   /* ---------- склейка ---------- */
-  for (const data of Object.values(bikeVersionGroups)) {
-    mergeStatic(data.chassis);
-    mergeStatic(data.tp);
-    mergeStatic(data.fender);
-  }
-  for (const style of Object.values(bikeWheelStyles)) {
-    mergeStatic(style.front);
-    mergeStatic(style.rear);
-  }
-  for (const g of [
-    tuneUpgradedBrakesGroup,
-    tuneZeroFilterGroup,
-    tuneCarbReplaceGroup,
-    tuneIridiumPlugGroup,
-    tuneSprocketMesh,
-    tuneBikeWindshieldExt,
-  ]) {
-    mergeStatic(g);
-  }
-  const wheelKeep: THREE.Object3D[] = [fTire, fRim, rTire, rRim, ...wheelDetailGroups, ...brakeDiscs, tuneSprocketMesh];
-  mergeStatic(frontWheelGroup, { keep: wheelKeep });
-  mergeStatic(rearWheelGroup, { keep: wheelKeep });
+  const swapped = [...Object.values(tuning), ...Object.values(wheelStyles)].flat();
+  for (const g of [...swapped, ...Object.values(versions).flatMap((v) => v.groups)]) mergeStatic(g);
+  const keep = [fTire, fRim, rTire, rRim, ...swapped];
+  mergeStatic(frontWheelGroup, { keep });
+  mergeStatic(rearWheelGroup, { keep });
 
-  return {
-    fTire,
-    fRim,
-    rTire,
-    rRim,
-    frontFender: versionFenders[0],
-    frontFenders,
-    allFenders: versionFenders,
-    versionFenders,
-    versionGroups: bikeVersionGroups,
-    wheelStyles: bikeWheelStyles,
-    wheelDetailGroups,
-    versionChassis,
-    tuneUpgradedBrakesGroup,
-    tuneZeroFilterGroup,
-    tuneCarbReplaceGroup,
-    tuneCarbScrewMesh,
-    tuneIridiumPlugGroup,
-    tuneSprocketMesh,
-    tuneChainGuard,
-    tuneBikeWindshieldExt,
-  };
+  showBikeVersion('boxer100es');
+  return { fTire, fRim, rTire, rRim, fenders: Object.values(versions).map((v) => v.fender), tuning };
+}
+
+/** Показывает одну версию и ставит оси, руль и гонщика по её геометрии. */
+export function showBikeVersion(id: string): void {
+  shown = versions[id] ?? versions.ns125;
+  for (const v of Object.values(versions)) for (const g of v.groups) g.visible = v === shown;
+  for (const [style, groups] of Object.entries(wheelStyles))
+    for (const g of groups) g.visible = style === shown.spec.style;
+  const f = shown.frame;
+  windshield.position.z = barsZ(f) - BARS_Z;
+  bikeThirdPersonRider.position.set(0, f.hip.y - HIPS_Y, f.hip.z);
+  poseBike();
+}
+
+/** Видимость того, что в кокпите заменяет его собственная модель. */
+export function showThirdPersonBike(visible: boolean): void {
+  bikeThirdPersonBody.visible = visible;
+  bars.visible = visible;
+}
+
+export interface BikePose {
+  /** Угол руля, рад: плюс — влево. */
+  steer: number;
+  /** Ход подвески вверх от обычной посадки, м. */
+  frontTravel: number;
+  rearTravel: number;
+  /** Насколько гонщик пригнулся к баку, 0…1, и наклонился вправо, рад. */
+  tuck: number;
+  riderRoll: number;
+  headRoll: number;
+}
+const REST: BikePose = { steer: 0, frontTravel: 0, rearTravel: 0, tuck: 0, riderRoll: 0, headRoll: 0 };
+
+const _pivot = new THREE.Vector3();
+const _axis = new THREE.Vector3();
+const seat: RideSeat = {
+  hands: { L: new THREE.Vector3(), R: new THREE.Vector3() },
+  feet: { L: new THREE.Vector3(), R: new THREE.Vector3() },
+  lean: 0,
+  roll: 0,
+  headRoll: 0,
+};
+
+/** Из системы байка в систему гонщика: он сидит лицом в −z. */
+function toRider(p: THREE.Vector3): void {
+  p.sub(bikeThirdPersonRider.position);
+  p.set(-p.x, p.y, -p.z);
+}
+
+/** Руль, подвеска и посадка одного кадра. Поворот идёт вокруг наклонной оси колонки. */
+export function poseBike(pose: BikePose = REST): void {
+  const f = shown.frame;
+  _pivot.set(0, HEAD_Y, forkZ(f, HEAD_Y));
+  _axis.set(0, Math.cos(f.rake), Math.sin(f.rake));
+  frontSteerGroup.quaternion.setFromAxisAngle(_axis, pose.steer);
+  frontSteerGroup.position.copy(_pivot).applyQuaternion(frontSteerGroup.quaternion).negate().add(_pivot);
+  frontAxle.position.set(0, AXLE_Y + pose.frontTravel, forkZ(f, AXLE_Y + pose.frontTravel));
+  rearAxle.position.set(0, AXLE_Y + pose.rearTravel, f.rearZ);
+
+  const grip = gripOf(f, shown.spec.bars);
+  for (const s of SIDES) {
+    // Стороны модели гонщика зеркальны байку: он развёрнут к нему лицом в −z.
+    const k = s < 0 ? 'R' : 'L';
+    seat.hands[k].set(s * grip.x, grip.y, grip.z);
+    seat.hands[k].applyQuaternion(frontSteerGroup.quaternion).add(frontSteerGroup.position);
+    toRider(seat.hands[k]);
+    seat.feet[k].set(s * f.peg.x, f.peg.y + 0.02, f.peg.z);
+    toRider(seat.feet[k]);
+  }
+  seat.lean = f.lean + pose.tuck * 0.22;
+  seat.roll = pose.riderRoll;
+  seat.headRoll = pose.headRoll;
+  bikeThirdPersonRig.applyRide(seat);
+}
+
+/** Крутит колёса на пройденные метры, каждое по своему радиусу. */
+export function spinBikeWheels(meters: number): void {
+  frontWheelGroup.rotation.x -= meters / FRONT_TIRE_R;
+  rearWheelGroup.rotation.x -= meters / REAR_TIRE_R;
 }

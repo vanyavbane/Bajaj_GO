@@ -1,13 +1,14 @@
+import { BIKE_FRAMES, type BikeFrame, HEAD_Y, forkZ } from '../../engine/ride/bikeFrame.js';
 import type { BikeSpec } from './parts.js';
 
-/** Пропорции 12 версий. Сборка читает их и не меняет. Qute и Юра здесь не описаны. */
+/** Пропорции 12 версий. Сборка читает их и не меняет. Оси и посадка — в engine/ride/bikeFrame.ts. Qute и Юра здесь не описаны. */
 export const BIKE_SPECS: Record<string, BikeSpec> = {
   boxer100es: {
     family: 'boxer',
     style: 'spokedDrum',
     darkFork: true,
     darkExhaust: true,
-    tank: { kind: 'plain', w: 0.5, h: 0.34, len: 0.64 },
+    tank: { kind: 'plain', w: 0.5, h: 0.34 },
     seat: { kind: 'flat', leather: true },
     tail: 'flat',
     headlight: 'round',
@@ -21,7 +22,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
     style: 'spokedDisc',
     darkFork: true,
     darkExhaust: true,
-    tank: { kind: 'plain', w: 0.53, h: 0.35, len: 0.68 },
+    tank: { kind: 'plain', w: 0.53, h: 0.35 },
     seat: { kind: 'flat' },
     tail: 'flat',
     headlight: 'round',
@@ -34,7 +35,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
     style: 'spokedDisc',
     darkFork: true,
     darkExhaust: true,
-    tank: { kind: 'plain', w: 0.56, h: 0.36, len: 0.72, goldMold: true },
+    tank: { kind: 'plain', w: 0.56, h: 0.36, goldMold: true },
     seat: { kind: 'flat' },
     tail: 'flat',
     headlight: 'round',
@@ -48,7 +49,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   ns125: {
     family: 'pulsar',
     style: 'alloy5',
-    tank: { kind: 'clinch', w: 0.54, h: 0.36, len: 0.72 },
+    tank: { kind: 'clinch', w: 0.54, h: 0.36 },
     seat: { kind: 'step' },
     tail: 'sharp',
     headlight: 'claw',
@@ -59,7 +60,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   ns200: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'clinch', w: 0.56, h: 0.38, len: 0.74, pads: true },
+    tank: { kind: 'clinch', w: 0.56, h: 0.38, pads: true },
     seat: { kind: 'step', stripe: true },
     tail: 'sharp',
     headlight: 'claw',
@@ -72,7 +73,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   n250: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'muscular', w: 0.58, h: 0.4, len: 0.76 },
+    tank: { kind: 'muscular', w: 0.58, h: 0.4 },
     seat: { kind: 'step', stripe: true },
     tail: 'sharp',
     headlight: 'claw',
@@ -86,7 +87,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   pulsar150ns: {
     family: 'pulsar',
     style: 'alloy5',
-    tank: { kind: 'clinch', w: 0.53, h: 0.36, len: 0.72 },
+    tank: { kind: 'clinch', w: 0.53, h: 0.36 },
     seat: { kind: 'step' },
     tail: 'sharp',
     headlight: 'claw',
@@ -98,7 +99,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   pulsar180: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'clinch', w: 0.55, h: 0.37, len: 0.73, pads: true },
+    tank: { kind: 'clinch', w: 0.55, h: 0.37, pads: true },
     seat: { kind: 'step', stripe: true },
     tail: 'sharp',
     headlight: 'claw',
@@ -110,7 +111,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   dominar400: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'muscular', w: 0.62, h: 0.42, len: 0.78 },
+    tank: { kind: 'muscular', w: 0.62, h: 0.42 },
     seat: { kind: 'step', stripe: true },
     tail: 'x',
     headlight: 'led',
@@ -126,7 +127,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   dominar250: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'muscular', w: 0.6, h: 0.4, len: 0.76 },
+    tank: { kind: 'muscular', w: 0.6, h: 0.4 },
     seat: { kind: 'step', stripe: true },
     tail: 'x',
     headlight: 'claw',
@@ -139,7 +140,7 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   dominar1000: {
     family: 'pulsar',
     style: 'alloyPerf',
-    tank: { kind: 'sport', w: 0.6, h: 0.4, len: 0.8 },
+    tank: { kind: 'sport', w: 0.6, h: 0.4 },
     seat: { kind: 'step', stripe: true },
     tail: 'x',
     headlight: 'led',
@@ -160,17 +161,41 @@ export const BIKE_SPECS: Record<string, BikeSpec> = {
   avenger220: {
     family: 'avenger',
     style: 'cruiser5',
-    tank: { kind: 'teardrop', w: 0.56, h: 0.4, len: 1.0 },
+    tank: { kind: 'teardrop', w: 0.56, h: 0.4 },
     seat: { kind: 'cruiser', leather: true },
     tail: 'long',
     headlight: 'cruiser',
     bars: 'cruiser',
     fenderKind: 'cruiser',
     roundDash: true,
-    zAxle: -1.78,
-    zHead: -1.42,
     forkGaiters: true,
     chainGuard: true,
     forwardControls: true,
   },
 };
+
+/** Насколько детали каждого бака выходят за его основу: вперёд и назад, в долях длины. */
+const TANK_REACH: Record<string, readonly [front: number, back: number]> = {
+  plain: [0.5, 0.5],
+  clinch: [0.65, 0.685],
+  muscular: [0.5, 0.5],
+  sport: [0.37, 0.64],
+  teardrop: [0.415, 0.77],
+};
+/** Задний край бака: дальше седло. */
+const TANK_BACK_Z = -0.04;
+
+/** Основа бака: занимает место от рулевой колонки до седла, какой бы формы ни был. */
+export function tankBox(spec: BikeSpec, f: BikeFrame): { w: number; h: number; len: number; y: number; z: number } {
+  const t = spec.tank || {};
+  const [front, back] = TANK_REACH[t.kind || 'plain'] ?? TANK_REACH.plain;
+  const zFront = forkZ(f, HEAD_Y) + 0.11;
+  const len = (TANK_BACK_Z - zFront) / (front + back);
+  return { w: t.w || 0.52, h: t.h || 0.36, len, y: 0.95, z: zFront + front * len };
+}
+
+/** Бак версии по id байка; у незнакомого байка — как у Pulsar NS125, его же и показывает модель. */
+export function tankOf(bikeId: string): ReturnType<typeof tankBox> {
+  const spec = BIKE_SPECS[bikeId] ?? BIKE_SPECS.ns125;
+  return tankBox(spec, BIKE_FRAMES[spec.family]);
+}

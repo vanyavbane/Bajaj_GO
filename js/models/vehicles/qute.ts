@@ -3,8 +3,8 @@
  * ========================================================================= */
 import { G } from '../../state.js';
 import {
-  addArch,
   addBlinker,
+  addBody,
   addDoor,
   addHeadlight,
   addMirror,
@@ -34,21 +34,26 @@ export function buildQute({
   const halfL = L / 2;
   const roof = 1.68;
 
-  b(hiDetail, w, 0.68, L, bodyMat, 0, 0.66, 0, true);
+  addBody(hiDetail, bodyMat, {
+    w,
+    bottom: 0.32,
+    top: 1.0,
+    front: -halfL,
+    back: halfL,
+    wheels: [-0.95, 0.95],
+    wheelR: 0.3,
+    wheelW: 0.2,
+  });
   b(hiDetail, w * 0.94, 0.06, L * 0.96, bodyMat, 0, 1.01, 0);
   b(hiDetail, w * 0.93, 0.58, 1.95, carGlassMat, 0, 1.3, 0.12);
   b(hiDetail, w * 0.96, 0.1, 2.0, bodyMat, 0, 1.63, 0.12, true);
   roundedRoof(hiDetail, w * 0.96, roof, 1.95, 0.12, bodyMat, 2);
 
   for (const side of [-1, 1]) {
-    addDoor(hiDetail, side, halfW, 0.35, 0.95, 0.72, 0.68, bodyMat);
-    addDoor(hiDetail, side, halfW, -0.55, 0.8, 0.72, 0.68, bodyMat);
-    addMirror(hiDetail, side, halfW + 0.04, 1.12, -0.75, bodyMat, false);
+    addDoor(hiDetail, side, halfW, 0.285, 0.54, 0.62, 0.68, bodyMat);
+    addDoor(hiDetail, side, halfW, -0.285, 0.54, 0.62, 0.68, bodyMat);
+    addMirror(hiDetail, side, w * 0.465, 1.12, -0.75, bodyMat, false);
   }
-  addArch(hiDetail, -1, halfW, -0.95, 0.3, bodyMat);
-  addArch(hiDetail, 1, halfW, -0.95, 0.3, bodyMat);
-  addArch(hiDetail, -1, halfW, 0.95, 0.3, bodyMat);
-  addArch(hiDetail, 1, halfW, 0.95, 0.3, bodyMat);
   addWheelSet(hiDetail, wheels, frontPivots, halfW, -0.95, 0.95, 0.3, 0.2, { caliper: true });
 
   b(hiDetail, w * 1.01, 0.18, 0.18, G.M.mattePlastic, 0, 0.42, -halfL, true);
@@ -66,5 +71,5 @@ export function buildQute({
 
   b(loDetail, w, roof - 0.2, L, bodyMat, 0, (roof - 0.2) / 2 + 0.05, 0);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof };
+  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: 0.3 };
 }

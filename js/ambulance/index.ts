@@ -342,7 +342,7 @@ export function updateAmbulance(dt: number): void {
     a.roadS = moved.ride.s;
     a.lateralOffset = moved.ride.lat;
     a.s = G.roads.odoOf(a.roadId, a.roadS);
-    for (const wheel of a.model.wheels) wheel.rotation.x -= move * 1.7;
+    for (const wheel of a.model.wheels) wheel.rotation.x -= move / a.model.wheelRadius;
   }
 
   // Одометр скорой считает только фактически пройденный путь.
