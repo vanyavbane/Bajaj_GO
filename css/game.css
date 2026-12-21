@@ -984,47 +984,6 @@ button {
 
 /* ---------- Полоска биома в меню и паузе ---------- */
 
-.biome-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 11px;
-  border: 1px solid var(--bf-line);
-  border-radius: var(--ds-radius);
-  background: var(--bf-surface-glass-soft);
-}
-.biome-strip-icon {
-  font-size: var(--t-value);
-  line-height: 1;
-}
-.biome-strip-main {
-  flex: 1;
-  min-width: 0;
-}
-.biome-strip-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  font-size: var(--t-micro);
-  font-weight: var(--w-bold);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-  color: var(--bf-text-dim);
-}
-.biome-strip-row b {
-  color: var(--bf-text);
-  font-size: var(--t-caption);
-  letter-spacing: var(--track-label);
-  white-space: nowrap;
-}
-.biome-strip-row span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ---------- Настройки камеры: живой предпросмотр ---------- */
 .cam-settings-body {
   display: grid;
@@ -2111,90 +2070,6 @@ button {
   .ach-toast {
     top: 34%;
   }
-}
-
-/* Настройки звука: шесть ползунков в единой тактической палитре BF3 (без неона). */
-.audio-slider {
-  --audio-accent: var(--bf-accent);
-  margin: 10px 0 14px;
-}
-.audio-slider--engine {
-  --audio-accent: var(--bf-accent);
-}
-.audio-slider--ambient {
-  --audio-accent: var(--bf-ok);
-}
-.audio-slider--sfx {
-  --audio-accent: var(--bf-signal);
-}
-.audio-slider--weather {
-  --audio-accent: var(--bf-accent);
-}
-.audio-slider--ui {
-  --audio-accent: var(--bf-text-dim);
-}
-.audio-slider--master {
-  --audio-accent: var(--bf-text);
-}
-.audio-slider .ds-slider-head b {
-  color: var(--audio-accent);
-}
-.audio-range {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 18px;
-  margin: 8px 0 0;
-  background: transparent;
-  cursor: pointer;
-}
-.audio-range:focus {
-  outline: none;
-}
-.audio-range:focus-visible {
-  outline: 1px solid var(--audio-accent);
-  outline-offset: 3px;
-}
-.audio-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--ds-radius);
-  background: var(--bf-track-bg);
-}
-.audio-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--ds-radius);
-  background: var(--audio-accent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-.audio-range::-webkit-slider-thumb:hover {
-  filter: brightness(1.18);
-}
-.audio-range::-moz-range-track {
-  height: 4px;
-  border-radius: var(--ds-radius);
-  background: var(--bf-track-bg);
-}
-.audio-range::-moz-range-progress {
-  height: 4px;
-  border-radius: var(--ds-radius);
-  background: var(--audio-accent);
-}
-.audio-range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--ds-radius);
-  background: var(--audio-accent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-.audio-range::-moz-range-thumb:hover {
-  filter: brightness(1.18);
 }
 
 /* =========================================================================

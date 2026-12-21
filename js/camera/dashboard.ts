@@ -1,4 +1,4 @@
-import { canvasFont } from '@bajajgo/design';
+import { canvasFont, html, render } from '@bajajgo/design';
 import { grouped, rubles, runDistance } from '../engine/economy/money.js';
 import { WALKER_NO_GEAR_TEXT, isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
@@ -81,7 +81,6 @@ const $ = G.$;
 let lastDashDraw = 0;
 let lastDashKey = '';
 let lastThirdKey = '';
-let lastPills = '';
 let grads: {
   roundBg: CanvasGradient;
   roundChrome: CanvasGradient;
@@ -320,14 +319,15 @@ export function updateCockpitDashboard(
       $('tp-dist').textContent = distText;
       $('tp-rub').textContent = rubText;
     }
-    let pills = '';
-    if (multVal > 1) pills += `<span class="tp-pill x2">ВСТРЕЧКА ×${multVal}</span>`;
-    if (G.jumpState.airborne)
-      pills += `<span class="tp-pill jump">ПЕРЕЛЁТ: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`;
-    if (pills !== lastPills) {
-      lastPills = pills;
-      $('tp-extra').innerHTML = pills;
-    }
+    render(
+      [
+        multVal > 1 ? html`<span class="tp-pill x2">ВСТРЕЧКА ×${multVal}</span>` : '',
+        G.jumpState.airborne
+          ? html`<span class="tp-pill jump">ПЕРЕЛЁТ: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`
+          : '',
+      ],
+      $('tp-extra')
+    );
     return;
   }
 

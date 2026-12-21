@@ -7,7 +7,7 @@
 import { button, pair, sheet, stats } from '@bajajgo/design';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
-import { showScreen } from '../ui/screen.js';
+import { hideScreen, showScreen } from '../ui/screen.js';
 import { formatClock } from './catalog.js';
 import { eco, fuelPercent, saveEco } from './store.js';
 import { saveGarage } from '../catalog.js';
@@ -34,18 +34,15 @@ export function renderPauseMenu(): void {
         { label: 'Топливо', value: `${Math.round(fuelPercent())}%` },
         ...(order ? [{ label: order.restaurant, value: formatClock(order.timeLeft), tone: 'signal' as const }] : []),
       ]),
-      actions:
-        button({ id: 'pause-resume', variant: 'primary', icon: 'play-fill', label: 'Продолжить' }) +
+      actions: [
+        button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resumeGame }),
         pair(
-          button({ id: 'pause-settings', icon: 'gear', label: 'Настройки' }),
-          button({ id: 'pause-menu', label: 'В меню' })
+          button({ icon: 'gear', label: 'Настройки', onClick: () => renderSettings('graphics', 'pause') }),
+          button({ label: 'В меню', onClick: exitToMenuFromPause })
         ),
+      ],
     })
   );
-
-  $('pause-resume').addEventListener('click', resumeGame);
-  $('pause-menu').addEventListener('click', exitToMenuFromPause);
-  $('pause-settings').addEventListener('click', () => renderSettings('graphics', 'pause'));
 }
 
 export function togglePause(): void {
@@ -66,9 +63,7 @@ export function resumeGame(): void {
   G.paused = false;
   G.audio.setPaused(false);
   G.currentScreen = G.started && !G.ended ? 'playing' : 'main';
-  const overlay = $('overlay');
-  overlay.style.display = 'none';
-  overlay.innerHTML = '';
+  hideScreen();
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
   syncControlUi();
@@ -87,8 +82,5 @@ function exitToMenuFromPause(): void {
   saveGarage();
   saveEco();
   G.roads.persist();
-  const overlay = $('overlay');
-  overlay.style.display = 'none';
-  overlay.innerHTML = '';
   renderMainMenu();
 }

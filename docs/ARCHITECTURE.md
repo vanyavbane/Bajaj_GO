@@ -1,8 +1,8 @@
 # Архитектура
 
 Разметка каркаса — в `index.html`. Кнопки, панели, меню и списки отдаёт пакет
-`@bajajgo/design`: `js/ui/` и `js/economy/` импортируют его функции и вставляют
-готовую разметку. `css/game.css` держит HUD и карточки содержимого, не второй набор кнопок.
+`@bajajgo/design`: `js/ui/` и `js/economy/` импортируют его функции и собирают
+из них шаблоны `lit` (правила — docs/STYLE.md, «Пакет оформления»). `css/game.css` держит HUD и карточки содержимого, не второй набор кнопок.
 Цвета и метрики интерфейса заданы токенами `--bf-*` в `packages/design/design.css`;
 `--ds-*` оставлены алиасами на них, чтобы не ломать старую разметку.
 `#hud.third-person` (класс ставит `js/camera/follow.ts`) переставляет левую колонку:
@@ -59,7 +59,7 @@
 | 12 | `js/atmosphere.ts` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `weather` (`js/weather.ts`) |
 |   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `G.audio.setRain` / `playThunder` |
 | 13 | `js/highbeam.ts` | `triggerHighBeam` (клавиша F), реакция трафика |
-| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`, `crashGame`), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `achievementToast.ts`, `settings/` (`index.ts` собирает вкладки, `tabs.ts` — разметка, `effects.ts` — Motion Blur и God Rays, `chrome.ts` — «Назад»). Остальные экраны возвращаются в меню через `renderMainMenu`. Тюнинг только на съезде |
+| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`, `crashGame`), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays, `chrome.ts` — «Назад»). Остальные экраны возвращаются в меню через `renderMainMenu`. Тюнинг только на съезде |
 | 15 | `js/input.ts` | `handleKey`, экранные кнопки, свайп-руление (`G.swipeActive` перебивает наклон), джойстик `#stick`. Таблица клавиш заезда — `js/shortcuts.ts` |
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `G.tiltSmoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |

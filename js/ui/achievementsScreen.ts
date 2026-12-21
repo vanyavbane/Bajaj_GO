@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { chip, page } from '@bajajgo/design';
+import { type Html, chip, html, page } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
@@ -11,8 +11,6 @@ import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 import type { AchievementDef } from '../achievements.js';
 import { getPlayerStats } from '../playerStats.js';
 import { renderMainMenu } from './mainMenu.js';
-
-const $ = G.$;
 
 interface AchievementProgressItem {
   id: string;
@@ -54,9 +52,9 @@ export function renderAchievements(): void {
             ? 'is-progress'
             : 'is-locked';
 
-    let progressHtml = '';
+    let progressHtml: Html;
     if (def.type === 'boolean') {
-      progressHtml = `<div class="ach-state">${p.unlocked ? 'Открыто' : 'Не открыто'}</div>`;
+      progressHtml = html`<div class="ach-state">${p.unlocked ? 'Открыто' : 'Не открыто'}</div>`;
     } else {
       const cur = Number(p.value) || 0;
       const next = (level < 5 ? thresholds[level] : thresholds[4]) ?? 1;
@@ -68,13 +66,13 @@ export function renderAchievements(): void {
           ? `${achievementValueText(def, cur)} · макс.`
           : `${achievementValueText(def, cur)} / ${achievementValueText(def, next)}`;
       // Уровень — только когда он есть: «Уровень —» на каждой плитке ничего не говорит.
-      progressHtml = `
-        ${level > 0 ? `<div class="ach-level">Уровень ${levelText}</div>` : ''}
+      progressHtml = html`
+        ${level > 0 ? html`<div class="ach-level">Уровень ${levelText}</div>` : ''}
         <div class="ach-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
         <div class="ach-value">${valueText}</div>`;
     }
 
-    return `
+    return html`
       <article class="ach-tile ${stateClass}">
         <div class="ach-icon" aria-hidden="true">${def.icon}</div>
         <div class="ach-body">
@@ -83,18 +81,16 @@ export function renderAchievements(): void {
           ${progressHtml}
         </div>
       </article>`;
-  }).join('');
+  });
 
   const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
   showScreen(
     'page',
     page({
       title: 'Достижения',
-      backId: 'ach-back',
+      onBack: renderMainMenu,
       aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
-      body: `<div class="ach-grid">${tiles}</div>`,
+      body: html`<div class="ach-grid">${tiles}</div>`,
     })
   );
-
-  $('ach-back').addEventListener('click', renderMainMenu);
 }

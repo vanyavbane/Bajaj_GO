@@ -16,7 +16,7 @@ import { resetCrash, startCrash } from '../crash/index.js';
 import { resetRunStats, runTimeline } from '../runStats.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
-import { showScreen } from './screen.js';
+import { hideScreen, showScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
 import { resetAmbulance } from '../ambulance/index.js';
 import { biomeState, resetBiomeRun, showBiomeBanner, updateBiome } from '../biome.js';
@@ -135,7 +135,7 @@ export function startGame(): void {
     veil.style.transition = '';
     veil.style.opacity = '0';
   }
-  $('overlay').style.display = 'none';
+  hideScreen();
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
   startTiltSession();
@@ -212,65 +212,48 @@ const TRENDS: { id: keyof RunCounters; icon: string; label: string; text: (value
   { id: 'chirks', icon: 'arrow-left-right', label: 'Чирки', text: String },
 ];
 
-/** Палец или мышь на графике: все четыре показывают одно и то же мгновение заезда. */
-function bindScrub(root: HTMLElement, points: RunCounters[], seconds: number): void {
-  const axis = root.querySelector<HTMLElement>('.ds-trends-axis span:last-child');
-  const show = (index: number, scrubbing: boolean) => {
-    const at = index / Math.max(1, points.length - 1);
-    root.classList.toggle('scrub', scrubbing);
-    root.style.setProperty('--at', `${at * 100}%`);
-    if (axis) axis.textContent = clock(at * seconds);
-    for (const t of TRENDS) {
-      const value = root.querySelector(`[data-trend="${t.id}"] b`);
-      if (value) value.textContent = t.text(points[index][t.id]);
-    }
-  };
-  const scrub = (event: PointerEvent) => {
-    const plot = event.target instanceof Element ? event.target.closest('.ds-trend-plot') : null;
-    if (!plot) return;
-    const box = plot.getBoundingClientRect();
-    const at = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-    show(Math.round(at * (points.length - 1)), true);
-  };
-  root.addEventListener('pointerdown', scrub);
-  root.addEventListener('pointermove', scrub);
-  root.addEventListener('pointerleave', () => show(points.length - 1, false));
-}
-
-function showResults(earned: number): void {
+/** Итоги заезда. `scrub` — момент под пальцем на графике (0…1): все четыре показывают его. */
+function showResults(earned: number, scrub: number | null = null): void {
   const { seconds, points } = runTimeline();
-  const total = points[points.length - 1];
-  const overlay = showScreen(
+  const last = points.length - 1;
+  const index = scrub === null ? last : Math.round(scrub * last);
+  const at = index / Math.max(1, last);
+  showScreen(
     'sheet',
     sheet({
       title: 'Авария',
       kicker: 'Заезд окончен',
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
-      body:
-        trends(
-          TRENDS.map((t) => ({
-            id: t.id,
+      body: [
+        trends({
+          items: TRENDS.map((t) => ({
             icon: t.icon,
             label: t.label,
-            value: t.text(total[t.id]),
+            value: t.text(points[index][t.id]),
             points: points.map((p) => p[t.id]),
           })),
-          '0:00',
-          clock(seconds)
-        ) +
+          from: '0:00',
+          to: clock(scrub === null ? seconds : at * seconds),
+          at: scrub === null ? null : at,
+          onScrub: (next) => showResults(earned, next),
+        }),
         stats([
-          { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' as const },
+          { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' },
           { label: 'Баланс', value: rubles(G.bankPoints) },
         ]),
-      actions:
-        button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' }) +
-        button({ id: 'crash-menu', label: 'В главное меню' }),
+      ],
+      actions: [
+        button({
+          id: 'crash-restart',
+          variant: 'primary',
+          icon: 'play-fill',
+          label: 'Играть снова',
+          onClick: startGame,
+        }),
+        button({ label: 'В главное меню', onClick: renderMainMenu }),
+      ],
     }),
     { tone: 'danger', live: true }
   );
-  const chart = overlay.querySelector<HTMLElement>('.ds-trends');
-  if (chart) bindScrub(chart, points, seconds);
-  $('crash-restart').addEventListener('click', startGame);
-  $('crash-menu').addEventListener('click', renderMainMenu);
 }

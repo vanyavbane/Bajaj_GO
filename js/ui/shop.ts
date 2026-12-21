@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
-import { button, chip, page, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
+import { type Html, button, chip, html, page, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.js';
@@ -18,8 +18,6 @@ import { getBikeCustomization, setBikeCustomization } from '../customization/sto
 import { renderMainMenu } from './mainMenu.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview } from '../shopPreview.js';
-
-const $ = G.$;
 
 interface ShopBike {
   id: string;
@@ -84,33 +82,58 @@ export function renderShop(): void {
   }
   const previewLockReason = bikeLockReason(previewBike);
 
+  // Клик по строке только меняет витрину: selectedBikeId не трогаем.
+  const preview = (id: string) => {
+    G.shopPreviewId = id;
+    renderShop();
+  };
+  const select = (id: string) => {
+    G.selectedBikeId = id;
+    G.shopPreviewId = id;
+    saveGarage();
+    syncVehicleAndCameraVisibility(true);
+    renderShop();
+  };
+  const buy = () => {
+    if (ownedBikes.includes(previewBike.id) || G.bankPoints < previewBike.price || previewLockReason) return;
+    G.bankPoints -= previewBike.price;
+    ownedBikes.push(previewBike.id);
+    G.audio.playSfx('purchase');
+    trackBikeBought();
+    select(previewBike.id);
+  };
+  const repaint = (hex: number) => {
+    customColors[previewBike.id] = hex;
+    setBikeCustomization(previewBike.id, { color: hex });
+    saveGarage();
+    syncVehicleAndCameraVisibility(true);
+    renderShop();
+  };
+
   /* ---------- левая колонка: компактные строки ---------- */
 
-  const rows = shopBikes
-    .map((b) => {
-      const owned = ownedBikes.includes(b.id);
-      const selected = G.selectedBikeId === b.id;
-      const previewing = b.id === previewBike.id;
-      const missing = shortfall(b.price, G.bankPoints);
-      const lockReason = bikeLockReason(b);
+  const rows = shopBikes.map((b) => {
+    const owned = ownedBikes.includes(b.id);
+    const selected = G.selectedBikeId === b.id;
+    const previewing = b.id === previewBike.id;
+    const missing = shortfall(b.price, G.bankPoints);
+    const lockReason = bikeLockReason(b);
 
-      let side = '';
-      if (owned) side = tag('В гараже', 'good');
-      else if (lockReason) side = tag('Закрыт', 'warn');
-      else if (b.price === 0) side = tag('Бесплатно');
-      else if (missing <= 0) side = tag(rubles(b.price), 'warm');
-      else side = tag(rubles(b.price));
-      const mark = selected ? tag('Выбран', 'good') : '';
-      return selectRow({
-        on: previewing,
-        locked: !!lockReason,
-        title: b.name,
-        sub: `${b.typeLabel} · ${b.maxSpeed} км/ч`,
-        side: selected ? mark : side,
-        data: { preview: b.id },
-      });
-    })
-    .join('');
+    let side: Html;
+    if (owned) side = tag('В гараже', 'good');
+    else if (lockReason) side = tag('Закрыт', 'warn');
+    else if (b.price === 0) side = tag('Бесплатно');
+    else if (missing <= 0) side = tag(rubles(b.price), 'warm');
+    else side = tag(rubles(b.price));
+    return selectRow({
+      on: previewing,
+      locked: !!lockReason,
+      title: b.name,
+      sub: `${b.typeLabel} · ${b.maxSpeed} км/ч`,
+      side: selected ? tag('Выбран', 'good') : side,
+      onClick: () => preview(b.id),
+    });
+  });
 
   /* ---------- правая колонка: характеристики и действие ---------- */
 
@@ -119,44 +142,40 @@ export function renderShop(): void {
   const accelValue = `${Math.round(previewEff.accel)}${previewEff.accelBonusPct > 0 ? ` (+${previewEff.accelBonusPct}%)` : ''}`;
   const mileage = previewOwned ? getBikeMileage(previewBike.id) : 0;
 
-  let actionBtn = '';
-  let statusLine = '';
+  let actionBtn: Html;
+  let statusLine: Html = '';
   if (previewSelected) {
     actionBtn = button({
       variant: 'primary',
       icon: 'check-lg',
       label: 'Выбран',
       disabled: true,
-      data: { state: 'selected' },
     });
-    statusLine = '';
   } else if (previewOwned) {
-    actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', select: previewBike.id } });
-    statusLine = '';
+    actionBtn = button({ variant: 'primary', label: 'Выбрать', onClick: () => select(previewBike.id) });
   } else if (previewLockReason) {
-    actionBtn = button({ variant: 'primary', label: 'Недоступен', disabled: true, data: { state: 'locked' } });
+    actionBtn = button({ variant: 'primary', label: 'Недоступен', disabled: true });
     statusLine = previewLockReason;
   } else if (previewBike.price === 0) {
-    actionBtn = button({ variant: 'primary', label: 'Выбрать', data: { state: 'select', buy: previewBike.id } });
-    statusLine = '';
+    actionBtn = button({ variant: 'primary', label: 'Выбрать', silent: true, onClick: buy });
   } else if (previewMissing <= 0) {
     actionBtn = button({
       variant: 'primary',
       label: `Купить за ${rubles(previewBike.price)}`,
-      data: { state: 'buy', buy: previewBike.id },
+      silent: true,
+      onClick: buy,
     });
-    statusLine = `Останется <b>${rubles(G.bankPoints - previewBike.price)}</b>`;
+    statusLine = html`Останется <b>${rubles(G.bankPoints - previewBike.price)}</b>`;
   } else {
     actionBtn = button({
       variant: 'primary',
       label: `Нужно ${rubles(previewBike.price)}`,
       disabled: true,
-      data: { state: 'missing' },
     });
-    statusLine = `Не хватает <b>${rubles(previewMissing)}</b>`;
+    statusLine = html`Не хватает <b>${rubles(previewMissing)}</b>`;
   }
 
-  let customizeBtn = '';
+  let customizeBtn: Html = '';
   if (canCustomizeBike(previewBike)) {
     customizeBtn = button({
       variant: 'ghost',
@@ -164,37 +183,33 @@ export function renderShop(): void {
       label: 'Кастомизация',
       disabled: !previewOwned,
       title: previewOwned ? 'Цвет, наклейки, выхлоп, фары и шины' : 'Купите мотоцикл',
-      data: previewOwned ? { customize: previewBike.id } : {},
+      onClick: () => renderBikeCustomization(previewBike.id),
     });
   }
-  const actions = `<div class="shop-actions">${actionBtn}${customizeBtn}</div>`;
-
-  let paint = '';
+  let paint: Html = '';
   if (previewBike.swatches && previewBike.swatches.length) {
-    paint = `<div class="shop-paint">${swatchRow(
+    paint = html`<div class="shop-paint">${swatchRow(
       'Окраска',
-      previewBike.swatches
-        .map((s) =>
-          swatch({
-            color: '#' + s.hex.toString(16).padStart(6, '0'),
-            title: s.name,
-            on: previewColor === s.hex,
-            data: { 'swatch-bike': previewBike.id, 'swatch-hex': s.hex },
-          })
-        )
-        .join('')
+      previewBike.swatches.map((s) =>
+        swatch({
+          color: '#' + s.hex.toString(16).padStart(6, '0'),
+          title: s.name,
+          on: previewColor === s.hex,
+          onClick: () => repaint(s.hex),
+        })
+      )
     )}</div>`;
   }
 
-  const overlay = showScreen(
+  showScreen(
     'page',
     page({
       title: 'Гараж',
-      backId: 'shop-back',
-      aside: chip({ id: 'shop-balance', label: 'Баланс', value: rubles(G.bankPoints) }),
+      onBack: renderMainMenu,
+      aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
       pad: false,
       className: 'shop-page',
-      body: `<div class="shop-grid">
+      body: html`<div class="shop-grid">
       <ul class="ds-select-list shop-list" aria-label="Мотоциклы">${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
@@ -205,7 +220,7 @@ export function renderShop(): void {
           ${previewOwned ? '' : previewLockReason ? tag('Закрыт', 'warn') : tag(previewBike.price === 0 ? 'Бесплатно' : rubles(previewBike.price), 'warm')}
         </div>
         ${stats([
-          { label: 'Макс. скорость', value: speedValue, tone: 'signal' as const },
+          { label: 'Макс. скорость', value: speedValue, tone: 'signal' },
           { label: 'Разгон', value: accelValue },
           {
             label: 'Тюнинг',
@@ -217,71 +232,9 @@ export function renderShop(): void {
       </div>
     </div>`,
       note: statusLine,
-      actions,
+      actions: html`<div class="shop-actions">${actionBtn}${customizeBtn}</div>`,
     })
   );
-
-  // Клик по строке только меняет витрину: selectedBikeId не трогаем.
-  overlay.querySelectorAll('[data-preview]').forEach((btn) => {
-    if (!(btn instanceof HTMLElement)) return;
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.preview;
-      if (!id) return;
-      G.shopPreviewId = id;
-      renderShop();
-    });
-  });
-  overlay.querySelectorAll('[data-buy]').forEach((btn) => {
-    if (!(btn instanceof HTMLElement)) return;
-    btn.addEventListener('click', () => {
-      const bike = catalog.find((x) => x.id === btn.dataset.buy);
-      if (!bike || ownedBikes.includes(bike.id) || G.bankPoints < bike.price) return;
-      const lock = bikeLockReason(bike);
-      if (lock) return;
-      G.bankPoints -= bike.price;
-      ownedBikes.push(bike.id);
-      G.selectedBikeId = bike.id;
-      G.shopPreviewId = bike.id;
-      G.audio.playSfx('purchase');
-      saveGarage();
-      trackBikeBought();
-      syncVehicleAndCameraVisibility(true);
-      renderShop();
-    });
-  });
-  overlay.querySelectorAll('[data-select]').forEach((btn) => {
-    if (!(btn instanceof HTMLElement)) return;
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.select;
-      if (!id) return;
-      G.selectedBikeId = id;
-      G.shopPreviewId = id;
-      saveGarage();
-      syncVehicleAndCameraVisibility(true);
-      renderShop();
-    });
-  });
-  overlay.querySelectorAll('[data-customize]').forEach((btn) => {
-    if (!(btn instanceof HTMLElement)) return;
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.customize;
-      if (id) renderBikeCustomization(id);
-    });
-  });
-  overlay.querySelectorAll('[data-swatch-bike]').forEach((btn) => {
-    if (!(btn instanceof HTMLElement)) return;
-    btn.addEventListener('click', () => {
-      const bId = btn.dataset.swatchBike;
-      if (!bId) return;
-      const hex = Number(btn.dataset.swatchHex);
-      customColors[bId] = hex;
-      setBikeCustomization(bId, { color: hex });
-      saveGarage();
-      syncVehicleAndCameraVisibility(true);
-      renderShop();
-    });
-  });
-  $('shop-back').addEventListener('click', renderMainMenu);
 
   openShopPreview(previewBike.id);
 }

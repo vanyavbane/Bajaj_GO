@@ -1,4 +1,4 @@
-import { button } from '@bajajgo/design';
+import { type Html, button, html } from '@bajajgo/design';
 import { ambulanceSnapshot, resetAmbulance, startAmbulance } from './ambulance/index.js';
 import { devToolsEnabled } from './dev-flag.js';
 import { closeOverlayToGame } from './economy/overlay.js';
@@ -15,7 +15,7 @@ import { selectedBike } from './catalog.js';
 import { weather } from './weather.js';
 import { startGame } from './ui/run.js';
 import { renderMainMenu } from './ui/mainMenu.js';
-import { onAchievementUnlock } from './ui/achievementToast.js';
+import { onAchievementUnlock } from './ui/toast.js';
 import { showEcoToast } from './economy/overlay.js';
 import { handleAccident } from './economy/accident.js';
 import { togglePause } from './economy/pause.js';
@@ -60,11 +60,11 @@ function vec(v: Vec3Like | null | undefined): { x: number; y: number; z: number 
  * и по `?debug`: «Восстановить статы» бесплатно заправляет и чинит байк, у
  * игроков её быть не должно.
  */
-export function debugRestorePanel(): string {
+export function debugRestorePanel(restore: () => void): Html {
   if (!devToolsEnabled()) return '';
-  return `<div class="mm-debug" id="debug-dock">
+  return html`<div class="mm-debug" id="debug-dock">
     <div class="debug-dock-title">ОТЛАДКА</div>
-    ${button({ id: 'debug-restore-stats', variant: 'compact', label: 'Восстановить статы' })}
+    ${button({ variant: 'compact', label: 'Восстановить статы', onClick: () => restore() })}
   </div>`;
 }
 

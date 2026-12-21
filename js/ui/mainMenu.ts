@@ -4,7 +4,7 @@
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
  * и настройки. Остальные экраны возвращаются сюда через renderMainMenu.
  * ========================================================================= */
-import { chip, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
+import { chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { debugRestorePanel } from '../debug.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
 import { endCrashCamera } from '../camera/crash.js';
@@ -17,7 +17,7 @@ import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
-import { creditSeasonPassDistance, getSeasonPass } from '../seasonPass.js';
+import { SEASON_PASS_LEVELS, creditSeasonPassDistance, getSeasonPass } from '../seasonPass.js';
 import { biomeRouteText, hideBiomeBanner } from '../biome.js';
 import { resetAmbulance } from '../ambulance/index.js';
 import { creditRunBiomeDistance, getPlayerStats, savePlayerStats } from '../playerStats.js';
@@ -26,7 +26,6 @@ import { clearFeed, resetSlowMo } from '../effects.js';
 import { getBikeEffectiveStats, selectedBike, tuningCatalog } from '../catalog.js';
 import { stopTilt } from '../controls/tilt.js';
 import { resetWeather } from '../weather.js';
-import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { renderCameraSettings } from '../camera/settings.js';
@@ -94,35 +93,39 @@ export function renderMainMenu(): void {
   showScreen(
     'main',
     hubScreen({
-      start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText() }),
+      start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText(), onClick: startGame }),
       items: [
-        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка' }),
+        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка', onClick: renderOutfit }),
         hubItem({
           id: 'mm-achievements',
           index: 2,
           label: 'Достижения',
           meta: achList.length ? `${achOpen} / ${achList.length}` : '',
+          onClick: renderAchievements,
         }),
         hubItem({
           id: 'mm-settings',
           index: 3,
           label: 'Настройки',
           meta: `графика: ${String(graphicsLabel || '').toLowerCase()}`,
+          onClick: () => renderSettings('graphics', 'menu'),
         }),
-      ].join(''),
-      status:
-        chip({ id: 'bank', label: 'Баланс', value: rubles(G.bankPoints) }) +
-        `<div class="mm-side">
-          <button type="button" class="mm-season" id="mm-season" title="Сезонный пропуск: 21 уровень за пробег">
+      ],
+      status: [
+        chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+        html`<div class="mm-side">
+          <button type="button" class="mm-season" title="Сезонный пропуск: 21 уровень за пробег" @click=${renderSeasonPass}>
             <span class="mm-season-tag">Сезон</span>
             <span class="mm-season-label">Сезонный пропуск</span>
-            <b class="mm-season-level">${season ? `${season.level}/${21}` : '21'}</b>
+            <b class="mm-season-level">${season.level}/${SEASON_PASS_LEVELS}</b>
           </button>
-          ${debugRestorePanel()}
+          ${debugRestorePanel(restoreEconomy)}
         </div>`,
+      ],
       bike: hubBike({
         name: b.name,
         linkId: 'mm-change-bike',
+        onChange: renderShop,
         facts: [
           ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
           ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],
@@ -135,34 +138,17 @@ export function renderMainMenu(): void {
           id: 'mm-cam-settings',
           icon: 'camera-video',
           title: 'Настройки камеры от первого лица (FOV, высота)',
+          onClick: () => renderCameraSettings(renderMainMenu),
         }),
-        iconButton({ id: 'mm-fs-btn', icon: 'arrows-fullscreen', title: 'Полный экран' }),
-      ].join(''),
+        iconButton({ icon: 'arrows-fullscreen', title: 'Полный экран', onClick: toggleFullscreen }),
+      ],
     })
   );
 
   syncVehicleAndCameraVisibility(true);
+}
 
-  $('mm-start').addEventListener('click', startGame);
-  $('mm-change-bike').addEventListener('click', renderShop);
-  $('mm-outfit').addEventListener('click', renderOutfit);
-  $('mm-achievements').addEventListener('click', renderAchievements);
-  $('mm-season').addEventListener('click', renderSeasonPass);
-  const restoreStats = document.getElementById('debug-restore-stats');
-  if (restoreStats) {
-    restoreStats.addEventListener('click', () => {
-      if (devToolsEnabled()) restoreEconomy();
-    });
-  }
-  $('mm-settings').addEventListener('click', () => renderSettings('graphics', 'menu'));
-  $('mm-cam-settings').addEventListener('click', () => {
-    renderCameraSettings(renderMainMenu);
-  });
-  $('mm-fs-btn').addEventListener('click', () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  });
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
 }

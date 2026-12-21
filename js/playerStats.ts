@@ -2,7 +2,7 @@ import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
-import { onAchievementUnlock } from './ui/achievementToast.js';
+import { onAchievementUnlock } from './ui/toast.js';
 import { biomeDominant } from './biome.js';
 import { ownedBikes } from './catalog.js';
 import { visitCounts } from './roads/save.js';

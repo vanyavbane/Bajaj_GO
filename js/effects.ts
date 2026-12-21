@@ -1,3 +1,4 @@
+import { html, render } from '@bajajgo/design';
 import * as THREE from 'three';
 import { fxRandom } from './engine/random.js';
 import { sfxRate } from './engine/sound/audio.js';
@@ -150,15 +151,7 @@ export function pushEvent(ev: FeedEvent): void {
     void item.el.offsetWidth;
     item.el.classList.add('bump');
   }
-  item.el.innerHTML = '';
-  const b = document.createElement('b');
-  b.textContent = ev.value;
-  item.el.appendChild(b);
-  if (ev.label) {
-    const span = document.createElement('span');
-    span.textContent = ev.label;
-    item.el.appendChild(span);
-  }
+  render(html`<b>${ev.value}</b>${ev.label ? html`<span>${ev.label}</span>` : ''}`, item.el);
 }
 
 /** Старый вызов (отладка): текст целиком — как подпись без значения. */

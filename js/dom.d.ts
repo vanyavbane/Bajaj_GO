@@ -45,7 +45,7 @@ interface Window {
     setTiltSensitivity: typeof import('./controls/mode.js').setTiltSensitivity;
     setTiltInvert: typeof import('./controls/mode.js').setTiltInvert;
     syncControlUi: typeof import('./controls/ui.js').syncControlUi;
-    onAchievementUnlock: typeof import('./ui/achievementToast.js').onAchievementUnlock;
+    onAchievementUnlock: typeof import('./ui/toast.js').onAchievementUnlock;
     resetTrafficVehicle: typeof import('./traffic/spawn.js').resetTrafficVehicle;
     crash: typeof import('./crash/state.js').crash;
     runCounters: typeof import('./runStats.js').runCounters;

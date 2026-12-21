@@ -4,7 +4,7 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, icon, page } from '@bajajgo/design';
+import { button, html, icon, page } from '@bajajgo/design';
 import { outfitParts } from '../outfitRig.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
@@ -21,8 +21,6 @@ import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
 import { getPlayerStats } from '../playerStats.js';
 import { renderMainMenu } from './mainMenu.js';
-
-const $ = G.$;
 
 type OutfitPart = 'helmet' | 'jacket' | 'pants' | 'boots';
 
@@ -191,7 +189,17 @@ function startOutfitPreview(canvas: HTMLCanvasElement | null): void {
 }
 
 export function renderOutfit(): void {
+  drawOutfit();
+  const canvas = document.getElementById('outfit-preview-canvas');
+  startOutfitPreview(canvas instanceof HTMLCanvasElement ? canvas : null);
+}
+
+function leaveOutfit(): void {
   disposeOutfitPreview();
+  renderMainMenu();
+}
+
+function drawOutfit(): void {
   G.currentScreen = 'outfit';
   const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
   const current = clampOutfitToAchievements(rawOutfit);
@@ -219,22 +227,32 @@ export function renderOutfit(): void {
     { id: 'boots', label: 'Ботинки', ach: 'mkadWarrior', achName: 'МКАД-ый воин' },
   ];
 
-  const overlay = showScreen(
+  const pick = (part: OutfitPart, color: string) => {
+    const next = { ...current, [part]: color };
+    saveOutfit(next);
+    applyOutfit(next);
+    drawOutfit();
+  };
+  const reset = () => {
+    resetOutfit();
+    drawOutfit();
+  };
+
+  showScreen(
     'page',
     page({
       title: 'Экипировка',
-      backId: 'outfit-back',
+      onBack: leaveOutfit,
       pad: false,
       note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
-      actions: button({ id: 'outfit-reset', icon: 'arrow-counterclockwise', label: 'Сбросить' }),
-      body: `
+      actions: button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: reset }),
+      body: html`
       <div class="outfit-body">
         <div class="outfit-left">
-          ${cats
-            .map((cat) => {
-              const lvl = achLevel(cat.ach);
-              return `
-            <fieldset class="outfit-cat" data-cat="${cat.id}">
+          ${cats.map((cat) => {
+            const lvl = achLevel(cat.ach);
+            return html`
+            <fieldset class="outfit-cat">
               <legend class="outfit-cat-title">${cat.label} <span class="outfit-cat-ach">${cat.achName}: ${achievementRoman(lvl)}</span></legend>
               <div class="outfit-swatches">
                 ${OUTFIT_COLORS.map((c, i) => {
@@ -242,18 +260,16 @@ export function renderOutfit(): void {
                   const need = i === 0 ? '' : ` (ур. ${i} «${cat.achName}»)`;
                   const title = unlocked ? c.name : `${c.name}${need}`;
                   const on = current[cat.id] === c.hex;
-                  return `
+                  return html`
                   <button class="outfit-swatch ${on ? 'is-on' : ''} ${unlocked ? '' : 'is-locked'}"
-                    data-part="${cat.id}" data-color="${c.hex}" data-locked="${unlocked ? '0' : '1'}"
-                    title="${title}" aria-label="${title}" ${unlocked ? '' : 'disabled'}>
+                    title=${title} aria-label=${title} ?disabled=${!unlocked} @click=${() => pick(cat.id, c.hex)}>
                     <span style="background:${c.hex}"></span>
-                    ${unlocked ? '' : `<i class="outfit-lock" aria-hidden="true">${icon('lock-fill')}</i>`}
+                    ${unlocked ? '' : html`<i class="outfit-lock" aria-hidden="true">${icon('lock-fill')}</i>`}
                   </button>`;
-                }).join('')}
+                })}
               </div>
             </fieldset>`;
-            })
-            .join('')}
+          })}
         </div>
         <div class="outfit-right">
           <div class="outfit-preview-wrap">
@@ -263,31 +279,4 @@ export function renderOutfit(): void {
       </div>`,
     })
   );
-
-  overlay.querySelectorAll('.outfit-swatch').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (btn.getAttribute('data-locked') === '1') return;
-      const part = btn.getAttribute('data-part');
-      const color = btn.getAttribute('data-color');
-      if (!part || !color) return;
-      const next = { ...(G.outfit || loadOutfit()), [part]: color };
-      saveOutfit(next);
-      applyOutfit(next);
-      overlay
-        .querySelectorAll(`.outfit-swatch[data-part="${part}"]`)
-        .forEach((b) => b.classList.toggle('is-on', b === btn));
-    });
-  });
-
-  $('outfit-back').addEventListener('click', () => {
-    disposeOutfitPreview();
-    renderMainMenu();
-  });
-  $('outfit-reset').addEventListener('click', () => {
-    resetOutfit();
-    renderOutfit();
-  });
-
-  const canvas = document.getElementById('outfit-preview-canvas');
-  startOutfitPreview(canvas instanceof HTMLCanvasElement ? canvas : null);
 }

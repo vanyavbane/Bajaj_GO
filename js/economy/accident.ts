@@ -20,7 +20,6 @@ import { resetTrafficVehicle } from '../traffic/spawn.js';
 /** Случайность подсистемы «accident»: свой поток от зерна заезда. */
 const accidentRandom = runStream('accident');
 
-const $ = G.$;
 /** Машина-виновник, пока открыто окно аварии. */
 let pendingAccidentCar: TrafficCar | null = null;
 
@@ -61,41 +60,46 @@ export function handleAccident(car?: TrafficCar | null): void {
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
       aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
-      body:
-        note('Скорая — и едешь дальше, заказ сохранится.') +
-        (canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err')),
-      actions:
+      body: [
+        note('Скорая — и едешь дальше, заказ сохранится.'),
+        canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err'),
+      ],
+      actions: [
         button({
           id: 'acc-med',
           variant: 'primary',
           icon: 'hospital',
           label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
           disabled: !canPay,
-        }) + button({ id: 'acc-end', label: 'Закончить заезд' }),
+          onClick: payMedics,
+        }),
+        button({ label: 'Закончить заезд', onClick: () => endRun(impactSpeed) }),
+      ],
     }),
     'critical',
     { tone: 'danger' }
   );
+}
 
-  $('acc-med').addEventListener('click', () => {
-    if (G.bankPoints < MEDKIT_PRICE) return;
-    G.bankPoints -= MEDKIT_PRICE;
-    saveGarage();
-    clearAroundBike();
-    pendingAccidentCar = null;
-    G.accidentCooldown = 2.5;
-    G.speed = 0;
-    saveEco();
-    closeOverlayToGame();
-    showEcoToast(`−${rubles(MEDKIT_PRICE)}`, false, 'лекарства · заказ цел');
-  });
+/** Скорая оплачена: заезд и заказ продолжаются. */
+function payMedics(): void {
+  if (G.bankPoints < MEDKIT_PRICE) return;
+  G.bankPoints -= MEDKIT_PRICE;
+  saveGarage();
+  clearAroundBike();
+  pendingAccidentCar = null;
+  G.accidentCooldown = 2.5;
+  G.speed = 0;
+  saveEco();
+  closeOverlayToGame();
+  showEcoToast(`−${rubles(MEDKIT_PRICE)}`, false, 'лекарства · заказ цел');
+}
 
-  $('acc-end').addEventListener('click', () => {
-    pendingAccidentCar = null;
-    eco.order = null;
-    saveEco();
-    G.uiModal = false;
-    G.modalKind = '';
-    crashGame(impactSpeed);
-  });
+function endRun(impactSpeed: number): void {
+  pendingAccidentCar = null;
+  eco.order = null;
+  saveEco();
+  G.uiModal = false;
+  G.modalKind = '';
+  crashGame(impactSpeed);
 }

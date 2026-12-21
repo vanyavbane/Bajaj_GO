@@ -3,7 +3,6 @@
  * -------------------------------------------------------------------------
  * Чистые правила уровней и таблицы наград — js/engine/economy/seasonPass.ts.
  * ========================================================================= */
-import { icon } from '@bajajgo/design';
 import {
   SEASON_PASS_LEVELS,
   SEASON_PASS_LEVEL_DISTANCES,
@@ -19,6 +18,7 @@ import {
 } from './engine/economy/seasonPass.js';
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
+import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { saveGarage } from './catalog.js';
 import { saveBikeCustomization } from './customization/store.js';
@@ -41,33 +41,6 @@ let saveTimer = 0;
 
 function saveState(): void {
   writeJsonStorage(STORE_KEY, state);
-}
-
-let seasonToastEl: HTMLDivElement | null = null;
-let seasonToastTimer = 0;
-
-/** Небольшая плашка в стиле тоста достижений. */
-function showSeasonToast(title: string): void {
-  if (typeof document === 'undefined' || !title) return;
-  if (!seasonToastEl) {
-    seasonToastEl = document.createElement('div');
-    seasonToastEl.className = 'ach-toast season-toast';
-    seasonToastEl.innerHTML = `
-      <span class="ach-toast-cup" aria-hidden="true">${icon('trophy')}</span>
-      <span class="ach-toast-copy"><small>Сезонный пропуск</small><b class="ach-toast-title"></b></span>
-    `;
-    document.body.appendChild(seasonToastEl);
-  }
-  const titleEl = seasonToastEl.querySelector('.ach-toast-title');
-  if (titleEl) titleEl.textContent = title;
-  seasonToastEl.classList.remove('is-in', 'is-out');
-  void seasonToastEl.offsetWidth;
-  seasonToastEl.classList.add('is-in');
-  clearTimeout(seasonToastTimer);
-  seasonToastTimer = window.setTimeout(() => {
-    seasonToastEl?.classList.remove('is-in');
-    seasonToastEl?.classList.add('is-out');
-  }, 3200);
 }
 
 function syncUnlockedCosmetics(): void {
@@ -119,7 +92,7 @@ export function claimSeasonReward(levelOrKey: number | string): boolean {
   state.claimed[reward.key] = true;
   grantReward(reward);
   saveState();
-  showSeasonToast(`Уровень ${reward.level} · награда получена`);
+  showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${reward.level} · награда получена` });
   return true;
 }
 
@@ -135,13 +108,14 @@ function checkMonthlyReset(silent = false): boolean {
     state.claimed[reward.key] = true;
     grantReward(reward);
   }
-  if (pending.length) showSeasonToast(`Награды прошлого сезона: ${pending.length} · выданы`);
+  if (pending.length)
+    showToast({ kicker: 'Сезонный пропуск', title: `Награды прошлого сезона: ${pending.length} · выданы` });
   state.level = 0;
   state.progressM = 0;
   state.claimed = {};
   state.lastResetMonth = now;
   saveState();
-  if (hadProgress && !silent) showSeasonToast('Сезонный пропуск сброшен');
+  if (hadProgress && !silent) showToast({ kicker: 'Сезонный пропуск', title: 'Сезонный пропуск сброшен' });
   return true;
 }
 
@@ -153,7 +127,7 @@ function addSeasonMeters(meters: number): number {
   if (next.level === state.level && next.progressM === state.progressM) return 0;
   state.level = next.level;
   state.progressM = next.progressM;
-  if (next.opened > 0) showSeasonToast(`Уровень ${state.level} открыт`);
+  if (next.opened > 0) showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${state.level} открыт` });
   saveState();
   return delta;
 }

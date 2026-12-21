@@ -70,7 +70,6 @@
   /* --- BF3: цвет --- */
   --bf-bg-panel: #0b0f14;
   --bf-bg-overlay: rgba(10, 14, 20, 0.78);
-  --bf-bg-overlay-blur: rgba(10, 14, 20, 0.62);
   --bf-line: rgba(120, 160, 190, 0.35);
   --bf-line-soft: rgba(120, 160, 190, 0.24);
   --bf-line-strong: rgba(150, 200, 230, 0.65);
@@ -82,8 +81,6 @@
   --bf-signal-line: rgba(240, 180, 41, 0.55);
   --bf-danger: #e15b55;
   --bf-ok: #7fc97f;
-  --bf-ok-dim: rgba(127, 201, 127, 0.12);
-  --bf-ok-line: rgba(127, 201, 127, 0.45);
   --bf-text: #e8eef5;
   --bf-text-dim: #8fa3b8;
   --bf-text-mute: #5d7186;
@@ -125,25 +122,7 @@
   --fx-stick-border: #f4fbff;
 
   /* --- Совместимость со старыми именами пакета --- */
-  --ds-ink: var(--bf-bg-panel);
-  --ds-text: var(--bf-text);
-  --ds-text-dim: var(--bf-text-dim);
-  --ds-text-soft: #c6d3e0;
   --ds-gold: #fff59d;
-  --ds-warm: var(--bf-signal);
-  --ds-warm-strong: var(--bf-signal);
-  --ds-night: #0b0f14;
-  --ds-steel-0: #0e141c;
-  --ds-steel-1: #121a24;
-  --ds-steel-2: var(--bf-accent);
-  --ds-panel: var(--bf-bg-overlay);
-  --ds-panel-solid: #0e141c;
-  --ds-line: var(--bf-line);
-  --ds-danger: var(--bf-danger);
-  --ds-danger-line: rgba(225, 91, 85, 0.65);
-  --ds-meter: var(--bf-accent);
-  --ds-meter-mid: var(--bf-signal);
-  --ds-steel: rgba(15, 22, 30, 0.85);
 }
 
 /* =========================================================================
@@ -193,9 +172,6 @@
 :root.wa-dark {
   /* Шрифт и шкала — наши токены (см. выше). */
   --wa-font-family-body: var(--ds-font);
-  --wa-font-family-heading: var(--ds-font);
-  --wa-font-family-code: var(--bf-mono);
-  --wa-font-family-longform: var(--ds-font);
   --wa-font-size-2xs: var(--t-micro);
   --wa-font-size-xs: var(--t-caption);
   --wa-font-size-s: var(--t-small);
@@ -209,7 +185,6 @@
   --wa-font-weight-semibold: var(--w-semi);
   --wa-font-weight-action: var(--w-semi);
   --wa-font-weight-bold: var(--w-bold);
-  --wa-font-weight-heading: var(--w-bold);
   --wa-line-height-condensed: var(--lh-tight);
   --wa-line-height-normal: var(--lh-text);
 
@@ -234,7 +209,6 @@
   --wa-color-neutral-80: #b8c6d4;
   --wa-color-neutral-90: #d8e1ea;
   --wa-color-neutral-95: #e8eef5;
-  --wa-color-brand-05: #0b1a22;
   --wa-color-brand-10: #0f2530;
   --wa-color-brand-20: #183e52;
   --wa-color-brand-30: #1d4c65;
@@ -245,7 +219,6 @@
   --wa-color-brand-80: #a9dcf2;
   --wa-color-brand-90: #d4eef9;
   --wa-color-brand-95: #eaf7fc;
-  --wa-color-success-05: #0d1a12;
   --wa-color-success-10: #13241a;
   --wa-color-success-20: #183021;
   --wa-color-success-30: #2a5236;
@@ -256,7 +229,6 @@
   --wa-color-success-80: #a9dca9;
   --wa-color-success-90: #cfeccf;
   --wa-color-success-95: #e8f6e8;
-  --wa-color-warning-05: #1e170b;
   --wa-color-warning-10: #2a2010;
   --wa-color-warning-20: #3a2c13;
   --wa-color-warning-30: #6b5219;
@@ -267,7 +239,6 @@
   --wa-color-warning-80: #f5cf75;
   --wa-color-warning-90: #f9e4b3;
   --wa-color-warning-95: #fcf3dc;
-  --wa-color-danger-05: #1e0e0e;
   --wa-color-danger-10: #2c1414;
   --wa-color-danger-20: #3c1a19;
   --wa-color-danger-30: #6e2d2a;
@@ -279,13 +250,10 @@
   --wa-color-danger-90: #f5cbc9;
   --wa-color-danger-95: #fae6e5;
 
-  --wa-color-surface-raised: var(--wa-color-neutral-20);
   --wa-color-surface-default: var(--wa-color-neutral-10);
   --wa-color-surface-lowered: var(--wa-color-neutral-05);
-  --wa-color-surface-border: var(--bf-line);
   --wa-color-text-normal: var(--bf-text);
   --wa-color-text-quiet: var(--bf-text-dim);
-  --wa-color-text-link: var(--bf-accent);
   --wa-color-focus: var(--bf-accent);
   --wa-form-control-background-color: var(--wa-color-neutral-05);
   --wa-form-control-border-color: var(--bf-line);
@@ -336,38 +304,6 @@ wa-badge[variant="neutral"] {
 }
 
 /* Роли текста. Компоненты пакета берут их, разметка игры — тоже. */
-.t-kicker {
-  font-size: var(--t-caption);
-  font-weight: var(--w-semi);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--bf-text-dim);
-}
-.t-label {
-  font-size: var(--t-caption);
-  font-weight: var(--w-semi);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--bf-text-dim);
-}
-.t-value {
-  font-size: var(--t-value);
-  font-weight: var(--w-semi);
-  font-variant-numeric: tabular-nums;
-  color: var(--bf-text);
-}
-.t-body {
-  font-size: var(--t-body);
-  font-weight: var(--w-regular);
-  line-height: var(--lh-text);
-  color: var(--ds-text-soft);
-}
-.t-note {
-  font-size: var(--t-small);
-  font-weight: var(--w-regular);
-  line-height: var(--lh-text);
-  color: var(--bf-text-dim);
-}
 
 /* ---------- Кнопки ---------- */
 /* Экранные кнопки меню растягиваются на колонку. Лицо кнопки рисует Web Awesome. */
@@ -488,13 +424,6 @@ wa-callout.ds-callout {
   display: block;
   margin: 8px 0;
 }
-.ds-balance {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ---------- Поля, сегменты, статистика ---------- */
 .ds-field {
@@ -562,118 +491,9 @@ wa-callout.ds-callout {
 }
 
 /* ---------- Списки, теги, карточки ---------- */
-wa-button.ds-list {
-  display: block;
-  width: 100%;
-  margin: 0;
-}
-wa-button.ds-list::part(button) {
-  width: 100%;
-  height: auto;
-}
-wa-button.ds-list::part(label) {
-  white-space: normal;
-  text-align: left;
-}
-.ds-list-icon {
-  display: inline-flex;
-  align-items: center;
-}
-.ds-list-body {
-  flex: 1;
-  min-width: 0;
-}
-.ds-list-body b {
-  display: block;
-  font-size: var(--t-body);
-  overflow-wrap: anywhere;
-}
-.ds-list-body small {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--t-small);
-  line-height: var(--lh-text);
-}
-.ds-list-price {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.ds-rows {
-  display: grid;
-  gap: 8px;
-  margin: 10px 0;
-  padding: 0;
-  max-height: 52vh;
-  overflow-y: auto;
-  list-style: none;
-}
-.ds-rows > li {
-  margin: 0;
-  min-width: 0;
-}
 
 wa-badge.ds-tag {
   vertical-align: middle;
-}
-
-wa-card.ds-card {
-  display: block;
-}
-wa-card.ds-card::part(body) {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  text-align: left;
-}
-wa-card.ds-card-on {
-  --border-color: var(--wa-color-brand-50);
-}
-.ds-card-mark {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
-.ds-card-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ds-card-main header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.ds-card-main header b {
-  word-break: break-word;
-}
-.ds-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.ds-card-main small {
-  display: block;
-  word-break: break-word;
-}
-.ds-card-aside {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.ds-card-aside .ds-button {
-  margin-top: 0;
-}
-.ds-card-footer .ds-button {
-  margin-top: 4px;
 }
 .ds-swatches {
   display: flex;
@@ -733,22 +553,6 @@ wa-card.ds-card-on {
   font-style: italic;
   letter-spacing: -2px;
   line-height: 0.95;
-}
-.ds-logo-compact {
-  margin-bottom: 8px;
-}
-.ds-logo-compact .ds-logo {
-  font-size: 42px;
-  justify-content: center;
-}
-.ds-logo-compact .ds-speed span:nth-child(1) {
-  width: 22px;
-}
-.ds-logo-compact .ds-speed span:nth-child(2) {
-  width: 34px;
-}
-.ds-logo-compact .ds-speed span:nth-child(3) {
-  width: 16px;
 }
 .ds-logo-left {
   color: #f5f7fa;
@@ -941,28 +745,6 @@ wa-button.ds-choice::part(label) {
   .ds-logo-wrap {
     justify-content: flex-start;
   }
-
-  wa-card.ds-card::part(body) {
-    flex-direction: column;
-  }
-  .ds-card-main {
-    width: 100%;
-  }
-  .ds-card-main header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-  .ds-card-aside {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    flex-wrap: wrap;
-  }
-  .ds-card-aside .ds-button {
-    flex: 1 1 auto;
-  }
   .ds-swatch {
     width: 24px;
     height: 24px;
@@ -976,9 +758,6 @@ wa-button.ds-choice::part(label) {
   }
   .ds-stats {
     grid-template-columns: 1fr;
-  }
-  .ds-rows {
-    max-height: none;
   }
 
   .ds-inline,

@@ -1,185 +1,111 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
-import { button, check, inline, page, slider } from '@bajajgo/design';
+import { type Html, button, check, html, inline, page, slider } from '@bajajgo/design';
+import type { VisualSettings } from '../../game-state.d.ts';
+import { saveVisualSettings } from '../../postfx/visual.js';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
-import {
-  continueFromSettings,
-  fxState,
-  leaveSettings,
-  openSettingsScreen,
-  saveVisual,
-  setSettingsReturn,
-} from './chrome.js';
-import { clamp } from '../../engine/math.js';
-import { byId } from '../../el.js';
+import { continueFromSettings, leaveSettings, setSettingsReturn } from './chrome.js';
 
-const $ = G.$;
-
-interface EffectSliderSpec {
-  id: string;
-  valueId: string;
-  label: string;
-  hint?: string;
-  get: () => number;
-  set: (v: number) => void;
-}
-
-interface EffectPageSpec {
-  prefix: string;
+interface EffectPage {
   title: string;
   note: string;
-  enabled: () => boolean;
-  toggle: () => void;
-  reset: () => void;
-  sliders: EffectSliderSpec[];
-  extraHtml?: () => string;
-  bindExtra?: () => void;
+  toggle: 'motionBlur' | 'godRays';
+  defaults: () => Partial<VisualSettings>;
+  sliders: { key: 'motionBlurIntensity' | 'godRaysIntensity' | 'godRaysLength'; label: string; hint?: string }[];
+  extra?: (set: (patch: Partial<VisualSettings>) => void) => Html;
 }
 
-function renderEffectPage(spec: EffectPageSpec, backFn?: () => void, fromPause = false): void {
+function renderEffectPage(spec: EffectPage, back: () => void, fromPause: boolean): void {
   G.currentScreen = 'settings';
-  setSettingsReturn(backFn || (() => openSettingsScreen('lighting', 'menu')));
-  const p = spec.prefix;
-  const on = spec.enabled();
-  const rerender = () => renderEffectPage(spec, backFn, fromPause);
+  setSettingsReturn(back);
+  const v = G.visual;
+  const on = v[spec.toggle];
+  const save = (patch: Partial<VisualSettings>) => {
+    Object.assign(v, patch);
+    saveVisualSettings();
+  };
+  const set = (patch: Partial<VisualSettings>) => {
+    save(patch);
+    renderEffectPage(spec, back, fromPause);
+  };
 
   showScreen(
     'page',
     page({
       title: spec.title,
       crumb: 'Настройки',
-      backId: `${p}-back`,
+      onBack: leaveSettings,
       note: spec.note,
-      actions:
-        button({ id: `${p}-reset`, icon: 'arrow-counterclockwise', label: 'Сбросить' }) +
-        (fromPause ? button({ id: `${p}-continue`, variant: 'primary', icon: 'play-fill', label: 'Продолжить' }) : ''),
-      body: `<div class="ds-narrow">
-      ${inline('Включить эффект', button({ id: `${p}-toggle`, variant: 'compact', label: fxState(on), pressed: on }))}
-      ${spec.sliders
-        .map((s) =>
+      actions: [
+        button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: () => set(spec.defaults()) }),
+        fromPause
+          ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: continueFromSettings })
+          : '',
+      ],
+      body: html`<div class="ds-narrow">
+        ${inline(
+          'Включить эффект',
+          button({
+            variant: 'compact',
+            label: on ? 'Вкл' : 'Выкл',
+            pressed: on,
+            onClick: () => set({ [spec.toggle]: !on }),
+          })
+        )}
+        ${spec.sliders.map((s) =>
           slider({
-            id: s.id,
-            valueId: s.valueId,
             label: s.label,
+            hint: s.hint,
             min: 0,
             max: 100,
-            step: 1,
-            value: Math.round(s.get()),
             suffix: '%',
-            hint: s.hint,
+            value: v[s.key],
+            onInput: (value) => save({ [s.key]: value }),
           })
-        )
-        .join('')}
-      ${spec.extraHtml ? spec.extraHtml() : ''}
-    </div>`,
+        )}
+        ${spec.extra?.(set)}
+      </div>`,
     })
   );
-
-  for (const s of spec.sliders) {
-    const range = byId(s.id, HTMLInputElement);
-    const valEl = $(s.valueId);
-    range.addEventListener('input', () => {
-      const clamped = clamp(Number(range.value), 0, 100);
-      s.set(clamped);
-      valEl.textContent = String(Math.round(clamped));
-      saveVisual();
-    });
-  }
-  spec.bindExtra?.();
-  $(`${p}-toggle`).addEventListener('click', () => {
-    spec.toggle();
-    saveVisual();
-    rerender();
-  });
-  $(`${p}-reset`).addEventListener('click', () => {
-    spec.reset();
-    saveVisual();
-    rerender();
-  });
-  $(`${p}-back`).addEventListener('click', () => leaveSettings());
-  document.getElementById(`${p}-continue`)?.addEventListener('click', continueFromSettings);
 }
 
-export function renderMotionBlurSettings(backFn?: () => void, fromPause = false): void {
-  const v = G.visual;
+export function renderMotionBlurSettings(back: () => void, fromPause: boolean): void {
   renderEffectPage(
     {
-      prefix: 'mb',
       title: 'Motion blur',
       note: 'Кинематографичное размытие на скорости',
-      enabled: () => v.motionBlur,
-      toggle: () => {
-        v.motionBlur = !v.motionBlur;
-      },
-      reset: () => {
-        v.motionBlur = true;
-        v.motionBlurIntensity = v.weakDevice ? 36 : 60;
-        v.motionBlurComfort = false;
-      },
-      sliders: [
-        {
-          id: 'mb-range',
-          valueId: 'mb-val',
-          label: 'Интенсивность',
-          hint: 'с ~80 км/ч',
-          get: () => v.motionBlurIntensity,
-          set: (val) => {
-            v.motionBlurIntensity = val;
-          },
-        },
-      ],
-      extraHtml: () => check({ id: 'mb-comfort', label: 'Уменьшить укачивание', checked: v.motionBlurComfort }),
-      bindExtra: () => {
-        const comfort = byId('mb-comfort', HTMLInputElement);
-        comfort.addEventListener('change', () => {
-          v.motionBlurComfort = !!comfort.checked;
-          saveVisual();
-        });
-      },
+      toggle: 'motionBlur',
+      defaults: () => ({
+        motionBlur: true,
+        motionBlurIntensity: G.visual.weakDevice ? 36 : 60,
+        motionBlurComfort: false,
+      }),
+      sliders: [{ key: 'motionBlurIntensity', label: 'Интенсивность', hint: 'с ~80 км/ч' }],
+      extra: (set) =>
+        check({
+          label: 'Уменьшить укачивание',
+          checked: G.visual.motionBlurComfort,
+          onChange: (motionBlurComfort) => set({ motionBlurComfort }),
+        }),
     },
-    backFn,
+    back,
     fromPause
   );
 }
 
-export function renderGodRaysSettings(backFn?: () => void, fromPause = false): void {
-  const v = G.visual;
+export function renderGodRaysSettings(back: () => void, fromPause: boolean): void {
   renderEffectPage(
     {
-      prefix: 'gr',
       title: 'Лучи от солнца',
       note: 'God rays · световые лучи сквозь облака',
-      enabled: () => v.godRays,
-      toggle: () => {
-        v.godRays = !v.godRays;
-      },
-      reset: () => {
-        v.godRays = true;
-        v.godRaysIntensity = 55;
-        v.godRaysLength = 50;
-      },
+      toggle: 'godRays',
+      defaults: () => ({ godRays: true, godRaysIntensity: 55, godRaysLength: 50 }),
       sliders: [
-        {
-          id: 'gr-range',
-          valueId: 'gr-val',
-          label: 'Интенсивность',
-          get: () => v.godRaysIntensity,
-          set: (val) => {
-            v.godRaysIntensity = val;
-          },
-        },
-        {
-          id: 'gr-len',
-          valueId: 'gr-len-val',
-          label: 'Длина лучей',
-          get: () => v.godRaysLength,
-          set: (val) => {
-            v.godRaysLength = val;
-          },
-        },
+        { key: 'godRaysIntensity', label: 'Интенсивность' },
+        { key: 'godRaysLength', label: 'Длина лучей' },
       ],
     },
-    backFn,
+    back,
     fromPause
   );
 }

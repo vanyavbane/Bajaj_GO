@@ -18,6 +18,7 @@ import gore from './smoke/gore.mjs';
 import progression from './smoke/progression.mjs';
 import ramp from './smoke/ramp.mjs';
 import repair from './smoke/repair.mjs';
+import settings from './smoke/settings.mjs';
 import snapshot from './smoke/snapshot.mjs';
 import sound from './smoke/sound.mjs';
 import start from './smoke/start.mjs';
@@ -37,6 +38,7 @@ const STAGES = [
   ['звук', sound],
   ['управление', controls],
   ['авария', crash],
+  ['настройки', settings],
   ['снимок', snapshot],
 ];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));

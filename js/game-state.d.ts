@@ -743,10 +743,6 @@ export interface RoadsApi {
 export type { BiomeMix };
 
 declare global {
-  interface WaTabGroupElement extends HTMLElement {
-    active?: string;
-  }
-
   interface Window {
     __BAJAJ_AD_MANIFEST__?: {
       billboards?: unknown;

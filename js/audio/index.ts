@@ -218,7 +218,7 @@ export function initAudio() {
       if (!target || !(target instanceof Element)) return;
       const el = target.closest('wa-button, button, [role="button"], .ctrl');
       if (!el) return;
-      if (el.closest('[data-buy], [data-buy-upg], [data-toggle-upg], #fuel-fill, [data-service]')) return;
+      if (el.closest('[data-silent]')) return;
       playSfx('click');
     },
     true
