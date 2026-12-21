@@ -85,13 +85,13 @@ export function initCrossings(): (playerS: number) => void {
       const p = c.over.pose(c.overS);
       return Math.hypot(p.x - here.x, p.z - here.z) <= CROSSING_VIEW_M;
     });
-    // Земля зависит от всех дорог вокруг: ключ — пересечения и состав сети.
+    // Земля зависит от всех дорог вокруг: ключ — пересечения, состав сети и концы дорог.
     const next =
       near.map((c) => `${c.over.id}@${Math.round(c.overS)}/${c.under.id}`).join(',') +
       '|' +
       G.roads.net
         .all()
-        .map((r) => r.id)
+        .map((r) => `${r.id}:${r.to}`)
         .join(',');
     if (next === key) return;
     key = next;

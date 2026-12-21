@@ -138,10 +138,4 @@ export class RouteView {
     const hit = this.at(odo);
     return hit.road.biome(hit.s);
   }
-
-  /** Одометр, где дорога маршрута меняется после `odo`. Infinity, если впереди та же дорога. */
-  nextSeam(odo: number): number {
-    for (const leg of this.legs) if (leg.odoTo > odo) return leg.odoTo;
-    return Infinity;
-  }
 }

@@ -2,7 +2,6 @@
  * Узлы дорожного графа. Любая связь двух дорог — узел, и только узел.
  *
  *   Junction            — общее: какие дороги связывает, переводит ли ride, описание
- *   ├─ Continue         — шоссе кончилось, дальше прямо продолжение A'
  *   ├─ RampLink         — узел съезда: шоссе + съезд + вспомогательная полоса (rampLink.ts)
  *   │  ├─ Diverge       — отход: полоса торможения на A, на клине выбор
  *   │  └─ Merge         — въезд: разгонная полоса на B, конец съезда
@@ -14,7 +13,7 @@
  */
 
 import { headingDelta } from './path.ts';
-import type { Road } from './road.ts';
+import type { Road, Span } from './road.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
 /** Переход байка или машины с одной дороги на другую. */
@@ -32,7 +31,7 @@ export interface Pass extends Handoff {
   to: Road;
 }
 
-export type JunctionKind = 'continue' | 'diverge' | 'merge' | 'crossing';
+export type JunctionKind = 'diverge' | 'merge' | 'crossing';
 
 export abstract class Junction {
   abstract readonly kind: JunctionKind;
@@ -53,6 +52,9 @@ export abstract class Junction {
   /** Дороги, которые узел связывает. */
   abstract roads(): Road[];
 
+  /** Место узла на дороге `road`, метры её s. Дорогу нельзя обрезать, пока на этом отрезке есть живой узел. */
+  abstract spanOn(road: Road): Span;
+
   /**
    * Переводит ли узел ride с дороги `road`, которая за шаг прошла prevS → s при боковом lat.
    * Null — остаёмся на этой дороге.
@@ -68,42 +70,6 @@ export abstract class Junction {
 
   /** Строка для отладки: тип, дороги, ключевые s. */
   abstract describe(): string;
-}
-
-/** Шоссе кончилось: ride переходит на продолжение прямо с s = 0, lat не меняется. */
-export class Continue extends Junction {
-  protected override self(): AnyJunction {
-    return this;
-  }
-
-  readonly kind = 'continue';
-  readonly from: Road;
-  readonly endS: number;
-  readonly to: Road;
-
-  constructor(from: Road, endS: number, to: Road) {
-    super();
-    this.from = from;
-    this.endS = endS;
-    this.to = to;
-    this.attach();
-  }
-
-  roads(): Road[] {
-    return [this.from, this.to];
-  }
-
-  override pass(road: Road, _prevS: number, s: number): Pass | null {
-    return s < this.endS ? null : this.exitFrom(road);
-  }
-
-  override exitFrom(road: Road): Pass | null {
-    return road === this.from ? { fromS: this.endS, toS: 0, shift: 0, to: this.to } : null;
-  }
-
-  describe(): string {
-    return `continue ${this.from.id}@${this.endS.toFixed(0)} → ${this.to.id}`;
-  }
 }
 
 /** Запас пролёта за кромкой нижней дороги, метры: под ним ни откосов, ни насыпи. */
@@ -131,6 +97,12 @@ export class Crossing extends Junction {
 
   roads(): Road[] {
     return [this.over, this.under];
+  }
+
+  spanOn(road: Road): Span {
+    const at = road === this.over ? this.overS : this.underS;
+    const reach = this.reach(road);
+    return { from: at - reach, to: at + reach };
   }
 
   /** Высота проезжей части моста над нижней дорогой. */
@@ -179,4 +151,4 @@ export class Crossing extends Junction {
   }
 }
 
-export type AnyJunction = Continue | Diverge | Merge | Crossing;
+export type AnyJunction = Diverge | Merge | Crossing;

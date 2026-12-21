@@ -23,7 +23,7 @@ import { G } from '../../state.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
-import { OFF_ROUTE_S, chooseExitType, exitSideAt, seatStop, stopLane } from './placement.js';
+import { OFF_ROUTE_S, chooseExitType, clearStopS, exitSideAt, seatStop, stopLane } from './placement.js';
 import { runStream } from '../../engine/random.js';
 import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { clamp } from '../../engine/math.js';
@@ -63,9 +63,7 @@ export function updateStops(dt = 0): void {
     // Осталась на дороге, куда байк не поехал, и ушла из вида — или позади.
     const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
     if (stranded || (odo != null && odo < G.playerS - 50)) {
-      maxS += EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP);
-      // Остановка не встаёт в развязку: там полоса торможения и съезд.
-      for (let tries = 0; tries < 25 && G.roads.nearJunction(maxS, 80); tries++) maxS += 120;
+      maxS = clearStopS(maxS + EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP));
       e.side = exitSideAt(maxS);
       e.type = chooseExitType(maxS);
       e.used = false;
@@ -78,9 +76,7 @@ export function updateStops(dt = 0): void {
       // Развязку впереди сеть кладёт позже, чем встала остановка: если та
       // оказалась в развязке и ещё далеко, она переезжает дальше по маршруту.
       if (odo != null && odo - G.playerS > STOP_MOVE_AHEAD_M && G.roads.nearJunction(odo, 80)) {
-        let s = odo;
-        for (let tries = 0; tries < 25 && G.roads.nearJunction(s, 80); tries++) s += 120;
-        if (!seatStop(e, s)) continue;
+        if (!seatStop(e, clearStopS(odo))) continue;
       }
     }
     const zoneS = e.s - EXIT_ZONE_OFFSET;

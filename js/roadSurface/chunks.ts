@@ -19,7 +19,7 @@ import { refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road } from '../engine/road/road.js';
 import type { DecorSite } from '../game-state.d.ts';
-import { type RoadBounds, roadBounds } from '../roads/space.js';
+import { type RoadBounds, boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
 import { type ChunkDecor, buildChunk, buildDecor } from './chunk.js';
 
@@ -64,22 +64,6 @@ interface BuildJob {
   decor: boolean;
 }
 
-function chunkBox(road: Road, from: number, to: number): RoadBounds {
-  const box: RoadBounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-  for (let s = from; s <= to + 1e-6; s += 10) {
-    const p = road.pose(Math.min(s, to));
-    box.minX = Math.min(box.minX, p.x);
-    box.maxX = Math.max(box.maxX, p.x);
-    box.minZ = Math.min(box.minZ, p.z);
-    box.maxZ = Math.max(box.maxZ, p.z);
-  }
-  return box;
-}
-
-function near(a: RoadBounds, b: RoadBounds, pad: number): boolean {
-  return !(a.maxX + pad < b.minX || b.maxX + pad < a.minX || a.maxZ + pad < b.minZ || b.maxZ + pad < a.minZ);
-}
-
 function disposeGroup(parent: THREE.Group, child: THREE.Group): void {
   parent.remove(child);
   child.traverse((o) => {
@@ -93,12 +77,13 @@ export function initChunks(): (playerS: number) => void {
   G.scene.add(group);
   const chunks = new Map<string, ChunkEntry>();
 
-  /** От чего зависит кусок: узлы своей дороги и соседние дороги. */
-  function signature(road: Road, box: RoadBounds): string {
-    const parts: (string | number)[] = [road.junctions.length];
+  /** От чего зависит кусок: узлы своей дороги рядом с ним и куски соседних дорог. */
+  function signature(road: Road, from: number, box: RoadBounds): string {
+    const parts: (string | number)[] = [slabAt(road, from)?.links ?? 0];
     for (const other of G.roads.net.all()) {
       if (other === road) continue;
-      if (near(box, roadBounds(other), NEIGHBOR_M)) parts.push(other.id + ':' + other.junctions.length);
+      const beside = slabsNear(other, box, NEIGHBOR_M);
+      if (beside.length) parts.push(`${other.id}:${beside.reduce((sum, slab) => sum + slab.links, 0)}`);
     }
     return parts.join(',');
   }
@@ -180,14 +165,14 @@ export function initChunks(): (playerS: number) => void {
             builtAt: 0,
             dist,
             mesh: null,
-            box: chunkBox(road, from, to),
+            box: boundsOf(road, from, to),
           };
           chunks.set(key, c);
         }
         wanted.add(key);
         c.dist = dist;
         if (c.decor && c.decor.group) c.decor.group.visible = dist <= DECOR_VIEW_M;
-        c.sig = signature(road, c.box);
+        c.sig = signature(road, Math.max(from, road.from), c.box);
         if (c.built !== c.sig) queue.push({ c, dist, decor: false });
         // Декор строится на всю дальность кусков: дальние виды (река, берег) видны дальше домов.
         if (c.decorBuilt !== c.sig) decorQueue.push({ c, dist, decor: true });

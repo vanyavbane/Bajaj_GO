@@ -27,11 +27,15 @@ for (const c of dashCenters(-50, 50))
 assert(DASH_PERIOD_M > DASH_LEN_M, 'промежуток у штриха есть');
 
 /* ---------- Город: устоявшееся сечение ---------- */
-const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2600)]), [
-  { from: 0, biome: CITY },
-  { from: 800, biome: MKAD },
-  { from: 1700, biome: MOUNTAIN },
-]);
+const road = new Highway('h', {
+  path: Path.build({ x: 0, z: 0, heading: 0 }, [straight(2600)]),
+  stretches: [
+    { from: 0, biome: CITY },
+    { from: 800, biome: MKAD },
+    { from: 1700, biome: MOUNTAIN },
+  ],
+  bridge: null,
+});
 {
   const sec = road.section(100);
   const m = markingsOf(sec);
@@ -143,7 +147,7 @@ const road = new Highway('h', Path.build({ x: 0, z: 0, heading: 0 }, [straight(2
   });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const diverge = host.divergeHere()!;
+  const diverge = net.zonesOf(host.id)[0]!.laid!.diverge;
   let sawAux = false;
   let sawGore = false;
   let afterGore = false;

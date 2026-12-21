@@ -2,8 +2,8 @@
  * Вспомогательные полосы: то, что узел съезда надевает на шоссе.
  * Полоса торможения перед съездом (decel) и разгонная после въезда (accel).
  *
- * Полоса всегда лежит справа от хода: слева от попутных встречка. Она занимает отрезок [from, to] шоссе. Её ось — проекция оси
- * съезда на шоссе (её считает узел, rampLink.ts), ширина раскрывается из нуля
+ * Полоса всегда лежит справа от хода: слева от попутных встречка. Она занимает отрезок [from, to] шоссе. Её кромки — проекции кромок
+ * съезда на шоссе (их считает узел, rampLink.ts), ширина раскрывается из нуля
  * на клине. Между ходом и уже отошедшей полосой — залитый асфальтом зазор клина.
  * Сечение шоссе (Road.section) спрашивает отсюда, где кромка и где полоса.
  */
@@ -15,7 +15,7 @@ export const RAMP_SPEED = 60;
 
 /**
  * Вспомогательная полоса справа на отрезке [from, to] дороги-хозяина.
- * `center(s)` — смещение оси полосы, `open(s)` — доля ширины (клин растёт из нуля).
+ * `inner(s)` и `outer(s)` — ближняя к ходу и дальняя кромка полной полосы, `open(s)` — доля ширины (клин растёт из нуля).
  */
 export interface AuxLane {
   kind: 'decel' | 'accel';
@@ -23,9 +23,9 @@ export interface AuxLane {
   lanes: number;
   from: number;
   to: number;
-  width: number;
   speed: number;
-  center(s: number): number;
+  inner(s: number): number;
+  outer(s: number): number;
   open(s: number): number;
 }
 
@@ -47,11 +47,16 @@ export function goreOf(sec: Section): { from: number; to: number } | null {
 
 /** Полосы одной дороги. */
 export class AuxLanes {
-  private readonly lanes: AuxLane[] = [];
+  private lanes: AuxLane[] = [];
 
   add(aux: AuxLane, roadId: string): void {
     if (!(aux.to > aux.from)) throw new Error(`Дорога ${roadId}: пустая вспомогательная полоса`);
     this.lanes.push(aux);
+  }
+
+  /** Забывает полосы вне отрезка [from, to]: дорогу обрезали. */
+  trim(from: number, to: number): void {
+    this.lanes = this.lanes.filter((aux) => aux.to >= from && aux.from <= to);
   }
 
   at(s: number): AuxLane | null {
@@ -72,8 +77,8 @@ export class AuxLanes {
   /** Раскрытая часть полосы в точке s при кромке хода `edge`. */
   static span(aux: AuxLane, edge: number, s: number): AuxSpan {
     const open = Math.min(1, Math.max(0, aux.open(s)));
-    const inner = aux.center(s) - aux.width * 0.5;
-    const outer = inner + aux.width * open;
+    const inner = aux.inner(s);
+    const outer = inner + (aux.outer(s) - inner) * open;
     const left = Math.max(edge, inner);
     return { edge, left, right: Math.max(left, outer) };
   }

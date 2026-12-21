@@ -6,24 +6,24 @@ import { EXITS, exitForZone, hump, layInterchange, rampBlend } from './interchan
 /* ---------- Path ---------- */
 
 const line = Path.build({ x: 0, z: 0, heading: 0 }, [straight(100)]);
-assert(Math.abs(line.length - 100) < 1e-9, 'длина прямой — сумма кусков');
+assert(Math.abs(line.to - 100) < 1e-9, 'длина прямой — сумма кусков');
 const end = line.pose(100);
 assert(Math.abs(end.x) < 1e-9 && Math.abs(end.z + 100) < 1e-9, 'курс 0 идёт вдоль −Z');
 const right = line.embed(50, 3);
 assert(Math.abs(right.x - 3) < 1e-9, 'смещение вправо на курсе 0 — это +X');
 
 const arc = Path.build({ x: 0, z: 0, heading: 0 }, [bend(Math.PI / 2, 230)]);
-const arcEnd = arc.pose(arc.length);
+const arcEnd = arc.pose(arc.to);
 assert(Math.abs(headingDelta(0, arcEnd.heading) - Math.PI / 2) < 1e-3, 'поворот на 90° кончается курсом +X');
 assert(arcEnd.fx > 0.999, 'после поворота направо путь идёт по +X');
 assert(
   Math.abs(arc.pose(0).curvature) < 0.002 && Math.abs(arcEnd.curvature) < 0.002,
   'поворот начинается и кончается без рывка руля'
 );
-const peak = arc.pose(arc.length / 2).curvature;
+const peak = arc.pose(arc.to / 2).curvature;
 assert(peak > 0.009 && peak < 0.012, 'пик кривизны 1.5 · (π/2) / длина');
 
-for (let s = 5; s < arc.length; s += 17) {
+for (let s = 5; s < arc.to; s += 17) {
   for (const lat of [-6, 0, 4.2]) {
     const p = arc.embed(s, lat);
     const hit = arc.project(p.x, p.z);
@@ -34,7 +34,7 @@ for (let s = 5; s < arc.length; s += 17) {
   }
 }
 
-for (let s = 3; s < arc.length; s += 23) {
+for (let s = 3; s < arc.to; s += 23) {
   for (const lat of [-12, 0, 7.5]) {
     const p = arc.embed(s, lat);
     const full = arc.project(p.x, p.z);
@@ -48,7 +48,7 @@ for (let s = 3; s < arc.length; s += 23) {
 assert(arc.nearest(5000, 5000, 30) == null, 'дальняя точка: nearest пуст');
 
 const step = Path.build({ x: 0, z: 0, heading: 0 }, [sidestep(6, 90)]);
-const stepEnd = step.pose(step.length);
+const stepEnd = step.pose(step.to);
 assert(Math.abs(stepEnd.x - 6) < 0.05, 'перестроение сдвигает ось на заданные метры');
 assert(Math.abs(stepEnd.heading) < 1e-6, 'после перестроения курс прежний');
 
@@ -86,14 +86,14 @@ for (const spec of Object.values(EXITS)) {
       const { ramp } = ix;
 
       // Съезд поворачивает на угол типа и кончается в правой попутной B, по её курсу.
-      const end = ramp.pose(ramp.length);
+      const end = ramp.pose(ramp.to);
       assert(Math.abs(headingDelta(heading, end.heading) - spec.turn) < 0.5 * DEG, `${tag}: поворот съезда`);
       const onB = bPath.project(end.x, end.z);
       assert(Math.abs(onB.lat - b.lane) < 0.1, `${tag}: R приходит в правую попутную B (${onB.lat.toFixed(3)})`);
       assert(Math.abs(headingDelta(bPath.pose(onB.s).heading, end.heading)) < 0.5 * DEG, `${tag}: курс R и B`);
       assert(Math.abs(onB.s - ix.bMergeS) < 0.5, `${tag}: слияние на bMergeS`);
 
-      for (let s = 0; s <= ramp.length; s += 4) {
+      for (let s = 0; s <= ramp.to; s += 4) {
         const p = ramp.pose(s);
         const onA = hostPath.project(p.x, p.z);
         const nearB = bPath.project(p.x, p.z);
@@ -124,7 +124,7 @@ for (const spec of Object.values(EXITS)) {
         assert(y < 0.05, `${tag}: на концах развязки дороги на земле (${y.toFixed(3)})`);
       let grade = 0;
       for (const path of [hostPath, ramp])
-        for (let s = 0; s < path.length; s++) grade = Math.max(grade, Math.abs(path.y(s + 1) - path.y(s)));
+        for (let s = 0; s < path.to; s++) grade = Math.max(grade, Math.abs(path.y(s + 1) - path.y(s)));
       assert(grade < 0.07, `${tag}: уклон ${grade.toFixed(3)}`);
       assert(ix.clearS > ix.goreS + 100 && ix.clearS > hostS, `${tag}: развязка кончается за мостом`);
 

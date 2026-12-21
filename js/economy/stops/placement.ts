@@ -75,7 +75,7 @@ export function seatStop(e: ExitStop, odo: number): boolean {
     updateExitSign(e);
   }
   const at = G.roads.locate(odo);
-  if (at.s > at.road.length) {
+  if (at.s > at.road.to) {
     e.anchor = null;
     e.pendingS = odo;
     e.s = OFF_ROUTE_S;
@@ -94,6 +94,13 @@ export function seatStop(e: ExitStop, odo: number): boolean {
   G.roads.placeAtAnchor(e.group, e.anchor, 0);
   G.roads.placeAtAnchor(e.marker, e.zoneAnchor, 0.07);
   return true;
+}
+
+/** Ближайшее место не раньше `odo` вне развязки: там полоса торможения и съезд. */
+export function clearStopS(odo: number): number {
+  let s = odo;
+  for (let tries = 0; tries < 25 && G.roads.nearJunction(s, 80); tries++) s += 120;
+  return s;
 }
 
 function randomRestaurantType(): RestaurantExitType {
@@ -127,6 +134,7 @@ export function resetStops(): void {
     ? ['fuel', HOSPITAL_EXIT_TYPE, 'sto', restOrder[0], 'tuning']
     : ['fuel', restOrder[0], 'sto', restOrder[1], 'tuning'];
   for (let i = 0; i < exitPool.length; i++) {
+    s = clearStopS(s);
     const e = exitPool[i];
     let type = rotation[i % rotation.length];
     // Больница не встаёт в поле, горы или на вантовый мост: место остановки

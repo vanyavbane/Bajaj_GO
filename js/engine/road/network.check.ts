@@ -3,7 +3,7 @@ import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
 import { RoadNetwork, ZONE_M } from './network.ts';
 import type { Ride } from './network.ts';
 import { headingDelta } from './path.ts';
-import { overlapS } from './overlap.ts';
+import { freeSpan, overlapS } from './overlap.ts';
 import { Trip } from './trip.ts';
 import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
 
@@ -64,28 +64,44 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 /* ---------- Прямо через несколько развязок ---------- */
 {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
-  const plan0 = net.zoneOf(net.firstRoad().id);
+  const plan0 = net.zonesOf(net.firstRoad().id)[0];
   assert(plan0 != null, 'у первого шоссе есть план развязки');
   const run = drive(net, ZONE_M * 3.2, false);
-  assert(
-    run.kinds.length >= 2 && run.kinds.every((k) => k === 'continue'),
-    `прямо — только продолжения шоссе (${run.kinds.join(',')})`
-  );
-  assert(run.maxJump < 0.4, `прямо: байк не прыгает на стыках шоссе (${run.maxJump.toFixed(3)})`);
-  // Волны гаснут к стыкам, поэтому каждое новое шоссе начинается тем же курсом.
-  const startOfLast = net.get(run.ride.roadId).pose(0).heading;
-  assert(Math.abs(headingDelta(0, startOfLast)) < 1e-3, 'прямо: волны не копят поворот от шоссе к шоссе');
-  assert(run.biomes[0] === plan0!.choice.straight, 'прямо: следующий биом — левый слот развилки');
-  assert(net.get(run.ride.roadId).kind === 'highway', 'прямо: в конце байк на шоссе');
+  const road = net.firstRoad();
+  assert(run.kinds.length === 0 && run.ride.roadId === road.id, `прямо — одно и то же шоссе (${run.kinds.join(',')})`);
+  assert(run.maxJump < 0.4, `прямо: байк не прыгает (${run.maxJump.toFixed(3)})`);
+  const zones = net.zonesOf(road.id);
+  assert(zones.length >= 4 && road.to === zones.at(-1)!.endS, `шоссе выросло зонами (${zones.length})`);
+  for (let i = 1; i < zones.length; i++) {
+    const [prev, next] = [zones[i - 1]!, zones[i]!];
+    // Волны гаснут к развязке, поэтому каждый кусок начинается тем же курсом.
+    assert(Math.abs(headingDelta(0, road.pose(prev.endS).heading)) < 1e-3, 'волны не копят поворот от зоны к зоне');
+    assert(next.biome === prev.choice.straight, 'биом следующей зоны — левый слот развилки');
+    assert(road.biome(next.divergeS).to === next.biome, 'шоссе в зоне — её биома');
+    // Не меньше зоны; длиннее — когда волнам биома или вантовому мосту нужно место.
+    const apart = next.divergeS - prev.divergeS;
+    assert(apart > ZONE_M - 40 && apart < ZONE_M * 1.6, `развязки через ${apart.toFixed(0)} м`);
+  }
+  // Стыка нет: ось, курс, высота и кромки там, где куски сошлись, гладкие, как везде.
+  for (let s = road.from + 1; s < road.to; s++) {
+    const a = road.pose(s - 1);
+    const b = road.pose(s);
+    const bent = Math.abs(headingDelta(a.heading, b.heading));
+    const joint = zones.some((z) => Math.abs(z.endS - s) < 5);
+    assert(Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - 1) < 0.01 && bent < (joint ? 1e-3 : 0.06), `излом оси @${s}`);
+    assert(Math.abs(b.y - a.y) < (joint ? 1e-3 : 0.4), `ступенька @${s}`);
+    const [left, right] = [road.section(s - 1).coreRight, road.section(s).coreRight];
+    assert(Math.abs(left - right) < 0.2, `ступенька кромки @${s}`);
+  }
 }
 
 /* ---------- По съезду ---------- */
 {
   const net = new RoadNetwork({ start: { x: 40, z: -200, heading: 0.3 }, biome: MKAD, visits: zeros() });
   const host = net.firstRoad();
-  const plan0 = net.zoneOf(host.id)!;
+  const plan0 = net.zonesOf(host.id)[0]!;
   // Только до въезда в B и ещё немного по нему.
-  const run = drive(net, plan0.divergeS + plan0.ix.ramp.length + 200, true);
+  const run = drive(net, plan0.divergeS + plan0.ix.ramp.to + 200, true);
   assert(
     run.kinds[0] === 'diverge' && run.kinds[1] === 'merge',
     `съезд: сначала отход, потом въезд (${run.kinds.join(',')})`
@@ -104,7 +120,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
 
   // Камера позади видит шоссе A, пока байк в начале съезда.
   const net2 = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
-  const plan2 = net2.zoneOf(net2.firstRoad().id)!;
+  const plan2 = net2.zonesOf(net2.firstRoad().id)[0]!;
   const partial = drive(net2, plan2.goreS + 20, true);
   assert(net2.get(partial.ride.roadId).kind === 'ramp', 'байк уже на съезде');
   const back = partial.trip.behind(partial.ride, 45);
@@ -124,7 +140,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const plan = net.zoneOf(host.id)!;
+  const plan = net.zonesOf(host.id)[0]!;
   const before = host.section(plan.divergeS - 5);
   assert(
     before.lanes.every((lane) => lane.aux == null) && before.right === before.coreRight,
@@ -204,11 +220,23 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros() });
   const run = drive(net, ZONE_M * 2.5, false);
   const keep = run.trip.roadIds();
-  const here = net.poseOf(run.ride);
+  const road = net.firstRoad();
+  const mark = road.pose(run.ride.s - 300);
+  const { to } = road;
   const before = net.all().length;
-  const dropped = net.prune(keep, run.ride.roadId, here.x, here.z, 700);
+  const dropped = net.prune(keep, run.ride, 700);
   assert(dropped.length > 0 && net.all().length === before - dropped.length, 'дальние дороги выбрасываются');
   for (const id of keep) assert(net.has(id), 'дорога маршрута остаётся');
+  // Хвост шоссе позади отрезан, а метры s и точки у оставшегося куска прежние.
+  assert(road.from > 500 && road.from <= run.ride.s - 700, `хвост отрезан не там (${road.from})`);
+  const same = road.pose(run.ride.s - 300);
+  assert(road.to === to && Math.hypot(same.x - mark.x, same.z - mark.z) < 1e-9, 'обрезка сдвинула дорогу');
+  const hit = road.path.nearest(mark.x, mark.z, 5);
+  assert(hit != null && Math.abs(hit.s - (run.ride.s - 300)) < 0.01, 'nearest() после обрезки — в тех же метрах');
+  assert(
+    net.zonesOf(road.id).every((z) => z.endS >= road.from),
+    'зоны позади обрезки забыты'
+  );
   assert(
     net.junctions.every((j) => j.roads().every((road) => net.has(road.id))),
     'узлы без дорог уходят'
@@ -241,8 +269,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
     }
     ride = moved.ride;
     if (i % 25 === 0) {
-      const p = net.poseOf(ride);
-      net.prune(trip.roadIds(), ride.roadId, p.x, p.z, 1400);
+      net.prune(trip.roadIds(), ride, 1400);
       assert(net.has(ride.roadId), `чистка выбросила дорогу байка ${ride.roadId}`);
       for (const j of net.junctions) {
         assert(
@@ -267,13 +294,12 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
     const trip = new Trip(net, ride);
     let known = '';
     for (let d = 0; d < ZONE_M * 12; d += 10) {
-      const zone = net.zoneOf(ride.roadId);
+      const zone = net.zonesOf(ride.roadId).find((z) => z.endS > ride.s);
       const wantExit = !zone || mode === 'exit' || (mode === 'even' ? zone.zone % 2 === 0 : zone.zone % 4 > 1);
       const moved = net.travel({ ...ride, lat: targetLat(net, ride, wantExit) }, 10);
       for (const event of moved.events) trip.record(event);
       ride = moved.ride;
-      const p = net.poseOf(ride);
-      if (d % 100 === 0) net.prune(trip.roadIds(), ride.roadId, p.x, p.z, 1400);
+      if (d % 100 === 0) net.prune(trip.roadIds(), ride, 1400);
       const ids = net
         .all()
         .map((road) => road.id)
@@ -291,7 +317,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
   const host = net.firstRoad();
   const before = net.describe();
-  net.advance({ roadId: host.id, s: 0, lat: 0 }, host.length + 500);
+  net.advance({ roadId: host.id, s: 0, lat: 0 }, host.to + 500);
   assert(net.describe() === before, 'advance машины или прогноза не кладёт развязок');
   net.travel({ roadId: host.id, s: 0, lat: 0 }, 5);
   assert(net.describe() !== before, 'байк подъехал — развязка положена');
@@ -311,10 +337,9 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
     .all()
     .map((road) => road.id)
     .filter((id) => !known.has(id));
-  assert(laidAhead.length === 3, 'развязка B: съезд, шоссе и продолжение');
-  const p = ramp.pose(300);
+  assert(laidAhead.length === 2, 'развязка B: съезд и шоссе');
   // B уже в списке «оставить» — обход всё равно должен пройти сквозь него к его развязке.
-  const dropped = net.prune(new Set([host.id, ramp.id, b.id]), ramp.id, p.x, p.z, 1400);
+  const dropped = net.prune(new Set([host.id, ramp.id, b.id]), { roadId: ramp.id, s: 300, lat: 0 }, 1400);
   assert(
     laidAhead.every((id) => net.has(id)),
     `развязка впереди не выброшена (выброшено ${dropped.join(',')})`
@@ -326,16 +351,17 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const BRIDGE = biomeIndexOf('cable_bridge');
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: BRIDGE, visits: zeros() });
   const road = net.firstRoad();
-  const plan = net.zoneOf(road.id)!;
-  assert(road.bridge != null && road.bridge.to - road.bridge.from === 600, 'у шоссе моста пролёт 600 м');
-  assert(plan.divergeS > road.bridge!.to + 200, 'развязка стоит после моста');
+  const plan = net.zonesOf(road.id)[0]!;
+  const bridge = road.bridges[0]!;
+  assert(road.bridges.length === 1 && bridge.to - bridge.from === 600, 'у шоссе моста пролёт 600 м');
+  assert(plan.divergeS > bridge.to + 200, 'развязка стоит после моста');
   assert(
-    road.bridgeWeight(road.bridge!.from + 100) === 1 && road.bridgeWeight(road.bridge!.from - 60) === 0,
+    road.bridgeWeight(bridge.from + 100) === 1 && road.bridgeWeight(bridge.from - 60) === 0,
     'на пролёте вес 1, на берегу 0'
   );
-  assert(Math.abs(road.bridgeWeight(road.bridge!.from - 25) - 0.5) < 1e-9, 'въезд на мост плавный');
+  assert(Math.abs(road.bridgeWeight(bridge.from - 25) - 0.5) < 1e-9, 'въезд на мост плавный');
   const city = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: biomeIndexOf('city'), visits: zeros() });
-  assert(city.firstRoad().bridge == null, 'у обычного шоссе моста нет');
+  assert(city.firstRoad().bridges.length === 0, 'у обычного шоссе моста нет');
 }
 
 /* ---------- План ---------- */
@@ -365,51 +391,33 @@ log('network ok');
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const found = host.divergeHere();
-  assert(found != null, 'шоссе знает свой отход');
-  const diverge = found!;
-  const ramp = diverge.ramp;
-  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
-  assert(merge != null && merge.kind === 'merge' && merge.host.mergeHere() === merge, 'шоссе B знает свой въезд');
-  if (merge.kind !== 'merge') throw new Error('unreachable');
+  const { diverge, merge, ramp, crossing } = net.zonesOf(host.id)[0]!.laid!;
+  assert(host.junctions.includes(diverge) && host.junctions.includes(crossing), 'шоссе знает свой отход и мост');
+  assert(ramp.junctions.includes(merge) && merge.host.junctions.includes(merge), 'съезд и шоссе B знают свой въезд');
   // Съезд — отдельное полотно только между клином и разгонной полосой.
   const span = ramp.drivable();
   assert(
     Math.abs(span.from - diverge.rampFrom) < 1e-9 && Math.abs(span.to - merge.rampEnd) < 1e-9,
     'полотно съезда: от клина до разгонной'
   );
-  assert(host.drivable().from === 0 && host.drivable().to === host.length, 'шоссе — полотно целиком');
+  assert(host.drivable().from === 0 && host.drivable().to === host.to, 'шоссе — полотно целиком');
   // Пролёт: верхняя дорога видит его над точкой пересечения, нижняя — под ним.
-  const crossing = host.crossings()[0];
-  assert(crossing != null && host.overpassAt(crossing.overS) === crossing, 'пролёт над нижним шоссе');
+  assert(host.overpassAt(crossing.overS) === crossing, 'пролёт над нижним шоссе');
   assert(host.overpassAt(crossing.overS + 300) == null, 'вдали от моста пролёта нет');
   assert(
     crossing.under.crossingAt(crossing.underS) === crossing && crossing.under.overpassAt(crossing.underS) == null,
     'нижнее шоссе под мостом, а не на пролёте'
   );
-  // Продолжение прямо — тоже узел, и на конце шоссе ride переходит через него.
-  const onward = host.junctions.find((j) => j.kind === 'continue')!;
-  assert(onward != null, 'продолжение прямо — узел');
-  const plan = net.zoneOf(host.id)!;
-  const moved = net.travel({ roadId: host.id, s: plan.endS - 1, lat: 0 }, 2);
+  // Большой шаг по соседней полосе проезжает мимо первого клина и не пропускает второй.
+  const plan = net.zonesOf(host.id)[0]!;
+  net.layInterchange(host.id);
+  const next = net.zonesOf(host.id)[1]!;
+  const from: Ride = { roadId: host.id, s: plan.goreS + 1, lat: 40 };
+  const jumped = net.travel(from, next.goreS + 20 - from.s);
   assert(
-    moved.events[0]?.kind === 'continue' && moved.ride.roadId === onward.roads()[1]?.id,
-    'конец шоссе ведёт на продолжение'
-  );
-  // Хвост того же шага уже за носом клина следующей развязки. Вход на новую
-  // дорогу — s = 0, поэтому клин этого шага не пропускается.
-  const next = onward.kind === 'continue' ? onward.to : null;
-  const nextPlan = next ? net.zoneOf(next.id) : null;
-  assert(next != null && nextPlan != null, 'у продолжения есть своя развязка');
-  if (next == null || nextPlan == null) throw new Error('unreachable');
-  const pastGore = nextPlan.goreS + 20;
-  const jumped = net.travel({ roadId: host.id, s: plan.endS - 1, lat: 40 }, pastGore + 1);
-  assert(jumped.events[0]?.kind === 'continue', 'большой шаг сначала кончает шоссе');
-  assert(
-    jumped.events.some((event) => event.kind === 'diverge' && event.from === next.id),
+    jumped.events.length === 1 && jumped.events[0]!.kind === 'diverge' && jumped.ride.roadId === next.laid!.ramp.id,
     `большой шаг не пропускает клин следующей развязки (${jumped.events.map((event) => event.kind).join(',')})`
   );
-  assert(net.get(jumped.ride.roadId).kind === 'ramp', 'после этого клина байк на съезде');
   // Снимок для отладки перечисляет все дороги и узлы.
   const dump = net.describe();
   assert(
@@ -437,13 +445,13 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
     return Math.max(Math.abs(dx * p.fx + dz * p.fz), Math.abs(dx * p.rx + dz * p.rz)) < g.half;
   };
   for (const road of net.all()) {
-    for (let s = 0; s <= road.length; s += 2) {
+    for (let s = road.from; s <= road.to; s += 2) {
       const q = road.pose(s);
       if (inside(q))
         assert(q.y >= g.y, `${BIOMES[biome]!.id}: ${road.id}@${s} на ${q.y.toFixed(2)} м — под землёй развязки`);
     }
   }
-  const ramp = host.divergeHere()!.ramp;
+  const ramp = net.zonesOf(host.id)[0]!.laid!.ramp;
   for (let s = ramp.drivable().from; s <= ramp.drivable().to; s += 5) {
     assert(
       inside(ramp.pose(s)),
@@ -452,46 +460,46 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   }
 }
 
-/* ---------- Стыки: трафик видит через них и встречные через них едут ---------- */
+/* ---------- Трафик видит вперёд через узлы ---------- */
 {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const straight = host.junctions.find((j) => j.kind === 'continue')!;
-  const end = straight.endS;
-  const next = straight.to;
-
-  // Встречная: назад через стык на прошлое шоссе, мировая точка не прыгает.
-  const over: Ride = { roadId: next.id, s: 3, lat: -4 };
-  const back = net.retreat(over, 10);
-  assert(
-    back.roadId === host.id && Math.abs(back.s - (end - 7)) < 1e-6,
-    `встречная за стыком: ${JSON.stringify(back)}`
-  );
-  const seamGap = Math.hypot(host.embed(end, -4).x - next.embed(0, -4).x, host.embed(end, -4).z - next.embed(0, -4).z);
-  assert(seamGap < 0.05, `стык разошёлся на ${seamGap.toFixed(3)} м`);
-  assert(net.retreat({ roadId: host.id, s: 3, lat: -4 }, 10).s < 0, 'до первого шоссе дорог нет');
-
+  const zone = net.zonesOf(host.id)[0]!;
+  const { ramp, merge } = zone.laid!;
   // Точка впереди: метры хода по кускам совпадают с тем, куда приедет машина.
-  const reach = (from: Ride, dir: 1 | -1, look: number): void => {
-    const path = net.lookAlong(from, dir, look);
-    const goal = dir > 0 ? net.advance(from, look).ride : net.retreat(from, look);
+  const reach = (from: Ride, look: number): void => {
+    const path = net.lookAhead(from, look);
+    const goal = net.advance(from, look).ride;
     const last = path[path.length - 1]!;
     assert(path.length === 2 && last.roadId === goal.roadId, `кусков ${path.length}, последний ${last.roadId}`);
-    const metres = last.at + (goal.s - last.s) * dir;
+    const metres = last.at + goal.s - last.s;
     // На клине съезд повёрнут к шоссе: у точек с разным lat метры расходятся сантиметров на тридцать.
     assert(Math.abs(metres - look) < 0.5, `до цели ${metres.toFixed(2)} м вместо ${look}`);
   };
-  const outer = targetLat(net, { roadId: host.id, s: end - 20, lat: 0 }, true);
-  reach({ roadId: host.id, s: end - 20, lat: outer }, 1, 45);
-  reach({ roadId: next.id, s: 20, lat: -4 }, -1, 45);
-  const zone = net.zoneOf(host.id)!;
   const onExit: Ride = { roadId: host.id, s: zone.goreS - 20, lat: 0 };
-  reach({ ...onExit, lat: targetLat(net, onExit, true) }, 1, 45);
-  const ramp = host.divergeHere()!.ramp;
-  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
-  reach({ roadId: ramp.id, s: merge.rampEnd - 20, lat: 0 }, 1, 45);
-  log('стыки в обе стороны: ok');
+  reach({ ...onExit, lat: targetLat(net, onExit, true) }, 45);
+  reach({ roadId: ramp.id, s: merge.rampEnd - 20, lat: 0 }, 45);
+}
+
+/* ---------- Старая ветка уступает место, но не исчезает рядом с байком ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
+  const road = net.firstRoad();
+  const { x, z, heading } = road.pose(700);
+  const across = new RoadNetwork({
+    start: { x: x - 700, z, heading: heading + Math.PI / 2 },
+    biome: MKAD,
+    visits: zeros(),
+  }).firstRoad();
+  const at = overlapS(road, across);
+  assert(at != null && at > 600 && at < 800, `поперечное шоссе найдено (${at})`);
+  const free = freeSpan(road, 200, [across]);
+  assert(
+    free != null && free.from === road.from && free.to < at! && free.to > at! - 20,
+    'свободный кусок — до пересечения'
+  );
+  assert(freeSpan(road, at! + 6, [across]) == null, 'занятая точка свободного куска не даёт');
 }
 
 /* ---------- Развязка как место: одно правило для игры и полотна ---------- */
@@ -499,17 +507,17 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });
   const host = net.firstRoad();
   net.layInterchange(host.id);
-  const zone = net.zoneOf(host.id)!;
-  const ramp = host.divergeHere()!.ramp;
-  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
+  const zone = net.zonesOf(host.id)[0]!;
+  const ramp = net.zonesOf(host.id)[0]!.laid!.ramp;
+  const merge = zone.laid!.merge;
   const b = merge.host;
   assert(!net.inJunction(host, 100), 'начало шоссе — не развязка');
   assert(
     net.inJunction(host, zone.goreS) && net.inJunction(host, host.crossings()[0]!.overS),
     'клин и мост — развязка'
   );
-  assert(net.inJunction(ramp, 10) && net.inJunction(ramp, ramp.length - 10), 'весь съезд — развязка');
-  assert(!net.inJunction(host, host.length + 50), 'за концом дороги — не развязка');
+  assert(net.inJunction(ramp, 10) && net.inJunction(ramp, ramp.to - 10), 'весь съезд — развязка');
+  assert(!net.inJunction(host, host.to + 50), 'за концом дороги — не развязка');
   const hostTo = merge.hostTo;
   assert(
     net.inJunction(b, hostTo - 5) && !net.inJunction(b, hostTo + 50),

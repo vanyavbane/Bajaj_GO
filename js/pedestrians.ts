@@ -103,14 +103,16 @@ export function updatePedestrians(dt: number, now: number): void {
     ped.roadS += ped.walkSpeed * dt;
     let p = road.pose(ped.roadS);
     const behind = (p.x - bike.x) * ahead.fx + (p.z - bike.z) * ahead.fz < -30;
-    if (behind || Math.hypot(p.x - bike.x, p.z - bike.z) > PED_VIEW_M || ped.roadS < 0 || ped.roadS > road.length) {
+    if (behind || Math.hypot(p.x - bike.x, p.z - bike.z) > PED_VIEW_M || ped.roadS < road.from || ped.roadS > road.to) {
       respawn(ped, i);
       road = net.get(ped.roadId);
       p = road.pose(ped.roadS);
     }
     const mix = road.biome(ped.roadS);
     const cw = cityWeightOf(mix);
-    const visible = cw > 0.05 && road.kind !== 'ramp';
+    // У съезда тротуара нет: справа в развязке пешеходы не ходят.
+    const offWalk = road.kind === 'ramp' || (ped.side > 0 && net.inJunction(road, ped.roadS));
+    const visible = cw > 0.05 && !offWalk;
     ped.group.visible = visible;
     if (!visible) continue;
 

@@ -10,7 +10,7 @@ import type { Road } from '../engine/road/road.js';
 import { G } from '../state.js';
 import { world } from './world.js';
 
-type NetworkZone = NonNullable<ReturnType<RoadNetwork['zoneOf']>>;
+type NetworkZone = ReturnType<RoadNetwork['zonesOf']>[number];
 
 export interface UpcomingInterchange {
   zone: NetworkZone;
@@ -32,13 +32,13 @@ export interface UpcomingInterchange {
 export function interchange(): UpcomingInterchange | null {
   const { net, route } = world;
   if (!net) return null;
-  for (const leg of route.all()) {
-    const zone = net.zoneOf(leg.road.id);
-    if (!zone) continue;
+  const zones = route.all().flatMap((leg) => net.zonesOf(leg.road.id).map((zone) => ({ leg, zone })));
+  for (const { leg, zone } of zones) {
     // Одометр точки шоссе на этом участке маршрута.
     const odoAt = (s: number) => leg.odoFrom + (s - leg.sFrom);
     const gore = odoAt(zone.goreS);
-    if (gore < G.playerS) continue;
+    // За концом участка шоссе маршрута нет: байк уходит с него на съезд раньше.
+    if (gore < G.playerS || gore > leg.odoTo + 1) continue;
     const onRamp = route.all().some((l) => l.road.kind === 'ramp' && l.odoFrom <= gore + 1 && l.odoTo > gore);
     return {
       zone,
@@ -49,7 +49,7 @@ export function interchange(): UpcomingInterchange | null {
       exiting: onRamp,
       host: leg.road,
       goreS: zone.goreS,
-      ramp: leg.road.divergeHere()?.ramp ?? null,
+      ramp: zone.laid?.ramp ?? null,
       rampGoreS: zone.ix.goreS,
     };
   }

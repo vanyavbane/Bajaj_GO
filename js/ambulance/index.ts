@@ -201,7 +201,7 @@ export function startAmbulance(): void {
     AMBULANCE_SPAWN_AHEAD_MIN_M +
     ambulanceRandom() * (AMBULANCE_SPAWN_AHEAD_MAX_M - AMBULANCE_SPAWN_AHEAD_MIN_M);
   const at = G.roads.locate(spawnS);
-  const place = at.s > at.road.length ? G.roads.locate(G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M) : at;
+  const place = at.s > at.road.to ? G.roads.locate(G.playerS + AMBULANCE_SPAWN_AHEAD_MIN_M) : at;
   const lane = pickLane(coreLanes(place.road, place.s));
   if (!lane) return;
 
@@ -209,7 +209,7 @@ export function startAmbulance(): void {
   let roadS = place.s;
   for (let i = 0; i < 4; i++) {
     if (isLaneClear(place.road.id, roadS, lane.offset, 9)) break;
-    roadS = Math.min(place.road.length - 1, roadS + 6);
+    roadS = Math.min(place.road.to - 1, roadS + 6);
   }
 
   const s = G.roads.odoOf(place.road.id, roadS);

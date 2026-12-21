@@ -108,8 +108,7 @@ function pruneNetwork(): void {
   if (!net || !trip || !ride) return;
   const keep = trip.roadIds();
   for (const leg of world.route.all()) keep.add(leg.road.id);
-  const p = world.route.embed(G.playerS, G.laneOffset);
-  const dropped = net.prune(keep, ride.roadId, p.x, p.z, KEEP_RADIUS_M);
+  const dropped = net.prune(keep, ride, KEEP_RADIUS_M);
   if (dropped.length) logPrune({ odo: Math.round(odo()), current: ride.roadId, kept: [...keep], dropped });
 }
 

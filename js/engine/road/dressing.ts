@@ -9,6 +9,7 @@
  */
 
 import { biomeIndexOf } from '../world/biomes.ts';
+import { smoothstep } from './path.ts';
 import type { BiomeMix } from './road.ts';
 
 const CURB_WIDTH_M = 0.35;
@@ -68,6 +69,18 @@ export function sidewalkSpan(edge: number, side: -1 | 1, cw: number): DressSpan 
   const a = edge + side * CURB_WIDTH_M * cw;
   const b = a + side * SIDEWALK_WIDTH_M * cw;
   return { from: Math.min(a, b), to: Math.max(a, b) };
+}
+
+/** На столько метров тротуар сужается перед носом клина и расширяется за ним. */
+const WALK_TAPER_M = 24;
+
+/**
+ * Вес тротуара у развязки: он сходит на нет к носу клина (`toNose` метров до него)
+ * и не шире свободного места `free` до чужого асфальта. Обрыва поперёк нет.
+ */
+export function walkWeight(cw: number, toNose: number, free: number): number {
+  const room = (free - 1) / (CURB_WIDTH_M + SIDEWALK_WIDTH_M);
+  return Math.max(0, Math.min(cw, room, cw * smoothstep(toNose / WALK_TAPER_M)));
 }
 
 /** Ось балки отбойника. */
