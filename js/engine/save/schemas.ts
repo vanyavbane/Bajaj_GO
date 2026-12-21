@@ -41,7 +41,10 @@ export interface OrderData {
 export const OwnedBikes: v.GenericSchema<unknown, string[]> = v.array(v.string());
 
 /** Цвет кузова по id мотоцикла: 0xRRGGBB. */
-export const BikeColors: v.GenericSchema<unknown, Record<string, number>> = v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffffff)));
+export const BikeColors: v.GenericSchema<unknown, Record<string, number>> = v.record(
+  v.string(),
+  v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffffff))
+);
 
 /** Тюнинг по id мотоцикла: купленные и установленные детали. */
 export const BikeTuning = v.record(
@@ -70,7 +73,6 @@ export const Order = v.nullable(
     penaltyApplied: v.optional(v.boolean(), false),
   })
 ) as v.GenericSchema<unknown, OrderData | null>;
-
 
 /** Результат проверки: данные по схеме или причина, почему не подошли. */
 export type Checked<T> = { ok: true; value: T; reason?: undefined } | { ok: false; value?: undefined; reason: string };

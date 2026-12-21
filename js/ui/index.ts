@@ -7,7 +7,9 @@
  *   shop.ts               — магазин мотоциклов, тюнинг, покраска
  *   outfitScreen.ts       — экипировка и 3D-предпросмотр гонщика
  *   achievementsScreen.ts — сетка достижений
- *   achievementToast.ts   — всплывающий тост нового достижения
+ *   toast.ts              — всплывающая плашка награды
+ *   runEnd.ts             — общий конец заезда: авария и выход в меню
+ *   screen.ts             — показ экрана и «Назад»
  *   settings/             — вкладки, подэкраны эффектов и возврат назад
  * ========================================================================= */
 import { resetRun } from '../engine/ride/rules.js';
@@ -16,10 +18,8 @@ import { START_LANE } from '../roads/drive.js';
 
 export function initUi(): void {
   G.keys = { left: false, right: false, gas: false, brake: false };
-  G.currentScreen = 'main';
   G.started = false;
   G.ended = false;
   G.lastTime = performance.now();
   resetRun(G, START_LANE);
-
 }

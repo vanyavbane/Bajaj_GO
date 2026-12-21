@@ -1,10 +1,8 @@
-import { assert } from '../check.ts';
+import { assert, assertNear, log } from '../check.ts';
 /**
  * Звук: настройки, кривые двигателя/ветра/дождя и ограничение повторов SFX.
  * Проверки чистые: не трогают DOM, WebAudio и localStorage браузера.
  */
-declare const console: { log(message: string): void };
-
 import {
   AUDIO_BUS_KEYS,
   AUDIO_FILES,
@@ -35,11 +33,6 @@ import {
   type AudioStorage,
 } from './audio.ts';
 
-
-function near(a: number, b: number, message: string, eps = 1e-9): void {
-  assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
-}
-
 /* ---------- Настройки ---------- */
 
 assert(AUDIO_BUS_KEYS.length === 6, 'ровно шесть шин');
@@ -57,7 +50,9 @@ assert(parseSoundOn(null, null) === true, 'пустые ключи — звук 
 const memory = new Map<string, string>();
 const storage: AudioStorage = {
   getItem: (key) => memory.get(key) ?? null,
-  setItem: (key, value) => { memory.set(key, value); },
+  setItem: (key, value) => {
+    memory.set(key, value);
+  },
 };
 const fresh = readAudioSettings(storage);
 assert(JSON.stringify(fresh) === JSON.stringify({ ...DEFAULT_AUDIO_SETTINGS }), 'пустое хранилище даёт дефолты');
@@ -85,8 +80,12 @@ const serializedB = JSON.stringify(settingsToStorage(saved));
 assert(serializedA === serializedB, 'сериализация стабильна');
 
 const brokenStorage: AudioStorage = {
-  getItem: () => { throw new Error('denied'); },
-  setItem: () => { throw new Error('denied'); },
+  getItem: () => {
+    throw new Error('denied');
+  },
+  setItem: () => {
+    throw new Error('denied');
+  },
 };
 assert(readAudioSettings(brokenStorage).engine === 70, 'закрытый localStorage не ломает чтение');
 saveAudioSettings(brokenStorage, saved);
@@ -108,32 +107,41 @@ for (const key of ['city_day', 'city_night', 'wind_high_speed'] as const) {
 for (const key of ['rain_loop', 'thunder_01', 'thunder_02', 'thunder_03'] as const) {
   assert(AUDIO_FILES[`weather:${key}`] === `sounds/weather/${key}.mp3`, `файл погоды ${key}`);
 }
-assert(Object.keys(AUDIO_FILES).length === 14 + 13 + 3 + 4, 'всего 34 заменяемых файла');
+assert(Object.keys(AUDIO_FILES).length === 14 + 14 + 3 + 4, 'всего 35 заменяемых файла');
 
 /* ---------- Кривые ---------- */
 
-near(engineRate(0), ENGINE_RATE_MIN, 'холостой ход');
-near(engineRate(1), ENGINE_RATE_MAX, 'красная зона передачи');
-near(engineRate(0.5), (ENGINE_RATE_MIN + ENGINE_RATE_MAX) / 2, 'середина оборотов');
-near(engineRate(2), ENGINE_RATE_MAX, 'обороты выше красной зоны не уходят выше 1.35');
-assert(Number.isFinite(engineRate(Number.NaN)) && engineRate(Number.NaN) === ENGINE_RATE_MIN, 'битые обороты не дают NaN');
-near(engineGain(0), 0.12, 'громкость на холостых');
-near(engineGain(1), 0.62, 'громкость в красной зоне');
-near(engineGain(0.5), 0.37, 'громкость на средних оборотах');
+assertNear(engineRate(0), ENGINE_RATE_MIN, 'холостой ход');
+assertNear(engineRate(1), ENGINE_RATE_MAX, 'красная зона передачи');
+assertNear(engineRate(0.5), (ENGINE_RATE_MIN + ENGINE_RATE_MAX) / 2, 'середина оборотов');
+assertNear(engineRate(2), ENGINE_RATE_MAX, 'обороты выше красной зоны не уходят выше 1.35');
+assert(
+  Number.isFinite(engineRate(Number.NaN)) && engineRate(Number.NaN) === ENGINE_RATE_MIN,
+  'битые обороты не дают NaN'
+);
+assertNear(engineGain(0), 0.12, 'громкость на холостых');
+assertNear(engineGain(1), 0.62, 'громкость в красной зоне');
+assertNear(engineGain(0.5), 0.37, 'громкость на средних оборотах');
 assert(engineGain(1) > engineGain(0.5) && engineGain(0.5) > engineGain(0), 'громкость растёт с оборотами');
-near(windGain(60), 0, 'ветер не звучит до 60 км/ч');
-near(windGain(150), 0.3, 'ветер на 150 км/ч');
-near(windGain(300), 0.6, 'ветер насыщается на 0.6');
-near(rainSoundGain(0), 0, 'дождя нет');
-near(rainSoundGain(1), 0.32, 'максимальный дождь тихий');
-assert(!isNightish(0.3) && isNightish(0.55) && isNightish(0.85) && !isNightish(0.95), 'ночной фон совпадает с иконкой луны');
-near(sfxRate(1, 1), 1.08, 'перелёт без комбо');
-near(sfxRate(5, 1), 1.4, 'перелёт с комбо');
-near(sfxRate(20, 1), 1.5, 'перелёт ограничен сверху');
-near(sfxRate(5, 0.45), 0.63, 'slow-mo понижает тон перелёта');
+assertNear(windGain(60), 0, 'ветер не звучит до 60 км/ч');
+assertNear(windGain(150), 0.3, 'ветер на 150 км/ч');
+assertNear(windGain(300), 0.6, 'ветер насыщается на 0.6');
+assertNear(rainSoundGain(0), 0, 'дождя нет');
+assertNear(rainSoundGain(1), 0.32, 'максимальный дождь тихий');
+assert(
+  !isNightish(0.3) && isNightish(0.55) && isNightish(0.85) && !isNightish(0.95),
+  'ночной фон совпадает с иконкой луны'
+);
+assertNear(sfxRate(1, 1), 1.08, 'перелёт без комбо');
+assertNear(sfxRate(5, 1), 1.4, 'перелёт с комбо');
+assertNear(sfxRate(20, 1), 1.5, 'перелёт ограничен сверху');
+assertNear(sfxRate(5, 0.45), 0.63, 'slow-mo понижает тон перелёта');
 assert(thunderDelay(0) >= 1 && thunderDelay(1) <= 1.5, 'гром через 1–1.5 с');
 assert(thunderRate(0) === 0.9 && thunderRate(1) === 1.1, 'варианты тона грома 0.9–1.1');
-assert(thunderFile(0) === 'thunder_01' && thunderFile(0.5) === 'thunder_02' && thunderFile(0.99) === 'thunder_03', 'три варианта грома');
+assert(
+  thunderFile(0) === 'thunder_01' && thunderFile(0.5) === 'thunder_02' && thunderFile(0.99) === 'thunder_03',
+  'три варианта грома'
+);
 
 /* ---------- Ограничение SFX ---------- */
 
@@ -145,4 +153,4 @@ assert(allowSfx('click', 1100, last), 'другой тип звука не за�
 assert(!allowSfx('click', 1105, last), 'клики не сливаются в кашу');
 assert(allowSfx('jump_overfly', 2000, last), 'перелёт не блокируется кликом');
 
-console.log('audio.check: ok');
+log('audio.check: ok');

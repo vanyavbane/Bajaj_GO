@@ -71,6 +71,9 @@ export interface PathPiece {
 /** Шаг выборки, метры. Мельче не нужно: изгибы дорог от 90 м радиуса. */
 export const PATH_STEP = 1;
 
+/** Ответ Path.toSegment: место на оси и квадрат расстояния. */
+const segment = { s: 0, d2: 0 };
+
 export function smoothstep(t: number): number {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
@@ -242,26 +245,36 @@ export class Path implements RoadPath {
         for (const idx of list) {
           for (const i of [idx - 1, idx]) {
             if (i < 0 || i >= last) continue;
-            const ax = this.xs[i] ?? 0;
-            const az = this.zs[i] ?? 0;
-            const dx = (this.xs[i + 1] ?? 0) - ax;
-            const dz = (this.zs[i + 1] ?? 0) - az;
-            const len2 = dx * dx + dz * dz;
-            const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
-            const px = ax + dx * t - x;
-            const pz = az + dz * t - z;
-            const d2 = px * px + pz * pz;
-            if (d2 <= bestD2) {
-              bestD2 = d2;
-              bestS = (i + t) * PATH_STEP;
+            this.toSegment(i, x, z);
+            if (segment.d2 <= bestD2) {
+              bestD2 = segment.d2;
+              bestS = segment.s;
             }
           }
         }
       }
     }
     if (bestS < 0) return null;
-    const p = this.pose(bestS);
-    return { s: bestS, lat: (x - p.x) * p.rx + (z - p.z) * p.rz, dist: Math.sqrt(bestD2) };
+    return this.hit(bestS, bestD2, x, z);
+  }
+
+  /** Ближайшая к (x, z) точка отрезка i. Ответ — в `segment`, без нового объекта: это горячий цикл. */
+  private toSegment(i: number, x: number, z: number): void {
+    const ax = this.xs[i] ?? 0;
+    const az = this.zs[i] ?? 0;
+    const dx = (this.xs[i + 1] ?? 0) - ax;
+    const dz = (this.zs[i + 1] ?? 0) - az;
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
+    const px = ax + dx * t - x;
+    const pz = az + dz * t - z;
+    segment.s = (i + t) * PATH_STEP;
+    segment.d2 = px * px + pz * pz;
+  }
+
+  private hit(s: number, d2: number, x: number, z: number): PathHit {
+    const p = this.pose(s);
+    return { s, lat: (x - p.x) * p.rx + (z - p.z) * p.rz, dist: Math.sqrt(d2) };
   }
 
   /** Поза на оси. За концами путь продолжается прямой по курсу конца, на высоте конца. */
@@ -310,23 +323,13 @@ export class Path implements RoadPath {
     let bestS = 0;
     let bestD2 = Infinity;
     for (let i = i0; i < i1; i++) {
-      const ax = this.xs[i] ?? 0;
-      const az = this.zs[i] ?? 0;
-      const dx = (this.xs[i + 1] ?? 0) - ax;
-      const dz = (this.zs[i + 1] ?? 0) - az;
-      const len2 = dx * dx + dz * dz;
-      const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
-      const px = ax + dx * t - x;
-      const pz = az + dz * t - z;
-      const d2 = px * px + pz * pz;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        bestS = (i + t) * PATH_STEP;
+      this.toSegment(i, x, z);
+      if (segment.d2 < bestD2) {
+        bestD2 = segment.d2;
+        bestS = segment.s;
       }
     }
-    const p = this.pose(bestS);
-    const lat = (x - p.x) * p.rx + (z - p.z) * p.rz;
-    return { s: bestS, lat, dist: Math.sqrt(bestD2) };
+    return this.hit(bestS, bestD2, x, z);
   }
 }
 
@@ -339,7 +342,7 @@ export function wavyPath(
   start: PathStart,
   length: number,
   lateral: (u: number) => number,
-  height: (u: number) => number,
+  height: (u: number) => number
 ): Path {
   const fx = Math.sin(start.heading);
   const fz = -Math.cos(start.heading);

@@ -1,8 +1,8 @@
 # Архитектура
 
 Разметка каркаса — в `index.html`. Кнопки, панели, меню и списки отдаёт пакет
-`@bajajgo/design`: `js/ui/` и `js/economy/` импортируют его функции и вставляют
-готовую разметку. `css/game.css` держит HUD и карточки содержимого, не второй набор кнопок.
+`@bajajgo/design`: `js/ui/` и `js/economy/` импортируют его функции и собирают
+из них шаблоны `lit` (правила — docs/STYLE.md, «Пакет оформления»). `css/hud.css` держит HUD заезда, `css/game.css` — содержимое экранов.
 Цвета и метрики интерфейса заданы токенами `--bf-*` в `packages/design/design.css`;
 `--ds-*` оставлены алиасами на них, чтобы не ломать старую разметку.
 `#hud.third-person` (класс ставит `js/camera/follow.ts`) переставляет левую колонку:
@@ -51,7 +51,7 @@
 |   | `js/models/vehicles/` | `kit.ts` (материалы и общие детали), `passenger.ts`, `gazelle.ts`, `kamaz.ts`, `truck.ts`, `bus.ts`, `qute.ts`, `index.ts` — `createVehicleModel(type, color, variant)`: 11 типов трафика; общие материалы и кэш `box`/`cylinder`, детализированные двери/арки/диски/оптика/номера, `hiDetail`/`loDetail`, `blinkers`, additive-спрайты бликов фар `G.glowTex`, локальные точки выхлопа `exhaust` |
 |   | `js/geom.ts` | общий кэш `BoxGeometry` / `CylinderGeometry` / `PlaneGeometry` |
 |   | `js/mergeStatic.ts` | `mergeStatic(root, { keep })`: склеивает неподвижные видимые меши модели в один меш на материал. Дома, фонари, машины (кроме колёс, поворотников, метки), облака, слой дорог вне маршрута |
-| 10 | `js/bike.ts` | сборка байка: материалы, фары, `applyBikeVariant` (Pulsar / Boxer / Avenger), `applyVisualTuningToModel` |
+| 10 | `js/bike.ts` | материалы и фары игрока; `dressPlayerVehicle(bike)` приводит модель к технике из каталога: версия, кокпит, тюнинг |
 |   | `js/models/motorcycle/` | `specs.ts` — пропорции 12 версий, `parts.ts` — рама и обвес, `kit.ts` — примитивы, `index.ts` — сборка, колёса, тюнинг и райдер |
 |   | `js/models/qute.ts` | Bajaj Qute и обвес Юры. Пропорции не менять |
 |   | `js/models/cockpit.ts` | кокпит мотоцикла (Pulsar / Boxer / Avenger) и Qute от первого лица; кокпит — дочерний к `G.riderPivot`, а не к камере |
@@ -59,7 +59,7 @@
 | 12 | `js/atmosphere.ts` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `weather` (`js/weather.ts`) |
 |   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `G.audio.setRain` / `playThunder` |
 | 13 | `js/highbeam.ts` | `triggerHighBeam` (клавиша F), реакция трафика |
-| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`, `crashGame`), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `achievementToast.ts`, `settings/` (`index.ts` собирает вкладки, `tabs.ts` — разметка, `effects.ts` — Motion Blur и God Rays, `chrome.ts` — «Назад»). Остальные экраны возвращаются в меню через `renderMainMenu`. Тюнинг только на съезде |
+| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`, `crashGame`), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays), `screen.ts` (`showScreen`, `showPage`: единственное место, где меняется `G.currentScreen`; `onBack` экрана — это и «Назад», и Escape), `runEnd.ts` (`leaveRun`: общий конец заезда для аварии и меню). Тюнинг только на съезде |
 | 15 | `js/input.ts` | `handleKey`, экранные кнопки, свайп-руление (`G.swipeActive` перебивает наклон), джойстик `#stick`. Таблица клавиш заезда — `js/shortcuts.ts` |
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `G.tiltSmoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
@@ -73,7 +73,7 @@
 
 | Переменная | Ключ | Смысл |
 |---|---|---|
-| `bankPoints` | `bajajGO_bank` | Баланс в рублях |
+| `bankPoints` | `bajajGO_bank` | Баланс в рублях. Меняет и сохраняет только `js/wallet.ts` (`pay`, `earn`, `bankRun`) |
 | `ownedBikes` | `bajajGO_owned` | Массив id купленных байков |
 | `selectedBikeId` | `bajajGO_selected` | Выбранный байк |
 | `customColors` | `bajajGO_colors` | Пользовательские цвета по id |
@@ -382,7 +382,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   Цикл суток и дождь работают везде.
 - **Камера.** Крен считается от кривизны курса `roadCurvature` и на прямой, и на съезде.
   Усиливается в горах и сглаживается ~6/с. Работает в кокпите и третьем лице.
-- **UI и сохранение.** `#biome-banner` ~2.1 с при выборе локации.
+- **UI и сохранение.** Въезд в локацию — плашка в ленте событий (`announceBiome` в `js/biome.ts`).
   В меню — полоска «биом · варианты развилки · километры до неё», в паузе —
   строка «Локация». Ключи: `bajajGO_biomeKm`, `bajajGO_currentBiome`,
   `bajajGO_visitCounts`, `bajajGO_pendingBiome`, `bajajGO_biomePlan`.
@@ -598,27 +598,31 @@ overheads показывают постер. Загрузка асинхронн
   (утилитарный дорожник) или `avenger` (круизер). `hudStyle` задаёт приборку:
   `digital` — штатная панель, `round` — аналоговый спидометр и одометр
   (Boxer'ы и Avenger).
-- Внутри трёх семейств собраны 12 отдельных версий (`G.bikeVersionGroups[id]`):
-  у каждой своя группа шасси, третьего лица и переднего крыла. `applyBikeVariant()`
-  показывает ровно одну версию и переключает общий стиль колёс
-  (`G.bikeWheelStyles`: `spokedDrum`, `spokedDisc`, `alloy5`, `alloyPerf`,
-  `cruiser5`), семейные контейнеры `bikeVariantGroups` / `bikeThirdPersonVariants`,
-  посадку райдера и вынос переднего колеса Avenger
-  (`G.frontWheelGroup.position.z = -1.78`).
-- Общие колёса, двигатель, выхлоп и слоты тюнинга одни на все модели, поэтому
-  тюнинг визуально работает на любом байке: `tuneBikeWindshieldExt`,
-  `tuneZeroFilterGroup`, `tuneCarbReplaceGroup`, `tuneCarbScrewMesh`,
-  `tuneIridiumPlugGroup`, `tuneSprocketMesh`, `tuneChainGuard`,
-  `tuneUpgradedBrakesGroup`. Диски тормозов висят на группах колёс и переезжают
-  вместе с Avenger. Широкие шины масштабируют `fTire/fRim/rTire/rRim`
-  (`1.52 / 1.40 / 1.64 / 1.44`), крылья — `1.38`.
+- Геометрия мотоцикла — `js/engine/ride/bikeFrame.ts`, единственный источник:
+  база, оси, наклон вилки, рукоятки, подножки, посадка. Из неё берут числа
+  модель, физика (`chassis.ts`), гонщик и наклейки. Своих координат осей в
+  деталях нет: передний край бака, рама и выхлоп считаются от `BikeFrame`.
+  Проверка — `bikeFrame.check.ts`: база модели совпадает с физикой, колесо не
+  задевает двигатель, руки и ноги гонщика достают.
+- Внутри трёх семейств собраны 12 версий (`BIKE_SPECS`). `showBikeVersion(id)`
+  показывает одну и ставит оси, `poseBike(pose)` двигает руль, подвеску и
+  гонщика. Всё, что поворачивает руль (вилка, фара, крыло, колесо, руль),
+  лежит в одной группе и вращается вокруг наклонной оси колонки.
+- Гонщик дотягивается до рукояток и подножек сам (`js/riderIk.ts`): углы рук и
+  ног считаются от точек, подбирать их под новый байк не нужно.
+- Тюнинг: `buildMotorcycle()` отдаёт группы по id покупки, `dressPlayerVehicle`
+  показывает купленные. Витрина магазина снимает копию с той же модели.
+- Машины трафика и Qute: кузов с колёсными нишами строит `addBody`
+  (`js/models/vehicles/kit.ts`), колёса ставит `addWheelSet` заподлицо с
+  бортом. Скорость вращения — `метры / wheelRadius`. Smoke-сценарий «машины»
+  ловит колесо, торчащее за кузов, и разные борта.
 - Кокпиты: базовый Pulsar (`G.pulsarCockpitGroup`), Boxer, Dominar и Avenger
   (`G.avengerCockpitGroup` — высокий руль, зеркала, длинная вилка); базовый бак —
   `G.bikeCockpitTankGroup`, у семейств свои tank-группы. Руль и зеркала Pulsar —
   `G.bikeCockpitHandlebarGroup`. Цифровая и аналоговая приборки рисуются в один
   `G.dashTex`, поэтому экран не скрывается; `G.roundDashBezelGroup` — только
   декоративные хром-ободки, видны при `hudStyle === 'round'`.
-- Qute: пропорции, позиции колёс, передних пивотов и руля не менялись; добавлены
+- Qute: у модели есть
   арки, двери, решётка, оптика, номера, поворотники, зеркала, крыша, стёкла,
   пороги, бамперы, спицы колёс и детали Юры. В кокпите — педали газа/тормоза
   ниже руля, коврик, дефлекторы, обод руля и рычаг КПП.
@@ -814,9 +818,11 @@ overheads показывают постер. Загрузка асинхронн
 | Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.ts`; сами звуки/тоны через `G.audio` |
 | Звук, шины и замена файлов | `js/audio/`, `js/engine/sound/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
 | Передачи, обороты и тахометр | `js/engine/ride/gearbox.ts`, `G.gearbox` в `js/state.ts`, шаг в `js/loop/index.ts`, шкалы в `js/camera/dashboard.ts`; обороты в `G.audio.update({ rpmFrac, gear })` |
-| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
+| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `pushFeed` из `js/traffic/contact.ts`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.ts` |
+| Авария: падение гонщика и байка | физика `js/engine/ride/ragdoll.ts`, сцена и фазы `ride`/`crash`/`dead` в `js/crash/`, камера `js/camera/crash.ts`, окно итогов в `js/ui/run.ts` |
+| Счётчики заезда (прыжки, комбо, чирки, тоннель) | `js/runStats.ts`: одно событие идёт и в окно смерти, и в достижения; история для графиков — `js/engine/ride/runHistory.ts` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/state.ts`, `rideRamps`, `stepAirOrGround`, `finishJumpLanding` в `js/loop/jumps.ts` |
 | Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalog.ts`, `crashGame` в `js/ui/run.ts`, доставка в `js/economy/orders.ts` |
 | Съезды и точки интереса | `EXIT_TYPES`, `EXIT_META`, `RESTAURANT_EXIT_TYPES` в `js/economy/catalog.ts`; `chooseExitType`, `resetStops` в `js/economy/stops/placement.ts`; `openStopMenu` в `js/economy/menus.ts` |

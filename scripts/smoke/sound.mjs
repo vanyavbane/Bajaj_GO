@@ -8,26 +8,38 @@ export default async function sound(t) {
   const A = G.audio;
   A.init();
   B.startGame();
-  await sleep(200);
+  await sleep(300);
   const snd = A.snapshot();
   if (snd.contextState === 'none') issues.push('звук: AudioContext не создан');
+  if (!snd.city) issues.push('звук: город молчит — нет ни MP3, ни синтеза');
   if (!snd.inRun || !snd.engineId) issues.push('звук: на старте заезда нет голоса двигателя (' + snd.engineId + ')');
   // Кадр сам шлёт обороты в звук: на холостом и под газом тон двигателя разный.
+  // Разгон — перемоткой, а звук живёт в рисованных кадрах: ждём их, а не секунды.
+  // На CI без видеокарты за секунду проходит пара кадров.
+  const drawn = async (count) => {
+    for (let i = 0; i < count; i++) await new Promise((r) => requestAnimationFrame(r));
+  };
   B.setKeys({ gas: false, brake: false });
   G.speed = 0;
-  await sleep(300);
+  await drawn(12);
   const idleRate = A.snapshot().rate;
   B.setKeys({ gas: true });
+  B.fastForward(1.5);
   let topRate = idleRate;
-  for (let i = 0; i < 15; i++) { await sleep(100); topRate = Math.max(topRate, A.snapshot().rate); }
+  for (let i = 0; i < 30 && topRate <= idleRate * 1.15; i++) {
+    await drawn(1);
+    topRate = Math.max(topRate, A.snapshot().rate);
+  }
   B.setKeys({ gas: false });
-  if (!(topRate > idleRate * 1.15)) issues.push('звук: под газом тон двигателя не растёт (' + idleRate.toFixed(2) + ' → ' + topRate.toFixed(2) + ')');
+  if (!(topRate > idleRate * 1.15))
+    issues.push('звук: под газом тон двигателя не растёт (' + idleRate.toFixed(2) + ' → ' + topRate.toFixed(2) + ')');
   const vol0 = A.settings.sfx;
   A.setVolume('sfx', 42);
-  if (A.settings.sfx !== 42 || !String(localStorage.getItem('bajajGO_vol_sfx') ?? '').includes('42')) issues.push('звук: громкость не сохранилась');
+  if (A.settings.sfx !== 42 || !String(localStorage.getItem('bajajGO_vol_sfx') ?? '').includes('42'))
+    issues.push('звук: громкость не сохранилась');
   A.setVolume('sfx', vol0);
   A.playSfx('click');
   A.stopRun();
-  if (A.snapshot().inRun) issues.push('звук: после конца заезда двигатель не заглушён');
 
+  if (A.snapshot().inRun) issues.push('звук: после конца заезда двигатель не заглушён');
 }

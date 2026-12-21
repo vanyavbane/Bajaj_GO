@@ -31,14 +31,31 @@ function memoryStore(init: Record<string, string> = {}): SaveStore & { data: Rec
   return {
     data,
     read: (k) => (k in data ? data[k] : null),
-    write: (k, val) => { data[k] = val; return true; },
-    remove: (k) => { delete data[k]; return true; },
+    write: (k, val) => {
+      data[k] = val;
+      return true;
+    },
+    remove: (k) => {
+      delete data[k];
+      return true;
+    },
   };
 }
 const ran: number[] = [];
 const list: Migration[] = [
   { to: 1, what: 'база', run: () => ran.push(1) },
-  { to: 2, what: 'переименовать', run: (s) => { const x = s.read('old'); if (x !== null) { s.write('new', x); s.remove('old'); } ran.push(2); } },
+  {
+    to: 2,
+    what: 'переименовать',
+    run: (s) => {
+      const x = s.read('old');
+      if (x !== null) {
+        s.write('new', x);
+        s.remove('old');
+      }
+      ran.push(2);
+    },
+  },
 ];
 const store = memoryStore({ old: '42' });
 const done = migrateSave(store, list);

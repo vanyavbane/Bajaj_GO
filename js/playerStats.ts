@@ -2,7 +2,7 @@ import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
-import { onAchievementUnlock } from './ui/achievementToast.js';
+import { onAchievementUnlock } from './ui/toast.js';
 import { biomeDominant } from './biome.js';
 import { ownedBikes } from './catalog.js';
 import { visitCounts } from './roads/save.js';
@@ -27,6 +27,10 @@ interface RawStats {
   biomeDistanceM: Record<string, number>;
   biomesVisited: Record<string, boolean>;
   rampChoices: number;
+  /** Метры по одометру в биоме «Тоннель». */
+  tunnelDistanceM: number;
+  /** Чирки о борта машин и кромку дороги. */
+  chirks: number;
 }
 
 function emptyBiomeMap(fill = 0): Record<string, number> {
@@ -58,7 +62,8 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
-function normalizeStats(raw: unknown): RawStats {
+/** `bikesOwned` — сколько мотоциклов в гараже: из него выводим покупки для старых сохранений. */
+function normalizeStats(raw: unknown, bikesOwned = 1): RawStats {
   const src = asRecord(raw);
   const biomeDistanceM = emptyBiomeMap(0);
   const rawBiomeDist = asRecord(src.biomeDistanceM);
@@ -77,10 +82,12 @@ function normalizeStats(raw: unknown): RawStats {
     stoRepairs: toNonNegativeInt(src.stoRepairs, 0),
     fuelTowCalls: toNonNegativeInt(src.fuelTowCalls, 0),
     fuelTowRefusals: toNonNegativeInt(src.fuelTowRefusals, 0),
-    bikesBought: toNonNegativeInt(src.bikesBought, Math.max(0, (ownedBikes?.length || 1) - 1)),
+    bikesBought: toNonNegativeInt(src.bikesBought, Math.max(0, bikesOwned - 1)),
     successfulDeliveries: toNonNegativeInt(src.successfulDeliveries, 0),
     biomeDistanceM,
     biomesVisited,
+    tunnelDistanceM: toNonNegativeNum(src.tunnelDistanceM, 0),
+    chirks: toNonNegativeInt(src.chirks, 0),
     // Съезды на развязке. До графа дорог это был «левый поворот на развилке»:
     // старый счётчик переносится, чтобы прогресс достижения не пропал.
     rampChoices: toNonNegativeInt(src.rampChoices ?? src.forkLeftChoices, 0),
@@ -147,12 +154,18 @@ export function getPlayerStats(): PlayerStatsSnapshot {
 
 export function trackMaxCombo(combo: number): void {
   const n = toNonNegativeInt(combo, 0);
-  if (n > stats.maxCombo) { stats.maxCombo = n; markDirty(); }
+  if (n > stats.maxCombo) {
+    stats.maxCombo = n;
+    markDirty();
+  }
 }
 
 export function trackMaxSpeed(speedKmh: number): void {
   const n = toNonNegativeNum(speedKmh, 0);
-  if (n > stats.maxSpeedKmh) { stats.maxSpeedKmh = n; markDirty(); }
+  if (n > stats.maxSpeedKmh) {
+    stats.maxSpeedKmh = n;
+    markDirty();
+  }
 }
 
 export function trackFlightDistance(meters: number): void {
@@ -176,12 +189,40 @@ export function trackStoppieDistance(meters: number): void {
   markDirty();
 }
 
-export function trackStoRepair(): void { stats.stoRepairs += 1; markDirty(); }
-export function trackFuelTowCall(): void { stats.fuelTowCalls += 1; markDirty(); }
-export function trackFuelTowRefusal(): void { stats.fuelTowRefusals += 1; markDirty(); }
-export function trackBikeBought(): void { stats.bikesBought += 1; markDirty(); }
-export function trackSuccessfulDelivery(): void { stats.successfulDeliveries += 1; markDirty(); }
-export function trackRampChoice(): void { stats.rampChoices += 1; markDirty(); }
+export function trackTunnelDistance(meters: number): void {
+  const n = toNonNegativeNum(meters, 0);
+  if (n <= 0) return;
+  stats.tunnelDistanceM += n;
+  markDirty();
+}
+export function trackChirk(): void {
+  stats.chirks += 1;
+  markDirty();
+}
+export function trackStoRepair(): void {
+  stats.stoRepairs += 1;
+  markDirty();
+}
+export function trackFuelTowCall(): void {
+  stats.fuelTowCalls += 1;
+  markDirty();
+}
+export function trackFuelTowRefusal(): void {
+  stats.fuelTowRefusals += 1;
+  markDirty();
+}
+export function trackBikeBought(): void {
+  stats.bikesBought += 1;
+  markDirty();
+}
+export function trackSuccessfulDelivery(): void {
+  stats.successfulDeliveries += 1;
+  markDirty();
+}
+export function trackRampChoice(): void {
+  stats.rampChoices += 1;
+  markDirty();
+}
 
 export function trackBiomeVisitByIndex(index: number): void {
   const biome = BIOMES[index];
@@ -231,12 +272,21 @@ export function tickPlayerStats(dt: number): void {
 /** Загружает статистику, подписывается на развязки и закрытие страницы. */
 export function initPlayerStats(): void {
   const saved = readJsonStorage<unknown>(STATS_KEY, null);
-  if (saved) stats = normalizeStats(saved);
+  if (saved) stats = normalizeStats(saved, ownedBikes.length);
 
-  addEventListener('pagehide', () => { creditRunBiomeDistance(); savePlayerStats(true); });
-  addEventListener('beforeunload', () => { creditRunBiomeDistance(); savePlayerStats(true); });
+  addEventListener('pagehide', () => {
+    creditRunBiomeDistance();
+    savePlayerStats(true);
+  });
+  addEventListener('beforeunload', () => {
+    creditRunBiomeDistance();
+    savePlayerStats(true);
+  });
   addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { creditRunBiomeDistance(); savePlayerStats(true); }
+    if (document.visibilityState === 'hidden') {
+      creditRunBiomeDistance();
+      savePlayerStats(true);
+    }
   });
 
   // Засчитываем уже посещённые биомы из существующих счётчиков.

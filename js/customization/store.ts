@@ -6,7 +6,8 @@
  * ========================================================================= */
 import { isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import { BIKE_SPECS } from '../models/motorcycle/specs.js';
+import { BIKE_FRAMES } from '../engine/ride/bikeFrame.js';
+import { BIKE_SPECS, tankOf } from '../models/motorcycle/specs.js';
 import { G } from '../state.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
 import {
@@ -28,6 +29,7 @@ import {
   type UnlockRule,
 } from './catalog.js';
 import { getPlayerStats } from '../playerStats.js';
+import { pay } from '../wallet.js';
 import { customColors, saveGarage } from '../catalog.js';
 import { seasonPassUnlockedCosmetics } from '../seasonPass.js';
 
@@ -46,13 +48,7 @@ export function defaultStickerPlacement(
   stickerId: string,
   forcedUid?: string
 ): StickerPlacement {
-  const spec = (BIKE_SPECS as Record<string, { tank?: { w?: number; h?: number; y?: number; z?: number; len?: number } }>)[bikeId] || null;
-  const tank = spec?.tank || {};
-  const w = numberOr(tank.w, 0.52);
-  const h = numberOr(tank.h, 0.36);
-  const y = numberOr(tank.y, 0.95);
-  const z = numberOr(tank.z, -0.52);
-  const len = numberOr(tank.len, 0.7);
+  const { w, h, len, y, z } = tankOf(bikeId);
   const side = index % 2 === 0 ? 1 : -1;
   const spreadZ = ((index % 3) - 1) * Math.min(0.12, len * 0.18);
   const spreadY = (Math.floor(index / 6) % 2) * Math.min(0.05, h * 0.16);
@@ -66,6 +62,28 @@ export function defaultStickerPlacement(
     ny: 0,
     nz: 0,
   };
+}
+
+/** Версия места наклеек: 2 — после исправления колёсной базы моделей (12.2026). */
+const PLACE_VERSION = 2;
+
+/**
+ * Старые наклейки стояли на растянутом байке. Переносит их вдоль байка по
+ * приметам: передняя ось, края бака, задняя ось. Высота и бок не изменились.
+ */
+function moveOldSticker(p: StickerPlacement, bikeId: string): void {
+  const spec = BIKE_SPECS[bikeId];
+  if (!spec) return;
+  const { frontZ, rearZ } = BIKE_FRAMES[spec.family];
+  const tank = tankOf(bikeId);
+  const was = [spec.family === 'avenger' ? -1.78 : -1.42, -0.87, -0.17, 0.68];
+  const now = [frontZ, tank.z - tank.len / 2, tank.z + tank.len / 2, rearZ];
+  if (p.z <= was[0]) p.z += now[0] - was[0];
+  else if (p.z >= was[3]) p.z += now[3] - was[3];
+  else {
+    const i = p.z < was[1] ? 0 : p.z < was[2] ? 1 : 2;
+    p.z = now[i] + ((p.z - was[i]) / (was[i + 1] - was[i])) * (now[i + 1] - now[i]);
+  }
 }
 
 function normalizeStickerPlacement(raw: unknown, index: number): StickerPlacement | null {
@@ -90,9 +108,7 @@ function normalizeStickerPlacement(raw: unknown, index: number): StickerPlacemen
 function normalizeStickerList(raw: unknown, bikeId: string): StickerPlacement[] {
   if (!raw) {
     const legacy = findById(STICKERS, raw === undefined ? 'none' : raw, 'none');
-    return legacy.id === 'none'
-      ? []
-      : [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
+    return legacy.id === 'none' ? [] : [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
   }
   if (!Array.isArray(raw)) return [];
   return raw
@@ -117,7 +133,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
   const d = defaultBikeCustomization();
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const color = src.color;
-  d.color = typeof color === 'number' && Number.isFinite(color) ? (color & 0xffffff) : null;
+  d.color = typeof color === 'number' && Number.isFinite(color) ? color & 0xffffff : null;
   if (d.color !== null && !G.seasonPassActive && !CUSTOM_COLORS.some((c) => c.hex === d.color)) {
     d.color = null;
   }
@@ -155,7 +171,9 @@ function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefi
   return unlocked.includes(id);
 }
 
-export function isCustomizationUnlocked(option: { id?: string; unlock?: UnlockRule | null } | null | undefined): boolean {
+export function isCustomizationUnlocked(
+  option: { id?: string; unlock?: UnlockRule | null } | null | undefined
+): boolean {
   const unlock = option?.unlock;
   if (!unlock) return true;
   if (unlock.reward) return isSeasonRewardUnlocked(option);
@@ -196,10 +214,7 @@ export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boole
   if (option.id === 'none') return { ok: false, reason: 'none' };
   if (isStickerOwned(option.id)) return { ok: true, owned: true };
   if (!isCustomizationUnlocked(option)) return { ok: false, reason: 'locked' };
-  if (!Number.isFinite(G.bankPoints) || G.bankPoints < STICKER_PRICE) {
-    return { ok: false, reason: 'money' };
-  }
-  G.bankPoints -= STICKER_PRICE;
+  if (!pay(STICKER_PRICE)) return { ok: false, reason: 'money' };
   ownedStickerList().push(option.id);
   saveBikeCustomization();
   G.audio.playSfx('purchase');
@@ -219,7 +234,10 @@ function sanitizeColor(color: unknown): number | null {
   return G.seasonPassActive ? hex : null;
 }
 
-export function setBikeCustomization(bikeId: string, patch: Partial<BikeCustomization> | null | undefined): BikeCustomization {
+export function setBikeCustomization(
+  bikeId: string,
+  patch: Partial<BikeCustomization> | null | undefined
+): BikeCustomization {
   const current = getBikeCustomization(bikeId);
   const next = normalizeBikeCustomization({ ...current, ...(patch || {}) }, bikeId);
   if (patch && Object.hasOwn(patch, 'color')) {
@@ -238,6 +256,7 @@ export function setBikeCustomization(bikeId: string, patch: Partial<BikeCustomiz
 
 export function saveBikeCustomization(): void {
   writeJsonStorage(STORE_KEY, {
+    placeVersion: PLACE_VERSION,
     bikeCustomization: storageObj(),
     ownedStickers: ownedStickerList().slice(),
   });
@@ -245,19 +264,19 @@ export function saveBikeCustomization(): void {
 }
 
 export function loadBikeCustomization(): Record<string, BikeCustomization> {
-  const parsed = readJsonStorage<{ bikeCustomization?: Record<string, unknown>; ownedStickers?: unknown[] } | null>(
-    STORE_KEY,
-    null
-  );
-  const src = parsed && typeof parsed === 'object' && parsed.bikeCustomization && typeof parsed.bikeCustomization === 'object'
-    ? parsed.bikeCustomization
-    : {};
+  const parsed = readJsonStorage<{
+    bikeCustomization?: Record<string, unknown>;
+    ownedStickers?: unknown[];
+    placeVersion?: number;
+  } | null>(STORE_KEY, null);
+  const src =
+    parsed && typeof parsed === 'object' && parsed.bikeCustomization && typeof parsed.bikeCustomization === 'object'
+      ? parsed.bikeCustomization
+      : {};
   G.seasonPassActive = SEASON_PASS_ACTIVE;
   const knownSticker = (id: unknown): id is string =>
     typeof id === 'string' && STICKERS.some((s) => s.id === id && s.id !== 'none');
-  G.ownedStickers = parsed && Array.isArray(parsed.ownedStickers)
-    ? parsed.ownedStickers.filter(knownSticker)
-    : [];
+  G.ownedStickers = parsed && Array.isArray(parsed.ownedStickers) ? parsed.ownedStickers.filter(knownSticker) : [];
   for (const raw of Object.values(src)) {
     if (!raw || typeof raw !== 'object') continue;
     const rec = raw as Record<string, unknown>;
@@ -272,7 +291,11 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
     }
   }
   const out: Record<string, BikeCustomization> = {};
-  for (const [bikeId, raw] of Object.entries(src)) out[bikeId] = normalizeBikeCustomization(raw, bikeId);
+  const moved = parsed?.placeVersion === PLACE_VERSION;
+  for (const [bikeId, raw] of Object.entries(src)) {
+    out[bikeId] = normalizeBikeCustomization(raw, bikeId);
+    if (!moved) for (const p of out[bikeId].stickers) moveOldSticker(p, bikeId);
+  }
   G.bikeCustomization = out;
   return out;
 }

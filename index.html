@@ -58,10 +58,6 @@
 
     <!-- УВЕДОМЛЕНИЯ: ЛЕВЫЙ ВЕРХНИЙ УГОЛ, СТЕК С ОГРАНИЧЕНИЕМ ВЫСОТЫ -->
     <div id="notice-stack" aria-live="polite">
-      <div id="biome-banner">
-        <wa-icon class="biome-ico" name="buildings"></wa-icon>
-        <span class="biome-copy"><b class="biome-name">ГОРОД</b></span>
-      </div>
       <div id="exit-hint">
         <wa-icon id="exit-hint-ico" name="basket"></wa-icon>
         <span class="exit-copy">
@@ -88,10 +84,6 @@
   </p>
 
   <aside id="eco-hud" aria-label="Состояние мотоцикла">
-    <div id="biome-chip" title="Текущая локация">
-      <wa-icon class="chip-ico" name="buildings"></wa-icon>
-      <span class="chip-name">Город</span>
-    </div>
     <div class="eco-row"><span><wa-icon name="fuel-pump"></wa-icon> ТОПЛИВО</span><b id="eco-fuel-val">100%</b></div>
     <div class="eco-bar" role="meter" aria-label="Топливо" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
     <div class="eco-wear">
@@ -145,13 +137,11 @@
   <div class="tilt-zone tilt-zone-gas" id="tilt-zone-gas">
     <span class="tilt-zone-hint"><wa-icon name="arrow-up"></wa-icon> ГАЗ</span>
   </div>
-  <div class="tilt-zone tilt-zone-brake" id="tilt-zone-brake">
+  <div class="tilt-zone" id="tilt-zone-brake">
     <span class="tilt-zone-hint"><wa-icon name="arrow-down"></wa-icon> ТОРМОЗ</span>
   </div>
-  <button type="button" id="btn-flash-tilt" class="tilt-flash-btn" title="Дальний свет (сигнал)" aria-label="Дальний свет">
-    <span class="tilt-flash-icon"><wa-icon name="lightbulb-fill"></wa-icon></span>
-  </button>
-  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button tilt-camera-btn" title="Камера (1-е лицо ↔ 3-е лицо)" aria-label="Переключить камеру"><wa-icon name="camera-video"></wa-icon></button>
+  <button type="button" id="btn-flash-tilt" class="ctrl ds-icon-button" title="Дальний свет (сигнал)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon></button>
+  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button" title="Камера (1-е лицо ↔ 3-е лицо)" aria-label="Переключить камеру"><wa-icon name="camera-video"></wa-icon></button>
 </div>
 
 <main id="overlay" class="mode-main"></main>

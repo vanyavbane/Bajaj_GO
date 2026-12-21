@@ -66,13 +66,13 @@ function bake(mesh: THREE.Mesh, rootInv: THREE.Matrix4): THREE.BufferGeometry {
 /** Склеивается ли меш: обычный, видимый, один материал, без детей. */
 function mergeable(o: THREE.Object3D): o is THREE.Mesh {
   return (
-    o instanceof THREE.Mesh
-    && !(o instanceof THREE.InstancedMesh)
-    && !(o instanceof THREE.SkinnedMesh)
-    && !Array.isArray(o.material)
-    && o.children.length === 0
-    && !o.morphTargetInfluences
-    && !!o.geometry.getAttribute('position')
+    o instanceof THREE.Mesh &&
+    !(o instanceof THREE.InstancedMesh) &&
+    !(o instanceof THREE.SkinnedMesh) &&
+    !Array.isArray(o.material) &&
+    o.children.length === 0 &&
+    !o.morphTargetInfluences &&
+    !!o.geometry.getAttribute('position')
   );
 }
 

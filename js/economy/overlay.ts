@@ -4,45 +4,37 @@
  * Модальное окно поверх заезда (меню остановки, авария, пустой бак)
  * и всплывающее сообщение в HUD. Пауза рисует своё окно сама.
  * ========================================================================= */
-import { button } from '@bajajgo/design';
+import { type Html, button, html, render } from '@bajajgo/design';
 import { G } from '../state.js';
-import { showScreen } from '../ui/screen.js';
+import { syncControlUi } from '../controls/ui.js';
+import { hideScreen, showScreen } from '../ui/screen.js';
 
 const $ = G.$;
 let toastTimer = 0;
 
 /**
  * Открывает шторку поверх заезда (разметка — sheet() пакета).
- * `kind`: 'exit' — меню остановки, 'critical' — авария и пустой бак.
+ * `onBack` — куда ведёт Escape; у аварии и пустого бака его нет: надо выбрать.
  */
-export function openModal(html: string, kind: 'exit' | 'critical' = 'exit', opts: { tone?: 'danger' } = {}): void {
+export function openModal(view: Html, opts: { tone?: 'danger'; onBack?: () => void } = {}): void {
   G.uiModal = true;
-  G.modalKind = kind;
-  showScreen('sheet', html, opts);
+  showScreen('modal', 'sheet', view, opts);
 }
 
 /** Закрывает окно и возвращает HUD заезда. */
 export function closeOverlayToGame(): void {
   G.uiModal = false;
-  G.modalKind = '';
-  const overlay = $('overlay');
-  overlay.style.display = 'none';
-  overlay.innerHTML = '';
+  hideScreen();
   if (G.started && !G.ended) {
     $('hud').hidden = false;
-    $('controls').hidden = false;
+    syncControlUi();
   }
   G.lastTime = performance.now();
 }
 
-/** Кнопка «Продолжить путь» в меню остановки. Слушатель вешает bindExitClose. */
-export function exitMenuBackButton(): string {
-  return button({ id: 'poi-close', icon: 'arrow-left', label: 'Продолжить путь' });
-}
-
-export function bindExitClose(): void {
-  const btn = $('poi-close');
-  if (btn) btn.addEventListener('click', () => closeOverlayToGame());
+/** Кнопка «Продолжить путь» в меню остановки. */
+export function exitButton(onClick: () => void = closeOverlayToGame): Html {
+  return button({ icon: 'arrow-left', label: 'Продолжить путь', onClick: () => onClick() });
 }
 
 /**
@@ -52,18 +44,12 @@ export function bindExitClose(): void {
 export function showEcoToast(value: string, bad = false, label = ''): void {
   const el = $('eco-toast');
   if (!el) return;
-  el.replaceChildren();
-  const b = document.createElement('b');
-  b.textContent = value;
-  el.appendChild(b);
-  if (label) {
-    const span = document.createElement('span');
-    span.textContent = label;
-    el.appendChild(span);
-  }
+  render(html`<b>${value}</b>${label ? html`<span>${label}</span>` : ''}`, el);
   el.className = `show${bad ? ' bad' : ''}`;
   if (toastTimer) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { el.className = ''; }, 4500);
+  toastTimer = window.setTimeout(() => {
+    el.className = '';
+  }, 4500);
 }
 
 export function hideEcoToast(): void {

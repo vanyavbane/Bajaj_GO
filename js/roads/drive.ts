@@ -36,7 +36,10 @@ function rebuildRoute(): void {
   const { net, trip, ride, route } = world;
   if (!net || !trip || !ride) return;
   route.build(net, trip, ride, odo(), AHEAD_M);
-  const key = route.all().map((leg) => `${leg.road.id}@${Math.round(leg.odoFrom)}`).join('|');
+  const key = route
+    .all()
+    .map((leg) => `${leg.road.id}@${Math.round(leg.odoFrom)}`)
+    .join('|');
   if (key !== routeKey) {
     routeKey = key;
     world.version += 1;

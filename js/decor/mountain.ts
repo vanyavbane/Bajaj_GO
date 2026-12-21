@@ -25,7 +25,7 @@ type PutFn = (
   sx: number,
   sy: number,
   sz: number,
-  yaw: number,
+  yaw: number
 ) => void;
 
 const MOUNTAIN_CFG = {
@@ -144,7 +144,7 @@ export function initMountainDecor(): void {
   function buildVeg(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): void {
     const cellsS = Math.ceil(len / CFG.VEG_CELL);
     const cellsD = Math.ceil(CFG.VEG_DEPTH / CFG.VEG_CELL);
-    const p = CFG.VEG_DENSITY * CFG.VEG_CELL * CFG.VEG_CELL / CFG.VEG_DEPTH;
+    const p = (CFG.VEG_DENSITY * CFG.VEG_CELL * CFG.VEG_CELL) / CFG.VEG_DEPTH;
     for (const side of SIDES) {
       for (let i = 0; i < cellsS; i++) {
         for (let j = 0; j < cellsD; j++) {

@@ -37,5 +37,4 @@ export function medianBlocksBike(s: number, lat: number, halfPlayer: number): { 
   return { lat: axis, clear: reach + 0.12 };
 }
 
-export function initBarrier(): void {
-}
+export function initBarrier(): void {}

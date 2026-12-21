@@ -32,7 +32,10 @@ const imgRe = /\.(?:jpe?g|png|webp|mp4|webm)$/i;
 function list(kind) {
   const dir = path.join(src, kind);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => imgRe.test(f)).sort();
+  return fs
+    .readdirSync(dir)
+    .filter((f) => imgRe.test(f))
+    .sort();
 }
 const manifest = { billboards: list('billboards'), overheads: list('overheads') };
 const json = JSON.stringify(manifest, null, 2);

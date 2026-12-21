@@ -2,8 +2,8 @@
  * ЗВУК: ЭФФЕКТЫ И ТОНЫ
  * Короткие звуки с паузой между повторами и процедурные тоны интерфейса.
  * ========================================================================= */
-import { SFX_KEYS, allowSfx, type AudioBus, type SfxKey } from '../engine/sound/audio.js';
-import { ensureContext, getNoise, load, warnOnce } from './core.js';
+import { SFX_KEYS, SFX_TONES, allowSfx, type AudioBus, type SfxKey } from '../engine/sound/audio.js';
+import { ensureContext, getNoise, isMissing, load, warnOnce } from './core.js';
 import { st } from './state.js';
 import { fxRandom } from '../engine/random.js';
 
@@ -38,7 +38,8 @@ export function playSfx(key: string, opts: PlaySfxOptions = {}): void {
   const fileKey = `sfx:${key}`;
   const buffer = st.buffers.get(fileKey);
   if (!buffer) {
-    load(fileKey);
+    if (isMissing(fileKey)) for (const tone of SFX_TONES[sfxKey] ?? []) playTone(tone);
+    else load(fileKey);
     return;
   }
   try {

@@ -4,7 +4,7 @@ import { ScreenPass, type ScreenPassUniforms } from './screenPass.js';
 /* ---------------------------------------------------------------------------
  * Brightness + лёгкая виньетка/цветокоррекция. При нулях проход отключается.
  * ------------------------------------------------------------------------ */
-const BRIGHTNESS_FRAGMENT = /* glsl */`
+const BRIGHTNESS_FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform float uAmount;
   uniform float uVignette;
@@ -51,7 +51,7 @@ export class BrightnessPass extends ScreenPass<BrightnessUniforms> {
       tDiffuse: { value: null },
       uAmount: { value: 0 },
       uVignette: { value: 0 },
-      uColorGrade: { value: 0 }
+      uColorGrade: { value: 0 },
     });
   }
 }

@@ -18,11 +18,18 @@ import { BIOMES } from '../engine/world/biomes.js';
 import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { tickSeasonPass } from '../seasonPass.js';
+import { noteEdge, tickRunStats } from '../runStats.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
-import { tickPlayerStats, trackFlightDistance, trackMaxSpeed, trackStoppieDistance, trackWheelieDistance } from '../playerStats.js';
+import {
+  tickPlayerStats,
+  trackFlightDistance,
+  trackMaxSpeed,
+  trackStoppieDistance,
+  trackWheelieDistance,
+} from '../playerStats.js';
 import { medianBlocksBike } from '../roadSurface/barrier.js';
 import { tickOrder } from '../economy/orders.js';
 import { weather } from '../weather.js';
@@ -176,7 +183,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   updateDriftSmoke(
     dt,
     (G.stunt.mode === 'drift' && G.stunt.smoke > 0.05) || motion.tireSlip > 0.25,
-    profile.kind === 'four_wheel',
+    profile.kind === 'four_wheel'
   );
 
   const stuntDamp = 1 - clamp(Math.abs(G.stunt.pitch) / 0.5, 0, 0.85);
@@ -215,9 +222,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     // Фаза бега привязана к пройденным метрам, а не к времени: шаг и звук
     // совпадают с касанием подошвы даже при slow-mo и разгоне.
     const nextWalker = stepWalker(G.walkerStep, forwardMeters);
-    const previousFootfalls = G.walkerStep && Number.isFinite(G.walkerStep.footfalls)
-      ? G.walkerStep.footfalls
-      : 0;
+    const previousFootfalls = G.walkerStep && Number.isFinite(G.walkerStep.footfalls) ? G.walkerStep.footfalls : 0;
     for (let i = previousFootfalls; i < nextWalker.footfalls; i += 1) {
       if (G.audio && G.audio.playFootstep) G.audio.playFootstep(footfallSide(i));
     }
@@ -244,6 +249,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   }
 
   score(dt);
+  tickRunStats(dt, BIOMES[bMix.t < 0.5 ? bMix.from : bMix.to]?.id === 'tunnel');
   if (!isWalker) spinOwnWheels(forwardMeters);
 }
 
@@ -261,16 +267,18 @@ function steer(
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
 
-  let steerInput = G.controlMode === 'tilt' && !stick.swipeActive
-    ? tilt.smoothed
-    : G.controlMode === 'stick' && stick.held
-      ? stick.steer
-      : undefined;
-  const stuntSteerMult = G.stunt.mode === 'wheelie'
-    ? STUNT.WHEELIE_STEER_SENSITIVITY
-    : G.stunt.mode === 'drift'
-      ? STUNT.DRIFT_STEER_SENSITIVITY
-      : 1;
+  let steerInput =
+    G.controlMode === 'tilt' && !stick.swipeActive
+      ? tilt.smoothed
+      : G.controlMode === 'stick' && stick.held
+        ? stick.steer
+        : undefined;
+  const stuntSteerMult =
+    G.stunt.mode === 'wheelie'
+      ? STUNT.WHEELIE_STEER_SENSITIVITY
+      : G.stunt.mode === 'drift'
+        ? STUNT.DRIFT_STEER_SENSITIVITY
+        : 1;
   if (typeof steerInput === 'number') steerInput *= stuntSteerMult;
   else if (stuntSteerMult !== 1) {
     const dir = (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
@@ -327,6 +335,7 @@ function steer(
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
   G.jumpState.wobbleTimer = steered.wobbleTimer;
   if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);
+  noteEdge(steered.scraped, dt);
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */

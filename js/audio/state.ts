@@ -2,7 +2,13 @@
  * ЗВУК: ОБЩЕЕ СОСТОЯНИЕ
  * Контекст, шины, кэш файлов и голоса, которые делят разделы звука.
  * ========================================================================= */
-import { DEFAULT_AUDIO_SETTINGS, type AudioBus, type AudioSettings, type AudioStorage, type EngineVoice } from '../engine/sound/audio.js';
+import {
+  DEFAULT_AUDIO_SETTINGS,
+  type AudioBus,
+  type AudioSettings,
+  type AudioStorage,
+  type EngineVoice,
+} from '../engine/sound/audio.js';
 
 export interface AudioLoopHandle {
   source: AudioBufferSourceNode;

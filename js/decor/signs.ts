@@ -36,8 +36,16 @@ export function initSignSites(): void {
         if (lat != null) {
           rp.place(dummy, at, lat, rp.ground(at, lat), side * -0.18);
           sites.push({
-            kind: 'billboard', idx, x: dummy.position.x, y: dummy.position.y, z: dummy.position.z,
-            quaternion: dummy.quaternion.clone(), biome, metro, rot, side,
+            kind: 'billboard',
+            idx,
+            x: dummy.position.x,
+            y: dummy.position.y,
+            z: dummy.position.z,
+            quaternion: dummy.quaternion.clone(),
+            biome,
+            metro,
+            rot,
+            side,
           });
         }
       }
@@ -46,8 +54,15 @@ export function initSignSites(): void {
         const sec = rp.road.section(s);
         rp.place(dummy, s, (sec.left + sec.right) * 0.5, 0);
         sites.push({
-          kind: 'portal', idx, x: dummy.position.x, y: dummy.position.y, z: dummy.position.z,
-          quaternion: dummy.quaternion.clone(), biome, metro, rot,
+          kind: 'portal',
+          idx,
+          x: dummy.position.x,
+          y: dummy.position.y,
+          z: dummy.position.z,
+          quaternion: dummy.quaternion.clone(),
+          biome,
+          metro,
+          rot,
           scaleX: Math.max(1, (sec.right - sec.left) / G.roads.nominalWidth),
         });
       }

@@ -53,7 +53,7 @@ function createExitMarker() {
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4
+    polygonOffsetUnits: -4,
   });
   const zone = new THREE.Mesh(new THREE.PlaneGeometry(EXIT_ZONE_WIDTH, EXIT_ZONE_LENGTH), zoneMat);
   zone.rotation.x = -Math.PI / 2;
@@ -64,7 +64,7 @@ function createExitMarker() {
     transparent: true,
     depthWrite: false,
     toneMapped: false,
-    fog: false
+    fog: false,
   });
   const icon = new THREE.Sprite(iconMat);
   icon.position.set(0, 2.75, 0);
@@ -76,7 +76,7 @@ function createExitMarker() {
     transparent: true,
     depthWrite: false,
     toneMapped: false,
-    fog: false
+    fog: false,
   });
   const label = new THREE.Sprite(labelMat);
   label.position.set(0, 1.35, 0);
@@ -98,7 +98,10 @@ function createExitObject() {
   group.add(spur);
 
   const lineMat = new THREE.MeshStandardMaterial({
-    color: 0x9a9a8a, emissive: 0x2a2a22, emissiveIntensity: 0.35, roughness: 0.7
+    color: 0x9a9a8a,
+    emissive: 0x2a2a22,
+    emissiveIntensity: 0.35,
+    roughness: 0.7,
   });
   for (const off of [-3.25, 3.25]) {
     const ln = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 28), lineMat);
@@ -153,7 +156,9 @@ export function updateExitSign(exit: ExitStop): void {
   // Маркерная зона: цвет по типу точки интереса + своя иконка и подпись
   const color = isRestaurantExit(exit.type)
     ? EXIT_MARKER_COLORS.food
-    : (isHospitalExit(exit.type) ? EXIT_MARKER_COLORS.hospital : EXIT_MARKER_COLORS.service);
+    : isHospitalExit(exit.type)
+      ? EXIT_MARKER_COLORS.hospital
+      : EXIT_MARKER_COLORS.service;
   exit.zoneMat.color.setHex(color);
   exit.iconSprite.material.map = stopTextures().icons[exit.type];
   exit.iconSprite.material.needsUpdate = true;
@@ -179,7 +184,7 @@ export function ensureStopPool(): void {
       used: false,
       zoneFlash: 0,
       pulsePhase: fxRandom() * Math.PI * 2,
-      markerLat: 0
+      markerLat: 0,
     });
   }
 }

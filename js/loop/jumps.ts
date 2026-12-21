@@ -9,6 +9,7 @@ import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engi
 import { HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
 import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
 
@@ -21,6 +22,7 @@ function finishJumpLanding(impactVy = -4): void {
   G.audio.playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
   const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
+  if (!hardPitch) noteJump();
   G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
 
   if (G.jumpState.carsJumped > 0 || jumpDist > 16) {
@@ -67,13 +69,15 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
   for (const ramp of G.rampsPool) {
     const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
     const rampLat = ramp.lateralOffset;
-    const contact = !G.jumpState.airborne && rampUnderBike(G.playerS, prevS, bikeLat, {
-      s: ramp.s,
-      length: ramp.length,
-      width: ramp.width,
-      height: ramp.height,
-      lateralOffset: rampLat,
-    });
+    const contact =
+      !G.jumpState.airborne &&
+      rampUnderBike(G.playerS, prevS, bikeLat, {
+        s: ramp.s,
+        length: ramp.length,
+        width: ramp.width,
+        height: ramp.height,
+        lateralOffset: rampLat,
+      });
     if (contact) {
       surfaceRampHeight = contact.height;
 
@@ -82,7 +86,7 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         G.jumpState.airborne = true;
         G.jumpState.height = surfaceRampHeight + 0.08;
         G.jumpState.vy = jumpLaunchVy(G.speed, bike.massFactor);
-        G.jumpState.pitch = 0.20;
+        G.jumpState.pitch = 0.2;
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;

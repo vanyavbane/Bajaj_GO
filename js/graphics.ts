@@ -88,7 +88,8 @@ function publishDerived(draw: GraphicsSettings): void {
   fogRangeScale = draw.fog ? (560 / draw.drawDistance) * fogMul : 1000;
   fogEnabled = !!draw.fog;
   decorDensityFactor = draw.density === 'low' ? 0.55 : draw.density === 'medium' ? 0.8 : 1;
-  graphicsLabel = GRAPHICS_LABELS[G.graphics.preset] + (G.graphics.auto && G.graphics.preset !== 'custom' ? ' · авто' : '');
+  graphicsLabel =
+    GRAPHICS_LABELS[G.graphics.preset] + (G.graphics.auto && G.graphics.preset !== 'custom' ? ' · авто' : '');
 }
 
 export function applyGraphics(): void {
@@ -101,11 +102,8 @@ export function applyGraphics(): void {
 
   // Тонмаппинг/экспозиция (задача 26).
   const tone = draw.toneMapping || 'aces';
-  const toneMap = tone === 'linear'
-    ? THREE.LinearToneMapping
-    : tone === 'off'
-      ? THREE.NoToneMapping
-      : THREE.ACESFilmicToneMapping;
+  const toneMap =
+    tone === 'linear' ? THREE.LinearToneMapping : tone === 'off' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   if (G.renderer.toneMapping !== toneMap) G.renderer.toneMapping = toneMap;
   G.renderer.toneMappingExposure = G.graphics.exposure;
 
@@ -204,12 +202,14 @@ export function setGraphicsLoad(level: number): void {
 /** Загружает настройки графики и бодикамеры, публикует производные значения. */
 export function initGraphics(): void {
   G.graphics = loadGraphics();
-  G.bodycam = sanitizeBodycam((() => {
-    try {
-      return JSON.parse(readStored(BODYCAM_KEY) || 'null');
-    } catch {
-      return null;
-    }
-  })());
+  G.bodycam = sanitizeBodycam(
+    (() => {
+      try {
+        return JSON.parse(readStored(BODYCAM_KEY) || 'null');
+      } catch {
+        return null;
+      }
+    })()
+  );
   publishDerived(effectiveGraphics(G.graphics, 1));
 }

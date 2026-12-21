@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /** Общий вершинный шейдер полноэкранных проходов. */
-export const FULLSCREEN_VERTEX = /* glsl */`
+export const FULLSCREEN_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -36,7 +36,7 @@ export class ScreenPass<U extends ScreenPassUniforms> extends Pass {
       vertexShader: FULLSCREEN_VERTEX,
       fragmentShader,
       depthTest: false,
-      depthWrite: false
+      depthWrite: false,
     });
     this.fsQuad = new FullScreenQuad(this.material);
   }

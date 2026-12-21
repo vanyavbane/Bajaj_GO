@@ -17,7 +17,7 @@ import { isTrafficModel } from '../../engine/world/biomes.js';
 import type { TrafficModel } from '../../engine/world/biomeTypes.js';
 import { mergeStatic } from '../../mergeStatic.js';
 import { alertMat, b, paint } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
 import { buildGazelle } from './gazelle.js';
 import { buildKamaz } from './kamaz.js';
@@ -37,6 +37,7 @@ interface VehicleModel {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+  wheelRadius: number;
   exhaust: THREE.Vector3[];
   type: TrafficModel;
 }
@@ -99,6 +100,24 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
   }
 }
 
+function build(type: TrafficModel, kit: VehicleKit): VehicleBounds {
+  switch (type) {
+    case 'qute_traffic':
+      return buildQute(kit);
+    case 'gazelle_flatbed':
+    case 'gazelle_van':
+      return buildGazelle(kit, type === 'gazelle_van');
+    case 'kamaz':
+      return buildKamaz(kit);
+    case 'truck':
+      return buildTruck(kit, paint(trailerColor(kit.idx)));
+    case 'bus':
+      return buildBus(kit);
+    default:
+      return buildPassenger(kit, PASSENGER_SPECS[type]);
+  }
+}
+
 export function createVehicleModel(rawType: string, colorHex: number, variant = 0): VehicleModel {
   let type: TrafficModel;
   if (!isTrafficModel(rawType)) {
@@ -120,13 +139,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   const blinkers: THREE.Object3D[] = [];
   const idx = Math.abs(variant | 0);
 
-  let bounds: VehicleBounds;
-  if (type === 'qute_traffic') bounds = buildQute(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else if (type === 'gazelle_flatbed' || type === 'gazelle_van') bounds = buildGazelle(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, type === 'gazelle_van');
-  else if (type === 'kamaz') bounds = buildKamaz(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else if (type === 'truck') bounds = buildTruck(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx, paint(trailerColor(variant)));
-  else if (type === 'bus') bounds = buildBus(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx);
-  else bounds = buildPassenger(hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, type, idx, PASSENGER_SPECS[type]);
+  const bounds = build(type, { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx });
 
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;
@@ -179,6 +192,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,
+    wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
     type,
   };

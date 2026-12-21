@@ -30,8 +30,7 @@ export function clearTiltKeys(): void {
 }
 
 function canTiltDrive(): boolean {
-  return G.controlMode === 'tilt'
-    && G.started && !G.ended && !G.paused && !G.uiModal;
+  return G.controlMode === 'tilt' && G.started && !G.ended && !G.paused && !G.uiModal;
 }
 
 function interactiveTarget(target: EventTarget | null): boolean {
@@ -45,7 +44,10 @@ function releasePointer(e: PointerEvent): void {
   activePointers.delete(e.pointerId);
   let stillHeld = false;
   for (const held of activePointers.values()) {
-    if (held === zone) { stillHeld = true; break; }
+    if (held === zone) {
+      stillHeld = true;
+      break;
+    }
   }
   if (!stillHeld) G.keys[zone] = false;
 }
@@ -77,7 +79,7 @@ export function bindZones(): void {
     }
   });
 
-  dom.flashBtn.addEventListener('pointerdown', e => {
+  dom.flashBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
     triggerHighBeam();

@@ -33,22 +33,15 @@ function ensureDriftSmoke(): void {
   }
 }
 
-function spawnDriftSmoke(isFourWheel: boolean): void {
+const SMOKE_COLOR = 0xdedede;
+const DUST_COLOR = 0xb39a76;
+
+function emit(at: THREE.Vector3, jitter: number, color: number): void {
   ensureDriftSmoke();
   const p = driftSmoke.find((x) => (x.userData.life as number) <= 0);
   if (!p) return;
-  _back.set(0, 0, 0);
-  G.bikeRoot.getWorldDirection(_back).multiplyScalar(isFourWheel ? 0.72 : 1.1);
-  _base.copy(G.bikeRoot.position).add(_back);
-  if (isFourWheel) {
-    // Парный след из-под левого и правого задних колёс Qute (±0.68 м).
-    dualTireToggle = -dualTireToggle;
-    _right.set(1, 0, 0).applyQuaternion(G.bikeRoot.quaternion).multiplyScalar(dualTireToggle * 0.68);
-    _base.add(_right);
-  }
-  _base.y = Math.max(G.roads.y(G.playerS) + 0.15, _base.y - 0.45);
-  p.position.copy(_base);
-  const jitter = isFourWheel ? 0.24 : 0.5;
+  p.material.color.setHex(color);
+  p.position.copy(at);
   p.position.x += (fxRandom() - 0.5) * jitter;
   p.position.z += (fxRandom() - 0.5) * jitter;
   p.scale.setScalar(0.4 + fxRandom() * 0.4);
@@ -58,6 +51,29 @@ function spawnDriftSmoke(isFourWheel: boolean): void {
   p.userData.vy = 0.6 + fxRandom() * 0.6;
   p.userData.vx = (fxRandom() - 0.5) * 0.8;
   p.userData.vz = (fxRandom() - 0.5) * 0.8;
+}
+
+/** Клуб из-под скользящего тела: дым с асфальта или пыль с обочины. */
+export function puffSmoke(at: { x: number; y: number; z: number }, kind: 'smoke' | 'dust'): void {
+  _base.set(at.x, at.y, at.z);
+  emit(_base, 0.6, kind === 'dust' ? DUST_COLOR : SMOKE_COLOR);
+}
+
+function spawnDriftSmoke(isFourWheel: boolean): void {
+  _back.set(0, 0, 0);
+  G.bikeRoot.getWorldDirection(_back).multiplyScalar(0.72);
+  _base.copy(G.bikeRoot.position).add(_back);
+  if (isFourWheel) {
+    // Парный след из-под левого и правого задних колёс Qute (±0.68 м).
+    dualTireToggle = -dualTireToggle;
+    _right
+      .set(1, 0, 0)
+      .applyQuaternion(G.bikeRoot.quaternion)
+      .multiplyScalar(dualTireToggle * 0.68);
+    _base.add(_right);
+  }
+  _base.y = Math.max(G.roads.y(G.playerS) + 0.15, _base.y - 0.45);
+  emit(_base, isFourWheel ? 0.24 : 0.5, SMOKE_COLOR);
 }
 
 export function resetDriftSmoke(): void {

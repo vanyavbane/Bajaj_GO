@@ -70,7 +70,12 @@ export function repairQueueCount(roll = repairRandom()): number {
   return 3 + Math.min(2, Math.floor(r * 3));
 }
 
-export function repairQueueTargets(eventS: number, length: number, laneIdx: number, count: number): RepairQueueTarget[] {
+export function repairQueueTargets(
+  eventS: number,
+  length: number,
+  laneIdx: number,
+  count: number
+): RepairQueueTarget[] {
   const total = Math.max(0, Math.min(5, Math.floor(Number.isFinite(count) ? count : 0)));
   const targets: RepairQueueTarget[] = [];
   for (let rank = 0; rank < total; rank++) {
@@ -86,7 +91,7 @@ export function repairCollision(
   siteS: number,
   siteLat: number,
   length: number,
-  halfW: number,
+  halfW: number
 ): boolean {
   if (![playerS, playerLat, siteS, siteLat, length, halfW].every(Number.isFinite)) return false;
   return Math.abs(playerS - siteS) < length * 0.5 + 1 && Math.abs(playerLat - siteLat) < halfW;

@@ -64,7 +64,7 @@ export function stepGearbox(
   prev: GearboxState | null | undefined,
   speed: number,
   maxSpeed: number,
-  dt: number,
+  dt: number
 ): GearboxState {
   const safeSpeed = Math.max(0, finite(speed, 0));
   const limit = Math.max(1, finite(maxSpeed, 1));
@@ -100,7 +100,7 @@ export function stepGearbox(
  */
 export function gearTorqueMultiplier(
   state: GearboxState | null | undefined,
-  profile?: Readonly<VehicleHandlingProfile>,
+  profile?: Readonly<VehicleHandlingProfile>
 ): number {
   if (!state || state.gear <= 0) return 1;
   // Короткий разрыв потока мощности при переключении передачи.
@@ -108,7 +108,7 @@ export function gearTorqueMultiplier(
   const rpm = clamp(finite(state.rpmFrac, 0.5), 0, 1);
   // Колокол момента с пиком около 0.68 rpmFrac.
   const peak = Math.exp(-((rpm - 0.68) ** 2) / 0.14);
-  return 0.90 + 0.22 * peak;
+  return 0.9 + 0.22 * peak;
 }
 
 /**
@@ -118,7 +118,7 @@ export function gearTorqueMultiplier(
 export function engineBrakeDecel(
   state: GearboxState | null | undefined,
   speed: number,
-  profile?: Readonly<VehicleHandlingProfile>,
+  profile?: Readonly<VehicleHandlingProfile>
 ): number {
   if (!state || state.gear <= 0 || speed < NEUTRAL_SPEED) return 0;
   const gearFactor = 1.35 - (clamp(state.gear, 1, GEAR_COUNT) - 1) * 0.16;

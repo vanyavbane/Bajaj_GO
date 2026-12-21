@@ -60,11 +60,7 @@ export function updateTilt(now: number): void {
     const zero = Number(tilt.calibration[axis]) || 0;
     // Без мёртвой зоны: даже небольшой наклон сразу даёт малый поворот.
     const delta = normalizeTiltDelta((rawAngle - zero) * tiltAxisSign(tilt.orientationAngle));
-    const target = clamp(
-      (delta / TILT_FULL_ANGLE) * tilt.sensitivity * invert,
-      -1,
-      1
-    );
+    const target = clamp((delta / TILT_FULL_ANGLE) * tilt.sensitivity * invert, -1, 1);
     tilt.smoothed = lerp(tilt.smoothed, target, smooth);
   }
 

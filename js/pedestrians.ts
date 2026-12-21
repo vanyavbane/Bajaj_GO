@@ -67,7 +67,7 @@ export function initPedestrians(): void {
       roadS: 0,
       side: i % 2 === 0 ? -1 : 1,
       lateralOffset: (i % 2 === 0 ? -1 : 1) * (10.7 + (i % 3) * 0.55),
-      walkSpeed: (i % 4 === 0) ? 0 : (1.1 + (i % 3) * 0.45) * (i % 2 === 0 ? 1 : -1),
+      walkSpeed: i % 4 === 0 ? 0 : (1.1 + (i % 3) * 0.45) * (i % 2 === 0 ? 1 : -1),
       phase: i * 1.3,
     });
   }

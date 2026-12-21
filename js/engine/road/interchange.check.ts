@@ -1,7 +1,6 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 import { Path, bend, headingDelta, sidestep, straight } from './path.ts';
 import { INTERCHANGE, divergeGap, hump, layInterchange, rampBlend, rampLaneOpen } from './interchange.ts';
-
 
 /* ---------- Path ---------- */
 
@@ -16,7 +15,10 @@ const arc = Path.build({ x: 0, z: 0, heading: 0 }, [bend(Math.PI / 2, 230)]);
 const arcEnd = arc.pose(arc.length);
 assert(Math.abs(headingDelta(0, arcEnd.heading) - Math.PI / 2) < 1e-3, 'поворот на 90° кончается курсом +X');
 assert(arcEnd.fx > 0.999, 'после поворота направо путь идёт по +X');
-assert(Math.abs(arc.pose(0).curvature) < 0.002 && Math.abs(arcEnd.curvature) < 0.002, 'поворот начинается и кончается без рывка руля');
+assert(
+  Math.abs(arc.pose(0).curvature) < 0.002 && Math.abs(arcEnd.curvature) < 0.002,
+  'поворот начинается и кончается без рывка руля'
+);
 const peak = arc.pose(arc.length / 2).curvature;
 assert(peak > 0.009 && peak < 0.012, 'пик кривизны 1.5 · (π/2) / длина');
 
@@ -24,7 +26,10 @@ for (let s = 5; s < arc.length; s += 17) {
   for (const lat of [-6, 0, 4.2]) {
     const p = arc.embed(s, lat);
     const hit = arc.project(p.x, p.z);
-    assert(Math.abs(hit.s - s) < 0.05 && Math.abs(hit.lat - lat) < 0.05, `project(embed(${s}, ${lat})) возвращает ту же точку`);
+    assert(
+      Math.abs(hit.s - s) < 0.05 && Math.abs(hit.lat - lat) < 0.05,
+      `project(embed(${s}, ${lat})) возвращает ту же точку`
+    );
   }
 }
 
@@ -33,7 +38,10 @@ for (let s = 3; s < arc.length; s += 23) {
     const p = arc.embed(s, lat);
     const full = arc.project(p.x, p.z);
     const fast = arc.nearest(p.x, p.z, 20);
-    assert(fast != null && Math.abs(fast.s - full.s) < 1e-6 && Math.abs(fast.lat - full.lat) < 1e-6, `nearest по сетке совпадает с project на s=${s}, lat=${lat}`);
+    assert(
+      fast != null && Math.abs(fast.s - full.s) < 1e-6 && Math.abs(fast.lat - full.lat) < 1e-6,
+      `nearest по сетке совпадает с project на s=${s}, lat=${lat}`
+    );
   }
 }
 assert(arc.nearest(5000, 5000, 30) == null, 'дальняя точка: nearest пуст');
@@ -43,7 +51,10 @@ const stepEnd = step.pose(step.length);
 assert(Math.abs(stepEnd.x - 6) < 0.05, 'перестроение сдвигает ось на заданные метры');
 assert(Math.abs(stepEnd.heading) < 1e-6, 'после перестроения курс прежний');
 
-assert(hump(0, 100, 7) === 7 && hump(100, 100, 7) === 0 && hump(-150, 100, 7) === 0, 'горб: вершина в центре, ноль на краях');
+assert(
+  hump(0, 100, 7) === 7 && hump(100, 100, 7) === 0 && hump(-150, 100, 7) === 0,
+  'горб: вершина в центре, ноль на краях'
+);
 
 /* ---------- Развязка ---------- */
 
@@ -70,7 +81,10 @@ for (const heading of [0, 0.4, -0.7, 2.1]) {
   const onB = ix.b.project(rampEnd.x, rampEnd.z);
   assert(Math.abs(onB.lat - bRightLane) < 0.05, `${tag}: R приходит в правую попутную B (${onB.lat.toFixed(3)})`);
   const bPose = ix.b.pose(onB.s);
-  assert(Math.abs(headingDelta(bPose.heading, rampEnd.heading)) < (0.5 * Math.PI) / 180, `${tag}: курс R совпадает с B`);
+  assert(
+    Math.abs(headingDelta(bPose.heading, rampEnd.heading)) < (0.5 * Math.PI) / 180,
+    `${tag}: курс R совпадает с B`
+  );
   assert(Math.abs(onB.s - ix.bMergeS) < 0.5, `${tag}: слияние на bMergeS`);
 
   // Разгонная полоса идёт вдоль правой кромки B, не заезжая на неё.
@@ -101,9 +115,15 @@ for (const heading of [0, 0.4, -0.7, 2.1]) {
     assert(Math.abs(onA.lat - (aRightEdge + 4.75 / 2)) < 0.05, `${tag}: полоса торможения вдоль кромки A на s=${s}`);
     assert(Math.abs(onA.s - s) < 0.05, `${tag}: до отвода s на A и на R совпадают`);
   }
-  assert(rampLaneOpen(ix, 0) === 0 && rampLaneOpen(ix, ix.shape.taper) === 1, `${tag}: полоса торможения растёт из нуля за клин`);
+  assert(
+    rampLaneOpen(ix, 0) === 0 && rampLaneOpen(ix, ix.shape.taper) === 1,
+    `${tag}: полоса торможения растёт из нуля за клин`
+  );
   assert(divergeGap(ix, ix.rampPeelS) === 0, `${tag}: до отвода зазора нет`);
-  assert(Math.abs(divergeGap(ix, ix.rampGoreS) - ix.shape.goreGap) < 1e-3, `${tag}: асфальт клина кончается на goreGap`);
+  assert(
+    Math.abs(divergeGap(ix, ix.rampGoreS) - ix.shape.goreGap) < 1e-3,
+    `${tag}: асфальт клина кончается на goreGap`
+  );
   {
     const p = ix.ramp.pose(ix.rampGoreS);
     const onA = ix.a.project(p.x, p.z);
@@ -130,4 +150,4 @@ for (const heading of [0, 0.4, -0.7, 2.1]) {
   assert(rampBlend(ix, 0) === 0 && rampBlend(ix, ix.rampMergeS) === 1, `${tag}: смесь биомов 0 у клина, 1 у слияния`);
 }
 
-(globalThis as { console?: { log: (message: string) => void } }).console?.log('interchange ok');
+log('interchange ok');

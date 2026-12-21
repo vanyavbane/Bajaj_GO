@@ -1,7 +1,6 @@
 import { assert } from '../check.ts';
 import { classifyCarContact } from './contact.ts';
 
-
 const base = {
   airborne: false,
   height: 0,
@@ -30,4 +29,7 @@ assert(classifyCarContact({ ...base, oncoming: true, dS: 1.0, dLat: 1.25 }) === 
 assert(classifyCarContact({ ...base, dS: 1.0, dLat: 1.8 }) === 'near', 'проезд рядом — near');
 
 // 5. Высокий перелёт — overfly.
-assert(classifyCarContact({ ...base, airborne: true, height: 1.2, dS: 1.0, dLat: 0.2 }) === 'overfly', 'перелёт — overfly');
+assert(
+  classifyCarContact({ ...base, airborne: true, height: 1.2, dS: 1.0, dLat: 0.2 }) === 'overfly',
+  'перелёт — overfly'
+);

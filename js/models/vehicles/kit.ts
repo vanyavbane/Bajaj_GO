@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
-import { createCanvasTexture } from '../../render/canvasTexture.js';
+import { plateMaterial } from '../plate.js';
 import { glowTex } from '../../scene.js';
 
 export let trafficGlowMat: THREE.SpriteMaterial | undefined;
@@ -18,6 +18,20 @@ export interface VehicleBounds {
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
+  /** По нему крутятся колёса: оборот — это пройденная окружность. */
+  wheelRadius: number;
+}
+
+/** Что получает сборщик каждой машины: куда класть детали и что двигается отдельно. */
+export interface VehicleKit {
+  hiDetail: THREE.Object3D;
+  loDetail: THREE.Object3D;
+  bodyMat: THREE.Material;
+  wheels: THREE.Group[];
+  frontPivots: THREE.Group[];
+  blinkers: THREE.Object3D[];
+  /** Номер машины в пуле: от него окрас, номер и мелкие отличия. */
+  idx: number;
 }
 
 interface WheelOptions {
@@ -30,14 +44,11 @@ interface WheelOptions {
 interface DoorOptions {
   verticalHandle?: boolean;
   lock?: boolean;
-  step?: boolean;
+  /** Где висит подножка: рядом с колесом, а не поверх него. */
+  stepZ?: number;
 }
 
 const TAU = Math.PI * 2;
-const PLATE_TEXT = [
-  'А123ВС 77', 'В456ЕК 50', 'Е789МН 99', 'К321ОР 47', 'М654СТ 78',
-  'Н987УХ 23', 'О147АВ 116', 'Р258ВЕ 61', 'С369КМ 36', 'Т741НР 52',
-];
 
 /* ---------- материалы ---------- */
 
@@ -56,13 +67,48 @@ export function paint(color: number): THREE.MeshStandardMaterial {
   return mat;
 }
 
-export const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffe082, emissiveIntensity: 1.7, roughness: 0.18 });
-export const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.15, roughness: 0.3 });
-export const brakeMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.3 });
-export const reverseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e0, emissiveIntensity: 1.0, roughness: 0.25 });
-export const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb300, emissive: 0xff8f00, emissiveIntensity: 1.25, roughness: 0.35 });
-export const drlMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdfe9ff, emissiveIntensity: 1.5, roughness: 0.2 });
-export const redReflectorMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0x7f0000, emissiveIntensity: 0.45, roughness: 0.4 });
+export const headMat = new THREE.MeshStandardMaterial({
+  color: 0xfff8e1,
+  emissive: 0xffe082,
+  emissiveIntensity: 1.7,
+  roughness: 0.18,
+});
+export const tailMat = new THREE.MeshStandardMaterial({
+  color: 0xff1744,
+  emissive: 0xd50000,
+  emissiveIntensity: 1.15,
+  roughness: 0.3,
+});
+export const brakeMat = new THREE.MeshStandardMaterial({
+  color: 0xff5252,
+  emissive: 0xff1744,
+  emissiveIntensity: 1.4,
+  roughness: 0.3,
+});
+export const reverseMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  emissive: 0xfff7e0,
+  emissiveIntensity: 1.0,
+  roughness: 0.25,
+});
+export const amberMat = new THREE.MeshStandardMaterial({
+  color: 0xffb300,
+  emissive: 0xff8f00,
+  emissiveIntensity: 1.25,
+  roughness: 0.35,
+});
+export const drlMat = new THREE.MeshStandardMaterial({
+  color: 0xf4f8ff,
+  emissive: 0xdfe9ff,
+  emissiveIntensity: 1.5,
+  roughness: 0.2,
+});
+export const redReflectorMat = new THREE.MeshStandardMaterial({
+  color: 0xb71c1c,
+  emissive: 0x7f0000,
+  emissiveIntensity: 0.45,
+  roughness: 0.4,
+});
 export const bedMat = new THREE.MeshStandardMaterial({ color: 0x5d646e, roughness: 0.72, metalness: 0.2 });
 export const crateMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 });
 export const tentMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
@@ -76,8 +122,18 @@ export const carGlassMat = new THREE.MeshStandardMaterial({
   opacity: 0.62,
 });
 export const alertMat = new THREE.MeshBasicMaterial({ color: 0xffab00 });
-export const taxiSignMat = new THREE.MeshStandardMaterial({ color: 0xffeb3b, emissive: 0xffa000, emissiveIntensity: 1.0, roughness: 0.3 });
-export const busSignMat = new THREE.MeshStandardMaterial({ color: 0xfff3c0, emissive: 0xffd54f, emissiveIntensity: 0.9, roughness: 0.35 });
+export const taxiSignMat = new THREE.MeshStandardMaterial({
+  color: 0xffeb3b,
+  emissive: 0xffa000,
+  emissiveIntensity: 1.0,
+  roughness: 0.3,
+});
+export const busSignMat = new THREE.MeshStandardMaterial({
+  color: 0xfff3c0,
+  emissive: 0xffd54f,
+  emissiveIntensity: 0.9,
+  roughness: 0.35,
+});
 
 // Блик фары встречной машины: additive-спрайт, а не постобработка.
 let headGlowMat: THREE.SpriteMaterial | null = null;
@@ -96,30 +152,6 @@ function getHeadGlowMat(): THREE.SpriteMaterial {
   return headGlowMat;
 }
 
-const plateMats = new Map<string, THREE.MeshStandardMaterial>();
-function plateMaterial(idx: number, yellow: boolean): THREE.MeshStandardMaterial {
-  const key = (yellow ? 'y' : 'w') + (idx % PLATE_TEXT.length);
-  let mat = plateMats.get(key);
-  if (!mat) {
-    const text = PLATE_TEXT[idx % PLATE_TEXT.length] ?? 'А123ВС 77';
-    const tex = createCanvasTexture(256, 64, (ctx, w, h) => {
-      ctx.fillStyle = yellow ? '#f2c200' : '#f5f5f5';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = yellow ? '#3a2c00' : '#181818';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      ctx.fillStyle = '#111111';
-      ctx.font = 'bold 38px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 2);
-    });
-    mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1 });
-    plateMats.set(key, mat);
-  }
-  return mat;
-}
-
 /* ---------- геометрия ---------- */
 
 function add(
@@ -129,7 +161,7 @@ function add(
   x: number,
   y: number,
   z: number,
-  castShadow = false,
+  castShadow = false
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(x, y, z);
@@ -150,7 +182,7 @@ export function b(
   x: number,
   y: number,
   z: number,
-  castShadow = false,
+  castShadow = false
 ): THREE.Mesh {
   return add(parent, box(w, h, d), mat, x, y, z, castShadow);
 }
@@ -163,7 +195,7 @@ export function cylX(
   x: number,
   y: number,
   z: number,
-  seg = 12,
+  seg = 12
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(cylinder(radius, radius, width, seg), mat);
   mesh.rotation.z = Math.PI / 2;
@@ -180,7 +212,7 @@ export function cylY(
   x: number,
   y: number,
   z: number,
-  seg = 10,
+  seg = 10
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(cylinder(radius, radius, height, seg), mat);
   mesh.position.set(x, y, z);
@@ -197,7 +229,7 @@ function addWheel(
   radius: number,
   width: number,
   isFront: boolean,
-  opts: WheelOptions = {},
+  opts: WheelOptions = {}
 ): void {
   const pivot = new THREE.Group();
   pivot.position.set(x, radius, z);
@@ -235,13 +267,19 @@ function addWheel(
     const a = (i / 5) * TAU;
     b(spin, 0.03, 0.04, 0.04, G.M.metalDark, faceX, Math.cos(a) * radius * 0.32, Math.sin(a) * radius * 0.32);
   }
+  // Суппорт стоит на месте: он на поворотном узле, а не на крутящемся колесе.
   if (opts.caliper) {
-    b(spin, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, -sideSign * (width * 0.18), radius * 0.12, 0);
+    b(pivot, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, -sideSign * (width / 2 + 0.03), radius * 0.45, 0);
   }
 
   hiDetail.add(pivot);
   wheels.push(spin);
   if (isFront) frontPivots.push(pivot);
+}
+
+/** От борта до середины колеса: шина не выступает за кузов. */
+function wheelInset(width: number): number {
+  return width / 2 + 0.03;
 }
 
 export function addWheelSet(
@@ -253,9 +291,9 @@ export function addWheelSet(
   zR: number | number[],
   radius: number,
   width: number,
-  opts: WheelOptions = {},
+  opts: WheelOptions = {}
 ): void {
-  const x = halfW - 0.02;
+  const x = halfW - wheelInset(width);
   if (zF != null) {
     addWheel(hiDetail, wheels, frontPivots, -x, zF, radius, width, true, { ...opts, caliper: true });
     addWheel(hiDetail, wheels, frontPivots, x, zF, radius, width, true, { ...opts, caliper: true });
@@ -266,7 +304,7 @@ export function addWheelSet(
       addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, -(x - width - 0.06), z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, (x - width - 0.06), z, radius, width, false, opts);
+      addWheel(hiDetail, wheels, frontPivots, x - width - 0.06, z, radius, width, false, opts);
     } else {
       addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
       addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
@@ -274,25 +312,69 @@ export function addWheelSet(
   }
 }
 
-export function addArch(
-  parent: THREE.Object3D,
-  side: number,
-  halfW: number,
-  z: number,
-  radius: number,
-  bodyMat: THREE.Material,
-  blackPlastic = false,
-): void {
-  const x = side * (halfW + 0.005);
-  const trim = blackPlastic ? G.M.mattePlastic : bodyMat;
-  // Внутренняя арка: тёмный свод, чтобы из-под крыла не просвечивал фон.
-  b(parent, 0.07, radius * 1.45, radius * 2.05, G.M.mattePlastic, side * (halfW - 0.12), radius, z);
-  // Внешняя накладка по контуру арки.
-  b(parent, 0.07, 0.08, radius * 2.12, trim, x, radius * 1.5, z);
-  b(parent, 0.07, radius * 0.9, 0.09, trim, x, radius * 1.3, z - radius * 0.98);
-  b(parent, 0.07, radius * 0.9, 0.09, trim, x, radius * 1.3, z + radius * 0.98);
-  // Брызговик за аркой.
-  b(parent, 0.06, 0.24, 0.1, G.M.mattePlastic, x, radius * 0.85, z + radius + 0.08);
+interface BodyShape {
+  w: number;
+  bottom: number;
+  top: number;
+  front: number;
+  back: number;
+  /** Оси, которые проходят через этот кузов. */
+  wheels: readonly number[];
+  wheelR: number;
+  wheelW: number;
+  /** Накладка по кромке арки. */
+  trim?: THREE.Material;
+}
+
+/** Зазор между шиной и кромкой арки. */
+export const ARCH_GAP = 0.07;
+
+/**
+ * Кузов с настоящими колёсными нишами. Середина сплошная, по бортам кузов
+ * прерывается над каждым колесом, поэтому колесо стоит внутри, а не снаружи.
+ */
+export function addBody(parent: THREE.Object3D, mat: THREE.Material, shape: BodyShape): void {
+  const { w, bottom, top, front, back, wheelR: r, wheelW, trim = mat } = shape;
+  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return;
+    b(parent, x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, true);
+  };
+  const half = w / 2;
+  // Глубина ниши с запасом на поворот колеса.
+  const core = half - wheelW - 0.12;
+  const reach = r + ARCH_GAP;
+  const archTop = r + reach;
+  slab(-core, core, bottom, top, front, back);
+  for (const side of [-1, 1]) {
+    const slabSide = (y0: number, y1: number, z0: number, z1: number) =>
+      slab(side < 0 ? -half : core, side < 0 ? -core : half, y0, y1, z0, z1);
+    let from = front;
+    for (const z of [...shape.wheels].sort((p, q) => p - q)) {
+      const a = Math.max(front, z - reach);
+      const c = Math.min(back, z + reach);
+      slabSide(bottom, top, from, a);
+      slabSide(Math.max(bottom, archTop), top, a, c);
+      // Скруглённые верхние углы арки.
+      const step = r * 0.3;
+      if (archTop - step > bottom) {
+        if (z - reach >= front) slabSide(archTop - step, archTop, a, a + step);
+        if (z + reach <= back) slabSide(archTop - step, archTop, c - step, c);
+      }
+      b(
+        parent,
+        0.02,
+        Math.min(top, archTop) - bottom,
+        c - a,
+        G.M.mattePlastic,
+        side * core,
+        (bottom + Math.min(top, archTop)) / 2,
+        (a + c) / 2
+      );
+      if (archTop < top) b(parent, 0.05, 0.06, c - a - step * 2, trim, side * half, archTop + 0.03, (a + c) / 2);
+      from = c;
+    }
+    slabSide(bottom, top, from, back);
+  }
 }
 
 export function addDoor(
@@ -304,7 +386,7 @@ export function addDoor(
   height: number,
   y: number,
   bodyMat: THREE.Material,
-  opts: DoorOptions = {},
+  opts: DoorOptions = {}
 ): void {
   const x = side * (halfW + 0.025);
   const dk = G.M.mattePlastic;
@@ -324,22 +406,24 @@ export function addDoor(
   b(parent, 0.02, 0.025, len * 0.86, G.M.chrome, cx, y + height * 0.45, z);
   b(parent, 0.025, 0.04, len * 0.9, dk, cx, y - height * 0.34, z);
   if (opts.lock !== false) b(parent, 0.02, 0.03, 0.03, G.M.chrome, cx, y + height * 0.15, z - len * 0.34);
-  if (opts.step) {
-    b(parent, 0.5, 0.07, 0.55, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, z);
-    b(parent, 0.06, 0.16, 0.6, G.M.metalDark, side * (halfW - 0.42), y - height / 2 - 0.05, z);
+  if (opts.stepZ !== undefined) {
+    b(parent, 0.4, 0.07, 0.4, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, opts.stepZ);
+    b(parent, 0.06, 0.16, 0.4, G.M.metalDark, side * (halfW - 0.36), y - height / 2 - 0.05, opts.stepZ);
   }
 }
 
+/** Зеркало на борту `side`; `halfW` — расстояние от середины машины до крепления. */
 export function addMirror(
   parent: THREE.Object3D,
   side: number,
-  x: number,
+  halfW: number,
   y: number,
   z: number,
   bodyMat: THREE.Material,
-  big = false,
+  big = false
 ): void {
   const s = side;
+  const x = side * halfW;
   const scale = big ? 1.55 : 1;
   b(parent, 0.18 * scale, 0.035, 0.035, G.M.mattePlastic, x + s * 0.1 * scale, y + 0.03, z);
   b(parent, 0.18 * scale, 0.035, 0.035, G.M.mattePlastic, x + s * 0.1 * scale, y - 0.03, z);
@@ -378,7 +462,7 @@ export function addBlinker(
   y: number,
   z: number,
   w = 0.12,
-  h = 0.09,
+  h = 0.09
 ): void {
   const mesh = b(parent, w, h, 0.05, amberMat, x, y, z);
   mesh.visible = false;
@@ -391,7 +475,7 @@ export function addPlate(
   x: number,
   y: number,
   z: number,
-  yellow = false,
+  yellow = false
 ): THREE.Mesh {
   return b(parent, 0.52, 0.13, 0.02, plateMaterial(idx, yellow), x, y, z);
 }
@@ -408,7 +492,7 @@ export function roundedRoof(
   len: number,
   z: number,
   mat: THREE.Material,
-  steps = 2,
+  steps = 2
 ): void {
   for (let i = 0; i < steps; i += 1) {
     const inset = (i + 1) * 0.06;

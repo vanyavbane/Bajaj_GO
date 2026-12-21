@@ -88,18 +88,23 @@ export class Diverge extends RampLink {
     taper: number,
     rampOffset: number,
     side: 1 | -1 = 1,
-    lanes = 1,
+    lanes = 1
   ) {
-    super(host, ramp, {
-      kind: 'decel',
-      side,
-      lanes,
-      from: hostFrom,
-      to: goreS,
-      width: lanes * RAMP_LANE_WIDTH,
-      speed: RAMP_SPEED,
-      open: (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)),
-    }, rampOffset);
+    super(
+      host,
+      ramp,
+      {
+        kind: 'decel',
+        side,
+        lanes,
+        from: hostFrom,
+        to: goreS,
+        width: lanes * RAMP_LANE_WIDTH,
+        speed: RAMP_SPEED,
+        open: (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)),
+      },
+      rampOffset
+    );
     this.hostFrom = hostFrom;
     this.goreS = goreS;
     this.rampOffset = rampOffset;
@@ -190,16 +195,21 @@ export class Merge extends RampLink {
    * @param hostTo s на B, где разгонная полоса кончилась
    */
   constructor(host: Road, ramp: Road, rampEnd: number, hostFrom: number, hostTo: number, side: 1 | -1 = 1, lanes = 1) {
-    super(host, ramp, {
-      kind: 'accel',
-      side,
-      lanes,
-      from: hostFrom,
-      to: hostTo,
-      width: lanes * RAMP_LANE_WIDTH,
-      speed: RAMP_SPEED,
-      open: () => 1,
-    }, rampEnd - hostFrom);
+    super(
+      host,
+      ramp,
+      {
+        kind: 'accel',
+        side,
+        lanes,
+        from: hostFrom,
+        to: hostTo,
+        width: lanes * RAMP_LANE_WIDTH,
+        speed: RAMP_SPEED,
+        open: () => 1,
+      },
+      rampEnd - hostFrom
+    );
     this.rampEnd = rampEnd;
     this.hostFrom = hostFrom;
     this.hostTo = hostTo;

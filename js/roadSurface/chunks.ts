@@ -15,7 +15,8 @@
  * сразу, сколько бы их ни было (старт заезда, телепорт).
  * ========================================================================= */
 import * as THREE from 'three';
-import { DECOR_NEAR_M, refreshInstances } from '../decor/instanced.js';
+import { refreshInstances } from '../decor/instanced.js';
+import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road } from '../engine/road/road.js';
 import type { DecorSite } from '../game-state.d.ts';
 import { type RoadBounds, roadBounds } from '../roads/space.js';

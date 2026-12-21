@@ -5,7 +5,7 @@ const MANIFEST_PATH = 'AdManager/manifest.json';
 
 export const FOLDERS: Record<AdFolderKind, string> = {
   billboards: 'AdManager/billboards/',
-  overheads: 'AdManager/overheads/'
+  overheads: 'AdManager/overheads/',
 };
 
 const IMAGE_RE = /\.(?:jpe?g|png|webp)$/i;

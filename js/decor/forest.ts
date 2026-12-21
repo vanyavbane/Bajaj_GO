@@ -18,18 +18,18 @@ import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 
 const FOREST_CFG = {
-  FOREST_TREE_DENSITY: 0.72,      // деревьев на метр дороги с каждой стороны
-  FOREST_BUSH_DENSITY: 1.45,      // кустов на метр дороги с каждой стороны
-  TREE_TYPE_RATIO: { birch: 0.35, spruce: 0.35, pine: 0.30 },
+  FOREST_TREE_DENSITY: 0.72, // деревьев на метр дороги с каждой стороны
+  FOREST_BUSH_DENSITY: 1.45, // кустов на метр дороги с каждой стороны
+  TREE_TYPE_RATIO: { birch: 0.35, spruce: 0.35, pine: 0.3 },
   TREE_SCALE_MIN: 0.55,
-  TREE_SCALE_MAX: 1.70,
-  BUSH_SCALE_MIN: 0.50,
-  BUSH_SCALE_MAX: 1.70,
-  TREE_MIN_SPACING: 3.4,          // ячейка: не больше одного ствола
-  JITTER_AMOUNT: 2.0,             // случайное смещение внутри ячейки
-  TILT_MAX: 0.09,                 // наклон, радианы
-  ROAD_MARGIN: 3.6,               // зазор от кромки асфальта
-  TREE_DEPTH: 120,                // насколько глубоко сажаем лес
+  TREE_SCALE_MAX: 1.7,
+  BUSH_SCALE_MIN: 0.5,
+  BUSH_SCALE_MAX: 1.7,
+  TREE_MIN_SPACING: 3.4, // ячейка: не больше одного ствола
+  JITTER_AMOUNT: 2.0, // случайное смещение внутри ячейки
+  TILT_MAX: 0.09, // наклон, радианы
+  ROAD_MARGIN: 3.6, // зазор от кромки асфальта
+  TREE_DEPTH: 120, // насколько глубоко сажаем лес
   BUSH_DEPTH: 46,
   BUSH_CELL: 2.4,
 };
@@ -41,16 +41,22 @@ type ForestPlantType = 'birch' | 'spruce' | 'pine' | 'bushTall' | 'bushLow';
 export function initForestDecor(): void {
   const CFG = FOREST_CFG;
   const texRandom = makeRandom(0x1b2c3d4e);
-  const birchTex = createCanvasTexture(64, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e9e6dd';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#2c2a26';
-    for (let i = 0; i < 30; i++) {
-      const y = texRandom() * h;
-      const wide = 5 + texRandom() * 22;
-      ctx.fillRect(texRandom() * w, y, wide, 2 + texRandom() * 4);
-    }
-  }, 1, 2);
+  const birchTex = createCanvasTexture(
+    64,
+    128,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#e9e6dd';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#2c2a26';
+      for (let i = 0; i < 30; i++) {
+        const y = texRandom() * h;
+        const wide = 5 + texRandom() * 22;
+        ctx.fillRect(texRandom() * w, y, wide, 2 + texRandom() * 4);
+      }
+    },
+    1,
+    2
+  );
   const mat = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -98,7 +104,7 @@ export function initForestDecor(): void {
       scale: number,
       yaw: number,
       tiltX: number,
-      tiltZ: number,
+      tiltZ: number
     ): void => {
       const k = weightAt(s);
       if (k < 0.02) return;
@@ -119,19 +125,31 @@ export function initForestDecor(): void {
         const H = 9.0 * sc;
         add('birchTrunk', bx, by + H * 0.5, bz, sc, H, sc);
         const crowns: Array<[number, number, number, number, number, number]> = [
-          [0, 0.80, 0, 2.7, 2.2, 2.7],
+          [0, 0.8, 0, 2.7, 2.2, 2.7],
           [1.0, 0.98, 0.5, 2.0, 1.7, 2.0],
-          [-0.8, 1.10, -0.4, 1.5, 1.3, 1.5],
+          [-0.8, 1.1, -0.4, 1.5, 1.3, 1.5],
         ];
         for (const b of crowns) {
-          add('birchCrown', bx + up.x * H * b[1] + b[0] * sc, by + up.y * H * b[1], bz + up.z * H * b[1] + b[2] * sc, b[3] * sc, b[4] * sc, b[5] * sc);
+          add(
+            'birchCrown',
+            bx + up.x * H * b[1] + b[0] * sc,
+            by + up.y * H * b[1],
+            bz + up.z * H * b[1] + b[2] * sc,
+            b[3] * sc,
+            b[4] * sc,
+            b[5] * sc
+          );
         }
       } else if (type === 'spruce') {
         const H = 11.0 * sc;
         const trunkH = H * 0.35;
         add('spruceTrunk', bx, by + trunkH * 0.5, bz, sc, trunkH, sc);
         let y = trunkH;
-        const tiers: Array<[number, number]> = [[0.42, 3.0], [0.34, 2.2], [0.24, 1.3]];
+        const tiers: Array<[number, number]> = [
+          [0.42, 3.0],
+          [0.34, 2.2],
+          [0.24, 1.3],
+        ];
         for (const [hf, rf] of tiers) {
           const h = H * hf;
           const r = rf * sc;
@@ -164,18 +182,19 @@ export function initForestDecor(): void {
       const len = to - from;
       const cellsS = Math.ceil(len / CFG.TREE_MIN_SPACING);
       const cellsD = Math.ceil(CFG.TREE_DEPTH / CFG.TREE_MIN_SPACING);
-      const pTree = CFG.FOREST_TREE_DENSITY * CFG.TREE_MIN_SPACING * CFG.TREE_MIN_SPACING / CFG.TREE_DEPTH;
+      const pTree = (CFG.FOREST_TREE_DENSITY * CFG.TREE_MIN_SPACING * CFG.TREE_MIN_SPACING) / CFG.TREE_DEPTH;
       for (let i = 0; i < cellsS; i++) {
         for (let j = 0; j < cellsD; j++) {
           if (rng() > pTree) continue;
           const s = from + (i + 0.5) * CFG.TREE_MIN_SPACING + (rng() - 0.5) * CFG.JITTER_AMOUNT;
           const depth = CFG.ROAD_MARGIN + (j + 0.5) * CFG.TREE_MIN_SPACING + (rng() - 0.5) * CFG.JITTER_AMOUNT;
           const tr = rng();
-          const type: ForestPlantType = tr < CFG.TREE_TYPE_RATIO.birch
-            ? 'birch'
-            : tr < CFG.TREE_TYPE_RATIO.birch + CFG.TREE_TYPE_RATIO.spruce
-              ? 'spruce'
-              : 'pine';
+          const type: ForestPlantType =
+            tr < CFG.TREE_TYPE_RATIO.birch
+              ? 'birch'
+              : tr < CFG.TREE_TYPE_RATIO.birch + CFG.TREE_TYPE_RATIO.spruce
+                ? 'spruce'
+                : 'pine';
           const scale = CFG.TREE_SCALE_MIN + rng() * (CFG.TREE_SCALE_MAX - CFG.TREE_SCALE_MIN);
           const yaw = rng() * Math.PI * 2;
           const tiltX = (rng() - 0.5) * 2 * CFG.TILT_MAX;
@@ -185,7 +204,7 @@ export function initForestDecor(): void {
       }
       const bCellsS = Math.ceil(len / CFG.BUSH_CELL);
       const bCellsD = Math.ceil(CFG.BUSH_DEPTH / CFG.BUSH_CELL);
-      const pBush = CFG.FOREST_BUSH_DENSITY * CFG.BUSH_CELL * CFG.BUSH_CELL / CFG.BUSH_DEPTH;
+      const pBush = (CFG.FOREST_BUSH_DENSITY * CFG.BUSH_CELL * CFG.BUSH_CELL) / CFG.BUSH_DEPTH;
       for (let i = 0; i < bCellsS; i++) {
         for (let j = 0; j < bCellsD; j++) {
           if (rng() > pBush) continue;

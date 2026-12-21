@@ -1,10 +1,10 @@
 /* =========================================================================
  * ТРАФИК: КамАЗ
  * ========================================================================= */
-import type * as THREE from 'three';
 import { G } from '../../state.js';
 import {
   addBlinker,
+  addBody,
   addDoor,
   addHeadlight,
   addMirror,
@@ -16,17 +16,17 @@ import {
   carGlassMat,
   cylY,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
-export function buildKamaz(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Group[],
-  frontPivots: THREE.Group[],
-  blinkers: THREE.Object3D[],
-  idx: number,
-): VehicleBounds {
+export function buildKamaz({
+  hiDetail,
+  loDetail,
+  bodyMat,
+  wheels,
+  frontPivots,
+  blinkers,
+  idx,
+}: VehicleKit): VehicleBounds {
   const w = 3.9;
   const halfW = w / 2;
   const L = 7.2;
@@ -38,8 +38,19 @@ export function buildKamaz(
   const cabBottom = 0.95;
   const cabH = 2.0;
 
-  b(hiDetail, w * 0.76, 0.26, L, G.M.metalDark, 0, 0.82, 0, true);
-  b(hiDetail, w * 0.98, cabH, cabLen, bodyMat, 0, cabBottom + cabH / 2, cabZ, true);
+  b(hiDetail, w * 0.5, 0.26, L, G.M.metalDark, 0, 0.82, 0, true);
+  const wheelR = 0.5;
+  const wheelW = 0.34;
+  addBody(hiDetail, bodyMat, {
+    w,
+    bottom: cabBottom,
+    top: cabBottom + cabH,
+    front: cabFront,
+    back: cabFront + cabLen,
+    wheels: [-2.5],
+    wheelR,
+    wheelW,
+  });
 
   // Лобовое стекло и обтекатель.
   b(hiDetail, w * 0.86, 0.72, 0.08, carGlassMat, 0, 2.25, cabFront - 0.01);
@@ -48,8 +59,11 @@ export function buildKamaz(
   deflector.rotation.x = -0.22;
 
   for (const side of [-1, 1]) {
-    b(hiDetail, 0.06, 0.62, 0.85, carGlassMat, side * (w * 0.49), 2.15, cabZ + 0.2);
-    addDoor(hiDetail, side, halfW, cabZ + 0.1, 1.7, 1.35, 1.68, bodyMat, { verticalHandle: true, step: true });
+    b(hiDetail, 0.06, 0.62, 0.85, carGlassMat, side * halfW, 2.15, cabZ + 0.2);
+    addDoor(hiDetail, side, halfW, cabZ + 0.1, 1.7, 1.35, 1.68, bodyMat, {
+      verticalHandle: true,
+      stepZ: cabFront + 0.24,
+    });
     addMirror(hiDetail, side, halfW + 0.08, 2.3, cabFront + 0.7, bodyMat, true);
     addHeadlight(hiDetail, side * w * 0.3, 1.05, cabFront - 0.12, 0.5, 0.26);
     addBlinker(hiDetail, blinkers, side * w * 0.42, 1.32, cabFront - 0.13, 0.18, 0.11);
@@ -94,10 +108,10 @@ export function buildKamaz(
     b(hiDetail, 0.13, 0.07, 0.09, amberMat, i * 0.36, roof + 0.02, cabFront + 0.35);
   }
 
-  addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.5, [0.9, 2.1], 0.5, 0.34, { heavy: true, caliper: true });
+  addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.5, [0.9, 2.1], wheelR, wheelW, { heavy: true, caliper: true });
 
   // LOD.
   b(loDetail, w, 2.5, L * 0.98, bodyMat, 0, 1.55, 0.2);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof };
+  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: wheelR };
 }

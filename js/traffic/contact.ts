@@ -7,6 +7,7 @@
 import { COMBO_WINDOW, nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { noteChirk, noteCombo } from '../runStats.js';
 import { G } from '../state.js';
 import { trackMaxCombo } from '../playerStats.js';
 import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
@@ -19,13 +20,7 @@ import { handleAccident } from '../economy/accident.js';
  * @param oncoming машина едет навстречу
  * @param playerHalfW половина ширины байка
  */
-export function meetBike(
-  car: TrafficCar,
-  odo: number,
-  carLat: number,
-  oncoming: boolean,
-  playerHalfW: number
-): void {
+export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming: boolean, playerHalfW: number): void {
   const kind = classifyCarContact({
     airborne: G.jumpState.airborne,
     height: G.jumpState.height,
@@ -61,6 +56,7 @@ export function meetBike(
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
     G.accidentCooldown = 0.55;
     G.audio.playSfx('scrape');
+    noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
     pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
@@ -68,13 +64,17 @@ export function meetBike(
     G.audio.playSfx('near_miss');
     G.comboCount++;
     G.comboTimer = COMBO_WINDOW;
+    noteCombo();
     trackMaxCombo(G.comboCount);
-    const pts = nearMissPoints(
-      G.comboCount,
-      G.roads.directionAt(G.playerS, G.laneOffset)
-    );
+    const pts = nearMissPoints(G.comboCount, G.roads.directionAt(G.playerS, G.laneOffset));
     G.score += pts;
     // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
-    pushEvent({ kind: 'combo', key: 'combo', value: `×${G.comboCount}`, label: `комбо +${pts} ₽`, level: G.comboCount });
+    pushEvent({
+      kind: 'combo',
+      key: 'combo',
+      value: `×${G.comboCount}`,
+      label: `комбо +${pts} ₽`,
+      level: G.comboCount,
+    });
   }
 }

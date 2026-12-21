@@ -467,7 +467,7 @@ export class Ramp extends Road {
   }
 
   protected core(): CoreSection {
-    const half = (this.lanes * RAMP_LANE_WIDTH) * 0.5;
+    const half = this.lanes * RAMP_LANE_WIDTH * 0.5;
     const strips: Strip[] = [];
     for (let i = 0; i < this.lanes; i++) {
       const left = -half + i * RAMP_LANE_WIDTH;

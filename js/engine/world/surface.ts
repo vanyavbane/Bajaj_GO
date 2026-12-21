@@ -25,14 +25,78 @@ export interface BiomeSurfaceSpec {
 }
 
 export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
-  city: { gripMul: 1.0, rollMul: 1.0, crosswindMs: 1.5, bumpAmpM: 0.006, bumpFreqRadM: 0.8, sheltered: false, kind: 'asphalt' },
-  field: { gripMul: 0.96, rollMul: 1.04, crosswindMs: 6.5, bumpAmpM: 0.009, bumpFreqRadM: 0.9, sheltered: false, kind: 'asphalt' },
-  forest: { gripMul: 0.92, rollMul: 1.08, crosswindMs: 1.0, bumpAmpM: 0.011, bumpFreqRadM: 1.1, sheltered: false, kind: 'asphalt' },
-  mountain: { gripMul: 0.98, rollMul: 1.06, crosswindMs: 5.0, bumpAmpM: 0.010, bumpFreqRadM: 1.2, sheltered: false, kind: 'asphalt' },
-  mkad: { gripMul: 1.04, rollMul: 0.94, crosswindMs: 3.0, bumpAmpM: 0.004, bumpFreqRadM: 0.5, sheltered: false, kind: 'highway' },
-  embankment: { gripMul: 0.97, rollMul: 1.02, crosswindMs: 5.5, bumpAmpM: 0.008, bumpFreqRadM: 0.9, sheltered: false, kind: 'asphalt' },
-  cable_bridge: { gripMul: 0.95, rollMul: 1.0, crosswindMs: 10.5, bumpAmpM: 0.018, bumpFreqRadM: 0.42, sheltered: false, kind: 'bridge' },
-  tunnel: { gripMul: 1.02, rollMul: 0.96, crosswindMs: 0.0, bumpAmpM: 0.003, bumpFreqRadM: 0.4, sheltered: true, kind: 'tunnel' },
+  city: {
+    gripMul: 1.0,
+    rollMul: 1.0,
+    crosswindMs: 1.5,
+    bumpAmpM: 0.006,
+    bumpFreqRadM: 0.8,
+    sheltered: false,
+    kind: 'asphalt',
+  },
+  field: {
+    gripMul: 0.96,
+    rollMul: 1.04,
+    crosswindMs: 6.5,
+    bumpAmpM: 0.009,
+    bumpFreqRadM: 0.9,
+    sheltered: false,
+    kind: 'asphalt',
+  },
+  forest: {
+    gripMul: 0.92,
+    rollMul: 1.08,
+    crosswindMs: 1.0,
+    bumpAmpM: 0.011,
+    bumpFreqRadM: 1.1,
+    sheltered: false,
+    kind: 'asphalt',
+  },
+  mountain: {
+    gripMul: 0.98,
+    rollMul: 1.06,
+    crosswindMs: 5.0,
+    bumpAmpM: 0.01,
+    bumpFreqRadM: 1.2,
+    sheltered: false,
+    kind: 'asphalt',
+  },
+  mkad: {
+    gripMul: 1.04,
+    rollMul: 0.94,
+    crosswindMs: 3.0,
+    bumpAmpM: 0.004,
+    bumpFreqRadM: 0.5,
+    sheltered: false,
+    kind: 'highway',
+  },
+  embankment: {
+    gripMul: 0.97,
+    rollMul: 1.02,
+    crosswindMs: 5.5,
+    bumpAmpM: 0.008,
+    bumpFreqRadM: 0.9,
+    sheltered: false,
+    kind: 'asphalt',
+  },
+  cable_bridge: {
+    gripMul: 0.95,
+    rollMul: 1.0,
+    crosswindMs: 10.5,
+    bumpAmpM: 0.018,
+    bumpFreqRadM: 0.42,
+    sheltered: false,
+    kind: 'bridge',
+  },
+  tunnel: {
+    gripMul: 1.02,
+    rollMul: 0.96,
+    crosswindMs: 0.0,
+    bumpAmpM: 0.003,
+    bumpFreqRadM: 0.4,
+    sheltered: true,
+    kind: 'tunnel',
+  },
 };
 
 const SHOULDER_SURFACE: BiomeSurfaceSpec = {
@@ -84,7 +148,7 @@ export interface WorldContact {
 /** Единый запрос физических свойств мира в точке (biome, s, lat, weather). */
 export function worldContactAt(q: WorldContactQuery, wheelbaseM = 1.38): WorldContact {
   const a = BIOME_SURFACES[q.biomeFrom] ?? BIOME_SURFACES.city;
-  const b = (q.biomeTo && BIOME_SURFACES[q.biomeTo]) ? BIOME_SURFACES[q.biomeTo] : a;
+  const b = q.biomeTo && BIOME_SURFACES[q.biomeTo] ? BIOME_SURFACES[q.biomeTo] : a;
   const t = clamp(q.biomeT ?? 0, 0, 1);
 
   let gripMul = lerp(a.gripMul, b.gripMul, t);

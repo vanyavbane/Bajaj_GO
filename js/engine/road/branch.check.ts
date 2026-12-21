@@ -36,7 +36,7 @@ function driveThrough(
   roadId: string,
   fromS: number,
   distance: number,
-  takeExit: boolean,
+  takeExit: boolean
 ): { ride: Ride; events: HandoffEvent[]; maxJump: number } {
   const host = net.get(roadId);
   const sec0 = host.section(fromS);
@@ -136,7 +136,10 @@ for (let z = 0; z < 4; z++) {
   // Для 2-полосной Y-развилки на съезде есть внутренняя прерывистая разметка между полосами.
   if (expected.rampLanes === 2) {
     const rampMarks = markingsOf(laid.ramp.section(laid.ramp.drivable().from + 20));
-    assert(rampMarks.lines.some((l) => l.dash), 'y-fork: 2-полосная ветка имеет прерывистую разметку');
+    assert(
+      rampMarks.lines.some((l) => l.dash),
+      'y-fork: 2-полосная ветка имеет прерывистую разметку'
+    );
   }
 
   // Проезд по съезду: Diverge → Ramp → Merge → Highway B.
@@ -153,7 +156,7 @@ for (let z = 0; z < 4; z++) {
   const targetTurn = expected.side * expected.angleRad;
   assert(
     Math.abs(actualTurn - targetTurn) < (6 * Math.PI) / 180,
-    `${expected.kind}: поворот ${((actualTurn * 180) / Math.PI).toFixed(1)}° ≈ ${((targetTurn * 180) / Math.PI).toFixed(1)}°`,
+    `${expected.kind}: поворот ${((actualTurn * 180) / Math.PI).toFixed(1)}° ≈ ${((targetTurn * 180) / Math.PI).toFixed(1)}°`
   );
 
   // Проезд прямо: без diverge, переход по Continue на A'.

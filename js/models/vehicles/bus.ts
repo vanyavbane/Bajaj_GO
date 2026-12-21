@@ -1,10 +1,10 @@
 /* =========================================================================
  * ТРАФИК: автобус
  * ========================================================================= */
-import type * as THREE from 'three';
 import { G } from '../../state.js';
 import {
   addBlinker,
+  addBody,
   addHeadlight,
   addMirror,
   addPlate,
@@ -17,17 +17,17 @@ import {
   carGlassMat,
   roundedRoof,
 } from './kit.js';
-import type { VehicleBounds } from './kit.js';
+import type { VehicleBounds, VehicleKit } from './kit.js';
 
-export function buildBus(
-  hiDetail: THREE.Object3D,
-  loDetail: THREE.Object3D,
-  bodyMat: THREE.Material,
-  wheels: THREE.Group[],
-  frontPivots: THREE.Group[],
-  blinkers: THREE.Object3D[],
-  idx: number,
-): VehicleBounds {
+export function buildBus({
+  hiDetail,
+  loDetail,
+  bodyMat,
+  wheels,
+  frontPivots,
+  blinkers,
+  idx,
+}: VehicleKit): VehicleBounds {
   const w = 3.7;
   const halfW = w / 2;
   const L = 8.2;
@@ -35,7 +35,20 @@ export function buildBus(
   const roof = 3.0;
   const bodyBottom = 0.75;
 
-  b(hiDetail, w, roof - bodyBottom - 0.14, L, bodyMat, 0, bodyBottom + (roof - bodyBottom - 0.14) / 2, 0, true);
+  const wheelR = 0.5;
+  const wheelW = 0.34;
+  const frontZ = -2.55;
+  const rearZ = 2.4;
+  addBody(hiDetail, bodyMat, {
+    w,
+    bottom: bodyBottom,
+    top: roof - 0.14,
+    front: -halfL,
+    back: halfL,
+    wheels: [frontZ, rearZ],
+    wheelR,
+    wheelW,
+  });
   roundedRoof(hiDetail, w, roof, L, 0, bodyMat, 3);
 
   // Окна салона: по 5 с каждой стороны.
@@ -44,8 +57,8 @@ export function buildBus(
       b(hiDetail, 0.05, 0.95, 1.06, carGlassMat, side * (halfW + 0.02), 2.38, -2.65 + i * 1.25);
       b(hiDetail, 0.06, 1.0, 0.12, bodyMat, side * (halfW + 0.02), 2.35, -3.25 + i * 1.25);
     }
-    // Двери.
-    for (const z of [-2.5, 1.1]) {
+    // Двери: передняя перед колесом, средняя между осями.
+    for (const z of [-3.6, 1.1]) {
       b(hiDetail, 0.06, 2.1, 0.95, bodyMat, side * (halfW + 0.03), 1.82, z);
       b(hiDetail, 0.02, 0.95, 0.82, carGlassMat, side * (halfW + 0.06), 2.4, z);
       b(hiDetail, 0.03, 0.05, 0.82, G.M.mattePlastic, side * (halfW + 0.065), 2.95, z);
@@ -53,8 +66,8 @@ export function buildBus(
     }
     // Полоса по борту и молдинг.
     b(hiDetail, 0.03, 0.22, L * 0.94, G.M.chrome, side * (halfW + 0.03), 1.15, 0);
-    b(hiDetail, 0.02, 0.05, L * 0.9, G.M.mattePlastic, side * (halfW + 0.045), 0.72, 0);
-    addMirror(hiDetail, side, halfW + 0.06, 2.55, -3.35, bodyMat, true);
+    b(hiDetail, 0.02, 0.05, rearZ - frontZ - 1.2, G.M.mattePlastic, side * (halfW + 0.045), 0.78, (frontZ + rearZ) / 2);
+    addMirror(hiDetail, side, halfW + 0.06, 2.55, -halfL + 0.05, bodyMat, true);
   }
 
   // Лобовое, заднее стекло и маршрутная табличка.
@@ -81,10 +94,10 @@ export function buildBus(
     b(hiDetail, 0.13, 0.07, 0.09, amberMat, i * 0.34, roof + 0.01, -halfL + 0.35);
   }
 
-  addWheelSet(hiDetail, wheels, frontPivots, halfW, -2.55, 2.4, 0.5, 0.34, { heavy: true, caliper: true });
+  addWheelSet(hiDetail, wheels, frontPivots, halfW, frontZ, rearZ, wheelR, wheelW, { heavy: true, caliper: true });
 
   // LOD.
   b(loDetail, w, roof - 0.2, L, bodyMat, 0, (roof - 0.2) / 2 + 0.1, 0);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof };
+  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: wheelR };
 }

@@ -12,7 +12,15 @@ interface Window {
     feed: (text: string, tone?: string, level?: number) => { count: number; texts: string[] };
     placeAtExit: (inside: boolean | 'before', speed?: number) => unknown;
     replayAfterMenu: () => unknown;
-    exitHint: () => { shown: boolean; text: string; how: string; slow: boolean; fast: boolean; modal: boolean; feed: string[] };
+    exitHint: () => {
+      shown: boolean;
+      text: string;
+      how: string;
+      slow: boolean;
+      fast: boolean;
+      modal: boolean;
+      feed: string[];
+    };
     teleport: (s: number, lane?: number) => unknown;
     probe: (ms?: number) => Promise<unknown>;
     forceWeather: (on?: boolean) => unknown;
@@ -37,8 +45,10 @@ interface Window {
     setTiltSensitivity: typeof import('./controls/mode.js').setTiltSensitivity;
     setTiltInvert: typeof import('./controls/mode.js').setTiltInvert;
     syncControlUi: typeof import('./controls/ui.js').syncControlUi;
-    onAchievementUnlock: typeof import('./ui/achievementToast.js').onAchievementUnlock;
+    onAchievementUnlock: typeof import('./ui/toast.js').onAchievementUnlock;
     resetTrafficVehicle: typeof import('./traffic/spawn.js').resetTrafficVehicle;
+    crash: typeof import('./crash/state.js').crash;
+    runCounters: typeof import('./runStats.js').runCounters;
     chooseGraphics: typeof import('./graphics.js').chooseGraphics;
     renderFrame: typeof import('./render/frame.js').renderFrame;
     frameProfile: typeof import('./render/frame.js').frameProfile;

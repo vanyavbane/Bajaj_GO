@@ -1,4 +1,5 @@
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import { html, type TemplateResult } from 'lit';
 import { registerIconLibrary } from '@awesome.me/webawesome/dist/webawesome.js';
 
 /**
@@ -36,21 +37,11 @@ registerIconLibrary('default', {
     svg.setAttribute('fill', 'currentColor');
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-  }
+  },
 });
 
-/** Экранирует текст для вставки в HTML и атрибуты. */
-export function esc(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-export function icon(name: string, label = ''): string {
-  const labelled = label ? ` label="${esc(label)}"` : '';
-  return `<wa-icon name="${esc(name)}"${labelled}></wa-icon>`;
+export function icon(name: string): TemplateResult {
+  return html`<wa-icon name=${name}></wa-icon>`;
 }
 
 /** Контуры для холста: Path2D рисует ту же фигуру, что и wa-icon. */

@@ -62,7 +62,11 @@ const saveIssues: string[] = [];
  * исходник копируется в `bajajGO_bad_<ключ>`: прогресс не пропадает молча,
  * его можно восстановить миграцией.
  */
-export function readSave<S extends v.GenericSchema>(key: string, schema: S, fallback: v.InferOutput<S>): v.InferOutput<S> {
+export function readSave<S extends v.GenericSchema>(
+  key: string,
+  schema: S,
+  fallback: v.InferOutput<S>
+): v.InferOutput<S> {
   const raw = readStorage(key);
   if (raw === null) return fallback;
   let parsed: unknown;

@@ -22,7 +22,10 @@ const MEGA_GAP_M = 120;
 const MEGA_STEP_M = 320;
 const MEGA_NEAR_M = 1280;
 
-interface DecoCar { mesh: THREE.Group; dir: 1 | -1 }
+interface DecoCar {
+  mesh: THREE.Group;
+  dir: 1 | -1;
+}
 interface MegaUserData {
   type: 'bridge' | 'tunnel';
   s: number;
@@ -45,7 +48,7 @@ function addBox(
   z: number,
   shadow?: 'cast' | 'both',
   rx = 0,
-  ry = 0,
+  ry = 0
 ): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
@@ -76,7 +79,11 @@ function createOverpassStructure(): THREE.Group {
 
   const decoCars: DecoCar[] = ([0, 1] as const).map((c) => {
     const dc = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: c === 0 ? 0xffb300 : 0x29b6f6, roughness: 0.35, metalness: 0.4 });
+    const mat = new THREE.MeshStandardMaterial({
+      color: c === 0 ? 0xffb300 : 0x29b6f6,
+      roughness: 0.35,
+      metalness: 0.4,
+    });
     addBox(dc, mat, 3.8, 1.2, 1.9, 0, 0.7, 0);
     dc.position.set(c === 0 ? -12 : 12, 9.9, c === 0 ? -2.2 : 2.2);
     g.add(dc);
@@ -103,8 +110,6 @@ function createShortTunnelStructure(): THREE.Group {
   return g;
 }
 
-
-
 function createVoxelRampMesh(rampDeckMat: THREE.Material, rampWoodMat: THREE.Material) {
   const g = new THREE.Group();
   const width = 3.55;
@@ -115,14 +120,35 @@ function createVoxelRampMesh(rampDeckMat: THREE.Material, rampWoodMat: THREE.Mat
 
   for (let i = 0; i < steps; i++) {
     const sh = height * ((i + 1) / steps);
-    addBox(g, i % 2 === 0 ? G.M.bridgeSteel : rampWoodMat, width - 0.16, sh, sd + 0.04, 0, sh * 0.5, length * 0.5 - (i + 0.5) * sd, 'both');
+    addBox(
+      g,
+      i % 2 === 0 ? G.M.bridgeSteel : rampWoodMat,
+      width - 0.16,
+      sh,
+      sd + 0.04,
+      0,
+      sh * 0.5,
+      length * 0.5 - (i + 0.5) * sd,
+      'both'
+    );
   }
 
   const slopeLen = Math.hypot(length, height);
   const slopeAngle = Math.atan2(height, length);
   addBox(g, rampDeckMat, width, 0.1, slopeLen, 0, height * 0.5 + 0.04, 0, 'both', slopeAngle);
   for (const side of [-1, 1]) {
-    addBox(g, G.M.neonCyan, 0.14, 0.16, slopeLen, side * (width * 0.5 + 0.04), height * 0.5 + 0.12, 0, undefined, slopeAngle);
+    addBox(
+      g,
+      G.M.neonCyan,
+      0.14,
+      0.16,
+      slopeLen,
+      side * (width * 0.5 + 0.04),
+      height * 0.5 + 0.12,
+      0,
+      undefined,
+      slopeAngle
+    );
     addBox(g, G.M.neonYellow, 0.24, 0.36, 0.24, side * (width * 0.5), height + 0.18, -length * 0.46);
   }
 
@@ -135,8 +161,14 @@ function findSafeRampS(candidateS: number): number {
   let s = candidateS;
   for (let attempt = 0; attempt < 6; attempt++) {
     let conflict = false;
-    if (G.roads.onBridge(s)) { conflict = true; s += 140; }
-    if (G.roads.nearJunction(s, 40)) { conflict = true; s += 140; }
+    if (G.roads.onBridge(s)) {
+      conflict = true;
+      s += 140;
+    }
+    if (G.roads.nearJunction(s, 40)) {
+      conflict = true;
+      s += 140;
+    }
     for (const ms of G.megaStructures) {
       const msS = megaData(ms).s;
       if (Math.abs(s - msS) < 55) {
@@ -161,7 +193,6 @@ function seatRamp(ramp: RampItem, odo: number): void {
   ramp.triggeredThisPass = false;
   G.roads.placeAtAnchor(ramp.mesh, ramp.anchor, 0);
 }
-
 
 /** Трамплины заново вдоль начала маршрута: старт заезда. */
 export function resetRamps(): void {

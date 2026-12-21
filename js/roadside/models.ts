@@ -18,9 +18,14 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     new THREE.MeshStandardMaterial({ color: 0x4f5866, roughness: 0.8 }),
     new THREE.MeshStandardMaterial({ color: 0x5c6270, roughness: 0.8 }),
     new THREE.MeshStandardMaterial({ color: 0x695f5c, roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ color: 0x3e4c5e, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0x3e4c5e, roughness: 0.8 }),
   ];
-  windowLitMat = new THREE.MeshStandardMaterial({ color: 0xffe082, emissive: 0xffb300, emissiveIntensity: 0.85, roughness: 0.3 });
+  windowLitMat = new THREE.MeshStandardMaterial({
+    color: 0xffe082,
+    emissive: 0xffb300,
+    emissiveIntensity: 0.85,
+    roughness: 0.3,
+  });
   const windowOffMat = new THREE.MeshStandardMaterial({ color: 0x2c3847, roughness: 0.25, metalness: 0.6 });
   lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb74d, emissiveIntensity: 1.5 });
 
@@ -33,7 +38,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     const w = 8 + (seed % 5) * 1.4;
     const h = 12 + (seed % 7) * 3.2;
     const d = 8 + (seed % 3) * 1.6;
-    const facade = (seed % 4 === 1) ? brickMat : buildingMats[seed % buildingMats.length];
+    const facade = seed % 4 === 1 ? brickMat : buildingMats[seed % buildingMats.length];
 
     // Фундамент и бетонная плита вокруг здания.
     const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.55, d + 1.6), G.M.concrete);
@@ -64,14 +69,17 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     bay.castShadow = true;
     g.add(bay);
     for (let y = 3.2; y < h * 0.62; y += 2.6) {
-      const bayWin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.85), ((seed + Math.floor(y)) % 3) ? windowLitMat : windowOffMat);
+      const bayWin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 1.0, 0.85),
+        (seed + Math.floor(y)) % 3 ? windowLitMat : windowOffMat
+      );
       bayWin.position.set(-w / 2 - bayW + 0.02, y, 0);
       g.add(bayWin);
     }
 
     for (let y = 2.5; y < h - 1.5; y += 2.6) {
       for (let z = -d / 2 + 1.4; z <= d / 2 - 1.4; z += 2.1) {
-        const lit = ((Math.floor(y * 3 + z * 7 + seed) % 5) !== 0);
+        const lit = Math.floor(y * 3 + z * 7 + seed) % 5 !== 0;
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.9), lit ? windowLitMat : windowOffMat);
         win.position.set(-w / 2 - 0.03, y, z);
         g.add(win);
@@ -118,7 +126,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     const faceMat = new THREE.MeshStandardMaterial({
       map: billboardTextures[texIndex % billboardTextures.length],
       roughness: 0.4,
-      emissive: withSpotlights ? 0x222222 : 0x000000
+      emissive: withSpotlights ? 0x222222 : 0x000000,
     });
     const face = new THREE.Mesh(new THREE.BoxGeometry(8.9, 3.3, 0.9), faceMat);
     face.position.set(0, 8.4, 0.28);

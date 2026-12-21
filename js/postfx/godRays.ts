@@ -7,7 +7,7 @@ import { FULLSCREEN_VERTEX } from './screenPass.js';
  * Считается в буфере половинного (или четвертного) разрешения, затем
  * складывается с кадром. Тёплый цвет берётся из sunLight.color.
  * ------------------------------------------------------------------------ */
-const GOD_RAYS_FRAGMENT = /* glsl */`
+const GOD_RAYS_FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec2 uSunScreenUV;
   uniform float uLength;
@@ -37,7 +37,7 @@ const GOD_RAYS_FRAGMENT = /* glsl */`
   }
 `;
 
-const GOD_RAYS_COMPOSITE = /* glsl */`
+const GOD_RAYS_COMPOSITE = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform sampler2D tRays;
   uniform sampler2D tMask;
@@ -88,7 +88,7 @@ export class GodRaysPass extends Pass {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: false,
-      stencilBuffer: false
+      stencilBuffer: false,
     });
     this.rt.texture.name = 'BajajGodRays';
 
@@ -99,19 +99,19 @@ export class GodRaysPass extends Pass {
       uSunColor: { value: new THREE.Color(1, 1, 1) },
       uIntensity: { value: 0 },
       uLength: { value: 0.5 },
-      uSunVisible: { value: 0 }
+      uSunVisible: { value: 0 },
     };
 
     this.rayMaterial = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: this.uniforms.tDiffuse,
         uSunScreenUV: this.uniforms.uSunScreenUV,
-        uLength: this.uniforms.uLength
+        uLength: this.uniforms.uLength,
       },
       vertexShader: FULLSCREEN_VERTEX,
       fragmentShader: GOD_RAYS_FRAGMENT,
       depthTest: false,
-      depthWrite: false
+      depthWrite: false,
     });
     this.compositeMaterial = new THREE.ShaderMaterial({
       uniforms: {
@@ -120,12 +120,12 @@ export class GodRaysPass extends Pass {
         uSunColor: this.uniforms.uSunColor,
         uIntensity: this.uniforms.uIntensity,
         uSunVisible: this.uniforms.uSunVisible,
-        tMask: { value: null }
+        tMask: { value: null },
       },
       vertexShader: FULLSCREEN_VERTEX,
       fragmentShader: GOD_RAYS_COMPOSITE,
       depthTest: false,
-      depthWrite: false
+      depthWrite: false,
     });
     this.fsQuad = new FullScreenQuad(this.rayMaterial);
     this._applyRenderTargetSize();

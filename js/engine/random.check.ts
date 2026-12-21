@@ -25,5 +25,8 @@ seedRun(123);
 const first = [runRandom(), runRandom(), runRandom()];
 seedRun(123);
 const second = [runRandom(), runRandom(), runRandom()];
-assert(first.every((v, i) => v === second[i]), 'seedRun: заезд повторяется по зерну');
+assert(
+  first.every((v, i) => v === second[i]),
+  'seedRun: заезд повторяется по зерну'
+);
 assert(currentRunSeed() === 123, 'currentRunSeed: зерно сохраняется');

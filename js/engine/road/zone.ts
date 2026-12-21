@@ -109,9 +109,11 @@ export class Zone {
   describe(): string {
     const id = (b: number) => BIOMES[b]?.id ?? String(b);
     const f = (v: number) => v.toFixed(0);
-    return `зона ${this.zone} [${this.branch.kind}], ${id(this.biome)} → прямо ${id(this.choice.straight)} / съезд ${id(this.choice.exit)}`
-      + ` · отход @${f(this.divergeS)}, клин @${f(this.goreS)}, мост @${f(this.crossS)}, горб до @${f(this.humpEndS)}, конец @${f(this.endS)}`
-      + (this.laid ? '' : ' (не положена)');
+    return (
+      `зона ${this.zone} [${this.branch.kind}], ${id(this.biome)} → прямо ${id(this.choice.straight)} / съезд ${id(this.choice.exit)}` +
+      ` · отход @${f(this.divergeS)}, клин @${f(this.goreS)}, мост @${f(this.crossS)}, горб до @${f(this.humpEndS)}, конец @${f(this.endS)}` +
+      (this.laid ? '' : ' (не положена)')
+    );
   }
 }
 
@@ -156,12 +158,12 @@ function biomeOf(index: number) {
 
 function halfWidth(biome: number): number {
   const b = biomeOf(biome);
-  return (b.lanes * b.laneWidth) * 0.5;
+  return b.lanes * b.laneWidth * 0.5;
 }
 
 function rightLaneOffset(biome: number): number {
   const b = biomeOf(biome);
-  return ((b.lanes - 1) * 0.5) * b.laneWidth;
+  return (b.lanes - 1) * 0.5 * b.laneWidth;
 }
 
 /** Шоссе с планом своей развязки. Сама развязка ещё не положена. */
@@ -197,15 +199,20 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
     start,
     endU,
     (u) => env(u) * profile.x(u + phase),
-    (u) => env(u) * profile.y(u + phase) + (u > divergeAt ? humpOf(u) : 0),
+    (u) => env(u) * profile.y(u + phase) + (u > divergeAt ? humpOf(u) : 0)
   );
   // На ровном участке s и u сдвинуты на постоянную: волны удлинили путь.
   const stretch = path.project(origin.x, origin.z, divergeAt + 40, 200).s - divergeAt;
   // У моста волн нет (амплитуда биома нулевая), поэтому s пролёта совпадает с u.
-  const road = new Highway(id, path, [
-    { from: 0, biome },
-    { from: crossU + stretch + ix.humpHalf, biome: choice.straight },
-  ], bridge);
+  const road = new Highway(
+    id,
+    path,
+    [
+      { from: 0, biome },
+      { from: crossU + stretch + ix.humpHalf, biome: choice.straight },
+    ],
+    bridge
+  );
   return new Zone({ road, zone, biome, visits, choice, divergeS: divergeAt + stretch, endS: path.length, branch, ix });
 }
 
@@ -216,7 +223,7 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
 export function layZone(
   plan: Zone,
   nextId: (prefix: string) => string,
-  addHighway: (spec: HighwaySpec) => Zone,
+  addHighway: (spec: HighwaySpec) => Zone
 ): LaidZone {
   const { ix, road: host, choice, branch } = plan;
   const sDiv = plan.divergeS;
@@ -226,7 +233,7 @@ export function layZone(
     nextId('R'),
     ix.ramp,
     (s) => ({ from: hostBiome, to: choice.exit, t: rampBlend(ix, s) }),
-    branch.rampLanes,
+    branch.rampLanes
   );
 
   // B: ровно и прямо до конца разгонной полосы, отход своей развязки — через зону по маршруту.

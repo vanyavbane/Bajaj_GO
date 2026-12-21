@@ -40,12 +40,7 @@ export function ambulanceTargetSpeedKmh(playerSpeedKmh: number): number {
 }
 
 /** Шаг одометра и фаз. `movedM` — фактически пройденные метры за кадр. */
-export function stepAmbulance(
-  state: AmbulanceState,
-  dt: number,
-  movedM: number,
-  speedKmh: number,
-): AmbulanceState {
+export function stepAmbulance(state: AmbulanceState, dt: number, movedM: number, speedKmh: number): AmbulanceState {
   if (state.phase === 'done') return state;
   const t = Number.isFinite(dt) ? Math.max(0, dt) : 0;
   const move = Number.isFinite(movedM) ? Math.max(0, movedM) : 0;
@@ -98,7 +93,7 @@ export function ambulanceShouldYield(
   carS: number,
   ambulanceS: number,
   lookMinM = AMBULANCE_YIELD_LOOK_MIN_M,
-  lookMaxM = AMBULANCE_YIELD_LOOK_MAX_M,
+  lookMaxM = AMBULANCE_YIELD_LOOK_MAX_M
 ): boolean {
   const distAhead = carS - ambulanceS;
   return distAhead >= lookMinM && distAhead <= lookMaxM;
@@ -115,11 +110,7 @@ export function ambulanceLeadCorridor(playerS: number, ambulanceS: number): bool
  * а зазор между бамперами уже почти нулевой. `laneFree` — перестроение
  * началось или свободная полоса есть.
  */
-export function ambulanceShouldKnock(
-  gapM: number,
-  laneFree: boolean,
-  blockerTumbling = false,
-): boolean {
+export function ambulanceShouldKnock(gapM: number, laneFree: boolean, blockerTumbling = false): boolean {
   if (laneFree || blockerTumbling) return false;
   return Number.isFinite(gapM) && gapM <= AMBULANCE_RAM_GAP_M;
 }
@@ -128,10 +119,7 @@ export function ambulanceShouldKnock(
  * Куда и насколько унести сбитую машину: знак — сторона обочины,
  * расстояние ограничено, чтобы кузов не улетел через всю карту.
  */
-export function ambulanceKnockOffset(
-  fromLat: number,
-  toLat: number,
-): { dir: 1 | -1; distanceM: number } {
+export function ambulanceKnockOffset(fromLat: number, toLat: number): { dir: 1 | -1; distanceM: number } {
   const delta = (Number.isFinite(toLat) ? toLat : 0) - (Number.isFinite(fromLat) ? fromLat : 0);
   const distanceM = Math.max(AMBULANCE_KNOCK_MIN_M, Math.min(AMBULANCE_KNOCK_MAX_M, Math.abs(delta)));
   return { dir: delta < 0 ? -1 : 1, distanceM };

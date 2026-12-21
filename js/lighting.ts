@@ -82,7 +82,14 @@ export function initLighting(): void {
     const highOn = G.highBeamTimer > 0;
     const inTunnel = !!playerInTunnel;
     const version = headlightVersion || 0;
-    if (wet === beamWet && nightGlow === beamNight && highOn === beamHigh && inTunnel === beamTunnel && version === beamVersion) return;
+    if (
+      wet === beamWet &&
+      nightGlow === beamNight &&
+      highOn === beamHigh &&
+      inTunnel === beamTunnel &&
+      version === beamVersion
+    )
+      return;
     beamWet = wet;
     beamNight = nightGlow;
     beamHigh = highOn;
@@ -132,11 +139,8 @@ export function initLighting(): void {
 
     const sun = sunBody;
     const moon = moonBody;
-    const body = sun && sun.visible && sun.position.y > 4
-      ? sun
-      : moon && moon.visible && moon.position.y > 4
-        ? moon
-        : null;
+    const body =
+      sun && sun.visible && sun.position.y > 4 ? sun : moon && moon.visible && moon.position.y > 4 ? moon : null;
     if (body) sunDir.copy(body.position).sub(sunFocus);
     else sunDir.set(-16, 42, -12);
     if (sunDir.lengthSq() < 1) sunDir.set(-16, 42, -12);
@@ -146,11 +150,8 @@ export function initLighting(): void {
       sunDir.normalize();
     }
 
-    const quality = shadowQuality === 'off'
-      ? 'off'
-      : shadowQuality === 'high' || shadowQuality === 'ultra'
-        ? 'high'
-        : 'low';
+    const quality =
+      shadowQuality === 'off' ? 'off' : shadowQuality === 'high' || shadowQuality === 'ultra' ? 'high' : 'low';
     const distance = quality === 'high' ? 72 : 56;
     sunLight.position.copy(sunFocus).addScaledVector(sunDir, distance);
     sunLight.target.position.copy(sunFocus);

@@ -3,7 +3,6 @@
  * -------------------------------------------------------------------------
  * Чистые правила уровней и таблицы наград — js/engine/economy/seasonPass.ts.
  * ========================================================================= */
-import { icon } from '@bajajgo/design';
 import {
   SEASON_PASS_LEVELS,
   SEASON_PASS_LEVEL_DISTANCES,
@@ -15,34 +14,25 @@ import {
   seasonPassSnapshot,
   type SeasonPassSnapshot,
   type SeasonPassState,
-  type SeasonReward } from './engine/economy/seasonPass.js';
+  type SeasonReward,
+} from './engine/economy/seasonPass.js';
 import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
 import { G } from './state.js';
+import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
-import { saveGarage } from './catalog.js';
+import { earn } from './wallet.js';
 import { saveBikeCustomization } from './customization/store.js';
 
 export let seasonPassUnlockedCosmetics: string[];
 
-export {
-  
-  SEASON_PASS_LEVELS,
-  SEASON_PASS_LEVEL_DISTANCES,
-  
-  
-  
-  
-};
+export { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES };
 
 const STORE_KEY = 'bajajGO_seasonPass';
 
-const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(
-  SEASON_STICKER_IDS,
-  (id) => {
-    const sticker = getSeasonSticker(id);
-    return sticker ? sticker.name : id;
-  }
-);
+const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(SEASON_STICKER_IDS, (id) => {
+  const sticker = getSeasonSticker(id);
+  return sticker ? sticker.name : id;
+});
 
 let state: SeasonPassState = normalizeSeasonPassState(null, (id) => Boolean(getSeasonSticker(id)));
 let runCreditedM = 0;
@@ -53,33 +43,6 @@ function saveState(): void {
   writeJsonStorage(STORE_KEY, state);
 }
 
-let seasonToastEl: HTMLDivElement | null = null;
-let seasonToastTimer = 0;
-
-/** Небольшая плашка в стиле тоста достижений. */
-function showSeasonToast(title: string): void {
-  if (typeof document === 'undefined' || !title) return;
-  if (!seasonToastEl) {
-    seasonToastEl = document.createElement('div');
-    seasonToastEl.className = 'ach-toast season-toast';
-    seasonToastEl.innerHTML = `
-      <span class="ach-toast-cup" aria-hidden="true">${icon('trophy')}</span>
-      <span class="ach-toast-copy"><small>Сезонный пропуск</small><b class="ach-toast-title"></b></span>
-    `;
-    document.body.appendChild(seasonToastEl);
-  }
-  const titleEl = seasonToastEl.querySelector('.ach-toast-title');
-  if (titleEl) titleEl.textContent = title;
-  seasonToastEl.classList.remove('is-in', 'is-out');
-  void seasonToastEl.offsetWidth;
-  seasonToastEl.classList.add('is-in');
-  clearTimeout(seasonToastTimer);
-  seasonToastTimer = window.setTimeout(() => {
-    seasonToastEl?.classList.remove('is-in');
-    seasonToastEl?.classList.add('is-out');
-  }, 3200);
-}
-
 function syncUnlockedCosmetics(): void {
   seasonPassUnlockedCosmetics = state.unlockedCosmetics.slice();
 }
@@ -87,8 +50,7 @@ function syncUnlockedCosmetics(): void {
 function grantReward(reward: SeasonReward): void {
   for (const item of reward.items) {
     if (item.kind === 'money') {
-      G.bankPoints = (Number(G.bankPoints) || 0) + item.amount;
-      saveGarage();
+      earn(item.amount);
     } else if (item.kind === 'tuning') {
       state.freeTuningTokens += Math.max(1, Number(item.count) || 1);
     } else if (item.kind === 'tow') {
@@ -96,8 +58,7 @@ function grantReward(reward: SeasonReward): void {
     } else if (item.kind === 'sticker') {
       if (state.unlockedCosmetics.includes(item.id)) {
         // Повтор через год (или ручная правка): компенсируем деньгами.
-        G.bankPoints = (Number(G.bankPoints) || 0) + 100;
-        saveGarage();
+        earn(100);
       } else {
         state.unlockedCosmetics.push(item.id);
         if (Array.isArray(G.ownedStickers) && !G.ownedStickers.includes(item.id)) {
@@ -129,7 +90,7 @@ export function claimSeasonReward(levelOrKey: number | string): boolean {
   state.claimed[reward.key] = true;
   grantReward(reward);
   saveState();
-  showSeasonToast(`Уровень ${reward.level} · награда получена`);
+  showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${reward.level} · награда получена` });
   return true;
 }
 
@@ -138,19 +99,21 @@ function checkMonthlyReset(silent = false): boolean {
   const now = currentMonthKey();
   if (state.lastResetMonth === now) return false;
   const hadProgress = state.level > 0 || state.progressM > 0 || Object.keys(state.claimed).length > 0;
-  const pending = (SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || [])
-    .filter((reward) => state.level >= reward.level && !state.claimed[reward.key]);
+  const pending = (SEASON_PASS_REWARDS[monthIndexFromKey(state.lastResetMonth)] || []).filter(
+    (reward) => state.level >= reward.level && !state.claimed[reward.key]
+  );
   for (const reward of pending) {
     state.claimed[reward.key] = true;
     grantReward(reward);
   }
-  if (pending.length) showSeasonToast(`Награды прошлого сезона: ${pending.length} · выданы`);
+  if (pending.length)
+    showToast({ kicker: 'Сезонный пропуск', title: `Награды прошлого сезона: ${pending.length} · выданы` });
   state.level = 0;
   state.progressM = 0;
   state.claimed = {};
   state.lastResetMonth = now;
   saveState();
-  if (hadProgress && !silent) showSeasonToast('Сезонный пропуск сброшен');
+  if (hadProgress && !silent) showToast({ kicker: 'Сезонный пропуск', title: 'Сезонный пропуск сброшен' });
   return true;
 }
 
@@ -162,7 +125,7 @@ function addSeasonMeters(meters: number): number {
   if (next.level === state.level && next.progressM === state.progressM) return 0;
   state.level = next.level;
   state.progressM = next.progressM;
-  if (next.opened > 0) showSeasonToast(`Уровень ${state.level} открыт`);
+  if (next.opened > 0) showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${state.level} открыт` });
   saveState();
   return delta;
 }
@@ -238,8 +201,14 @@ export function initSeasonPass(): void {
 
   saveState();
 
-  addEventListener('pagehide', () => { creditSeasonPassDistance(); saveState(); });
-  addEventListener('beforeunload', () => { creditSeasonPassDistance(); saveState(); });
+  addEventListener('pagehide', () => {
+    creditSeasonPassDistance();
+    saveState();
+  });
+  addEventListener('beforeunload', () => {
+    creditSeasonPassDistance();
+    saveState();
+  });
   addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       creditSeasonPassDistance();

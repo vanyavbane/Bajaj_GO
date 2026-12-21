@@ -1,5 +1,11 @@
 /** Контакт байка с машиной: перелёт, авария, near miss. Ветки те же, что были в кадре. */
-export function crashOverlap(dS: number, dLat: number, halfLength: number, halfWidth: number, halfPlayer: number): boolean {
+export function crashOverlap(
+  dS: number,
+  dLat: number,
+  halfLength: number,
+  halfWidth: number,
+  halfPlayer: number
+): boolean {
   return dS < halfLength + 0.85 && dLat < halfWidth + halfPlayer;
 }
 
@@ -40,8 +46,12 @@ export function classifyCarContact(hit: CarContact): CarContactKind | null {
     }
     return null;
   }
-  if (crashOverlap(hit.dS, hit.dLat, hit.halfLength, hit.halfWidth, hit.playerHalfW) && hit.speed > 22 && hit.cooldown <= 0) {
-    const penetration = (hit.halfWidth + hit.playerHalfW) - hit.dLat;
+  if (
+    crashOverlap(hit.dS, hit.dLat, hit.halfLength, hit.halfWidth, hit.playerHalfW) &&
+    hit.speed > 22 &&
+    hit.cooldown <= 0
+  ) {
+    const penetration = hit.halfWidth + hit.playerHalfW - hit.dLat;
     // Лёгкое боковое касание попутной машины — чиркание с отскоком, а не мгновенное ДТП.
     if (!hit.oncoming && !hit.airborne && penetration <= GRAZE_MAX_PENETRATION && hit.dS < hit.halfLength + 0.35) {
       return 'graze';

@@ -1,11 +1,8 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /**
  * Выхлоп трафика: доли 30/10 и стабильность броска.
  */
 import { EXHAUST_PARAMS, isTruckTraffic, rollTrafficSmoke, smokeChanceFor } from './exhaust.ts';
-
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
 
 assert(isTruckTraffic('kamaz'), 'КАМАЗ — грузовой');
 assert(isTruckTraffic('truck'), 'фура — грузовая');
@@ -17,8 +14,8 @@ assert(!isTruckTraffic('hatchback'), 'хэтчбек — не грузовой')
 assert(!isTruckTraffic('taxi'), 'такси — не грузовой');
 assert(!isTruckTraffic('qute_traffic'), 'кьют — не грузовой');
 
-assert(smokeChanceFor('kamaz') === 0.30, 'у грузовика 30%');
-assert(smokeChanceFor('sedan') === 0.10, 'у легковой 10%');
+assert(smokeChanceFor('kamaz') === 0.3, 'у грузовика 30%');
+assert(smokeChanceFor('sedan') === 0.1, 'у легковой 10%');
 
 assert(rollTrafficSmoke('truck', 0.0) === true, '0 < 0.30 — дымит');
 assert(rollTrafficSmoke('truck', 0.299) === true, '0.299 < 0.30 — дымит');
@@ -44,4 +41,4 @@ assert(EXHAUST_PARAMS.maxParticles >= 150 && EXHAUST_PARAMS.maxParticles <= 300,
 assert(EXHAUST_PARAMS.spawnMinS > 0 && EXHAUST_PARAMS.spawnMaxS >= EXHAUST_PARAMS.spawnMinS, 'интервал спавна валиден');
 assert(EXHAUST_PARAMS.lifeMaxS > EXHAUST_PARAMS.lifeMinS, 'время жизни валидно');
 
-log?.('exhaust ok');
+log('exhaust ok');

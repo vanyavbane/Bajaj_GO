@@ -12,7 +12,12 @@ const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
 const TUNNEL = biomeIndexOf('tunnel');
 /** Больницу не ставим в полях, горах, на вантовом мосту и в тоннеле. */
-const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), biomeIndexOf('cable_bridge'), TUNNEL]);
+const HOSPITAL_FORBIDDEN = new Set([
+  biomeIndexOf('field'),
+  biomeIndexOf('mountain'),
+  biomeIndexOf('cable_bridge'),
+  TUNNEL,
+]);
 /** В тоннеле нет обочины/места для POI — по умолчанию запрещаем все остановки. */
 const POI_FORBIDDEN = new Set([TUNNEL]);
 

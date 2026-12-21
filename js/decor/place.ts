@@ -158,8 +158,11 @@ export function roadPlace(road: Road) {
       const embW = side > 0 ? smooth01((embankment(s) - 0.02) / 0.4) : 0;
       if (embW > 0.01) {
         const k = (a: number, b: number) => a + (b - a) * embW;
-        return shoulderHeight(lat, { lip: k(lats.lip, half), berm: k(lats.berm, 17), far: k(lats.far, 30) },
-          { ...SHOULDER, lipY: k(SHOULDER.lipY, 0.08), bermY: k(SHOULDER.bermY, 0.08), farY: k(SHOULDER.farY, -6) });
+        return shoulderHeight(
+          lat,
+          { lip: k(lats.lip, half), berm: k(lats.berm, 17), far: k(lats.far, 30) },
+          { ...SHOULDER, lipY: k(SHOULDER.lipY, 0.08), bermY: k(SHOULDER.bermY, 0.08), farY: k(SHOULDER.farY, -6) }
+        );
       }
       return shoulderHeight(lat, lats, SHOULDER);
     },

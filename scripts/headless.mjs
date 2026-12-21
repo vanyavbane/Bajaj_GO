@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -5,27 +6,24 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 function findChrome() {
   if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
-  const candidates = process.platform === 'darwin'
-    ? [
-        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/Applications/Chromium.app/Contents/MacOS/Chromium',
-        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-      ]
-    : process.platform === 'win32'
+  const candidates =
+    process.platform === 'darwin'
       ? [
-          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-          join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Chromium.app/Contents/MacOS/Chromium',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
         ]
-      : [
-          '/usr/bin/google-chrome',
-          '/usr/bin/google-chrome-stable',
-          '/usr/bin/chromium',
-          '/usr/bin/chromium-browser',
-        ];
+      : process.platform === 'win32'
+        ? [
+            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+            join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+          ]
+        : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
   for (const bin of candidates) {
     if (bin && existsSync(bin)) return bin;
   }
@@ -47,19 +45,48 @@ export function freePort(start) {
   });
 }
 
-export function waitFor(stream, pattern, timeoutMs) {
+/**
+ * Браузеры и серверы, которые ещё работают. Проверка может упасть или быть прервана в любом месте:
+ * без этого Chrome с игрой оставался жить и тормозил все следующие запуски.
+ */
+const children = new Set();
+
+function launch(command, args) {
+  const child = spawn(command, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
+  child.once('exit', () => children.delete(child));
+  return child;
+}
+
+process.on('exit', () => {
+  for (const child of children) child.kill('SIGKILL');
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGALRM']) process.on(signal, () => process.exit(1));
+
+/** Ждёт строку в выводе процесса; если процесс умер раньше, сразу показывает, что он написал. */
+export function waitFor(child, pattern, timeoutMs) {
   return new Promise((resolve, reject) => {
     let text = '';
-    const timer = setTimeout(() => reject(new Error(`нет строки «${pattern}»`)), timeoutMs);
+    const timer = setTimeout(
+      () => reject(new Error(`нет строки «${pattern}», вывод: ${text.trim().slice(-600) || 'пусто'}`)),
+      timeoutMs
+    );
     const onData = (chunk) => {
-      text += chunk.toString();
+      // На CI вывод Vite цветной: «Local» и двоеточие разделены кодом цвета.
+      text += stripVTControlCharacters(chunk.toString());
       if (text.includes(pattern)) {
         clearTimeout(timer);
-        stream.off('data', onData);
+        child.stdout.off('data', onData);
+        child.stderr.off('data', onData);
         resolve(text);
       }
     };
-    stream.on('data', onData);
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`процесс вышел с кодом ${code} до «${pattern}»: ${text.trim().slice(-600)}`));
+    });
   });
 }
 
@@ -99,11 +126,15 @@ export function connect(url) {
     });
   }
   async function evaluate(expression, timeout = 8000) {
-    const result = await send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true
-    }, timeout);
+    const result = await send(
+      'Runtime.evaluate',
+      {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+      },
+      timeout
+    );
     if (result.exceptionDetails) {
       const detail = result.exceptionDetails;
       throw new Error(detail.text + ' ' + (detail.exception?.description || ''));
@@ -136,23 +167,33 @@ export function ensureBuilt() {
  * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
  *
  * opts.cores — подменить navigator.hardwareConcurrency: 2 ядра — слабое устройство.
+ * opts.dev — исходники через dev-сервер, даже если BAJAJ_BUILT=1.
+ * opts.portShift — сдвиг портов, чтобы несколько игр поднимались одновременно.
  */
 export async function openGame(opts = {}) {
-  const built = process.env.BAJAJ_BUILT === '1';
-  const port = await freePort(5221);
-  const debugPort = await freePort(9335);
+  const built = process.env.BAJAJ_BUILT === '1' && !opts.dev;
+  const shift = opts.portShift || 0;
+  const port = await freePort(5221 + shift);
+  const debugPort = await freePort(9335 + shift);
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
-  const viteArgs = built
-    ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
-    : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'];
-  const vite = spawn('npx', viteArgs, {
-    cwd: root,
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
-  const ciFlags = (process.platform === 'linux' || process.env.CI)
-    ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : [];
-  const chrome = spawn(chromeBin, [
+  // --bypass-lock: Vite пускает один процесс на проект, а здесь их несколько сразу
+  // (и npm run dev может быть открыт). Порт у каждого свой.
+  // Vite запускается напрямую, а не через npx: так его видно и можно закрыть.
+  const viteArgs = [join(root, 'node_modules/vite/bin/vite.js'), ...(built ? ['preview'] : []), '--port', String(port)];
+  viteArgs.push('--host', '127.0.0.1', '--strictPort', '--bypass-lock');
+  const vite = launch(process.execPath, viteArgs);
+  const ciFlags =
+    process.platform === 'linux' || process.env.CI
+      ? [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--use-gl=angle',
+          '--use-angle=swiftshader',
+          '--enable-unsafe-swiftshader',
+        ]
+      : [];
+  const chrome = launch(chromeBin, [
     '--headless=new',
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profile}`,
@@ -160,21 +201,20 @@ export async function openGame(opts = {}) {
     '--no-first-run',
     '--disable-sync',
     ...ciFlags,
-    'about:blank'
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    'about:blank',
+  ]);
 
+  /** Сразу SIGKILL: по SIGTERM Vite ждёт закрытия соединений, и проверка висит уже после ответа. */
   async function stop() {
-    vite.kill('SIGTERM');
-    chrome.kill('SIGTERM');
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    await rm(profile, { recursive: true, force: true }).catch(() => {});
+    const closed = [vite, chrome].map((child) => child.exitCode === null && once(child, 'exit'));
+    vite.kill('SIGKILL');
+    chrome.kill('SIGKILL');
+    await Promise.all(closed);
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(() => {});
   }
 
   try {
-    await Promise.all([
-      waitFor(vite.stdout, 'Local:', 20000),
-      waitFor(chrome.stderr, 'DevTools listening', 20000)
-    ]);
+    await Promise.all([waitFor(vite, 'Local:', 20000), waitFor(chrome, 'DevTools listening', 20000)]);
     const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
     const page = targets.find((item) => item.type === 'page');
     if (!page) throw new Error('Chrome не открыл вкладку');
@@ -199,4 +239,29 @@ export async function openGame(opts = {}) {
     await stop();
     throw err;
   }
+}
+
+/** Открывает игру, отдаёт её `run` и закрывает, чем бы он ни кончился. */
+export async function withGame(run, opts) {
+  const { cdp, stop } = await openGame(opts);
+  try {
+    return await run(cdp);
+  } finally {
+    cdp.ws.close();
+    await stop();
+  }
+}
+
+/** Итог проверки: список провалов и код 1 или «<имя> ok». */
+export function report(name, failures) {
+  if (failures.length) {
+    console.error('ПРОВАЛ:\n' + failures.join('\n'));
+    process.exit(1);
+  }
+  console.log(name + ' ok');
+}
+
+/** Пресет графики из командной строки: `npm run calls -- low`. */
+export function presetArg() {
+  return ['low', 'medium', 'high', 'ultra'].includes(process.argv[2]) ? process.argv[2] : 'high';
 }

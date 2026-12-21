@@ -5,6 +5,7 @@
  * затем мир (биом, камера, дорога, трафик, декор), HUD и рендер.
  *   ride.ts       — шаг заезда: скорость, трюки, руль, медиана, очки
  *   jumps.ts      — трамплины, полёт и посадка
+ *   ../crash/     — падение гонщика и байка после аварии
  *   menuDemo.ts   — демо-заезд за главным меню
  *   pose.ts       — посадка байка на дорогу и вращение колёс
  *   driftSmoke.ts — дым дрифта
@@ -20,6 +21,8 @@ import { setRain } from '../audio/weather.js';
 import { updateTrafficExhaust } from '../traffic/exhaust.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
+import { stepCrash } from '../crash/index.js';
+import { crash } from '../crash/state.js';
 import { riderDirection, simulateRun } from './ride.js';
 import { applyWearToStats } from '../economy/store.js';
 import { updateTraffic } from '../traffic/index.js';
@@ -155,9 +158,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
 
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
   // и падают при переключении. Пеший вариант её вообще не использует.
-  G.gearbox = isWalker
-    ? initialGearboxState()
-    : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
+  G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
 
   if (G.audio) {
     G.audio.setGameplayActive(G.started && !G.ended);
@@ -179,7 +180,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо
   // в одном кадре видят одну и ту же точку маршрута.
   updateBiome(dt);
-  placePlayer(profile, dt);
+  if (crash.phase === 'ride') placePlayer(profile, dt);
+  else stepCrash(dt);
   updateWeather(dt);
   updateFollowCamera(dt, profile);
   updateRoadSurface(G.playerS);

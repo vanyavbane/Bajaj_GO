@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ScreenPass, type ScreenPassUniforms } from './screenPass.js';
 
-const FRAGMENT = /* glsl */`
+const FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec2 uResolution;
   uniform float uTime;
@@ -70,7 +70,7 @@ export class BodycamPass extends ScreenPass<BodycamUniforms> {
       uVignette: { value: 0.3 },
       uGrain: { value: 0.16 },
       uColor: { value: 0.35 },
-      uStrength: { value: 1 }
+      uStrength: { value: 1 },
     });
   }
 

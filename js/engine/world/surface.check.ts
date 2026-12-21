@@ -1,7 +1,6 @@
 import { assert } from '../check.ts';
 import { BIOME_SURFACES, worldContactAt } from './surface.ts';
 
-
 // 1. Тоннель всегда сухой и безветренный даже в ливень снаружи.
 const inTunnel = worldContactAt({
   biomeFrom: 'tunnel',

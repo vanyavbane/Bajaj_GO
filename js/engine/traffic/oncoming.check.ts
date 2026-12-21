@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, log } from '../check.ts';
 /** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
 import {
   ONCOMING_PARAMS,
@@ -16,12 +16,12 @@ import {
   stepOncomingTumble,
 } from './oncoming.ts';
 
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
-
 /* ---------- Дистанции ---------- */
 assert(!inFlashRange(19) && inFlashRange(20) && inFlashRange(80) && !inFlashRange(81), 'окно моргания 20–80 м');
-assert(!inReactionRange(29) && inReactionRange(30) && inReactionRange(60) && !inReactionRange(61), 'окно броска 30–60 м');
+assert(
+  !inReactionRange(29) && inReactionRange(30) && inReactionRange(60) && !inReactionRange(61),
+  'окно броска 30–60 м'
+);
 assert(!inFlashRange(Number.NaN) && !inReactionRange(Infinity), 'нечисловая дистанция не реакция');
 
 /* ---------- Моргание: три вспышки, пауза, сброс ---------- */
@@ -30,15 +30,24 @@ const pulses: boolean[] = [];
 for (let i = 0; i < 600; i++) pulses.push(stepOncomingFlash(flash, 1 / 60, true));
 const starts: number[] = [];
 for (let i = 1; i < pulses.length; i++) if (pulses[i] && !pulses[i - 1]) starts.push(i);
-assert(starts.length >= 9 && starts.length <= 12, `за 10 с должно быть около трёх серий по 3 вспышки, получено ${starts.length}`);
+assert(
+  starts.length >= 9 && starts.length <= 12,
+  `за 10 с должно быть около трёх серий по 3 вспышки, получено ${starts.length}`
+);
 assert(starts[2] - starts[1] > starts[3] - starts[2] + 40, 'между сериями пауза длиннее интервала вспышек');
-assert(stepOncomingFlash(flash, 1 / 60, false) === false && !flash.flashOn && flash.flashTimer === 0, 'снятие условия гасит моргание сразу');
+assert(
+  stepOncomingFlash(flash, 1 / 60, false) === false && !flash.flashOn && flash.flashTimer === 0,
+  'снятие условия гасит моргание сразу'
+);
 
 /* ---------- Шанс 2% один раз на машину ---------- */
 const miss = createOncomingState();
 assert(rollOncoming(miss, () => 0.5) === false && miss.rolled, 'не выпало — машина едет дальше');
 let calls = 0;
-const counting = () => { calls++; return 0; };
+const counting = () => {
+  calls++;
+  return 0;
+};
 assert(rollOncoming(miss, counting) === false && calls === 0, 'шанс не перебрасывается после неудачи');
 const hit = createOncomingState();
 assert(rollOncoming(hit, () => 0.01) === true, '2% сработало');
@@ -58,7 +67,10 @@ assert(chooseOncomingLane(lanes, 2, () => true) === null, 'попутная ма
 const calm = createOncomingState();
 beginOncomingManeuver(calm, 0, -2, -7);
 assert(stepOncomingManeuver(calm, 0.1, true, false) === 'none', 'перестроение ещё идёт');
-assert(stepOncomingManeuver(calm, 0.1, false, false) === 'settle' && calm.phase === 'idle', 'ушёл со встречки — кувырка нет');
+assert(
+  stepOncomingManeuver(calm, 0.1, false, false) === 'settle' && calm.phase === 'idle',
+  'ушёл со встречки — кувырка нет'
+);
 assert(stepOncomingManeuver(calm, 0.1, false, true) === 'none', 'завершённый манёвр не повторяется');
 
 const spin = createOncomingState();
@@ -78,20 +90,30 @@ assert(maxHeight > 1, 'кувырок с подскоком читается в�
 assert(spin.phase === 'down' && Math.abs(spin.roll) > 1.4 && spin.pitch > 6, 'машина легла на бок после оборота');
 assert(!stepOncomingDown(spin, 0.1), 'лежит ещё DOWN_S');
 let removed = false;
-for (let i = 0; i < 300; i++) if (stepOncomingDown(spin, 1 / 60)) { removed = true; break; }
+for (let i = 0; i < 300; i++)
+  if (stepOncomingDown(spin, 1 / 60)) {
+    removed = true;
+    break;
+  }
 assert(removed, 'после лежания машина уходит в пул');
 
 /* ---------- Сбитая скорой машина: сразу кувырок, обочина и долгое лежание ---------- */
 const knocked = createOncomingState();
 beginKnockedTumble(knocked, 1, 5);
-assert(knocked.phase === 'tumble' && knocked.knocked && knocked.tumbleLateral === 5, 'сбитая машина сразу кувыркается на 5 м вбок');
+assert(
+  knocked.phase === 'tumble' && knocked.knocked && knocked.tumbleLateral === 5,
+  'сбитая машина сразу кувыркается на 5 м вбок'
+);
 for (let i = 0; i < 400 && knocked.phase === 'tumble'; i++) stepOncomingTumble(knocked, 1 / 60);
 assert(knocked.phase === 'down' && Math.abs(knocked.lateral - 5) < 1e-6, 'после кувырка кузов лежит на обочине');
 let downSteps = 0;
 let knockedGone = false;
 while (downSteps < 5000) {
   downSteps += 1;
-  if (stepOncomingDown(knocked, 1 / 60)) { knockedGone = true; break; }
+  if (stepOncomingDown(knocked, 1 / 60)) {
+    knockedGone = true;
+    break;
+  }
 }
 assert(knockedGone, 'сбитая машина в конце концов уходит в пул');
 assert(downSteps > ONCOMING_PARAMS.downS * 60, 'лежит на обочине дольше обычного кувырка');
@@ -101,7 +123,10 @@ const reused = createOncomingState();
 beginOncomingManeuver(reused, 0, -2, -7);
 stepOncomingTumble(reused, ONCOMING_PARAMS.tumbleS + 1);
 resetOncomingState(reused);
-assert(reused.phase === 'idle' && reused.roll === 0 && reused.height === 0 && !reused.rolled, 'сброс чистит позу и шанс');
+assert(
+  reused.phase === 'idle' && reused.roll === 0 && reused.height === 0 && !reused.rolled,
+  'сброс чистит позу и шанс'
+);
 assert(!reused.knocked && reused.tumbleLateral === ONCOMING_PARAMS.tumbleLateral, 'сброс чистит следы удара скорой');
 
-log?.('oncoming ok');
+log('oncoming ok');

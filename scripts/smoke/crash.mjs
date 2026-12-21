@@ -1,0 +1,56 @@
+// smoke: авария. Гонщик слетает с байка, окно итогов поверх живой сцены, рестарт чистый.
+// Функция выполняется в странице (fn.toString): только аргумент t, без замыканий модуля.
+/** @param {any} t */
+export default async function crash(t) {
+  const { B, G, play, issues, step } = t;
+  step('авария');
+  for (const cameraMode of ['third', 'cockpit']) {
+    const name = 'авария (' + cameraMode + '): ';
+    G.cameraMode = cameraMode;
+    B.startGame();
+    await play(200);
+    const zero = B.runCounters();
+    if (zero.jumps || zero.combos || zero.chirks) issues.push(name + 'счётчики не обнулились: ' + JSON.stringify(zero));
+    for (const car of G.trafficPool) B.resetTrafficVehicle(car, G.playerS + 500);
+    G.speed = 110;
+    const s0 = G.bikeRoot.position.clone();
+    const before = new Set(G.scene.children);
+    B.handleAccident();
+    const riderModel = G.scene.children.find((o) => !before.has(o) && o !== G.camera);
+    if (B.crash.phase !== 'crash' || !B.crash.rider || !B.crash.bike) {
+      issues.push(name + 'падение не началось: ' + B.crash.phase);
+      continue;
+    }
+    if (document.getElementById('overlay').style.display !== 'none')
+      issues.push(name + 'окно открылось сразу, падения не видно');
+    let lowest = Infinity;
+    for (let i = 0; i < 300; i++) {
+      B.fastForward(1 / 60);
+      const r = B.crash.rider.pos;
+      lowest = Math.min(lowest, r.y - G.roads.y(G.playerS));
+      if (![r.x, r.y, r.z, G.camera.position.x].every(Number.isFinite)) {
+        issues.push(name + 'координаты ушли в NaN на кадре ' + i);
+        break;
+      }
+    }
+    const { rider, bike } = B.crash;
+    const flew = Math.hypot(rider.pos.x - s0.x, rider.pos.z - s0.z);
+    const apart = Math.hypot(rider.pos.x - bike.pos.x, rider.pos.z - bike.pos.z);
+    if (flew < 8) issues.push(name + 'гонщик не улетел: ' + flew.toFixed(1) + ' м');
+    if (apart < 0.5) issues.push(name + 'гонщик не отделился от байка: ' + apart.toFixed(2) + ' м');
+    if (lowest < -3) issues.push(name + 'гонщик провалился под дорогу: ' + lowest.toFixed(1) + ' м');
+    if (G.camera.parent !== G.scene) issues.push(name + 'камера осталась на байке');
+    const charts = document.querySelectorAll('#overlay .ds-trend').length;
+    if (B.crash.phase !== 'dead' || charts !== 4)
+      issues.push(name + 'в окне итогов графиков: ' + charts + ', фаза ' + B.crash.phase);
+    // Не click(): у wa-button он работает только после первой отрисовки.
+    document.getElementById('crash-restart').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await play(100);
+    if (B.crash.phase !== 'ride' || G.camera.view?.enabled) issues.push(name + 'после рестарта осталась авария');
+    if (G.bikeRoot.position.distanceTo(s0) > 400 || Math.abs(G.bikeRoot.rotation.z) > 0.6)
+      issues.push(name + 'байк не встал на дорогу');
+    if (G.scene.children.some((o) => o.isSpotLight)) issues.push(name + 'фара не вернулась на байк');
+    if (!riderModel || riderModel.parent === G.scene) issues.push(name + 'гонщик не вернулся на байк');
+  }
+  G.cameraMode = 'third';
+}

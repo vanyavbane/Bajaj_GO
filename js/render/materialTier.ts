@@ -43,7 +43,6 @@ function pair(pbr: THREE.MeshStandardMaterial): THREE.MeshLambertMaterial {
   return lite;
 }
 
-
 /** Клон материала яруса с правками (patch), который переключается вместе с ярусом. */
 export function tierClone(key: string, patch?: (m: THREE.Material) => void): THREE.Material {
   const base = pairs[key];

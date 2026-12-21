@@ -16,8 +16,14 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import {
-  CALIBRATION_KEY, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY,
-  readStorage, screenOrientationAngle, tiltAxisForAngle, writeStorage
+  CALIBRATION_KEY,
+  INVERT_KEY,
+  MODE_KEY,
+  SENSITIVITY_KEY,
+  readStorage,
+  screenOrientationAngle,
+  tiltAxisForAngle,
+  writeStorage,
 } from './axis.js';
 import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
@@ -25,9 +31,7 @@ import { bindZones } from './zones.js';
 import { clamp } from '../engine/math.js';
 import { tilt } from './state.js';
 
-
 export function initControls(): void {
-
   /* ---------- Состояние и загрузка настроек ---------- */
   G.controlMode = 'buttons';
   G.controlModeNotice = '';
@@ -37,9 +41,10 @@ export function initControls(): void {
   // На десктопе без тач-экрана датчиков ориентации обычно нет: карточка
   // акселерометра сразу недоступна, без запроса разрешения и ожидания событий.
   const touchCapable = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
-  tilt.available = touchCapable
-    && typeof DeviceOrientationEvent !== 'undefined'
-    && ('ondeviceorientation' in window || orientationPermissionRequest() != null);
+  tilt.available =
+    touchCapable &&
+    typeof DeviceOrientationEvent !== 'undefined' &&
+    ('ondeviceorientation' in window || orientationPermissionRequest() != null);
 
   const storedMode = readStorage(MODE_KEY);
   if (storedMode === 'tilt') {
@@ -69,7 +74,7 @@ export function initControls(): void {
           // У старых сохранений axis нет: такую калибровку пересчитаем
           // автоматически при первом запуске наклона.
           axis: parsed.axis === 'beta' || parsed.axis === 'gamma' ? parsed.axis : '',
-          angle: Number.isFinite(Number(parsed.angle)) ? Number(parsed.angle) : 0
+          angle: Number.isFinite(Number(parsed.angle)) ? Number(parsed.angle) : 0,
         };
       }
     } catch {
@@ -79,13 +84,17 @@ export function initControls(): void {
 
   bindZones();
   // Смена портрет ↔ ландшафт: ось и калибровка пересчитываются на лету.
-  const orientationHandler = () => { updateTiltOrientation(); };
-  if (typeof screen !== 'undefined' && screen.orientation
-    && typeof screen.orientation.addEventListener === 'function') {
+  const orientationHandler = () => {
+    updateTiltOrientation();
+  };
+  if (
+    typeof screen !== 'undefined' &&
+    screen.orientation &&
+    typeof screen.orientation.addEventListener === 'function'
+  ) {
     screen.orientation.addEventListener('change', orientationHandler);
   }
   window.addEventListener('orientationchange', orientationHandler);
-
 
   syncControlUi();
 }

@@ -1,3 +1,4 @@
+import { html, render } from '@bajajgo/design';
 import * as THREE from 'three';
 import { fxRandom } from './engine/random.js';
 import { sfxRate } from './engine/sound/audio.js';
@@ -36,17 +37,25 @@ interface FeedItem {
  * ========================================================================= */
 
 export function spawnOverflyParticles(worldPos: THREE.Vector3): void {
+  spawnParticles(worldPos, 1.6, 8);
+}
+
+/** Осколки от удара тела об асфальт или машину. */
+export function spawnImpactParticles(worldPos: { x: number; y: number; z: number }): void {
+  spawnParticles(worldPos, 0, 4);
+}
+
+function spawnParticles(worldPos: { x: number; y: number; z: number }, lift: number, count: number): void {
   let spawned = 0;
   for (const p of jumpParticles) {
     if (p.life <= 0) {
       p.life = 0.65;
       p.mesh.visible = true;
-      p.mesh.position.copy(worldPos);
-      p.mesh.position.y += 1.6;
+      p.mesh.position.set(worldPos.x, worldPos.y + lift, worldPos.z);
       p.vx = (fxRandom() - 0.5) * 9;
       p.vy = 2.5 + fxRandom() * 5.5;
       p.vz = (fxRandom() - 0.5) * 9;
-      if (++spawned >= 8) break;
+      if (++spawned >= count) break;
     }
   }
 }
@@ -142,15 +151,7 @@ export function pushEvent(ev: FeedEvent): void {
     void item.el.offsetWidth;
     item.el.classList.add('bump');
   }
-  item.el.innerHTML = '';
-  const b = document.createElement('b');
-  b.textContent = ev.value;
-  item.el.appendChild(b);
-  if (ev.label) {
-    const span = document.createElement('span');
-    span.textContent = ev.label;
-    item.el.appendChild(span);
-  }
+  render(html`<b>${ev.value}</b>${ev.label ? html`<span>${ev.label}</span>` : ''}`, item.el);
 }
 
 /** Старый вызов (отладка): текст целиком — как подпись без значения. */
@@ -175,7 +176,6 @@ export function clearFeed(): void {
   G.$('event-feed').replaceChildren();
 }
 
-
 export function tickJumpParticles(dt: number): void {
   for (const p of jumpParticles) {
     if (p.life > 0) {
@@ -192,8 +192,8 @@ export function tickJumpParticles(dt: number): void {
 }
 
 /* ---------- Slow-Mo при перелётах через 3+ машины ---------- */
-const SLOWMO_TARGET = 0.4;      // время мира замедляется до 40%
-const SLOWMO_MAX_SECONDS = 6;   // страховка, чтобы эффект не завис
+const SLOWMO_TARGET = 0.4; // время мира замедляется до 40%
+const SLOWMO_MAX_SECONDS = 6; // страховка, чтобы эффект не завис
 let slowMoActive = false;
 let slowMoEnding = false;
 let slowMoUsedThisJump = false;

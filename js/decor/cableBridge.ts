@@ -15,8 +15,7 @@ import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
-import { fxRandom } from '../engine/random.js';
-import { createCanvasTexture } from '../render/canvasTexture.js';
+import { waterTexture } from './waterTexture.js';
 import { nightGlowLevel } from '../lighting.js';
 import { BIOMES } from '../engine/world/biomes.js';
 
@@ -50,31 +49,20 @@ export let resetCableBridge: () => void = () => {
 export function initCableBridgeDecor(): void {
   const BRIDGE_INDEX = (BIOMES || []).findIndex((b: { id: string }) => b.id === 'cable_bridge');
 
-  const waterTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#18354d';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 240; i++) {
-      const x = fxRandom() * w;
-      const y = fxRandom() * h;
-      const len = 10 + fxRandom() * 34;
-      ctx.strokeStyle = `rgba(150,205,240,${0.04 + fxRandom() * 0.14})`;
-      ctx.lineWidth = 1 + fxRandom() * 2;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + len, y + (fxRandom() - 0.5) * 3);
-      ctx.stroke();
-    }
-  }, 5, 12);
-  waterTex.wrapS = THREE.RepeatWrapping;
-  waterTex.wrapT = THREE.RepeatWrapping;
+  const waterTex = waterTexture('#18354d', '150,205,240', 5, 12);
 
   const mat = (color: number, opacity = 1, extra: THREE.MeshLambertMaterialParameters = {}) =>
-    new THREE.MeshLambertMaterial(Object.assign({
-      color,
-      transparent: true,
-      opacity,
-      depthWrite: opacity > 0.9,
-    }, extra));
+    new THREE.MeshLambertMaterial(
+      Object.assign(
+        {
+          color,
+          transparent: true,
+          opacity,
+          depthWrite: opacity > 0.9,
+        },
+        extra
+      )
+    );
 
   const mats = {
     deck: mat(0x40505a, 0.16, { depthWrite: false }),
@@ -85,7 +73,13 @@ export function initCableBridgeDecor(): void {
     rail: mat(0xcbd5db),
     cable: mat(0x9aa8b2),
     lamp: mat(0xfff2c8, 0.9, { emissive: 0xffd98a, emissiveIntensity: 0.9 }),
-    water: new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2b5c84, transparent: true, opacity: 0, depthWrite: false }),
+    water: new THREE.MeshLambertMaterial({
+      map: waterTex,
+      color: 0x2b5c84,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }),
     bank: mat(0x37464b, 0.9),
   };
 
@@ -152,7 +146,7 @@ export function initCableBridgeDecor(): void {
       sx: number,
       sy: number,
       sz: number,
-      extraYaw = 0,
+      extraYaw = 0
     ): void => {
       rp.place(dummy, s, lat, y, extraYaw);
       dummy.scale.set(sx, sy, sz);
@@ -256,9 +250,12 @@ export function initCableBridgeDecor(): void {
     // Первый чанк строится за VIEW_AHEAD. Пролёт проявляется за 300 м до него,
     // а не в момент въезда на мост; позади игрока полотно держится до выхода из вида.
     // Позади пролёт держится, пока байк не отъехал на 200 м.
-    const vis = Number.isFinite(ahead) || weightOnRoute(playerS) > 0 || weightOnRoute(playerS - 200) > 0
-      ? (Number.isFinite(ahead) ? smooth01((VIEW_AHEAD - ahead) / 300) : 1)
-      : 0;
+    const vis =
+      Number.isFinite(ahead) || weightOnRoute(playerS) > 0 || weightOnRoute(playerS - 200) > 0
+        ? Number.isFinite(ahead)
+          ? smooth01((VIEW_AHEAD - ahead) / 300)
+          : 1
+        : 0;
     const anyVisible = vis > 0.02;
     water.visible = anyVisible;
     mats.water.opacity = vis * 0.92;

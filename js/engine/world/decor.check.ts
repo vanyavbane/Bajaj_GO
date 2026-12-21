@@ -1,8 +1,14 @@
-import { assert } from '../check.ts';
-import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor, type DecorBox, type DecorRoom, type DecorSide } from './decor.ts';
-
-const log = (globalThis as { console?: { log: (message: string) => void } }).console?.log;
-
+import { assert, log } from '../check.ts';
+import {
+  decorBand,
+  decorClearOfCity,
+  decorClosed,
+  decorFree,
+  fitDecor,
+  type DecorBox,
+  type DecorRoom,
+  type DecorSide,
+} from './decor.ts';
 
 const barn: DecorBox = { minX: -4, maxX: 4, minZ: -5, maxZ: 5 };
 
@@ -63,4 +69,4 @@ assert(decorFree(40) === 40, 'найденный чужой асфальт ос�
 const openField = fitDecor(room({ free: Infinity }));
 assert(openField != null && Math.abs(openField - (field ?? 0)) < 1e-6, 'открытое поле не уносит слот в бесконечность');
 
-log?.('decor ok');
+log('decor ok');

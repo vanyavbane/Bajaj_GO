@@ -40,7 +40,6 @@ export let updateAtmosphereAndTimeOfDay: (dt: number, playerS: number) => void =
 };
 
 export function initAtmosphere(): void {
-
   /* =========================================================================
    * 12. СМЕНА ВРЕМЕНИ СУТОК (И ЗАКАТНАЯ СЦЕНА ДЛЯ ГЛАВНОГО МЕНЮ)
    * ========================================================================= */
@@ -90,8 +89,8 @@ export function initAtmosphere(): void {
       sunCol: new THREE.Color(0x9aabc4),
       hemiSky: new THREE.Color(0x5a6a86),
       hemiGround: new THREE.Color(0x141a26),
-      sunInt: 0.40,
-      hemiInt: 0.30,
+      sunInt: 0.4,
+      hemiInt: 0.3,
     },
   };
 
@@ -167,7 +166,6 @@ export function initAtmosphere(): void {
   const _cloudBase = new THREE.Color();
   const _stormCol = new THREE.Color();
 
-
   /** Скорость, с которой поле облаков доворачивается за курсом маршрута, 1/с. */
   const CLOUD_FOLLOW = 0.15;
   let cloudHeading = 0;
@@ -204,7 +202,10 @@ export function initAtmosphere(): void {
     let inTunnel = false;
     for (const ms of G.megaStructures) {
       if (ms.visible === false) continue;
-      if (ms.userData.type === 'tunnel' && Math.abs(playerS - (ms.userData.s as number)) < (ms.userData.length as number) * 0.55) {
+      if (
+        ms.userData.type === 'tunnel' &&
+        Math.abs(playerS - (ms.userData.s as number)) < (ms.userData.length as number) * 0.55
+      ) {
         inTunnel = true;
         break;
       }
@@ -234,7 +235,7 @@ export function initAtmosphere(): void {
       _skyTop.multiplyScalar(1 - 0.55 * wc);
       _skyMid.multiplyScalar(1 - 0.45 * wc);
       _skyBot.multiplyScalar(1 - 0.32 * wc);
-      _fogCol.multiplyScalar(1 - 0.30 * wc);
+      _fogCol.multiplyScalar(1 - 0.3 * wc);
     }
 
     skyDomeMat.uniforms.topColor.value.copy(_skyTop);
@@ -267,7 +268,7 @@ export function initAtmosphere(): void {
     hemiLight.groundColor.copy(pA.hemiGround).lerp(pB.hemiGround, t);
 
     const baseSunInt = lerp(pA.sunInt, pB.sunInt, t);
-    sunLight.intensity = inTunnel ? baseSunInt * 0.25 : baseSunInt * (1 - 0.50 * wc);
+    sunLight.intensity = inTunnel ? baseSunInt * 0.25 : baseSunInt * (1 - 0.5 * wc);
     hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
 
     playerInTunnel = inTunnel;

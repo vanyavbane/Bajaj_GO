@@ -1,7 +1,12 @@
 import { FOLDERS, fileNameFromHref, manifestUrl, sanitizeFileList } from './files.js';
 import {
-  type AdDiscoverySource, type AdFolderKind,
-  DISCOVERY_KEY, DISCOVERY_WARNING, type DiscoveryResult, FILE_ORIGIN_WARNING, state
+  type AdDiscoverySource,
+  type AdFolderKind,
+  DISCOVERY_KEY,
+  DISCOVERY_WARNING,
+  type DiscoveryResult,
+  FILE_ORIGIN_WARNING,
+  state,
 } from './store.js';
 
 /** Поиск списка баннеров: manifest, листинг папки, запасной пустой список. */
@@ -34,17 +39,19 @@ function parseJsonListing(text: string): string[] {
     const data = JSON.parse(text) as unknown;
     const raw = Array.isArray(data)
       ? data
-      : (data && typeof data === 'object' && Array.isArray((data as { files?: unknown }).files)
+      : data && typeof data === 'object' && Array.isArray((data as { files?: unknown }).files)
         ? (data as { files: unknown[] }).files
-        : null);
+        : null;
     if (!raw) return [];
-    return sanitizeFileList(raw.map((item) => (
-      typeof item === 'string'
-        ? item
-        : (item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string'
-          ? (item as { name: string }).name
-          : '')
-    )));
+    return sanitizeFileList(
+      raw.map((item) =>
+        typeof item === 'string'
+          ? item
+          : item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string'
+            ? (item as { name: string }).name
+            : ''
+      )
+    );
   } catch {
     return [];
   }
@@ -77,13 +84,12 @@ function readDiscoveryCache(): DiscoveryResult | null {
     if (!raw) return null;
     const data = JSON.parse(raw) as Record<string, unknown> | null;
     if (!data || data.version !== 1) return null;
-    const source: AdDiscoverySource = data.source === 'manifest' || data.source === 'listing' || data.source === 'fallback'
-      ? data.source
-      : 'fallback';
+    const source: AdDiscoverySource =
+      data.source === 'manifest' || data.source === 'listing' || data.source === 'fallback' ? data.source : 'fallback';
     return {
       source,
       billboards: sanitizeFileList(data.billboards),
-      overheads: sanitizeFileList(data.overheads)
+      overheads: sanitizeFileList(data.overheads),
     };
   } catch {
     return null;
@@ -92,13 +98,16 @@ function readDiscoveryCache(): DiscoveryResult | null {
 
 function writeDiscoveryCache(result: DiscoveryResult): void {
   try {
-    sessionStorage.setItem(DISCOVERY_KEY, JSON.stringify({
-      version: 1,
-      savedAt: Date.now(),
-      source: result.source,
-      billboards: result.billboards,
-      overheads: result.overheads
-    }));
+    sessionStorage.setItem(
+      DISCOVERY_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        source: result.source,
+        billboards: result.billboards,
+        overheads: result.overheads,
+      })
+    );
   } catch {
     // Без кэша игра тоже работает.
   }
@@ -124,7 +133,7 @@ async function discoverFromManifest(): Promise<DiscoveryResult | null> {
   return {
     source: 'manifest',
     billboards: sanitizeFileList(obj.billboards),
-    overheads: sanitizeFileList(obj.overheads)
+    overheads: sanitizeFileList(obj.overheads),
   };
 }
 
@@ -148,15 +157,12 @@ async function listFolder(kind: AdFolderKind): Promise<string[] | null> {
 }
 
 async function discoverFromListing(): Promise<DiscoveryResult | null> {
-  const [billboards, overheads] = await Promise.all([
-    listFolder('billboards'),
-    listFolder('overheads')
-  ]);
+  const [billboards, overheads] = await Promise.all([listFolder('billboards'), listFolder('overheads')]);
   if (!billboards && !overheads) return null;
   const result: DiscoveryResult = {
     source: 'listing',
     billboards: billboards || [],
-    overheads: overheads || []
+    overheads: overheads || [],
   };
   if (!result.billboards.length && !result.overheads.length) return null;
   return result;
@@ -170,9 +176,9 @@ function manifestFromGlobal(): DiscoveryResult | null {
     const result: DiscoveryResult = {
       source: 'manifest',
       billboards: sanitizeFileList(data.billboards),
-      overheads: sanitizeFileList(data.overheads)
+      overheads: sanitizeFileList(data.overheads),
     };
-    return (result.billboards.length || result.overheads.length) ? result : null;
+    return result.billboards.length || result.overheads.length ? result : null;
   } catch {
     return null;
   }

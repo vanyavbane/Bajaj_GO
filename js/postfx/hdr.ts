@@ -6,7 +6,7 @@ import { ScreenPass, type ScreenPassUniforms } from './screenPass.js';
  * Оценка локальной яркости — по окрестности (12 сэмплов), без тяжёлых
  * мультипроходных гауссов. При выключении проход отключается.
  * ------------------------------------------------------------------------ */
-const HDR_PLUS_FRAGMENT = /* glsl */`
+const HDR_PLUS_FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec2 uTexel;
   varying vec2 vUv;
@@ -64,7 +64,7 @@ export class HDRPlusPass extends ScreenPass<HDRPlusUniforms> {
   constructor() {
     super(HDR_PLUS_FRAGMENT, {
       tDiffuse: { value: null },
-      uTexel: { value: new THREE.Vector2(1, 1) }
+      uTexel: { value: new THREE.Vector2(1, 1) },
     });
   }
 

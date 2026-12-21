@@ -1,4 +1,4 @@
-import { assert } from '../check.ts';
+import { assert, assertNear } from '../check.ts';
 /** Проверки пешего варианта: скорость, id и фаза шагов. */
 import {
   WALKER_ID,
@@ -12,11 +12,6 @@ import {
   stepWalker,
   walkerPoseTime,
 } from './walker.ts';
-
-
-function near(a: number, b: number, message: string, eps = 1e-9): void {
-  assert(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
-}
 
 assert(WALKER_ID === 'runner', 'стабильный id пешего варианта');
 assert(WALKER_MAX_SPEED_KMH === 10, 'пеший вариант ограничен 10 км/ч');
@@ -43,9 +38,9 @@ assert(footfallSide(third.footfalls - 1) === 'L', 'третий шаг снов�
 
 const longRun = stepWalker(initialWalkerState(), WALKER_STRIDE_METERS * 10.25);
 assert(longRun.footfalls === 21, 'длинный прогон даёт 21 касание');
-near(longRun.phase, 10.25, 'фаза равна пройденным циклам');
+assertNear(longRun.phase, 10.25, 'фаза равна пройденным циклам');
 assert(stepWalker(longRun, -50).footfalls === longRun.footfalls, 'отрицательный шаг не отматывает звук');
 
 const quarterPose = walkerPoseTime(0.25);
-near(Math.sin(quarterPose * 5.2), 1, 'первое касание совпадает с максимумом шага');
-near(WALKER_POSE_RATE * 5.2, Math.PI * 2, 'цикл совпадает с анимацией бега');
+assertNear(Math.sin(quarterPose * 5.2), 1, 'первое касание совпадает с максимумом шага');
+assertNear(WALKER_POSE_RATE * 5.2, Math.PI * 2, 'цикл совпадает с анимацией бега');

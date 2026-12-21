@@ -32,8 +32,8 @@ export function fallbackToButtons(message: string): void {
   G.controlModeNotice = message;
   showEcoToast(message, true);
   syncControlUi();
-  if (G.currentScreen === 'settings' && renderSettings) {
-    renderSettings('controls', G.paused ? 'pause' : 'menu');
+  if (G.currentScreen === 'settings') {
+    renderSettings('controls');
   }
 }
 
@@ -77,7 +77,7 @@ export function startTiltSession(): void {
     resetTiltHints();
     return;
   }
-  requestTiltPermission().then(granted => {
+  requestTiltPermission().then((granted) => {
     if (!granted) {
       fallbackToButtons('Доступ к датчикам отклонён. Остаёмся на кнопках.');
       return;

@@ -82,19 +82,6 @@ export interface SeasonPassSnapshot {
 
 export type VehicleKind = 'bike' | 'qute' | 'yura';
 
-/** Анимации райдера: посадка на байк и бег без мотоцикла. */
-export interface RiderRigApi {
-  applyRide(): void;
-  applyWalk(phaseTime: number): void;
-  joints?: {
-    hips: THREE.Group;
-    torso: THREE.Group;
-    head: THREE.Group;
-    helmet: THREE.Group;
-    sides: Record<string, unknown>;
-  };
-}
-
 /** Внешняя модель мотоцикла: обычный Pulsar, простой Boxer или чоппер Avenger. */
 export type BikeVariant = 'pulsar' | 'boxer' | 'avenger';
 
@@ -160,14 +147,17 @@ export interface AudioManagerApi {
     filterTo?: number;
   }): void;
   playClick(): void;
-  update(dt: number, opts: {
-    speed: number;
-    maxSpeed: number;
-    gas: boolean;
-    night: boolean;
-    rpmFrac?: number;
-    gear?: number;
-  }): void;
+  update(
+    dt: number,
+    opts: {
+      speed: number;
+      maxSpeed: number;
+      gas: boolean;
+      night: boolean;
+      rpmFrac?: number;
+      gear?: number;
+    }
+  ): void;
   load(key: string): Promise<AudioBuffer | null>;
   snapshot(): {
     settings: AudioSettings;
@@ -263,6 +253,7 @@ export interface TrafficCar {
     halfWidth: number;
     halfLength: number;
     roofHeight: number;
+    wheelRadius: number;
     /** Локальные точки выхлопа для дыма. */
     exhaust: THREE.Vector3[];
   };
@@ -526,7 +517,6 @@ export interface SceneryEntry {
   spin: ScenerySpin | null;
 }
 
-
 /** Общее состояние игры. Известные поля типизированы, остальные пока any. */
 /** Точка на дороге сети: дорога, s на ней, смещение от её оси. */
 export interface RoadAnchor {
@@ -607,19 +597,15 @@ export interface GameState {
     [key: string]: THREE.Material;
   };
 
-
-
   /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.ts). */
   fuelM: number;
   limpMode: boolean;
   bankedOrderRun: number;
   paused: boolean;
   uiModal: boolean;
-  modalKind: string | null;
-  currentScreen: string;
+  currentScreen: ScreenId;
 
   loadLevel: number;
-
 
   /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.ts). */
   outfit: import('./outfit.js').OutfitColors;
@@ -743,10 +729,6 @@ export interface RoadsApi {
 export type { BiomeMix };
 
 declare global {
-  interface WaTabGroupElement extends HTMLElement {
-    active?: string;
-  }
-
   interface Window {
     __BAJAJ_AD_MANIFEST__?: {
       billboards?: unknown;
@@ -754,3 +736,19 @@ declare global {
     } | null;
   }
 }
+
+/** Что открыто: заезд ('playing'), меню, страница или шторка. Меняет только js/ui/screen.ts. */
+export type ScreenId =
+  | 'playing'
+  | 'main'
+  | 'pause'
+  | 'modal'
+  | 'crash'
+  | 'settings'
+  | 'effect'
+  | 'camsettings'
+  | 'shop'
+  | 'customize'
+  | 'outfit'
+  | 'achievements'
+  | 'seasonPass';

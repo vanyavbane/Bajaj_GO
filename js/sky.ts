@@ -63,10 +63,10 @@ export function initSky(): void {
 
   G.scene.fog = new THREE.FogExp2(0x1b2740, 0.0024);
 
-  hemiLight = new THREE.HemisphereLight(0x5a6a86, 0x141a26, 0.30);
+  hemiLight = new THREE.HemisphereLight(0x5a6a86, 0x141a26, 0.3);
   G.scene.add(hemiLight);
 
-  sunLight = new THREE.DirectionalLight(0x9aabc4, 0.40);
+  sunLight = new THREE.DirectionalLight(0x9aabc4, 0.4);
   sunLight.castShadow = true;
   sunLight.shadow.bias = -0.00018;
   sunLight.shadow.normalBias = 0.05;

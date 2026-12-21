@@ -8,6 +8,7 @@
  * suspension.ts, stunts.ts, gearbox.ts, loop/pose.ts, loop/ride.ts и camera/follow.ts.
  */
 
+import { BIKE_FRAMES } from './bikeFrame.ts';
 import { isQuteBody, isYuraType } from './vehicle.ts';
 import { isWalkerBike } from './walker.ts';
 
@@ -67,7 +68,7 @@ export interface VehicleHandlingProfile {
 /** Двухколёсный спорт-стрит / нейкед (Pulsar / Dominar): глубокий заклад, чёткая перекладка. */
 export const TWO_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   kind: 'two_wheel',
-  wheelbaseM: 1.36,
+  wheelbaseM: BIKE_FRAMES.pulsar.wheelbaseM,
   halfWidthM: 0.42,
   hitHalfWidthM: 0.38,
   seatHeightM: 1.56,
@@ -105,7 +106,7 @@ export const TWO_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze
 /** Двухколёсный дорожный утилитарник (Boxer): лёгкий и юркий в городе, мягкая подвеска. */
 export const TWO_WHEEL_COMMUTER_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   ...TWO_WHEEL_PROFILE,
-  wheelbaseM: 1.29,
+  wheelbaseM: BIKE_FRAMES.boxer.wheelbaseM,
   steerRespSlow: 4.4,
   steerRespFast: 3.9,
   latSpeedSlow: 5.4,
@@ -123,7 +124,7 @@ export const TWO_WHEEL_COMMUTER_PROFILE: Readonly<VehicleHandlingProfile> = Obje
 /** Двухколёсный круизёр / чоппер (Avenger 220): длинная база, плавная перекладка, ниже заклад. */
 export const TWO_WHEEL_CRUISER_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze({
   ...TWO_WHEEL_PROFILE,
-  wheelbaseM: 1.49,
+  wheelbaseM: BIKE_FRAMES.avenger.wheelbaseM,
   steerRespSlow: 3.5,
   steerRespFast: 3.6,
   latSpeedSlow: 4.5,
@@ -169,7 +170,7 @@ export const FOUR_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freez
   windSensitivity: 0.55,
   suspStiffness: 210,
   suspDamping: 24,
-  pitchScale: 0.00050,
+  pitchScale: 0.0005,
   engineBrakeScale: 0.72,
   shiftDipMult: 0.84,
   baseBrakeDecel: 76,
@@ -196,7 +197,7 @@ export const FOUR_WHEEL_SPORT_PROFILE: Readonly<VehicleHandlingProfile> = Object
   suspDamping: 26,
   pitchScale: 0.00042,
   engineBrakeScale: 0.65,
-  shiftDipMult: 0.90,
+  shiftDipMult: 0.9,
   baseBrakeDecel: 84,
   canDriftLaunch: true,
 });
@@ -267,7 +268,6 @@ export function resolveVehicleProfile(vehicle: VehicleDescriptor | null | undefi
   return TWO_WHEEL_PROFILE;
 }
 
-
 /**
  * Геометрия Аккермана для передней оси 4-колёсного автомобиля:
  * внутреннее колесо поворачивается на больший угол, чем внешнее.
@@ -276,7 +276,7 @@ export function resolveVehicleProfile(vehicle: VehicleDescriptor | null | undefi
 export function ackermannAngles(
   steerRad: number,
   wheelbaseM: number,
-  trackWidthM: number,
+  trackWidthM: number
 ): { left: number; right: number } {
   const absAngle = Math.abs(steerRad);
   if (absAngle < 1e-4 || wheelbaseM <= 0 || trackWidthM <= 0) {
@@ -288,7 +288,5 @@ export function ackermannAngles(
   const inner = Math.atan(L / Math.max(0.25, turnRadius - halfW));
   const outer = Math.atan(L / (turnRadius + halfW));
   // steerRad > 0 — поворот влево (левое колесо внутреннее), < 0 — вправо (правое внутреннее).
-  return steerRad > 0
-    ? { left: inner, right: outer }
-    : { left: -outer, right: -inner };
+  return steerRad > 0 ? { left: inner, right: outer } : { left: -outer, right: -inner };
 }

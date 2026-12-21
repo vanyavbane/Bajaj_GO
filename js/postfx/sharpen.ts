@@ -5,7 +5,7 @@ import { ScreenPass, type ScreenPassUniforms } from './screenPass.js';
  * Резкость: >0 — unsharp mask, <0 — мягкое размытие, 0 — проход отключён.
  * uAmount в [-1..1]. Защита от «звона» на резких краях.
  * ------------------------------------------------------------------------ */
-const SHARPEN_FRAGMENT = /* glsl */`
+const SHARPEN_FRAGMENT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec2 uTexel;
   uniform float uAmount;
@@ -46,7 +46,7 @@ export class SharpenPass extends ScreenPass<SharpenUniforms> {
     super(SHARPEN_FRAGMENT, {
       tDiffuse: { value: null },
       uTexel: { value: new THREE.Vector2(1, 1) },
-      uAmount: { value: 0 }
+      uAmount: { value: 0 },
     });
   }
 

@@ -1,15 +1,11 @@
 import { G } from './state.js';
-import { DRIVE_KEYS, isCameraKey, isCameraLetter, isHighBeamKey, isPauseKey } from './shortcuts.js';
+import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isPauseKey } from './shortcuts.js';
 import type { DriveKey } from './shortcuts.js';
-import { leaveBikeCustomization } from './ui/customizeBike.js';
-import { leaveSettings } from './ui/settings/chrome.js';
-import { closeOverlayToGame } from './economy/overlay.js';
 import { togglePause } from './economy/pause.js';
-import { renderMainMenu } from './ui/mainMenu.js';
 import { startGame } from './ui/run.js';
+import { goBack } from './ui/screen.js';
 import { triggerHighBeam } from './highbeam.js';
 import { toggleCameraMode } from './camera/follow.js';
-import { leaveCameraSettings } from './camera/settings.js';
 import { stick } from './controls/state.js';
 
 function isDriveKey(value: string | undefined): value is DriveKey {
@@ -44,48 +40,21 @@ export function initInput(): void {
     const k = e.key.toLowerCase();
 
     if (isDown) {
-      if (G.currentScreen === 'camsettings') {
-        if (e.key === 'Escape') { e.preventDefault(); leaveCameraSettings(); return; }
-        if (isCameraLetter(e)) { e.preventDefault(); return; }
+      // В настройках из паузы Escape возвращает на шаг назад, а не в заезд.
+      const closes = e.key === 'Escape' || (G.uiModal && isPauseKey(e));
+      if (closes && goBack()) {
+        e.preventDefault();
+        return;
       }
-
-      if (G.currentScreen === 'settings') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          leaveSettings();
-          return;
-        }
+      if (isPauseKey(e) && G.started && !G.ended && !G.uiModal) {
+        e.preventDefault();
+        togglePause();
+        return;
       }
-
-      if (isPauseKey(e)) {
-        if (G.uiModal) {
-          if (G.modalKind === 'exit') { e.preventDefault(); closeOverlayToGame(); }
-          return;
-        }
-        if (G.started && !G.ended) {
-          e.preventDefault();
-          togglePause();
-          return;
-        }
-      }
-
-      if (G.currentScreen === 'crash') {
-        if (e.key === 'Enter') { e.preventDefault(); startGame(); return; }
-        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
-      } else if (G.currentScreen === 'shop') {
-        if (e.key === 'Escape') { e.preventDefault(); renderMainMenu(); return; }
-      } else if (G.currentScreen === 'customize') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          leaveBikeCustomization();
-          return;
-        }
-      } else if (G.currentScreen === 'seasonPass') {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          renderMainMenu();
-          return;
-        }
+      if (e.key === 'Enter' && G.currentScreen === 'crash') {
+        e.preventDefault();
+        startGame();
+        return;
       }
 
       const driving = G.started && !G.ended && !G.paused && !G.uiModal;
@@ -94,8 +63,7 @@ export function initInput(): void {
         e.preventDefault();
         return;
       }
-      const cameraOpen = !G.paused && !G.uiModal && !G.ended && G.currentScreen !== 'shop'
-        && G.currentScreen !== 'customize' && G.currentScreen !== 'camsettings' && G.currentScreen !== 'settings';
+      const cameraOpen = G.currentScreen === 'playing' || G.currentScreen === 'main';
       if (cameraOpen && isCameraKey(e)) {
         toggleCameraMode();
         e.preventDefault();
@@ -129,7 +97,11 @@ export function initInput(): void {
     if (!isDriveKey(k)) return;
     const down = (e: PointerEvent) => {
       e.preventDefault();
-      try { if (e.pointerId != null) btn.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
+      try {
+        if (e.pointerId != null) btn.setPointerCapture(e.pointerId);
+      } catch {
+        /* указатель уже отпущен */
+      }
       G.keys[k] = true;
       btn.classList.add('on');
     };
@@ -182,14 +154,20 @@ export function initInput(): void {
       e.preventDefault();
       stickPointer = e.pointerId;
       stick.held = true;
-      try { stickBase.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
+      try {
+        stickBase.setPointerCapture(e.pointerId);
+      } catch {
+        /* жест уже закончился */
+      }
       applyStick(e);
     });
     stickBase.addEventListener('pointermove', (e) => {
       if (e.pointerId !== stickPointer) return;
       applyStick(e);
     });
-    const endStick = (e: PointerEvent) => { if (e.pointerId === stickPointer) releaseStick(); };
+    const endStick = (e: PointerEvent) => {
+      if (e.pointerId === stickPointer) releaseStick();
+    };
     stickBase.addEventListener('pointerup', endStick);
     stickBase.addEventListener('pointercancel', endStick);
   }
@@ -213,12 +191,16 @@ export function initInput(): void {
     if (e.target instanceof Element && e.target.closest('#controls, #btn-pause')) return;
     swipeId = e.pointerId;
     swipeX = e.clientX;
-    try { view.setPointerCapture(e.pointerId); } catch { /* жест уже закончился */ }
+    try {
+      view.setPointerCapture(e.pointerId);
+    } catch {
+      /* жест уже закончился */
+    }
   });
   view.addEventListener('pointermove', (e) => {
     if (e.pointerId !== swipeId) return;
     const dx = e.clientX - swipeX;
-    const next: 'left' | 'right' | null = dx > 36 ? 'right' : (dx < -36 ? 'left' : null);
+    const next: 'left' | 'right' | null = dx > 36 ? 'right' : dx < -36 ? 'left' : null;
     if (next === swipeSteer) return;
     if (swipeSteer) {
       const held = document.querySelector(`.ctrl[data-key="${swipeSteer}"]`);
@@ -228,6 +210,10 @@ export function initInput(): void {
     stick.swipeActive = next !== null;
     if (next) G.keys[next] = true;
   });
-  view.addEventListener('pointerup', (e) => { if (e.pointerId === swipeId) clearSwipe(); });
-  view.addEventListener('pointercancel', (e) => { if (e.pointerId === swipeId) clearSwipe(); });
+  view.addEventListener('pointerup', (e) => {
+    if (e.pointerId === swipeId) clearSwipe();
+  });
+  view.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === swipeId) clearSwipe();
+  });
 }

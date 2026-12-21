@@ -42,7 +42,7 @@ export function loadVisualSettings(weak: boolean): void {
     godRays: readFlag(KEY_GR, true),
     godRaysIntensity: readNumber(KEY_GR_INTENSITY, GR_DEFAULT_INTENSITY, 0, 100),
     godRaysLength: readNumber(KEY_GR_LENGTH, GR_DEFAULT_LENGTH, 0, 100),
-    weakDevice: weak
+    weakDevice: weak,
   };
 }
 

@@ -55,40 +55,128 @@ type PresetName = Exclude<GraphicsPreset, 'custom'>;
 
 const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>> = {
   low: {
-    shadows: 'off', shadowSize: 512, shadowDistance: 60,
-    reflections: false, reflectionMode: 'static', drawDistance: 300,
-    lod: true, lodDistance: 110, density: 'low', pixelRatio: 1, lamps: 2, exposure: 1,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
+    shadows: 'off',
+    shadowSize: 512,
+    shadowDistance: 60,
+    reflections: false,
+    reflectionMode: 'static',
+    drawDistance: 300,
+    lod: true,
+    lodDistance: 110,
+    density: 'low',
+    pixelRatio: 1,
+    lamps: 2,
+    exposure: 1,
+    hdrPlus: false,
+    sharpness: 0,
+    brightness: 0,
+    bloom: false,
+    vignette: 0,
+    colorGrade: 0,
     trafficExhaust: true,
-    toneMapping: 'linear', envIntensity: 60, fog: true, fogDensity: 120, fxaa: false, postfx: true,
-    roadReflections: false, reflectionStrength: 0, puddleRipple: 0, reflectionEvery: 3,
+    toneMapping: 'linear',
+    envIntensity: 60,
+    fog: true,
+    fogDensity: 120,
+    fxaa: false,
+    postfx: true,
+    roadReflections: false,
+    reflectionStrength: 0,
+    puddleRipple: 0,
+    reflectionEvery: 3,
   },
   medium: {
-    shadows: 'low', shadowSize: 1024, shadowDistance: 90,
-    reflections: true, reflectionMode: 'static', drawDistance: 600,
-    lod: true, lodDistance: 145, density: 'medium', pixelRatio: 1.5, lamps: 4, exposure: 1,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: false, vignette: 0, colorGrade: 0,
+    shadows: 'low',
+    shadowSize: 1024,
+    shadowDistance: 90,
+    reflections: true,
+    reflectionMode: 'static',
+    drawDistance: 600,
+    lod: true,
+    lodDistance: 145,
+    density: 'medium',
+    pixelRatio: 1.5,
+    lamps: 4,
+    exposure: 1,
+    hdrPlus: false,
+    sharpness: 0,
+    brightness: 0,
+    bloom: false,
+    vignette: 0,
+    colorGrade: 0,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 85, fog: true, fogDensity: 100, fxaa: false, postfx: true,
-    roadReflections: false, reflectionStrength: 45, puddleRipple: 35, reflectionEvery: 2,
+    toneMapping: 'aces',
+    envIntensity: 85,
+    fog: true,
+    fogDensity: 100,
+    fxaa: false,
+    postfx: true,
+    roadReflections: false,
+    reflectionStrength: 45,
+    puddleRipple: 35,
+    reflectionEvery: 2,
   },
   high: {
-    shadows: 'high', shadowSize: 2048, shadowDistance: 140,
-    reflections: true, reflectionMode: 'pmrem', drawDistance: 1000,
-    lod: true, lodDistance: 200, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 14, colorGrade: 20,
+    shadows: 'high',
+    shadowSize: 2048,
+    shadowDistance: 140,
+    reflections: true,
+    reflectionMode: 'pmrem',
+    drawDistance: 1000,
+    lod: true,
+    lodDistance: 200,
+    density: 'high',
+    pixelRatio: 2,
+    lamps: 6,
+    exposure: 1.18,
+    hdrPlus: false,
+    sharpness: 0,
+    brightness: 0,
+    bloom: true,
+    vignette: 14,
+    colorGrade: 20,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 100, fog: true, fogDensity: 100, fxaa: true, postfx: true,
-    roadReflections: true, reflectionStrength: 60, puddleRipple: 50, reflectionEvery: 2,
+    toneMapping: 'aces',
+    envIntensity: 100,
+    fog: true,
+    fogDensity: 100,
+    fxaa: true,
+    postfx: true,
+    roadReflections: true,
+    reflectionStrength: 60,
+    puddleRipple: 50,
+    reflectionEvery: 2,
   },
   ultra: {
-    shadows: 'ultra', shadowSize: 4096, shadowDistance: 200,
-    reflections: true, reflectionMode: 'pmrem', drawDistance: 1500,
-    lod: true, lodDistance: 260, density: 'high', pixelRatio: 2, lamps: 6, exposure: 1.18,
-    hdrPlus: false, sharpness: 0, brightness: 0, bloom: true, vignette: 20, colorGrade: 30,
+    shadows: 'ultra',
+    shadowSize: 4096,
+    shadowDistance: 200,
+    reflections: true,
+    reflectionMode: 'pmrem',
+    drawDistance: 1500,
+    lod: true,
+    lodDistance: 260,
+    density: 'high',
+    pixelRatio: 2,
+    lamps: 6,
+    exposure: 1.18,
+    hdrPlus: false,
+    sharpness: 0,
+    brightness: 0,
+    bloom: true,
+    vignette: 20,
+    colorGrade: 30,
     trafficExhaust: true,
-    toneMapping: 'aces', envIntensity: 115, fog: true, fogDensity: 90, fxaa: true, postfx: true,
-    roadReflections: true, reflectionStrength: 75, puddleRipple: 60, reflectionEvery: 1,
+    toneMapping: 'aces',
+    envIntensity: 115,
+    fog: true,
+    fogDensity: 90,
+    fxaa: true,
+    postfx: true,
+    roadReflections: true,
+    reflectionStrength: 75,
+    puddleRipple: 60,
+    reflectionEvery: 1,
   },
 };
 
@@ -105,22 +193,52 @@ export const DRAW_DISTANCES = [300, 600, 1000, 1500] as const;
 
 const PRESET_NAMES = ['low', 'medium', 'high', 'ultra'] as const;
 const CORE_PRESET_KEYS = [
-  'shadows', 'shadowSize', 'shadowDistance', 'reflectionMode', 'drawDistance',
-  'lod', 'lodDistance', 'density', 'pixelRatio', 'exposure', 'toneMapping',
-  'envIntensity', 'fog', 'fogDensity', 'fxaa', 'postfx', 'roadReflections',
-  'reflectionStrength', 'puddleRipple', 'reflectionEvery',
+  'shadows',
+  'shadowSize',
+  'shadowDistance',
+  'reflectionMode',
+  'drawDistance',
+  'lod',
+  'lodDistance',
+  'density',
+  'pixelRatio',
+  'exposure',
+  'toneMapping',
+  'envIntensity',
+  'fog',
+  'fogDensity',
+  'fxaa',
+  'postfx',
+  'roadReflections',
+  'reflectionStrength',
+  'puddleRipple',
+  'reflectionEvery',
 ] as const;
 
 /** Единые правила валидации полей для sanitizeGraphics и applyGraphicsValue. */
 type BoolKey = 'lod' | 'hdrPlus' | 'bloom' | 'trafficExhaust' | 'fog' | 'fxaa' | 'postfx' | 'roadReflections';
 const BOOL_KEYS: Record<BoolKey, true> = {
-  lod: true, hdrPlus: true, bloom: true, trafficExhaust: true,
-  fog: true, fxaa: true, postfx: true, roadReflections: true,
+  lod: true,
+  hdrPlus: true,
+  bloom: true,
+  trafficExhaust: true,
+  fog: true,
+  fxaa: true,
+  postfx: true,
+  roadReflections: true,
 };
 
 type RangeKey =
-  | 'shadowDistance' | 'lodDistance' | 'sharpness' | 'brightness' | 'vignette'
-  | 'colorGrade' | 'envIntensity' | 'fogDensity' | 'reflectionStrength' | 'puddleRipple';
+  | 'shadowDistance'
+  | 'lodDistance'
+  | 'sharpness'
+  | 'brightness'
+  | 'vignette'
+  | 'colorGrade'
+  | 'envIntensity'
+  | 'fogDensity'
+  | 'reflectionStrength'
+  | 'puddleRipple';
 const RANGE_RULES: Record<RangeKey, readonly [number, number]> = {
   shadowDistance: [30, 300],
   lodDistance: [60, 320],
@@ -135,8 +253,16 @@ const RANGE_RULES: Record<RangeKey, readonly [number, number]> = {
 };
 
 type EnumKey =
-  | 'shadows' | 'reflectionMode' | 'density' | 'toneMapping' | 'shadowSize'
-  | 'drawDistance' | 'pixelRatio' | 'lamps' | 'exposure' | 'reflectionEvery';
+  | 'shadows'
+  | 'reflectionMode'
+  | 'density'
+  | 'toneMapping'
+  | 'shadowSize'
+  | 'drawDistance'
+  | 'pixelRatio'
+  | 'lamps'
+  | 'exposure'
+  | 'reflectionEvery';
 const ENUM_RULES: { [K in EnumKey]: { list: readonly GraphicsSettings[K][]; numeric?: boolean } } = {
   shadows: { list: ['off', 'low', 'high', 'ultra'] },
   reflectionMode: { list: ['off', 'static', 'pmrem'] },
@@ -151,7 +277,11 @@ const ENUM_RULES: { [K in EnumKey]: { list: readonly GraphicsSettings[K][]; nume
 };
 
 const LEGACY_PRESETS: Record<string, PresetName> = {
-  fast: 'low', balanced: 'medium', sharp: 'high', normal: 'low', dlss: 'high',
+  fast: 'low',
+  balanced: 'medium',
+  sharp: 'high',
+  normal: 'low',
+  dlss: 'high',
 };
 
 function num(value: unknown, fallback: number, min: number, max: number): number {
@@ -172,8 +302,7 @@ function legacyScaleToPixel(raw: unknown): number | null {
   return n === 0.75 ? 1 : n === 1.25 ? 2 : null;
 }
 
-const isKeyOf = <T extends object>(table: T, key: string): key is Extract<keyof T, string> =>
-  Object.hasOwn(table, key);
+const isKeyOf = <T extends object>(table: T, key: string): key is Extract<keyof T, string> => Object.hasOwn(table, key);
 
 function setEnum<K extends EnumKey>(s: GraphicsSettings, key: K, raw: unknown): void {
   const rule = ENUM_RULES[key];
@@ -324,9 +453,16 @@ export function stepGovernor(g: GovernorState, dt: number): LoadLevel | null {
   const fps = g.frames / g.time;
   g.time = 0;
   g.frames = 0;
-  if (fps < GOVERNOR_LOW_FPS) { g.low += 1; g.high = 0; }
-  else if (fps > GOVERNOR_HIGH_FPS) { g.high += 1; g.low = 0; }
-  else { g.low = 0; g.high = 0; }
+  if (fps < GOVERNOR_LOW_FPS) {
+    g.low += 1;
+    g.high = 0;
+  } else if (fps > GOVERNOR_HIGH_FPS) {
+    g.high += 1;
+    g.low = 0;
+  } else {
+    g.low = 0;
+    g.high = 0;
+  }
   if (g.cooldown > 0) return null;
   let next: LoadLevel | null = null;
   if (g.low >= GOVERNOR_DOWN_AFTER && g.level > 0) next = g.level === 1 ? 0.5 : 0;

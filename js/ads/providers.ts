@@ -25,10 +25,7 @@ function removeProviderAssets(providerId: string): void {
   }
 }
 
-async function loadExternalBanner(
-  provider: ExternalAdProvider,
-  banner: ExternalAdBanner
-): Promise<AdAsset | null> {
+async function loadExternalBanner(provider: ExternalAdProvider, banner: ExternalAdBanner): Promise<AdAsset | null> {
   if (!banner || banner.enabled === false) return null;
   const id = String(banner.id || '');
   if (!id || !banner.srcUrl) return null;
@@ -37,7 +34,7 @@ async function loadExternalBanner(
     external: true,
     provider,
     providerBannerId: id,
-    url: banner.srcUrl
+    url: banner.srcUrl,
   };
   if (banner.type === 'video') {
     if (banner.duration && banner.duration > AD_VIDEO_MAX_DURATION_SEC + 0.1) {

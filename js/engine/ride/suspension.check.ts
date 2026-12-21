@@ -1,12 +1,6 @@
 import { assert } from '../check.ts';
-import {
-  STATIC_SAG,
-  impulseLanding,
-  initialSuspensionState,
-  stepSuspension,
-} from './suspension.ts';
+import { STATIC_SAG, impulseLanding, initialSuspensionState, stepSuspension } from './suspension.ts';
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
-
 
 // 1. Статика: в покое подвеска остаётся на статическом прогибе без дрейфа.
 let s = initialSuspensionState();
@@ -55,8 +49,13 @@ assert(s.frontComp < 0.05 && s.rearComp < 0.05, 'в полёте подвеск�
 s = initialSuspensionState();
 for (let i = 0; i < 30; i++) {
   s = stepSuspension(s, 1 / 60, {
-    accelDelta: 0, speed: 110, airborne: false, profile: TWO_WHEEL_PROFILE,
-    frontBumpM: 0.03, rearBumpM: 0, latAccel: 0,
+    accelDelta: 0,
+    speed: 110,
+    airborne: false,
+    profile: TWO_WHEEL_PROFILE,
+    frontBumpM: 0.03,
+    rearBumpM: 0,
+    latAccel: 0,
   });
 }
 assert(s.pitch > 0.01, `наезд передним колесом на стык поднимает нос (pitch=${s.pitch.toFixed(4)})`);
@@ -64,8 +63,13 @@ assert(s.pitch > 0.01, `наезд передним колесом на стык
 s = initialSuspensionState();
 for (let i = 0; i < 40; i++) {
   s = stepSuspension(s, 1 / 60, {
-    accelDelta: 0, speed: 120, airborne: false, profile: TWO_WHEEL_PROFILE,
-    frontBumpM: 0, rearBumpM: 0, latAccel: 10,
+    accelDelta: 0,
+    speed: 120,
+    airborne: false,
+    profile: TWO_WHEEL_PROFILE,
+    frontBumpM: 0,
+    rearBumpM: 0,
+    latAccel: 10,
   });
 }
 assert(s.heave < -0.01, `центробежная нагрузка в повороте поджимает подвеску (heave=${s.heave.toFixed(4)})`);

@@ -6,7 +6,10 @@ import path from 'node:path';
 
 const root = process.cwd();
 const cssDir = path.join(root, 'css');
-const files = fs.readdirSync(cssDir).filter((f) => f.endsWith('.css')).sort();
+const files = fs
+  .readdirSync(cssDir)
+  .filter((f) => f.endsWith('.css'))
+  .sort();
 
 const issues = [];
 
@@ -72,7 +75,9 @@ function walkJs(dir) {
           storageIssues.push(`${rel}:${i + 1}: прямой вызов localStorage — используйте js/storage.ts`);
         }
         if (!RANDOM_ALLOWED.has(rel) && /\bMath\.random\b/.test(line)) {
-          randomIssues.push(`${rel}:${i + 1}: Math.random — runRandom() для игры, fxRandom() для эффектов (js/engine/random.ts)`);
+          randomIssues.push(
+            `${rel}:${i + 1}: Math.random — runRandom() для игры, fxRandom() для эффектов (js/engine/random.ts)`
+          );
         }
       });
     }

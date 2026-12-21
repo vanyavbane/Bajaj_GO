@@ -97,9 +97,24 @@ export const CUSTOM_COLORS: readonly ColorOption[] = [
   { id: 'blue', name: 'Синий', hex: 0x1e88e5, unlock: null },
   { id: 'orange', name: 'Оранжевый', hex: 0xff8f00, unlock: null },
   { id: 'lime', name: 'Лайм', hex: 0xaeea00, unlock: null },
-  { id: 'gold', name: 'Золото', hex: 0xffc107, unlock: { achievement: 'collector', level: 2, label: '«Коллекционер» II' } },
-  { id: 'neon', name: 'Неон', hex: 0x00e5ff, unlock: { achievement: 'speedDemon', level: 1, label: '«Бл#ь я второй» I' } },
-  { id: 'crimson', name: 'Багровый', hex: 0xb71c1c, unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' } },
+  {
+    id: 'gold',
+    name: 'Золото',
+    hex: 0xffc107,
+    unlock: { achievement: 'collector', level: 2, label: '«Коллекционер» II' },
+  },
+  {
+    id: 'neon',
+    name: 'Неон',
+    hex: 0x00e5ff,
+    unlock: { achievement: 'speedDemon', level: 1, label: '«Бл#ь я второй» I' },
+  },
+  {
+    id: 'crimson',
+    name: 'Багровый',
+    hex: 0xb71c1c,
+    unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' },
+  },
 ];
 
 const SEASON_COLOR_DEFS: readonly [string, string, number][] = [
@@ -140,10 +155,30 @@ export const SEASON_COLORS: readonly ColorOption[] = SEASON_COLOR_DEFS.map(([id,
 export const STICKERS: readonly StickerOption[] = [
   { id: 'none', name: 'Нет', group: 'basic', unlock: null },
   { id: 'heart', name: 'В сердечке', group: 'basic', unlock: null },
-  { id: 'sela_dala', name: 'Села-дала', group: 'basic', unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' } },
-  { id: 'motocentrik', name: 'Мотоцентрик', group: 'basic', unlock: { achievement: 'collector', level: 1, label: '«Коллекционер» I' } },
-  { id: 'speed', name: 'Скорость', group: 'basic', unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' } },
-  { id: 'mountain', name: 'Горы', group: 'biome', unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' } },
+  {
+    id: 'sela_dala',
+    name: 'Села-дала',
+    group: 'basic',
+    unlock: { achievement: 'closeCall', level: 1, label: '«В притирку» I' },
+  },
+  {
+    id: 'motocentrik',
+    name: 'Мотоцентрик',
+    group: 'basic',
+    unlock: { achievement: 'collector', level: 1, label: '«Коллекционер» I' },
+  },
+  {
+    id: 'speed',
+    name: 'Скорость',
+    group: 'basic',
+    unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' },
+  },
+  {
+    id: 'mountain',
+    name: 'Горы',
+    group: 'biome',
+    unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' },
+  },
   { id: 'desert', name: 'Пустыня', group: 'biome', unlock: null },
   { id: 'forest', name: 'Лес', group: 'biome', unlock: null },
   { id: 'city', name: 'Город', group: 'biome', unlock: null },
@@ -160,18 +195,49 @@ export const STICKERS: readonly StickerOption[] = [
 export const EXHAUST_OPTIONS: readonly ExhaustOption[] = [
   { id: 'stock', name: 'Сток', desc: 'Без дыма', smoke: false, unlock: null },
   { id: 'sport', name: 'Спорт', desc: 'Лёгкий дым', smoke: true, unlock: null },
-  { id: 'straight', name: 'Прямоток', desc: 'Густой дым', smoke: true, unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' } },
+  {
+    id: 'straight',
+    name: 'Прямоток',
+    desc: 'Густой дым',
+    smoke: true,
+    unlock: { achievement: 'speedDemon', level: 2, label: '«Бл#ь я второй» II' },
+  },
 ];
 
 export const HEADLIGHT_OPTIONS: readonly HeadlightOption[] = [
-  { id: 'halogen', name: 'Галогенки', desc: 'Тёплый свет', color: 0xfff0c8, emissive: 0xffe4a8, intensity: 1.0, glow: 1.0, unlock: null },
-  { id: 'diode', name: 'Диоды', desc: 'Яркий белый', color: 0xf4fbff, emissive: 0xdaf3ff, intensity: 1.7, glow: 1.25, unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' } },
+  {
+    id: 'halogen',
+    name: 'Галогенки',
+    desc: 'Тёплый свет',
+    color: 0xfff0c8,
+    emissive: 0xffe4a8,
+    intensity: 1.0,
+    glow: 1.0,
+    unlock: null,
+  },
+  {
+    id: 'diode',
+    name: 'Диоды',
+    desc: 'Яркий белый',
+    color: 0xf4fbff,
+    emissive: 0xdaf3ff,
+    intensity: 1.7,
+    glow: 1.25,
+    unlock: { achievement: 'mountaineer', level: 1, label: '«Горец» I' },
+  },
 ];
 
 export const TIRE_OPTIONS: readonly TireOption[] = [
   { id: 'road', name: 'Дорожные', desc: 'Баланс', gripMult: 1.0, tread: 'road', unlock: null },
   { id: 'sport', name: 'Спорт', desc: 'Лучше на асфальте', gripMult: 1.08, tread: 'sport', unlock: null },
-  { id: 'offroad', name: 'Внедорожные', desc: 'Увереннее на обочине', gripMult: 1.14, tread: 'offroad', unlock: { achievement: 'mountaineer', level: 2, label: '«Горец» II' } },
+  {
+    id: 'offroad',
+    name: 'Внедорожные',
+    desc: 'Увереннее на обочине',
+    gripMult: 1.14,
+    tread: 'offroad',
+    unlock: { achievement: 'mountaineer', level: 2, label: '«Горец» II' },
+  },
 ];
 
 export const SMOKE_COLORS: readonly SmokeColorOption[] = [

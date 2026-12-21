@@ -8,8 +8,14 @@ import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
 import { outerLane } from '../../engine/road/lanes.js';
 import { G } from '../../state.js';
 import {
-  EXIT_MAX_GAP, EXIT_MIN_GAP, type ExitType, HOSPITAL_EXIT_TYPE,
-  RESTAURANT_EXIT_TYPES, type RestaurantExitType, SERVICE_EXIT_TYPES, isRestaurantExit
+  EXIT_MAX_GAP,
+  EXIT_MIN_GAP,
+  type ExitType,
+  HOSPITAL_EXIT_TYPE,
+  RESTAURANT_EXIT_TYPES,
+  type RestaurantExitType,
+  SERVICE_EXIT_TYPES,
+  isRestaurantExit,
 } from '../catalog.js';
 import { eco } from '../store.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
@@ -91,17 +97,15 @@ export function seatStop(e: ExitStop, odo: number): boolean {
 }
 
 function randomRestaurantType(): RestaurantExitType {
-  const ahead = exitPool
-    .filter(o => o.s > G.playerS - 10)
-    .map(o => o.type);
-  const free = RESTAURANT_EXIT_TYPES.filter(t => !ahead.includes(t));
+  const ahead = exitPool.filter((o) => o.s > G.playerS - 10).map((o) => o.type);
+  const free = RESTAURANT_EXIT_TYPES.filter((t) => !ahead.includes(t));
   const pool = free.length ? free : RESTAURANT_EXIT_TYPES;
   return pool[Math.floor(stopsRandom() * pool.length)];
 }
 
 /** Приоритет: АЗС → больница (где биом разрешает) → ресторан (если нет заказа) → СТО → тюнинг. */
 export function chooseExitType(s = G.playerS + 600): ExitType {
-  const ahead = exitPool.filter(o => o.s > G.playerS - 10).map(o => o.type);
+  const ahead = exitPool.filter((o) => o.s > G.playerS - 10).map((o) => o.type);
   if (!ahead.includes('fuel')) return 'fuel';
   if (G.roads.hospitalAllowed(s) && !ahead.includes(HOSPITAL_EXIT_TYPE)) return HOSPITAL_EXIT_TYPE;
   if (!eco.order && !ahead.some(isRestaurantExit)) return randomRestaurantType();

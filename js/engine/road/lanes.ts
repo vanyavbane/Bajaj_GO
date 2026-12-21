@@ -150,7 +150,7 @@ export function besideWithLane<L extends Lane>(lanes: readonly L[], index: numbe
   const forward = lanesGoing(lanes, 'with');
   const pos = forward.findIndex((lane) => lane.index === index);
   if (pos < 0 || forward.length < 2) return null;
-  return pos >= forward.length - 1 ? forward[pos - 1] ?? null : forward[pos + 1] ?? null;
+  return pos >= forward.length - 1 ? (forward[pos - 1] ?? null) : (forward[pos + 1] ?? null);
 }
 
 /** Крайняя полоса заданной стороны и направления. */

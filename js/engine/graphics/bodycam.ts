@@ -24,7 +24,7 @@ export const BODYCAM_DEFAULTS: BodycamSettings = {
   grain: 16,
   vignette: 30,
   distortion: 18,
-  color: 35
+  color: 35,
 };
 
 const BODYCAM_LIMITS = {
@@ -33,7 +33,7 @@ const BODYCAM_LIMITS = {
   grain: [0, 100],
   vignette: [0, 100],
   distortion: [0, 100],
-  color: [0, 100]
+  color: [0, 100],
 } as const;
 
 function num(value: unknown, fallback: number, min: number, max: number): number {
@@ -49,7 +49,7 @@ function bool(value: unknown, fallback: boolean): boolean {
 }
 
 export function sanitizeBodycam(raw: unknown): BodycamSettings {
-  const src = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
     firstPerson: bool(src.firstPerson, BODYCAM_DEFAULTS.firstPerson),
     enabled: bool(src.enabled, BODYCAM_DEFAULTS.enabled),
@@ -58,7 +58,7 @@ export function sanitizeBodycam(raw: unknown): BodycamSettings {
     grain: num(src.grain, BODYCAM_DEFAULTS.grain, 0, 100),
     vignette: num(src.vignette, BODYCAM_DEFAULTS.vignette, 0, 100),
     distortion: num(src.distortion, BODYCAM_DEFAULTS.distortion, 0, 100),
-    color: num(src.color, BODYCAM_DEFAULTS.color, 0, 100)
+    color: num(src.color, BODYCAM_DEFAULTS.color, 0, 100),
   };
 }
 
@@ -76,6 +76,6 @@ export function bodycamShake(shake: number) {
   return {
     pos: (shake / 100) * 0.012,
     rot: (shake / 100) * 0.0032,
-    breath: (shake / 100) * 0.004
+    breath: (shake / 100) * 0.004,
   };
 }

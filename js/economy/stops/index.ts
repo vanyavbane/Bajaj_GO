@@ -12,7 +12,13 @@
  *   placement.ts — тип и место, сброс, аварийная АЗС
  *   hint.ts      — подсказка и въезд в зону
  * ========================================================================= */
-import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, crossedExitBox, exitBoxCenter } from '../../engine/ride/rules.js';
+import {
+  EXIT_ENTER_SPEED,
+  EXIT_ZONE_LENGTH,
+  EXIT_ZONE_OFFSET,
+  crossedExitBox,
+  exitBoxCenter,
+} from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
@@ -86,8 +92,7 @@ export function updateStops(dt = 0): void {
 
     if (e.marker.visible) {
       const pulse = 0.5 + 0.5 * Math.sin(exitPulseT * 3.2 + e.pulsePhase);
-      e.zoneMat.opacity = Math.min(0.95,
-        (0.24 + 0.22 * glow) * (0.85 + 0.3 * pulse) + e.zoneFlash * 0.45);
+      e.zoneMat.opacity = Math.min(0.95, (0.24 + 0.22 * glow) * (0.85 + 0.3 * pulse) + e.zoneFlash * 0.45);
       const iconScale = 2.1 * (1 + pulse * 0.05 + e.zoneFlash * 0.28);
       e.iconSprite.scale.set(iconScale, iconScale, 1);
       e.iconSprite.material.opacity = Math.min(1, 0.82 + 0.18 * glow);
@@ -101,9 +106,15 @@ export function updateStops(dt = 0): void {
     }
     if (e.zoneFlash > 0) e.zoneFlash = Math.max(0, e.zoneFlash - dt * 1.7);
 
-    if (G.started && !G.ended && !G.uiModal && !G.paused && !e.used
-      && G.speed < EXIT_ENTER_SPEED
-      && crossedExitBox(fromS, G.playerS, G.roads.carry(G.laneOffset, zoneS), e.s, markerLat)) {
+    if (
+      G.started &&
+      !G.ended &&
+      !G.uiModal &&
+      !G.paused &&
+      !e.used &&
+      G.speed < EXIT_ENTER_SPEED &&
+      crossedExitBox(fromS, G.playerS, G.roads.carry(G.laneOffset, zoneS), e.s, markerLat)
+    ) {
       openExitFromBox(e);
       break;
     }
@@ -131,7 +142,7 @@ export function placeAtStop(inside: boolean | 'before' | undefined, closeOverlay
   G.accidentCooldown = 2;
   best.used = false;
   G.speed = 0;
-  const where = inside === 'before' ? 'before' : (inside ? 'inside' : 'beside');
+  const where = inside === 'before' ? 'before' : inside ? 'inside' : 'beside';
   G.playerS = exitBoxCenter(best.s) - (where === 'before' ? 30 : 0);
   G.roads.step(0);
   G.laneOffset = where === 'beside' ? 0 : stopLane(best.s, best.side);
@@ -146,6 +157,6 @@ export function placeAtStop(inside: boolean | 'before' | undefined, closeOverlay
 
 // Остальная экономика берёт остановки отсюда.
 export { onStopEntered } from './hint.js';
-export {  ensureStopPool, exitPool } from './models.js';
+export { ensureStopPool, exitPool } from './models.js';
 export { resetStops, spawnEmergencyFuelStop, stopLane } from './placement.js';
 export { buildStopTextures } from './textures.js';

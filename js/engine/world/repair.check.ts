@@ -17,7 +17,6 @@ import {
   type RepairSiteInput,
 } from './repair.ts';
 
-
 assert(REPAIR_MIN_DIST === 3500 && REPAIR_SPREAD === 500, 'порог 3500 ± 500 м');
 assert(repairMark(0) === 3000 && repairMark(1) === 4000, 'окно отметки');
 assert(Math.abs(repairMark(0.5) - 3500) < 1e-9, 'середина окна');
@@ -45,8 +44,14 @@ assert(!at(900), 'развязка за 100 м до площадки не про
 assert(!at(1100), 'развязка через 100 м после площадки не проходит');
 assert(at(880), 'развязка дальше 100 м не мешает');
 
-assert(!repairSiteClear(1000, { ...clear, structures: [{ s: 1000, visible: true }] }), 'мост над площадкой не проходит');
-assert(!repairSiteClear(1000, { ...clear, structures: [{ s: 900, visible: true }] }), 'мост в окне подъезда не проходит');
+assert(
+  !repairSiteClear(1000, { ...clear, structures: [{ s: 1000, visible: true }] }),
+  'мост над площадкой не проходит'
+);
+assert(
+  !repairSiteClear(1000, { ...clear, structures: [{ s: 900, visible: true }] }),
+  'мост в окне подъезда не проходит'
+);
 assert(repairSiteClear(1000, { ...clear, structures: [{ s: 900, visible: false }] }), 'невидимый мост не мешает');
 assert(!repairSiteClear(1000, { ...clear, ramps: [{ s: 1040 }] }), 'трамплин рядом не проходит');
 assert(repairSiteClear(1000, { ...clear, ramps: [{ s: 1060 }] }), 'далёкий трамплин не мешает');

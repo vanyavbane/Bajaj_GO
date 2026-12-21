@@ -136,9 +136,7 @@ export function spawnRepair(opts: RepairSpawnOptions = {}): boolean {
   const laneOffset = (withLanes.find((lane) => lane.index === laneIdx) || withLanes[0]).offset;
 
   const forcedLength = opts.length == null ? NaN : Number(opts.length);
-  const length = Number.isFinite(forcedLength)
-    ? Math.max(6, Math.min(10, forcedLength))
-    : 6 + repairRandom() * 4;
+  const length = Number.isFinite(forcedLength) ? Math.max(6, Math.min(10, forcedLength)) : 6 + repairRandom() * 4;
   const slot = G.repairPool.find((item) => !item.active);
   if (!slot) return false;
 
@@ -155,7 +153,7 @@ export function spawnRepair(opts: RepairSpawnOptions = {}): boolean {
     laneIdx,
     length,
     laneOffset,
-    biome: biomeIdAt(s)
+    biome: biomeIdAt(s),
   };
   seedRepairQueue(s, length, laneIdx, laneOffset);
   pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
@@ -207,7 +205,7 @@ export function updateRepair(dt: number, now: number): void {
   }
   slot.digger.boom.rotation.x = Math.sin(now * 0.0005) * 0.18;
 
-  if (!G.started || G.ended || (G.jumpState.airborne)) return;
+  if (!G.started || G.ended || G.jumpState.airborne) return;
   if (G.accidentCooldown > 0 || G.uiModal) return;
   const bikeLat = G.laneOffset;
   const half = resolveVehicleProfile(selectedBike()).hitHalfWidthM;

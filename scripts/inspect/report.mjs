@@ -5,11 +5,7 @@
  */
 
 function esc(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+  return String(str).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 /**
@@ -65,12 +61,18 @@ export function runChecks(meta) {
  * @param {{ ok: boolean, label: string, detail: string }[]} checks
  */
 export function renderHtmlReport(meta, cards, checks) {
-  const badges = checks.map((c) => `
+  const badges = checks
+    .map(
+      (c) => `
     <div class="badge ${c.ok ? 'ok' : 'fail'}">
       <b>${c.ok ? 'OK' : 'FAIL'}</b> · ${esc(c.label)}: <span>${esc(c.detail)}</span>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
 
-  const grid = Object.entries(cards).map(([key, c]) => `
+  const grid = Object.entries(cards)
+    .map(
+      ([key, c]) => `
     <figure class="card">
       <a href="./${esc(c.fileName)}" target="_blank">
         <img src="./${esc(c.fileName)}" alt="${esc(c.title)}" loading="lazy">
@@ -79,7 +81,9 @@ export function renderHtmlReport(meta, cards, checks) {
         <strong>${esc(c.title)}</strong> <code>${esc(key)}</code>
         <p>${esc(c.desc)}</p>
       </figcaption>
-    </figure>`).join('');
+    </figure>`
+    )
+    .join('');
 
   return `<!doctype html>
 <html lang="ru">

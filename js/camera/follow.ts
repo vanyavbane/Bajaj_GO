@@ -10,12 +10,14 @@ import { customColors, saveGarage, selectedBike } from '../catalog.js';
 import { getBikeCustomization } from '../customization/store.js';
 import { updateBikeStickerVisibility } from '../customization/stickers3d.js';
 import { clamp, lerp } from '../engine/math.js';
-import { accentMat, applyVisualTuningToModel, tankMat, yuraUnderGlowLight } from '../bike.js';
-import { bikeChassisGroup, bikeThirdPersonBody } from '../models/motorcycle/index.js';
+import { accentMat, dressPlayerVehicle, tankMat, yuraUnderGlowLight } from '../bike.js';
+import { bikeChassisGroup, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
 import { bikeCockpitGroup, quteCockpitGroup, quteYuraInteriorNeon, riderPivot } from '../models/cockpit.js';
 import { camLookSmooth, camPosSmooth } from './index.js';
 import { quteExteriorGroup, yuraTuningGroup } from '../models/qute.js';
 import { motion } from '../loop/ride.js';
+import { crash } from '../crash/state.js';
+import { updateCrashCamera } from './crash.js';
 
 const $ = G.$;
 
@@ -28,21 +30,23 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   const isQute = isQuteBody(b.vType);
   const isYura = isYuraType(b.vType);
   const isWalker = isWalkerBike(b);
-  const bodycam = bodycamActive(isWalker);
+  // После аварии гонщик и байк видны снаружи, какой бы вид ни был в заезде.
+  const bodycam = crash.phase === 'ride' && bodycamActive(isWalker);
   const customization = getBikeCustomization(b.id);
 
   tankMat.color.setHex(bikePaint(b, customColors, customization));
   accentMat.color.setHex(b.accent);
 
-  applyVisualTuningToModel();
+  dressPlayerVehicle(b);
   applyBikeCustomization(b.id);
 
   // Бодикам — это первое лицо даже если глобально выбран режим third.
-  const effectiveThirdPerson = bodycam ? false : (isWalker || forceMenuThirdPerson || (G.cameraMode === 'third'));
+  const effectiveThirdPerson = bodycam ? false : isWalker || forceMenuThirdPerson || G.cameraMode === 'third';
   if (updateBikeStickerVisibility) {
     updateBikeStickerVisibility(effectiveThirdPerson && !isQute && !isWalker);
   }
 
+  riderSeat.visible = effectiveThirdPerson && !isQute;
   if (isQute) {
     bikeChassisGroup.visible = false;
     quteExteriorGroup.visible = effectiveThirdPerson;
@@ -54,8 +58,8 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   } else {
     quteExteriorGroup.visible = false;
     quteCockpitGroup.visible = false;
-    bikeChassisGroup.visible = true;
-    bikeThirdPersonBody.visible = effectiveThirdPerson;
+    bikeChassisGroup.visible = !isWalker;
+    showThirdPersonBike(effectiveThirdPerson);
     bikeCockpitGroup.visible = !effectiveThirdPerson;
     yuraUnderGlowLight.intensity = 0;
   }
@@ -71,15 +75,15 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
     if (badgeCam) {
       const camLabel = badgeCam.querySelector('span');
       if (camLabel) {
-        camLabel.textContent = isWalker ? 'Бег'
-          : bodycam ? 'Bodycam'
-          : (effectiveThirdPerson ? '3-е лицо' : 'Кокпит');
+        camLabel.textContent = isWalker ? 'Бег' : bodycam ? 'Bodycam' : effectiveThirdPerson ? '3-е лицо' : 'Кокпит';
       }
     }
     if (hintSub) {
-      hintSub.textContent = isWalker ? 'Пешком · вид от третьего лица'
-        : bodycam ? 'Bodycam · вид от первого лица'
-        : 'T — сменить вид';
+      hintSub.textContent = isWalker
+        ? 'Пешком · вид от третьего лица'
+        : bodycam
+          ? 'Bodycam · вид от первого лица'
+          : 'T — сменить вид';
     }
   } else {
     tpHud.hidden = true;
@@ -93,7 +97,9 @@ function flashCamBadge(): void {
   if (!badge || !G.started || G.ended) return;
   badge.hidden = false;
   window.clearTimeout(camBadgeTimer);
-  camBadgeTimer = window.setTimeout(() => { badge.hidden = true; }, 2500);
+  camBadgeTimer = window.setTimeout(() => {
+    badge.hidden = true;
+  }, 2500);
 }
 
 export function toggleCameraMode(): void {
@@ -107,7 +113,7 @@ export function toggleCameraMode(): void {
     syncVehicleAndCameraVisibility(!G.started || G.ended);
     return;
   }
-  G.cameraMode = (G.cameraMode === 'cockpit') ? 'third' : 'cockpit';
+  G.cameraMode = G.cameraMode === 'cockpit' ? 'third' : 'cockpit';
   saveGarage();
   syncVehicleAndCameraVisibility(!G.started || G.ended);
   flashCamBadge();
@@ -122,7 +128,7 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
   bodycamT += dt;
   const isWalker = isWalkerBike(selectedBike());
   const bodycam = bodycamActive(isWalker);
-  const useThirdPersonCam = bodycam ? false : (isWalker || (!G.started || G.ended) || (G.cameraMode === 'third'));
+  const useThirdPersonCam = bodycam ? false : isWalker || !G.started || G.ended || G.cameraMode === 'third';
 
   // Крен в поворотах: читаем кривизну профиля дороги.
   // Сглаживание ~6/с убирает дрожь и не даёт камере прыгать на стыках биомов.
@@ -132,6 +138,10 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
   if (G.renderer && G.graphics) {
     const exposure = G.graphics.exposure * (1 - 0.55 * intro);
     if (G.renderer.toneMappingExposure !== exposure) G.renderer.toneMappingExposure = exposure;
+  }
+  if (crash.phase !== 'ride') {
+    updateCrashCamera(dt);
+    return;
   }
   let targetRoll = 0;
   if (driving) {
@@ -146,7 +156,7 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     const bc = bodycam ? G.bodycam : null;
     const shake = bc ? bodycamShake(bc.shake || 0) : null;
     const t = bodycamT;
-    const stuntPitch = (G.started && !G.ended && G.stunt) ? G.stunt.pitch : 0;
+    const stuntPitch = G.started && !G.ended && G.stunt ? G.stunt.pitch : 0;
     const stuntY = stuntPitch > 0 ? stuntPitch * 0.1 : stuntPitch * 0.08;
     const stuntZ = stuntPitch > 0 ? -stuntPitch * 0.08 : -stuntPitch * 0.06;
     const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
@@ -194,13 +204,15 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     // Пешего снимаем ближе и ниже: иначе бегун теряется в кадре,
     // рассчитанном на мотоцикл с его габаритами и высокой скоростью.
     const distBehind = isWalker
-      ? (isMenuView ? 3.8 : 3.4 + speedPullback)
-      : (isMenuView ? 6.6 : (6.1 + speedPullback + jumpPullback)) + intro * 2.6;
+      ? isMenuView
+        ? 3.8
+        : 3.4 + speedPullback
+      : (isMenuView ? 6.6 : 6.1 + speedPullback + jumpPullback) + intro * 2.6;
     const heightAboveRoad = isWalker
-      ? (isMenuView ? 2.05 : 1.9)
-      : (isMenuView
-        ? 3.35
-        : (3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45))) + intro * 1.15;
+      ? isMenuView
+        ? 2.05
+        : 1.9
+      : (isMenuView ? 3.35 : 3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45)) + intro * 1.15;
 
     const camS = G.playerS - distBehind;
     const distSq = camPosSmooth.distanceToSquared(G.bikeRoot.position);
@@ -230,8 +242,8 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     camPosSmooth.z = lerp(camPosSmooth.z, targetCamZ, followRate);
     G.camera.position.copy(camPosSmooth);
 
-    const lookAheadS = G.playerS + (isWalker ? (isMenuView ? 8 : 12) : (isMenuView ? 42 : 46));
-    const lookLatLogical = camLatSmooth * (isWalker ? 0.2 : (isMenuView ? 0.35 : 0.42));
+    const lookAheadS = G.playerS + (isWalker ? (isMenuView ? 8 : 12) : isMenuView ? 42 : 46);
+    const lookLatLogical = camLatSmooth * (isWalker ? 0.2 : isMenuView ? 0.35 : 0.42);
     const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
     const lookPose = G.roads.embed(lookAheadS, lookLat);
     const targetLookX = lookPose.x;
@@ -243,7 +255,6 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     camLookSmooth.z = lerp(camLookSmooth.z, targetLookZ, Math.min(1, dt * 8.5));
 
     G.camera.lookAt(camLookSmooth);
-    G.camera.rotation.z += -G.steerVisual * 0.010 + camBiomeRoll;
+    G.camera.rotation.z += -G.steerVisual * 0.01 + camBiomeRoll;
   }
 }
-
