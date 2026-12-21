@@ -10,7 +10,7 @@ import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { AUDIO_BUS_KEYS, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { G } from '../../state.js';
 import { showScreen } from '../screen.js';
-import { bindOpenSettings, leaveSettings, setControlsInfo, setControlsNotice, setSettingsReturn, type SettingsOrigin, type SettingsTab } from './chrome.js';
+import { leaveSettings, setControlsInfo, setControlsNotice, setSettingsReturn, type SettingsOrigin, type SettingsTab } from './chrome.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 import {
   BODYCAM_SLIDERS,
@@ -258,5 +258,3 @@ export function renderSettings(tab: SettingsTab = 'graphics', from: SettingsOrig
   if (tabGroup) tabGroup.active = tab;
   if (card) card.scrollTop = scroll;
 }
-
-bindOpenSettings(renderSettings);

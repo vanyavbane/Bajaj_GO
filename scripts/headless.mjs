@@ -136,15 +136,19 @@ export function ensureBuilt() {
  * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
  *
  * opts.cores — подменить navigator.hardwareConcurrency: 2 ядра — слабое устройство.
+ * opts.dev — исходники через dev-сервер, даже если BAJAJ_BUILT=1.
+ * opts.portShift — сдвиг портов, чтобы несколько игр поднимались одновременно.
  */
 export async function openGame(opts = {}) {
-  const built = process.env.BAJAJ_BUILT === '1';
-  const port = await freePort(5221);
-  const debugPort = await freePort(9335);
+  const built = process.env.BAJAJ_BUILT === '1' && !opts.dev;
+  const shift = opts.portShift || 0;
+  const port = await freePort(5221 + shift);
+  const debugPort = await freePort(9335 + shift);
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
   const viteArgs = built
     ? ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort']
-    : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'];
+    // --bypass-lock: npm run dev может быть уже открыт, порт у проверки свой.
+    : ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort', '--bypass-lock'];
   const vite = spawn('npx', viteArgs, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe']

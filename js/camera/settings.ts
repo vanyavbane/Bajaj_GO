@@ -6,7 +6,9 @@ import { G } from '../state.js';
 import { showScreen } from '../ui/screen.js';
 import {
   CAM_FOV_DEFAULT, CAM_FOV_MAX, CAM_FOV_MIN,
-  CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MAX, CAM_HEIGHT_MIN,
+  CAM_HEIGHT_DEFAULT, CAM_HEIGHT_MAX, CAM_HEIGHT_MIN
+} from './limits.js';
+import {
   applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles
 } from './profile.js';
 import { selectedBike } from '../catalog.js';
@@ -17,7 +19,7 @@ import { bikeThirdPersonBody } from '../models/motorcycle/index.js';
 import { quteExteriorGroup } from '../models/qute.js';
 import { byId } from '../el.js';
 
-export let camPreviewActive: boolean;
+export let camPreviewActive = false;
 
 /**
  * Экран «Камера · первое лицо» и маленький живой предпросмотр.
@@ -32,7 +34,6 @@ let camPreviewW = 0;
 let camPreviewH = 0;
 let draftCamFov = CAM_FOV_DEFAULT;
 let draftCamHeight = CAM_HEIGHT_DEFAULT;
-camPreviewActive = false;
 
 const prevPos = new THREE.Vector3();
 const prevRot = new THREE.Euler();

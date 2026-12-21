@@ -58,7 +58,8 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
-function normalizeStats(raw: unknown): RawStats {
+/** `bikesOwned` — сколько мотоциклов в гараже: из него выводим покупки для старых сохранений. */
+function normalizeStats(raw: unknown, bikesOwned = 1): RawStats {
   const src = asRecord(raw);
   const biomeDistanceM = emptyBiomeMap(0);
   const rawBiomeDist = asRecord(src.biomeDistanceM);
@@ -77,7 +78,7 @@ function normalizeStats(raw: unknown): RawStats {
     stoRepairs: toNonNegativeInt(src.stoRepairs, 0),
     fuelTowCalls: toNonNegativeInt(src.fuelTowCalls, 0),
     fuelTowRefusals: toNonNegativeInt(src.fuelTowRefusals, 0),
-    bikesBought: toNonNegativeInt(src.bikesBought, Math.max(0, (ownedBikes?.length || 1) - 1)),
+    bikesBought: toNonNegativeInt(src.bikesBought, Math.max(0, bikesOwned - 1)),
     successfulDeliveries: toNonNegativeInt(src.successfulDeliveries, 0),
     biomeDistanceM,
     biomesVisited,
@@ -231,7 +232,7 @@ export function tickPlayerStats(dt: number): void {
 /** Загружает статистику, подписывается на развязки и закрытие страницы. */
 export function initPlayerStats(): void {
   const saved = readJsonStorage<unknown>(STATS_KEY, null);
-  if (saved) stats = normalizeStats(saved);
+  if (saved) stats = normalizeStats(saved, ownedBikes.length);
 
   addEventListener('pagehide', () => { creditRunBiomeDistance(); savePlayerStats(true); });
   addEventListener('beforeunload', () => { creditRunBiomeDistance(); savePlayerStats(true); });

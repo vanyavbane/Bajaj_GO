@@ -13,6 +13,8 @@
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 import { START_LANE } from '../roads/drive.js';
+import { bindOpenSettings } from './settings/chrome.js';
+import { renderSettings } from './settings/index.js';
 
 export function initUi(): void {
   G.keys = { left: false, right: false, gas: false, brake: false };
@@ -21,5 +23,5 @@ export function initUi(): void {
   G.ended = false;
   G.lastTime = performance.now();
   resetRun(G, START_LANE);
-
+  bindOpenSettings(renderSettings);
 }

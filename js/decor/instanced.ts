@@ -9,10 +9,8 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
+import { DECOR_NEAR_M } from './limits.js';
 import { decorDensityFactor, drawDistanceMeters } from '../graphics.js';
-
-/** Обычная дальность декора: дальше видны только виды с view (река, дальний берег). */
-export const DECOR_NEAR_M = 450;
 
 interface KindEntry {
   mesh: THREE.InstancedMesh;

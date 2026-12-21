@@ -91,23 +91,41 @@ try {
   cdp.ws.close();
   await stop();
 }
-// Слабое устройство (2 ядра): регулятор стартует с 0.5 и сразу настраивает
-// постобработку — игра должна загрузиться без ошибок.
-if (!only.length) {
-  let weak = null;
+/** Отдельный запуск игры: загрузилась ли она и нет ли ошибок. `verify` добавляет свои замечания. */
+async function bootCheck(label, opts, verify) {
+  const issues = [];
+  let game = null;
   try {
-    weak = await openGame({ cores: 2 });
-    const level = await weak.cdp.evaluate('window.__bajaj.G.loadLevel');
-    if (level !== 0.5) result.issues.push(`слабое устройство: уровень ${level}, ждали 0.5`);
-    if (weak.cdp.errors.length) result.issues.push('слабое устройство, ошибки: ' + weak.cdp.errors.slice(0, 3).join(' | '));
+    game = await openGame(opts);
+    const extra = await verify(game.cdp);
+    if (extra) issues.push(`${label}: ${extra}`);
+    if (game.cdp.errors.length) issues.push(`${label}, ошибки: ` + game.cdp.errors.slice(0, 3).join(' | '));
   } catch (err) {
-    result.issues.push('слабое устройство: ' + err.message);
+    issues.push(`${label}: ${err.message}`);
   } finally {
-    if (weak) {
-      weak.cdp.ws.close();
-      await weak.stop();
+    if (game) {
+      game.cdp.ws.close();
+      await game.stop();
     }
   }
+  return issues;
+}
+
+if (!only.length) {
+  const boots = await Promise.all([
+    // 2 ядра: регулятор стартует с 0.5 и сразу настраивает постобработку.
+    bootCheck('слабое устройство', { cores: 2, portShift: 20 }, async (cdp) => {
+      const level = await cdp.evaluate('window.__bajaj.G.loadLevel');
+      return level === 0.5 ? null : `уровень ${level}, ждали 0.5`;
+    }),
+    // Исходники через dev-сервер (npm run dev): порядок загрузки модулей тут настоящий,
+    // а сборка может скрыть чтение импорта до инициализации.
+    bootCheck('dev-сервер', { dev: true, portShift: 40 }, async (cdp) => {
+      const s = await cdp.evaluate(`(() => { const B = window.__bajaj; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return B.G.playerS; })()`, 20000);
+      return s > 5 ? null : `байк не едет: ${s} м за 3 с`;
+    }),
+  ]);
+  result.issues.push(...boots.flat());
 }
 const s = Math.round((performance.now() - t0) / 1000);
 if (result.issues.length) {
