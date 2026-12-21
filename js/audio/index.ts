@@ -197,6 +197,7 @@ export function initAudio() {
         rain: st.rainWanted,
         thunder: Boolean(st.thunderSource),
         night: st.night,
+        city: Boolean(st.cityLoops.city_day || st.cityLoops.city_night),
       };
     },
   };

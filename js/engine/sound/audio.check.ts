@@ -108,7 +108,7 @@ for (const key of ['city_day', 'city_night', 'wind_high_speed'] as const) {
 for (const key of ['rain_loop', 'thunder_01', 'thunder_02', 'thunder_03'] as const) {
   assert(AUDIO_FILES[`weather:${key}`] === `sounds/weather/${key}.mp3`, `файл погоды ${key}`);
 }
-assert(Object.keys(AUDIO_FILES).length === 14 + 13 + 3 + 4, 'всего 34 заменяемых файла');
+assert(Object.keys(AUDIO_FILES).length === 14 + 14 + 3 + 4, 'всего 35 заменяемых файла');
 
 /* ---------- Кривые ---------- */
 

@@ -41,7 +41,7 @@ export const ENGINE_IDS = [
 
 export const SFX_KEYS = [
   'crash', 'jump_launch', 'jump_land', 'jump_overfly', 'near_miss', 'high_beam',
-  'order_pickup', 'order_deliver', 'order_fail', 'refuel', 'repair', 'purchase', 'click',
+  'order_pickup', 'order_deliver', 'order_fail', 'refuel', 'repair', 'purchase', 'click', 'scrape',
 ] as const;
 
 const AMBIENT_KEYS = ['city_day', 'city_night', 'wind_high_speed'] as const;
@@ -87,6 +87,35 @@ export const ENGINE_VOICES: Readonly<Record<string, EngineVoice>> = Object.freez
   dominar250:  { baseHz: 88,  detune: 12, filterHz: 700,  type: 'sawtooth' },
 });
 
+/** Один тон синтетического эффекта; параметры — как у playTone. */
+export interface SfxTone {
+  freq: number;
+  sweepTo?: number;
+  dur: number;
+  type: 'sine' | 'triangle' | 'square' | 'sawtooth';
+  level: number;
+  delay?: number;
+}
+
+/** Чем звучит эффект, пока его MP3 нет в sounds/sfx/. */
+export const SFX_TONES: Readonly<Partial<Record<SfxKey, readonly SfxTone[]>>> = Object.freeze({
+  click:         [{ freq: 1250, sweepTo: 820, dur: 0.035, type: 'triangle', level: 0.05 }],
+  high_beam:     [{ freq: 2100, sweepTo: 1300, dur: 0.03, type: 'square', level: 0.018 }],
+  scrape:        [{ freq: 2600, sweepTo: 700, dur: 0.14, type: 'sawtooth', level: 0.03 }],
+  jump_launch:   [{ freq: 150, sweepTo: 330, dur: 0.2, type: 'triangle', level: 0.05 }],
+  order_pickup:  [{ freq: 523, dur: 0.1, type: 'triangle', level: 0.06 }, { freq: 784, dur: 0.14, type: 'triangle', level: 0.06, delay: 0.09 }],
+  order_deliver: [{ freq: 523, dur: 0.1, type: 'triangle', level: 0.06 }, { freq: 659, dur: 0.1, type: 'triangle', level: 0.06, delay: 0.09 }, { freq: 1047, dur: 0.22, type: 'triangle', level: 0.06, delay: 0.18 }],
+  refuel:        [{ freq: 220, sweepTo: 440, dur: 0.35, type: 'sine', level: 0.06 }],
+  repair:        [{ freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025 }, { freq: 900, sweepTo: 600, dur: 0.06, type: 'square', level: 0.025, delay: 0.12 }],
+  purchase:      [{ freq: 988, dur: 0.08, type: 'square', level: 0.025 }, { freq: 1319, dur: 0.2, type: 'square', level: 0.025, delay: 0.08 }],
+});
+
+/** Гул города из шума, пока нет MP3: срез фильтра (Гц) и громкость. */
+export const CITY_HUM = Object.freeze({
+  city_day: { filterHz: 420, gain: 0.05 },
+  city_night: { filterHz: 230, gain: 0.04 },
+});
+
 export const ENGINE_RATE_MIN = 0.55;
 export const ENGINE_RATE_MAX = 1.35;
 const SFX_COOLDOWN_MS: Readonly<Record<string, number>> = Object.freeze({
@@ -96,6 +125,7 @@ const SFX_COOLDOWN_MS: Readonly<Record<string, number>> = Object.freeze({
   jump_land: 120,
   high_beam: 250,
   crash: 400,
+  scrape: 160,
   purchase: 120,
   default: 40,
 });

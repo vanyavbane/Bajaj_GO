@@ -1,10 +1,19 @@
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 const soundsDir = fileURLToPath(new URL('./sounds', import.meta.url));
+
+/** Какие MP3 есть на самом деле: игра не запрашивает отсутствующие (404 в консоли). */
+function soundFiles() {
+  if (!existsSync(soundsDir)) return [];
+  return readdirSync(soundsDir, { recursive: true })
+    .map((name) => 'sounds/' + String(name).replaceAll('\\', '/'))
+    .filter((name) => name.endsWith('.mp3'))
+    .sort();
+}
 
 // sounds/ лежит рядом со собранной игрой: владелец заменяет MP3, не трогая HTML.
 function copySounds() {
@@ -30,6 +39,8 @@ export default defineConfig(({ command, mode }) => {
     base: isWeb ? './' : undefined,
     define: {
       __BUILD_TIME__: JSON.stringify(command === 'build' ? new Date().toISOString() : ''),
+      // bajaj-go.html живёт рядом с папкой sounds/, куда MP3 добавляют без сборки: там список неизвестен.
+      __SOUND_FILES__: JSON.stringify(command === 'build' && !isWeb ? null : soundFiles()),
     },
     plugins: [
       !isWeb && viteSingleFile({ useRecommendedBuildConfig: true, outputFileName: 'bajaj-go.html' }),

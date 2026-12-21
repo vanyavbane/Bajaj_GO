@@ -91,13 +91,19 @@ export function persist(): void {
   applySettings();
 }
 
+/** Файла точно нет: его не запрашиваем, вместо него играет синтез. */
+export function isMissing(key: string): boolean {
+  const url = AUDIO_FILES[key];
+  return !url || st.failed.has(key) || (__SOUND_FILES__ !== null && !__SOUND_FILES__.includes(url));
+}
+
 export function load(key: string): Promise<AudioBuffer | null> {
   const cached = st.buffers.get(key);
   if (cached) return Promise.resolve(cached);
   const inflight = st.pending.get(key);
   if (inflight) return inflight;
   const url = AUDIO_FILES[key];
-  if (!url || st.failed.has(key)) return Promise.resolve(null);
+  if (!url || isMissing(key)) return Promise.resolve(null);
   const promise = (async (): Promise<AudioBuffer | null> => {
     const audioCtx = ensureContext();
     if (!audioCtx) return null;
@@ -115,7 +121,9 @@ export function load(key: string): Promise<AudioBuffer | null> {
       return decoded;
     } catch (error) {
       st.failed.add(key);
-      warnOnce(key, `Файл ${url} не загружен — этот звук пропущен`, error);
+      warnOnce(key, `Файл ${url} не загружен — вместо него синтез`, error);
+      // Город ждал файл молча; двигатель и дождь уже звучат синтезом.
+      if (key.startsWith('ambient:')) afterLoad(key);
       return null;
     } finally {
       st.pending.delete(key);

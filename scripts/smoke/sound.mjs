@@ -8,9 +8,10 @@ export default async function sound(t) {
   const A = G.audio;
   A.init();
   B.startGame();
-  await sleep(200);
+  await sleep(300);
   const snd = A.snapshot();
   if (snd.contextState === 'none') issues.push('звук: AudioContext не создан');
+  if (!snd.city) issues.push('звук: город молчит — нет ни MP3, ни синтеза');
   if (!snd.inRun || !snd.engineId) issues.push('звук: на старте заезда нет голоса двигателя (' + snd.engineId + ')');
   // Кадр сам шлёт обороты в звук: на холостом и под газом тон двигателя разный.
   B.setKeys({ gas: false, brake: false });
@@ -28,6 +29,7 @@ export default async function sound(t) {
   A.setVolume('sfx', vol0);
   A.playSfx('click');
   A.stopRun();
+
   if (A.snapshot().inRun) issues.push('звук: после конца заезда двигатель не заглушён');
 
 }
