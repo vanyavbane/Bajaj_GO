@@ -18,7 +18,7 @@ import { renderSettings } from './settings/index.js';
 import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
 import { SEASON_PASS_LEVELS, creditSeasonPassDistance, getSeasonPass } from '../seasonPass.js';
-import { biomeRouteText, hideBiomeBanner } from '../biome.js';
+import { biomeRouteText } from '../biome.js';
 import { resetAmbulance } from '../ambulance/index.js';
 import { creditRunBiomeDistance, getPlayerStats, savePlayerStats } from '../playerStats.js';
 import { creditRunMileage, getBikeMileage } from '../mileage.js';
@@ -74,7 +74,6 @@ export function renderMainMenu(): void {
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
-  hideBiomeBanner();
   clearFeed();
   resetSlowMo();
   resetWeather();

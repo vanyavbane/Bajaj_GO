@@ -57,79 +57,18 @@ interface SplitInfo {
 }
 
 /* ---------- Баннеры и HUD ---------- */
-let bannerTimer = 0;
-let lastHudKey = '';
 let lastSplitKey = '';
 const _terrain = new THREE.Color();
 const _terrainTmp = new THREE.Color();
-
-function bannerEls(): {
-  root: HTMLElement;
-  icon: Element | null;
-  name: Element | null;
-  sub: Element | null;
-} | null {
-  const root = document.getElementById('biome-banner');
-  if (!root) return null;
-  return {
-    root,
-    icon: root.querySelector('.biome-ico'),
-    name: root.querySelector('.biome-name'),
-    sub: root.querySelector('.biome-sub'),
-  };
-}
 
 function hexColor(value: number): string {
   const n = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0xffffff;
   return '#' + n.toString(16).padStart(6, '0');
 }
 
-export function showBiomeBanner(biome: BiomeDef): void {
-  // Въезд в локацию — обычная плашка ленты по центру, а не отдельный баннер.
-  if (pushEvent) {
-    pushEvent({
-      kind: 'land',
-      key: 'biome',
-      value: biome.short || biome.name,
-      label: 'въезд',
-      long: true,
-      silent: true,
-    });
-    return;
-  }
-  const els = bannerEls();
-  if (!els) return;
-  if (els.icon) els.icon.setAttribute('name', biome.icon);
-  if (els.name) els.name.textContent = biome.name;
-  els.root.style.setProperty('--biome-accent', hexColor(biome.accent));
-  els.root.classList.add('show');
-  bannerTimer = 3.8;
-}
-
-export function hideBiomeBanner(): void {
-  const els = bannerEls();
-  if (els) els.root.classList.remove('show');
-  bannerTimer = 0;
-}
-
-function updateBanner(dt: number): void {
-  if (bannerTimer <= 0) return;
-  bannerTimer -= dt;
-  if (bannerTimer <= 0) hideBiomeBanner();
-}
-
-function updateBiomeChip(biomeIndexValue: number): void {
-  const chip = document.getElementById('biome-chip');
-  if (!chip) return;
-  const biome = BIOMES[biomeIndexValue] || BIOMES[0];
-  const key = biome.id;
-  if (key === lastHudKey) return;
-  lastHudKey = key;
-  const ico = chip.querySelector('.chip-ico');
-  const name = chip.querySelector('.chip-name');
-  if (ico) ico.setAttribute('name', biome.icon);
-  if (name) name.textContent = biome.short;
-  chip.style.setProperty('--chip-accent', hexColor(biome.accent));
+/** Въезд в локацию — плашка в ленте событий. */
+export function announceBiome(biome: BiomeDef): void {
+  pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
 }
 
 let splitDom: SplitDom | null | undefined;
@@ -252,8 +191,6 @@ export function updateBiome(dt: number): void {
   const ix = G.roads.interchange();
   junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
 
-  updateBanner(dt);
-  updateBiomeChip(G.currentBiome);
   updateTerrainTint(weights);
   updateSplitBanner(splitInfo());
 
@@ -267,7 +204,6 @@ export function resetBiomeRun(): void {
   // Метры прошлого заезда идут в общий пробег до того, как одометр обнулится.
   if (G.distance > 0) G.roads.creditRun();
   G.roads.reset();
-  hideBiomeBanner();
   updateSplitBanner(null);
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,
   // и декор остался бы на прошлых местах.
@@ -295,9 +231,8 @@ export function biomeRouteText(): string {
 
 /** Дорога сама говорит, когда байк въехал в другой биом. */
 export function onBiomeEntered(biome: number): void {
-  updateBiomeChip(biome);
   trackBiomeVisitByIndex(biome);
-  if (G.started && !G.ended) showBiomeBanner(BIOMES[biome]);
+  if (G.started && !G.ended) announceBiome(BIOMES[biome]);
 }
 
 /* ---------- Инициализация ---------- */

@@ -1,34 +1,27 @@
 /* =========================================================================
- * РАМКА HUD: ОДНА СЕТКА НА ЭКРАН
+ * HUD ЗАЕЗДА
  * -------------------------------------------------------------------------
- * Раньше каждый элемент HUD стоял сам по себе (position:absolute + свои
- * top/left/bottom), и под каждый размер экрана — свой набор отступов. Плашки
- * налезали друг на друга: подсказка на спидометр, лента на состояние байка.
+ * #hud-frame — одна сетка на весь экран: у каждого элемента своя ячейка,
+ * поэтому плашки не пересекаются. #hud, #hud-top и #hud-feedzone раскрыты
+ * через display: contents, их дети стоят в сетке напрямую.
  *
- * Теперь #hud-frame — сетка во весь экран, у каждого элемента своя ячейка, и
- * пересечься они не могут: строка ленты сообщений (1fr) забирает только то,
- * что осталось от остальных. #hud и его группы (#hud-top, #hud-feedzone)
- * раскрыты через display:contents — их дети встают в сетку напрямую, разметку
- * и JS (hidden, классы) это не трогает.
- *
- * Компьютер и телефон в ландшафте — три колонки:
+ * Компьютер и телефон боком — три колонки:
  *   ┌────────────┬────────────────┬────────────┐
- *   │ лента      │ заказ          │      пауза │ 1 верх
- *   │            │ развилка       │    бейджи  │ 2 середина (1fr)
+ *   │ лента      │ заказ          │      пауза │ 1
+ *   │            │ развилка       │    бейджи  │ 2 (1fr)
  *   │            │ подсказка      │            │ 3
  *   │            │ тост           │            │ 4
  *   │ спидометр  │ клавиши        │ (кнопки*)  │ 5
- *   │ байк       │                │ кнопки     │ 6 низ
+ *   │ байк       │                │ кнопки     │ 6
  *   └────────────┴────────────────┴────────────┘
- *   * в режиме джойстика: джойстик внизу, кнопки над ним.
- * Телефон в портрете — две колонки, всё друг под другом (см. ниже).
+ *   * с джойстиком: джойстик внизу, кнопки над ним.
+ * Телефон в портрете — всё друг под другом, см. конец файла.
  * ========================================================================= */
 
+/* ---------- Сетка ---------- */
 #hud-frame {
-  --hud-pad-x: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --hud-pad-top: max(16px, env(safe-area-inset-top));
-  --hud-pad-bottom: max(16px, env(safe-area-inset-bottom));
-  --hud-gap: var(--sp-2);
+  --hud-pad: 20px;
+  --hud-pad-y: 16px;
   --hud-side: min(360px, 32vw);
 
   position: fixed;
@@ -38,288 +31,955 @@
   display: grid;
   grid-template-columns: minmax(0, var(--hud-side)) minmax(0, 1fr) minmax(0, var(--hud-side));
   grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
-  gap: var(--hud-gap);
-  padding: var(--hud-pad-top) var(--hud-pad-x) var(--hud-pad-bottom);
+  align-items: end;
+  justify-items: center;
+  gap: var(--sp-2);
+  padding: max(var(--hud-pad-y), env(safe-area-inset-top))
+    max(var(--hud-pad), env(safe-area-inset-left), env(safe-area-inset-right))
+    max(var(--hud-pad-bottom, var(--hud-pad-y)), env(safe-area-inset-bottom));
 }
-
-/* Обёртки без своего места: их дети — ячейки сетки. */
-#hud-frame #hud,
-#hud-frame #hud-top,
-#hud-frame #hud-feedzone {
+#hud,
+#hud-top,
+#hud-feedzone {
   display: contents;
 }
-#hud-frame #hud[hidden] {
-  display: none;
+#hud {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
-
-/* Всё, что в сетке, стоит в потоке: старые top/left/bottom и центрирование
- * сдвигом больше ни на что не влияют. */
-#hud-frame #btn-pause,
-#hud-frame #order-hud,
-#hud-frame #status-badges,
-#hud-frame #split-banner,
-#hud-frame #notice-stack,
-#hud-frame #hint,
-#hud-frame #eco-toast,
-#hud-frame #bottom,
-#hud-frame #eco-hud,
-#hud-frame #tp-hud,
-#hud-frame #controls,
-#hud-frame #stick {
-  /* relative — чтобы работал z-index и вложенные absolute; сдвиги запрещены:
-   * место задаёт сетка, а не старые правила вроде #hud.third-person #eco-hud{bottom}. */
-  position: relative;
-  inset: auto !important;
-  transform: none !important;
-  margin: 0;
+#hud-frame > *,
+#hud > *,
+#hud-top > *,
+#hud-feedzone > * {
   min-width: 0;
   max-width: 100%;
+  margin: 0;
 }
-#hud-frame [hidden] {
-  display: none;
+#order-hud,
+#split-banner,
+#btn-pause,
+#status-badges,
+#notice-stack {
+  align-self: start;
 }
-/* Рамка не ловит касания (pointer-events: none, чтобы свайпы доходили до
- * сцены), а всё, что нажимают, ловит само. Без этого джойстик не работал. */
-#hud-frame #stick,
-#hud-frame #stick-base,
-#hud-frame #controls,
-#hud-frame #btn-pause {
+#btn-pause,
+#status-badges,
+#controls,
+#stick {
+  justify-self: end;
+}
+#notice-stack,
+#tp-hud,
+#eco-hud {
+  justify-self: start;
+}
+#order-hud {
+  grid-area: 1 / 2;
+}
+#btn-pause {
+  grid-area: 1 / 3;
+}
+#notice-stack {
+  grid-area: 1 / 1 / 3 / 2;
+}
+#split-banner {
+  grid-area: 2 / 2;
+}
+#status-badges {
+  grid-area: 2 / 3;
+}
+#hint {
+  grid-area: 3 / 2;
+}
+#eco-toast {
+  grid-area: 4 / 2;
+}
+#bottom {
+  grid-area: 5 / 2;
+}
+#tp-hud {
+  grid-area: 5 / 1;
+}
+#eco-hud {
+  grid-area: 6 / 1;
+}
+#controls,
+#stick {
+  grid-area: 6 / 3;
+}
+#controls.stick-mode {
+  grid-row: 5;
+}
+/* Рамка пропускает касания к сцене; кнопки и джойстик ловят их сами. */
+#btn-pause,
+#controls,
+#stick {
   pointer-events: auto;
 }
 
-/* ---------- Верх ---------- */
-#hud-frame #order-hud {
-  grid-area: 1 / 2;
-  justify-self: center;
-  align-self: start;
+/* ---------- Общий вид: плашка, подпись, обрезка текста ---------- */
+.badge,
+#bottom,
+#order-hud,
+#split-banner,
+#exit-hint,
+#jump-live,
+#slowmo-badge,
+#eco-hud,
+#tp-hud,
+.tp-stat-box,
+.tp-pill,
+.tp-gear {
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
 }
-#hud-frame #btn-pause {
-  grid-area: 1 / 3;
-  justify-self: end;
-  align-self: start;
+.badge,
+#order-hud,
+#eco-hud {
+  background: var(--bf-bg-overlay);
+}
+#eco-hud,
+#tp-hud,
+#split-banner {
+  backdrop-filter: blur(6px);
+}
+.badge,
+#hint,
+#exit-hint,
+#slowmo-badge,
+.split-head,
+.split-name,
+.order-title,
+.eco-row,
+.tp-stat-box span,
+.jl-title,
+.tilt-zone-hint {
+  font-size: var(--t-micro);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+.badge,
+.split-name,
+.order-title,
+.eco-wear span,
+.tp-stat-box strong,
+.feed-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge.x2,
+.tp-pill.x2,
+#order-hud.late {
+  border-color: var(--bf-danger);
+  background: var(--bf-surface-danger);
+}
+.badge.x2,
+.tp-pill.x2,
+#order-hud.late .t {
+  color: var(--bf-danger);
 }
 
-/* ---------- Верх слева ---------- */
-/* События — в левом верхнем углу, вне дороги: прыжки, достижения и лента
- * не закрывают вид на шпильку и не спорят с заказом по центру. */
-#hud-frame #notice-stack {
-  grid-area: 1 / 1 / 3 / 2;
-  align-self: start;
-  justify-self: start;
+/* ---------- Бейджи, подсказка, клавиши ---------- */
+#status-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  font-size: var(--t-caption);
+}
+.badge.cam {
+  color: var(--bf-accent);
+  border-color: var(--bf-accent-line);
+}
+.badge.beam {
+  color: var(--bf-signal);
+  border-color: var(--bf-signal-line);
+}
+#hint {
+  font-size: var(--t-small);
+  text-align: center;
+  transition: opacity 0.35s;
+}
+#hint small {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--t-caption);
+  font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps);
+  line-height: 1.4;
+  text-transform: none;
+  color: var(--bf-text-dim);
+}
+#bottom {
+  padding: 7px 12px;
+  background: var(--bf-surface-glass-soft);
+  color: var(--bf-text-mute);
+  font: 600 10px / 1.5 var(--bf-mono);
+  letter-spacing: var(--track-caps);
+  text-align: center;
+  transition: opacity 0.35s;
+}
+#bottom b {
+  color: var(--bf-text-dim);
+  font-weight: var(--w-bold);
+}
+#btn-pause {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- Развилка: куда ведут «прямо» и «съезд» ---------- */
+#split-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px 8px;
+  border-left: 2px solid var(--bf-accent);
+  background: var(--bf-surface-glass-strong);
+}
+#split-banner.decided {
+  border-left-color: var(--bf-signal);
+}
+.split-head {
+  color: var(--bf-accent);
+}
+.decided .split-head {
+  color: var(--bf-signal);
+}
+.split-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.split-opt {
+  --opt: var(--opt-accent, var(--bf-accent));
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--bf-line-soft);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-well);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.split-opt.left {
+  border-left: 2px solid var(--opt);
+}
+.split-opt.right {
+  border-right: 2px solid var(--opt);
+}
+.split-opt.active {
+  border-color: var(--opt);
+  background: var(--bf-surface-hover);
+}
+.decided .split-opt:not(.active) {
+  opacity: 0.38;
+}
+.split-key {
+  font: 700 9px / 1.2 var(--bf-mono);
+  letter-spacing: var(--track-caps);
+  color: var(--bf-text-mute);
+}
+.split-ico {
+  line-height: 1;
+}
+.split-name {
+  font-size: var(--t-caption);
+}
+
+/* ---------- Активный заказ ---------- */
+#order-hud {
+  padding: 6px 12px;
+  border-color: var(--bf-signal-line);
+  text-align: center;
+}
+.order-title,
+.jl-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.order-title,
+.order-row .t {
+  color: var(--bf-signal);
+}
+.order-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 2px 0 0;
+  font: 700 12px / 1.3 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Состояние байка: топливо и износ ---------- */
+#eco-hud {
+  width: 218px;
+  padding: 9px 12px;
+  color: var(--bf-text-dim);
+  font-size: var(--t-caption);
+}
+.eco-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.eco-row > span,
+.eco-wear > div > span,
+.tilt-zone-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.eco-row b {
+  color: var(--bf-text);
+  font: 700 12px / 1.2 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.eco-wear {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--bf-line);
+}
+.eco-wear > div {
+  min-width: 0;
+}
+.eco-wear span {
+  font-size: var(--t-micro);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--track-caps);
+}
+.eco-bar,
+.wbar {
+  height: 4px;
+  margin: 4px 0 8px;
+  border-radius: var(--ds-radius-xs);
+  background: var(--bf-track-bg);
+  overflow: hidden;
+}
+.wbar {
+  height: 3px;
+  margin: 3px 0 0;
+}
+:is(.eco-bar, .wbar) i {
+  display: block;
+  height: 100%;
+  background: var(--bf-accent);
+  transition:
+    width 0.25s linear,
+    background 0.25s;
+}
+:is(.eco-bar, .wbar) i.mid {
+  background: var(--bf-signal);
+}
+:is(.eco-bar, .wbar) i.low {
+  background: var(--bf-danger);
+}
+
+/* ---------- Спидометр третьего лица ---------- */
+#tp-hud {
+  padding: 10px 14px;
+  background: var(--bf-surface-glass);
+}
+.tp-speed-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--bf-line);
+}
+.tp-speed-val {
+  font: 700 40px / 1 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+}
+.tp-speed-unit {
+  margin-left: 6px;
+  font: 700 10px / 1.2 var(--ds-font);
+  letter-spacing: var(--track-label);
+  color: var(--bf-accent);
+}
+.tp-gear {
+  padding: 2px 7px;
+  border-color: var(--bf-signal-line);
+  background: var(--bf-signal-dim);
+  color: var(--bf-signal);
+  font: 700 12px / 1.2 var(--bf-mono);
+}
+.tp-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tp-stat-box {
+  min-width: 0;
+  padding: 4px 8px;
+}
+.tp-stat-box span {
+  display: block;
+  color: var(--bf-text-dim);
+}
+.tp-stat-box strong {
+  display: block;
+  margin-top: 1px;
+  font: 700 14px / 1.2 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+}
+.tp-stat-box.rub strong {
+  color: var(--bf-signal);
+}
+.tp-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.tp-pill {
+  padding: 2px 6px;
+  font: 700 10px / 1.3 var(--bf-mono);
+  letter-spacing: var(--track-caps);
+}
+.tp-pill.jump {
+  border-color: var(--bf-accent);
+  background: var(--bf-accent-dim);
+  color: var(--bf-accent);
+}
+
+/* ---------- Уведомления: подсказка съезда, прыжок, лента ---------- */
+#notice-stack,
+#event-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#notice-stack {
   width: min(340px, 100%);
   max-height: 100%;
-  align-items: flex-start;
+  overflow: hidden;
 }
-#hud-frame #notice-stack > *,
-#hud-frame #notice-stack .feed-item {
-  width: 100%;
-  align-self: stretch;
+#notice-stack > * {
+  flex: none;
 }
-#hud-frame #notice-stack .feed-item {
-  justify-content: flex-start;
+/* Пока не .show, подсказка схлопнута и не занимает места в стопке. */
+#exit-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-height: 0;
+  padding: 0 13px;
+  border-width: 0;
+  background: var(--bf-surface-glass);
+  border-color: currentColor;
+  color: var(--bf-signal);
+  font-size: var(--t-small);
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    opacity 0.25s ease,
+    max-height 0.25s ease,
+    padding 0.25s ease;
 }
-#hud-frame #notice-stack > #event-feed {
-  align-items: stretch;
+#exit-hint.show {
+  max-height: 96px;
+  padding-block: 7px;
+  border-width: 1px;
+  opacity: 1;
 }
-/* Баннер локации заменён плашкой ленты (biome.js). */
-#hud-frame #biome-banner {
-  display: none;
+#exit-hint.service {
+  color: var(--bf-accent);
 }
-#hud-frame #split-banner {
-  grid-area: 2 / 2;
-  justify-self: center;
-  align-self: start;
+#exit-hint.slow {
+  color: var(--bf-ok);
 }
-#hud-frame #status-badges {
-  grid-area: 2 / 3;
-  justify-self: end;
-  align-self: start;
-  max-width: 100%;
+#exit-hint.fast {
+  color: var(--bf-danger);
 }
-
-/* ---------- Низ: центр ---------- */
-#hud-frame #hint {
-  grid-area: 3 / 2;
-  justify-self: center;
-  align-self: end;
+.exit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
-#hud-frame #eco-toast {
-  grid-area: 4 / 2;
-  justify-self: center;
-  align-self: end;
+.exit-copy small {
+  font-size: var(--t-micro);
+  font-weight: var(--w-semi);
+  letter-spacing: var(--track-caps);
+  line-height: 1.3;
+  text-transform: none;
+  opacity: 0.85;
 }
-#hud-frame #bottom {
-  grid-area: 5 / 2;
-  justify-self: center;
-  align-self: end;
+#jump-live {
+  padding: 7px 16px;
+  border-color: var(--bf-accent);
+  background: var(--bf-surface-glass-strong);
+  text-align: center;
 }
-
-/* ---------- Низ: левая колонка ---------- */
-/* Состояние байка — в самом левом нижнем углу, чтобы не закрывать дорогу.
- * Спидометр стоит над ним; в кокпите его нет — состояние остаётся внизу. */
-#hud-frame #eco-hud {
-  grid-area: 6 / 1;
-  align-self: end;
-  justify-self: start;
+.jl-title {
+  color: var(--bf-accent);
 }
-#hud-frame #tp-hud {
-  grid-area: 5 / 1;
-  align-self: end;
-  justify-self: start;
+.jl-stats {
+  margin-top: 2px;
+  font: 700 18px / 1.2 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--bf-signal);
 }
-
-/* ---------- Низ: правая колонка ---------- */
-#hud-frame #controls {
-  grid-area: 6 / 3;
-  justify-self: end;
-  align-self: end;
+#slowmo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 2px 10px;
+  border-color: var(--bf-accent);
+  background: var(--bf-accent-dim);
+  color: var(--bf-accent);
+  animation: slowmo-pulse 0.55s ease-in-out infinite alternate;
 }
-#hud-frame #stick {
-  grid-area: 6 / 3;
-  justify-self: end;
-  align-self: end;
-}
-#hud-frame #controls.stick-mode {
-  grid-row: 5;
-}
-
-/* Локацию показывает баннер при въезде; постоянная плашка в блоке байка — повтор. */
-#hud-frame #biome-chip {
-  display: none;
-}
-/* Подсказка про клавишу T бессмысленна там, где нет клавиатуры. */
-@media (hover: none) and (pointer: coarse) {
-  #hud-frame #hint,
-  #hud-frame #bottom {
-    display: none;
+@keyframes slowmo-pulse {
+  from {
+    opacity: 0.6;
   }
+}
+
+/* Плашка ленты и тост экономики — один вид. */
+.feed-item,
+#eco-toast {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: 6px 12px 7px;
+  border: 1px solid currentColor;
+  border-left-width: 3px;
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-glass);
+  color: var(--bf-accent);
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+.feed-item {
+  transform: translateX(-12px);
+}
+.feed-item.in,
+#eco-toast.show {
+  opacity: 1;
+  transform: none;
+}
+:is(.feed-item, #eco-toast) b {
+  font-size: var(--t-title);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+:is(.feed-item, #eco-toast) span {
+  color: var(--bf-text);
+  font-size: var(--t-caption);
+  font-weight: var(--w-semi);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#eco-toast b:only-child {
+  font-size: var(--t-body);
+  white-space: normal;
+}
+#eco-toast,
+.feed-item:is(.overfly, .money) {
+  color: var(--bf-signal);
+}
+.feed-item:is(.upgrade, .ok) {
+  color: var(--bf-ok);
+}
+#eco-toast.bad,
+.feed-item:is(.hard, .remove, .bad) {
+  color: var(--bf-danger);
+}
+.feed-item.bump b {
+  animation: feed-bump 0.35s ease;
+}
+@keyframes feed-bump {
+  from {
+    transform: scale(1.25);
+  }
+}
+
+/* ---------- Кнопки управления, джойстик, наклон ---------- */
+#controls {
+  display: flex;
+  gap: 7px;
+}
+#controls.stick-mode .ctrl[data-key] {
+  display: none;
+}
+.ctrl {
+  touch-action: none;
+}
+:is(.ctrl, #btn-pause) wa-icon {
+  font-size: 1.25em;
+  pointer-events: none;
+}
+#stick {
+  width: 148px;
+  height: 148px;
+  touch-action: none;
+}
+#stick-base {
+  position: relative;
+  height: 100%;
+  border: 1px solid var(--bf-line-strong);
+  border-radius: var(--ds-radius-round);
+  background: radial-gradient(circle at 50% 50%, var(--bf-surface-well), var(--bf-surface-glass-soft));
+  box-shadow: inset 0 0 0 10px var(--bf-accent-dim);
+}
+#stick-knob {
+  position: absolute;
+  left: 42px;
+  top: 42px;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--fx-stick-border);
+  border-radius: var(--ds-radius-round);
+  background: var(--fx-stick-knob);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+#tilt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+.tilt-zone {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 50vw;
+  height: 55vh;
+  padding-bottom: 18px;
+}
+.tilt-zone-gas {
+  right: 0;
+}
+.tilt-zone-hint {
+  font-size: var(--t-small);
+  color: rgba(232, 238, 245, 0.45);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  transition: opacity 0.4s ease;
+}
+.hint-hidden .tilt-zone-hint {
+  opacity: 0;
+}
+#tilt-overlay button {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  pointer-events: auto;
+}
+#tilt-overlay #btn-flash-tilt {
+  bottom: 130px;
+}
+
+/* ---------- Эффекты на весь экран ---------- */
+#slowmo-vignette,
+#lightning-flash {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-fx);
+  pointer-events: none;
+  opacity: 0;
+}
+#slowmo-vignette {
+  z-index: calc(var(--z-fx) + 1);
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(8, 22, 36, 0.38) 72%, rgba(3, 9, 16, 0.72) 100%);
+  transition: opacity 0.28s ease;
+}
+#slowmo-vignette.on {
+  opacity: 1;
+}
+#lightning-flash {
+  background: radial-gradient(
+    ellipse at 50% 12%,
+    var(--fx-lightning-core) 0%,
+    var(--fx-lightning-mid) 38%,
+    transparent 78%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 0.05s linear;
 }
 
 /* =========================================================================
- * ТЕЛЕФОН В ПОРТРЕТЕ: всё друг под другом, низ — одной строкой
- *   заказ                  │ пауза
- *   бейджи · развилка
- *   лента (1fr, сверху слева) · подсказка · тост
- *   состояние байка │ спидометр   ← одна строка, по половине
- *   кнопки (справа)  или  свет+камера │ джойстик
- * В кокпите спидометр скрыт, а состояние байка остаётся слева внизу — на
- * приборной панели, как и просит вид от первого лица.
+ * РАЗМЕРЫ ЭКРАНА
  * ========================================================================= */
-@media (max-width: 680px) and (orientation: portrait) {
-  #hud-frame {
-    --hud-pad-x: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
-    --hud-pad-top: max(8px, env(safe-area-inset-top));
-    --hud-pad-bottom: max(10px, env(safe-area-inset-bottom));
-    --hud-gap: 6px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
-  }
-  #hud-frame #order-hud {
-    grid-area: 1 / 1 / 2 / 3;
-    justify-self: stretch;
-  }
-  #hud-frame #btn-pause {
-    grid-area: 1 / 3;
-  }
-  #hud-frame #status-badges {
-    grid-area: 2 / 1 / 3 / 4;
-  }
-  #hud-frame #split-banner {
-    grid-area: 3 / 1 / 4 / 4;
-    justify-self: stretch;
-  }
-  #hud-frame #notice-stack {
-    grid-area: 4 / 1 / 5 / 4;
-    justify-self: start;
-    align-self: start;
-  }
-  #hud-frame #hint {
-    grid-area: 5 / 1 / 6 / 4;
-  }
-  #hud-frame #eco-toast {
-    grid-area: 6 / 1 / 7 / 4;
-  }
-  #hud-frame #bottom {
+
+/* Памятка по клавишам: не на телефоне и планшете, не на низком экране. */
+@media (max-width: 900px), (orientation: landscape) and (max-height: 480px), (hover: none) and (pointer: coarse) {
+  #bottom {
     display: none;
   }
-
-  /* Топливо и техсостояние — влево вниз, спидометр — справа от него. */
-  #hud-frame #tp-hud {
-    grid-area: 7 / 2 / 8 / 4;
-    justify-self: stretch;
-  }
-  #hud-frame #eco-hud {
-    grid-area: 7 / 1;
-    justify-self: stretch;
-    align-self: stretch;
-    width: auto;
-  }
-  #hud-frame #hud:not(.third-person) #eco-hud {
-    grid-area: 7 / 1;
-    align-self: stretch;
-  }
-
-  #hud-frame #controls {
-    grid-area: 8 / 1 / 9 / 4;
-  }
-  #hud-frame #controls.stick-mode {
-    grid-area: 8 / 1;
-    justify-self: start;
-    align-self: end;
-  }
-  #hud-frame #stick {
-    grid-area: 8 / 2 / 9 / 4;
-  }
-
-  /* Компактные блоки: по половине ширины, без лишних подписей. */
-  #hud-frame #tp-hud {
-    min-width: 0;
-    padding: 6px 8px;
-  }
-  #hud-frame #tp-hud .tp-speed-row {
-    margin-bottom: 4px;
-    padding-bottom: 3px;
-  }
-  #hud-frame #tp-hud .tp-stats-grid {
-    gap: 4px;
-  }
-  #hud-frame #eco-hud {
-    padding: 6px 8px;
-  }
-  #hud-frame #eco-hud .eco-bar {
-    margin: 3px 0 5px;
+}
+/* Подсказке про смену вида нужна клавиатура и свободное место. */
+@media (max-width: 900px) and (orientation: landscape), (min-width: 901px) and (max-height: 640px),
+  (hover: none) and (pointer: coarse) {
+  #hint {
+    display: none;
   }
 }
 
-/* Низкий ландшафт (телефон боком): клавиш и подсказки нет — места мало.
- * Состояние байка — внизу по центру, чтобы левая колонка осталась ленте. */
-@media (orientation: landscape) and (max-height: 480px) {
-  #hud-frame {
-    --hud-pad-x: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
-    --hud-pad-top: max(8px, env(safe-area-inset-top));
-    --hud-pad-bottom: max(8px, env(safe-area-inset-bottom));
-    --hud-gap: 6px;
-    --hud-side: min(300px, 34vw);
+/* Узкий экран: те же плашки компактнее. */
+@media (max-width: 680px) {
+  #hud {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   }
-  #hud-frame #hint,
-  #hud-frame #bottom {
+  #btn-pause {
+    width: 44px;
+    height: 44px;
+  }
+  #status-badges {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .badge {
+    padding: 4px 7px;
+    font-size: var(--t-micro);
+    letter-spacing: var(--track-caps);
+  }
+  #hint {
+    font-size: var(--t-caption);
+  }
+  #hint small {
+    font-size: var(--t-micro);
+  }
+  #order-hud {
+    padding: 5px 8px;
+    text-align: left;
+  }
+  .order-row {
+    justify-content: space-between;
+    gap: 6px;
+    font-size: var(--t-micro);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  #split-banner {
+    gap: 4px;
+    padding: 5px 8px 6px;
+  }
+  .split-row {
+    gap: 5px;
+  }
+  .split-opt {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .split-ico {
+    font-size: var(--t-body);
+  }
+  .split-name {
+    font-size: var(--t-micro);
+    letter-spacing: var(--track-caps);
+  }
+  #notice-stack,
+  #event-feed {
+    gap: 5px;
+  }
+  #exit-hint {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-inline: 9px;
+    font-size: var(--t-caption);
+  }
+  .feed-item,
+  #eco-toast {
+    padding: 5px 10px 6px;
+  }
+  :is(.feed-item, #eco-toast) b {
+    font-size: var(--t-value);
+  }
+  #jump-live {
+    padding: 4px 8px;
+  }
+  .jl-stats {
+    font-size: var(--t-small);
+  }
+  #slowmo-badge {
+    margin: 2px 0 0 6px;
+    padding: 2px 8px;
+  }
+  #tp-hud {
+    padding: 7px 9px;
+  }
+  .tp-speed-row {
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+  }
+  .tp-speed-val {
+    font-size: var(--t-heading);
+  }
+  .tp-speed-unit {
+    margin-left: 4px;
+  }
+  .tp-gear {
+    padding: 1px 5px;
+    font-size: var(--t-caption);
+  }
+  .tp-stats-grid {
+    gap: 4px;
+  }
+  .tp-stat-box {
+    padding: 3px 5px;
+  }
+  .tp-stat-box strong {
+    font-size: var(--t-small);
+  }
+  .tp-extra {
     display: none;
   }
-  #hud-frame #notice-stack {
-    grid-area: 1 / 1 / 3 / 2;
-    justify-self: start;
-    align-self: start;
+  #eco-hud {
+    width: 172px;
+    padding: 6px 8px;
+    font-size: var(--t-micro);
   }
-  #hud-frame #tp-hud {
-    grid-area: 5 / 1;
-    justify-self: start;
-    align-self: end;
+  .eco-row {
+    gap: 5px;
+    letter-spacing: var(--track-caps);
   }
-  #hud-frame #eco-hud,
-  #hud-frame #hud:not(.third-person) #eco-hud {
-    grid-area: 6 / 1;
+  .eco-row b {
+    font-size: var(--t-micro);
+  }
+  .eco-bar {
+    margin: 3px 0 5px;
+  }
+  .eco-wear {
+    gap: 4px;
+    padding-top: 5px;
+  }
+  #controls {
+    gap: 5px;
+  }
+  #tilt-overlay button {
+    right: 10px;
+    bottom: 10px;
+  }
+  #tilt-overlay #btn-flash-tilt {
+    bottom: 64px;
+  }
+}
+
+/* Телефон в портрете: всё друг под другом, низ — одной строкой.
+ *   заказ                  │ пауза
+ *   бейджи · развилка
+ *   лента (1fr) · подсказка · тост
+ *   состояние байка │ спидометр
+ *   кнопки (справа)  или  свет+камера │ джойстик
+ * В кокпите спидометра нет, состояние байка остаётся слева внизу. */
+@media (max-width: 680px) and (orientation: portrait) {
+  #hud-frame {
+    --hud-pad: 10px;
+    --hud-pad-y: 8px;
+    --hud-pad-bottom: 10px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
+    gap: 6px;
+  }
+  #order-hud,
+  #split-banner,
+  #tp-hud,
+  #eco-hud {
+    justify-self: stretch;
+  }
+  #order-hud {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  #status-badges {
+    grid-area: 2 / 1 / 3 / 4;
+  }
+  #split-banner {
+    grid-area: 3 / 1 / 4 / 4;
+  }
+  #notice-stack {
+    grid-area: 4 / 1 / 5 / 4;
+  }
+  #hint {
+    grid-area: 5 / 1 / 6 / 4;
+  }
+  #eco-toast {
+    grid-area: 6 / 1 / 7 / 4;
+  }
+  #tp-hud {
+    grid-area: 7 / 2 / 8 / 4;
+    padding: 6px 8px;
+  }
+  #eco-hud {
+    grid-area: 7 / 1;
+    align-self: stretch;
+    width: auto;
+  }
+  .tp-speed-row {
+    margin-bottom: 4px;
+    padding-bottom: 3px;
+  }
+  #controls {
+    grid-area: 8 / 1 / 9 / 4;
+  }
+  #controls.stick-mode {
+    grid-area: 8 / 1;
     justify-self: start;
-    align-self: end;
+  }
+  #stick {
+    grid-area: 8 / 2 / 9 / 4;
+  }
+}
+
+/* Узкий экран боком: подсказке съезда нет места, развилка важнее. */
+@media (max-width: 680px) and (orientation: landscape) {
+  #exit-hint {
+    display: none;
+  }
+  #split-banner {
+    gap: 3px;
+    padding: 4px 8px 5px;
+  }
+  .split-opt {
+    padding: 3px 6px;
+  }
+  .split-ico {
+    font-size: var(--t-small);
+  }
+}
+
+/* Телефон боком: высоты мало. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #hud-frame {
+    --hud-pad: 10px;
+    --hud-pad-y: 8px;
+    --hud-side: min(300px, 34vw);
+    gap: 6px;
+  }
+  #eco-hud {
     width: min(260px, 100%);
+  }
+  #jump-live {
+    display: none;
   }
 }

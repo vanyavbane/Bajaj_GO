@@ -15,6 +15,7 @@ import {
   icon,
   nothing,
   page,
+  swatch,
   tabs,
   tag,
 } from '@bajajgo/design';
@@ -105,16 +106,15 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
     <p class="customize-palette-status">${tag('Сезонный пропуск', 'warm')}
       <span>${unlocked ? 'Любой оттенок и расширенный набор цветов.' : 'Палитра откроется вместе с пропуском.'}</span>
     </p>
-    <div class="customize-swatches" role="group" aria-label="Сезонная палитра">
-      ${SEASON_COLORS.map(
-        (opt) => html`<button
-          type="button"
-          class="customize-swatch ${activeHex === opt.hex ? 'is-on' : ''} ${unlocked ? '' : 'is-locked'}"
-          style="background:${colorCss(opt.hex ?? 0)}"
-          title="${opt.name}${unlocked ? '' : ' · Сезонный пропуск'}"
-          aria-disabled=${unlocked ? nothing : 'true'}
-          @click=${unlocked ? () => onPick(opt.hex ?? 0) : nothing}
-        >${unlocked ? '' : html`<span class="customize-swatch-lock" aria-hidden="true">${icon('lock-fill')}</span>`}</button>`
+    <div class="ds-swatches" role="group" aria-label="Сезонная палитра">
+      ${SEASON_COLORS.map((opt) =>
+        swatch({
+          color: colorCss(opt.hex ?? 0),
+          title: `${opt.name}${unlocked ? '' : ' · Сезонный пропуск'}`,
+          on: activeHex === opt.hex,
+          locked: !unlocked,
+          onClick: () => onPick(opt.hex ?? 0),
+        })
       )}
     </div>
     <label class="customize-picker ${unlocked ? '' : 'is-locked'}">
@@ -343,7 +343,7 @@ export function renderBikeCustomization(
       aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
       body: html`<div class="customize-grid">
       <div class="customize-stage">
-        <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
+        <div id="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
         <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ' · не куплен'}</p>
       </div>
       <div class="customize-panel">${tabs(TAB_ITEMS, activeTab, bodies, (id) => {

@@ -274,14 +274,24 @@ export function tag(label: string, tone: 'plain' | 'warm' | 'warn' | 'good' = 'p
   return html`<wa-badge class="ds-tag ds-tag-${tone}" variant=${variant} appearance="outlined">${label}</wa-badge>`;
 }
 
-export function swatch(o: { color: string; title: string; on?: boolean; onClick: Click }): TemplateResult {
+export function swatch(o: {
+  color: string;
+  title: string;
+  on?: boolean;
+  locked?: boolean;
+  onClick: Click;
+}): TemplateResult {
   return html`<button
     type="button"
     class="ds-swatch ${o.on ? 'ds-swatch-on' : ''}"
     style="background:${o.color}"
     title=${o.title}
+    aria-label=${o.title}
+    ?disabled=${!!o.locked}
     @click=${o.onClick}
-  ></button>`;
+  >
+    ${o.locked ? icon('lock-fill') : ''}
+  </button>`;
 }
 
 export function swatchRow(label: string, items: Html): TemplateResult {

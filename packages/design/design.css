@@ -104,6 +104,7 @@
   --ds-radius: 2px;
   --ds-radius-xs: 1px;
   --ds-radius-round: 50%;
+  --ds-swatch-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 6px rgba(0, 0, 0, 0.35);
   --bf-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
   --z-fx: 6;
   --z-hud: 8;
@@ -163,7 +164,7 @@
 }
 
 /* =========================================================================
- * ТЕМА SHOELACE НА ТОКЕНАХ BF3
+ * ТЕМА WEB AWESOME НА ТОКЕНАХ BF3
  * -------------------------------------------------------------------------
  * Компоненты библиотеки (кнопки, бейджи, карточки, табы, поля, слайдеры,
  * уведомления) берут цвета, радиус и размеры отсюда. Шкалы: 05 — самый тёмный, 95 — самый светлый. Нейтральная шкала —
@@ -303,8 +304,6 @@ wa-badge[variant="neutral"] {
   color: var(--bf-text-dim);
 }
 
-/* Роли текста. Компоненты пакета берут их, разметка игры — тоже. */
-
 /* ---------- Кнопки ---------- */
 /* Экранные кнопки меню растягиваются на колонку. Лицо кнопки рисует Web Awesome. */
 wa-button.ds-button-primary,
@@ -320,7 +319,8 @@ wa-button.ds-button-danger::part(button) {
   width: 100%;
 }
 wa-button.ds-button-compact,
-wa-button.ds-button-choice {
+wa-button.ds-button-choice,
+:is(.ds-meter-act, .ds-act-btn) wa-button.ds-button {
   width: auto;
   margin: 0;
 }
@@ -332,9 +332,6 @@ wa-button.ds-button-choice {
 .ds-seg wa-button.ds-button::part(button) {
   width: 100%;
 }
-wa-icon {
-  vertical-align: -0.125em;
-}
 .ds-button-icon {
   display: inline-flex;
   align-items: center;
@@ -342,8 +339,6 @@ wa-icon {
   width: 1.1em;
   height: 1.1em;
   flex: 0 0 auto;
-  background: none;
-  color: inherit;
   font-size: 1.15em;
   line-height: 1;
 }
@@ -398,7 +393,6 @@ button.ds-icon-button:active {
   line-height: var(--lh-tight);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
-  color: var(--bf-text);
 }
 .ds-title wa-icon {
   font-size: 0.9em;
@@ -443,11 +437,6 @@ wa-callout.ds-callout {
   flex-wrap: wrap;
   gap: 4px;
 }
-.ds-seg .ds-button {
-  flex: 1 1 72px;
-  width: auto;
-  margin-top: 0;
-}
 
 .ds-inline {
   display: flex;
@@ -455,12 +444,10 @@ wa-callout.ds-callout {
   justify-content: space-between;
   gap: 10px;
   max-width: 480px;
-  margin: 0;
   padding: 8px 0;
   border-bottom: 1px solid var(--bf-line);
   font-size: var(--t-body);
   line-height: var(--lh-text);
-  text-align: left;
 }
 .ds-inline > span {
   min-width: 0;
@@ -468,9 +455,7 @@ wa-callout.ds-callout {
 .ds-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 12px 0;
-  text-align: left;
+  gap: var(--sp-4);
 }
 .ds-stats div {
   display: flex;
@@ -479,22 +464,19 @@ wa-callout.ds-callout {
   min-width: 0;
 }
 .ds-stats dt {
-  margin: 0;
   font-size: var(--t-small);
   line-height: var(--lh-tight);
 }
 .ds-stats dd {
   margin: 0;
-  font-size: var(--t-body);
+  font-size: var(--t-heading);
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-/* ---------- Списки, теги, карточки ---------- */
+/* ---------- Образцы цвета ---------- */
 
-wa-badge.ds-tag {
-  vertical-align: middle;
-}
 .ds-swatches {
   display: flex;
   align-items: center;
@@ -503,16 +485,29 @@ wa-badge.ds-tag {
   min-width: 0;
 }
 .ds-swatch {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  position: relative;
+  width: var(--swatch, 28px);
+  height: var(--swatch, 28px);
+  flex: none;
   padding: 0;
   border: 0;
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-swatch-shadow);
   cursor: pointer;
 }
 .ds-swatch-on {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--bf-signal);
   outline-offset: 2px;
+}
+.ds-swatch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  filter: grayscale(0.65);
+}
+.ds-swatch wa-icon {
+  color: var(--bf-text);
+  font-size: var(--t-body);
+  filter: drop-shadow(0 1px 2px #000);
 }
 
 /* ---------- Главное меню ---------- */
@@ -521,7 +516,6 @@ wa-badge.ds-tag {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 6px;
 }
 .ds-speed {
   display: flex;
@@ -530,9 +524,7 @@ wa-badge.ds-tag {
   align-items: flex-end;
 }
 .ds-speed span {
-  display: block;
   height: 4px;
-  border-radius: 0;
   background: linear-gradient(90deg, rgba(240, 180, 41, 0), var(--bf-signal));
 }
 .ds-speed span:nth-child(1) {
@@ -582,12 +574,6 @@ wa-button.ds-button > wa-badge {
 wa-tab-group.ds-tabs {
   display: block;
   margin: 8px 0 16px;
-}
-.ds-tab-body {
-  text-align: left;
-}
-.ds-tab-body .ds-field > span {
-  text-align: left;
 }
 
 .ds-slider {
@@ -669,11 +655,8 @@ wa-button.ds-choice::part(label) {
   gap: 2px;
   min-width: 0;
   flex: 1;
-  text-align: left;
 }
 .ds-choice-label {
-  font-size: var(--t-body);
-  font-weight: var(--w-semi);
   line-height: var(--lh-tight);
 }
 .ds-choice-desc {
@@ -690,9 +673,6 @@ wa-button.ds-choice::part(label) {
   grid-template-columns: repeat(2, 20px);
   grid-auto-rows: 20px;
   gap: 4px;
-}
-.ds-choice-keys wa-icon {
-  font-size: var(--t-body);
 }
 .ds-choice-keys span {
   display: flex;
@@ -742,28 +722,6 @@ wa-button.ds-choice::part(label) {
 
 /* ---------- Мобильная адаптация пакета ---------- */
 @media (max-width: 680px) {
-  .ds-logo-wrap {
-    justify-content: flex-start;
-  }
-  .ds-swatch {
-    width: 24px;
-    height: 24px;
-    flex: 0 0 24px;
-  }
-  .ds-seg .ds-button {
-    flex: 1 1 calc(50% - 4px);
-    white-space: normal;
-    word-break: break-word;
-    min-width: 0;
-  }
-  .ds-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .ds-inline,
-  .ds-field {
-    min-width: 0;
-  }
   .ds-inline > span {
     word-break: break-word;
   }
@@ -771,19 +729,6 @@ wa-button.ds-choice::part(label) {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-  }
-}
-
-/* Низкий ландшафт (телефон боком): кнопки меню в две колонки, «Начать заезд» — на всю ширину. */
-@media (orientation: landscape) and (max-height: 480px) {
-  .ds-logo-wrap {
-    margin-bottom: 0;
-  }
-}
-
-@media (max-width: 380px) {
-  .ds-choice-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -829,9 +774,6 @@ wa-button.ds-choice::part(label) {
 .ds-hub-brand {
   grid-area: 1 / 1;
 }
-.ds-hub-brand .ds-logo-wrap {
-  margin: 0;
-}
 .ds-hub-status {
   grid-area: 1 / 2;
   justify-self: end;
@@ -863,7 +805,6 @@ wa-button.ds-choice::part(label) {
   color: var(--bf-text);
   text-align: left;
   cursor: pointer;
-  font-family: var(--ds-font);
   transition: background 0.15s;
 }
 .ds-hub-go:hover,
@@ -877,7 +818,6 @@ wa-button.ds-choice::part(label) {
 }
 .ds-hub-go b {
   font-size: var(--t-heading);
-  font-weight: var(--w-bold);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
   line-height: 1;
@@ -898,7 +838,6 @@ wa-button.ds-choice::part(label) {
   color: var(--bf-text);
   text-align: left;
   cursor: pointer;
-  font-family: var(--ds-font);
   transition:
     background 0.15s,
     border-color 0.15s;
@@ -956,14 +895,12 @@ wa-button.ds-choice::part(label) {
 }
 .ds-hub-bike-name b {
   font-size: var(--t-title);
-  font-weight: var(--w-bold);
 }
 .ds-link {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  font-family: var(--ds-font);
   font-size: var(--t-small);
   font-weight: var(--w-semi);
   letter-spacing: var(--track-caps);
@@ -1009,9 +946,6 @@ wa-button.ds-choice::part(label) {
   padding: var(--sp-2) 0;
   list-style: none;
 }
-.ds-select-list > li {
-  margin: 0;
-}
 .ds-select {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1025,7 +959,6 @@ wa-button.ds-choice::part(label) {
   color: var(--bf-text);
   text-align: left;
   cursor: pointer;
-  font-family: var(--ds-font);
 }
 .ds-select:hover,
 .ds-select:focus-visible {
@@ -1093,7 +1026,6 @@ wa-button.ds-choice::part(label) {
   display: grid;
   grid-template-rows: var(--ds-bar-h) minmax(0, 1fr) auto;
   background: var(--ds-page-bg);
-  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   text-align: left;
 }
@@ -1117,7 +1049,6 @@ wa-button.ds-choice::part(label) {
   background: none;
   color: var(--bf-text);
   cursor: pointer;
-  font-family: var(--ds-font);
   font-size: var(--t-small);
   font-weight: var(--w-semi);
   letter-spacing: var(--track-caps);
@@ -1177,14 +1108,12 @@ wa-button.ds-choice::part(label) {
 /* Вкладки страницы (wa-tab-group в теле страницы — под верхней панелью). */
 .ds-page-body > wa-tab-group.ds-tabs {
   margin: 0;
+  --track-color: transparent;
+  --indicator-color: var(--bf-accent);
 }
 .ds-page-body > wa-tab-group.ds-tabs::part(nav) {
   padding: 0 var(--ds-pad);
   border-bottom: 1px solid var(--bf-line);
-}
-.ds-page-body > wa-tab-group.ds-tabs {
-  --track-color: transparent;
-  --indicator-color: var(--bf-accent);
 }
 .ds-page-body > wa-tab-group.ds-tabs wa-tab::part(tab) {
   padding: 14px 0 12px;
@@ -1244,7 +1173,6 @@ wa-button.ds-choice::part(label) {
   width: min(460px, 100vw);
   border-left: 1px solid var(--bf-line);
   background: var(--ds-sheet-bg);
-  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45);
   text-align: left;
@@ -1299,7 +1227,8 @@ wa-button.ds-choice::part(label) {
 .ds-meter.bad {
   color: var(--bf-danger);
 }
-.ds-meter-icon {
+.ds-meter-icon,
+.ds-act-icon {
   font-size: var(--t-value);
   color: var(--bf-text-dim);
 }
@@ -1330,10 +1259,6 @@ wa-button.ds-choice::part(label) {
   color: var(--bf-text-dim);
   font-size: var(--t-small);
 }
-.ds-meter-act wa-button.ds-button {
-  width: auto;
-  margin: 0;
-}
 /* Строки с действием (тюнинг). */
 .ds-acts {
   display: flex;
@@ -1356,10 +1281,6 @@ wa-button.ds-choice::part(label) {
   border-left-color: var(--bf-ok);
   background: linear-gradient(90deg, rgba(127, 201, 127, 0.08), transparent 70%);
 }
-.ds-act-icon {
-  font-size: var(--t-value);
-  color: var(--bf-text-dim);
-}
 .ds-act.on .ds-act-icon {
   color: var(--bf-ok);
 }
@@ -1377,9 +1298,7 @@ wa-button.ds-choice::part(label) {
   font-size: var(--t-small);
 }
 .ds-act-btn wa-button.ds-button {
-  width: auto;
   min-width: 104px;
-  margin: 0;
 }
 .ds-sheet-head .ds-kicker {
   margin: 0 0 6px;
@@ -1407,30 +1326,16 @@ wa-button.ds-choice::part(label) {
   border-top: 1px solid var(--bf-line);
 }
 .ds-sheet-foot wa-button.ds-button {
-  width: 100%;
   margin: 0;
 }
-.ds-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
-}
-/* Цифры в шторке крупные: это то, ради чего её открыли. */
-.ds-sheet .ds-stats {
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-4);
-}
-.ds-sheet .ds-stats dd {
-  font-size: var(--t-heading);
-  line-height: 1.05;
-}
-
-/* Мини-графики заезда. */
+.ds-pair,
 .ds-trends {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--sp-2);
 }
+
+/* Мини-графики заезда. */
 .ds-trend {
   min-width: 0;
   margin: 0;
@@ -1499,7 +1404,6 @@ wa-button.ds-choice::part(label) {
   background: linear-gradient(90deg, transparent 40%, rgba(5, 8, 12, 0.35));
 }
 #overlay.mode-sheet.live .ds-sheet {
-  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
@@ -1521,9 +1425,6 @@ wa-button.ds-choice::part(label) {
       rgba(5, 8, 12, 0.2) 74%,
       rgba(5, 8, 12, 0.55) 100%
     );
-  }
-  .ds-hub-brand {
-    grid-area: 1 / 1;
   }
   .ds-hub-brand .ds-logo {
     font-size: 38px;
@@ -1556,7 +1457,6 @@ wa-button.ds-choice::part(label) {
   }
   .ds-hub-foot {
     grid-area: 1 / 1;
-    justify-self: end;
     align-self: start;
   }
   .ds-hub-foot small {
@@ -1633,7 +1533,7 @@ wa-button.ds-choice::part(label) {
     padding: 16px 20px;
     gap: var(--sp-3);
   }
-  .ds-sheet .ds-stats dd {
+  .ds-stats dd {
     font-size: var(--t-title);
   }
   .ds-sheet-foot {
@@ -1692,8 +1592,6 @@ wa-button.ds-choice::part(label) {
     display: none;
   }
   .ds-hub-bike {
-    grid-area: 3 / 1;
-    display: flex;
     gap: 2px;
     padding-top: var(--sp-2);
     min-width: 0;
@@ -1714,9 +1612,6 @@ wa-button.ds-choice::part(label) {
   .ds-hub-bike-name .ds-link {
     flex: 0 0 auto;
   }
-  .ds-hub-bike .ds-stats {
-    display: none;
-  }
   .ds-sheet {
     width: min(420px, 60vw);
   }
@@ -1727,7 +1622,7 @@ wa-button.ds-choice::part(label) {
     padding: 12px 20px;
     gap: var(--sp-3);
   }
-  .ds-sheet .ds-stats dd {
+  .ds-stats dd {
     font-size: var(--t-title);
   }
   .ds-sheet-foot {

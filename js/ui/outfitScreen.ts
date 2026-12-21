@@ -4,7 +4,7 @@
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
 import * as THREE from 'three';
-import { button, html, icon, page } from '@bajajgo/design';
+import { button, html, page, swatch } from '@bajajgo/design';
 import { outfitParts } from '../outfitRig.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
@@ -254,18 +254,13 @@ function drawOutfit(): void {
             return html`
             <fieldset class="outfit-cat">
               <legend class="outfit-cat-title">${cat.label} <span class="outfit-cat-ach">${cat.achName}: ${achievementRoman(lvl)}</span></legend>
-              <div class="outfit-swatches">
+              <div class="ds-swatches outfit-swatches">
                 ${OUTFIT_COLORS.map((c, i) => {
                   const unlocked = i === 0 || lvl >= i;
                   const need = i === 0 ? '' : ` (ур. ${i} «${cat.achName}»)`;
                   const title = unlocked ? c.name : `${c.name}${need}`;
                   const on = current[cat.id] === c.hex;
-                  return html`
-                  <button class="outfit-swatch ${on ? 'is-on' : ''} ${unlocked ? '' : 'is-locked'}"
-                    title=${title} aria-label=${title} ?disabled=${!unlocked} @click=${() => pick(cat.id, c.hex)}>
-                    <span style="background:${c.hex}"></span>
-                    ${unlocked ? '' : html`<i class="outfit-lock" aria-hidden="true">${icon('lock-fill')}</i>`}
-                  </button>`;
+                  return swatch({ color: c.hex, title, on, locked: !unlocked, onClick: () => pick(cat.id, c.hex) });
                 })}
               </div>
             </fieldset>`;
@@ -273,7 +268,7 @@ function drawOutfit(): void {
         </div>
         <div class="outfit-right">
           <div class="outfit-preview-wrap">
-            <canvas id="outfit-preview-canvas" class="outfit-preview-canvas"></canvas>
+            <canvas id="outfit-preview-canvas"></canvas>
           </div>
         </div>
       </div>`,

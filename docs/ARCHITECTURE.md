@@ -2,7 +2,7 @@
 
 Разметка каркаса — в `index.html`. Кнопки, панели, меню и списки отдаёт пакет
 `@bajajgo/design`: `js/ui/` и `js/economy/` импортируют его функции и собирают
-из них шаблоны `lit` (правила — docs/STYLE.md, «Пакет оформления»). `css/game.css` держит HUD и карточки содержимого, не второй набор кнопок.
+из них шаблоны `lit` (правила — docs/STYLE.md, «Пакет оформления»). `css/hud.css` держит HUD заезда, `css/game.css` — содержимое экранов.
 Цвета и метрики интерфейса заданы токенами `--bf-*` в `packages/design/design.css`;
 `--ds-*` оставлены алиасами на них, чтобы не ломать старую разметку.
 `#hud.third-person` (класс ставит `js/camera/follow.ts`) переставляет левую колонку:
@@ -382,7 +382,7 @@ lat в другой точке = G.roads.carry(lat, s)   // через стык 
   Цикл суток и дождь работают везде.
 - **Камера.** Крен считается от кривизны курса `roadCurvature` и на прямой, и на съезде.
   Усиливается в горах и сглаживается ~6/с. Работает в кокпите и третьем лице.
-- **UI и сохранение.** `#biome-banner` ~2.1 с при выборе локации.
+- **UI и сохранение.** Въезд в локацию — плашка в ленте событий (`announceBiome` в `js/biome.ts`).
   В меню — полоска «биом · варианты развилки · километры до неё», в паузе —
   строка «Локация». Ключи: `bajajGO_biomeKm`, `bajajGO_currentBiome`,
   `bajajGO_visitCounts`, `bajajGO_pendingBiome`, `bajajGO_biomePlan`.
@@ -814,7 +814,7 @@ overheads показывают постер. Загрузка асинхронн
 | Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.ts`; сами звуки/тоны через `G.audio` |
 | Звук, шины и замена файлов | `js/audio/`, `js/engine/sound/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
 | Передачи, обороты и тахометр | `js/engine/ride/gearbox.ts`, `G.gearbox` в `js/state.ts`, шаг в `js/loop/index.ts`, шкалы в `js/camera/dashboard.ts`; обороты в `G.audio.update({ rpmFrac, gear })` |
-| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
+| Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `pushFeed` из `js/traffic/contact.ts`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.ts` |
 | Авария: падение гонщика и байка | физика `js/engine/ride/ragdoll.ts`, сцена и фазы `ride`/`crash`/`dead` в `js/crash/`, камера `js/camera/crash.ts`, окно итогов в `js/ui/run.ts` |

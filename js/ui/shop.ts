@@ -188,7 +188,7 @@ export function renderShop(): void {
   }
   let paint: Html = '';
   if (previewBike.swatches && previewBike.swatches.length) {
-    paint = html`<div class="shop-paint">${swatchRow(
+    paint = swatchRow(
       'Окраска',
       previewBike.swatches.map((s) =>
         swatch({
@@ -198,7 +198,7 @@ export function renderShop(): void {
           onClick: () => repaint(s.hex),
         })
       )
-    )}</div>`;
+    );
   }
 
   showScreen(
@@ -213,7 +213,7 @@ export function renderShop(): void {
       <ul class="ds-select-list shop-list" aria-label="Мотоциклы">${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
-          <div id="shop-preview" class="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
+          <div id="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
         </div>
         <div class="shop-model">
           <div><p class="ds-kicker">${previewBike.typeLabel}${previewOwned ? ' · в гараже' : ''}</p><h3>${previewBike.name}</h3></div>

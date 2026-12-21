@@ -19,7 +19,7 @@ import { G } from '../state.js';
 import { hideScreen, showScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
 import { resetAmbulance } from '../ambulance/index.js';
-import { biomeState, resetBiomeRun, showBiomeBanner, updateBiome } from '../biome.js';
+import { biomeState, announceBiome, resetBiomeRun, updateBiome } from '../biome.js';
 import { creditSeasonPassDistance, resetRunSeasonPass } from '../seasonPass.js';
 import { creditRunBiomeDistance, resetRunPlayerStats, savePlayerStats } from '../playerStats.js';
 import { creditRunMileage, resetRunMileage } from '../mileage.js';
@@ -97,7 +97,7 @@ export function startGame(): void {
   resetRunSeasonPass();
   G.laneAssistTarget = null;
   updateBiome(0);
-  if (biomeState) showBiomeBanner(BIOMES[biomeState.dominant] ?? BIOMES[0]);
+  if (biomeState) announceBiome(BIOMES[biomeState.dominant] ?? BIOMES[0]);
   $('jump-live').hidden = true;
   $('badge-beam').hidden = true;
   $('badge-oncoming').hidden = true;
