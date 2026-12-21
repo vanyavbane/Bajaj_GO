@@ -6,17 +6,17 @@ import { weather } from './weather.js';
 import { clamp, lerp, smoothstep } from './engine/math.js';
 import { paintEnvironment } from './render/environment.js';
 import { cloudMat, cloudNodes, stormCloudGroup, stormCloudMat, stormClouds, syncCloudInstances } from './clouds.js';
-import { biomeState, junctionView } from './biome.js';
+import { junctionView } from './biome.js';
 import { fogEnabled, fogRangeScale } from './graphics.js';
 import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight } from './sky.js';
 
 export let playerInTunnel: boolean;
 
-export let tunnelBiomeWeight: number | undefined;
-
 export let todIsNight: boolean;
 
-const TUNNEL_BIOME = biomeIndexOf('tunnel');
+const TUNNEL = biomeIndexOf('tunnel');
+const FIELD = biomeIndexOf('field');
+const CITY = biomeIndexOf('city');
 
 interface TodPalette {
   top: THREE.Color;
@@ -116,10 +116,12 @@ export function initAtmosphere(): void {
   let _biomeCloudScale = 1;
   let _biomeField = 0;
 
-  function blendBiomeAtmosphere(playerS: number): void {
+  function blendBiomeAtmosphere(playerS: number, roof: number): void {
     const w = G.roads.weights(playerS);
-    const fieldIndex = (BIOMES || []).findIndex((b) => b.id === 'field');
-    const w1 = fieldIndex >= 0 ? w[fieldIndex] || 0 : 0;
+    // Тёмное небо тоннеля — только под сводом. На развязке без стен небо нейтральное, городское.
+    const open = Math.max(0, w[TUNNEL] - roof);
+    w[TUNNEL] -= open;
+    w[CITY] += open;
     const mix = (target: THREE.Color, key: BiomeColorKey): void => {
       let r = 0;
       let g = 0;
@@ -151,7 +153,7 @@ export function initAtmosphere(): void {
     }
     if (_biomeFogMul <= 0) _biomeFogMul = 1;
     if (_biomeCloudScale <= 0) _biomeCloudScale = 1;
-    _biomeField = w1;
+    _biomeField = w[FIELD];
   }
 
   G.todCycleTime = 0.38;
@@ -199,24 +201,24 @@ export function initAtmosphere(): void {
     // Звуковое окружение читает тот же флаг, что и иконка времени суток.
     todIsNight = isNightish(G.todCycleTime);
 
-    let inTunnel = false;
+    let shortTunnel = false;
     for (const ms of G.megaStructures) {
       if (ms.visible === false) continue;
       if (
         ms.userData.type === 'tunnel' &&
         Math.abs(playerS - (ms.userData.s as number)) < (ms.userData.length as number) * 0.55
       ) {
-        inTunnel = true;
+        shortTunnel = true;
         break;
       }
     }
-    // Биом «Тоннель» — полноценный закрытый тоннель (не короткая структура).
-    const tunnelW = biomeState && biomeState.weights ? biomeState.weights[TUNNEL_BIOME] || 0 : 0;
-    if (tunnelW > 0.45) inTunnel = true;
+    const roof = G.roads.roof(playerS);
+    const shade = shortTunnel ? 1 : roof;
+    playerInTunnel = shade > 0.45;
 
     // В тоннеле дождь не идёт (крыша/потолок), но влажность на выезде гасим плавно через weather.
     const wcRaw = clamp(weather.cloud, 0, 1);
-    const wc = wcRaw * (1 - clamp((tunnelW - 0.1) / 0.5, 0, 1));
+    const wc = wcRaw * (1 - clamp((roof - 0.1) / 0.5, 0, 1));
 
     _skyTop.copy(pA.top).lerp(pB.top, t);
     _skyMid.copy(pA.mid).lerp(pB.mid, t);
@@ -224,7 +226,7 @@ export function initAtmosphere(): void {
     _fogCol.copy(pA.fog).lerp(pB.fog, t);
 
     // Локация накладывает свой оттенок поверх времени суток.
-    blendBiomeAtmosphere(playerS);
+    blendBiomeAtmosphere(playerS, roof);
     _skyTop.multiply(_tintTop);
     _skyMid.multiply(_tintMid);
     _skyBot.multiply(_tintBot);
@@ -268,11 +270,8 @@ export function initAtmosphere(): void {
     hemiLight.groundColor.copy(pA.hemiGround).lerp(pB.hemiGround, t);
 
     const baseSunInt = lerp(pA.sunInt, pB.sunInt, t);
-    sunLight.intensity = inTunnel ? baseSunInt * 0.25 : baseSunInt * (1 - 0.5 * wc);
-    hemiLight.intensity = inTunnel ? 0.35 : lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc);
-
-    playerInTunnel = inTunnel;
-    tunnelBiomeWeight = tunnelW;
+    sunLight.intensity = baseSunInt * lerp(1 - 0.5 * wc, 0.25, shade);
+    hemiLight.intensity = lerp(lerp(pA.hemiInt, pB.hemiInt, t) * (1 + 0.18 * wc), 0.35, shade);
 
     const px = G.bikeRoot.position.x;
     const pz = G.bikeRoot.position.z;
@@ -296,7 +295,7 @@ export function initAtmosphere(): void {
     const sunAngle = (G.todCycleTime + 0.115) * Math.PI * 2;
     const sunLift = Math.sin(sunAngle) * 140 + 35;
     const moonLift = -Math.sin(sunAngle) * 140 + 35;
-    const tunnelHide = clamp((tunnelW - 0.2) / 0.5, 0, 1);
+    const tunnelHide = clamp((roof - 0.2) / 0.5, 0, 1);
     sunBody.position.set(px + Math.cos(sunAngle) * 180, sunLift, pz - 260);
     sunBody.visible = sunLift > -10 && tunnelHide < 0.98;
     moonBody.position.set(px - Math.cos(sunAngle) * 180, moonLift, pz - 260);

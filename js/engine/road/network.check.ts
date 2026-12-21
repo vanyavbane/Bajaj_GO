@@ -452,6 +452,48 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   }
 }
 
+/* ---------- Стыки: трафик видит через них и встречные через них едут ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });
+  const host = net.firstRoad();
+  net.layInterchange(host.id);
+  const straight = host.junctions.find((j) => j.kind === 'continue')!;
+  const end = straight.endS;
+  const next = straight.to;
+
+  // Встречная: назад через стык на прошлое шоссе, мировая точка не прыгает.
+  const over: Ride = { roadId: next.id, s: 3, lat: -4 };
+  const back = net.retreat(over, 10);
+  assert(
+    back.roadId === host.id && Math.abs(back.s - (end - 7)) < 1e-6,
+    `встречная за стыком: ${JSON.stringify(back)}`
+  );
+  const seamGap = Math.hypot(host.embed(end, -4).x - next.embed(0, -4).x, host.embed(end, -4).z - next.embed(0, -4).z);
+  assert(seamGap < 0.05, `стык разошёлся на ${seamGap.toFixed(3)} м`);
+  assert(net.retreat({ roadId: host.id, s: 3, lat: -4 }, 10).s < 0, 'до первого шоссе дорог нет');
+
+  // Точка впереди: метры хода по кускам совпадают с тем, куда приедет машина.
+  const reach = (from: Ride, dir: 1 | -1, look: number): void => {
+    const path = net.lookAlong(from, dir, look);
+    const goal = dir > 0 ? net.advance(from, look).ride : net.retreat(from, look);
+    const last = path[path.length - 1]!;
+    assert(path.length === 2 && last.roadId === goal.roadId, `кусков ${path.length}, последний ${last.roadId}`);
+    const metres = last.at + (goal.s - last.s) * dir;
+    // На клине съезд повёрнут к шоссе: у точек с разным lat метры расходятся сантиметров на тридцать.
+    assert(Math.abs(metres - look) < 0.5, `до цели ${metres.toFixed(2)} м вместо ${look}`);
+  };
+  const outer = targetLat(net, { roadId: host.id, s: end - 20, lat: 0 }, true);
+  reach({ roadId: host.id, s: end - 20, lat: outer }, 1, 45);
+  reach({ roadId: next.id, s: 20, lat: -4 }, -1, 45);
+  const zone = net.zoneOf(host.id)!;
+  const onExit: Ride = { roadId: host.id, s: zone.goreS - 20, lat: 0 };
+  reach({ ...onExit, lat: targetLat(net, onExit, true) }, 1, 45);
+  const ramp = host.divergeHere()!.ramp;
+  const merge = ramp.junctions.find((j) => j.kind === 'merge')!;
+  reach({ roadId: ramp.id, s: merge.rampEnd - 20, lat: 0 }, 1, 45);
+  log('стыки в обе стороны: ok');
+}
+
 /* ---------- Развязка как место: одно правило для игры и полотна ---------- */
 {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });

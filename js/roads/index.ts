@@ -14,6 +14,7 @@
  *   geometry.ts  — точка, высота, уклон, сечение, перенос lat
  *   lanes.ts     — полосы и разметка
  *   biomes.ts    — веса биомов вдоль маршрута
+ *   roof.ts      — свод тоннеля над дорогой
  *   junctions.ts — ближайшая развязка, зоны развязок, вантовый мост
  *   space.ts     — свободное место у чужого асфальта, дороги вне маршрута
  *   anchor.ts    — якорь: объект на дороге (трамплин, эстакада, остановка)
@@ -37,6 +38,7 @@ import { reset, step } from './drive.js';
 import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry.js';
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
 import { directionAt, marks, nearestLane, randomWithLane, withLanes } from './lanes.js';
+import { roof, shellAt } from './roof.js';
 import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
 import { clear, offRoute } from './space.js';
 import { world } from './world.js';
@@ -89,6 +91,10 @@ export function initRoads(): void {
     mkadWeight,
     embankmentWeight,
     nominalWidth: NOMINAL_WIDTH,
+
+    /* Свод тоннеля (roof.ts): на развязке его нет. */
+    roof,
+    shellAt,
 
     /* Развязки и мосты (junctions.ts): куда что не ставить. */
     interchange,

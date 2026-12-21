@@ -5,7 +5,7 @@ import type { WeatherState } from './game-state.d.ts';
 import { G } from './state.js';
 import { playThunder, setRain } from './audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
-import { playerInTunnel, tunnelBiomeWeight } from './atmosphere.js';
+import { playerInTunnel } from './atmosphere.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -280,7 +280,7 @@ export function updateWeather(dt: number): void {
   }
 
   // Расписание и молнии живут только в активном заезде.
-  const inTunnel = !!(playerInTunnel || (tunnelBiomeWeight || 0) > 0.45);
+  const inTunnel = !!playerInTunnel;
 
   // В тоннеле дождь и молнии не запускаются, а дорога постепенно подсыхает.
   if (G.started && !G.ended && !G.paused && !G.uiModal) {

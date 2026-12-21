@@ -120,6 +120,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   // Контакт с миром: биом (мост/тоннель/горы/МКАД), реальный уклон дороги, обочина и ветер.
   const loc = G.roads.locate(G.playerS);
   const bMix = loc.road.biome(loc.s);
+  const roof = G.roads.roof(G.playerS);
   const roadGrade = clamp(G.roads.slope(G.playerS), -0.3, 0.3);
   const edgeMin = Number.isFinite(roadEdgeMin) ? roadEdgeMin : -ROAD_EDGE;
   const edgeMax = Number.isFinite(roadEdgeMax) ? roadEdgeMax : ROAD_EDGE;
@@ -129,6 +130,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     biomeTo: (BIOMES[bMix.to] || BIOMES[0]).id,
     biomeT: bMix.t,
     weatherWet: weather.wet,
+    roof,
     grade: roadGrade,
     curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
     s: G.playerS,
@@ -249,7 +251,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   }
 
   score(dt);
-  tickRunStats(dt, BIOMES[bMix.t < 0.5 ? bMix.from : bMix.to]?.id === 'tunnel');
+  tickRunStats(dt, roof > 0.5);
   if (!isWalker) spinOwnWheels(forwardMeters);
 }
 

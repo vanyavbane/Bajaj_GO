@@ -476,18 +476,6 @@ export interface AdManagerApi {
   update: (dt: number) => void;
 }
 
-/** Состояние биомной системы: где игрок и какие локации смешиваются. */
-export interface BiomeState {
-  current: number;
-  next: number;
-  t: number;
-  dominant: number;
-  weights: number[];
-  cityWeight: number;
-  mkadWeight: number;
-  id: string;
-}
-
 /** Состояние развилки: выбор ветки в реальном времени. */
 
 export interface BiomeTransition {
@@ -695,6 +683,8 @@ export interface RoadsApi {
   /** Можно ли поставить «Больницу» в точке: поля, горы и вантовый мост не подходят. */
   hospitalAllowed: (s: number) => boolean;
   poiAllowed: (s: number) => boolean;
+  roof: (s: number) => number;
+  shellAt: (road: Road, s: number) => number;
   cityWeight: (s: number) => number;
   mkadWeight: (s: number) => number;
   embankmentWeight: (s: number) => number;

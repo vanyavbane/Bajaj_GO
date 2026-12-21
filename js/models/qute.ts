@@ -3,6 +3,7 @@ import { G } from '../state.js';
 import { box, cylinder } from '../geom.js';
 import { ARCH_GAP, addBody } from './vehicles/kit.js';
 import { plateFor } from './plate.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../bike.js';
 
 export let yuraTuningGroup: THREE.Group;
@@ -296,6 +297,13 @@ export function buildQuteExterior() {
 
   yuraTuningGroup.add(splitter, diffuser, wingBlade, lightBar);
   quteExteriorGroup.add(yuraTuningGroup);
+
+  // Отдельными остаются только части, которые крутят, прячут или перекрашивают по ссылке.
+  mergeStatic(yuraTuningGroup, { keep: yuraFlames });
+  for (const wheel of quteWheels) mergeStatic(wheel);
+  mergeStatic(quteExteriorGroup, {
+    keep: [yuraTuningGroup, quteSmokedDeflectorExt, quteWindshieldExtMesh, ...quteWheels, ...quteFrontPivots],
+  });
 
   return { quteWindshieldExtMesh, quteSmokedDeflectorExt };
 }

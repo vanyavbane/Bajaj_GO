@@ -35,6 +35,7 @@ import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { selectedBike } from '../catalog.js';
 import { crashGame } from '../ui/run.js';
 import { placeOnNetwork } from '../road.js';
+import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
@@ -43,7 +44,6 @@ const BLOCK_LOOK_M = 34;
 const LANE_CHANGE_SPEED = 3.4;
 const SHOULDER_OFFSET_M = 1.1;
 const PLAYER_CORRIDOR_M = 80;
-const SAME_LANE_M = 1.6;
 const LIGHTS_OFF = { left: 0, right: 0 };
 
 interface Ambulance {
@@ -126,24 +126,9 @@ function tryChangeLane(a: Ambulance, lanes: RoadLane[]): boolean {
   return true;
 }
 
-function blockerAhead(a: Ambulance): { car: TrafficCar; gap: number } | null {
-  let best: { car: TrafficCar; gap: number } | null = null;
-  let bestGap = Infinity;
-  for (const car of G.trafficPool) {
-    if (!car.active || car.roadId !== a.roadId) continue;
-    // Уже сбитая машина не блокер: она летит на обочину и там остаётся.
-    if (car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down') continue;
-    if (Math.abs(car.lateralOffset - a.lateralOffset) > SAME_LANE_M) continue;
-    const ahead = car.roadS - a.roadS;
-    if (ahead <= 0 || ahead > BLOCK_LOOK_M + car.model.halfLength) continue;
-    const gap = ahead - car.model.halfLength - a.model.halfLength;
-    if (gap < bestGap) {
-      bestGap = gap;
-      best = { car, gap };
-    }
-  }
-  return best;
-}
+/** Блокер — машина впереди в полосе скорой. Уже сбитая не в счёт: она летит на обочину и там остаётся. */
+const blockerAhead = (a: Ambulance) =>
+  leaderOf(a, 1, BLOCK_LOOK_M, ({ oncoming }) => oncoming.phase !== 'tumble' && oncoming.phase !== 'down');
 
 /** Выбивает блокера с полосы: кувырок на обочину, машина остаётся лежать. */
 function knockBlocker(car: TrafficCar): void {
