@@ -19,8 +19,6 @@ export interface BiomeSurfaceSpec {
   bumpAmpM: number;
   /** Пространственная частота неровностей, рад/м. */
   bumpFreqRadM: number;
-  /** Закрыто от дождя (тоннель): под колёсами сухо даже в ливень. */
-  sheltered: boolean;
   kind: SurfaceKind;
 }
 
@@ -31,7 +29,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 1.5,
     bumpAmpM: 0.006,
     bumpFreqRadM: 0.8,
-    sheltered: false,
     kind: 'asphalt',
   },
   field: {
@@ -40,7 +37,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 6.5,
     bumpAmpM: 0.009,
     bumpFreqRadM: 0.9,
-    sheltered: false,
     kind: 'asphalt',
   },
   forest: {
@@ -49,7 +45,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 1.0,
     bumpAmpM: 0.011,
     bumpFreqRadM: 1.1,
-    sheltered: false,
     kind: 'asphalt',
   },
   mountain: {
@@ -58,7 +53,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 5.0,
     bumpAmpM: 0.01,
     bumpFreqRadM: 1.2,
-    sheltered: false,
     kind: 'asphalt',
   },
   mkad: {
@@ -67,7 +61,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 3.0,
     bumpAmpM: 0.004,
     bumpFreqRadM: 0.5,
-    sheltered: false,
     kind: 'highway',
   },
   embankment: {
@@ -76,7 +69,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 5.5,
     bumpAmpM: 0.008,
     bumpFreqRadM: 0.9,
-    sheltered: false,
     kind: 'asphalt',
   },
   cable_bridge: {
@@ -85,7 +77,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 10.5,
     bumpAmpM: 0.018,
     bumpFreqRadM: 0.42,
-    sheltered: false,
     kind: 'bridge',
   },
   tunnel: {
@@ -94,7 +85,6 @@ export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
     crosswindMs: 0.0,
     bumpAmpM: 0.003,
     bumpFreqRadM: 0.4,
-    sheltered: true,
     kind: 'tunnel',
   },
 };
@@ -105,7 +95,6 @@ const SHOULDER_SURFACE: BiomeSurfaceSpec = {
   crosswindMs: 0,
   bumpAmpM: 0.032,
   bumpFreqRadM: 2.2,
-  sheltered: false,
   kind: 'shoulder',
 };
 
@@ -116,6 +105,8 @@ export interface WorldContactQuery {
   biomeT?: number;
   /** Влажность погоды снаружи, 0…1. */
   weatherWet: number;
+  /** Насколько дорога здесь под сводом, 0…1: под ним сухо даже в ливень. */
+  roof?: number;
   /** Продольный уклон дороги (sin θ ≈ dy/ds): >0 подъём, <0 спуск. */
   grade: number;
   /** Кривизна дороги (1/R), рад/м. */
@@ -157,9 +148,8 @@ export function worldContactAt(q: WorldContactQuery, wheelbaseM = 1.38): WorldCo
   let bumpFreqRadM = lerp(a.bumpFreqRadM, b.bumpFreqRadM, t);
   const baseWind = lerp(a.crosswindMs, b.crosswindMs, t);
 
-  // Тоннель защищает от дождя: влажность под колёсами плавно падает до 0 на въезде.
-  const shelter = lerp(a.sheltered ? 1 : 0, b.sheltered ? 1 : 0, t);
-  const wet = clamp(q.weatherWet, 0, 1) * (1 - shelter);
+  // Свод защищает от дождя: влажность под колёсами плавно падает до 0 на въезде.
+  const wet = clamp(q.weatherWet, 0, 1) * (1 - clamp(q.roof ?? 0, 0, 1));
 
   // Обочина: гравий/грунт с резким падением сцепления, ростом сопротивления качению и тряской.
   const sh = clamp(q.shoulderFrac ?? 0, 0, 1);

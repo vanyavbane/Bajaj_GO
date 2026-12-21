@@ -8,7 +8,7 @@ import { updateLiveDecor } from './decor/live.js';
 import { resetMegaStructures } from './structures.js';
 import { resetCableBridge, updateCableBridge } from './decor/cableBridge.js';
 import { updateEmbankment } from './decor/embankment.js';
-import type { BiomeState, BiomeTransition } from './game-state.d.ts';
+import type { BiomeTransition } from './game-state.d.ts';
 import type { ShoulderProfile } from './engine/road/shoulder.js';
 
 export let shoulderProfile: ShoulderProfile;
@@ -16,8 +16,6 @@ export let shoulderProfile: ShoulderProfile;
 export let biomeTransition: BiomeTransition | null;
 
 export let biomeDominant: number;
-
-export let biomeState: BiomeState | null;
 
 export let junctionView: 0 | 1;
 
@@ -154,19 +152,8 @@ function splitInfo(): SplitInfo | null {
 
 export function updateBiome(dt: number): void {
   G.roads.step(dt);
-  const weights = G.roads.weights(G.playerS);
   const mix = G.roads.route.biome(G.playerS);
   const dominant = mix.t < 0.5 ? mix.from : mix.to;
-  biomeState = {
-    current: mix.from,
-    next: mix.to,
-    t: mix.t,
-    dominant,
-    weights,
-    cityWeight: G.roads.cityWeight(G.playerS),
-    mkadWeight: G.roads.mkadWeight(G.playerS),
-    id: BIOMES[dominant].id,
-  };
   biomeDominant = dominant;
   biomeTransition = {
     active: G.started && !G.ended && mix.from !== mix.to && mix.t > 0.001 && mix.t < 0.999,
@@ -179,7 +166,7 @@ export function updateBiome(dt: number): void {
   const ix = G.roads.interchange();
   junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
 
-  updateTerrainTint(weights);
+  updateTerrainTint(G.roads.weights(G.playerS));
   updateSplitBanner(splitInfo());
 
   updateLiveDecor(dt);
@@ -226,7 +213,6 @@ export function onBiomeEntered(biome: number): void {
 /* ---------- Инициализация ---------- */
 export function initBiome(): void {
   shoulderProfile = SHOULDER;
-  biomeState = null;
   junctionView = 0;
   biomeTransition = { active: false, from: 0, to: 0, t: 0 };
   G.laneAssistTarget = null;

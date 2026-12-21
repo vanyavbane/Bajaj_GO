@@ -11,15 +11,11 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import type { roadPlace } from './place.js';
-import { BIOMES } from '../engine/world/biomes.js';
 
 type RoadPlace = ReturnType<typeof roadPlace>;
 type SinkFn = (kind: string, matrix: THREE.Matrix4) => void;
 
-const TUNNEL_ID = (): number => (BIOMES || []).findIndex((b: { id: string }) => b.id === 'tunnel');
 const STEP = 10; // шаг сегмента оболочки, м
-/** Оболочка кончается порталом за столько метров до развязки. */
-const JUNCTION_GAP_M = 30;
 const LAMP_STEP = 18; // шаг ламп, м
 
 function detailLevel(): number {
@@ -35,9 +31,6 @@ function detailLevel(): number {
 }
 
 export function initTunnelDecor(): void {
-  const tunnelIndex = TUNNEL_ID();
-  if (tunnelIndex < 0) return;
-
   const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.86, metalness: 0.08 }, extra));
   const mats = {
@@ -133,17 +126,10 @@ export function initTunnelDecor(): void {
     put('tunnel:' + kindName, placeAt(rp, s, lat, y, sx, sy, sz, yawOff).clone());
   }
 
-  /** Вес тоннеля. Развязка всегда под открытым небом: стены перегородили бы съезд, а свод лёг бы на мост. */
-  function tunnelWeight(rp: RoadPlace, s: number): number {
-    if (G.roads.net.inJunction(rp.road, s, JUNCTION_GAP_M)) return 0;
-    const mix = rp.mix(s);
-    return (mix.from === tunnelIndex ? 1 - mix.t : 0) + (mix.to === tunnelIndex ? mix.t : 0);
-  }
-
   function addPortal(put: SinkFn, rp: RoadPlace, s: number): void {
     const det = detailLevel();
     // Портал — на первом и последнем сегменте оболочки.
-    const covered = (at: number) => tunnelWeight(rp, at) >= 0.5;
+    const covered = (at: number) => G.roads.shellAt(rp.road, at) >= 0.5;
     if (!covered(s) || (covered(s - STEP) && covered(s + STEP))) return;
     const eL = rp.edge(s, -1);
     const eR = rp.edge(s, 1);
@@ -202,7 +188,7 @@ export function initTunnelDecor(): void {
     // Skip if no tunnel influence nearby
     let hasTunnel = false;
     for (let s = from; s <= to; s += STEP) {
-      if (tunnelWeight(rp, s) > 0.02) {
+      if (G.roads.shellAt(rp.road, s) > 0.02) {
         hasTunnel = true;
         break;
       }
@@ -213,7 +199,7 @@ export function initTunnelDecor(): void {
     let guard = 0;
     for (let s = start; s <= to + 0.001; s += STEP) {
       if (++guard > 120) break;
-      const w = tunnelWeight(rp, s);
+      const w = G.roads.shellAt(rp.road, s);
       if (w <= 0.02) continue;
 
       // Portal at boundary

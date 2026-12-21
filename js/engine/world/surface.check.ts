@@ -1,10 +1,14 @@
 import { assert } from '../check.ts';
 import { BIOME_SURFACES, worldContactAt } from './surface.ts';
 
-// 1. Тоннель всегда сухой и безветренный даже в ливень снаружи.
+// 1. Под сводом всегда сухо, на развязке тоннеля свода нет — дождь достаёт.
+const atJunction = worldContactAt({ biomeFrom: 'tunnel', weatherWet: 1, grade: 0, curvature: 0, s: 200 });
+assert(atJunction.wet === 1, `без свода дождь достаёт до дороги: wet=${atJunction.wet}`);
+// Тоннель и безветренный даже в ливень снаружи.
 const inTunnel = worldContactAt({
   biomeFrom: 'tunnel',
   weatherWet: 1,
+  roof: 1,
   grade: 0,
   curvature: 0,
   s: 200,
@@ -54,6 +58,7 @@ const midEntry = worldContactAt({
   biomeTo: 'tunnel',
   biomeT: 0.5,
   weatherWet: 1,
+  roof: 0.5,
   grade: 0,
   curvature: 0,
   s: 10,

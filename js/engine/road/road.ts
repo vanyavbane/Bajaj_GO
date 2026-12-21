@@ -15,7 +15,7 @@ import { smoothstep } from './path.ts';
 import type { PathPoint, PathPose, RoadPath } from './path.ts';
 import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
 import type { AuxLane } from './auxLanes.ts';
-import type { AnyJunction, Crossing } from './junction.ts';
+import type { AnyJunction, Continue, Crossing } from './junction.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
 export type RoadKind = 'highway' | 'ramp';
@@ -142,6 +142,12 @@ export abstract class Road {
   /** Въезд съезда на эту дорогу (разгонная полоса), если есть. */
   mergeHere(): Merge | null {
     for (const j of this.links) if (j.kind === 'merge' && j.host === this) return j;
+    return null;
+  }
+
+  /** Стык «прямо», с которого дорога начинается: за ним прошлое шоссе. */
+  entry(): Continue | null {
+    for (const j of this.links) if (j.kind === 'continue' && j.to === this) return j;
     return null;
   }
 

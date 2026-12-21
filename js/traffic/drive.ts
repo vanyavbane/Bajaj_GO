@@ -151,44 +151,57 @@ export function faceTraffic(car: TrafficCar, flow: number, dt: number): void {
   car.heading += turn * Math.min(1, dt * 2.4);
 }
 
-/** Сдвиг машины по её дороге. Попутные проходят стыки через сеть, встречные кончаются в начале дороги. */
+/** Сдвиг машины по сети: попутные вперёд через узлы, встречные назад через стык «прямо». False — дорога кончилась. */
 export function moveAlongNetwork(car: TrafficCar, ds: number): boolean {
   const net = G.roads.net;
-  if (ds >= 0) {
-    const moved = net.advance({ roadId: car.roadId, s: car.roadS, lat: car.lateralOffset }, ds);
-    if (moved.events.length) {
-      // Номера полос на новой дороге свои: машина садится в ближайшую.
-      car.laneIdx = -1;
-      car.targetLaneIdx = -1;
-      car.changingLane = false;
-    }
-    car.roadId = moved.ride.roadId;
-    car.roadS = moved.ride.s;
-    car.lateralOffset = moved.ride.lat;
-    // Развязку впереди ещё не положили: дорога кончилась, машина уходит из вида.
-    return car.roadS <= net.get(car.roadId).length;
+  const ride = { roadId: car.roadId, s: car.roadS, lat: car.lateralOffset };
+  const moved = ds >= 0 ? net.advance(ride, ds).ride : net.retreat(ride, -ds);
+  if (moved.roadId !== car.roadId) {
+    // Номера полос на новой дороге свои: машина садится в ближайшую.
+    car.laneIdx = -1;
+    car.targetLaneIdx = -1;
+    car.changingLane = false;
   }
-  car.roadS += ds;
-  return car.roadS > 0;
+  car.roadId = moved.roadId;
+  car.roadS = moved.s;
+  car.lateralOffset = moved.lat;
+  // Развязку впереди ещё не положили или дорога началась здесь: машина уходит из вида.
+  return moved.s > 0 && moved.s <= net.get(moved.roadId).length;
 }
 
 /** Машины в одной полосе, если их оси ближе этого, метры. */
-const SAME_LANE_M = 1.6;
+export const SAME_LANE_M = 1.6;
+/** Запас поиска на половины длин двух самых длинных машин, метры. */
+const LONGEST_PAIR_M = 14;
+
+/** Кто едет: машина трафика или скорая. */
+type Follower = Pick<TrafficCar, 'roadId' | 'roadS' | 'lateralOffset'> & { model: { halfLength: number } };
 
 /**
- * Ближайшая машина впереди в той же полосе той же дороги и зазор до неё
- * между бамперами. Впереди — по ходу полосы: у встречных s убывает.
- * Null — до FOLLOW_LOOK_M впереди свободно.
+ * Ближайшая машина впереди в той же полосе и зазор до неё между бамперами.
+ * Впереди — по ходу полосы (у встречных s убывает) и через узлы сети: лидер
+ * за концом шоссе или уже на съезде тоже виден. Null — до `look` метров свободно.
  */
-export function leaderOf(car: TrafficCar, flow: number): { car: TrafficCar; gap: number } | null {
+export function leaderOf(
+  me: Follower,
+  flow: 1 | -1,
+  look = FOLLOW_LOOK_M,
+  counts: (other: TrafficCar) => boolean = () => true
+): { car: TrafficCar; gap: number } | null {
+  const path = G.roads.net.lookAlong(
+    { roadId: me.roadId, s: me.roadS, lat: me.lateralOffset },
+    flow,
+    look + LONGEST_PAIR_M
+  );
   let best: TrafficCar | null = null;
-  let bestGap = Infinity;
+  let bestGap = look;
   for (const other of G.trafficPool) {
-    if (other === car || !other.active || other.roadId !== car.roadId) continue;
-    if (Math.abs(other.lateralOffset - car.lateralOffset) > SAME_LANE_M) continue;
-    const ahead = flow < 0 ? car.roadS - other.roadS : other.roadS - car.roadS;
-    if (!(ahead > 0) || ahead > FOLLOW_LOOK_M + 10) continue;
-    const gap = ahead - car.model.halfLength - other.model.halfLength;
+    if (other === me || !other.active || !counts(other)) continue;
+    const on = path.find((stretch) => stretch.roadId === other.roadId);
+    if (!on || Math.abs(other.lateralOffset - on.lat) > SAME_LANE_M) continue;
+    const ahead = on.at + (other.roadS - on.s) * flow;
+    if (!(ahead > 0)) continue;
+    const gap = ahead - me.model.halfLength - other.model.halfLength;
     if (gap < bestGap) {
       bestGap = gap;
       best = other;

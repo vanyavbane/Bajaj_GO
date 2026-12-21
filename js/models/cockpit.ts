@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, plane } from '../geom.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 import { accentMat, dashTex, tankMat } from '../bike.js';
 import { windowLitMat } from '../roadside/models.js';
@@ -16,21 +17,13 @@ export let quteCockpitGroup: THREE.Group;
 
 export let pulsarCockpitGroup: THREE.Group;
 
-export let dominarCockpitTankGroup: THREE.Group;
-
 export let dominarCockpitGroup: THREE.Group;
 
-export let boxerCockpitTankGroup: THREE.Group;
-
 export let boxerCockpitGroup: THREE.Group;
-
-export let bikeCockpitTankGroup: THREE.Group;
 
 export let bikeCockpitHandlebarGroup: THREE.Group;
 
 export let bikeCockpitGroup: THREE.Group;
-
-export let avengerCockpitTankGroup: THREE.Group;
 
 export let avengerCockpitGroup: THREE.Group;
 
@@ -295,14 +288,13 @@ export function buildCockpits() {
   const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
 
   /* ---------- базовый кокпит Pulsar ---------- */
-  bikeCockpitTankGroup = childGroup(bikeCockpitGroup);
-  addBoxes(bikeCockpitTankGroup, [
+  pulsarCockpitGroup = childGroup(bikeCockpitGroup);
+  addBoxes(pulsarCockpitGroup, [
     [0.92, 0.34, 0.95, tankMat, 0, -0.78, -0.82, -0.15],
     [0.72, 0.22, 0.52, tankMat, 0, -0.66, -1.16, -0.25],
   ]);
-  addCyl(bikeCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.605, -0.9, Math.PI / 2);
+  addCyl(pulsarCockpitGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.605, -0.9, Math.PI / 2);
 
-  pulsarCockpitGroup = childGroup(bikeCockpitGroup);
   addBoxes(pulsarCockpitGroup, [
     [0.56, 0.34, 0.28, tankMat, 0, -0.66, -1.28, -0.18],
     [0.42, 0.06, 0.04, accentMat, 0, -0.5, -1.38, -0.22],
@@ -327,7 +319,7 @@ export function buildCockpits() {
   addBox(bikeCockpitGroup, 1.12, 0.055, 0.06, M.chrome, 0, -0.24, -0.92);
   bikeCockpitHandlebarGroup = childGroup(bikeCockpitGroup);
   for (const s of SIDES) {
-    addBoxes(bikeCockpitTankGroup, [
+    addBoxes(pulsarCockpitGroup, [
       [0.04, 0.1, 0.48, accentMat, s * 0.465, -0.74, -0.94, -0.12, 0, s * 0.16],
       [0.02, 0.06, 0.3, M.mattePlastic, s * 0.47, -0.78, -0.78, -0.12, 0, s * 0.16],
     ]);
@@ -350,15 +342,14 @@ export function buildCockpits() {
 
   /* ---------- Boxer ---------- */
   boxerCockpitGroup = childGroup(bikeCockpitGroup);
-  boxerCockpitTankGroup = childGroup(boxerCockpitGroup);
-  addBoxes(boxerCockpitTankGroup, [
+  addBoxes(boxerCockpitGroup, [
     [0.84, 0.3, 0.86, tankMat, 0, -0.8, -0.82, -0.12],
     [0.7, 0.16, 0.34, tankMat, 0, -0.69, -1.18, -0.22],
   ]);
-  addCyl(boxerCockpitTankGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.62, -0.88, Math.PI / 2);
+  addCyl(boxerCockpitGroup, 0.07, 0.07, 0.035, M.chrome, 0, -0.62, -0.88, Math.PI / 2);
   addBox(boxerCockpitGroup, 1.22, 0.05, 0.06, M.chrome, 0, -0.1, -0.74);
   for (const s of SIDES) {
-    addBoxes(boxerCockpitTankGroup, [
+    addBoxes(boxerCockpitGroup, [
       [0.025, 0.06, 0.5, accentMat, s * 0.425, -0.76, -0.9, -0.12],
       [0.015, 0.025, 0.5, M.chrome, s * 0.447, -0.7, -0.9, -0.12],
     ]);
@@ -374,19 +365,18 @@ export function buildCockpits() {
 
   /* ---------- Dominar ---------- */
   dominarCockpitGroup = childGroup(bikeCockpitGroup);
-  dominarCockpitTankGroup = childGroup(dominarCockpitGroup);
-  addBoxes(dominarCockpitTankGroup, [
+  addBoxes(dominarCockpitGroup, [
     [1.0, 0.42, 0.98, tankMat, 0, -0.8, -0.82, -0.14],
     [0.78, 0.2, 0.5, tankMat, 0, -0.66, -1.18, -0.26],
   ]);
   for (const s of SIDES) {
-    addBoxes(dominarCockpitTankGroup, [
+    addBoxes(dominarCockpitGroup, [
       [0.09, 0.34, 0.76, tankMat, s * 0.5, -0.78, -0.86, -0.14, s * 0.1],
       [0.035, 0.07, 0.56, accentMat, s * 0.545, -0.7, -0.9, -0.14, s * 0.1],
       [0.03, 0.16, 0.3, M.mattePlastic, s * 0.52, -0.82, -0.82, -0.14],
     ]);
   }
-  addCyl(dominarCockpitTankGroup, 0.075, 0.075, 0.04, M.chrome, 0, -0.575, -0.9, Math.PI / 2);
+  addCyl(dominarCockpitGroup, 0.075, 0.075, 0.04, M.chrome, 0, -0.575, -0.9, Math.PI / 2);
   addBoxes(dominarCockpitGroup, [
     [0.7, 0.26, 0.24, tankMat, 0, -0.58, -1.34, -0.22],
     [0.56, 0.05, 0.03, M.drlMat, 0, -0.46, -1.45, -0.22],
@@ -396,17 +386,16 @@ export function buildCockpits() {
 
   /* ---------- Avenger ---------- */
   avengerCockpitGroup = childGroup(bikeCockpitGroup);
-  avengerCockpitTankGroup = childGroup(avengerCockpitGroup);
-  addBoxes(avengerCockpitTankGroup, [
+  addBoxes(avengerCockpitGroup, [
     [0.9, 0.36, 0.72, tankMat, 0, -0.78, -0.92, -0.14],
     [0.78, 0.26, 0.44, tankMat, 0, -0.69, -1.18, -0.24],
     [0.6, 0.12, 0.26, tankMat, 0, -0.62, -1.35, -0.3],
     [0.03, 0.03, 0.84, M.chrome, 0, -0.59, -0.95, -0.14],
   ]);
-  addCyl(avengerCockpitTankGroup, 0.085, 0.085, 0.04, M.chrome, 0, -0.59, -0.95, Math.PI / 2);
+  addCyl(avengerCockpitGroup, 0.085, 0.085, 0.04, M.chrome, 0, -0.59, -0.95, Math.PI / 2);
   addBox(avengerCockpitGroup, 0.5, 0.05, 0.06, M.chrome, 0, -0.1, -0.66);
   for (const s of SIDES) {
-    addBoxes(avengerCockpitTankGroup, [
+    addBoxes(avengerCockpitGroup, [
       [0.025, 0.08, 0.72, accentMat, s * 0.46, -0.74, -0.98, -0.14],
       [0.02, 0.025, 0.6, M.chrome, s * 0.475, -0.67, -0.98, -0.14],
     ]);
@@ -426,25 +415,27 @@ export function buildCockpits() {
   // Хром-ободки круглых приборов (видны только при hudStyle === 'round').
   roundDashBezelGroup = childGroup(bikeCockpitGroup);
   addTorus(roundDashBezelGroup, 0.119, 0.009, M.chrome, -0.145, -0.375, -0.807, -0.22, 0, 0, 6, 22);
-  roundDashBezelGroup.userData.odoBezel = addTorus(
-    roundDashBezelGroup,
-    0.104,
-    0.009,
-    M.chrome,
-    0.131,
-    -0.375,
-    -0.807,
-    -0.22,
-    0,
-    0,
-    6,
-    22
-  );
+  addTorus(roundDashBezelGroup, 0.104, 0.009, M.chrome, 0.131, -0.375, -0.807, -0.22, 0, 0, 6, 22);
   roundDashBezelGroup.visible = false;
 
   quteSteeringWheelPivot = new THREE.Group();
   quteYuraInteriorNeon = new THREE.Group();
   const quteCockpitWindshieldMesh = buildQuteCockpit(quteDashMat);
+
+  // Каждая группа, которую показывают отдельно или крутят, склеивается сама по себе.
+  const bikeGroups = [
+    pulsarCockpitGroup,
+    bikeCockpitHandlebarGroup,
+    boxerCockpitGroup,
+    dominarCockpitGroup,
+    avengerCockpitGroup,
+    roundDashBezelGroup,
+    tuneBikeWindshieldCockpit,
+  ];
+  const quteGroups = [quteSteeringWheelPivot, quteYuraInteriorNeon];
+  for (const group of [...bikeGroups, ...quteGroups]) mergeStatic(group);
+  mergeStatic(bikeCockpitGroup, { keep: [...bikeGroups, tuneBikeMasterCylCockpit] });
+  mergeStatic(quteCockpitGroup, { keep: [...quteGroups, quteCockpitWindshieldMesh] });
 
   return { tuneBikeWindshieldCockpit, tuneBikeMasterCylCockpit, quteCockpitWindshieldMesh };
 }

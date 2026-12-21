@@ -231,8 +231,8 @@ function carsNear(actor: Actor): TrafficCar[] {
   return near;
 }
 
-/** Биомы, где сразу за кромкой стена или перила. */
-const WALLED = new Set<string>(['tunnel', 'cable_bridge', 'embankment']);
+/** Биомы, где сразу за кромкой перила. Стены тоннеля — отдельно, по своду. */
+const WALLED = new Set<string>(['cable_bridge', 'embankment']);
 
 /** Место тела на дороге: сдвиг вдоль и поперёк от прошлой точки. */
 function trackRoad(actor: Actor): ReturnType<typeof G.roads.embed> {
@@ -257,7 +257,8 @@ function meetBarriers(actor: Actor, at: ReturnType<typeof G.roads.embed>): void 
   const edge = G.roads.edge(s, side);
   const here = G.roads.locate(s);
   const mix = here.road.biome(here.s);
-  const walled = WALLED.has(BIOMES[mix.t < 0.5 ? mix.from : mix.to]?.id ?? '');
+  const walled =
+    WALLED.has(BIOMES[mix.t < 0.5 ? mix.from : mix.to]?.id ?? '') || G.roads.shellAt(here.road, here.s) >= 0.5;
   const past = (lat - edge) * side - (walled ? WALL_M : SHOULDER_M);
   if (past > 0) hitWall(body, -side * at.rx, -side * at.rz, past);
 

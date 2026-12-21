@@ -12,14 +12,10 @@ import {
 import { buildQuteExterior, quteWheels } from './models/qute.js';
 import {
   avengerCockpitGroup,
-  avengerCockpitTankGroup,
   bikeCockpitHandlebarGroup,
-  bikeCockpitTankGroup,
   boxerCockpitGroup,
-  boxerCockpitTankGroup,
   buildCockpits,
   dominarCockpitGroup,
-  dominarCockpitTankGroup,
   pulsarCockpitGroup,
   roundDashBezelGroup,
 } from './models/cockpit.js';
@@ -119,10 +115,6 @@ function showCockpit(bike: BikeStats): void {
   boxerCockpitGroup.visible = isBoxer;
   avengerCockpitGroup.visible = isAvenger;
   dominarCockpitGroup.visible = isDominar;
-  bikeCockpitTankGroup.visible = isPulsar;
-  boxerCockpitTankGroup.visible = isBoxer;
-  avengerCockpitTankGroup.visible = isAvenger;
-  dominarCockpitTankGroup.visible = isDominar;
   // Цифровая и аналоговая приборки рисуются в один dashTex, меняется только ободок.
   roundDashBezelGroup.visible = bike.hudStyle === 'round';
 }

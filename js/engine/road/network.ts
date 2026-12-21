@@ -39,6 +39,11 @@ export interface Ride {
   lat: number;
 }
 
+/** Кусок пути впереди: дорога, точка входа на ней и метры хода до этой точки. */
+export interface Stretch extends Ride {
+  at: number;
+}
+
 export interface HandoffEvent extends Handoff {
   kind: Exclude<JunctionKind, 'crossing'>;
   from: string;
@@ -349,6 +354,49 @@ export class RoadNetwork {
       if (!moved) break;
     }
     return { ride: cur, events };
+  }
+
+  /**
+   * Ход против дороги: так едут встречные. Стык «прямо» возвращает на прошлое шоссе.
+   * Назад ехать некуда — s уходит ниже нуля.
+   */
+  retreat(ride: Ride, ds: number): Ride {
+    let cur: Ride = { ...ride, s: ride.s - ds };
+    while (cur.s < 0) {
+      const seam = this.get(cur.roadId).entry();
+      if (!seam) break;
+      cur = { ...cur, roadId: seam.from.id, s: seam.endS + cur.s };
+    }
+    return cur;
+  }
+
+  /**
+   * Дороги, по которым пройдут ближайшие `look` метров хода: по дороге или против неё.
+   * У каждой — точка входа в её кадре и метры хода до неё.
+   */
+  lookAlong(ride: Ride, dir: 1 | -1, look: number): Stretch[] {
+    const out: Stretch[] = [{ ...ride, at: 0 }];
+    if (dir < 0) {
+      // retreat возвращает на дорогу за стыком: точка входа — её конец у стыка.
+      let cur = out[0] as Stretch;
+      while (cur.at + cur.s < look) {
+        const seam = this.get(cur.roadId).entry();
+        if (!seam) break;
+        cur = { roadId: seam.from.id, s: seam.endS, lat: cur.lat, at: cur.at + cur.s };
+        out.push(cur);
+      }
+      return out;
+    }
+    for (const event of this.advance(ride, look).events) {
+      const from = out[out.length - 1] as Stretch;
+      out.push({
+        roadId: event.to,
+        s: event.hold.toS,
+        lat: from.lat + event.hold.shift,
+        at: from.at + event.hold.fromS - from.s,
+      });
+    }
+    return out;
   }
 
   /** Куда можно уехать с дороги вперёд: съезд, шоссе после въезда, продолжение прямо. */
