@@ -40,8 +40,6 @@ interface SplitDom {
   head: HTMLElement | null;
   left: HTMLElement | null;
   right: HTMLElement | null;
-  leftKey: HTMLElement | null;
-  rightKey: HTMLElement | null;
   leftIco: HTMLElement | null;
   rightIco: HTMLElement | null;
   leftName: HTMLElement | null;
@@ -51,7 +49,6 @@ interface SplitDom {
 interface SplitInfo {
   straight: number;
   exit: number;
-  side: number;
   exiting: boolean;
   decided: boolean;
 }
@@ -87,8 +84,6 @@ function splitEls(): SplitDom | null {
     head: q('.split-head'),
     left: q('.split-opt.left'),
     right: q('.split-opt.right'),
-    leftKey: q('.split-opt.left .split-key'),
-    rightKey: q('.split-opt.right .split-key'),
     leftIco: q('.split-opt.left .split-ico'),
     leftName: q('.split-opt.left .split-name'),
     rightIco: q('.split-opt.right .split-ico'),
@@ -97,10 +92,7 @@ function splitEls(): SplitDom | null {
   return splitDom;
 }
 
-/**
- * Баннер развязки: положение «прямо / съезд» соответствует реальной стороне
- * отхода ветки (для левого съезда съезд слева, прямо справа).
- */
+/** Баннер развязки: слева прямо, справа съезд — как полосы на дороге. */
 function updateSplitBanner(info: SplitInfo | null): void {
   const els = splitEls();
   if (!els) return;
@@ -109,26 +101,23 @@ function updateSplitBanner(info: SplitInfo | null): void {
     lastSplitKey = '';
     return;
   }
-  const key = `${info.straight}|${info.exit}|${info.side}|${info.exiting ? 1 : 0}|${info.decided ? 1 : 0}`;
+  const key = `${info.straight}|${info.exit}|${info.exiting ? 1 : 0}|${info.decided ? 1 : 0}`;
   if (key === lastSplitKey) return;
   lastSplitKey = key;
 
-  const leftExit = info.side === -1;
-  const leftBiome = BIOMES[leftExit ? info.exit : info.straight];
-  const rightBiome = BIOMES[leftExit ? info.straight : info.exit];
-  if (els.leftKey) els.leftKey.textContent = leftExit ? '↖ СЪЕЗД' : '↑ ПРЯМО';
-  if (els.rightKey) els.rightKey.textContent = leftExit ? '↑ ПРЯМО' : '↗ СЪЕЗД';
-  if (els.leftIco) els.leftIco.setAttribute('name', leftBiome.icon);
-  if (els.leftName) els.leftName.textContent = leftBiome.short;
-  if (els.rightIco) els.rightIco.setAttribute('name', rightBiome.icon);
-  if (els.rightName) els.rightName.textContent = rightBiome.short;
+  const straight = BIOMES[info.straight];
+  const exit = BIOMES[info.exit];
+  if (els.leftIco) els.leftIco.setAttribute('name', straight.icon);
+  if (els.leftName) els.leftName.textContent = straight.short;
+  if (els.rightIco) els.rightIco.setAttribute('name', exit.icon);
+  if (els.rightName) els.rightName.textContent = exit.short;
   if (els.left) {
-    els.left.style.setProperty('--opt-accent', hexColor(leftBiome.accent));
-    els.left.classList.toggle('active', leftExit ? info.exiting : !info.exiting);
+    els.left.style.setProperty('--opt-accent', hexColor(straight.accent));
+    els.left.classList.toggle('active', !info.exiting);
   }
   if (els.right) {
-    els.right.style.setProperty('--opt-accent', hexColor(rightBiome.accent));
-    els.right.classList.toggle('active', leftExit ? !info.exiting : info.exiting);
+    els.right.style.setProperty('--opt-accent', hexColor(exit.accent));
+    els.right.classList.toggle('active', info.exiting);
   }
   if (els.head) els.head.textContent = info.decided ? 'Путь выбран' : 'Развилка';
   els.root.hidden = false;
@@ -158,7 +147,6 @@ function splitInfo(): SplitInfo | null {
   return {
     straight: ix.straight,
     exit: ix.exit,
-    side: ix.zone.branch.side,
     exiting: !!ix.exiting,
     decided: ix.goreIn < 0,
   };

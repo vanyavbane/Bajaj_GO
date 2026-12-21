@@ -11,15 +11,13 @@
  */
 
 import { BIOMES } from '../world/biomes.ts';
-import { RAMP_LANE_WIDTH, goreOf } from './auxLanes.ts';
-import { branchForZone } from './branch.ts';
-import type { BranchSpec } from './branch.ts';
-import { layInterchange, rampBlend } from './interchange.ts';
-import type { Interchange } from './interchange.ts';
+import { goreOf } from './auxLanes.ts';
+import { exitForZone, layInterchange, rampBlend } from './interchange.ts';
+import type { ExitSpec, Interchange } from './interchange.ts';
 import { Continue, Crossing } from './junction.ts';
 import { Diverge, Merge } from './rampLink.ts';
-import { wavyPath } from './path.ts';
-import type { PathStart } from './path.ts';
+import { Path, wavyPath } from './path.ts';
+import type { PathPiece, PathStart } from './path.ts';
 import { makeProfile } from './profile.ts';
 import { BIOME_FADE_M, Highway, Ramp } from './road.ts';
 import { biomeChoices, visitAfter } from './plan.ts';
@@ -33,16 +31,16 @@ const CALM_M = 300;
 const BRIDGE_AFTER_M = 150;
 /** Длина пролёта вантового моста. */
 const BRIDGE_SPAN_M = 600;
-/** Хвост шоссе после горба моста: на нём биом сменяется на биом прямого хода. */
+/** Хвост шоссе после развязки: на нём биом сменяется на биом прямого хода. */
 const TAIL_M = BIOME_FADE_M + 50;
 
 /**
  * Зона — шоссе и его развязка. Что шоссе знает о развязке ещё до того, как она
- * положена, и вопросы о ней в метрах s этого шоссе. Игра не складывает числа
- * геометрии сама: «где нос клина», «где кончается горб», «какой отрезок занят
- * развязкой» — здесь.
+ * положена, в метрах s этого шоссе. Игра не складывает числа геометрии сама:
+ * «где нос клина», «какой отрезок занят развязкой» — здесь, а где мост, знает
+ * узел пересечения (Road.crossings).
  *
- *   divergeS ── клин и полоса торможения ── goreS (нос) ── crossS (мост) ── humpEndS ── endS
+ *   divergeS ── клин и полоса торможения ── goreS (нос) ── мост ── clearS ── endS
  */
 export class Zone {
   readonly road: Highway;
@@ -51,67 +49,51 @@ export class Zone {
   readonly biome: number;
   readonly visits: number[];
   readonly choice: ZoneChoice;
-  /** s на шоссе, где начинается полоса торможения. */
+  /** Начало клина полосы торможения. */
   readonly divergeS: number;
-  /** s на шоссе, где оно кончается и начинается продолжение прямо. */
-  readonly endS: number;
-  /** Тип развилки этой зоны (правый 90°, Y-развилка, правый/левый 45°). */
-  readonly branch: BranchSpec;
-  /** Геометрия развязки в её собственном кадре (interchange.ts). */
+  /** Геометрия развязки, метры от начала клина (interchange.ts). */
   readonly ix: Interchange;
   /** Съезд, B, продолжение и узлы — когда развязку положили. */
   laid: LaidZone | null = null;
 
-  constructor(f: Omit<Zone, 'laid' | 'goreS' | 'crossS' | 'humpEndS' | 'span' | 'nose' | 'describe'>) {
+  constructor(f: Pick<Zone, 'road' | 'zone' | 'biome' | 'visits' | 'choice' | 'divergeS' | 'ix'>) {
     this.road = f.road;
     this.zone = f.zone;
     this.biome = f.biome;
     this.visits = f.visits;
     this.choice = f.choice;
     this.divergeS = f.divergeS;
-    this.endS = f.endS;
-    this.branch = f.branch;
     this.ix = f.ix;
   }
 
   /** Нос клина: здесь кончается асфальт между ходом и съездом, здесь решается, куда едет байк. */
   get goreS(): number {
-    return this.divergeS + this.ix.rampGoreS;
+    return this.divergeS + this.ix.goreS;
   }
 
-  /** Середина моста над шоссе B. */
-  get crossS(): number {
-    return this.divergeS + this.ix.aCrossS;
+  /** Развязка кончилась: мост позади, шоссе снова на земле и само по себе. */
+  get clearS(): number {
+    return this.divergeS + this.ix.clearS;
   }
 
-  /** Конец горба моста: дальше шоссе снова на земле. */
-  get humpEndS(): number {
-    return this.crossS + this.ix.humpHalf;
+  /** Конец шоссе: дальше продолжение прямо. */
+  get endS(): number {
+    return this.road.length;
   }
 
-  /** Отрезок шоссе, занятый развязкой: от начала клина до конца горба, с запасом. */
-  span(margin = 0): { from: number; to: number } {
-    return { from: this.divergeS - margin, to: this.humpEndS + margin };
-  }
-
-  /**
-   * Точка указателя на носу клина: чуть за концом асфальта, посередине зазора
-   * между ходом шоссе и полосой торможения (справа или слева). lat — от оси шоссе.
-   */
+  /** Точка указателя на носу клина: чуть за концом асфальта, посередине зазора. lat — от оси шоссе. */
   nose(): { s: number; lat: number } {
     const sec = this.road.section(this.goreS - 1);
     const gore = goreOf(sec);
-    if (gore) return { s: this.goreS + 3, lat: (gore.from + gore.to) * 0.5 };
-    const lat = this.branch.side === -1 ? sec.coreLeft - 1.7 : sec.coreRight + 1.7;
-    return { s: this.goreS + 3, lat };
+    return { s: this.goreS + 3, lat: gore ? (gore.from + gore.to) * 0.5 : sec.coreRight + 1.7 };
   }
 
   describe(): string {
     const id = (b: number) => BIOMES[b]?.id ?? String(b);
     const f = (v: number) => v.toFixed(0);
     return (
-      `зона ${this.zone} [${this.branch.kind}], ${id(this.biome)} → прямо ${id(this.choice.straight)} / съезд ${id(this.choice.exit)}` +
-      ` · отход @${f(this.divergeS)}, клин @${f(this.goreS)}, мост @${f(this.crossS)}, горб до @${f(this.humpEndS)}, конец @${f(this.endS)}` +
+      `зона ${this.zone} [${this.ix.spec.kind}], ${id(this.biome)} → прямо ${id(this.choice.straight)} / съезд ${id(this.choice.exit)}` +
+      ` · отход @${f(this.divergeS)}, клин @${f(this.goreS)}, свободно с @${f(this.clearS)}, конец @${f(this.endS)}` +
       (this.laid ? '' : ' (не положена)')
     );
   }
@@ -124,13 +106,15 @@ export interface LaidZone {
   next: Highway;
   diverge: Diverge;
   merge: Merge;
-  crossing: Crossing | null;
+  crossing: Crossing;
   onward: Continue;
 }
 
 /** Где начинается шоссе и где на нём отход его развязки. */
 export interface HighwaySpec {
   start: PathStart;
+  /** Подход до прямой: B приходит к развязке не всегда прямо. Лежит внутри `calmUntil`. */
+  lead?: readonly PathPiece[];
   biome: number;
   visits: number[];
   zone: number;
@@ -138,8 +122,8 @@ export interface HighwaySpec {
   calmUntil: number;
   /** Желаемый отход своей развязки, метры от начала. */
   divergeS: number;
-  /** Явный тип развилки (если не задан, выбирается детерминированно по номеру зоны). */
-  branch?: BranchSpec;
+  /** Тип развязки. Не задан — по номеру зоны. */
+  exit?: ExitSpec;
 }
 
 const PROFILES = BIOMES.map((biome) => makeProfile(biome.road.x, biome.road.y));
@@ -174,32 +158,34 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
   const bridged = BIOMES[biome]?.id === 'cable_bridge';
   const bridge = bridged ? { from: calmUntil + BRIDGE_AFTER_M, to: calmUntil + BRIDGE_AFTER_M + BRIDGE_SPAN_M } : null;
   const divergeAt = Math.max(spec.divergeS, calmUntil + CALM_M * 2 + 100, bridge ? bridge.to + CALM_M : 0);
-  const fx = Math.sin(start.heading);
-  const fz = -Math.cos(start.heading);
-  const origin: PathStart = { x: start.x + fx * divergeAt, z: start.z + fz * divergeAt, heading: start.heading };
-  const branch = spec.branch ?? branchForZone(zone);
+  const lead = spec.lead ? Path.build(start, spec.lead) : null;
+  const straightFrom = lead ? lead.length : 0;
+  const base = lead ? lead.pose(straightFrom) : { ...start, fx: Math.sin(start.heading), fz: -Math.cos(start.heading) };
+  const origin: PathStart = {
+    x: base.x + base.fx * (divergeAt - straightFrom),
+    z: base.z + base.fz * (divergeAt - straightFrom),
+    heading: base.heading,
+  };
   const ix = layInterchange({
+    spec: spec.exit ?? exitForZone(zone),
     origin,
-    aRightEdge: halfWidth(biome),
-    bRightEdge: halfWidth(choice.exit),
+    aRight: halfWidth(biome),
+    bRight: halfWidth(choice.exit),
     bRightLane: rightLaneOffset(choice.exit),
-    rampWidth: branch.rampLanes * RAMP_LANE_WIDTH,
-    branch,
   });
-  const crossU = divergeAt + ix.aCrossS;
-  const endU = crossU + ix.humpHalf + TAIL_M;
+  const clearU = divergeAt + ix.clearS;
   const profile = PROFILES[biome];
   if (!profile) throw new Error(`Нет профиля биома ${biome}`);
   // Фаза волн своя у каждой зоны, чтобы шоссе одного биома не повторялись.
   const phase = zone * ZONE_M;
   const env = (u: number): number =>
     smootherstep((u - calmUntil) / CALM_M) * (1 - smootherstep((u - (divergeAt - CALM_M)) / CALM_M));
-  const humpOf = (u: number): number => ix.a.y(u - divergeAt);
   const path = wavyPath(
-    start,
-    endU,
+    base,
+    clearU + TAIL_M,
     (u) => env(u) * profile.x(u + phase),
-    (u) => env(u) * profile.y(u + phase) + (u > divergeAt ? humpOf(u) : 0)
+    (u) => env(u) * profile.y(u + phase) + (u > divergeAt ? ix.hostY(u - divergeAt) : 0),
+    lead
   );
   // На ровном участке s и u сдвинуты на постоянную: волны удлинили путь.
   const stretch = path.project(origin.x, origin.z, divergeAt + 40, 200).s - divergeAt;
@@ -209,11 +195,11 @@ export function planHighway(id: string, spec: HighwaySpec): Zone {
     path,
     [
       { from: 0, biome },
-      { from: crossU + stretch + ix.humpHalf, biome: choice.straight },
+      { from: clearU + stretch, biome: choice.straight },
     ],
     bridge
   );
-  return new Zone({ road, zone, biome, visits, choice, divergeS: divergeAt + stretch, endS: path.length, branch, ix });
+  return new Zone({ road, zone, biome, visits, choice, divergeS: divergeAt + stretch, ix });
 }
 
 /**
@@ -225,49 +211,48 @@ export function layZone(
   nextId: (prefix: string) => string,
   addHighway: (spec: HighwaySpec) => Zone
 ): LaidZone {
-  const { ix, road: host, choice, branch } = plan;
-  const sDiv = plan.divergeS;
-  const hostBiome = plan.biome;
+  const { ix, road: host, choice, divergeS } = plan;
+  const { spec, bridge } = ix;
 
   const ramp = new Ramp(
     nextId('R'),
     ix.ramp,
-    (s) => ({ from: hostBiome, to: choice.exit, t: rampBlend(ix, s) }),
-    branch.rampLanes
+    (s) => ({ from: plan.biome, to: choice.exit, t: rampBlend(ix, s) }),
+    spec.lanes
   );
 
-  // B: ровно и прямо до конца разгонной полосы, отход своей развязки — через зону по маршруту.
-  const bStart = ix.b.pose(0);
-  const rampEndS = ix.rampMergeS - ix.shape.accel;
-  const bEntryS = ix.bMergeS - ix.shape.accel - ix.shape.merge;
-  const odoAtB = ix.rampGoreS + (rampEndS - ix.rampGoreS);
+  // B: ровно до конца разгонной полосы, отход своей развязки — через зону по маршруту.
   const b = addHighway({
-    start: { x: bStart.x, z: bStart.z, heading: bStart.heading },
+    start: ix.bStart,
+    lead: spec.lead,
     biome: choice.exit,
     visits: visitAfter(plan.visits, choice.exit),
     zone: plan.zone + 1,
     calmUntil: ix.bMergeS + 100,
-    divergeS: bEntryS + Math.max(ZONE_M - odoAtB, 400),
+    divergeS: ix.bAccelS + Math.max(ZONE_M - ix.accelS, 400),
   }).road;
 
   // A': продолжение прямо с конца шоссе, в биоме прямого хода.
-  const end = host.pose(plan.endS);
   const next = addHighway({
-    start: { x: end.x, z: end.z, heading: end.heading },
+    start: host.pose(plan.endS),
     biome: choice.straight,
     visits: visitAfter(plan.visits, choice.straight),
     zone: plan.zone + 1,
     calmUntil: 0,
-    divergeS: ZONE_M - (plan.endS - sDiv),
+    divergeS: ZONE_M - (plan.endS - divergeS),
   }).road;
 
+  const hostS = divergeS + bridge.hostS;
   return {
     ramp,
     b,
     next,
-    diverge: new Diverge(host, ramp, sDiv, sDiv + ix.rampGoreS, ix.shape.taper, -sDiv, branch.side, branch.rampLanes),
-    merge: new Merge(b, ramp, rampEndS, bEntryS, ix.bMergeS, 1, branch.rampLanes),
-    crossing: branch.hasOverpass ? new Crossing(host, sDiv + ix.aCrossS, b, ix.bCrossS) : null,
+    diverge: new Diverge({ host, ramp, hostFrom: divergeS, goreS: plan.goreS, taper: spec.taper }),
+    merge: new Merge({ host: b, ramp, rampEnd: ix.accelS, hostFrom: ix.bAccelS, hostTo: ix.bMergeS }),
+    crossing:
+      bridge.over === 'host'
+        ? new Crossing(host, hostS, b, bridge.otherS)
+        : new Crossing(ramp, bridge.otherS, host, hostS),
     onward: new Continue(host, plan.endS, next),
   };
 }

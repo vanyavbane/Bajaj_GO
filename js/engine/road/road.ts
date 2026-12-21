@@ -200,10 +200,7 @@ export abstract class Road {
 
   /** lat после шага prevS → s: полоса торможения уводит стоящего в ней вбок (auxLanes.ts). */
   followLane(prevS: number, s: number, lat: number): number {
-    return this.aux.follow(prevS, s, lat, (at, side) => {
-      const sec = this.section(at);
-      return side === -1 ? sec.coreLeft : sec.coreRight;
-    });
+    return this.aux.follow(prevS, s, lat, (at) => this.section(at).coreRight);
   }
 
   /**
@@ -239,13 +236,10 @@ export abstract class Road {
         aux: null,
       });
     }
-    let left = core.left;
     let right = core.right;
     if (aux) {
-      const edge = aux.side === -1 ? core.left : core.right;
-      const span = AuxLanes.span(aux, edge, s);
-      if (aux.side === -1) left = Math.min(left, span.left);
-      else right = Math.max(right, span.right);
+      const span = AuxLanes.span(aux, core.right, s);
+      right = Math.max(right, span.right);
       const spanW = span.right - span.left;
       if (spanW > 0.05) {
         const count = Math.max(1, aux.lanes);
@@ -256,13 +250,13 @@ export abstract class Road {
             offset: span.left + step * (k + 0.5),
             speed: aux.speed,
             direction: 'with',
-            side: aux.side === -1 ? 'left' : 'right',
+            side: 'right',
             aux: aux.kind,
           });
         }
       }
     }
-    return { lanes, strips: core.strips, left, right, coreLeft: core.left, coreRight: core.right };
+    return { lanes, strips: core.strips, left: core.left, right, coreLeft: core.left, coreRight: core.right };
   }
 
   pose(s: number): PathPose {

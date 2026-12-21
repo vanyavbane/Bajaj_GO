@@ -1,6 +1,6 @@
 import { assert, log } from '../check.ts';
 /**
- * Развязка в каждом биоме: зона (zone.ts), узлы и проезд через них.
+ * Каждый тип развязки в каждом биоме: зона (zone.ts), узлы и проезд через них.
  *
  * Каждый биом строит развязку из своих полос, ширины и волн, поэтому
  * развязка, верная на МКАД, может сломаться в городе или у моста.
@@ -9,11 +9,15 @@ import { assert, log } from '../check.ts';
  *   - из полосы торможения — съезд и шоссе B в биоме съезда,
  *     из своей полосы — продолжение прямо в биоме прямого хода;
  *   - на клине и на въезде мировая точка не прыгает;
- *   - съезд поворачивает примерно на 90°, мост выше нижнего шоссе.
+ *   - съезд поворачивает на угол своего типа, мост выше нижней дороги.
  * Машины трафика ходят через тот же RoadNetwork.advance, что и байк.
  */
 import { BIOMES } from '../world/biomes.ts';
+import { goreOf } from './auxLanes.ts';
+import { EXITS } from './interchange.ts';
+import { markingsOf } from './marking.ts';
 import { RoadNetwork } from './network.ts';
+import { overlapS } from './overlap.ts';
 import type { HandoffEvent, Ride } from './network.ts';
 import { headingDelta } from './path.ts';
 
@@ -55,7 +59,7 @@ function drive(net: RoadNetwork, hostId: string, startS: number, meters: number,
   for (let d = 0; d < meters; d += step) {
     const want = goal(net, ride, exit);
     ride = { ...ride, lat: ride.lat + Math.max(-0.3, Math.min(0.3, want - ride.lat)) };
-    const moved = net.advance(ride, step);
+    const moved = net.travel(ride, step);
     events.push(...moved.events);
     ride = moved.ride;
     const pose = net.poseOf(ride);
@@ -68,11 +72,16 @@ function drive(net: RoadNetwork, hostId: string, startS: number, meters: number,
 let checked = 0;
 for (let biome = 0; biome < BIOMES.length; biome++) {
   const def = BIOMES[biome]!;
-  if (!def.route) continue;
-  const tag = def.id;
-  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome, visits: zeros(), firstDiverge: 900 });
+  if (def.route) for (let zone = 0; zone < Object.keys(EXITS).length; zone++) checkZone(biome, zone);
+}
+
+function checkZone(biome: number, number: number): void {
+  const start = { x: 0, z: 0, heading: 0 };
+  const net = new RoadNetwork({ start, biome, visits: zeros(), zone: number, firstDiverge: 900 });
   const host = net.firstRoad();
   const zone = net.zoneOf(host.id)!;
+  const spec = zone.ix.spec;
+  const tag = `${BIOMES[biome]!.id}, ${spec.kind}`;
   assert(zone != null && zone.laid == null, `${tag}: у шоссе есть зона, развязка ещё не положена`);
   net.layInterchange(host.id);
   const laid = zone.laid!;
@@ -80,33 +89,42 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
 
   /* ---------- Вопросы зоны совпадают с узлами ---------- */
   assert(Math.abs(zone.goreS - laid.diverge.goreS) < 1e-9, `${tag}: нос клина зоны = нос клина узла`);
-  assert(laid.crossing != null, `${tag}: у стартовой 90°-развязки есть мост`);
-  assert(Math.abs(zone.crossS - laid.crossing!.overS) < 1e-9, `${tag}: мост зоны = пересечение`);
   assert(
-    zone.divergeS < zone.goreS && zone.goreS < zone.crossS && zone.crossS < zone.humpEndS && zone.humpEndS < zone.endS,
-    `${tag}: порядок точек зоны: отход < клин < мост < конец горба < конец шоссе`
+    zone.divergeS < zone.goreS && zone.goreS < zone.clearS && zone.clearS < zone.endS,
+    `${tag}: порядок точек зоны: отход < клин < развязка кончилась < конец шоссе`
   );
-  const span = zone.span(0);
-  assert(
-    span.from === zone.divergeS && span.to === zone.humpEndS,
-    `${tag}: отрезок развязки — от отхода до конца горба`
-  );
+  assert(host.crossings().length === 1 && host.crossings()[0] === laid.crossing, `${tag}: у шоссе ровно один мост`);
+  const bridgeS = laid.crossing.over === host ? laid.crossing.overS : laid.crossing.underS;
+  assert(bridgeS > zone.goreS && bridgeS < zone.clearS, `${tag}: мост между клином и концом развязки`);
+  assert(laid.ramp.lanes === spec.lanes, `${tag}: число полос съезда`);
+  if (spec.lanes > 1)
+    assert(
+      markingsOf(laid.ramp.section(laid.ramp.drivable().from + 20)).lines.some((l) => l.dash),
+      `${tag}: между полосами съезда штрих`
+    );
+  // Слева от попутных — встречка: съезд отходит только справа.
+  for (let s = zone.divergeS; s < zone.goreS; s += 5) {
+    const sec = host.section(s);
+    assert(sec.left === sec.coreLeft, `${tag}: слева от хода асфальта съезда нет @${s.toFixed(0)}`);
+  }
+  for (const a of net.all())
+    for (const b of net.all()) assert(overlapS(a, b) == null, `${tag}: ${a.id} лежит на ${b.id}`);
   assert(laid.onward.endS === zone.endS && laid.onward.to === laid.next, `${tag}: продолжение прямо — с конца шоссе`);
   // Указатель на носу: между кромкой хода и полосой торможения, не на асфальте хода.
   const nose = zone.nose();
   const noseSec = host.section(zone.goreS - 1);
-  const decel = noseSec.lanes.find((lane) => lane.aux === 'decel');
+  const gore = goreOf(noseSec);
   assert(nose.s > zone.goreS, `${tag}: указатель за концом асфальта клина`);
   assert(
-    nose.lat > noseSec.coreRight && (!decel || nose.lat < decel.offset),
+    gore != null && nose.lat > gore.from && nose.lat < gore.to,
     `${tag}: указатель в зазоре клина (lat ${nose.lat.toFixed(2)})`
   );
   assert(zone.describe().includes('клин @'), `${tag}: describe() зоны`);
 
   /* ---------- Мост и съезд ---------- */
   assert(
-    laid.crossing!.clearance() >= 5.5,
-    `${tag}: мост выше нижнего шоссе на ${laid.crossing!.clearance().toFixed(2)} м`
+    laid.crossing.clearance() >= 5.5,
+    `${tag}: мост выше нижнего шоссе на ${laid.crossing.clearance().toFixed(2)} м`
   );
 
   /* ---------- Съезд ---------- */
@@ -121,11 +139,8 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   assert(merge.to === laid.b.id, `${tag}: съезд выводит на шоссе B`);
   assert(merge.biome === zone.choice.exit, `${tag}: после съезда биом съезда (${merge.biome} ≠ ${zone.choice.exit})`);
   // Курс шоссе — на ровном месте отхода: за 60 м до него волны гор ещё не погасли.
-  const turn = Math.abs(headingDelta(host.pose(zone.divergeS).heading, laid.b.pose(merge.toS).heading));
-  assert(
-    Math.abs(turn - Math.PI / 2) < (5 * Math.PI) / 180,
-    `${tag}: съезд поворачивает на 90° (${((turn * 180) / Math.PI).toFixed(1)}°)`
-  );
+  const turn = headingDelta(host.pose(zone.divergeS).heading, laid.b.pose(merge.toS).heading);
+  assert(Math.abs(turn - spec.turn) < 0.03, `${tag}: поворот съезда ${turn.toFixed(3)}, ждали ${spec.turn.toFixed(3)}`);
   // На съезде байк в правой попутной B, не на встречке.
   const bLanes = laid.b.section(merge.toS + 200).lanes;
   const nearest = bLanes.reduce((a, b) =>
@@ -138,20 +153,21 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   assert(exit.jump < JUMP_M, `${tag}: на съезде мировая точка прыгает на ${exit.jump.toFixed(3)} м`);
 
   /* ---------- Прямо ---------- */
-  const straight = drive(net, host.id, startS, zone.endS - startS + 200, false);
+  // Своя сеть: на той же съезд уже увёл байк, и дороги, мимо которых он проехал, могли уйти.
+  const other = new RoadNetwork({ start, biome, visits: zeros(), zone: number, firstDiverge: 900 });
+  other.layInterchange(other.firstRoad().id);
+  const onward = other.zoneOf(other.firstRoad().id)!.laid!.next;
+  const straight = drive(other, other.firstRoad().id, startS, zone.endS - startS + 200, false);
   const straightKinds = straight.events.map((e) => e.kind);
   assert(!straightKinds.includes('diverge'), `${tag}: из своей полосы байк не уходит на съезд`);
-  assert(
-    straightKinds[0] === 'continue' && straight.events[0]!.to === laid.next.id,
-    `${tag}: прямо — на продолжение A'`
-  );
+  assert(straightKinds[0] === 'continue' && straight.events[0]!.to === onward.id, `${tag}: прямо — на продолжение A'`);
   assert(straight.events[0]!.biome === zone.choice.straight, `${tag}: прямо — биом прямого хода`);
   assert(straight.jump < JUMP_M, `${tag}: прямо мировая точка прыгает на ${straight.jump.toFixed(3)} м`);
-  // В зоне развязки шоссе ровное и прямое: курс от отхода до конца горба тот же.
-  const calmTurn = headingDelta(host.pose(zone.divergeS).heading, host.pose(zone.humpEndS).heading);
+  // В зоне развязки шоссе ровное и прямое: курс от отхода до конца развязки тот же.
+  const calmTurn = headingDelta(host.pose(zone.divergeS).heading, host.pose(zone.clearS).heading);
   assert(Math.abs(calmTurn) < 0.01, `${tag}: в зоне развязки шоссе прямое (курс сменился на ${calmTurn.toFixed(3)})`);
   checked++;
 }
 
-assert(checked >= 5, `проверено биомов: ${checked}`);
-log(`zone ok (${checked} биомов)`);
+assert(checked >= 20, `проверено развязок: ${checked}`);
+log(`zone ok (${checked} развязок: биом × тип)`);

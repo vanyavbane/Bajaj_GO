@@ -5,14 +5,14 @@ export const DRIVER = `
   /** Ставит байк за 150 м до отхода в нужную полосу и даёт газ. */
   const approach = (mode, speed) => {
     const ix = G.roads.interchange();
-    const branch = ix.zone.branch;
+    const exit = ix.zone.ix.spec;
     const lanes = G.roads.withLanes(G.playerS);
     const outer = lanes.at(-1).offset;
-    const lat = mode === 'exit' ? (branch.side === -1 ? -Math.abs(outer) : outer) : lanes[0].offset;
+    const lat = mode === 'exit' ? outer : lanes[0].offset;
     B.teleport(G.playerS + ix.divergeIn - 150, lat);
     G.speed = speed;
     B.setKeys({ gas: true, brake: false, left: false, right: false });
-    return { ix, branch };
+    return { ix, exit };
   };
   /** Держит полосу: на съезд — через полосу торможения, прямо — в левой попутной. */
   const steer = (mode, road) => {
