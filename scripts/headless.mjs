@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -42,6 +43,24 @@ export function freePort(start) {
     });
   });
 }
+
+/**
+ * Браузеры и серверы, которые ещё работают. Проверка может упасть или быть прервана в любом месте:
+ * без этого Chrome с игрой оставался жить и тормозил все следующие запуски.
+ */
+const children = new Set();
+
+function launch(command, args) {
+  const child = spawn(command, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
+  child.once('exit', () => children.delete(child));
+  return child;
+}
+
+process.on('exit', () => {
+  for (const child of children) child.kill('SIGKILL');
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGALRM']) process.on(signal, () => process.exit(1));
 
 /** Ждёт строку в выводе процесса; если процесс умер раньше, сразу показывает, что он написал. */
 export function waitFor(child, pattern, timeoutMs) {
@@ -157,12 +176,10 @@ export async function openGame(opts = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'bajaj-scene-'));
   // --bypass-lock: Vite пускает один процесс на проект, а здесь их несколько сразу
   // (и npm run dev может быть открыт). Порт у каждого свой.
-  const viteArgs = ['vite', ...(built ? ['preview'] : []), '--port', String(port)];
+  // Vite запускается напрямую, а не через npx: так его видно и можно закрыть.
+  const viteArgs = [join(root, 'node_modules/vite/bin/vite.js'), ...(built ? ['preview'] : []), '--port', String(port)];
   viteArgs.push('--host', '127.0.0.1', '--strictPort', '--bypass-lock');
-  const vite = spawn('npx', viteArgs, {
-    cwd: root,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const vite = launch(process.execPath, viteArgs);
   const ciFlags =
     process.platform === 'linux' || process.env.CI
       ? [
@@ -174,26 +191,24 @@ export async function openGame(opts = {}) {
           '--enable-unsafe-swiftshader',
         ]
       : [];
-  const chrome = spawn(
-    chromeBin,
-    [
-      '--headless=new',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${profile}`,
-      '--window-size=1280,800',
-      '--no-first-run',
-      '--disable-sync',
-      ...ciFlags,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
+  const chrome = launch(chromeBin, [
+    '--headless=new',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${profile}`,
+    '--window-size=1280,800',
+    '--no-first-run',
+    '--disable-sync',
+    ...ciFlags,
+    'about:blank',
+  ]);
 
+  /** Сразу SIGKILL: по SIGTERM Vite ждёт закрытия соединений, и проверка висит уже после ответа. */
   async function stop() {
-    vite.kill('SIGTERM');
-    chrome.kill('SIGTERM');
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    await rm(profile, { recursive: true, force: true }).catch(() => {});
+    const closed = [vite, chrome].map((child) => child.exitCode === null && once(child, 'exit'));
+    vite.kill('SIGKILL');
+    chrome.kill('SIGKILL');
+    await Promise.all(closed);
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(() => {});
   }
 
   try {

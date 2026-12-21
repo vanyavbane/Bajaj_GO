@@ -3,7 +3,7 @@
 // На компьютере (1280×800) и на телефоне: портрет 390×844 и ландшафт 844×390. Для сравнения
 // «до и после» правок интерфейса: глазами, файлы — в папке из аргумента.
 //
-// Запуск: npm run shots -- <папка>   (сам собирает игру; BAJAJ_BUILT=1 — без сборки)
+// Запуск: npm run shots -- <папка> [экраны через пробел, по умолчанию все]   (сам собирает игру; BAJAJ_BUILT=1 — без сборки)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ensureBuilt, openGame, root } from './headless.mjs';
@@ -68,42 +68,61 @@ const SCREENS = [
   ['accident', `G.fuelM = 25000; B.startGame(); B.fastForward(1); B.handleAccident(null);`],
 ];
 
+/** Экран готов к снимку: шрифты загружены, компоненты отрисованы, конечные анимации доиграли. */
+const SETTLED = `(async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  const limit = new Promise((r) => setTimeout(r, 2000));
+  await document.fonts.ready;
+  await frame();
+  await Promise.all([...document.querySelectorAll('#overlay *')].map((el) => el.updateComplete));
+  await frame();
+  const running = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+  await Promise.race([Promise.allSettled(running.map((a) => a.finished)), limit]);
+  await frame();
+  window.__bajaj.renderFrame?.(1 / 60);
+})()`;
+
+const setViewport = (cdp, vp) =>
+  cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: vp.width,
+    height: vp.height,
+    deviceScaleFactor: vp.scale,
+    mobile: vp.mobile,
+  });
+
+// Экран открывается один раз и снимается во всех размерах. Несколько игр одновременно
+// выходят медленнее: они делят одну видеокарту.
+const only = process.argv.slice(3);
 const { cdp, stop } = await openGame();
 try {
-  for (const vp of VIEWPORTS) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: vp.width,
-      height: vp.height,
-      deviceScaleFactor: vp.scale,
-      mobile: vp.mobile,
-    });
-    for (const [name, open] of SCREENS) {
-      // Чистое главное меню: перезагрузка, чтобы окна прошлого экрана не остались.
-      await cdp.evaluate('window.__shotsOld = true');
-      await cdp.send('Page.reload');
-      for (let i = 0; i < 80; i++) {
-        await sleep(150);
-        if (
-          await cdp
-            .evaluate(`!window.__shotsOld && !!window.__bajaj && !!document.getElementById('mm-start')`)
-            .catch(() => false)
-        )
-          break;
-      }
-      await sleep(400);
-      const note = await cdp.evaluate(
-        `(() => { const B = window.__bajaj, G = B.G; G.todHold = 0.62; const dock = document.getElementById('debug-dock'); if (dock) dock.style.display = 'none'; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`,
-        60000
-      );
-      await sleep(700);
-      await cdp.evaluate('window.__bajaj.renderFrame && window.__bajaj.renderFrame(1 / 60)');
-      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-      const file = join(out, `${vp.name}-${name}.png`);
-      await writeFile(file, Buffer.from(shot.data, 'base64'));
-      console.log(`${vp.name}-${name}${note ? ' · ' + note : ''}`);
+  for (const [name, open] of SCREENS) {
+    if (only.length && !only.includes(name)) continue;
+    await setViewport(cdp, VIEWPORTS[0]);
+    // Чистое главное меню: перезагрузка, чтобы окна прошлого экрана не остались.
+    await cdp.evaluate('window.__shotsOld = true');
+    await cdp.send('Page.reload');
+    for (let i = 0; i < 400; i++) {
+      await sleep(25);
+      const ready = `!window.__shotsOld && !!window.__bajaj && !!document.getElementById('mm-start')`;
+      if (await cdp.evaluate(ready).catch(() => false)) break;
     }
+    await cdp.evaluate(SETTLED);
+    const note = await cdp.evaluate(
+      `(() => { const B = window.__bajaj, G = B.G; G.todHold = 0.62; const dock = document.getElementById('debug-dock'); if (dock) dock.style.display = 'none'; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`,
+      60000
+    );
+    // Вкладки настроек открываются через 50 мс после экрана.
+    await sleep(120);
+    for (const vp of VIEWPORTS) {
+      await setViewport(cdp, vp);
+      await cdp.evaluate(SETTLED);
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      await writeFile(join(out, `${vp.name}-${name}.png`), Buffer.from(shot.data, 'base64'));
+    }
+    console.log(`${name}${note ? ' · ' + note : ''}`);
   }
 } finally {
+  cdp.ws.close();
   await stop();
 }
 console.log('снимки: ' + out);
