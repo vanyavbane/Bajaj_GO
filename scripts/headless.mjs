@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 function findChrome() {
   if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
@@ -71,7 +72,8 @@ export function waitFor(child, pattern, timeoutMs) {
       timeoutMs
     );
     const onData = (chunk) => {
-      text += chunk.toString();
+      // На CI вывод Vite цветной: «Local» и двоеточие разделены кодом цвета.
+      text += stripVTControlCharacters(chunk.toString());
       if (text.includes(pattern)) {
         clearTimeout(timer);
         child.stdout.off('data', onData);
