@@ -817,6 +817,8 @@ overheads показывают постер. Загрузка асинхронн
 | Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), стили `.audio-*` в `css/game.css`, ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `pushFeed` из `js/traffic/contact.ts`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.ts` |
+| Авария: падение гонщика и байка | физика `js/engine/ride/ragdoll.ts`, сцена и фазы `ride`/`crash`/`dead` в `js/crash/`, камера `js/camera/crash.ts`, окно итогов в `js/ui/run.ts` |
+| Счётчики заезда (прыжки, комбо, чирки, тоннель) | `js/runStats.ts`: одно событие идёт и в окно смерти, и в достижения; история для графиков — `js/engine/ride/runHistory.ts` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/state.ts`, `rideRamps`, `stepAirOrGround`, `finishJumpLanding` в `js/loop/jumps.ts` |
 | Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalog.ts`, `crashGame` в `js/ui/run.ts`, доставка в `js/economy/orders.ts` |
 | Съезды и точки интереса | `EXIT_TYPES`, `EXIT_META`, `RESTAURANT_EXIT_TYPES` в `js/economy/catalog.ts`; `chooseExitType`, `resetStops` в `js/economy/stops/placement.ts`; `openStopMenu` в `js/economy/menus.ts` |

@@ -27,6 +27,10 @@ interface RawStats {
   biomeDistanceM: Record<string, number>;
   biomesVisited: Record<string, boolean>;
   rampChoices: number;
+  /** Метры по одометру в биоме «Тоннель». */
+  tunnelDistanceM: number;
+  /** Чирки о борта машин и кромку дороги. */
+  chirks: number;
 }
 
 function emptyBiomeMap(fill = 0): Record<string, number> {
@@ -82,6 +86,8 @@ function normalizeStats(raw: unknown, bikesOwned = 1): RawStats {
     successfulDeliveries: toNonNegativeInt(src.successfulDeliveries, 0),
     biomeDistanceM,
     biomesVisited,
+    tunnelDistanceM: toNonNegativeNum(src.tunnelDistanceM, 0),
+    chirks: toNonNegativeInt(src.chirks, 0),
     // Съезды на развязке. До графа дорог это был «левый поворот на развилке»:
     // старый счётчик переносится, чтобы прогресс достижения не пропал.
     rampChoices: toNonNegativeInt(src.rampChoices ?? src.forkLeftChoices, 0),
@@ -183,6 +189,16 @@ export function trackStoppieDistance(meters: number): void {
   markDirty();
 }
 
+export function trackTunnelDistance(meters: number): void {
+  const n = toNonNegativeNum(meters, 0);
+  if (n <= 0) return;
+  stats.tunnelDistanceM += n;
+  markDirty();
+}
+export function trackChirk(): void {
+  stats.chirks += 1;
+  markDirty();
+}
 export function trackStoRepair(): void {
   stats.stoRepairs += 1;
   markDirty();

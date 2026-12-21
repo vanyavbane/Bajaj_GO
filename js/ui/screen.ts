@@ -11,12 +11,14 @@ type ScreenKind = 'main' | 'page' | 'sheet';
 
 interface ShowScreenOptions {
   tone?: 'danger';
+  /** Сцена под окном живая: фон почти прозрачный. */
+  live?: boolean;
 }
 
 export function showScreen(kind: ScreenKind, html: string, opts: ShowScreenOptions = {}): HTMLElement {
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
-  overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}`;
+  overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   overlay.innerHTML = html;
   return overlay;
 }

@@ -11,6 +11,7 @@ if (process.argv.includes('--no-build')) process.env.BAJAJ_BUILT = '1';
 else ensureBuilt();
 
 import ambulance from './smoke/ambulance.mjs';
+import crash from './smoke/crash.mjs';
 import controls from './smoke/controls.mjs';
 import decor from './smoke/decor.mjs';
 import gore from './smoke/gore.mjs';
@@ -35,6 +36,7 @@ const STAGES = [
   ['прогрессия', progression],
   ['звук', sound],
   ['управление', controls],
+  ['авария', crash],
   ['снимок', snapshot],
 ];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));

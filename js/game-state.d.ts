@@ -86,6 +86,7 @@ export type VehicleKind = 'bike' | 'qute' | 'yura';
 export interface RiderRigApi {
   applyRide(): void;
   applyWalk(phaseTime: number): void;
+  applyLimp(k: number, t: number, flail: number): void;
   joints?: {
     hips: THREE.Group;
     torso: THREE.Group;

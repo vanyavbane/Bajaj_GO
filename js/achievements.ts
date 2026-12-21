@@ -33,6 +33,8 @@ export const ACHIEVEMENT_THRESHOLDS: Record<string, readonly number[]> = {
   speedDemon: [80, 120, 160, 220, 300], // максимальная скорость, км/ч
   leftTurner: [1, 10, 30, 75, 150], // повороты налево на развязке
   wheelieRider: [200, 1000, 3000, 8000, 20000], // TODO: подобрать - проезд на заднем колесе, метры
+  worm: [500, 2000, 6000, 20000, 60000], // пробег по тоннелям, метры
+  mirrorWorld: [10, 50, 100, 250, 500], // чирки о машины и кромку
   stoppieRider: [200, 1000, 3000, 8000, 20000], // TODO: подобрать - проезд на переднем колесе, метры
 };
 
@@ -189,6 +191,24 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
     type: 'counter',
     stat: 'stoppieDistanceM',
     unit: 'm',
+  },
+  {
+    id: 'worm',
+    title: 'Червь',
+    description: 'Пробег по тоннелям.',
+    icon: '🪱',
+    type: 'counter',
+    stat: 'tunnelDistanceM',
+    unit: 'm',
+  },
+  {
+    id: 'mirrorWorld',
+    title: 'Зазеркалье',
+    description: 'Чирки о машины и кромку дороги.',
+    icon: '🪞',
+    type: 'counter',
+    stat: 'chirks',
+    unit: '',
   },
   {
     id: 'traveler',

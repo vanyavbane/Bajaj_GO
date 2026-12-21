@@ -363,7 +363,7 @@ export function updateAmbulance(dt: number): void {
         playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
       })
     ) {
-      crashGame();
+      crashGame(G.speed);
       return;
     }
   }

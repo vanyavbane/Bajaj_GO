@@ -7,6 +7,8 @@
 import { chip, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { debugRestorePanel } from '../debug.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
+import { endCrashCamera } from '../camera/crash.js';
+import { resetCrash } from '../crash/index.js';
 import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
@@ -60,6 +62,8 @@ export function renderMainMenu(): void {
   creditSeasonPassDistance();
   savePlayerStats(true);
   closeShopPreview();
+  resetCrash();
+  endCrashCamera();
   disposeOutfitPreview();
   G.currentScreen = 'main';
   G.started = false;

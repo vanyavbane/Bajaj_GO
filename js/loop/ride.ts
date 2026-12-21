@@ -18,6 +18,7 @@ import { BIOMES } from '../engine/world/biomes.js';
 import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { tickSeasonPass } from '../seasonPass.js';
+import { noteEdge, tickRunStats } from '../runStats.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
@@ -248,6 +249,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   }
 
   score(dt);
+  tickRunStats(dt, BIOMES[bMix.t < 0.5 ? bMix.from : bMix.to]?.id === 'tunnel');
   if (!isWalker) spinOwnWheels(forwardMeters);
 }
 
@@ -333,6 +335,7 @@ function steer(
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
   G.jumpState.wobbleTimer = steered.wobbleTimer;
   if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);
+  noteEdge(steered.scraped, dt);
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */

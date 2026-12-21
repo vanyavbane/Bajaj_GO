@@ -36,17 +36,25 @@ interface FeedItem {
  * ========================================================================= */
 
 export function spawnOverflyParticles(worldPos: THREE.Vector3): void {
+  spawnParticles(worldPos, 1.6, 8);
+}
+
+/** Осколки от удара тела об асфальт или машину. */
+export function spawnImpactParticles(worldPos: { x: number; y: number; z: number }): void {
+  spawnParticles(worldPos, 0, 4);
+}
+
+function spawnParticles(worldPos: { x: number; y: number; z: number }, lift: number, count: number): void {
   let spawned = 0;
   for (const p of jumpParticles) {
     if (p.life <= 0) {
       p.life = 0.65;
       p.mesh.visible = true;
-      p.mesh.position.copy(worldPos);
-      p.mesh.position.y += 1.6;
+      p.mesh.position.set(worldPos.x, worldPos.y + lift, worldPos.z);
       p.vx = (fxRandom() - 0.5) * 9;
       p.vy = 2.5 + fxRandom() * 5.5;
       p.vz = (fxRandom() - 0.5) * 9;
-      if (++spawned >= 8) break;
+      if (++spawned >= count) break;
     }
   }
 }

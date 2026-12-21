@@ -47,6 +47,8 @@ interface Window {
     syncControlUi: typeof import('./controls/ui.js').syncControlUi;
     onAchievementUnlock: typeof import('./ui/achievementToast.js').onAchievementUnlock;
     resetTrafficVehicle: typeof import('./traffic/spawn.js').resetTrafficVehicle;
+    crash: typeof import('./crash/state.js').crash;
+    runCounters: typeof import('./runStats.js').runCounters;
     chooseGraphics: typeof import('./graphics.js').chooseGraphics;
     renderFrame: typeof import('./render/frame.js').renderFrame;
     frameProfile: typeof import('./render/frame.js').frameProfile;

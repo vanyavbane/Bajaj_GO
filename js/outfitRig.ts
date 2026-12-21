@@ -99,7 +99,7 @@ const blendPose = (a: Pose, b: Pose, t: number): Pose => {
 /**
  * Детализированная модель райдера: шлем, куртка, руки, ноги, ботинки.
  * Используется и в предпросмотре экипировки, и в игре (3-е лицо).
- * Возвращает { group, update, applyRide, applyWalk, joints }.
+ * Возвращает { group, update, applyRide, applyWalk, applyLimp, joints }.
  */
 export function buildDetailedRider(_mode = 'stand') {
   const sharedMat = (key: OutfitMatKey, params: THREE.MeshStandardMaterialParameters) =>
@@ -394,7 +394,7 @@ export function buildDetailedRider(_mode = 'stand') {
 
   // Фиксированные позы для игры. Случайные анимации выше нужны только
   // витрине экипировки: байк и пеший вариант держат позу кадр за кадром.
-  const applyRide = () => {
+  const ridePose = (): Pose => {
     const o = basePose();
     o.torsoRotX = -0.12;
     o.headRotX = -0.1;
@@ -407,9 +407,30 @@ export function buildDetailedRider(_mode = 'stand') {
       limb.sZ = side * 0.18;
       limb.eX = 1.05;
     }
-    applyPose(o);
+    return o;
+  };
+  const applyRide = () => applyPose(ridePose());
+  /** Обмякшее тело после аварии: `k` — переход из посадки, `flail` — как сильно мотает руки и ноги. */
+  const applyLimp = (k: number, t: number, flail: number) => {
+    const o = basePose();
+    const wave = (phase: number) => Math.sin(t * 9 + phase) * flail;
+    o.torsoRotX = 0.12 + wave(0) * 0.18;
+    o.torsoRotY = 0.15;
+    o.headRotX = 0.25 + wave(1) * 0.3;
+    o.headRotZ = 0.3;
+    o.L.sX = -0.5 + wave(2) * 0.9;
+    o.R.sX = 0.35 + wave(3.4) * 0.9;
+    o.L.sZ = 1.25;
+    o.R.sZ = -0.75;
+    o.L.eX = 0.5 + wave(4) * 0.3;
+    o.R.eX = 0.9 + wave(5) * 0.3;
+    o.L.hX = -0.35 + wave(1.7) * 0.5;
+    o.R.hX = 0.12 + wave(4.6) * 0.5;
+    o.L.kX = 0.75 + wave(2.6) * 0.3;
+    o.R.kX = 0.25 + Math.abs(wave(0.6)) * 0.4;
+    applyPose(k < 1 ? blendPose(ridePose(), o, k) : o);
   };
   const applyWalk = (t: number) => applyPose(walkPose(Number.isFinite(t) ? t : 0));
 
-  return { group: g, update, applyRide, applyWalk, joints: { hips, torso, head, helmet, sides } };
+  return { group: g, update, applyRide, applyWalk, applyLimp, joints: { hips, torso, head, helmet, sides } };
 }

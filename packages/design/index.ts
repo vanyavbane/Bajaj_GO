@@ -168,6 +168,34 @@ export function stats(
     .join('')}</dl>`;
 }
 
+/** Карточка показателя: иконка, итог и как он набирался. `points` — от начала заезда до конца. */
+export interface Trend {
+  id: string;
+  icon: string;
+  label: string;
+  value: string;
+  points: number[];
+}
+
+/** Мини-графики одного цвета с общей осью времени. Каждый — в своём масштабе от нуля. */
+export function trends(items: Trend[], from: string, to: string): string {
+  const cards = items.map((item) => {
+    const max = Math.max(...item.points, 0) || 1;
+    const last = Math.max(1, item.points.length - 1);
+    const line = item.points
+      .map((v, i) => `${((i / last) * 100).toFixed(2)},${(30 - (v / max) * 27).toFixed(2)}`)
+      .join(' ');
+    return `<figure class="ds-trend" data-trend="${esc(item.id)}" aria-label="${esc(item.label)}: ${esc(item.value)}">
+      <figcaption>${icon(item.icon)}${esc(item.label)}</figcaption>
+      <b>${esc(item.value)}</b>
+      <div class="ds-trend-plot"><svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="0,30 ${line} 100,30"></polygon><polyline points="${line}"></polyline>
+      </svg><i></i></div>
+    </figure>`;
+  });
+  return `<div class="ds-trends">${cards.join('')}<p class="ds-trends-axis"><span>${esc(from)}</span><span>${esc(to)}</span></p></div>`;
+}
+
 export function logo(options: { left?: string; right?: string; compact?: boolean } = {}): string {
   const left = options.left || 'bajaj';
   const right = options.right || 'GO';

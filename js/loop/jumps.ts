@@ -9,6 +9,7 @@ import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engi
 import { HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
 import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
 
@@ -21,6 +22,7 @@ function finishJumpLanding(impactVy = -4): void {
   G.audio.playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
   const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
+  if (!hardPitch) noteJump();
   G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
 
   if (G.jumpState.carsJumped > 0 || jumpDist > 16) {

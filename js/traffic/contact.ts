@@ -7,6 +7,7 @@
 import { COMBO_WINDOW, nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { noteChirk, noteCombo } from '../runStats.js';
 import { G } from '../state.js';
 import { trackMaxCombo } from '../playerStats.js';
 import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
@@ -55,6 +56,7 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
     G.accidentCooldown = 0.55;
     G.audio.playSfx('scrape');
+    noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
     pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
@@ -62,6 +64,7 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     G.audio.playSfx('near_miss');
     G.comboCount++;
     G.comboTimer = COMBO_WINDOW;
+    noteCombo();
     trackMaxCombo(G.comboCount);
     const pts = nearMissPoints(G.comboCount, G.roads.directionAt(G.playerS, G.laneOffset));
     G.score += pts;

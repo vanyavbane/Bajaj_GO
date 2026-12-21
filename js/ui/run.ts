@@ -4,12 +4,16 @@
  * startGame сбрасывает заезд и показывает HUD; crashGame зачисляет
  * заработанное и показывает итог.
  * ========================================================================= */
-import { button, sheet, stats } from '@bajajgo/design';
+import { button, sheet, stats, trends } from '@bajajgo/design';
 import { isNightish } from '../engine/sound/audio.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.js';
 import { creditRun, rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
+import type { RunCounters } from '../engine/ride/runHistory.js';
+import { beginCrashCamera, endCrashCamera } from '../camera/crash.js';
+import { resetCrash, startCrash } from '../crash/index.js';
+import { resetRunStats, runTimeline } from '../runStats.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
 import { showScreen } from './screen.js';
@@ -63,6 +67,9 @@ export function startGame(): void {
   seedRun(nextRunSeed());
   G.runSeed = currentRunSeed();
   closeShopPreview();
+  resetCrash();
+  endCrashCamera();
+  resetRunStats();
   G.currentScreen = 'playing';
   G.started = true;
   G.ended = false;
@@ -152,7 +159,8 @@ export function startGame(): void {
   }
 }
 
-export function crashGame(): void {
+/** Конец заезда: деньги и статистика зачисляются сразу, окно открывается, когда падение уже видно. */
+export function crashGame(impactSpeedKmh: number): void {
   if (G.ended) return;
   G.ended = true;
   G.started = false;
@@ -187,28 +195,82 @@ export function crashGame(): void {
   $('badge-oncoming').hidden = true;
   clearFeed();
 
-  showScreen(
+  beginCrashCamera();
+  startCrash(impactSpeedKmh, () => showResults(earned));
+  syncVehicleAndCameraVisibility(true);
+}
+
+function clock(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const TRENDS: { id: keyof RunCounters; icon: string; label: string; text: (value: number) => string }[] = [
+  { id: 'distanceKm', icon: 'signpost-2', label: 'Дистанция', text: runDistance },
+  { id: 'jumps', icon: 'rocket-takeoff', label: 'Прыжки', text: String },
+  { id: 'combos', icon: 'lightning-charge', label: 'Комбо', text: String },
+  { id: 'chirks', icon: 'arrow-left-right', label: 'Чирки', text: String },
+];
+
+/** Палец или мышь на графике: все четыре показывают одно и то же мгновение заезда. */
+function bindScrub(root: HTMLElement, points: RunCounters[], seconds: number): void {
+  const axis = root.querySelector<HTMLElement>('.ds-trends-axis span:last-child');
+  const show = (index: number, scrubbing: boolean) => {
+    const at = index / Math.max(1, points.length - 1);
+    root.classList.toggle('scrub', scrubbing);
+    root.style.setProperty('--at', `${at * 100}%`);
+    if (axis) axis.textContent = clock(at * seconds);
+    for (const t of TRENDS) {
+      const value = root.querySelector(`[data-trend="${t.id}"] b`);
+      if (value) value.textContent = t.text(points[index][t.id]);
+    }
+  };
+  const scrub = (event: PointerEvent) => {
+    const plot = event.target instanceof Element ? event.target.closest('.ds-trend-plot') : null;
+    if (!plot) return;
+    const box = plot.getBoundingClientRect();
+    const at = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+    show(Math.round(at * (points.length - 1)), true);
+  };
+  root.addEventListener('pointerdown', scrub);
+  root.addEventListener('pointermove', scrub);
+  root.addEventListener('pointerleave', () => show(points.length - 1, false));
+}
+
+function showResults(earned: number): void {
+  const { seconds, points } = runTimeline();
+  const total = points[points.length - 1];
+  const overlay = showScreen(
     'sheet',
     sheet({
       title: 'Авария',
       kicker: 'Заезд окончен',
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
-      body: stats([
-        { label: 'Пробег', value: runDistance(G.distance) },
-        { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' as const },
-        ...(G.totalCarsJumpedRun > 0
-          ? [{ label: 'Перелёты', value: `×${G.totalCarsJumpedRun}`, tone: 'signal' as const }]
-          : []),
-        { label: 'Баланс', value: rubles(G.bankPoints) },
-      ]),
+      body:
+        trends(
+          TRENDS.map((t) => ({
+            id: t.id,
+            icon: t.icon,
+            label: t.label,
+            value: t.text(total[t.id]),
+            points: points.map((p) => p[t.id]),
+          })),
+          '0:00',
+          clock(seconds)
+        ) +
+        stats([
+          { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' as const },
+          { label: 'Баланс', value: rubles(G.bankPoints) },
+        ]),
       actions:
         button({ id: 'crash-restart', variant: 'primary', icon: 'play-fill', label: 'Играть снова' }) +
         button({ id: 'crash-menu', label: 'В главное меню' }),
     }),
-    { tone: 'danger' }
+    { tone: 'danger', live: true }
   );
-
+  const chart = overlay.querySelector<HTMLElement>('.ds-trends');
+  if (chart) bindScrub(chart, points, seconds);
   $('crash-restart').addEventListener('click', startGame);
   $('crash-menu').addEventListener('click', renderMainMenu);
 }

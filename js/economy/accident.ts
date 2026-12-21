@@ -45,11 +45,12 @@ export function handleAccident(car?: TrafficCar | null): void {
   endSlowMo();
   const order = eco.order;
   if (!order) {
-    crashGame();
+    crashGame(G.speed);
     return;
   }
 
   pendingAccidentCar = car || null;
+  const impactSpeed = G.speed;
   G.speed = Math.max(0, G.speed * 0.2);
   const canPay = G.bankPoints >= MEDKIT_PRICE;
 
@@ -95,6 +96,6 @@ export function handleAccident(car?: TrafficCar | null): void {
     saveEco();
     G.uiModal = false;
     G.modalKind = '';
-    crashGame();
+    crashGame(impactSpeed);
   });
 }

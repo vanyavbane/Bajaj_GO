@@ -4,6 +4,8 @@ import { devToolsEnabled } from './dev-flag.js';
 import { closeOverlayToGame } from './economy/overlay.js';
 import { placeAtStop, syncStopTrack } from './economy/stops/index.js';
 import { BIOMES } from './engine/world/biomes.js';
+import { crash } from './crash/state.js';
+import { runCounters } from './runStats.js';
 import { G } from './state.js';
 import { getSeasonPass } from './seasonPass.js';
 import { environmentStats } from './render/environment.js';
@@ -451,6 +453,9 @@ export function initDebug(): void {
     syncControlUi,
     onAchievementUnlock,
     resetTrafficVehicle,
+    /** Авария: фаза и тела гонщика и байка. */
+    crash,
+    runCounters,
     chooseGraphics,
     renderFrame,
     frameProfile,

@@ -16,6 +16,8 @@ import { bikeCockpitGroup, quteCockpitGroup, quteYuraInteriorNeon, riderPivot } 
 import { camLookSmooth, camPosSmooth } from './index.js';
 import { quteExteriorGroup, yuraTuningGroup } from '../models/qute.js';
 import { motion } from '../loop/ride.js';
+import { crash } from '../crash/state.js';
+import { updateCrashCamera } from './crash.js';
 
 const $ = G.$;
 
@@ -28,7 +30,8 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   const isQute = isQuteBody(b.vType);
   const isYura = isYuraType(b.vType);
   const isWalker = isWalkerBike(b);
-  const bodycam = bodycamActive(isWalker);
+  // После аварии гонщик и байк видны снаружи, какой бы вид ни был в заезде.
+  const bodycam = crash.phase === 'ride' && bodycamActive(isWalker);
   const customization = getBikeCustomization(b.id);
 
   tankMat.color.setHex(bikePaint(b, customColors, customization));
@@ -134,6 +137,10 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
   if (G.renderer && G.graphics) {
     const exposure = G.graphics.exposure * (1 - 0.55 * intro);
     if (G.renderer.toneMappingExposure !== exposure) G.renderer.toneMappingExposure = exposure;
+  }
+  if (crash.phase !== 'ride') {
+    updateCrashCamera(dt);
+    return;
   }
   let targetRoll = 0;
   if (driving) {
