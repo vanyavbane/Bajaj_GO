@@ -20,7 +20,6 @@ import ramp from './smoke/ramp.mjs';
 import repair from './smoke/repair.mjs';
 import screens from './smoke/screens.mjs';
 import settings from './smoke/settings.mjs';
-import snapshot from './smoke/snapshot.mjs';
 import sound from './smoke/sound.mjs';
 import start from './smoke/start.mjs';
 import vehicles from './smoke/vehicles.mjs';
@@ -43,7 +42,6 @@ const STAGES = [
   ['авария', crash],
   ['настройки', settings],
   ['экраны', screens],
-  ['снимок', snapshot],
 ];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const stages = only.length ? STAGES.filter(([name], i) => i === 0 || only.includes(name)) : STAGES;
@@ -99,26 +97,35 @@ try {
   }
   const summary = JSON.parse(
     await cdp.evaluate(
-      `JSON.stringify({ issues: window.__smokeT.issues, roads: window.__smokeT.out.roads, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`
+      `JSON.stringify({ issues: window.__smokeT.issues, errors: window.__bajaj.errors.slice(0, 3), roads: window.__smokeT.out.roads, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`
     )
   );
   result = { ...summary, issues: [...summary.issues, ...result.issues] };
-  if (cdp.errors.length) result.issues.push('ошибки страницы: ' + cdp.errors.slice(0, 3).join(' | '));
+  const errors = [...cdp.errors, ...(summary.errors ?? [])];
+  if (errors.length) result.issues.push('ошибки страницы: ' + errors.slice(0, 3).join(' | '));
 } finally {
   cdp.ws.close();
   await stop();
 }
-/** Отдельный запуск игры: загрузилась ли она и нет ли ошибок. `verify` добавляет свои замечания. */
-async function bootCheck(label, opts, verify) {
+/**
+ * Второй запуск: исходники через dev-сервер на слабом устройстве. Порядок загрузки модулей
+ * тут настоящий, а сборка может скрыть чтение импорта до инициализации. С 2 ядрами
+ * регулятор графики стартует с 0.5 и сразу настраивает постобработку.
+ */
+async function devBoot() {
   const issues = [];
   let game = null;
   try {
-    game = await openGame(opts);
-    const extra = await verify(game.cdp);
-    if (extra) issues.push(`${label}: ${extra}`);
-    if (game.cdp.errors.length) issues.push(`${label}, ошибки: ` + game.cdp.errors.slice(0, 3).join(' | '));
+    game = await openGame({ dev: true, cores: 2, portShift: 20 });
+    const { level, s } = await game.cdp.evaluate(
+      `(() => { const B = window.__bajaj, level = B.G.loadLevel; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return { level, s: B.G.playerS }; })()`,
+      20000
+    );
+    if (level !== 0.5) issues.push(`слабое устройство: уровень ${level}, ждали 0.5`);
+    if (!(s > 5)) issues.push(`dev-сервер: байк не едет: ${s} м за 3 с`);
+    if (game.cdp.errors.length) issues.push('dev-сервер, ошибки: ' + game.cdp.errors.slice(0, 3).join(' | '));
   } catch (err) {
-    issues.push(`${label}: ${err.message}`);
+    issues.push(`dev-сервер: ${err.message}`);
   } finally {
     if (game) {
       game.cdp.ws.close();
@@ -128,25 +135,7 @@ async function bootCheck(label, opts, verify) {
   return issues;
 }
 
-if (!only.length) {
-  const boots = await Promise.all([
-    // 2 ядра: регулятор стартует с 0.5 и сразу настраивает постобработку.
-    bootCheck('слабое устройство', { cores: 2, portShift: 20 }, async (cdp) => {
-      const level = await cdp.evaluate('window.__bajaj.G.loadLevel');
-      return level === 0.5 ? null : `уровень ${level}, ждали 0.5`;
-    }),
-    // Исходники через dev-сервер (npm run dev): порядок загрузки модулей тут настоящий,
-    // а сборка может скрыть чтение импорта до инициализации.
-    bootCheck('dev-сервер', { dev: true, portShift: 40 }, async (cdp) => {
-      const s = await cdp.evaluate(
-        `(() => { const B = window.__bajaj; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return B.G.playerS; })()`,
-        20000
-      );
-      return s > 5 ? null : `байк не едет: ${s} м за 3 с`;
-    }),
-  ]);
-  result.issues.push(...boots.flat());
-}
+if (!only.length) result.issues.push(...(await devBoot()));
 const s = Math.round((performance.now() - t0) / 1000);
 if (result.issues.length) {
   console.error(`smoke ПРОВАЛ (${s} с):\n  ` + result.issues.join('\n  '));

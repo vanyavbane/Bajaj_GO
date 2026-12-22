@@ -76,7 +76,9 @@ let fastForwarding = false;
 function animate(browserNow: number): void {
   requestAnimationFrame(animate);
   if (fastForwarding) return;
-  const now = browserNow + clockOffset;
+  // Браузер даёт время начала кадра: после перемотки и сброса lastTime оно может быть раньше
+  // игровых часов. Время назад не идёт, иначе байк на кадр сдавал бы назад.
+  const now = Math.max(G.lastTime, browserNow + clockOffset);
   const realDt = Math.min(0.04, (now - G.lastTime) / 1000);
   G.lastTime = now;
   frame(now, realDt, true);

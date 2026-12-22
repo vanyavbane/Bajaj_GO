@@ -3,7 +3,7 @@
 // Если расходятся, в игровую логику попало что-то кроме зерна: Math.random мимо
 // js/engine/random.ts, реальное время вместо игрового, состояние из меню.
 //
-// Запуск: npm run determinism (сам собирает игру; BAJAJ_BUILT=1 — без сборки). ~40 с.
+// Запуск: npm run determinism (сам собирает игру; BAJAJ_BUILT=1 — без сборки). ~3 с.
 import { ensureBuilt, openGame } from './headless.mjs';
 
 await ensureBuilt();

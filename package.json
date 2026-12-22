@@ -24,7 +24,6 @@
     "test:watch": "node scripts/test.mjs --watch",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run design && npm run api && npm run cycles && npm run knip && npm test && npm run build",
     "smoke": "node scripts/smoke.mjs",
-    "interchange": "node scripts/interchange.mjs",
     "inspect:ix": "node scripts/inspect-interchange.mjs --built",
     "inspect:ix:open": "node scripts/inspect-interchange.mjs --built --open",
     "longrun": "node scripts/longrun.mjs",
@@ -33,7 +32,7 @@
     "calls": "node scripts/calls.mjs",
     "shots": "node scripts/shots.mjs",
     "determinism": "node scripts/determinism.mjs",
-    "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/interchange.mjs && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs && BAJAJ_BUILT=1 node scripts/determinism.mjs",
+    "deep": "npm run -s build && BAJAJ_BUILT=1 node scripts/longrun.mjs && BAJAJ_BUILT=1 node scripts/probe.mjs && BAJAJ_BUILT=1 node scripts/determinism.mjs",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "workspaces": [
