@@ -12,22 +12,13 @@ import { stopTilt } from '../controls/tilt.js';
 import { startCrash } from '../crash/index.js';
 import { clearFeed, resetSlowMo } from '../effects.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
-import { creditRunMileage } from '../mileage.js';
-import { creditRunBiomeDistance, savePlayerStats } from '../playerStats.js';
-import { creditSeasonPassDistance } from '../seasonPass.js';
+import { saveProgress } from '../progress.js';
 import { G } from '../state.js';
 import { bankRun } from '../wallet.js';
 import { resetWeather } from '../weather.js';
 
 const RUN_HUD = ['hud', 'tp-hud', 'controls'];
 const RUN_BADGES = ['jump-live', 'badge-beam', 'badge-oncoming'];
-
-/** Метры заезда, ещё не дописанные в счётчики. Повторный вызов ничего не добавляет. */
-export function creditRunDistance(): void {
-  creditRunMileage();
-  creditRunBiomeDistance();
-  creditSeasonPassDistance();
-}
 
 /** Замедление, погода, скорая и плашки прошлого заезда. */
 export function clearRunEffects(): void {
@@ -39,8 +30,7 @@ export function clearRunEffects(): void {
 }
 
 export function leaveRun(): void {
-  creditRunDistance();
-  savePlayerStats(true);
+  saveProgress();
   G.audio.stopRun();
   stopTilt();
   clearRunEffects();
@@ -72,7 +62,6 @@ export function crashGame(impactSpeedKmh: number): void {
   leaveRun();
   if (navigator.vibrate) navigator.vibrate(40);
   const earned = bankRun();
-  G.roads.persist();
 
   beginCrashCamera();
   startCrash(impactSpeedKmh, () => crashScreen.show(earned));

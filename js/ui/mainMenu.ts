@@ -62,9 +62,8 @@ export function renderMainMenu(): void {
   const eff = getBikeEffectiveStats(b.id);
   const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
   const mileage = getBikeMileage(b.id);
-  const pStats = getPlayerStats();
-  const achList: Array<{ level?: number }> = Array.isArray(pStats.achievements) ? pStats.achievements : [];
-  const achOpen = achList.filter((a) => (Number(a.level) || 0) > 0).length;
+  const achList = getPlayerStats().achievements;
+  const achOpen = achList.filter((a) => a.level > 0).length;
   const season = getSeasonPass();
 
   showScreen(

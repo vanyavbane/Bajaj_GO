@@ -166,8 +166,6 @@ export function updateBiome(dt: number): void {
 
 /** Сброс мира на старте заезда: новая сеть дорог в биоме, где остановились. */
 export function resetBiomeRun(): void {
-  // Метры прошлого заезда идут в общий пробег до того, как одометр обнулится.
-  if (G.distance > 0) G.roads.creditRun();
   G.roads.reset();
   updateSplitBanner(null);
   // Одометр обнулился и дорога новая: ключ placeIfMoved совпал бы со старым,

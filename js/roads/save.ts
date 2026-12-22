@@ -3,8 +3,8 @@
  * -------------------------------------------------------------------------
  * Текущий биом, визиты и пробег всех заездов: bajajGO_roadPlan (v2).
  * Старые ключи (bajajGO_currentBiome, _visitCounts, _biomeKm) читаются один
- * раз и переводятся в план (js/engine/road/plan.ts). Пишется на ходу раз
- * в SAVE_EVERY_S, при смене биома, в конце заезда и когда вкладку закрыли.
+ * раз и переводятся в план (js/engine/road/plan.ts). Пишется при смене биома
+ * и вместе с остальным прогрессом заезда (js/progress.ts).
  * ========================================================================= */
 import { ROAD_PLAN_KEY, readPlan, storePlan, visitAfter } from '../engine/road/plan.js';
 import { G } from '../state.js';
@@ -58,17 +58,7 @@ export function noteBiome(here: number): void {
   persist();
 }
 
-/** Метры этого заезда зачисляются в план, когда заезд кончился. */
-export function creditRun(): void {
-  world.plan.odometer += Math.max(0, G.playerS);
-  persist();
-}
-
-/** Сохранение, когда вкладку закрыли или спрятали. */
-export function bindPersistence(): void {
-  addEventListener('pagehide', persist);
-  addEventListener('beforeunload', persist);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') persist();
-  });
+/** Общий пробег: по нему план следующего заезда выбирает зону. */
+export function addOdometer(meters: number): void {
+  world.plan.odometer += meters;
 }

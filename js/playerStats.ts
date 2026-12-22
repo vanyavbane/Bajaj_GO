@@ -1,4 +1,3 @@
-import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
@@ -98,8 +97,6 @@ function normalizeStats(raw: unknown, bikesOwned = 1): RawStats {
 export type PlayerStatsSnapshot = ReturnType<typeof snapshotStats>;
 
 let stats = normalizeStats(null);
-let runBiomeCreditedM = 0;
-let saveTimer = 0;
 let dirty = false;
 let ready = false;
 const prevAch = new Map<string, { level: number; unlocked: boolean }>();
@@ -115,8 +112,8 @@ function snapshotStats() {
   return { ...base, achievements: evaluateAchievements(base) };
 }
 
-export function savePlayerStats(force = false): void {
-  if (!force && !dirty) return;
+export function savePlayerStats(): void {
+  if (!dirty) return;
   if (writeJsonStorage(STATS_KEY, snapshotStats())) dirty = false;
 }
 
@@ -128,8 +125,7 @@ function seedPrevAchievements(list: ReturnType<typeof evaluateAchievements>): vo
 function checkAchievementUnlocks(): void {
   if (!ready) return;
   const snap = snapshotStats();
-  const list = Array.isArray(snap.achievements) ? snap.achievements : [];
-  for (const a of list) {
+  for (const a of snap.achievements) {
     const prev = prevAch.get(a.id) || { level: 0, unlocked: false };
     const levelUp = (a.level || 0) > (prev.level || 0);
     const unlockedNow = Boolean(a.unlocked) && !prev.unlocked;
@@ -240,57 +236,21 @@ function trackAllBiomeVisitsFromCounts(): void {
   }
 }
 
-export function creditRunBiomeDistance(): void {
-  const km = toNonNegativeNum(G.distance, 0);
-  const meters = km * 1000;
-  const delta = meters - runBiomeCreditedM;
-  if (delta <= 0.05) return;
-  runBiomeCreditedM = meters;
-
-  const idx = Number.isInteger(biomeDominant) ? biomeDominant : G.currentBiome;
-  const biome = BIOMES[idx];
+/** Метры заезда достаются биому, где байк сейчас. */
+export function addBiomeMeters(meters: number): void {
+  const biome = BIOMES[biomeDominant];
   if (!biome) return;
-  stats.biomeDistanceM[biome.id] = toNonNegativeNum(stats.biomeDistanceM[biome.id], 0) + delta;
+  stats.biomeDistanceM[biome.id] += meters;
   markDirty();
 }
 
-export function resetRunPlayerStats(): void {
-  runBiomeCreditedM = 0;
-}
-
-export function tickPlayerStats(dt: number): void {
-  if (!G.started || G.ended) return;
-  creditRunBiomeDistance();
-  saveTimer += dt;
-  if (saveTimer >= 2.5) {
-    saveTimer = 0;
-    savePlayerStats();
-  }
-}
-
-/** Загружает статистику, подписывается на развязки и закрытие страницы. */
+/** Загружает статистику. */
 export function initPlayerStats(): void {
   const saved = readJsonStorage<unknown>(STATS_KEY, null);
   if (saved) stats = normalizeStats(saved, ownedBikes.length);
-
-  addEventListener('pagehide', () => {
-    creditRunBiomeDistance();
-    savePlayerStats(true);
-  });
-  addEventListener('beforeunload', () => {
-    creditRunBiomeDistance();
-    savePlayerStats(true);
-  });
-  addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      creditRunBiomeDistance();
-      savePlayerStats(true);
-    }
-  });
 
   // Засчитываем уже посещённые биомы из существующих счётчиков.
   trackAllBiomeVisitsFromCounts();
   seedPrevAchievements(snapshotStats().achievements);
   ready = true;
-  savePlayerStats(true);
 }

@@ -55,6 +55,9 @@ export const BikeTuning = v.record(
   })
 ) as v.GenericSchema<unknown, Record<string, TuningRecordData>>;
 
+/** Пробег по id мотоцикла, метры. */
+export const Mileage: v.GenericSchema<unknown, Record<string, number>> = v.record(v.string(), meters);
+
 /** Пройденные метры каждой детали с момента замены. */
 export const Wear = v.object({
   pads: v.optional(meters, 0),

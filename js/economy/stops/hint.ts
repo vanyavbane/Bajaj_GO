@@ -69,9 +69,8 @@ export function refreshExitHint(): void {
   }
   const exit = ahead.exit;
   // Глазом: что, где и сколько; ниже — одно действие. Скорость — на спидометре.
-  const arrow = exit.side > 0 ? '→' : '←';
   const dist = Math.max(0, Math.round(ahead.dist / 10) * 10);
-  const title = `${EXIT_HINT_LABELS[exit.type]} ${arrow} ${dist} м`;
+  const title = `${EXIT_HINT_LABELS[exit.type]} → ${dist} м`;
   const slow = G.speed < EXIT_ENTER_SPEED;
   const how = slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
   const key = `${exit.type}|${title}|${slow ? 1 : 0}`;

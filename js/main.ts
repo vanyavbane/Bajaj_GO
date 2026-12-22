@@ -20,6 +20,7 @@ import { initEmbankmentDecor } from './decor/embankment.js';
 import { initTunnelDecor } from './decor/tunnel.js';
 import { applyGraphics, initGraphics } from './graphics.js';
 import { initLoop } from './loop/index.js';
+import { initProgress } from './progress.js';
 import { initMileage } from './mileage.js';
 import { initOutfit } from './outfit.js';
 import { initPlayerStats } from './playerStats.js';
@@ -94,6 +95,7 @@ function boot(): void {
   initEconomy();
   initRepair();
   initLoop();
+  initProgress();
   renderMainMenu();
   initDebug();
   // Отладочный стенд физики только в разработке — в прод-сборку не попадает.

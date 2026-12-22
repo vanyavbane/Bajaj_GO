@@ -18,15 +18,11 @@ export let customColors: Record<string, number>;
 export function initCatalog(): void {
   // Деньги, гараж и выбранный байк. Старые сохранения со списком ns125 работают как есть.
   loadWallet();
-  const rawOwned = readSave('bajajGO_owned', OwnedBikes, [STARTER_BIKE_ID]);
-  ownedBikes = rawOwned.length ? rawOwned : [STARTER_BIKE_ID];
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
-  ownedBikes = ownedBikes.filter((id) => bikeCatalog.some((b) => b.id === id));
+  ownedBikes = readSave('bajajGO_owned', OwnedBikes, []).filter((id) => bikeCatalog.some((b) => b.id === id));
   if (!ownedBikes.length) ownedBikes = [STARTER_BIKE_ID];
   G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
-  if (!bikeCatalog.some((b) => b.id === G.selectedBikeId) || !ownedBikes.includes(G.selectedBikeId)) {
-    G.selectedBikeId = ownedBikes[0];
-  }
+  if (!ownedBikes.includes(G.selectedBikeId)) G.selectedBikeId = ownedBikes[0];
 
   customColors = readSave('bajajGO_colors', BikeColors, {});
 

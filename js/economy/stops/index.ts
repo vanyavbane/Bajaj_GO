@@ -23,7 +23,7 @@ import { G } from '../../state.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
-import { OFF_ROUTE_S, chooseExitType, clearStopS, exitSideAt, seatStop, stopLane } from './placement.js';
+import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane } from './placement.js';
 import { runStream } from '../../engine/random.js';
 import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { clamp } from '../../engine/math.js';
@@ -64,7 +64,6 @@ export function updateStops(dt = 0): void {
     const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
     if (stranded || (odo != null && odo < G.playerS - 50)) {
       maxS = clearStopS(maxS + EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP));
-      e.side = exitSideAt(maxS);
       e.type = chooseExitType(maxS);
       e.used = false;
       e.zoneFlash = 0;
@@ -141,14 +140,14 @@ export function placeAtStop(inside: boolean | 'before' | undefined, closeOverlay
   const where = inside === 'before' ? 'before' : inside ? 'inside' : 'beside';
   G.playerS = exitBoxCenter(best.s) - (where === 'before' ? 30 : 0);
   G.roads.step(0);
-  G.laneOffset = where === 'beside' ? 0 : stopLane(best.s, best.side);
+  G.laneOffset = where === 'beside' ? 0 : stopLane(best.s);
   G.lateralVelocity = 0;
   G.slipDriftVel = 0;
   for (const car of G.trafficPool || []) {
     if (car.s != null && Math.abs(car.s - G.playerS) < 45) resetTrafficVehicle(car, G.playerS + 70);
   }
   syncStopTrack();
-  return { type: best.type, side: best.side, s: best.s, inside: where === 'inside', where };
+  return { type: best.type, s: best.s, inside: where === 'inside', where };
 }
 
 // Остальная экономика берёт остановки отсюда.

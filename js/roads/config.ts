@@ -23,5 +23,3 @@ export const PRUNE_EVERY_S = 1;
 export const EDGE_MARGIN_M = 0.9;
 /** Отход первой развязки заезда от старта. */
 export const FIRST_DIVERGE_M = 900;
-/** План между заездами сохраняется на ходу раз в столько секунд. */
-export const SAVE_EVERY_S = 2.5;

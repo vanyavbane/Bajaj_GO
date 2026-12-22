@@ -607,8 +607,6 @@ export interface RouteEmbed {
 export interface RoadsApi {
   reset: () => void;
   step: (dt?: number) => void;
-  creditRun: () => void;
-  persist: () => void;
   embed: (s: number, lat: number) => RouteEmbed;
   carry: (lat: number, s: number, from?: number) => number;
   locate: (odo: number) => { road: Road; s: number };
@@ -652,7 +650,6 @@ export interface RoadsApi {
   readonly version: number;
   /** Сумма сдвигов отсчёта lat на переходах байка между дорогами. */
   readonly latShift: number;
-  readonly odometer: number;
   readonly net: RoadNetwork;
   readonly route: RouteView;
   readonly ride: Ride;

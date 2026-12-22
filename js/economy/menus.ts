@@ -39,6 +39,7 @@ import {
   toggleUpgrade,
 } from '../catalog.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { releaseAll } from '../controls/held.js';
 import { pay } from '../wallet.js';
 import { tuningCatalog } from '../catalogData.js';
 
@@ -172,7 +173,7 @@ function towToFuelStop(): void {
   G.playerS += 120;
   // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
   G.roads.step(0);
-  G.laneOffset = stopLane(G.playerS, 1);
+  G.laneOffset = stopLane(G.playerS);
   G.lateralVelocity = 0;
   syncStopTrack();
   G.speed = 0;
@@ -185,7 +186,7 @@ function towToFuelStop(): void {
 export function openFuelEmpty(): void {
   if (G.uiModal || G.ended) return;
   G.speed = 0;
-  G.keys.gas = false;
+  releaseAll();
   const canPay = G.bankPoints >= TOW_PRICE;
   const towTokens = getTowTokens();
 

@@ -18,7 +18,7 @@ import {
 import { createCanvasTexture } from '../../render/canvasTexture.js';
 
 export interface StopTextureSet {
-  signs: Record<string, { right: THREE.CanvasTexture; left: THREE.CanvasTexture }>;
+  signs: Record<string, THREE.CanvasTexture>;
   zone: THREE.CanvasTexture;
   icons: Record<string, THREE.CanvasTexture>;
   labels: Record<string, THREE.CanvasTexture>;
@@ -81,7 +81,7 @@ function paintIcon(
   ctx.restore();
 }
 
-function buildExitSignTexture(type: ExitType, side: number): THREE.CanvasTexture {
+function buildExitSignTexture(type: ExitType): THREE.CanvasTexture {
   const meta = EXIT_META[type];
   return createCanvasTexture(512, 160, (ctx, w, h) => {
     ctx.fillStyle = '#101620';
@@ -112,7 +112,7 @@ function buildExitSignTexture(type: ExitType, side: number): THREE.CanvasTexture
     ctx.fillStyle = '#d6e2f1';
     ctx.font = canvasFont(900, 62);
     ctx.textAlign = 'right';
-    ctx.fillText(side > 0 ? '→' : '←', w - 26, 104);
+    ctx.fillText('→', w - 26, 104);
   });
 }
 
@@ -215,11 +215,11 @@ function buildExitLabelTexture(type: ExitType): THREE.CanvasTexture {
 
 /** Все текстуры остановок: строятся один раз, когда сцена уже есть. */
 export function buildStopTextures(): StopTextureSet {
-  const signs: Record<string, { right: THREE.CanvasTexture; left: THREE.CanvasTexture }> = {};
+  const signs: Record<string, THREE.CanvasTexture> = {};
   const icons: Record<string, THREE.CanvasTexture> = {};
   const labels: Record<string, THREE.CanvasTexture> = {};
   for (const t of EXIT_TYPES) {
-    signs[t] = { right: buildExitSignTexture(t, 1), left: buildExitSignTexture(t, -1) };
+    signs[t] = buildExitSignTexture(t);
     icons[t] = buildExitIconTexture(t);
     labels[t] = buildExitLabelTexture(t);
   }

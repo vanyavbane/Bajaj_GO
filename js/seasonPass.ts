@@ -17,7 +17,6 @@ import {
   type SeasonReward,
 } from './engine/economy/seasonPass.js';
 import { SEASON_STICKER_IDS, getSeasonSticker, setSeasonPassUnlockedCosmetics } from './seasonCosmetics.js';
-import { G } from './state.js';
 import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
@@ -34,11 +33,8 @@ const SEASON_PASS_REWARDS: SeasonReward[][] = buildSeasonPassRewards(SEASON_STIC
 });
 
 let state: SeasonPassState = normalizeSeasonPassState(null, (id) => Boolean(getSeasonSticker(id)));
-let runCreditedM = 0;
-let tickTimer = 0;
-let saveTimer = 0;
 
-function saveState(): void {
+export function saveSeasonPass(): void {
   writeJsonStorage(STORE_KEY, state);
 }
 
@@ -86,7 +82,7 @@ export function claimSeasonReward(levelOrKey: number | string): boolean {
   if (!reward || state.level < reward.level || state.claimed[reward.key]) return false;
   state.claimed[reward.key] = true;
   grantReward(reward);
-  saveState();
+  saveSeasonPass();
   showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${reward.level} · награда получена` });
   return true;
 }
@@ -109,53 +105,18 @@ function checkMonthlyReset(silent = false): boolean {
   state.progressM = 0;
   state.claimed = {};
   state.lastResetMonth = now;
-  saveState();
+  saveSeasonPass();
   if (hadProgress && !silent) showToast({ kicker: 'Сезонный пропуск', title: 'Сезонный пропуск сброшен' });
   return true;
 }
 
-function addSeasonMeters(meters: number): number {
-  const delta = Number(meters);
-  if (!Number.isFinite(delta) || delta <= 0) return 0;
+/** Метры заезда идут в сезон. */
+export function addSeasonMeters(meters: number): void {
   checkMonthlyReset(false);
-  const next = advanceSeasonMeters(state, delta);
-  if (next.level === state.level && next.progressM === state.progressM) return 0;
+  const next = advanceSeasonMeters(state, meters);
   state.level = next.level;
   state.progressM = next.progressM;
   if (next.opened > 0) showToast({ kicker: 'Сезонный пропуск', title: `Уровень ${state.level} открыт` });
-  saveState();
-  return delta;
-}
-
-/** Дописывает в сезон только новый кусок текущего заезда. */
-export function creditSeasonPassDistance(): number {
-  const totalM = Number(G.distance) * 1000;
-  if (!Number.isFinite(totalM) || totalM < 0) {
-    runCreditedM = 0;
-    return 0;
-  }
-  const delta = totalM - runCreditedM;
-  if (delta <= 0.5) return 0;
-  runCreditedM = totalM;
-  return addSeasonMeters(delta);
-}
-
-export function resetRunSeasonPass(): void {
-  runCreditedM = 0;
-  tickTimer = 0;
-}
-
-export function tickSeasonPass(dt: number): void {
-  if (!G.started || G.ended) return;
-  tickTimer += Number(dt) || 0;
-  saveTimer += Number(dt) || 0;
-  if (tickTimer < 1.2) return;
-  tickTimer = 0;
-  creditSeasonPassDistance();
-  if (saveTimer >= 5) {
-    saveTimer = 0;
-    saveState();
-  }
 }
 
 export function getSeasonPass(): SeasonPassSnapshot {
@@ -171,7 +132,7 @@ export function consumeFreeTuningToken(): boolean {
   checkMonthlyReset(true);
   if (state.freeTuningTokens <= 0) return false;
   state.freeTuningTokens -= 1;
-  saveState();
+  saveSeasonPass();
   return true;
 }
 
@@ -184,7 +145,7 @@ export function consumeTowToken(): boolean {
   checkMonthlyReset(true);
   if (state.towTokens <= 0) return false;
   state.towTokens -= 1;
-  saveState();
+  saveSeasonPass();
   return true;
 }
 
@@ -195,20 +156,5 @@ export function initSeasonPass(): void {
 
   checkMonthlyReset(true);
 
-  saveState();
-
-  addEventListener('pagehide', () => {
-    creditSeasonPassDistance();
-    saveState();
-  });
-  addEventListener('beforeunload', () => {
-    creditSeasonPassDistance();
-    saveState();
-  });
-  addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      creditSeasonPassDistance();
-      saveState();
-    }
-  });
+  saveSeasonPass();
 }
