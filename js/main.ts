@@ -25,6 +25,7 @@ import { initMileage } from './mileage.js';
 import { initOutfit } from './outfit.js';
 import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
+import { initPerf } from './perf/index.js';
 import { initPostFx } from './postfx/index.js';
 import { initGovernor } from './render/governor.js';
 import { warmAll } from './render/warmup.js';
@@ -98,6 +99,7 @@ function boot(): void {
   initLoop();
   renderMainMenu();
   initDebug();
+  initPerf();
   // Отладочный стенд физики только в разработке — в прод-сборку не попадает.
   if (import.meta.env.DEV) {
     import('./physicsLab/index.js').then((m) => m.initPhysicsLab());
