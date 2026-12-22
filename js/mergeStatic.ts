@@ -14,12 +14,12 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { type Steps, finish } from './engine/steps.js';
 import { livePaint, paintSlot, paintSlots } from './render/livePaint.js';
 import { type PaintZones, STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
 
 const ATTRS = ['position', 'normal', 'uv', 'color'] as const;
 
-const _inv = new THREE.Matrix4();
 const _m = new THREE.Matrix4();
 
 interface MergeOptions {
@@ -31,6 +31,11 @@ interface MergeOptions {
   live?: boolean;
   zones?: ReadonlySet<THREE.Material>;
   shadowUnion?: boolean;
+}
+
+interface MergeCount {
+  before: number;
+  after: number;
 }
 
 interface MergeBucket {
@@ -100,62 +105,74 @@ function mergeable(o: THREE.Object3D): o is THREE.Mesh {
  * каждый кадр (render/livePaint.ts).
  * `shadowUnion` — флаги теней не делят склейку (итог — «хоть у одного меша»).
  */
-export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { before: number; after: number } {
-  const keep = new Set(opts.keep || []);
-  root.updateMatrixWorld(true);
-  _inv.copy(root.matrixWorld).invert();
-  const buckets = new Map<string, MergeBucket>();
+export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): MergeCount {
+  return finish(mergeSteps(root, opts));
+}
 
+/** Меши под `root`, которые склеиваются. */
+function sourcesOf(root: THREE.Object3D, opts: MergeOptions): THREE.Mesh[] {
+  const keep = new Set(opts.keep || []);
+  const out: THREE.Mesh[] = [];
   const walk = (obj: THREE.Object3D): void => {
     for (const child of obj.children) {
       if (keep.has(child) || !child.visible) continue;
-      if (mergeable(child)) {
-        const mat = child.material as THREE.Material;
-        // palette: 'one' — мелкая модель (колесо): все виды MeshStandard в «gloss».
-        const look0 = opts.palette ? paletteLook(mat, !!opts.glow || opts.palette === 'all') : null;
-        const single = opts.palette === 'one' ? 'gloss' : opts.palette === 'all' ? 'glow' : null;
-        const look = look0 && single && STANDARD_LOOKS.has(look0) ? single : look0;
-        const slot = opts.live ? paintSlot(mat) : -1;
-        const matKey = look ? `palette:${look}:${mat.side}` : slot >= 0 ? `live:${mat.side}` : mat.uuid;
-        // В палитре (и с shadowUnion) флаги теней не делят корзину: деталь с
-        // другими флагами не должна оставаться отдельным вызовом. Итоговые
-        // флаги — «хоть у одной».
-        const shadowKey = look || opts.shadowUnion ? 'p' : `${child.castShadow ? 1 : 0}${child.receiveShadow ? 1 : 0}`;
-        const key = `${matKey}|${shadowKey}|${child.renderOrder}|${child.layers.mask}`;
-        let bucket = buckets.get(key);
-        if (!bucket) {
-          bucket = {
-            mesh: child,
-            geos: [],
-            sources: [],
-            vertices: 0,
-            zones: new Map(),
-            shared: look ? paletteMaterial(look, mat.side) : slot >= 0 ? livePaint(mat.side) : undefined,
-          };
-          buckets.set(key, bucket);
-        }
-        const geo = bake(child, _inv);
-        const zone = opts.zones?.has(mat);
-        if (look && look0) {
-          paintVertices(geo, mat as THREE.MeshStandardMaterial, look, { look: look0, own: zone });
-        }
-        if (slot >= 0) paintSlots(geo, slot);
-        const count = geo.getAttribute('position').count;
-        if (zone) {
-          const ranges = bucket.zones.get(mat) ?? [];
-          ranges.push({ start: bucket.vertices, count });
-          bucket.zones.set(mat, ranges);
-        }
-        bucket.vertices += count;
-        bucket.geos.push(geo);
-        bucket.sources.push(child);
-      } else if (!opts.directOnly) {
-        walk(child);
-      }
+      if (mergeable(child)) out.push(child);
+      else if (!opts.directOnly) walk(child);
     }
   };
-
   walk(root);
+  return out;
+}
+
+/** Та же склейка по шагам: меш за мешем. Показывать `root` можно, только когда шаги кончились. */
+export function* mergeSteps(root: THREE.Object3D, opts: MergeOptions = {}): Steps<MergeCount> {
+  root.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map<string, MergeBucket>();
+
+  for (const child of sourcesOf(root, opts)) {
+    const mat = child.material as THREE.Material;
+    // palette: 'one' — мелкая модель (колесо): все виды MeshStandard в «gloss».
+    const look0 = opts.palette ? paletteLook(mat, !!opts.glow || opts.palette === 'all') : null;
+    const single = opts.palette === 'one' ? 'gloss' : opts.palette === 'all' ? 'glow' : null;
+    const look = look0 && single && STANDARD_LOOKS.has(look0) ? single : look0;
+    const slot = opts.live ? paintSlot(mat) : -1;
+    const matKey = look ? `palette:${look}:${mat.side}` : slot >= 0 ? `live:${mat.side}` : mat.uuid;
+    // В палитре (и с shadowUnion) флаги теней не делят корзину: деталь с
+    // другими флагами не должна оставаться отдельным вызовом. Итоговые
+    // флаги — «хоть у одной».
+    const shadowKey = look || opts.shadowUnion ? 'p' : `${child.castShadow ? 1 : 0}${child.receiveShadow ? 1 : 0}`;
+    const key = `${matKey}|${shadowKey}|${child.renderOrder}|${child.layers.mask}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        mesh: child,
+        geos: [],
+        sources: [],
+        vertices: 0,
+        zones: new Map(),
+        shared: look ? paletteMaterial(look, mat.side) : slot >= 0 ? livePaint(mat.side) : undefined,
+      };
+      buckets.set(key, bucket);
+    }
+    const geo = bake(child, rootInv);
+    const zone = opts.zones?.has(mat);
+    if (look && look0) {
+      paintVertices(geo, mat as THREE.MeshStandardMaterial, look, { look: look0, own: zone });
+    }
+    if (slot >= 0) paintSlots(geo, slot);
+    const count = geo.getAttribute('position').count;
+    if (zone) {
+      const ranges = bucket.zones.get(mat) ?? [];
+      ranges.push({ start: bucket.vertices, count });
+      bucket.zones.set(mat, ranges);
+    }
+    bucket.vertices += count;
+    bucket.geos.push(geo);
+    bucket.sources.push(child);
+    yield;
+  }
+
   let before = 0;
   let after = 0;
   for (const bucket of buckets.values()) {
@@ -190,6 +207,7 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
     }
     root.add(out);
     after += 1;
+    yield;
   }
   return { before, after };
 }

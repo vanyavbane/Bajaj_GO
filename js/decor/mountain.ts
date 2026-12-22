@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { smooth01 } from '../engine/road/profile.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
+import type { Steps } from '../engine/steps.js';
 import { box, cylinder } from '../geom.js';
 import { decorBuilders } from '../roadSurface/chunk.js';
 import { defineKind } from './instanced.js';
@@ -89,8 +90,9 @@ export function initMountainDecor(): void {
   }
 
   /** Скала/стена вдоль дороги. inside — сторона, куда поворачивает дорога. */
-  function buildWalls(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): void {
+  function* buildWalls(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): Steps<void> {
     for (let d = 0; d < len; d += CFG.WALL_STEP) {
+      yield;
       const s = startS + d;
       const k = mountainK(rp, s);
       if (k < 0.03) continue;
@@ -141,12 +143,13 @@ export function initMountainDecor(): void {
   }
 
   /** Растительность на склонах: ели, кусты и трава, не на проезжей части. */
-  function buildVeg(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): void {
+  function* buildVeg(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): Steps<void> {
     const cellsS = Math.ceil(len / CFG.VEG_CELL);
     const cellsD = Math.ceil(CFG.VEG_DEPTH / CFG.VEG_CELL);
     const p = (CFG.VEG_DENSITY * CFG.VEG_CELL * CFG.VEG_CELL) / CFG.VEG_DEPTH;
     for (const side of SIDES) {
       for (let i = 0; i < cellsS; i++) {
+        yield;
         for (let j = 0; j < cellsD; j++) {
           if (rng() > p) continue;
           const s = startS + (i + 0.5) * CFG.VEG_CELL + (rng() - 0.5) * 2.5;
@@ -197,14 +200,14 @@ export function initMountainDecor(): void {
     }
   }
 
-  decorBuilders.push(({ rp, from, to, put: sink }) => {
+  decorBuilders.push(function* ({ rp, from, to, put: sink }) {
     if (Math.max(mountainK(rp, from), mountainK(rp, (from + to) / 2), mountainK(rp, to)) < 0.03) return;
     const start = rp.road.pose(from);
     const seed = Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0x6d) * 4294967296);
     const put = placer(sink);
     const len = to - from;
-    buildWalls(rp, from, len, makeRandom(seed ^ 0x27d4eb2f), put);
-    buildVeg(rp, from, len, makeRandom(seed ^ 0x7654321), put);
+    yield* buildWalls(rp, from, len, makeRandom(seed ^ 0x27d4eb2f), put);
+    yield* buildVeg(rp, from, len, makeRandom(seed ^ 0x7654321), put);
     buildCars(rp, from, len, makeRandom(seed ^ 0x1234567), put);
   });
 }

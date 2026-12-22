@@ -34,7 +34,8 @@ import { chunkSamples } from '../engine/road/samples.js';
 import { SHOULDER, shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import type { DecorSite } from '../game-state.d.ts';
-import { mergeStatic } from '../mergeStatic.js';
+import type { Steps } from '../engine/steps.js';
+import { mergeSteps } from '../mergeStatic.js';
 import { freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { BARRIER_BLOCK, BARRIER_STEP_M, barrierGapAt } from './barrier.js';
@@ -80,7 +81,8 @@ interface DecorContext {
   put: (kind: string, m: THREE.Matrix4) => void;
 }
 
-export type DecorBuilder = (ctx: DecorContext) => void;
+/** Строитель декора. Долгий отдаёт работу по шагам (`function*`), короткий делает всё сразу. */
+export type DecorBuilder = (ctx: DecorContext) => Steps<void> | void;
 
 export interface ChunkDecor {
   group: THREE.Group | null;
@@ -161,8 +163,8 @@ const lift = (p: Vec3Like, dy: number): Vec3Like => ({ x: p.x, y: p.y + dy, z: p
  */
 export const decorBuilders: DecorBuilder[] = [];
 
-/** Строит кусок дороги. Возвращает группу склеенных мешей. */
-export function buildChunk(road: Road, from: number, to: number): THREE.Group {
+/** Строит кусок дороги по шагам. Итог — группа склеенных мешей. */
+export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.Group> {
   const group = new THREE.Group();
   group.name = 'roadChunk';
   group.userData = { roadId: road.id, from, to };
@@ -212,6 +214,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
   const noses = road.noses();
 
   for (let i = 0; i < samples.length; i++) {
+    yield;
     curIdx = i;
     const { s, breakEdge } = samples[i];
     const sec = road.section(s);
@@ -335,6 +338,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
   }
 
   for (const [key, run] of runs) {
+    yield;
     const mapping = key === 'asphalt' ? 'world' : 'along';
     let piece: RibbonRow[] = [];
     for (const row of run.rows) {
@@ -347,6 +351,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
     ribbon(piece, run.mat, group, run.receive, mapping);
   }
 
+  yield;
   // Штрихи — отдельными четырёхугольниками по рисунку s дороги (marking.ts).
   const dashes: QuadPoints[] = [];
   for (const c of dashCenters(from, to - 1e-6)) {
@@ -388,6 +393,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
   }
   quads(chevrons, G.M.lineWhite, group);
 
+  yield;
   // Столбики отбойника и бетонный разделитель МКАД.
   const boxes = new THREE.Group();
   for (let s = Math.ceil(from / GUARD_POST_STEP_M) * GUARD_POST_STEP_M; s < to; s += GUARD_POST_STEP_M) {
@@ -420,7 +426,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
   // Сырые ленты склеиваются по материалу; общие геометрии столбиков и блоков не освобождаем.
   // shadowUnion: сплошная разметка и лента отбойника (без флагов теней) — в один
   // меш со штрихами и столбиками; иначе 2 вызова на материал в каждом куске.
-  mergeStatic(group, { shadowUnion: true });
+  yield* mergeSteps(group, { shadowUnion: true });
 
   return group;
 }
@@ -431,19 +437,23 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
  * Возвращает склеенную группу (или null), точки фонарей и живого декора,
  * экземпляры по видам.
  */
-export function buildDecor(road: Road, from: number, to: number): ChunkDecor {
+export function* buildDecor(road: Road, from: number, to: number): Steps<ChunkDecor> {
   const decor = new THREE.Group();
   decor.name = 'decor';
   decor.userData = { roadId: road.id, from, to };
   const sink = instanceSink();
   const ctx: DecorContext = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
-  for (const build of decorBuilders) build(ctx);
+  for (const build of decorBuilders) {
+    const steps = build(ctx);
+    if (steps) yield* steps;
+    yield;
+  }
   let group: THREE.Group | null = null;
   if (decor.children.length) {
     decor.updateMatrixWorld(true);
     // palette: дома, деревья и детали разных цветов — один меш на вид поверхности;
     // glow: фонари и окна (яркость общая, по времени суток — lighting.js).
-    mergeStatic(decor, { palette: true, glow: true });
+    yield* mergeSteps(decor, { palette: true, glow: true });
     group = decor;
   }
   return { group, lamps: ctx.lamps, sites: ctx.sites, instances: sink.out };
