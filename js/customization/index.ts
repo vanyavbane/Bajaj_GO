@@ -40,7 +40,8 @@ import {
   unlockLabel,
 } from './store.js';
 import { getTreadTexture, stickerDataUrl } from './textures.js';
-import { bikeCatalog, customColors } from '../catalog.js';
+import { customColors } from '../catalog.js';
+import { bikeCatalog } from '../catalogData.js';
 import { playerTireMat, playerTreadMat } from '../models/playerMaterials.js';
 import { customization } from './state.js';
 
@@ -154,7 +155,7 @@ function resetPlayerCustomization(): void {
 }
 
 export function applyBikeCustomization(bikeId: string = G.selectedBikeId): BikeCustomization {
-  const bike = (bikeCatalog || []).find((b) => b && b.id === bikeId);
+  const bike = bikeCatalog.find((b) => b.id === bikeId);
   const cfg = getBikeCustomization(bikeId);
   if (!bike || !canCustomizeBike(bike)) {
     resetPlayerCustomization();

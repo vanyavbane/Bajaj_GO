@@ -2,7 +2,6 @@ import { fontsReady } from '@bajajgo/design';
 import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
-import { initAtmosphere } from './atmosphere.js';
 import { initBike } from './bike.js';
 import { initBikeCustomization } from './customization/index.js';
 import { initBiome } from './biome.js';
@@ -21,7 +20,6 @@ import { initEmbankmentDecor } from './decor/embankment.js';
 import { initTunnelDecor } from './decor/tunnel.js';
 import { applyGraphics, initGraphics } from './graphics.js';
 import { initInput } from './input.js';
-import { initLighting } from './lighting.js';
 import { initLoop } from './loop/index.js';
 import { initMileage } from './mileage.js';
 import { initOutfit } from './outfit.js';
@@ -91,8 +89,6 @@ function boot(): void {
   // снижает уровень, а applyGraphics настраивает пасы постобработки.
   initGovernor();
   applyGraphics();
-  initAtmosphere();
-  initLighting();
 
   initUi();
   initControls();

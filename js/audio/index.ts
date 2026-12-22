@@ -20,7 +20,7 @@ import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
 import { playFootstep, playSfx, playTone } from './sfx.js';
 import { st } from './state.js';
 import { playThunder, refreshRain, setRain } from './weather.js';
-import { bikeCatalog } from '../catalog.js';
+import { bikeCatalog } from '../catalogData.js';
 
 export interface AudioUpdateOptions {
   speed?: number;
@@ -56,7 +56,7 @@ export function initAudio() {
     st.inRun = true;
     st.paused = false;
     st.active = true;
-    const bike = bikeCatalog?.find((b) => b.id === bikeId);
+    const bike = bikeCatalog.find((b) => b.id === bikeId);
     const walker = isWalkerBike(bike);
     if (walker) {
       stopEngine(0.1);

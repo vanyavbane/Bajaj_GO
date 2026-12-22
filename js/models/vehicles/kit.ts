@@ -12,7 +12,7 @@ import { box, cylinder } from '../../geom.js';
 import { plateMaterial } from '../plate.js';
 import { glowTex } from '../../scene.js';
 
-export let trafficGlowMat: THREE.SpriteMaterial | undefined;
+export let trafficGlowMat: THREE.SpriteMaterial;
 
 export interface VehicleBounds {
   halfWidth: number;

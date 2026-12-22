@@ -50,7 +50,8 @@ import { showPage } from './screen.js';
 import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
-import { bikeCatalog, ownedBikes } from '../catalog.js';
+import { ownedBikes } from '../catalog.js';
+import { bikeCatalog } from '../catalogData.js';
 import { SEASON_PASS_ACTIVE } from '../customization/catalog.js';
 
 type CustomTab = 'color' | 'sticker' | 'exhaust' | 'headlight' | 'tires';
@@ -226,7 +227,7 @@ export function renderBikeCustomization(
   bikeId: string = previewBikeId || G.selectedBikeId,
   tab: CustomTab = activeTab
 ): void {
-  const bike = (bikeCatalog || []).find((b) => b.id === bikeId);
+  const bike = bikeCatalog.find((b) => b.id === bikeId);
   if (!bike) {
     onBack();
     return;

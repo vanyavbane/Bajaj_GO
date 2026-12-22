@@ -164,7 +164,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
 
   if (!G.started && !G.ended) advanceMenuDemo(dt, now);
   if (G.started && !G.ended) {
-    simulateRun(dt, now, bike, effStats);
+    simulateRun(dt, bike, effStats);
   }
 
   // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо

@@ -29,7 +29,7 @@ export interface MotionState {
   worldContact?: WorldContact;
 }
 
-export const motion: MotionState = {
+const REST: Readonly<MotionState> = {
   leanAngle: 0,
   latAccel: 0,
   rearSlipAngle: 0,
@@ -40,6 +40,13 @@ export const motion: MotionState = {
   tractionRatio: 1,
   isBraking: false,
 };
+
+export const motion: MotionState = { ...REST };
+
+/** Новый заезд: крен, занос и воздушный мешок прошлого не переносятся. */
+export function resetMotion(): void {
+  Object.assign(motion, REST);
+}
 
 export let frameStats: EffectiveStats | null = null;
 

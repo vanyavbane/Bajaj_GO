@@ -80,21 +80,13 @@ export function applyGraphics(): void {
   G.renderer.shadowMap.enabled = shadowsOn;
   sunLight.castShadow = shadowsOn;
   const shadowType = THREE.PCFShadowMap;
-  const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}:${draw.shadowDistance}`;
+  const key = `${draw.shadows}:${draw.shadowSize}:${shadowType}`;
   if (key !== shadowKey) {
     shadowKey = key;
     G.renderer.shadowMap.type = shadowType;
     sunLight.shadow.mapSize.set(draw.shadowSize, draw.shadowSize);
-    const d = Math.max(60, draw.shadowDistance);
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = Math.max(180, d * 2.2);
     sunLight.shadow.bias = draw.shadows === 'ultra' ? -0.00025 : -0.0005;
     sunLight.shadow.normalBias = draw.shadows === 'off' ? 0 : 0.02;
-    sunLight.shadow.camera.updateProjectionMatrix();
     if (sunLight.shadow.map) {
       sunLight.shadow.map.dispose();
       sunLight.shadow.map = null;
