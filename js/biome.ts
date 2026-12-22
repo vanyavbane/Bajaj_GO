@@ -113,8 +113,7 @@ function updateSplitBanner(info: SplitInfo | null): void {
 }
 
 function updateTerrainTint(weights: readonly number[]): void {
-  const grass = G.M && G.M.grass;
-  if (!grass) return;
+  const { grass } = G.M;
   _terrain.setRGB(0, 0, 0);
   for (let i = 0; i < BIOMES.length; i++) {
     const w = weights[i];

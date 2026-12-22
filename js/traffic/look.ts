@@ -69,7 +69,7 @@ export function showDetail(
     car.model.root.visible = false;
     return;
   }
-  const lodDistance = G.graphics && G.graphics.lod === false ? Infinity : trafficLodDistance || 145;
+  const lodDistance = G.graphics.lod ? trafficLodDistance : Infinity;
   const useLod = distToPlayer > lodDistance;
   car.model.hiDetail.visible = !useLod;
   car.model.loDetail.visible = useLod;

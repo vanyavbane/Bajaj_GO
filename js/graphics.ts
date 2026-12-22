@@ -133,8 +133,6 @@ export function applyGraphics(): void {
   const sh = (G.graphics.sharpness || 0) / 100;
   fx.sharpenPass.uniforms.uAmount.value = sh;
   fx.sharpenPass.enabled = postfxOn && Math.abs(sh) > 0.001;
-  fx.fxaaPass.enabled = postfxOn && !!draw.fxaa;
-  fx.bloomPass.enabled = postfxOn && !!draw.bloom;
 }
 
 export function chooseGraphics(key: string, raw?: unknown): void {

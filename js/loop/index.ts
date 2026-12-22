@@ -150,17 +150,15 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // и падают при переключении. Пеший вариант её вообще не использует.
   G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
 
-  if (G.audio) {
-    G.audio.setGameplayActive(G.started && !G.ended);
-    G.audio.update(realDt, {
-      speed: G.speed,
-      maxSpeed: effStats.maxSpeed,
-      gas: !!(G.keys.gas || (G.controlMode === 'stick' && stick.gas)),
-      night: !!todIsNight,
-      rpmFrac: G.gearbox.rpmFrac,
-      gear: G.gearbox.gear,
-    });
-  }
+  G.audio.setGameplayActive(G.started && !G.ended);
+  G.audio.update(realDt, {
+    speed: G.speed,
+    maxSpeed: effStats.maxSpeed,
+    gas: !!(G.keys.gas || (G.controlMode === 'stick' && stick.gas)),
+    night: !!todIsNight,
+    rpmFrac: G.gearbox.rpmFrac,
+    gear: G.gearbox.gear,
+  });
 
   if (!G.started && !G.ended) advanceMenuDemo(dt, now);
   if (G.started && !G.ended) {
@@ -195,7 +193,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
 }
 
 export function initLoop(): void {
-  G.stunt = G.stunt || blankStuntState();
+  G.stunt = blankStuntState();
 
   addEventListener('resize', () => {
     G.camera.aspect = innerWidth / innerHeight;

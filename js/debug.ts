@@ -345,12 +345,12 @@ export function initDebug(): void {
     weather.wet = on ? 1 : 0;
     weather.rainEndsAt = on ? 1e9 : 0;
     weather.nextRainAt = on ? 0 : 1e9;
-    const road = G.M && G.M.road;
+    const { road } = G.M;
     return {
       raining: weather.raining,
       wet: weather.wet,
-      roadRoughness: road ? round(road.roughness, 3) : null,
-      roadMetalness: road ? round(road.metalness, 3) : null,
+      roadRoughness: round(road.roughness, 3),
+      roadMetalness: round(road.metalness, 3),
     };
   }
 
