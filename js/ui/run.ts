@@ -12,13 +12,11 @@ import { resetCrash } from '../crash/index.js';
 import { resetRunStats } from '../runStats.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
-import { clearRunEffects, creditRunDistance } from './runEnd.js';
+import { clearRunEffects } from './runEnd.js';
 import { hideScreen } from './screen.js';
 import { freshSeed, seedRun } from '../engine/random.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
-import { resetRunSeasonPass } from '../seasonPass.js';
-import { resetRunPlayerStats } from '../playerStats.js';
-import { resetRunMileage } from '../mileage.js';
+import { resetProgress, saveProgress } from '../progress.js';
 import { clearFeed } from '../effects.js';
 import { selectedBike } from '../catalog.js';
 import { startTiltSession } from '../controls/mode.js';
@@ -72,19 +70,17 @@ export function startGame(): void {
   resetRide(isWalkerBike(selectedBike()));
   G.audio.startRun(G.selectedBikeId, isNightish(todCycleTime));
   clearRunEffects();
+  // Рестарт посреди заезда: метры прошлого — в счётчики, пока сеть дорог и G.distance ещё его.
+  saveProgress();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
-  // Кусок, не дописанный до аварии/выхода, зачисляем до обнуления заезда.
-  creditRunDistance();
-  resetRunMileage();
-  resetRunPlayerStats();
   resetDriftSmoke();
   releaseAll();
   resetRun(G, START_LANE);
+  resetProgress();
   resetHighBeam();
-  resetRunSeasonPass();
   G.laneAssistTarget = null;
   updateBiome(0);
   // Дорога уже объявила въезд в биом: на старте эта плашка не нужна.

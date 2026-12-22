@@ -9,7 +9,7 @@ import { rubles, runDistance } from '../engine/economy/money.js';
 import { G } from '../state.js';
 import { hideScreen, showScreen } from '../ui/screen.js';
 import { formatClock } from './catalog.js';
-import { eco, fuelPercent, saveEco } from './store.js';
+import { eco, fuelPercent } from './store.js';
 import { renderSettings } from '../ui/settings/index.js';
 import { syncControlUi } from '../controls/ui.js';
 import { renderMainMenu } from '../ui/mainMenu.js';
@@ -80,7 +80,5 @@ function exitToMenuFromPause(): void {
   G.started = false;
   G.ended = false;
   G.speed = 0;
-  saveEco();
-  G.roads.persist();
   renderMainMenu();
 }

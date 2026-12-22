@@ -20,7 +20,6 @@ export interface ExitStop {
   iconSprite: THREE.Sprite;
   labelSprite: THREE.Sprite;
   s: number;
-  side: number;
   type: ExitType;
   used: boolean;
   zoneFlash: number;
@@ -126,7 +125,7 @@ function createExitObject() {
   back.position.set(0, 4.0, 5.44);
   group.add(back);
 
-  const signMat = new THREE.MeshBasicMaterial({ map: stopTextures().signs.fuel.right });
+  const signMat = new THREE.MeshBasicMaterial({ map: stopTextures().signs.fuel });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.95), signMat);
   sign.position.set(0, 4.0, 5.52);
   group.add(sign);
@@ -150,7 +149,7 @@ function createExitObject() {
 }
 
 export function updateExitSign(exit: ExitStop): void {
-  exit.signMat.map = stopTextures().signs[exit.type][exit.side > 0 ? 'right' : 'left'];
+  exit.signMat.map = stopTextures().signs[exit.type];
   exit.signMat.needsUpdate = true;
 
   // Маркерная зона: цвет по типу точки интереса + своя иконка и подпись
@@ -179,7 +178,6 @@ export function ensureStopPool(): void {
       iconSprite: obj.iconSprite,
       labelSprite: obj.labelSprite,
       s: 0,
-      side: 1,
       type: 'fuel',
       used: false,
       zoneFlash: 0,

@@ -17,12 +17,10 @@ import {
 import { eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
 import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
 import { selectedBike } from '../catalog.js';
-import { resetOrderEarnings } from '../wallet.js';
-import { releaseAll } from '../controls/held.js';
+import { resetRunEarnings } from '../wallet.js';
 
 const $ = G.$;
 
-let ecoSaveTimer = 0;
 let lastEcoHudDraw = 0;
 
 /** Новый заезд: остановки впереди, заказ перенесён, окна закрыты. */
@@ -32,8 +30,7 @@ export function prepareRunEconomy(): void {
   G.accidentCooldown = 0;
   clearAccident();
   resetAmbulance();
-  ecoSaveTimer = 0;
-  resetOrderEarnings();
+  resetRunEarnings();
   hideEcoToast();
 
   ensureStopPool();
@@ -48,19 +45,12 @@ export function prepareRunEconomy(): void {
 }
 
 /** Метры заезда тратят топливо и детали. Пустой бак без «своего хода» — окно эвакуатора. */
-export function tickEconomy(dt: number, traveled: number): void {
+export function tickEconomy(traveled: number): void {
   // Пеший вариант не расходует топливо и не изнашивает детали. Без этой
   // проверки пустой бак после отказа от эвакуатора сразу открывал бы окно.
   const isWalker = isWalkerBike(selectedBike());
   if (!isWalker) spendDistance(traveled);
-  ecoSaveTimer += dt;
-  if (ecoSaveTimer >= 3) {
-    ecoSaveTimer = 0;
-    saveEco();
-  }
   if (!isWalker && G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
-    G.speed = 0;
-    releaseAll();
     openFuelEmpty();
   }
 }

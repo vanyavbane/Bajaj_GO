@@ -39,7 +39,7 @@ import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
 import { directionAt, marks, nearestLane, randomWithLane, withLanes } from './lanes.js';
 import { roof, shellAt } from './roof.js';
-import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
+import { loadPlan } from './save.js';
 import { clear, offRoute } from './space.js';
 import { pruneLog, world } from './world.js';
 
@@ -61,8 +61,6 @@ export function initRoads(): void {
     /* Жизнь сети и плана (drive.ts, save.ts). */
     reset,
     step,
-    creditRun,
-    persist,
 
     /* Точка маршрута: s — одометр, lat — от оси дороги маршрута в этой точке (geometry.ts). */
     embed,
@@ -123,10 +121,6 @@ export function initRoads(): void {
     get latShift() {
       return world.latShift;
     },
-    /** Метры всех прошлых заездов: смена щитов и табличек считается от общего пробега. */
-    get odometer() {
-      return world.plan.odometer;
-    },
     get net() {
       return seated().net;
     },
@@ -146,5 +140,4 @@ export function initRoads(): void {
   };
 
   reset();
-  bindPersistence();
 }

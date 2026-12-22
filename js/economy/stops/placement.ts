@@ -1,7 +1,7 @@
 /* =========================================================================
  * ОСТАНОВКИ: ТИП И МЕСТО
  * -------------------------------------------------------------------------
- * Что за остановка (АЗС, СТО, тюнинг, ресторан) и на какой обочине; сброс
+ * Что за остановка (АЗС, СТО, тюнинг, ресторан) и где встаёт; сброс
  * на новый заезд и аварийная АЗС при пустом баке.
  * ========================================================================= */
 import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
@@ -24,29 +24,10 @@ import { runStream } from '../../engine/random.js';
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');
 
-type PoiSideMode = 'right' | 'left' | 'both';
-
-/**
- * На какой обочине стоят остановки. 'right' — все на правой обочине:
- * маркер «левой» точки падал на внутреннюю попутную полосу посреди дороги.
- */
-const POI_SIDES: PoiSideMode = 'right';
-
-/** Сторона точки интереса. Съезд не переносит их на другую обочину. */
-export function exitSideAt(_s: number): 1 | -1 {
-  if (POI_SIDES === 'left') return -1;
-  if (POI_SIDES !== 'right') return stopsRandom() < 0.5 ? 1 : -1;
-  return 1;
-}
-
-/** Попутная полоса у обочины дороги маршрута. Справа крайняя правая, слева крайняя левая попутная. */
-export function stopLane(s: number, side: number): number {
+/** Крайняя правая попутная полоса дороги маршрута: остановки стоят на правой обочине. */
+export function stopLane(s: number): number {
   const lanes = G.roads.section(s).lanes.filter((lane) => lane.aux == null);
-  if (side >= 0) return outerLane(lanes, 'right', 'with')?.offset ?? 0;
-  const left = outerLane(lanes, 'left', 'with');
-  if (left) return left.offset;
-  const forward = lanes.find((lane) => lane.direction === 'with');
-  return forward ? forward.offset : 0;
+  return outerLane(lanes, 'right', 'with')?.offset ?? 0;
 }
 
 /** Остановка вне маршрута: для игры её нет (одометр далеко позади). */
@@ -60,7 +41,7 @@ export const OFF_ROUTE_S = -1e9;
  */
 export function seatStop(e: ExitStop, odo: number): boolean {
   // Тоннель/запрещённые биомы: POI не ставим, откладываем вперёд.
-  if (G.roads.poiAllowed && !G.roads.poiAllowed(odo)) {
+  if (!G.roads.poiAllowed(odo)) {
     e.anchor = null;
     e.pendingS = odo + 80;
     e.s = OFF_ROUTE_S;
@@ -83,10 +64,9 @@ export function seatStop(e: ExitStop, odo: number): boolean {
     e.marker.visible = false;
     return false;
   }
-  const sign = e.side < 0 ? -1 : 1;
   const zoneOdo = odo - EXIT_ZONE_OFFSET;
-  e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, sign) + sign * 3.1);
-  e.zoneAnchor = G.roads.anchorAt(zoneOdo, stopLane(zoneOdo, e.side));
+  e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, 1) + 3.1);
+  e.zoneAnchor = G.roads.anchorAt(zoneOdo, stopLane(zoneOdo));
   e.markerLat = e.zoneAnchor.lat;
   e.pendingS = null;
   e.s = odo;
@@ -141,7 +121,6 @@ export function resetStops(): void {
     // может оказаться в запрещённом биоме уже после первого шага ротации.
     if (type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(s)) type = restOrder[1];
     e.type = type;
-    e.side = exitSideAt(s);
     e.used = false;
     e.zoneFlash = 0;
     e.pulsePhase = stopsRandom() * Math.PI * 2;
@@ -161,7 +140,6 @@ export function spawnEmergencyFuelStop(): void {
   if (!best) best = exitPool[0];
   if (!best) return;
   best.type = 'fuel';
-  best.side = 1;
   best.used = false;
   updateExitSign(best);
   seatStop(best, G.playerS + 70);

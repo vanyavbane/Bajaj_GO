@@ -76,7 +76,7 @@ export function updateDeliveryMarker(): void {
   const order = eco.order;
   if (order && order.targetS != null) {
     deliveryMarker.visible = true;
-    const lat = stopLane(order.targetS, 1);
+    const lat = stopLane(order.targetS);
     deliveryParkS = placeIfMoved(
       deliveryParkS,
       order.targetS,

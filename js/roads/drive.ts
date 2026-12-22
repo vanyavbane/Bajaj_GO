@@ -4,17 +4,17 @@
  * reset() — сеть от начала координат (или та же, если план не изменился),
  * байк на нуле первого шоссе. step() — каждый кадр: байк сдвигается по сети
  * на прирост одометра, маршрут пересобирается, пределы руля — кромки асфальта
- * под байком, визит биома, чистка сети, сохранение плана.
+ * под байком, визит биома, чистка сети.
  * ========================================================================= */
 import { RoadNetwork, ZONE_M } from '../engine/road/network.js';
 import { Trip } from '../engine/road/trip.js';
 import { G } from '../state.js';
 import { trackRampChoice } from '../playerStats.js';
 import { dominant } from './biomes.js';
-import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S, SAVE_EVERY_S } from './config.js';
+import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S } from './config.js';
 import { logPrune } from './world.js';
 import { rightmostWith } from './lanes.js';
-import { noteBiome, persist } from './save.js';
+import { noteBiome } from './save.js';
 import { odo, world } from './world.js';
 
 export let roadEdgeMax: number;
@@ -26,7 +26,6 @@ export let START_LANE: number;
 export let ROAD_EDGE: number;
 
 let lastOdo = 0;
-let saveTimer = 0;
 let pruneTimer = 0;
 let routeKey = '';
 let originId = '';
@@ -66,7 +65,6 @@ function seatAtOrigin(): void {
   world.ride = { roadId: first.id, s: 0, lat: 0 };
   world.trip = new Trip(world.ride);
   lastOdo = 0;
-  saveTimer = 0;
   pruneTimer = 0;
   START_LANE = rightmostWith(first.section(0)).offset;
   rebuildRoute();
@@ -142,12 +140,5 @@ export function step(dt = 0): void {
   if (pruneTimer > PRUNE_EVERY_S) {
     pruneTimer = 0;
     pruneNetwork();
-  }
-  if (G.started && !G.ended) {
-    saveTimer += dt;
-    if (saveTimer >= SAVE_EVERY_S) {
-      saveTimer = 0;
-      persist();
-    }
   }
 }

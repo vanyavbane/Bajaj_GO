@@ -11,7 +11,7 @@ import { canCustomizeBike } from '../customization/index.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
 import { showPage } from './screen.js';
-import { getPlayerStats, trackBikeBought } from '../playerStats.js';
+import { type PlayerStatsSnapshot, getPlayerStats, trackBikeBought } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
 import { customColors, getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
@@ -31,174 +31,166 @@ interface ShopBike {
   swatches?: Array<{ hex: number; name: string }>;
 }
 
+/**
+ * От самой медленной машины к самой быстрой, при равной скорости — дешёвая
+ * раньше, затем по названию. Модель с shopAfter стоит сразу под указанной.
+ */
+function shopOrder(): ShopBike[] {
+  const catalog: readonly ShopBike[] = bikeCatalog;
+  const sorted = catalog
+    .filter((b) => !b.shopAfter)
+    .sort((a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru'));
+  return sorted.flatMap((b) => [b, ...catalog.filter((x) => x.shopAfter === b.id)]);
+}
+
+/** Чего не хватает, чтобы мотоцикл открылся; пустая строка — открыт. */
+function lockReason(bike: ShopBike, player: PlayerStatsSnapshot): string {
+  if (bike.id === 'dominar1000' && player.maxSpeedKmh < 175) return 'Достигните 175 км/ч для разблокировки';
+  if (bike.id === 'qute_yura' && (player.achievements.find((a) => a.id === 'courier')?.level ?? 0) < 4) {
+    return 'Достигните 4 уровня «Успешный курьер»';
+  }
+  if (bike.id === WALKER_ID && player.fuelTowRefusals < 1) return 'Откажитесь от эвакуатора хотя бы один раз';
+  return '';
+}
+
+function priceTag(bike: ShopBike, locked: boolean, warm: boolean): Html {
+  if (locked) return tag('Закрыт', 'warn');
+  return tag(bike.price === 0 ? 'Бесплатно' : rubles(bike.price), warm ? 'warm' : 'plain');
+}
+
+/** Выбрать мотоцикл для заезда. */
+function selectBike(id: string): void {
+  G.selectedBikeId = id;
+  saveGarage();
+  syncVehicleAndCameraVisibility(true);
+}
+
+function buyBike(bike: ShopBike): void {
+  if (ownedBikes.includes(bike.id) || !pay(bike.price)) return;
+  ownedBikes.push(bike.id);
+  G.audio.playSfx('purchase');
+  trackBikeBought();
+  selectBike(bike.id);
+}
+
+function repaintBike(id: string, hex: number): void {
+  customColors[id] = hex;
+  setBikeCustomization(id, { color: hex });
+  saveGarage();
+  syncVehicleAndCameraVisibility(true);
+}
+
+function bikeRow(bike: ShopBike, on: boolean, player: PlayerStatsSnapshot, onClick: () => void): Html {
+  const owned = ownedBikes.includes(bike.id);
+  const locked = lockReason(bike, player) !== '';
+  let side: Html;
+  if (G.selectedBikeId === bike.id) side = tag('Выбран', 'good');
+  else if (owned) side = tag('В гараже', 'good');
+  else side = priceTag(bike, locked, bike.price > 0 && bike.price <= G.bankPoints);
+  return selectRow({
+    on,
+    locked,
+    title: bike.name,
+    sub: `${bike.typeLabel} · ${bike.maxSpeed} км/ч`,
+    side,
+    onClick,
+  });
+}
+
+/** Главная кнопка карточки и строка под ней. */
+function bikeAction(bike: ShopBike, reason: string, redraw: () => void): { action: Html; status: Html } {
+  const primary = (label: string, onClick?: () => void, silent = false) =>
+    button({ variant: 'primary', label, silent, disabled: !onClick, onClick });
+  const buy = () => {
+    buyBike(bike);
+    redraw();
+  };
+
+  if (G.selectedBikeId === bike.id) {
+    return { action: button({ variant: 'primary', icon: 'check-lg', label: 'Выбран', disabled: true }), status: '' };
+  }
+  if (ownedBikes.includes(bike.id)) {
+    const select = () => {
+      selectBike(bike.id);
+      redraw();
+    };
+    return { action: primary('Выбрать', select), status: '' };
+  }
+  if (reason) return { action: primary('Недоступен'), status: reason };
+  if (bike.price === 0) return { action: primary('Выбрать', buy, true), status: '' };
+  const missing = shortfall(bike.price, G.bankPoints);
+  if (missing > 0) {
+    return { action: primary(`Нужно ${rubles(bike.price)}`), status: html`Не хватает <b>${rubles(missing)}</b>` };
+  }
+  return {
+    action: primary(`Купить за ${rubles(bike.price)}`, buy, true),
+    status: html`Останется <b>${rubles(G.bankPoints - bike.price)}</b>`,
+  };
+}
+
+function bikeStats(bike: ShopBike, owned: boolean): Html {
+  const eff = getBikeEffectiveStats(bike.id);
+  const mileage = owned ? getBikeMileage(bike.id) : 0;
+  const bonus = eff.accelBonusPct > 0 ? ` (+${eff.accelBonusPct}%)` : '';
+  return stats([
+    {
+      label: 'Макс. скорость',
+      value: eff.speedDelta > 0 ? `${bike.maxSpeed} → ${eff.maxSpeed} км/ч` : `${eff.maxSpeed} км/ч`,
+      tone: 'signal',
+    },
+    { label: 'Разгон', value: `${Math.round(eff.accel)}${bonus}` },
+    { label: 'Тюнинг', value: isWalkerBike(bike) ? '—' : `${eff.installedCount}/${tuningCatalog.length}` },
+    { label: 'Пробег', value: mileage > 0 ? runDistance(mileage / 1000) : '—' },
+  ]);
+}
+
+function paintRow(bike: ShopBike, redraw: () => void): Html {
+  if (!bike.swatches?.length) return '';
+  const current = bikePaint(bike, customColors, getBikeCustomization(bike.id));
+  return swatchRow(
+    'Окраска',
+    bike.swatches.map((s) =>
+      swatch({
+        color: '#' + s.hex.toString(16).padStart(6, '0'),
+        title: s.name,
+        on: current === s.hex,
+        onClick: () => {
+          repaintBike(bike.id, s.hex);
+          redraw();
+        },
+      })
+    )
+  );
+}
+
 export function renderShop(onBack: () => void): void {
   const redraw = () => renderShop(onBack);
-  // Магазин: от самой медленной машины к самой быстрой. При равной скорости
-  // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
-  // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
-  const catalog: readonly ShopBike[] = bikeCatalog;
-  const shopBikes = [...catalog].sort(
-    (a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru')
+  const bikes = shopOrder();
+  const player = getPlayerStats();
+  // На витрине — последний просмотренный мотоцикл, при первом входе — выбранный для заезда.
+  const bike = bikes.find((b) => b.id === previewBikeId) ?? bikes.find((b) => b.id === G.selectedBikeId) ?? bikes[0];
+  setPreviewBike(bike.id);
+
+  const owned = ownedBikes.includes(bike.id);
+  const reason = lockReason(bike, player);
+  const { action, status } = bikeAction(bike, reason, redraw);
+  // Клик по строке меняет только витрину, выбранный для заезда мотоцикл прежний.
+  const rows = bikes.map((b) =>
+    bikeRow(b, b.id === bike.id, player, () => {
+      setPreviewBike(b.id);
+      redraw();
+    })
   );
-  for (const bike of [...shopBikes]) {
-    if (!bike.shopAfter) continue;
-    const from = shopBikes.indexOf(bike);
-    const target = shopBikes.findIndex((b) => b.id === bike.shopAfter);
-    if (from < 0 || target < 0) continue;
-    shopBikes.splice(from, 1);
-    const at = shopBikes.findIndex((b) => b.id === bike.shopAfter);
-    shopBikes.splice(at + 1, 0, bike);
-  }
-
-  // Просматриваемый мотоцикл живёт отдельно от выбранного для заезда.
-  // При входе в магазин показываем текущий, при клике по строке — только он.
-  const remembered = shopBikes.find((b) => b.id === previewBikeId);
-  const previewBike = remembered || shopBikes.find((b) => b.id === G.selectedBikeId) || shopBikes[0];
-  if (!previewBike) return;
-  setPreviewBike(previewBike.id);
-
-  const previewOwned = ownedBikes.includes(previewBike.id);
-  const previewSelected = G.selectedBikeId === previewBike.id;
-  const previewEff = getBikeEffectiveStats(previewBike.id);
-  const previewCustom = getBikeCustomization(previewBike.id);
-  const previewColor = bikePaint(previewBike, customColors, previewCustom);
-  const previewMissing = shortfall(previewBike.price, G.bankPoints);
-  const pStats = getPlayerStats();
-  const achList: Array<{ id: string; level?: number }> = Array.isArray(pStats.achievements) ? pStats.achievements : [];
-  const courierLevel = achList.find((a) => a.id === 'courier')?.level || 0;
-
-  function bikeLockReason(bike: ShopBike | null | undefined): string {
-    if (!bike) return '';
-    if (bike.id === 'dominar1000' && (Number(pStats.maxSpeedKmh) || 0) < 175) {
-      return 'Достигните 175 км/ч для разблокировки';
-    }
-    if (bike.id === 'qute_yura' && courierLevel < 4) {
-      return 'Достигните 4 уровня «Успешный курьер»';
-    }
-    if (bike.id === WALKER_ID && (Number(pStats.fuelTowRefusals) || 0) < 1) {
-      return 'Откажитесь от эвакуатора хотя бы один раз';
-    }
-    return '';
-  }
-  const previewLockReason = bikeLockReason(previewBike);
-
-  // Клик по строке только меняет витрину: selectedBikeId не трогаем.
-  const preview = (id: string) => {
-    setPreviewBike(id);
-    redraw();
-  };
-  const select = (id: string) => {
-    G.selectedBikeId = id;
-    setPreviewBike(id);
-    saveGarage();
-    syncVehicleAndCameraVisibility(true);
-    redraw();
-  };
-  const buy = () => {
-    if (ownedBikes.includes(previewBike.id) || previewLockReason || !pay(previewBike.price)) return;
-    ownedBikes.push(previewBike.id);
-    G.audio.playSfx('purchase');
-    trackBikeBought();
-    select(previewBike.id);
-  };
-  const repaint = (hex: number) => {
-    customColors[previewBike.id] = hex;
-    setBikeCustomization(previewBike.id, { color: hex });
-    saveGarage();
-    syncVehicleAndCameraVisibility(true);
-    redraw();
-  };
-
-  /* ---------- левая колонка: компактные строки ---------- */
-
-  const rows = shopBikes.map((b) => {
-    const owned = ownedBikes.includes(b.id);
-    const selected = G.selectedBikeId === b.id;
-    const previewing = b.id === previewBike.id;
-    const missing = shortfall(b.price, G.bankPoints);
-    const lockReason = bikeLockReason(b);
-
-    let side: Html;
-    if (owned) side = tag('В гараже', 'good');
-    else if (lockReason) side = tag('Закрыт', 'warn');
-    else if (b.price === 0) side = tag('Бесплатно');
-    else if (missing <= 0) side = tag(rubles(b.price), 'warm');
-    else side = tag(rubles(b.price));
-    return selectRow({
-      on: previewing,
-      locked: !!lockReason,
-      title: b.name,
-      sub: `${b.typeLabel} · ${b.maxSpeed} км/ч`,
-      side: selected ? tag('Выбран', 'good') : side,
-      onClick: () => preview(b.id),
-    });
-  });
-
-  /* ---------- правая колонка: характеристики и действие ---------- */
-
-  const speedValue =
-    previewEff.speedDelta > 0 ? `${previewBike.maxSpeed} → ${previewEff.maxSpeed} км/ч` : `${previewEff.maxSpeed} км/ч`;
-  const accelValue = `${Math.round(previewEff.accel)}${previewEff.accelBonusPct > 0 ? ` (+${previewEff.accelBonusPct}%)` : ''}`;
-  const mileage = previewOwned ? getBikeMileage(previewBike.id) : 0;
-
-  let actionBtn: Html;
-  let statusLine: Html = '';
-  if (previewSelected) {
-    actionBtn = button({
-      variant: 'primary',
-      icon: 'check-lg',
-      label: 'Выбран',
-      disabled: true,
-    });
-  } else if (previewOwned) {
-    actionBtn = button({ variant: 'primary', label: 'Выбрать', onClick: () => select(previewBike.id) });
-  } else if (previewLockReason) {
-    actionBtn = button({ variant: 'primary', label: 'Недоступен', disabled: true });
-    statusLine = previewLockReason;
-  } else if (previewBike.price === 0) {
-    actionBtn = button({ variant: 'primary', label: 'Выбрать', silent: true, onClick: buy });
-  } else if (previewMissing <= 0) {
-    actionBtn = button({
-      variant: 'primary',
-      label: `Купить за ${rubles(previewBike.price)}`,
-      silent: true,
-      onClick: buy,
-    });
-    statusLine = html`Останется <b>${rubles(G.bankPoints - previewBike.price)}</b>`;
-  } else {
-    actionBtn = button({
-      variant: 'primary',
-      label: `Нужно ${rubles(previewBike.price)}`,
-      disabled: true,
-    });
-    statusLine = html`Не хватает <b>${rubles(previewMissing)}</b>`;
-  }
-
-  let customizeBtn: Html = '';
-  if (canCustomizeBike(previewBike)) {
-    customizeBtn = button({
-      variant: 'ghost',
-      icon: 'tools',
-      label: 'Кастомизация',
-      disabled: !previewOwned,
-      title: previewOwned ? 'Цвет, наклейки, выхлоп, фары и шины' : 'Купите мотоцикл',
-      onClick: () => renderBikeCustomization(redraw, previewBike.id),
-    });
-  }
-  let paint: Html = '';
-  if (previewBike.swatches && previewBike.swatches.length) {
-    paint = swatchRow(
-      'Окраска',
-      previewBike.swatches.map((s) =>
-        swatch({
-          color: '#' + s.hex.toString(16).padStart(6, '0'),
-          title: s.name,
-          on: previewColor === s.hex,
-          onClick: () => repaint(s.hex),
-        })
-      )
-    );
-  }
+  const customize = canCustomizeBike(bike)
+    ? button({
+        variant: 'ghost',
+        icon: 'tools',
+        label: 'Кастомизация',
+        disabled: !owned,
+        title: owned ? 'Цвет, наклейки, выхлоп, фары и шины' : 'Купите мотоцикл',
+        onClick: () => renderBikeCustomization(redraw, bike.id),
+      })
+    : '';
 
   showPage('shop', {
     title: 'Гараж',
@@ -210,27 +202,19 @@ export function renderShop(onBack: () => void): void {
       <ul class="ds-select-list shop-list" aria-label="Мотоциклы">${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
-          <div id="shop-preview" role="img" aria-label="3D-модель ${previewBike.name}"></div>
+          <div id="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
         </div>
         <div class="shop-model">
-          <div><p class="ds-kicker">${previewBike.typeLabel}${previewOwned ? ' · в гараже' : ''}</p><h3>${previewBike.name}</h3></div>
-          ${previewOwned ? '' : previewLockReason ? tag('Закрыт', 'warn') : tag(previewBike.price === 0 ? 'Бесплатно' : rubles(previewBike.price), 'warm')}
+          <div><p class="ds-kicker">${bike.typeLabel}${owned ? ' · в гараже' : ''}</p><h3>${bike.name}</h3></div>
+          ${owned ? '' : priceTag(bike, reason !== '', true)}
         </div>
-        ${stats([
-          { label: 'Макс. скорость', value: speedValue, tone: 'signal' },
-          { label: 'Разгон', value: accelValue },
-          {
-            label: 'Тюнинг',
-            value: isWalkerBike(previewBike) ? '—' : `${previewEff.installedCount}/${tuningCatalog.length}`,
-          },
-          { label: 'Пробег', value: previewOwned ? (mileage > 0 ? runDistance(mileage / 1000) : '—') : '—' },
-        ])}
-        ${paint}
+        ${bikeStats(bike, owned)}
+        ${paintRow(bike, redraw)}
       </div>
     </div>`,
-    note: statusLine,
-    actions: html`<div class="shop-actions">${actionBtn}${customizeBtn}</div>`,
+    note: status,
+    actions: html`<div class="shop-actions">${action}${customize}</div>`,
   });
 
-  openShopPreview(previewBike.id);
+  openShopPreview(bike.id);
 }

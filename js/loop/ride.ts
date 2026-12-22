@@ -16,19 +16,13 @@ import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '..
 import { BIOMES } from '../engine/world/biomes.js';
 import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
-import { tickSeasonPass } from '../seasonPass.js';
+import { tickProgress } from '../progress.js';
 import { comboCount, noteEdge, tickCombo, tickRunStats } from '../runStats.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
-import {
-  tickPlayerStats,
-  trackFlightDistance,
-  trackMaxSpeed,
-  trackStoppieDistance,
-  trackWheelieDistance,
-} from '../playerStats.js';
+import { trackFlightDistance, trackMaxSpeed, trackStoppieDistance, trackWheelieDistance } from '../playerStats.js';
 import { medianBlocksBike } from '../roadSurface/barrier.js';
 import { tickOrder } from '../economy/orders.js';
 import { weather } from '../weather.js';
@@ -120,10 +114,9 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   if (isWalker) walk(meters);
 
   // Экономика сама пропускает расход и износ для пешего варианта.
-  tickEconomy(dt, meters);
+  tickEconomy(meters);
   tickOrder(dt);
-  tickPlayerStats(dt);
-  tickSeasonPass(dt);
+  tickProgress(dt);
 
   // Трамплины и прыжки: пеший просто идёт по дороге и не взлетает.
   const rampHeight = isWalker ? 0 : rideRamps(prevS, bike);
