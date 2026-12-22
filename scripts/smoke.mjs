@@ -110,13 +110,14 @@ try {
 /**
  * Второй запуск: исходники через dev-сервер на слабом устройстве. Порядок загрузки модулей
  * тут настоящий, а сборка может скрыть чтение импорта до инициализации. С 2 ядрами
- * регулятор графики стартует с 0.5 и сразу настраивает постобработку.
+ * регулятор графики стартует с 0.5 и сразу настраивает постобработку. Кадры не рисуются:
+ * картинку проверил первый запуск, а без видеокарты они дороже всего остального.
  */
 async function devBoot() {
   const issues = [];
   let game = null;
   try {
-    game = await openGame({ dev: true, cores: 2, portShift: 20 });
+    game = await openGame({ dev: true, cores: 2, still: true, portShift: 20 });
     const { level, s } = await game.cdp.evaluate(
       `(() => { const B = window.__bajaj, level = B.G.loadLevel; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return { level, s: B.G.playerS }; })()`,
       20000
