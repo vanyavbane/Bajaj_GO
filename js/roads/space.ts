@@ -101,11 +101,18 @@ export function slabsNear(road: Road, box: RoadBounds, pad: number): RoadSlab[] 
  * `margin` — запас от кромки, метры.
  */
 export function clear(x: number, z: number, margin = 1, except: Road | null = null): boolean {
-  if (!world.net) return true;
-  const spot = { minX: x, maxX: x, minZ: z, maxZ: z };
-  for (const road of world.net.all()) {
-    if (road === except) continue;
-    if (slabsNear(road, spot, 40 + margin).length === 0) continue;
+  return clearOf(roadsNear({ minX: x, maxX: x, minZ: z, maxZ: z }, margin, except), x, z, margin);
+}
+
+/** Дороги сети, кроме `except`, чей асфальт с запасом `margin` может задеть габарит `box`. */
+function roadsNear(box: RoadBounds, margin: number, except: Road | null): Road[] {
+  if (!world.net) return [];
+  return world.net.all().filter((road) => road !== except && slabsNear(road, box, 40 + margin).length > 0);
+}
+
+/** Точка не лежит на асфальте ни одной из `roads`. */
+function clearOf(roads: readonly Road[], x: number, z: number, margin: number): boolean {
+  for (const road of roads) {
     // Шире самого широкого сечения (МКАД с полосой торможения) асфальт не бывает.
     const hit = road.path.nearest(x, z, 30 + margin);
     if (!hit || hit.s <= road.from || hit.s >= road.to) continue;
@@ -129,14 +136,21 @@ export function freeBeyond(road: Road, s: number, side: number, edge: number, ma
   const dx = pose.rx * sign;
   const dz = pose.rz * sign;
 
+  // Чужие дороги ищем один раз на весь луч: обычно рядом их нет, и шагать незачем.
+  const [ex, ez] = [bx + dx * maxDist, bz + dz * maxDist];
+  const ray = { minX: Math.min(bx, ex), maxX: Math.max(bx, ex), minZ: Math.min(bz, ez), maxZ: Math.max(bz, ez) };
+  const others = roadsNear(ray, 0.5, road);
+  if (others.length === 0) return maxDist;
+  const free = (d: number) => clearOf(others, bx + dx * d, bz + dz * d, 0.5);
+
   let prev = 0;
   for (let d = 2; d <= maxDist; d += 2) {
-    if (!clear(bx + dx * d, bz + dz * d, 0.5, road)) {
+    if (!free(d)) {
       let lo = prev;
       let hi = d;
       for (let i = 0; i < 5; i++) {
         const mid = (lo + hi) * 0.5;
-        if (clear(bx + dx * mid, bz + dz * mid, 0.5, road)) lo = mid;
+        if (free(mid)) lo = mid;
         else hi = mid;
       }
       return lo;

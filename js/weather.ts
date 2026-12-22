@@ -66,6 +66,7 @@ rainMesh.castShadow = false;
 rainMesh.receiveShadow = false;
 rainMesh.count = 0;
 rainMesh.visible = false;
+for (let i = 0; i < MAX_DROPS; i++) rainMesh.setMatrixAt(i, new THREE.Matrix4());
 
 const dropX = new Float32Array(MAX_DROPS);
 const dropY = new Float32Array(MAX_DROPS);
@@ -74,7 +75,6 @@ const dropVX = new Float32Array(MAX_DROPS);
 const dropVY = new Float32Array(MAX_DROPS);
 const dropVZ = new Float32Array(MAX_DROPS);
 const dropLen = new Float32Array(MAX_DROPS);
-const dummy = new THREE.Object3D();
 
 function seedDrops(): void {
   for (let i = 0; i < MAX_DROPS; i++) {
@@ -213,6 +213,7 @@ function updateDrops(dt: number): void {
   const px = bike ? bike.position.x : 0;
   const pz = bike ? bike.position.z : 0;
   const groundY = bike ? bike.position.y : 0;
+  const matrices = mesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
     dropX[i] += dropVX[i] * dt;
@@ -223,10 +224,12 @@ function updateDrops(dt: number): void {
       respawnDrop(i, px, pz, groundY);
     }
 
-    dummy.position.set(dropX[i], dropY[i], dropZ[i]);
-    dummy.scale.set(1, dropLen[i], 1);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
+    // Капля не поворачивается: в матрице меняются только длина и место.
+    const at = i * 16;
+    matrices[at + 5] = dropLen[i];
+    matrices[at + 12] = dropX[i];
+    matrices[at + 13] = dropY[i];
+    matrices[at + 14] = dropZ[i];
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
