@@ -1,0 +1,57 @@
+/* Экран замера (?perf): js/perf/index.ts. Поверх любого экрана игры. */
+#perf {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-veil);
+  background: var(--bf-bg-panel);
+}
+/* Идёт замер: видна сама игра и одна строка снизу. */
+#perf.running {
+  background: none;
+  pointer-events: none;
+}
+.perf-running #overlay {
+  visibility: hidden;
+}
+.perf-step {
+  position: absolute;
+  inset: auto 0 calc(24px + env(safe-area-inset-bottom)) 0;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  text-align: center;
+  background: var(--bf-surface-glass-strong);
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
+}
+#perf-badge {
+  position: fixed;
+  z-index: var(--z-veil);
+  top: calc(64px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  min-height: 28px;
+  padding: 4px 10px;
+  font: 12px / 1.4 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--bf-text);
+  background: var(--bf-surface-glass);
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
+}
+.perf-body {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.perf-body h3 {
+  margin: 20px 0 8px;
+}
+.perf-report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px / 1.5 var(--bf-mono);
+  color: var(--bf-text-dim);
+  user-select: text;
+  -webkit-user-select: text;
+}

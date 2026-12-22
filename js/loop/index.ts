@@ -51,6 +51,7 @@ import { postFx } from '../postfx/index.js';
 import { stick } from '../controls/state.js';
 import { AdManager } from '../ads/index.js';
 import { highBeamOn, tickHighBeam } from '../highbeam.js';
+import { reportFrame } from '../perf/meter.js';
 
 function updateHud(now: number): void {
   const activeMult = oncomingMultiplier(riderDirection());
@@ -70,12 +71,14 @@ let fastForwarding = false;
 function animate(browserNow: number): void {
   requestAnimationFrame(animate);
   if (fastForwarding) return;
+  const started = performance.now();
   // Браузер даёт время начала кадра: после перемотки оно может быть раньше
   // игровых часов. Время назад не идёт, иначе байк на кадр сдавал бы назад.
   const now = Math.max(lastTime, browserNow + clockOffset);
   const realDt = Math.min(0.04, (now - lastTime) / 1000);
   lastTime = now;
   frame(now, realDt, true);
+  reportFrame(browserNow, started);
 }
 
 /**

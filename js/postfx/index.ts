@@ -66,6 +66,8 @@ class PostFx {
   private readonly fxaaPass = new ShaderPass(FXAAShader);
   /** В буфере сцены есть кадр: на паузе его можно не перерисовывать. */
   private sceneReady = false;
+  /** Замер (js/perf/): кадр без единого эффекта, шейдеры при этом те же. */
+  bare = false;
 
   constructor() {
     loadVisualSettings(this.weak);
@@ -94,6 +96,11 @@ class PostFx {
     return this.buffers.scene;
   }
 
+  /** Эффекты: всё между кадром сцены и выводом на экран. */
+  get effects() {
+    return this.composer.passes.slice(1, -1);
+  }
+
   /** Буферы и пасы под новый размер окна и DPR. */
   applySize(): void {
     this.sceneReady = false;
@@ -120,6 +127,7 @@ class PostFx {
     this.updateBodycam(dt, postfx);
     this.bloomPass.enabled = postfx && bloom && loadLevel >= 1;
     this.fxaaPass.enabled = postfx && fxaa && loadLevel >= 0.5;
+    if (this.bare) for (const pass of this.effects) pass.enabled = false;
   }
 
   private updateMotionBlur(postfxOn: boolean): void {
