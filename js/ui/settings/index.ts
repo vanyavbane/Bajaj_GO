@@ -16,6 +16,7 @@ import {
   lightingTab,
   soundTab,
 } from './tabs.js';
+import { setControlNotice } from '../../controls/state.js';
 
 const TAB_ITEMS: [SettingsTab, string][] = [
   ['graphics', 'Графика'],
@@ -37,7 +38,7 @@ interface SettingsOrigin {
 export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graphics'): void {
   openTab = tab;
   const leave = () => {
-    G.controlModeNotice = '';
+    setControlNotice('');
     origin.back();
   };
 

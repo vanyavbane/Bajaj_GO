@@ -36,7 +36,6 @@ import { initRoadside } from './roadside/index.js';
 import { initRoadSurface } from './roadSurface/index.js';
 import { initScene } from './scene.js';
 import { initSeasonPass } from './seasonPass.js';
-import { initShopPreview } from './shopPreview.js';
 import { initSky } from './sky.js';
 import { initStructures } from './structures.js';
 import { initTraffic } from './traffic/index.js';
@@ -86,7 +85,6 @@ function boot(): void {
   // купленных наклеек и не затирают его пустым массивом.
   initSeasonPass();
   initOutfit();
-  initShopPreview();
   initCamera();
   initPostFx();
   // Регулятор — после создания postFx: на слабом устройстве он сразу

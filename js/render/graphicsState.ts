@@ -4,11 +4,12 @@
  * Скалярные величины, которые пересчитывает graphics.ts, а читают декор,
  * туман, свет, трафик и меню. Отдельный лист без импорта рендера и камеры.
  * ========================================================================= */
-import { GRAPHICS_LABELS, type GraphicsSettings } from '../engine/graphics/quality.js';
+import { BODYCAM_DEFAULTS, type BodycamSettings, sanitizeBodycam } from '../engine/graphics/bodycam.js';
+import { GRAPHICS_LABELS, type GraphicsSettings, type LoadLevel } from '../engine/graphics/quality.js';
 import { G } from '../state.js';
-import { writeStorage } from '../storage.js';
+import { readJsonStorage, writeStorage } from '../storage.js';
 
-export const BODYCAM_KEY = 'bajajGO_bodycam';
+const BODYCAM_KEY = 'bajajGO_bodycam';
 
 export let trafficLodDistance: number;
 export let shadowQuality: GraphicsSettings['shadows'] | undefined;
@@ -19,8 +20,21 @@ export let fogEnabled: boolean;
 export let decorDensityFactor: number;
 export let drawDistanceMeters: number;
 
+export let bodycamSettings: BodycamSettings = { ...BODYCAM_DEFAULTS };
+
+/** Уровень регулятора нагрузки: 1 — графика как выбрана, 0.5 и 0 — снижена по FPS. */
+export let loadLevel: LoadLevel = 1;
+
+export function setLoadLevel(level: LoadLevel): void {
+  loadLevel = level;
+}
+
+export function loadBodycam(): void {
+  bodycamSettings = sanitizeBodycam(readJsonStorage<unknown>(BODYCAM_KEY, null));
+}
+
 export function saveBodycam(): void {
-  writeStorage(BODYCAM_KEY, JSON.stringify(G.bodycam));
+  writeStorage(BODYCAM_KEY, JSON.stringify(bodycamSettings));
 }
 
 /** Производные значения нужны декору, туману и LOD даже до создания рендерера. */

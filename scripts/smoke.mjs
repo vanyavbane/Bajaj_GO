@@ -119,7 +119,7 @@ async function devBoot() {
   try {
     game = await openGame({ dev: true, cores: 2, still: true, portShift: 20 });
     const { level, s } = await game.cdp.evaluate(
-      `(() => { const B = window.__bajaj, level = B.G.loadLevel; B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return { level, s: B.G.playerS }; })()`,
+      `(() => { const B = window.__bajaj, level = B.loadLevel(); B.startGame(); B.setKeys({ gas: true }); B.fastForward(3); return { level, s: B.G.playerS }; })()`,
       20000
     );
     if (level !== 0.5) issues.push(`слабое устройство: уровень ${level}, ждали 0.5`);

@@ -29,7 +29,6 @@ export function closeOverlayToGame(): void {
     $('hud').hidden = false;
     syncControlUi();
   }
-  G.lastTime = performance.now();
 }
 
 /** Кнопка «Продолжить путь» в меню остановки. */

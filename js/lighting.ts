@@ -13,6 +13,7 @@ import { shadowQuality } from './render/graphicsState.js';
 import { stick } from './controls/state.js';
 import { lampHeadMat, windowLitMat } from './roadside/models.js';
 import { playerInTunnel } from './roads/roof.js';
+import { highBeamOn } from './highbeam.js';
 
 /* =========================================================================
  * СВЕТ КАДРА
@@ -78,7 +79,7 @@ export function initLighting(): void {
   function applyHeadlights(nightGlow: number): void {
     if (!bikeSpotLights) return;
     const wet = Math.min(1, Math.max(0, weather.wet));
-    const highOn = G.highBeamTimer > 0;
+    const highOn = highBeamOn();
     const inTunnel = !!playerInTunnel;
     const version = headlightVersion || 0;
     if (

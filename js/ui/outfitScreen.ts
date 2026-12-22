@@ -6,16 +6,14 @@
 import * as THREE from 'three';
 import { button, html, swatch } from '@bajajgo/design';
 import { outfitParts } from '../outfitRig.js';
-import { G } from '../state.js';
 import { showPage } from './screen.js';
 import {
   applyOutfit,
   clampOutfitToAchievements,
-  loadOutfit,
-  normalizeOutfit,
   OUTFIT_COLORS,
   resetOutfit,
   saveOutfit,
+  wornOutfit,
 } from '../outfit.js';
 import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
@@ -193,7 +191,7 @@ export function renderOutfit(onBack: () => void): void {
 }
 
 function drawOutfit(onBack: () => void): void {
-  const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
+  const rawOutfit = wornOutfit;
   const current = clampOutfitToAchievements(rawOutfit);
   if (
     current.helmet !== rawOutfit.helmet ||

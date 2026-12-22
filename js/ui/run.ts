@@ -5,7 +5,7 @@
  * ========================================================================= */
 import { isNightish } from '../engine/sound/audio.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
-import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import { resetRun } from '../engine/ride/rules.js';
 import { endCrashCamera } from '../camera/crash.js';
 import { resetCrash } from '../crash/index.js';
@@ -14,7 +14,7 @@ import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
 import { clearRunEffects, creditRunDistance } from './runEnd.js';
 import { hideScreen } from './screen.js';
-import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
+import { freshSeed, seedRun } from '../engine/random.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
 import { resetRunSeasonPass } from '../seasonPass.js';
 import { resetRunPlayerStats } from '../playerStats.js';
@@ -27,12 +27,15 @@ import { syncControlUi } from '../controls/ui.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { resetRepair } from '../repair/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
-import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { syncVehicleAndCameraVisibility, startRunIntro } from '../camera/follow.js';
 import { resetMegaStructures, resetRamps } from '../structures.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { START_LANE } from '../roads/drive.js';
-import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
-import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/slots.js';
+import { resetRoadsideSlots } from '../roadside/slots.js';
+import { todCycleTime } from '../atmosphere.js';
+import { resetPedestrians } from '../pedestrians.js';
+import { resetWalker } from '../loop/ride.js';
+import { resetHighBeam } from '../highbeam.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -57,7 +60,6 @@ function nextRunSeed(): number {
 
 export function startGame(): void {
   seedRun(nextRunSeed());
-  G.runSeed = currentRunSeed();
   closeShopPreview();
   resetCrash();
   endCrashCamera();
@@ -65,11 +67,8 @@ export function startGame(): void {
   G.started = true;
   G.ended = false;
   G.gearbox = initialGearboxState();
-  if (isWalkerBike(selectedBike())) {
-    G.walkerStep = initialWalkerState();
-    bikeThirdPersonRig.applyWalk(0);
-  }
-  G.audio.startRun(G.selectedBikeId, isNightish(G.todCycleTime));
+  if (isWalkerBike(selectedBike())) resetWalker();
+  G.audio.startRun(G.selectedBikeId, isNightish(todCycleTime));
   clearRunEffects();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль
   // дороги пересобираются до старта, чтобы полоса старта и трафик попали
@@ -81,21 +80,18 @@ export function startGame(): void {
   resetRunPlayerStats();
   resetDriftSmoke();
   resetRun(G, START_LANE);
+  resetHighBeam();
   resetRunSeasonPass();
   G.laneAssistTarget = null;
   updateBiome(0);
   // Дорога уже объявила въезд в биом: на старте эта плашка не нужна.
   clearFeed();
 
-  for (let i = 0; i < NUM_ROADSIDE_SLOTS; i++) {
-    G.roadsideSlots[i].s = i * SLOT_STEP - 20;
-  }
+  resetRoadsideSlots();
   // Трамплины и конструкции встают на дороги нового заезда (якоря).
   resetMegaStructures();
   resetRamps();
-  for (let i = 0; i < G.pedestrians.length; i++) {
-    G.pedestrians[i].roadId = null;
-  }
+  resetPedestrians();
   // Сначала все машины с дороги: иначе проверка «место занято» при расстановке
   // видит машины, ещё стоящие там, где их оставило меню (реальное время), и
   // заезд с тем же seed начинался бы с другим трафиком.
@@ -110,7 +106,7 @@ export function startGame(): void {
   resetRepair();
 
   // Меню гаснет под вуалью, экспозиция и камера догоняют уже в заезде.
-  G.runIntro = 1;
+  startRunIntro();
   const veil = $('run-veil');
   if (veil) {
     veil.style.transition = 'none';

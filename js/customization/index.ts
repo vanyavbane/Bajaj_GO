@@ -11,7 +11,6 @@ import {
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
   SEASON_COLORS,
-  SEASON_PASS_ACTIVE,
   SMOKE_COLORS,
   STICKER_LIMIT,
   STICKER_PRICE,
@@ -43,6 +42,7 @@ import {
 import { getTreadTexture, stickerDataUrl } from './textures.js';
 import { bikeCatalog, customColors } from '../catalog.js';
 import { playerTireMat, playerTreadMat } from '../models/playerMaterials.js';
+import { customization } from './state.js';
 
 export let playerExhaustSmoke:
   | {
@@ -284,15 +284,12 @@ export function cancelStickerEdit(): boolean {
 export function initBikeCustomization(): void {
   loadBikeCustomization();
 
-  const seeded = { ...(G.bikeCustomization || {}) };
+  const seeded = customization.bikes;
   const legacy = customColors && typeof customColors === 'object' ? customColors : {};
   for (const [bikeId, hex] of Object.entries(legacy)) {
     if (seeded[bikeId] || typeof hex !== 'number' || !Number.isFinite(hex)) continue;
     seeded[bikeId] = normalizeBikeCustomization({ color: hex });
   }
-  G.bikeCustomization = seeded;
-
-  G.seasonPassActive = SEASON_PASS_ACTIVE;
 
   ensurePlayerStickerGroup();
   applyBikeCustomization(G.selectedBikeId);

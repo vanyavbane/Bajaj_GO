@@ -16,6 +16,7 @@ import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
 import { loadWallet, pay } from './wallet.js';
 import { tireOption } from './customization/catalog.js';
+import { customization } from './customization/state.js';
 
 export let ownedBikes: string[];
 
@@ -491,7 +492,7 @@ export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): Effect
   const base = bikeCatalog.find((x) => x.id === bikeId) || bikeCatalog[0];
   const profile = resolveVehicleProfile(base);
   // Шины кастомизации влияют только множителем сцепления/отклика.
-  const tire = tireOption(G.bikeCustomization?.[base.id]?.tires);
+  const tire = tireOption(customization.bikes[base.id]?.tires);
   const tireGripMult = tire.gripMult || 1;
   const tireType = tire.id;
 

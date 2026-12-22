@@ -88,7 +88,7 @@ try {
     for (let i = 0; i < 10; i++) B.fastForward(1 / 60);
 
     // Освещение, погода и опциональный wireframe-режим.
-    G.todCycleTime = ${todValue};
+    B.holdTimeOfDay(${todValue});
     if (${opts.wet} > 0 && B.forceWeather) {
       B.forceWeather(true);
       B.weather.wet = ${opts.wet};

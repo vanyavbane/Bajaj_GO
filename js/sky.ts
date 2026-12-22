@@ -7,6 +7,8 @@ export let sunLight: THREE.DirectionalLight;
 
 export let sunBody: THREE.Group;
 
+export let skyDome: THREE.Mesh;
+
 export let skyDomeMat: THREE.ShaderMaterial;
 
 export let moonBody: THREE.Group;
@@ -66,8 +68,8 @@ export function initSky(): void {
       }
     `,
   });
-  G.skyDome = new THREE.Mesh(new THREE.SphereGeometry(490, 24, 16), skyDomeMat);
-  G.scene.add(G.skyDome);
+  skyDome = new THREE.Mesh(new THREE.SphereGeometry(490, 24, 16), skyDomeMat);
+  G.scene.add(skyDome);
 
   G.scene.fog = new THREE.FogExp2(0x1b2740, 0.0024);
 

@@ -95,16 +95,12 @@ export interface RunTarget {
   speed: number;
   distance: number;
   score: number;
-  comboCount: number;
-  comboTimer: number;
   playerS: number;
   laneOffset: number;
   lateralVelocity: number;
   steerVisual: number;
   slipDriftVel: number;
   accelPitchOffset: number;
-  highBeamTimer: number;
-  highBeamCooldown: number;
   jumpState: BlankJump;
   stunt?: StuntState;
   keys?: RunKeys;
@@ -128,16 +124,12 @@ export function resetRun(target: RunTarget, startLane: number): void {
   target.speed = 0;
   target.distance = 0;
   target.score = 0;
-  target.comboCount = 0;
-  target.comboTimer = 0;
   target.playerS = 0;
   target.laneOffset = startLane;
   target.lateralVelocity = 0;
   target.steerVisual = 0;
   target.slipDriftVel = 0;
   target.accelPitchOffset = 0;
-  target.highBeamTimer = 0;
-  target.highBeamCooldown = 0;
   target.jumpState = blankJumpState();
   target.stunt = blankStuntState();
   if (target.keys) {

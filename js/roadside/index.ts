@@ -14,7 +14,7 @@ import { initSignSites } from '../decor/signs.js';
 import type { BillboardSite, PortalSite } from '../game-state.js';
 import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
-import { buildRoadsideSlots } from './slots.js';
+import { buildRoadsideSlots, roadsideSlots } from './slots.js';
 import { buildRoadsideTextures } from './textures.js';
 import { weather } from '../weather.js';
 import { activeLampBudget } from '../render/graphicsState.js';
@@ -28,7 +28,6 @@ export let updateRoadside: () => void = () => {
 
 export function initRoadside() {
   const { billboardTextures, biomeSignTextures, billboardIndexByBiome } = buildRoadsideTextures();
-  G.roadsideSlots = [];
   const models = buildRoadsideModels(billboardTextures);
   buildRoadsideSlots(models, biomeSignTextures);
   initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
@@ -66,7 +65,7 @@ export function initRoadside() {
       return best;
     };
 
-    for (const slot of G.roadsideSlots) {
+    for (const slot of roadsideSlots) {
       const board = slot.billboard ? pick(boards, slot.idx) : null;
       const portal = slot.portal ? pick(portals, slot.idx) : null;
       const site = board || portal;

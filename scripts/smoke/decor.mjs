@@ -15,12 +15,12 @@ export default async function decor(t) {
     G.speed = 0;
     await play(1000);
     const cars = new Set(G.trafficPool.map((c) => c.model.root));
-    const peds = new Set((G.pedestrians || []).map((p) => p.group));
+    const peds = new Set(B.parts().pedestrians.map((p) => p.group));
     const skip = new Set([
       G.scene.getObjectByName('roads'),
       G.scene.getObjectByName('roadCrossings'),
       G.bikeRoot,
-      G.skyDome,
+      B.parts().skyDome,
       ...cars,
       ...peds,
     ]);

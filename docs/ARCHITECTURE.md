@@ -19,7 +19,9 @@
 `js/loop/state.ts`, производные параметры графики в `js/render/graphicsState.ts`,
 материалы игрока в `js/models/playerMaterials.ts`, состояние биома в `js/biomeState.ts`). На объекте `G` из `js/state.ts` остаётся только общее
 состояние заезда, которое пишут несколько модулей (скорость, очки, `playerS`,
-то, что сбрасывает `resetRun`), и настройки игрока; функций в `GameState` нет.
+то, что сбрасывает `resetRun`), и настройки игрока. Снаружи такие значения меняют
+функцией владельца (`resetHighBeam`, `setPreviewBike`), а проверки читают их через
+`__bajaj.parts()` и `__bajaj.saved()`; функций в `GameState` нет.
 Шаг кадра, которому нужны меши и текстуры из `init…()`, экспортируется как
 `export let` и присваивается в `init` (живая привязка ESM). Отладка и скрипты
 проверок зовут действия игры через `window.__bajaj`. Three.js — пакет `three@0.187.0`. В исходниках
@@ -65,7 +67,7 @@
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `releaseStick`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
 | 17 | `js/loop/` | `index.ts` (`animate(now)`: `realDt`, slow-mo `dt = realDt × slowMoFactor()`, `updateBiome`, трафик, HUD, `renderFrame`), `state.ts` (`motion`, `frameStats`, `riderDirection`), `ride.ts` (`simulateRun`: скорость, трюки, руль, медиана, очки), `jumps.ts` (трамплины, полёт, `finishJumpLanding`), `menuDemo.ts`, `pose.ts` (`placePlayer`), `driftSmoke.ts` |
-| 18 | `js/postfx/` | `index.ts` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `visual.ts` хранит `G.visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
+| 18 | `js/postfx/` | `index.ts` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
 |   | `js/debug.ts` | снимок сцены `window.__bajaj` в разработке и по `?debug`. На экран не выводится |
 
 ## Ключевые переменные
@@ -125,7 +127,7 @@ nextRainAt, rainEndsAt, flashes }`. `rain`/`cloud`/`wet` — плавные 0…
 **Звук (в памяти):** `G.audio.settings` — шесть громкостей и `soundOn`;
 `G.audio.snapshot()` — состояние контекста, активность заезда, id двигателя,
 число закэшированных буферов, список missing-файлов, уровень дождя и флаг грома.
-`G.todIsNight` — общий флаг ночи для кроссфейда городского фона.
+`todIsNight` из `js/atmosphere.ts` — общий флаг ночи для кроссфейда городского фона.
 
 `bankedOrderRun` — сколько рублей за заказы уже зачислено на баланс во время
 заезда. В конце заезда `score - bankedOrderRun` добавляется к `bankPoints`,
@@ -739,7 +741,7 @@ overheads показывают постер. Загрузка асинхронн
   они растут к красной зоне и сбрасываются при переключении. Газ даёт короткий
   буст ×1.08. Обновление не чаще ~30 Гц из `animate()` в `js/loop/index.ts`.
 - **Окружение.** `city_day` / `city_night` кроссфейдятся за ~1.8 с по
-  `G.todIsNight` из `js/atmosphere.ts`. Ветер `wind_high_speed` идёт по
+  `todIsNight` из `js/atmosphere.ts`. Ветер `wind_high_speed` идёт по
   `clamp((speed − 60) / 180, 0, 1) · 0.6`.
 - **Погода.** `rain_loop` появляется/гаснет за 2–2.5 с, гром — через `thunderDelay()`
   1–1.5 с после молнии, случайный `thunder_0X` с rate 0.9–1.1 и не больше
@@ -768,7 +770,7 @@ overheads показывают постер. Загрузка асинхронн
 Оба эффекта живут в `js/postfx/` и включаются в экране «Настройки» на вкладке
 «Освещение» (в главном меню — кнопка «⚙ Настройки»; в паузе — блок «Настройки»).
 Старый экран «Графика» стал вкладкой этого экрана, отражения перенесены во
-вкладку «Освещение». Состояние — `G.visual`, ключи localStorage перечислены выше.
+вкладку «Освещение». Состояние — `visual` в `js/postfx/visual.ts`, ключи localStorage перечислены выше.
 
 - **Порядок рендера.** `EffectComposer`: `RenderPass` (слой 0 — мир) →
   `GodRaysPass` → `MotionBlurPass` → `OutputPass`. После композера мотоцикл,
@@ -906,7 +908,7 @@ overheads показывают постер. Загрузка асинхронн
 | `fxRandom()` | частицы, дым, облака, капли, звук, шум текстур | нет — на игру не влияет |
 
 Зерно задаётся на старте заезда (`startGame`): `?seed=123` повторяет заезд,
-иначе новое; текущее — `__bajaj.G.runSeed`. Заезд повторяется при одинаковом
+иначе новое; текущее — `__bajaj.runSeed()`. Заезд повторяется при одинаковом
 стартовом сохранении (маршрут продолжается с сохранённого пробега).
 
 Что для этого понадобилось и что нельзя ломать:

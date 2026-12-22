@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { type GraphicsSettings, effectiveGraphics } from './engine/graphics/quality.js';
 import { G } from './state.js';
 import { rainMesh, weather } from './weather.js';
+import { loadLevel } from './render/graphicsState.js';
+import { wetAsphalt } from './roadSurface/materials.js';
 
 /* =========================================================================
  * ПЛАНАРНЫЕ ОТРАЖЕНИЯ МОКРОЙ ДОРОГИ (без ray tracing)
@@ -181,8 +183,8 @@ function syncMirrorCamera(
   uniforms.uReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
 }
 
-const roadMats = (): THREE.Material[] => G.roadWetMats;
-const getDraw = (): GraphicsSettings => effectiveGraphics(G.graphics, G.loadLevel);
+const roadMats = (): THREE.Material[] => wetAsphalt;
+const getDraw = (): GraphicsSettings => effectiveGraphics(G.graphics, loadLevel);
 
 /** Зеркальная камера, буфер и униформы; создаёт initRoadReflection. */
 let mirrorCamera!: THREE.PerspectiveCamera;

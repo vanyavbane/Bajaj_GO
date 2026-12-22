@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 import { initBarrier } from './barrier.js';
-import { chunkMats } from './chunk.js';
+import { chunkMats, wetAsphalt } from './materials.js';
 import { initChunks } from './chunks.js';
 import { initCrossings } from './crossings.js';
 import { initGore } from './gore.js';
@@ -43,8 +43,7 @@ export function initRoadSurface(): void {
   const guardMat = G.M.chrome.clone();
   guardMat.side = THREE.DoubleSide;
   chunkMats.guard = guardMat;
-  // Все асфальты мокнут вместе: погода красит весь список через js/weather.ts.
-  G.roadWetMats = [G.M.road, rampMat];
+  wetAsphalt.push(G.M.road, rampMat);
 
   initBarrier();
   updateChunks = initChunks();

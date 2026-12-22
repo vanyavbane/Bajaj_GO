@@ -49,8 +49,9 @@ import { G } from '../state.js';
 import { showPage } from './screen.js';
 import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
-import { openShopPreview } from '../shopPreview.js';
+import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { bikeCatalog, ownedBikes } from '../catalog.js';
+import { SEASON_PASS_ACTIVE } from '../customization/catalog.js';
 
 type CustomTab = 'color' | 'sticker' | 'exhaust' | 'headlight' | 'tires';
 
@@ -83,7 +84,7 @@ const glyphPreview = (glyph: string, tone: string | null, unlocked: boolean) =>
 
 /** Сезонная палитра: свотчи и пипетка. Без пропуска всё показывается закрытым. */
 function seasonPalette(currentHex: number | null, onPick: (hex: number) => void): Html {
-  const unlocked = !!G.seasonPassActive;
+  const unlocked = SEASON_PASS_ACTIVE;
   const activeHex = currentHex === null ? null : currentHex & 0xffffff;
   const known = [...CUSTOM_COLORS, ...SEASON_COLORS].some((c) => c.hex === activeHex);
   const customHex = activeHex !== null && !known ? activeHex : null;
@@ -222,7 +223,7 @@ function addSticker(bikeId: string, stickerId: string): string {
 
 export function renderBikeCustomization(
   onBack: () => void,
-  bikeId: string = G.shopPreviewId || G.selectedBikeId,
+  bikeId: string = previewBikeId || G.selectedBikeId,
   tab: CustomTab = activeTab
 ): void {
   const bike = (bikeCatalog || []).find((b) => b.id === bikeId);
@@ -231,7 +232,7 @@ export function renderBikeCustomization(
     return;
   }
   activeTab = tab;
-  G.shopPreviewId = bike.id;
+  setPreviewBike(bike.id);
   beginStickerEdit(bike.id);
 
   const current: BikeCustomization = getBikeCustomization(bike.id);
@@ -299,8 +300,8 @@ export function renderBikeCustomization(
           (opt) => commit({ smokeColor: opt.id })
         )
       ),
-      html`<p class="customize-hint">${G.seasonPassActive ? 'Цветной дым активен: сезонный пропуск получен.' : 'Цвет дыма открывается с сезонным пропуском.'}</p>`,
-      G.seasonPassActive ? '' : tag('Сезонный пропуск', 'warm'),
+      html`<p class="customize-hint">${SEASON_PASS_ACTIVE ? 'Цветной дым активен: сезонный пропуск получен.' : 'Цвет дыма открывается с сезонным пропуском.'}</p>`,
+      SEASON_PASS_ACTIVE ? '' : tag('Сезонный пропуск', 'warm'),
     ],
     headlight: choiceGrid(
       'Фары',

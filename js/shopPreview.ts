@@ -120,6 +120,13 @@ let builtKey = '';
 let renderer: THREE.WebGLRenderer | null = null;
 let ps: PreviewScene | null = null;
 let previewRoot: THREE.Object3D | null = null;
+/** Мотоцикл на витрине. Живёт отдельно от выбранного для заезда. */
+export let previewBikeId: string | null = null;
+
+export function setPreviewBike(id: string): void {
+  previewBikeId = id;
+}
+
 let previewStickerGroup: THREE.Group | null = null;
 let lastTime = 0;
 let sizeW = 0;
@@ -131,7 +138,7 @@ const pointer = new THREE.Vector2();
 
 const syncPreviewStickers = () => {
   if (!previewStickerGroup) return;
-  const bikeId = G.shopPreviewId || G.selectedBikeId;
+  const bikeId = previewBikeId || G.selectedBikeId;
   syncStickerGroup(previewStickerGroup, getStickerPlacements(bikeId), bikeId, getSelectedStickerUid());
 };
 
@@ -289,7 +296,7 @@ export function openShopPreview(bikeId: string): void {
   const color = bikePaint(bike, customColors, customization);
   const key = `${bike.id}:${color}:${customization?.headlight ?? 'halogen'}:${customization?.tires ?? 'road'}`;
   shopPreviewActive = true;
-  G.shopPreviewId = bike.id;
+  previewBikeId = bike.id;
   ps ??= createPreviewScene();
   if (key !== builtKey) {
     builtKey = key;
@@ -300,7 +307,7 @@ export function openShopPreview(bikeId: string): void {
 export function closeShopPreview(): void {
   cancelStickerEdit();
   shopPreviewActive = false;
-  G.shopPreviewId = null;
+  previewBikeId = null;
   setPreviewStickerGroup(null);
   previewStickerGroup = null;
   previewRoot = null;
@@ -338,9 +345,4 @@ export function renderShopPreview(now: number): void {
   if (!dragging) ps.stage.rotation.y += dt * 0.35;
   ps.stage.updateMatrixWorld();
   pr.render(ps.scene, ps.camera);
-}
-
-export function initShopPreview(): void {
-  shopPreviewActive = false;
-  G.shopPreviewId = null;
 }

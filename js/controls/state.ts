@@ -46,6 +46,13 @@ export const tilt: TiltState = {
   calibrationSamples: [],
 };
 
+/** Что показать в настройках управления: почему наклон не включился. */
+export let controlNotice = '';
+
+export function setControlNotice(text: string): void {
+  controlNotice = text;
+}
+
 /** Экранный стик и свайп: руль, газ, тормоз, удержание. */
 export interface StickState {
   /** −1…1, горизонталь джойстика. */
