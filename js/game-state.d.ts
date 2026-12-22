@@ -258,11 +258,7 @@ export interface TrafficCar {
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;
     riderSeatQuat?: THREE.Quaternion;
-    bikePaintMeshes?: THREE.Mesh[];
-    riderHelmetMeshes?: THREE.Mesh[];
-    riderJacketMeshes?: THREE.Mesh[];
-    riderPantsMeshes?: THREE.Mesh[];
-    riderStripeMeshes?: THREE.Mesh[];
+    painted?: THREE.Mesh[];
   };
   /** Дорога сети, по которой машина едет, и s на ней. */
   roadId: string;
