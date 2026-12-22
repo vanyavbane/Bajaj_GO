@@ -45,7 +45,7 @@ export function paletteLook(mat: THREE.Material, glow: boolean): PaletteLook | n
     return null;
   }
   if (mat.vertexColors || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
-  if (mat.userData?.tier) return null;
+  if (mat.userData.tier || mat.userData.noPalette) return null;
   if (mat instanceof THREE.MeshLambertMaterial) {
     if (isGlowing(mat)) return null;
     return mat.flatShading ? 'lambertFlat' : 'lambert';

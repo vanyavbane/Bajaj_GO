@@ -299,10 +299,11 @@ export function buildQuteExterior() {
   quteExteriorGroup.add(yuraTuningGroup);
 
   // Отдельными остаются только части, которые крутят, прячут или перекрашивают по ссылке.
-  mergeStatic(yuraTuningGroup, { keep: yuraFlames });
-  for (const wheel of quteWheels) mergeStatic(wheel);
+  mergeStatic(yuraTuningGroup, { keep: yuraFlames, live: true });
+  for (const wheel of quteWheels) mergeStatic(wheel, { live: true });
   mergeStatic(quteExteriorGroup, {
     keep: [yuraTuningGroup, quteSmokedDeflectorExt, quteWindshieldExtMesh, ...quteWheels, ...quteFrontPivots],
+    live: true,
   });
 
   return { quteWindshieldExtMesh, quteSmokedDeflectorExt };

@@ -235,8 +235,9 @@ export function buildDetailedRider(parts: OutfitParts = outfitParts) {
   box(torso, jacketMat, 0.26, 0.1, 0.26, 0, 0.66, -0.02);
   box(torso, darkMat, 0.28, 0.05, 0.28, 0, 0.705, -0.02);
   box(torso, darkMat, 0.02, 0.5, 0.005, 0, 0.34, 0.163);
-  box(torso, stripeMat, 0.52, 0.09, 0.35, 0, 0.38, 0);
-  box(torso, stripeMat, 0.52, 0.05, 0.35, 0, 0.24, 0);
+  // Полосы чуть глубже спинки (0.175): в одной плоскости с ней они мерцали.
+  box(torso, stripeMat, 0.52, 0.09, 0.36, 0, 0.38, 0);
+  box(torso, stripeMat, 0.52, 0.05, 0.36, 0, 0.24, 0);
   symBox(torso, darkMat, 0.12, 0.14, 0.02, 0.12, 0.22, 0.16);
   box(torso, jacketMat, 0.44, 0.44, 0.02, 0, 0.36, -0.165);
   cap(torso, skinMat, 0.065, 0.08, 0, 0.72, -0.02);
@@ -491,7 +492,10 @@ export function buildDetailedRider(parts: OutfitParts = outfitParts) {
   };
   const applyWalk = (t: number) => applyPose(walkPose(Number.isFinite(t) ? t : 0));
 
-  return { group: g, update, applyRide, applyWalk, applyLimp };
+  /** Всё, что поворачивается само по себе: склеивать можно только внутри одного сустава. */
+  const joints = [hips, torso, head, ...SIDE_KEYS.flatMap((k) => Object.values(sides[k]))];
+
+  return { group: g, joints, update, applyRide, applyWalk, applyLimp };
 }
 
 export type RiderRig = ReturnType<typeof buildDetailedRider>;

@@ -20,6 +20,7 @@ import { customColors, selectedBike } from './catalog.js';
 import { bikeCatalog } from './catalogData.js';
 import { getBikeCustomization } from './customization/store.js';
 import { dressPlayerVehicle } from './bike.js';
+import { repaint } from './render/livePaint.js';
 import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
 import { bikeChassisGroup, bikeThirdPersonRider, showThirdPersonBike } from './models/motorcycle/index.js';
 import { syncVehicleAndCameraVisibility } from './camera/follow.js';
@@ -49,6 +50,8 @@ function createPreviewScene() {
     tire: (playerTireMat || G.M.rubber).clone(),
     tread: (playerTreadMat || G.M.rubberDark).clone(),
     headlight: G.M.headlightMat.clone(),
+    /** Живая краска байка с подменой на материалы витрины: одна копия на всё время. */
+    repainted: new Map<THREE.Material, THREE.MeshStandardMaterial | null>(),
   };
 }
 type PreviewScene = ReturnType<typeof createPreviewScene>;
@@ -251,7 +254,7 @@ function rebuild(bike: BikeStats, color: number, customization: BikeCustomizatio
     view.tread.needsUpdate = true;
   }
 
-  const swap = new Map<THREE.Material | undefined, THREE.Material>([
+  const swap = new Map<THREE.Material, THREE.MeshStandardMaterial>([
     [tankMat, view.tank],
     [accentMat, view.accent],
     [playerTireMat, view.tire],
@@ -260,7 +263,9 @@ function rebuild(bike: BikeStats, color: number, customization: BikeCustomizatio
   ]);
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh && !Array.isArray(obj.material)) {
-      const next = swap.get(obj.material);
+      const own = obj.material;
+      let next = swap.get(own) ?? view.repainted.get(own);
+      if (next === undefined) view.repainted.set(own, (next = repaint(own, swap)));
       if (next) obj.material = next;
     }
   });

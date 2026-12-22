@@ -26,9 +26,7 @@ export function initPlayerMaterials(): void {
   // не задевая колёса трафика, кокпита и кузова.
   playerTireMat = G.M.rubber.clone();
   playerTreadMat = G.M.rubberDark.clone();
-  for (const m of [tankMat, accentMat, tailLightBrakeMat, playerTireMat, playerTreadMat]) {
-    m.userData.noPalette = true;
-  }
+  for (const m of [playerTireMat, playerTreadMat]) m.userData.ownMesh = true;
 
   const dashCanvas = document.createElement('canvas');
   dashCanvas.width = 512;
