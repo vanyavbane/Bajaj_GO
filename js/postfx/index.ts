@@ -13,7 +13,6 @@ import { BrightnessPass } from './brightness.js';
 import { GodRaysPass } from './godRays.js';
 import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
-import { FULLSCREEN_VERTEX } from './screenPass.js';
 import { SharpenPass } from './sharpen.js';
 import { detectWeakDevice, loadVisualSettings } from './visual.js';
 import { selectedBike } from '../catalog.js';
@@ -31,13 +30,34 @@ export let postFx: PostFx;
  * Порядок рендера:
  *   Мир и мотоцикл в один буфер (глубина общая, байк закрывается геометрией)
  *   → яркость → HDR+ → резкость → GodRays → MotionBlur → OutputPass.
- *   Размытие и лучи не трогают пиксели байка: маска слоя 1 пишется по той же
- *   глубине. Яркость, резкость и HDR+ красят весь кадр. HUD — HTML.
+ *   Размытие и лучи не трогают пиксели байка: в основном проходе он помечает их
+ *   в трафарете, маска — один прямоугольник по этой пометке. Яркость, резкость и HDR+ красят весь кадр. HUD — HTML.
  *
  * Важно: при рендере в render target (EffectComposer) three не применяет
  * tone mapping — его делает только OutputPass (финальный проход в canvas),
  * поэтому цветовая цепочка не удваивается.
  * ========================================================================= */
+/** Значение трафарета там, где виден байк. */
+const BIKE_STENCIL = 1;
+
+/**
+ * Меш байка по ходу основного прохода помечает свои видимые пиксели в трафарете.
+ * Материалы у байка с миром общие, поэтому пометка включается только на время его мешей.
+ * Непрозрачные детали рисуются после мира: иначе то, что закроет байк, осталось бы помечено.
+ */
+function markBikePixels(mesh: THREE.Mesh): void {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (materials.every((m) => !m.transparent)) mesh.renderOrder += 1;
+  mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
+    material.stencilWrite = true;
+    material.stencilRef = BIKE_STENCIL;
+    material.stencilZPass = THREE.ReplaceStencilOp;
+  };
+  mesh.onAfterRender = (_renderer, _scene, _camera, _geometry, material) => {
+    material.stencilWrite = false;
+  };
+}
+
 /** Собирает композер и проходы постобработки. */
 function createPostFx() {
   const weak = detectWeakDevice();
@@ -49,7 +69,9 @@ function createPostFx() {
 
   /* ---------- Слой 1: мотоцикл, кокпит и приборка ---------- */
   G.bikeRoot.traverse((obj) => {
-    if (!(obj instanceof THREE.Light)) obj.layers.set(1);
+    if (obj instanceof THREE.Light) return;
+    obj.layers.set(1);
+    if (obj instanceof THREE.Mesh) markBikePixels(obj);
   });
   // Свет должен освещать и мир (слой 0), и байк (слой 1).
   scene.traverse((obj) => {
@@ -66,7 +88,7 @@ function createPostFx() {
   const sceneRT = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
     depthBuffer: true,
-    stencilBuffer: false,
+    stencilBuffer: true,
     magFilter: THREE.LinearFilter,
     minFilter: THREE.LinearFilter,
   });
@@ -74,42 +96,33 @@ function createPostFx() {
   sceneRT.texture.name = 'BajajScene';
   const maskRT = new THREE.WebGLRenderTarget(1, 1, {
     depthBuffer: true,
-    stencilBuffer: false,
+    stencilBuffer: true,
     magFilter: THREE.NearestFilter,
     minFilter: THREE.NearestFilter,
   });
   maskRT.texture.generateMipmaps = false;
   maskRT.texture.name = 'BajajBikeMask';
-  const depthBlitMat = new THREE.ShaderMaterial({
-    uniforms: { tDepth: { value: null } },
-    vertexShader: FULLSCREEN_VERTEX,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D tDepth;
-      varying vec2 vUv;
-      void main() {
-        gl_FragColor = vec4(0.0);
-        gl_FragDepth = texture2D(tDepth, vUv).x;
-      }
-    `,
-    depthTest: false,
-    depthWrite: true,
-    colorWrite: false,
-  });
-  const depthBlit = new FullScreenQuad(depthBlitMat);
-  const maskMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    fog: false,
-    toneMapped: false,
-    depthTest: true,
-    depthWrite: false,
-  });
-  const maskClear = new THREE.Color();
+  // Маска: белым там, где байк пометил трафарет. Глубина и трафарет у буферов общие.
+  const maskQuad = new FullScreenQuad(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      fog: false,
+      toneMapped: false,
+      depthTest: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilWriteMask: 0,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: BIKE_STENCIL,
+    })
+  );
+  const prevClear = new THREE.Color();
 
   function attachSceneDepth(width: number, height: number): void {
-    const depth = new THREE.DepthTexture(width, height);
-    depth.type = THREE.UnsignedIntType;
+    const depth = new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type);
+    depth.format = THREE.DepthStencilFormat;
     sceneRT.depthTexture = depth;
-    depthBlitMat.uniforms.tDepth.value = depth;
+    maskRT.depthTexture = depth;
   }
 
   const scenePass = new TexturePass(sceneRT.texture);
@@ -152,7 +165,6 @@ function createPostFx() {
     sceneRT.setSize(width, height);
     maskRT.setSize(width, height);
     if (!sameDepth) attachSceneDepth(width, height);
-    else depthBlitMat.uniforms.tDepth.value = sceneRT.depthTexture;
     bloomPass.setSize(width, height);
     bodycamPass.setSize(width, height);
     if (fxaaPass.material?.uniforms?.resolution) {
@@ -194,26 +206,6 @@ function createPostFx() {
     const target = enabled && onScreen && !inTunnel ? clearSky * elevation : 0;
 
     return { onScreen, target, tunnel: inTunnel };
-  }
-
-  const maskMeshes: THREE.Mesh[] = [];
-  const maskMats: (THREE.Material | THREE.Material[])[] = [];
-
-  function stampBikeMask(obj: THREE.Object3D): void {
-    if (obj.visible === false) return;
-    if (obj instanceof THREE.Mesh && obj.layers.test(camera.layers)) {
-      maskMeshes.push(obj);
-      maskMats.push(obj.material);
-      obj.material = maskMat;
-    }
-    const children = obj.children;
-    for (let i = 0; i < children.length; i++) stampBikeMask(children[i]);
-  }
-
-  function restoreBikeMask(): void {
-    for (let i = 0; i < maskMeshes.length; i++) maskMeshes[i].material = maskMats[i];
-    maskMeshes.length = 0;
-    maskMats.length = 0;
   }
 
   /** Пасы постобработки под текущий кадр: включены ли и с какими параметрами. */
@@ -307,31 +299,17 @@ function createPostFx() {
 
     const protectBike = godRaysPass.enabled || motionBlurPass.enabled;
     if (protectBike) {
-      const prevAutoClear = renderer.autoClear;
-      const prevMask = camera.layers.mask;
-      renderer.getClearColor(maskClear);
+      renderer.getClearColor(prevClear);
       const prevAlpha = renderer.getClearAlpha();
-      renderer.autoClear = true;
       renderer.setClearColor(0x000000, 1);
-      let prevAuto = true;
-      try {
-        renderer.setRenderTarget(maskRT);
-        depthBlit.render(renderer);
-        renderer.autoClear = false;
-        camera.layers.set(1);
-        // Мир уже в буфере, матрицы байка свежие. Второй проход рисует только его, белым.
-        prevAuto = G.bikeRoot.matrixWorldAutoUpdate;
-        G.bikeRoot.matrixWorldAutoUpdate = false;
-        stampBikeMask(G.bikeRoot);
-        renderer.render(G.bikeRoot, camera);
-      } finally {
-        G.bikeRoot.matrixWorldAutoUpdate = prevAuto;
-        restoreBikeMask();
-        camera.layers.mask = prevMask;
-        renderer.setRenderTarget(null);
-        renderer.setClearColor(maskClear, prevAlpha);
-        renderer.autoClear = prevAutoClear;
-      }
+      renderer.setRenderTarget(maskRT);
+      renderer.clear(true, false, false);
+      const prevAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      maskQuad.render(renderer);
+      renderer.autoClear = prevAutoClear;
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(prevClear, prevAlpha);
     }
 
     sceneReady = true;

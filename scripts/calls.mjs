@@ -2,7 +2,7 @@
 // пресет (по умолчанию high), 3 с езды, затем один кадр под счётчиком.
 // Считает настоящие вызовы (перехват renderer.renderBufferDirect — через него
 // проходит каждый draw call three.js), а не оценку по фрустуму:
-//   по проходам — тени, зеркало мокрой дороги, сцена, маска байка, постобработка;
+//   по проходам — тени, зеркало мокрой дороги, сцена, постобработка с маской байка;
 //   по источникам — трафик, асфальт, декор, байк, облака и т.д. (основной проход).
 // Запуск: npm run calls [-- low|medium|high|ultra]. Правило — docs/GRAPHICS.md, п. 8.
 import { ensureBuilt, presetArg, withGame } from './headless.mjs';
@@ -46,7 +46,7 @@ await withGame(async (cdp) => {
       const rt = r.getRenderTarget();
       pass = scene === G.scene
         ? (rt && rt.texture && rt.texture.name === 'BajajScene' ? 'сцена' : 'сцена → ' + ((rt && rt.texture && rt.texture.name) || 'RT'))
-        : scene === G.bikeRoot ? 'маска байка' : 'постобработка';
+        : 'постобработка';
       origRender(scene, camera);
     };
     r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
