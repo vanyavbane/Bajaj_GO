@@ -433,9 +433,9 @@ export function buildCockpits() {
     tuneBikeWindshieldCockpit,
   ];
   const quteGroups = [quteSteeringWheelPivot, quteYuraInteriorNeon];
-  for (const group of [...bikeGroups, ...quteGroups]) mergeStatic(group);
-  mergeStatic(bikeCockpitGroup, { keep: [...bikeGroups, tuneBikeMasterCylCockpit] });
-  mergeStatic(quteCockpitGroup, { keep: [...quteGroups, quteCockpitWindshieldMesh] });
+  for (const group of [...bikeGroups, ...quteGroups]) mergeStatic(group, { live: true });
+  mergeStatic(bikeCockpitGroup, { keep: [...bikeGroups, tuneBikeMasterCylCockpit], live: true });
+  mergeStatic(quteCockpitGroup, { keep: [...quteGroups, quteCockpitWindshieldMesh], live: true });
 
   return { tuneBikeWindshieldCockpit, tuneBikeMasterCylCockpit, quteCockpitWindshieldMesh };
 }
