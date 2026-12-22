@@ -23,7 +23,7 @@ import { stopLane } from './stops/index.js';
 import { eco, saveEco } from './store.js';
 import { runStream } from '../engine/random.js';
 import { trackSuccessfulDelivery } from '../playerStats.js';
-import { earnOrder, pay } from '../wallet.js';
+import { earn, pay } from '../wallet.js';
 import { placeOnRoad } from '../road.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 
@@ -135,9 +135,8 @@ function deliverOrder(): void {
   const order = eco.order;
   if (!order) return;
   const reward = orderPayout(order);
-  G.score += reward;
   // Награда сразу зачисляется на баланс: её можно потратить на этом же заезде.
-  earnOrder(reward);
+  earn(reward);
   trackSuccessfulDelivery();
   eco.order = null;
   deliveryMarker.visible = false;
