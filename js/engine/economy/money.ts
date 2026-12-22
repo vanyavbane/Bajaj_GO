@@ -25,9 +25,9 @@ export function runDistance(km: number): string {
   return `${safe.toFixed(2)} км`;
 }
 
-/** Сколько из заезда ещё не положено в банк. Заказ уже зачислен отдельно. */
-export function creditRun(score: number, alreadyBanked: number): number {
-  return Math.max(0, Math.floor((Number(score) || 0) * 0.4) - (Number(alreadyBanked) || 0));
+/** Рубли за очки заезда: 1 ₽ за 2,5 очка. */
+export function creditRun(score: number): number {
+  return Math.floor(score * 0.4);
 }
 
 /** Штраф за просроченный заказ: 35% базы, не меньше 100 и не больше банка. */
