@@ -37,10 +37,10 @@ import {
   purchaseUpgrade,
   selectedBike,
   toggleUpgrade,
-  tuningCatalog,
 } from '../catalog.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { pay } from '../wallet.js';
+import { tuningCatalog } from '../catalogData.js';
 
 /** Баланс в шапке шторки — у всех окон остановок одинаково. */
 const bank = () => chip({ label: 'Баланс', value: rubles(G.bankPoints) });

@@ -64,6 +64,11 @@ export interface OncomingState {
   knocked: boolean;
 }
 
+/** Машина кувыркается или лежит: она вне потока, обычная логика полос её не трогает. */
+export function isKnockedOver(state: Pick<OncomingState, 'phase'>): boolean {
+  return state.phase === 'tumble' || state.phase === 'down';
+}
+
 export function createOncomingState(): OncomingState {
   return {
     phase: 'idle',

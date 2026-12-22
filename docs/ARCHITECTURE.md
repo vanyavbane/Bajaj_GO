@@ -22,8 +22,9 @@
 то, что сбрасывает `resetRun`), и настройки игрока. Снаружи такие значения меняют
 функцией владельца (`resetHighBeam`, `setPreviewBike`), а проверки читают их через
 `__bajaj.parts()` и `__bajaj.saved()`; функций в `GameState` нет.
-Шаг кадра, которому нужны меши и текстуры из `init…()`, экспортируется как
-`export let` и присваивается в `init` (живая привязка ESM). Отладка и скрипты
+Шаг кадра — обычная функция модуля (`updateTraffic`, `updateFrameLighting`), а меши и
+текстуры, которые он читает, `init…()` кладёт в `let` того же модуля. Циклов импорта
+нет, поэтому обёртки «не инициализирован» не нужны. Отладка и скрипты
 проверок зовут действия игры через `window.__bajaj`. Three.js — пакет `three@0.187.0`. В исходниках
 он импортируется как `import * as THREE from 'three'`, Vite находит его в
 `node_modules`.
@@ -37,7 +38,8 @@
 |   | `js/roads/` | дорожный граф в игре, `G.roads` — единственное место, где модули спрашивают о дороге. `index.ts` (`initRoads`: собирает `G.roads` по группам), `config.ts` (все настройки дорог игры и ссылки на настройки движка), `world.ts` (общее состояние и `pruneLog`), `drive.ts` (сборка сети, шаг байка по ней, пределы руля, чистка), `save.ts` (план между заездами `bajajGO_roadPlan`, миграция старых ключей), `geometry.ts` (поза, высота, сечение, `carry`), `lanes.ts` (полосы, разметка), `biomes.ts` (веса биомов), `roof.ts` (свод тоннеля: `shellAt`, `roof`, `playerInTunnel`), `junctions.ts` (развязка впереди, `nearJunction` → `RoadNetwork.inJunction`), `space.ts` (`clear`, `freeSide`, `flank`, `offRoute`), `debug.ts` (`G.roads.snapshot()`, `__bajaj.roads()`) |
 |   | `js/biome.ts` | что из биома видно на экране: веса для неба и травы, баннер и чип локации, баннер развилки; текущее состояние кадра (`biomeDominant`, `biomeTransition`, `junctionView`) — в `js/biomeState.ts` |
 |   | `js/graphics.ts` | настройки графики: режим, тени, масштаб, фонари, отражения, `applyGraphics`; производные скаляры и сохранение бодикамеры — в `js/render/graphicsState.ts`; экран — вкладка «Графика» в настройках |
-| 1 | `js/catalog.ts` | `bikeCatalog` (14 моделей, поля `variant` и `hudStyle`), `tuningCatalog`, цены, характеристики, свотчи, `purchaseUpgrade` и `toggleUpgrade` |
+| 1 | `js/catalogData.ts` | Только данные: `bikeCatalog` (14 моделей, поля `variant` и `hudStyle`), `tuningCatalog`, цены, характеристики, свотчи |
+| 1 | `js/catalog.ts` | Что куплено, выбрано и установлено: `purchaseUpgrade`, `toggleUpgrade`, итоговые характеристики |
 | 2 | `js/scene.ts` | `scene`, `camera`, `renderer`, `createCanvasTexture`, PBR-генераторы асфальта и тротуара, объект материалов `M` |
 | 3 | `js/road.ts` | постановка объектов: `placeOnRoad` (на полотне маршрута), `placeBeside` (сбоку, lat уже за кромкой), `placeOnNetwork` (на конкретной дороге сети, не на маршруте) |
 |   | `js/engine/` | чистые модули без Three.js и DOM, по областям. `road/` — дорожный граф: `path`, `profile`, `lanes`, `shoulder`, `road` (дорога: сечение, узлы, `Highway`, `Ramp`), `auxLanes` (вспомогательные полосы узлов: торможения и разгонная, `followLane`, `goreOf`), `junction` (`Junction`, `Crossing`), `rampLink` (`RampLink`, `Diverge`, `Merge`), `interchange` (геометрия развязки в её кадре), `zone` (класс `Zone` — участок шоссе с развязкой, и постройка зон), `network` (граф: хранение, вопросы, `advance`, `prune`), `route`, `trip`, `plan`. `world/` — что у дороги: `biomes` (каталог) + `biomeTypes` + `defineBiome` (проверка записи), `decor`, `stream`, `repair`. `ride/` — байк: `bike` (скорость, руль, прыжок, масштаб мира), `stunts`, `gearbox`, `rules` (очки), `vehicle`. `traffic/` — машины: `traffic` (шаг, перестроение, дальний свет), `contact` (перелёт, авария, near miss), `oncoming` (встречка, кувырок), `ambulance` (скорость, уступка, выбивание блокера, смертельный контакт), `exhaust` (доли дыма 30/10, классификация грузовиков, параметры частиц). `economy/money`, `sound/audio`. Проверки `*.check.ts` лежат рядом с модулем |
@@ -823,8 +825,8 @@ overheads показывают постер. Загрузка асинхронн
 | Добавить машину в трафик | `createVehicleModel` в `js/models/vehicles/` + `vehicleTypes` в `js/traffic/fleet.ts`; габариты `halfWidth` / `halfLength` / `roofHeight` возвращает билдер |
 | Общая геометрия кузовов | `box` / `cylinder` / `plane` в `js/geom.ts`. Геометрию после выдачи не крутить |
 | Новая воксельная модель | собрать из `box`/`cylinder`, затем `mergeStatic(group, { keep: [то, что крутится, прячется или ищется по ссылке] })`. Без склейки каждая коробка — отдельный вызов отрисовки. Скрытые ветки и `keep` не склеиваются; видимая группа, которую потом прячут, склеится в корень — её передавайте в `keep` или склеивайте отдельно |
-| Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalog.ts` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle/` (`specs.ts` и `parts.ts`) + `applyBikeVariant` в `js/bike.ts` |
-| Добавить улучшение тюнинга | `tuningCatalog` в `js/catalog.ts` |
+| Добавить мотоцикл в магазин | `bikeCatalog` в `js/catalogData.ts` (поля `variant` и `hudStyle`); при новой геометрии — `js/models/motorcycle/` (`specs.ts` и `parts.ts`) + `applyBikeVariant` в `js/bike.ts` |
+| Добавить улучшение тюнинга | `tuningCatalog` в `js/catalogData.ts` |
 | Цвета неба, тумана, света | `todPalettes` + `updateAtmosphereAndTimeOfDay` в `js/atmosphere.ts` |
 | Рекламные баннеры | Процедурные текстуры — `buildBillboardTextures` в `js/roadside/textures.ts`, `createBillboardMesh` в `js/roadside/models.ts`; свои файлы — папка `AdManager/`, выбор — `pickBannerForSlot` в `js/ads/slots.ts` |
 | Лимиты и доля показов рекламы | `AD_*` в `js/ads/store.ts`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
@@ -838,7 +840,7 @@ overheads показывают постер. Загрузка асинхронн
 | Авария: падение гонщика и байка | физика `js/engine/ride/ragdoll.ts`, сцена и фазы `ride`/`crash`/`dead` в `js/crash/`, камера `js/camera/crash.ts`, окно итогов в `js/ui/run.ts` |
 | Счётчики заезда (прыжки, комбо, чирки, тоннель) | `js/runStats.ts`: одно событие идёт и в окно смерти, и в достижения; история для графиков — `js/engine/ride/runHistory.ts` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/state.ts`, `rideRamps`, `stepAirOrGround`, `finishJumpLanding` в `js/loop/jumps.ts` |
-| Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalog.ts`, `crashGame` в `js/ui/runEnd.ts`, доставка в `js/economy/orders.ts` |
+| Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalogData.ts`, `crashGame` в `js/ui/runEnd.ts`, доставка в `js/economy/orders.ts` |
 | Съезды и точки интереса | `EXIT_TYPES`, `EXIT_META`, `RESTAURANT_EXIT_TYPES` в `js/economy/catalog.ts`; `chooseExitType`, `resetStops` в `js/economy/stops/placement.ts`; `openStopMenu` в `js/economy/menus.ts` |
 | Маркерные зоны съездов | `crossedExitBox` в `js/engine/ride/rules.ts`; рисунок — `js/economy/stops/textures.ts`, `refreshExitHint` — `js/economy/stops/hint.ts` |
 | Заказы и доставка | `RESTAURANTS` в `js/economy/catalog.ts`; `createOrder`, `tickOrder`, `deliverOrder` в `js/economy/orders.ts` |

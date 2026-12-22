@@ -41,22 +41,30 @@ import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
 import { stick, tilt } from '../controls/state.js';
-import { motion, riderDirection } from './state.js';
+import { motion, resetMotion, riderDirection } from './state.js';
 
 /** Фаза походки и число касаний дороги для пешего варианта. */
 let walker = initialWalkerState();
 
-/** Новый пеший заезд: шаг с начала. */
-export function resetWalker(): void {
+/** Время заезда, мс. Покачивание и рябь асфальта идут по нему: с часами страницы один `?seed=` давал чуть разные заезды. */
+let runMs = 0;
+
+/** Новый заезд: от прошлого не остаётся ни времени, ни крена, ни хода подвески. */
+export function resetRide(isWalker: boolean): void {
+  runMs = 0;
+  medianCooldown = 0;
+  resetMotion();
+  G.suspension = initialSuspensionState();
   walker = initialWalkerState();
-  bikeThirdPersonRig.applyWalk(0);
+  if (isWalker) bikeThirdPersonRig.applyWalk(0);
 }
 
 const $ = G.$;
 let oncomingShown = false;
 let medianCooldown = 0;
 
-export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: EffectiveStats): void {
+export function simulateRun(dt: number, bike: BikeStats, effStats: EffectiveStats): void {
+  runMs += dt * 1000;
   const prevSpeed = G.speed;
   const profile = effStats.profile || resolveVehicleProfile(bike);
   const isWalker = profile.kind === 'walker';
@@ -106,7 +114,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     grade: roadGrade,
     curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
     s: G.playerS,
-    time: now / 1000,
+    time: runMs / 1000,
     shoulderFrac: clamp(edgeOver / 0.8, 0, 1),
   });
   motion.worldContact = worldContact;
@@ -150,7 +158,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   }
 
   for (const fl of yuraFlames) {
-    fl.visible = effStats.isYura && gasOn && G.speed > 40 && Math.floor(now / 60) % 2 === 0;
+    fl.visible = effStats.isYura && gasOn && G.speed > 40 && Math.floor(runMs / 60) % 2 === 0;
     fl.scale.z = 0.7 + fxRandom() * 0.9;
   }
 
@@ -167,7 +175,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     dt * 6
   );
 
-  steer(dt, now, effStats, profile, stepped.accelDelta);
+  steer(dt, effStats, profile, stepped.accelDelta);
 
   G.suspension = isWalker
     ? initialSuspensionState()
@@ -227,13 +235,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
 }
 
 /** Руль: клавиши, наклон или стик; физика шасси — 2-колёсная (мото) или 4-колёсная (авто). */
-function steer(
-  dt: number,
-  now: number,
-  effStats: EffectiveStats,
-  profile: Readonly<VehicleHandlingProfile>,
-  longAccel = 0
-): void {
+function steer(dt: number, effStats: EffectiveStats, profile: Readonly<VehicleHandlingProfile>, longAccel = 0): void {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
@@ -271,7 +273,7 @@ function steer(
       swayEnergy: motion.swayEnergy,
     },
     dt,
-    now,
+    runMs,
     {
       left: G.keys.left,
       right: G.keys.right,

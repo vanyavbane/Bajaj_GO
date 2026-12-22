@@ -161,7 +161,7 @@ export function updateBiome(dt: number): void {
   updateSplitBanner(splitInfo());
 
   updateLiveDecor(dt);
-  updateCableBridge(dt);
+  updateCableBridge();
   updateEmbankment(dt);
 }
 

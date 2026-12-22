@@ -60,7 +60,7 @@ export function blinkAlert(car: TrafficCar, now: number): void {
 export function showDetail(
   car: TrafficCar,
   distToPlayer: number,
-  step: { move: number },
+  move: number,
   flow: 1 | -1,
   showHeadGlows: boolean
 ): void {
@@ -81,7 +81,7 @@ export function showDetail(
   }
 
   if (!useLod) {
-    const wheelSpin = step.move / car.model.wheelRadius;
+    const wheelSpin = move / car.model.wheelRadius;
     for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
     for (const fp of car.model.frontPivots) fp.rotation.y = -flow * car.steerAngle;
   }

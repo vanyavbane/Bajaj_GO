@@ -13,7 +13,8 @@ import { renderBikeCustomization } from './customizeBike.js';
 import { showPage } from './screen.js';
 import { getPlayerStats, trackBikeBought } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
-import { bikeCatalog, customColors, getBikeEffectiveStats, ownedBikes, saveGarage, tuningCatalog } from '../catalog.js';
+import { customColors, getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
+import { bikeCatalog, tuningCatalog } from '../catalogData.js';
 import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
@@ -35,7 +36,7 @@ export function renderShop(onBack: () => void): void {
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
   // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
   // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
-  const catalog: ShopBike[] = bikeCatalog;
+  const catalog: readonly ShopBike[] = bikeCatalog;
   const shopBikes = [...catalog].sort(
     (a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru')
   );

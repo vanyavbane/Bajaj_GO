@@ -35,6 +35,7 @@ import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { selectedBike } from '../catalog.js';
 import { placeOnNetwork } from '../road.js';
 import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
@@ -126,8 +127,7 @@ function tryChangeLane(a: Ambulance, lanes: RoadLane[]): boolean {
 }
 
 /** Блокер — машина впереди в полосе скорой. Уже сбитая не в счёт: она летит на обочину и там остаётся. */
-const blockerAhead = (a: Ambulance) =>
-  leaderOf(a, 1, BLOCK_LOOK_M, ({ oncoming }) => oncoming.phase !== 'tumble' && oncoming.phase !== 'down');
+const blockerAhead = (a: Ambulance) => leaderOf(a, 1, BLOCK_LOOK_M, ({ oncoming }) => !isKnockedOver(oncoming));
 
 /** Выбивает блокера с полосы: кувырок на обочину, машина остаётся лежать. */
 function knockBlocker(car: TrafficCar): void {
