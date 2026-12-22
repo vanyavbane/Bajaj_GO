@@ -2,13 +2,7 @@
  * ЗВУК: ОБЩЕЕ СОСТОЯНИЕ
  * Контекст, шины, кэш файлов и голоса, которые делят разделы звука.
  * ========================================================================= */
-import {
-  DEFAULT_AUDIO_SETTINGS,
-  type AudioBus,
-  type AudioSettings,
-  type AudioStorage,
-  type EngineVoice,
-} from '../engine/sound/audio.js';
+import { DEFAULT_AUDIO_SETTINGS, type AudioBus, type AudioSettings, type EngineVoice } from '../engine/sound/audio.js';
 
 export interface AudioLoopHandle {
   source: AudioBufferSourceNode;
@@ -16,7 +10,6 @@ export interface AudioLoopHandle {
 }
 
 export interface AudioRuntimeState {
-  storage: AudioStorage;
   settings: AudioSettings;
   ctx: AudioContext | null;
   master: GainNode | null;
@@ -29,7 +22,6 @@ export interface AudioRuntimeState {
   lastPlayed: Record<string, number>;
   inRun: boolean;
   active: boolean;
-  paused: boolean;
   engineId: string;
   engineVoice: EngineVoice | null;
   engineSourceKey: string;
@@ -48,7 +40,6 @@ export interface AudioRuntimeState {
   night: boolean;
   pitch: number;
   lastSpeed: number;
-  lastMaxSpeed: number;
   lastRpmFrac: number;
   lastGear: number;
   lastRate: number;
@@ -58,7 +49,6 @@ export interface AudioRuntimeState {
 }
 
 export const st: AudioRuntimeState = {
-  storage: { getItem: () => null, setItem: () => {} },
   // До initAudio — значения по умолчанию; initAudio читает сохранённые.
   settings: { ...DEFAULT_AUDIO_SETTINGS },
   ctx: null,
@@ -72,7 +62,6 @@ export const st: AudioRuntimeState = {
   lastPlayed: Object.create(null),
   inRun: false,
   active: false,
-  paused: false,
   engineId: '',
   engineVoice: null,
   engineSourceKey: '',
@@ -91,7 +80,6 @@ export const st: AudioRuntimeState = {
   night: false,
   pitch: 1,
   lastSpeed: 0,
-  lastMaxSpeed: 1,
   lastRpmFrac: 0,
   lastGear: 0,
   lastRate: 1,

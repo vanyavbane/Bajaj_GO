@@ -13,12 +13,13 @@ import { renderBikeCustomization } from './customizeBike.js';
 import { showPage } from './screen.js';
 import { type PlayerStatsSnapshot, getPlayerStats, trackBikeBought } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
-import { customColors, getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
+import { getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
-import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
+import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { pay } from '../wallet.js';
+import { playSfx } from '../audio/sfx.js';
 
 interface ShopBike {
   id: string;
@@ -68,15 +69,14 @@ function selectBike(id: string): void {
 function buyBike(bike: ShopBike): void {
   if (ownedBikes.includes(bike.id) || !pay(bike.price)) return;
   ownedBikes.push(bike.id);
-  G.audio.playSfx('purchase');
+  playSfx('purchase');
   trackBikeBought();
   selectBike(bike.id);
 }
 
 function repaintBike(id: string, hex: number): void {
-  customColors[id] = hex;
   setBikeCustomization(id, { color: hex });
-  saveGarage();
+  saveBikeCustomization();
   syncVehicleAndCameraVisibility(true);
 }
 
@@ -146,7 +146,7 @@ function bikeStats(bike: ShopBike, owned: boolean): Html {
 
 function paintRow(bike: ShopBike, redraw: () => void): Html {
   if (!bike.swatches?.length) return '';
-  const current = bikePaint(bike, customColors, getBikeCustomization(bike.id));
+  const current = bikePaint(bike, getBikeCustomization(bike.id));
   return swatchRow(
     'Окраска',
     bike.swatches.map((s) =>

@@ -16,7 +16,7 @@ import { bikePaint, isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeCustomization, BikeStats } from './game-state.d.ts';
 import { G } from './state.js';
-import { customColors, selectedBike } from './catalog.js';
+import { selectedBike } from './catalog.js';
 import { bikeCatalog } from './catalogData.js';
 import { getBikeCustomization } from './customization/store.js';
 import { dressPlayerVehicle } from './bike.js';
@@ -294,7 +294,7 @@ function rebuild(bike: BikeStats, color: number, customization: BikeCustomizatio
 export function openShopPreview(bikeId: string): void {
   const bike = bikeCatalog.find((b) => b.id === bikeId) || selectedBike();
   const customization = getBikeCustomization(bike.id);
-  const color = bikePaint(bike, customColors, customization);
+  const color = bikePaint(bike, customization);
   const key = `${bike.id}:${color}:${customization?.headlight ?? 'halogen'}:${customization?.tires ?? 'road'}`;
   shopPreviewActive = true;
   previewBikeId = bike.id;

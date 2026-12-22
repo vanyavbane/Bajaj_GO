@@ -13,6 +13,7 @@ import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 import { bodycamSettings } from '../../render/graphicsState.js';
 import { visual } from '../../postfx/visual.js';
+import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 
 export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
 
@@ -580,7 +581,7 @@ export function controlsTab({ redraw }: TabActions): Html {
 }
 
 export function soundTab({ redraw }: TabActions): Html {
-  const { settings } = G.audio;
+  const settings = soundSettings();
   const act = (change: () => void) => () => {
     change();
     redraw();
@@ -589,7 +590,7 @@ export function soundTab({ redraw }: TabActions): Html {
     onOff(
       'Весь звук',
       settings.soundOn,
-      act(() => G.audio.toggleSound())
+      act(() => toggleSound())
     ),
     SOUND_SLIDERS.map(([bus, label, hint]) =>
       slider({
@@ -600,14 +601,14 @@ export function soundTab({ redraw }: TabActions): Html {
         suffix: '%',
         value: settings[bus],
         reset: DEFAULT_AUDIO_SETTINGS[bus],
-        onInput: (value) => G.audio.setVolume(bus, value),
+        onInput: (value) => setVolume(bus, value),
       })
     ),
     button({
       variant: 'compact',
       icon: 'arrow-counterclockwise',
       label: 'СБРОС К ЗНАЧЕНИЯМ ПО УМОЛЧАНИЮ',
-      onClick: act(() => G.audio.reset()),
+      onClick: act(() => resetSound()),
     }),
   ];
 }

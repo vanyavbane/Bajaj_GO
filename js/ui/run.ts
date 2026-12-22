@@ -35,6 +35,7 @@ import { resetPedestrians } from '../pedestrians.js';
 import { releaseAll } from '../controls/held.js';
 import { resetRide } from '../loop/ride.js';
 import { resetHighBeam } from '../highbeam.js';
+import { startRunSound } from '../audio/index.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -68,7 +69,7 @@ export function startGame(): void {
   G.ended = false;
   G.gearbox = initialGearboxState();
   resetRide(isWalkerBike(selectedBike()));
-  G.audio.startRun(G.selectedBikeId, isNightish(todCycleTime));
+  startRunSound(selectedBike(), isNightish(todCycleTime));
   clearRunEffects();
   // Рестарт посреди заезда: метры прошлого — в счётчики, пока сеть дорог и G.distance ещё его.
   saveProgress();

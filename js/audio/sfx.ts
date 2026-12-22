@@ -2,7 +2,7 @@
  * ЗВУК: ЭФФЕКТЫ И ТОНЫ
  * Короткие звуки с паузой между повторами и процедурные тоны интерфейса.
  * ========================================================================= */
-import { SFX_KEYS, SFX_TONES, allowSfx, type AudioBus, type SfxKey } from '../engine/sound/audio.js';
+import { SFX_TONES, allowSfx, type AudioBus, type SfxKey } from '../engine/sound/audio.js';
 import { ensureContext, getNoise, isMissing, load, warnOnce } from './core.js';
 import { st } from './state.js';
 import { fxRandom } from '../engine/random.js';
@@ -24,21 +24,23 @@ export interface PlayToneOptions {
   filterTo?: number;
 }
 
+/** Тон всех эффектов: в замедлении ниже. */
+export function setPitch(value: number): void {
+  st.pitch = Math.max(0.45, Math.min(1, value));
+}
+
 function clampRate(value: number): number {
   return Math.max(0.25, Math.min(2, Number.isFinite(value) ? value : 1));
 }
 
-export function playSfx(key: string, opts: PlaySfxOptions = {}): void {
-  if (!(SFX_KEYS as readonly string[]).includes(key) || !st.settings.soundOn) return;
-  const sfxKey = key as SfxKey;
-  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  if (!allowSfx(sfxKey, nowMs, st.lastPlayed)) return;
+export function playSfx(key: SfxKey, opts: PlaySfxOptions = {}): void {
+  if (!st.settings.soundOn || !allowSfx(key, performance.now(), st.lastPlayed)) return;
   const audioCtx = ensureContext();
   if (!audioCtx || !st.buses.sfx) return;
   const fileKey = `sfx:${key}`;
   const buffer = st.buffers.get(fileKey);
   if (!buffer) {
-    if (isMissing(fileKey)) for (const tone of SFX_TONES[sfxKey] ?? []) playTone(tone);
+    if (isMissing(fileKey)) for (const tone of SFX_TONES[key] ?? []) playTone(tone);
     else load(fileKey);
     return;
   }
@@ -66,7 +68,7 @@ export function playSfx(key: string, opts: PlaySfxOptions = {}): void {
 
 /** Шаг пешего варианта: короткий процедурный удар подошвы без MP3-файла. */
 export function playFootstep(side: 'L' | 'R' = 'L'): void {
-  if (!st.settings?.soundOn) return;
+  if (!st.settings.soundOn) return;
   const audioCtx = ensureContext();
   if (!audioCtx || !st.buses.sfx) return;
   const noiseBuffer = getNoise();

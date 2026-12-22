@@ -49,7 +49,7 @@
 |   | `js/roadside/` | щиты и порталы (реклама AdManager, указатели биомов) встают на точки `js/decor/signs.ts`; свет фонарей — на головы фонарей из кусков; `textures.ts`, `models.ts` (модели домов, щитов, фонарей), `slots.ts` |
 |   | `js/ads/` | реклама из папки `AdManager/`: `discover.ts` ищет файлы, `media.ts` грузит картинки и видео, `slots.ts` выбирает щит, `playback.ts` крутит ближайшие ролики, `providers.ts` — внешний поставщик. `store.ts` держит общее состояние, `index.ts` экспортирует `AdManager` |
 | 7 | `js/structures.ts` | `createOverpassStructure`, `createShortTunnelStructure`, `createVoxelRampMesh`, `findSafeRampS`; мосты/тоннели реже вне города |
-|   | `js/audio/` | `index.ts` (кадр, состояния заезда, API `G.audio`), `core.ts` (контекст, шины, загрузка), `engine.ts`, `ambient.ts`, `weather.ts`, `sfx.ts`, общее состояние в `state.ts`. `AudioManager`: шесть шин, ленивый `AudioContext`, кэш MP3 и fallback, двигатель по `selectedBikeId`, город/ветер, дождь и гром, SFX, `G.audio` и глобальные клики |
+|   | `js/audio/` | `index.ts` (кадр, состояния заезда, громкости), `core.ts` (контекст, шины, загрузка), `engine.ts`, `ambient.ts`, `weather.ts`, `sfx.ts`, общее состояние в `state.ts`. Шесть шин, ленивый `AudioContext`, кэш MP3 и fallback, двигатель по `selectedBikeId`, город/ветер, дождь и гром, SFX и глобальные клики |
 |   | `js/effects.ts` | частицы прыжка, фид комбо и улучшений со стороной события (слева/справа/центр), звуки прыжка, фида и маркерной зоны, slow-mo (`triggerSlowMo` / `updateSlowMo` / `endSlowMo`, виньетка и бейдж) |
 | 8 | `js/pedestrians.ts` | пешеходы идут по своей дороге и s на ней (не по маршруту); новое место — только когда ушли из вида; вне города скрываются по весу города дороги |
 | 9 | `js/traffic/` | `index.ts` (кадр `updateTraffic`), `fleet.ts` (пул, `activeMask`), `spawn.ts` (где появляется машина, `resetTrafficVehicle`), `drive.ts` (полоса, съезд, очередь у ремонта, `moveAlongNetwork`), `contact.ts` (`meetBike`: перелёт, ДТП, near miss), `look.ts` (мигалка, LOD), `exhaust.ts` (общий пул дыма: один `Points`, один `ShaderMaterial`, процедурная текстура; `updateTrafficExhaust` после трафика, `releaseTrafficExhaust` при перерождении). пул из 36 машин 11 типов, маски активности по биомам (лимиты 18/12/9/10/36) с гарантией тяжёлой машины. Машина едет по своей дороге сети `{roadId, roadS, lateralOffset}` и проходит узлы через `RoadNetwork.advance`, как байк; лидера за узлом находит `leaderOf` по `lookAhead`; часть машин уходит на съезд. `resetTrafficVehicle`, `updateTraffic`, мигание поворотников по `flashReactTimer`, запуск slow-mo на третьей перелетённой машине |
@@ -62,7 +62,7 @@
 |   | `js/models/cockpit.ts` | кокпит мотоцикла (Pulsar / Boxer / Avenger) и Qute от первого лица; кокпит — дочерний к `riderPivot`, а не к камере |
 | 11 | `js/camera/` | `profile.ts` — FOV и высота кокпита на каждый мотоцикл; `follow.ts` — видимость модели и `updateFollowCamera`; `dashboard.ts` — цифровая и круглая приборки и плашки третьего лица; `settings.ts` — экран и живой предпросмотр; `crash.ts` — камера при падении |
 | 12 | `js/atmosphere.ts` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `weather` (`js/weather.ts`) |
-|   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `G.audio.setRain` / `playThunder` |
+|   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `setRain` / `playThunder` |
 | 13 | `js/highbeam.ts` | `triggerHighBeam` (клавиша F), реакция трафика |
 | 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`), `runEnd.ts` (`leaveRun`, `crashGame`), `crashScreen.ts` (окно аварии), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays), `screen.ts` (`showScreen`, `showPage`: единственное место, где меняется `G.currentScreen`; `onBack` экрана — это и «Назад», и Escape), `runEnd.ts` (`leaveRun`: общий конец заезда для аварии и меню). Тюнинг только на съезде |
 | 15 | `js/controls/held.ts`, `keyboard.ts`, `touch.ts` | `held.ts` помнит, кто держит газ, тормоз и руль: `G.keys` гаснет, когда отпустил последний источник. Клавиатура — `keyboard.ts`; экранные кнопки, джойстик и свайп-руление (`stick.swipeActive` перебивает наклон) — `touch.ts`. Таблица клавиш заезда — `js/shortcuts.ts` |
@@ -82,7 +82,6 @@
 | `bankPoints` | `bajajGO_bank` | Баланс в рублях. Меняет и сохраняет только `js/wallet.ts` (`pay`, `earn`, `bankRun`) |
 | `ownedBikes` | `bajajGO_owned` | Массив id купленных байков |
 | `selectedBikeId` | `bajajGO_selected` | Выбранный байк |
-| `customColors` | `bajajGO_colors` | Пользовательские цвета по id |
 | `bikeTuningData` | `bajajGO_tuning` | Установленные улучшения |
 | `graphics` | `bajajGO_lighting` | JSON: режим, тени, масштаб, фонари, отражения. Старые строки `dlss` и `normal` ещё читаются. |
 | `cameraMode` | `bajajGO_camera` | `'cockpit'` \| `'third'` |
@@ -127,8 +126,8 @@
 nextRainAt, rainEndsAt, flashes }`. `rain`/`cloud`/`wet` — плавные 0…1;
 `wet` сохнет медленнее, чем рассеивается дождь.
 
-**Звук (в памяти):** `G.audio.settings` — шесть громкостей и `soundOn`;
-`G.audio.snapshot()` — состояние контекста, активность заезда, id двигателя,
+**Звук (в памяти):** `soundSettings()` — шесть громкостей и `soundOn`;
+`soundSnapshot()` — состояние контекста, активность заезда, id двигателя,
 число закэшированных буферов, список missing-файлов, уровень дождя и флаг грома.
 `todIsNight` из `js/atmosphere.ts` — общий флаг ночи для кроссфейда городского фона.
 
@@ -575,8 +574,8 @@ overheads показывают постер. Загрузка асинхронн
   `SLOWMO_MAX_SECONDS` = 6 с не даёт эффекту зависнуть.
 - Бонусы и комбо не отменяются: slow-mo не трогает `jumpState`, счёт и фид.
 - Визуал — виньетка `#slowmo-vignette` и бейдж `#slowmo-badge` в `#jump-live`.
-  На входе играет низкий звук через `G.audio.playTone()`, тон остальных звуков
-  понижается через `G.audio.setPitch(slowMoPitch)`.
+  На входе играет низкий звук через `playTone()`, тон остальных звуков
+  понижается через `setPitch()`.
 
 ## Камера от первого лица
 
@@ -694,7 +693,7 @@ overheads показывают постер. Загрузка асинхронн
   На мокрой дороге торможение слабее на 15 % (`brakeDecel` в `js/loop/ride.ts`).
 - **Молнии и звук.** За эпизод 1–2 вспышки: `#lightning-flash` (CSS-оверлей,
   максимум 0.20) и раскат `playThunder()` с задержкой. Громкость дождя и
-  грома идёт через шину `weather` в `G.audio` (`setRainSound`, `playThunder`),
+  грома идёт через шину `weather` (`setRain`, `playThunder` в `js/audio/weather.ts`),
   пауза гасит игру, но не master. Уровень низкий, игровые звуки важнее.
 - **Совместимость.** Работает в обеих камерах, не перекрывает HUD, не трогает
   физику кроме торможения, экономику, сохранения, трамплины и съезды.
@@ -713,7 +712,7 @@ overheads показывают постер. Загрузка асинхронн
   скорости передача не дёргается. На шестой передаче переключения выше нет.
 - **Обороты.** Внутри передачи `rpmFrac` идёт от 0.26 сразу после включения
   до 1.0 у верхней границы; на нейтрали — 0.13. Одно и то же значение читают
-  полоски тахометра и `AudioManager`, поэтому стрелка и звук падают вместе.
+  полоски тахометра и звук двигателя, поэтому стрелка и звук падают вместе.
 - **Приборка.** В `js/camera/dashboard.ts` цифровая шкала из 22 сегментов и круглый
   дашборд Boxer/Avenger берут `rpmFrac` и передачу из `G.gearbox`. В третьем
   лице `tp-gear` показывает `N` или `G1…G6`. Красная зона — последние 4
@@ -732,7 +731,7 @@ overheads показывают постер. Загрузка асинхронн
   линейные рампы 0.1–0.3 с (город 1.8 с, дождь 2.2 с).
 - **Контекст.** Создаётся лениво по первому `pointerdown` / `touchend` /
   `keydown` и повторно `resume()` на жестах. До жеста звука нет, но игра
-  работает. `AudioManager` живёт в `js/audio/`, вызывается первым в `main.ts`.
+  работает. Звук живёт в `js/audio/`, `initAudio` вызывается первым в `main.ts`. Свёрнутая вкладка останавливает контекст.
 - **Файлы.** `sounds/{engines,sfx,ambient,weather}/` копируются в `dist/sounds/`
   при сборке, имена фиксированы и перечислены в `sounds/README.txt`. MP3
   грузятся через `fetch` + `decodeAudioData` и кэшируются; отсутствующий файл
@@ -754,7 +753,7 @@ overheads показывают постер. Загрузка асинхронн
 - **SFX.** 13 файлов: авария, три прыжка, близкий пролёт, дальний свет,
   четыре заказа/покупки, заправка, ремонт и клик. Повтор одного звука режется
   по `SFX_COOLDOWN_MS` в `js/engine/sound/audio.ts`. Slow-mo понижает тон через
-  `G.audio.setPitch()`.
+  `setPitch()`.
 - **Настройки.** Вкладка «Звук» в `renderSettings`: шесть
   `input[type=range]` 0–100, toggle, сброс к дефолтам
   (70/45/60/55/50/80). Значения пишутся сразу и в шины, и в localStorage.
@@ -834,9 +833,9 @@ overheads показывают постер. Загрузка асинхронн
 | Рекламные баннеры | Процедурные текстуры — `buildBillboardTextures` в `js/roadside/textures.ts`, `createBillboardMesh` в `js/roadside/models.ts`; свои файлы — папка `AdManager/`, выбор — `pickBannerForSlot` в `js/ads/slots.ts` |
 | Лимиты и доля показов рекламы | `AD_*` в `js/ads/store.ts`; пользовательские переопределения — `bajajGO_adUploadedShare`, `bajajGO_adEnabled` |
 | Будущая реклама Google Play | `registerExternalProvider` / `unregisterExternalProvider` в `js/ads/providers.ts`; провайдер получает приоритет над папкой, показ и клик репортятся через `reportImpression` / `reportClick` |
-| Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.ts`; сами звуки/тоны через `G.audio` |
+| Частицы, фид и игровые события | `spawnOverflyParticles`, `pushFeed(text, tone, level, side)`, `playJumpSound`, `playExitChime` в `js/effects.ts`; сами звуки/тоны через `js/audio/sfx.ts` |
 | Звук, шины и замена файлов | `js/audio/`, `js/engine/sound/audio.ts`, `sounds/README.txt`, `sounds/{engines,sfx,ambient,weather}/` |
-| Передачи, обороты и тахометр | `js/engine/ride/gearbox.ts`, `G.gearbox` в `js/state.ts`, шаг в `js/loop/index.ts`, шкалы в `js/camera/dashboard.ts`; обороты в `G.audio.update({ rpmFrac, gear })` |
+| Передачи, обороты и тахометр | `js/engine/ride/gearbox.ts`, `G.gearbox` в `js/state.ts`, шаг в `js/loop/index.ts`, шкалы в `js/camera/dashboard.ts`; обороты в `updateRunSound({ rpmFrac, gear })` |
 | Настройки громкости | Вкладка «Звук» в `renderSettings` (`js/ui/settings/`), ключи `bajajGO_vol_*`/`bajajGO_sound_on` |
 | Сторона уведомления комбо/перелёта | `side` в вызовах `pushFeed` из `js/traffic/contact.ts`; классы `.side-*` в `css/game.css` |
 | Физика разгона/торможения | `simulateRun` в `js/loop/ride.ts` |
@@ -850,7 +849,7 @@ overheads показывают постер. Загрузка асинхронн
 | Топливо и износ | `FUEL_RANGE_M`, `WEAR_LIMITS` в `js/economy/catalog.ts`; `applyWearToStats`, `spendDistance` в `js/economy/store.ts`; `tickEconomy` в `js/economy/index.ts` |
 | Критические ситуации | `openFuelEmpty` в `js/economy/menus.ts`, `handleAccident` в `js/economy/accident.ts` |
 | Пауза | `togglePause`, `renderPauseMenu`, `resumeGame` в `js/economy/pause.ts` |
-| Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.ts`; вызов в `overfly` (`js/traffic/contact.ts`); `dt` в `js/loop/index.ts`; тон через `G.audio.setPitch` |
+| Slow-Mo при перелётах | `SLOWMO_TARGET`, `SLOWMO_MAX_SECONDS`, `triggerSlowMo`, `updateSlowMo`, `endSlowMo` в `js/effects.ts`; вызов в `overfly` (`js/traffic/contact.ts`); `dt` в `js/loop/index.ts`; тон через `setPitch` |
 | Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.ts`, `thunderDelay()` в `js/engine/sound/audio.ts`, шина `weather` в `js/audio/` |
 | Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.ts`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/clouds.ts` |
 | Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles` в `js/camera/profile.ts`, экран в `js/camera/settings.ts` |

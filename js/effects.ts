@@ -4,6 +4,7 @@ import { fxRandom } from './engine/random.js';
 import { sfxRate } from './engine/sound/audio.js';
 import { G } from './state.js';
 import { clamp, lerp } from './engine/math.js';
+import { playSfx, playTone, setPitch } from './audio/sfx.js';
 
 interface JumpParticle {
   mesh: THREE.Mesh;
@@ -64,17 +65,17 @@ function spawnParticles(worldPos: { x: number; y: number; z: number }, lift: num
 
 export function playJumpSound(type: 'launch' | 'overfly' = 'overfly', combo = 1): void {
   if (type === 'launch') {
-    G.audio.playSfx('jump_launch');
+    playSfx('jump_launch');
     return;
   }
-  G.audio.playSfx('jump_overfly', { rate: sfxRate(combo) });
+  playSfx('jump_overfly', { rate: sfxRate(combo) });
 }
 
 // Короткий двухнотный отклик при въезде в маркерную зону съезда
 export function playExitChime(isFood: boolean): void {
   const base = isFood ? 660 : 520;
   for (const [i, step] of [1, 1.5].entries()) {
-    G.audio.playTone({
+    playTone({
       freq: base * step,
       dur: 0.18,
       type: 'sine',
@@ -97,7 +98,7 @@ const FEED_MAX = 3;
 const feedItems: FeedItem[] = [];
 
 function feedTone(freq: number, dur: number, type: OscillatorType, level: number, delay?: number): void {
-  G.audio.playTone({ freq, dur, type, level, delay });
+  playTone({ freq, dur, type, level, delay });
 }
 
 function playFeedSound(kind: string, level: number): void {
@@ -217,7 +218,7 @@ export function resetSlowMo(): void {
   slowMoUsedThisJump = false;
   factor = 1;
   slowMoElapsed = 0;
-  G.audio.setPitch(1);
+  setPitch(1);
   updateSlowMoVisuals();
 }
 
@@ -261,13 +262,13 @@ export function updateSlowMo(realDt: number): number {
     factor = 1;
   }
   // Понижение тона звуков во время замедления (0.45…1.0)
-  G.audio.setPitch(0.45 + 0.55 * clamp(factor, 0, 1));
+  setPitch(0.45 + 0.55 * clamp(factor, 0, 1));
   return factor;
 }
 
 // Низкий «вдох» при входе в замедление.
 function playSlowMoEnter(): void {
-  G.audio.playTone({
+  playTone({
     freq: 320,
     sweepTo: 92,
     dur: 1,
@@ -276,7 +277,7 @@ function playSlowMoEnter(): void {
     filterFrom: 1400,
     filterTo: 260,
   });
-  G.audio.playTone({ freq: 160, sweepTo: 46, dur: 1, type: 'sine', level: 0.05 });
+  playTone({ freq: 160, sweepTo: 46, dur: 1, type: 'sine', level: 0.05 });
 }
 
 /** Частицы перелёта: пул мешей в сцене, скрытых до первого прыжка. */

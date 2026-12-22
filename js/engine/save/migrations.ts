@@ -27,11 +27,40 @@ export interface Migration {
   run(store: SaveStore): void;
 }
 
+type Dict = Record<string, unknown>;
+
+function readDict(store: SaveStore, key: string): Dict {
+  try {
+    const value: unknown = JSON.parse(store.read(key) ?? '{}');
+    return value && typeof value === 'object' ? (value as Dict) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Цвет лежал и в bajajGO_colors, и в кастомизации. Гараж красил Qute только в
+ * первом, экран кастомизации мотоциклы — только во втором: у каждого берём свой.
+ */
+function moveColors(store: SaveStore): void {
+  const saved = readDict(store, 'bajajGO_customization');
+  const bikes = { ...(saved.bikeCustomization as Record<string, Dict> | undefined) };
+  for (const [id, color] of Object.entries(readDict(store, 'bajajGO_colors'))) {
+    if (typeof color !== 'number') continue;
+    if (id.startsWith('qute') || typeof bikes[id]?.color !== 'number') bikes[id] = { ...bikes[id], color };
+  }
+  store.write('bajajGO_customization', JSON.stringify({ placeVersion: 2, ...saved, bikeCustomization: bikes }));
+  store.remove('bajajGO_colors');
+}
+
 /**
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
- * текущем формате, менять нечего. Новая миграция: { to: 2, what, run }.
+ * текущем формате, менять нечего. Новая миграция: { to: N, what, run }.
  */
-const MIGRATIONS: Migration[] = [{ to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} }];
+const MIGRATIONS: Migration[] = [
+  { to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} },
+  { to: 2, what: 'цвет мотоцикла — только в кастомизации', run: moveColors },
+];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;
 

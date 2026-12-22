@@ -36,6 +36,7 @@ import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
 import { stick, tilt } from '../controls/state.js';
 import { motion, resetMotion, riderDirection } from './state.js';
+import { playFootstep } from '../audio/sfx.js';
 
 /** Фаза походки и число касаний дороги для пешего варианта. */
 let walker = initialWalkerState();
@@ -234,7 +235,7 @@ function travel(dt: number): number {
 /** Фаза бега привязана к метрам, а не ко времени: шаг и звук совпадают с касанием подошвы даже в slow-mo. */
 function walk(meters: number): void {
   const next = stepWalker(walker, meters);
-  for (let i = walker.footfalls; i < next.footfalls; i += 1) G.audio.playFootstep(footfallSide(i));
+  for (let i = walker.footfalls; i < next.footfalls; i += 1) playFootstep(footfallSide(i));
   walker = next;
   bikeThirdPersonRig.applyWalk(walkerPoseTime(next.phase));
 }

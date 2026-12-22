@@ -26,6 +26,7 @@ import { trackSuccessfulDelivery } from '../playerStats.js';
 import { earn, pay } from '../wallet.js';
 import { placeOnRoad } from '../road.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { playSfx } from '../audio/sfx.js';
 
 /** Случайность подсистемы «orders»: свой поток от зерна заезда. */
 const ordersRandom = runStream('orders');
@@ -106,7 +107,7 @@ export function createOrder(restaurantName: string): DeliveryOrder {
     penaltyApplied: false,
   };
   eco.order = order;
-  G.audio.playSfx('order_pickup');
+  playSfx('order_pickup');
   saveEco();
   return order;
 }
@@ -122,7 +123,7 @@ export function tickOrder(dt: number): void {
     const penalty = latePenalty(G.bankPoints, order.baseReward);
     pay(penalty);
     order.penaltyApplied = true;
-    G.audio.playSfx('order_fail');
+    playSfx('order_fail');
     saveEco();
     showEcoToast(`−${rubles(penalty)}`, true, 'просрочка · всё равно доставь');
   }
@@ -140,7 +141,7 @@ function deliverOrder(): void {
   trackSuccessfulDelivery();
   eco.order = null;
   deliveryMarker.visible = false;
-  G.audio.playSfx('order_deliver');
+  playSfx('order_deliver');
   saveEco();
   showEcoToast(`+${rubles(reward)}`, false, 'заказ доставлен');
 }
