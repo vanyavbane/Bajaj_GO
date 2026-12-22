@@ -14,6 +14,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { livePaint, paintSlot, paintSlots } from './render/livePaint.js';
 import { STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
 
 const ATTRS = ['position', 'normal', 'uv', 'color'] as const;
@@ -27,6 +28,7 @@ interface MergeOptions {
   directOnly?: boolean;
   palette?: boolean | 'one';
   glow?: boolean;
+  live?: boolean;
   shadowUnion?: boolean;
 }
 
@@ -34,7 +36,8 @@ interface MergeBucket {
   mesh: THREE.Mesh;
   geos: THREE.BufferGeometry[];
   sources: THREE.Mesh[];
-  palette?: THREE.Material;
+  /** Общий материал склейки; нет — материал исходных мешей. */
+  shared?: THREE.Material;
 }
 
 /** Копия геометрии в системе `root`: только position/normal/uv, всегда с индексом. */
@@ -87,6 +90,8 @@ function mergeable(o: THREE.Object3D): o is THREE.Mesh {
  * в вершинах, даже если материалы разные (render/palette.ts). `palette: 'one'`
  * — для мелких моделей (колесо): все несветящиеся детали в один меш.
  * `glow` — светящиеся детали тоже в палитру (яркость по каналам, см. palette.ts).
+ * `live` — то же для перекрашиваемых моделей: цвет читается из исходных материалов
+ * каждый кадр (render/livePaint.ts).
  * `shadowUnion` — флаги теней не делят склейку (итог — «хоть у одного меша»).
  */
 export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { before: number; after: number } {
@@ -103,7 +108,8 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
         // palette: 'one' — мелкая модель (колесо): все виды MeshStandard в «gloss».
         const look0 = opts.palette ? paletteLook(mat, !!opts.glow) : null;
         const look = look0 && STANDARD_LOOKS.has(look0) && opts.palette === 'one' ? 'gloss' : look0;
-        const matKey = look ? `palette:${look}:${mat.side}` : mat.uuid;
+        const slot = opts.live ? paintSlot(mat) : -1;
+        const matKey = look ? `palette:${look}:${mat.side}` : slot >= 0 ? `live:${mat.side}` : mat.uuid;
         // В палитре (и с shadowUnion) флаги теней не делят корзину: деталь с
         // другими флагами не должна оставаться отдельным вызовом. Итоговые
         // флаги — «хоть у одной».
@@ -115,12 +121,13 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
             mesh: child,
             geos: [],
             sources: [],
-            palette: look ? paletteMaterial(look, mat.side) : undefined,
+            shared: look ? paletteMaterial(look, mat.side) : slot >= 0 ? livePaint(mat.side) : undefined,
           };
           buckets.set(key, bucket);
         }
         const geo = bake(child, _inv);
         if (look) paintVertices(geo, mat as THREE.MeshStandardMaterial, look);
+        else if (slot >= 0) paintSlots(geo, slot);
         bucket.geos.push(geo);
         bucket.sources.push(child);
       } else if (!opts.directOnly) {
@@ -151,7 +158,7 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
     }
     merged.computeBoundingSphere();
     const first = bucket.mesh;
-    const out = new THREE.Mesh(merged, bucket.palette || first.material);
+    const out = new THREE.Mesh(merged, bucket.shared || first.material);
     out.name = 'merged';
     out.castShadow = bucket.sources.some((m) => m.castShadow);
     out.receiveShadow = bucket.sources.some((m) => m.receiveShadow);

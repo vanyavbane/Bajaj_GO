@@ -263,10 +263,12 @@ export function buildMotorcycle() {
 
   /* ---------- склейка ---------- */
   const swapped = [...Object.values(tuning), ...Object.values(wheelStyles)].flat();
-  for (const g of [...swapped, ...Object.values(versions).flatMap((v) => v.groups)]) mergeStatic(g);
+  for (const g of [...swapped, ...Object.values(versions).flatMap((v) => v.groups)]) mergeStatic(g, { live: true });
   const keep = [fTire, fRim, rTire, rRim, ...swapped];
-  mergeStatic(frontWheelGroup, { keep });
-  mergeStatic(rearWheelGroup, { keep });
+  mergeStatic(frontWheelGroup, { keep, live: true });
+  mergeStatic(rearWheelGroup, { keep, live: true });
+  const { joints } = bikeThirdPersonRig;
+  for (const joint of joints) mergeStatic(joint, { keep: joints, live: true });
 
   showBikeVersion('boxer100es');
   return { fTire, fRim, rTire, rRim, fenders: Object.values(versions).map((v) => v.fender), tuning };
