@@ -9,7 +9,7 @@ import { type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage }
 import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
 import { resetTiltHints, syncControlUi } from './ui.js';
 import { clearTiltKeys } from './zones.js';
-import { renderSettings } from '../ui/settings/index.js';
+import { refreshScreen } from '../ui/screen.js';
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
 import { releaseStick, tilt } from './state.js';
@@ -31,9 +31,7 @@ export function fallbackToButtons(message: string): void {
   G.controlModeNotice = message;
   showEcoToast(message, true);
   syncControlUi();
-  if (G.currentScreen === 'settings') {
-    renderSettings('controls');
-  }
+  refreshScreen();
 }
 
 function leaveTilt(next: ControlMode): ControlModeResult {

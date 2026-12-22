@@ -9,7 +9,6 @@ import { showPage } from './screen.js';
 import { ACHIEVEMENT_DEFS, ACHIEVEMENT_THRESHOLDS } from '../achievements.js';
 import type { AchievementDef } from '../achievements.js';
 import { getPlayerStats } from '../playerStats.js';
-import { renderMainMenu } from './mainMenu.js';
 
 interface AchievementProgressItem {
   id: string;
@@ -29,7 +28,7 @@ function achievementValueText(def: AchievementDef, value: number): string {
   return `${Math.floor(v)}`;
 }
 
-export function renderAchievements(): void {
+export function renderAchievements(onBack: () => void): void {
   const stats = getPlayerStats();
   const progress: AchievementProgressItem[] = Array.isArray(stats.achievements) ? stats.achievements : [];
   const byId = new Map<string, AchievementProgressItem>(progress.map((p) => [p.id, p]));
@@ -83,7 +82,7 @@ export function renderAchievements(): void {
   const open = progress.filter((p) => (Number(p.level) || 0) > 0).length;
   showPage('achievements', {
     title: 'Достижения',
-    onBack: renderMainMenu,
+    onBack,
     aside: chip({ label: 'Открыто', value: `${open} / ${ACHIEVEMENT_DEFS.length}` }),
     body: html`<div class="ach-grid">${tiles}</div>`,
   });

@@ -18,7 +18,7 @@ import { bankRun, runEarnings } from '../wallet.js';
 
 const $ = G.$;
 
-export function renderPauseMenu(): void {
+function renderPauseMenu(): void {
   const order = eco.order;
 
   showScreen(
@@ -37,7 +37,7 @@ export function renderPauseMenu(): void {
       actions: [
         button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resumeGame }),
         pair(
-          button({ icon: 'gear', label: 'Настройки', onClick: () => renderSettings() }),
+          button({ icon: 'gear', label: 'Настройки', onClick: openSettings }),
           button({ label: 'В меню', onClick: exitToMenuFromPause })
         ),
       ],
@@ -45,6 +45,8 @@ export function renderPauseMenu(): void {
     { onBack: resumeGame }
   );
 }
+
+const openSettings = () => renderSettings({ crumb: 'Пауза', back: renderPauseMenu, resume: resumeGame });
 
 export function togglePause(): void {
   if (!G.started || G.ended) return;
@@ -60,7 +62,7 @@ export function togglePause(): void {
   renderPauseMenu();
 }
 
-export function resumeGame(): void {
+function resumeGame(): void {
   G.paused = false;
   G.audio.setPaused(false);
   hideScreen();

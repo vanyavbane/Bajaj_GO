@@ -99,6 +99,10 @@ export function initInput(): void {
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', up);
   });
+  $('btn-pause').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!G.uiModal) togglePause();
+  });
   $('btn-flash').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     triggerHighBeam();

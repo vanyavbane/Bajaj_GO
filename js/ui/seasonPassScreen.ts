@@ -10,7 +10,6 @@ import { stickerDataUrl } from '../customization/index.js';
 import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES, claimSeasonReward, getSeasonPass } from '../seasonPass.js';
 import type { SeasonPassRewardItem } from '../game-state.d.ts';
 import { showPage } from './screen.js';
-import { renderMainMenu } from './mainMenu.js';
 
 /** Одна награда уровня: наклейка, деньги, тюнинг или жетон эвакуатора. */
 function rewardItem(item: SeasonPassRewardItem): Html {
@@ -39,7 +38,7 @@ function rewardItem(item: SeasonPassRewardItem): Html {
   </span>`;
 }
 
-export function renderSeasonPass(): void {
+export function renderSeasonPass(onBack: () => void): void {
   const data = getSeasonPass();
 
   const pct = data.progressPct;
@@ -55,7 +54,7 @@ export function renderSeasonPass(): void {
   const cards = data.rewards.map((reward) => {
     const claimable = data.level >= reward.level && !reward.claimed;
     const claim = () => {
-      if (claimSeasonReward(reward.level)) renderSeasonPass();
+      if (claimSeasonReward(reward.level)) renderSeasonPass(onBack);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -86,7 +85,7 @@ export function renderSeasonPass(): void {
   showPage('seasonPass', {
     title: 'Сезонный пропуск',
     crumb: 'Сезон',
-    onBack: renderMainMenu,
+    onBack,
     aside: chip({ label: 'Уровень', value: `${data.level} / ${SEASON_PASS_LEVELS}` }),
     body: html`<section class="sp-hero">
       <div class="sp-hero-main">

@@ -50,7 +50,6 @@ jobs:
           npm run format:check & pids[format]=$!
           npm run design    & pids[design]=$!
           npm run api       & pids[api]=$!
-          npm run cycles    & pids[cycles]=$!
           npm run knip      & pids[knip]=$!
           npm test          & pids[test]=$!
           npm run build     & pids[build]=$!

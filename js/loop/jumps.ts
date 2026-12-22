@@ -35,8 +35,6 @@ function finishJumpLanding(impactVy = -4): void {
     }
 
     G.score += totalBonus;
-    G.totalJumpBonusRun += totalBonus;
-    G.totalCarsJumpedRun += count;
 
     const flown = meters(jumpDist);
     const pay = rubles(totalBonus);

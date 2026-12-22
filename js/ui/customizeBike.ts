@@ -47,7 +47,6 @@ import { rubles } from '../engine/economy/money.js';
 import type { BikeCustomization, StickerPlacement } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { showPage } from './screen.js';
-import { renderShop } from './shop.js';
 import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview } from '../shopPreview.js';
@@ -222,12 +221,13 @@ function addSticker(bikeId: string, stickerId: string): string {
 }
 
 export function renderBikeCustomization(
+  onBack: () => void,
   bikeId: string = G.shopPreviewId || G.selectedBikeId,
   tab: CustomTab = activeTab
 ): void {
   const bike = (bikeCatalog || []).find((b) => b.id === bikeId);
   if (!bike) {
-    renderShop();
+    onBack();
     return;
   }
   activeTab = tab;
@@ -241,11 +241,11 @@ export function renderBikeCustomization(
   const activeColorId =
     current.color === null ? 'default' : (CUSTOM_COLORS.find((c) => c.hex === current.color)?.id ?? '__custom__');
 
-  const rerender = () => renderBikeCustomization(bike.id, activeTab);
+  const rerender = () => renderBikeCustomization(onBack, bike.id, activeTab);
   const finish = (save: boolean) => {
     if (save) saveStickerEdit();
     else cancelStickerEdit();
-    renderShop();
+    onBack();
   };
   const commit = (patch: Partial<BikeCustomization>) => {
     setBikeCustomization(bike.id, patch);

@@ -4,7 +4,6 @@ import type { VisualSettings } from '../../game-state.d.ts';
 import { saveVisualSettings } from '../../postfx/visual.js';
 import { G } from '../../state.js';
 import { showPage } from '../screen.js';
-import { resumeGame } from '../../economy/pause.js';
 
 interface EffectPage {
   title: string;
@@ -15,7 +14,7 @@ interface EffectPage {
   extra?: (set: (patch: Partial<VisualSettings>) => void) => Html;
 }
 
-function renderEffectPage(spec: EffectPage, back: () => void): void {
+function renderEffectPage(spec: EffectPage, back: () => void, resume?: () => void): void {
   const v = G.visual;
   const on = v[spec.toggle];
   const save = (patch: Partial<VisualSettings>) => {
@@ -24,7 +23,7 @@ function renderEffectPage(spec: EffectPage, back: () => void): void {
   };
   const set = (patch: Partial<VisualSettings>) => {
     save(patch);
-    renderEffectPage(spec, back);
+    renderEffectPage(spec, back, resume);
   };
 
   showPage('effect', {
@@ -34,7 +33,7 @@ function renderEffectPage(spec: EffectPage, back: () => void): void {
     note: spec.note,
     actions: [
       button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: () => set(spec.defaults()) }),
-      G.paused ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resumeGame }) : '',
+      resume ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resume }) : '',
     ],
     body: html`<div class="ds-narrow">
         ${inline(
@@ -62,7 +61,7 @@ function renderEffectPage(spec: EffectPage, back: () => void): void {
   });
 }
 
-export function renderMotionBlurSettings(back: () => void): void {
+export function renderMotionBlurSettings(back: () => void, resume?: () => void): void {
   renderEffectPage(
     {
       title: 'Motion blur',
@@ -81,11 +80,12 @@ export function renderMotionBlurSettings(back: () => void): void {
           onChange: (motionBlurComfort) => set({ motionBlurComfort }),
         }),
     },
-    back
+    back,
+    resume
   );
 }
 
-export function renderGodRaysSettings(back: () => void): void {
+export function renderGodRaysSettings(back: () => void, resume?: () => void): void {
   renderEffectPage(
     {
       title: 'Лучи от солнца',
@@ -97,6 +97,7 @@ export function renderGodRaysSettings(back: () => void): void {
         { key: 'godRaysLength', label: 'Длина лучей' },
       ],
     },
-    back
+    back,
+    resume
   );
 }

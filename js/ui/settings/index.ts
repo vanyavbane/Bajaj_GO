@@ -5,9 +5,7 @@
  * effects.ts.
  * ========================================================================= */
 import { tabs } from '@bajajgo/design';
-import { renderPauseMenu } from '../../economy/pause.js';
 import { G } from '../../state.js';
-import { renderMainMenu } from '../mainMenu.js';
 import { showPage } from '../screen.js';
 import {
   type SettingsTab,
@@ -29,20 +27,26 @@ const TAB_ITEMS: [SettingsTab, string][] = [
 
 let openTab: SettingsTab = 'graphics';
 
-/** Настройки открывают из меню и из паузы: туда же ведёт «Назад». */
-export function renderSettings(tab: SettingsTab = 'graphics'): void {
+/** Откуда открыли настройки: туда ведёт «Назад». Из паузы можно сразу вернуться в заезд. */
+interface SettingsOrigin {
+  crumb: string;
+  back: () => void;
+  resume?: () => void;
+}
+
+export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graphics'): void {
   openTab = tab;
   const leave = () => {
     G.controlModeNotice = '';
-    if (G.paused) renderPauseMenu();
-    else renderMainMenu();
+    origin.back();
   };
 
   const draw = (): void => {
     showPage('settings', {
       title: 'Настройки',
-      crumb: G.paused ? 'Пауза' : 'Меню',
+      crumb: origin.crumb,
       onBack: leave,
+      onRefresh: () => renderSettings(origin, 'controls'),
       pad: false,
       body: tabs(
         TAB_ITEMS,
@@ -66,7 +70,8 @@ export function renderSettings(tab: SettingsTab = 'graphics'): void {
     redraw: () => {
       if (G.currentScreen === 'settings') draw();
     },
-    reopen: () => renderSettings(openTab),
+    reopen: () => renderSettings(origin, openTab),
+    resume: origin.resume,
   };
   draw();
 }

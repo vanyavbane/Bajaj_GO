@@ -540,8 +540,6 @@ export interface GameState {
   speed: number;
   distance: number;
   score: number;
-  totalJumpBonusRun: number;
-  totalCarsJumpedRun: number;
   comboCount: number;
   comboTimer: number;
   playerS: number;
