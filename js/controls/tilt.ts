@@ -15,7 +15,7 @@ import {
   writeStorage,
 } from './axis.js';
 import { clearHintTimer, syncControlUi } from './ui.js';
-import { clearPointers } from './zones.js';
+import { releaseKind } from './held.js';
 import { tilt } from './state.js';
 
 type PermissionRequest = () => Promise<'granted' | 'denied'>;
@@ -155,7 +155,7 @@ export function stopTilt(): void {
   tilt.calibrationSamples = [];
   tilt.smoothed = 0;
   clearHintTimer();
-  clearPointers();
+  releaseKind('zone:');
   syncControlUi();
 }
 
