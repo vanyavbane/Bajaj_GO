@@ -7,7 +7,7 @@ import { G } from '../state.js';
 import { getCamProfile } from './profile.js';
 import { applyBikeCustomization } from '../customization/index.js';
 import { saveBodycam, bodycamSettings } from '../render/graphicsState.js';
-import { customColors, saveGarage, selectedBike } from '../catalog.js';
+import { saveGarage, selectedBike } from '../catalog.js';
 import { getBikeCustomization } from '../customization/store.js';
 import { updateBikeStickerVisibility } from '../customization/stickers3d.js';
 import { clamp, lerp } from '../engine/math.js';
@@ -36,7 +36,7 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   const bodycam = crash.phase === 'ride' && bodycamActive(isWalker);
   const customization = getBikeCustomization(b.id);
 
-  tankMat.color.setHex(bikePaint(b, customColors, customization));
+  tankMat.color.setHex(bikePaint(b, customization));
   accentMat.color.setHex(b.accent);
 
   dressPlayerVehicle(b);

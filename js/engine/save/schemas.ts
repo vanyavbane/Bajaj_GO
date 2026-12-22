@@ -40,12 +40,6 @@ export interface OrderData {
 /** Купленные мотоциклы: список id. */
 export const OwnedBikes: v.GenericSchema<unknown, string[]> = v.array(v.string());
 
-/** Цвет кузова по id мотоцикла: 0xRRGGBB. */
-export const BikeColors: v.GenericSchema<unknown, Record<string, number>> = v.record(
-  v.string(),
-  v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffffff))
-);
-
 /** Тюнинг по id мотоцикла: купленные и установленные детали. */
 export const BikeTuning = v.record(
   v.string(),

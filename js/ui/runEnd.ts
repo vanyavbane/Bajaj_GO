@@ -16,6 +16,8 @@ import { saveProgress } from '../progress.js';
 import { G } from '../state.js';
 import { bankRun } from '../wallet.js';
 import { resetWeather } from '../weather.js';
+import { playSfx } from '../audio/sfx.js';
+import { stopRunSound } from '../audio/index.js';
 
 const RUN_HUD = ['hud', 'tp-hud', 'controls'];
 const RUN_BADGES = ['jump-live', 'badge-beam', 'badge-oncoming'];
@@ -31,7 +33,7 @@ export function clearRunEffects(): void {
 
 export function leaveRun(): void {
   saveProgress();
-  G.audio.stopRun();
+  stopRunSound();
   stopTilt();
   clearRunEffects();
   for (const id of RUN_HUD) G.$(id).hidden = true;
@@ -58,7 +60,7 @@ export function crashGame(impactSpeedKmh: number): void {
   G.started = false;
   G.gearbox = initialGearboxState();
   crashScreen.enter();
-  G.audio.playSfx('crash');
+  playSfx('crash');
   leaveRun();
   if (navigator.vibrate) navigator.vibrate(40);
   const earned = bankRun();

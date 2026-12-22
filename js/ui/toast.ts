@@ -5,7 +5,7 @@
  * сезонного пропуска. Дорогу не закрывает, плашки ждут друг друга.
  * ========================================================================= */
 import { html, icon, render } from '@bajajgo/design';
-import { G } from '../state.js';
+import { playTone } from '../audio/sfx.js';
 
 interface Toast {
   kicker: string;
@@ -23,7 +23,7 @@ function playFanfare(): void {
   const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
   notes.forEach((freq, i) => {
     const dur = i === notes.length - 1 ? 0.45 : 0.12;
-    G.audio.playTone({
+    playTone({
       freq,
       dur,
       type: 'sawtooth',
@@ -33,7 +33,7 @@ function playFanfare(): void {
       filterFrom: 1800,
       filterTo: 900,
     });
-    G.audio.playTone({ freq: freq * 1.002, dur, type: 'square', level: 0.03, delay: i * 0.08, bus: 'ui' });
+    playTone({ freq: freq * 1.002, dur, type: 'square', level: 0.03, delay: i * 0.08, bus: 'ui' });
   });
 }
 

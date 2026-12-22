@@ -3,6 +3,7 @@ import { isKnockedOver } from './engine/traffic/oncoming.js';
 import { highbeamYieldLane } from './engine/traffic/traffic.js';
 import { G } from './state.js';
 import { laneFree } from './traffic/drive.js';
+import { playSfx } from './audio/sfx.js';
 
 let timer = 0;
 let cooldown = 0;
@@ -32,7 +33,7 @@ export function triggerHighBeam(): void {
   if (!G.started || G.ended || G.paused || G.uiModal || cooldown > 0) return;
   timer = 0.42;
   cooldown = 0.85;
-  G.audio.playSfx('high_beam');
+  playSfx('high_beam');
   G.$('badge-beam').hidden = false;
 
   for (const car of G.trafficPool) {

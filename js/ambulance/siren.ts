@@ -5,8 +5,8 @@
  * пауза и меню глушат её вместе с остальным gameplay-звуком. Материалы и
  * источники не создаются в кадре; при завершении голос отключается.
  * ========================================================================= */
-import { rampParam } from '../audio/core.js';
-import { G } from '../state.js';
+import { ensureContext, rampParam } from '../audio/core.js';
+import { st } from '../audio/state.js';
 
 const SIREN_LEVEL = 0.2;
 const WAIL_HZ = 0.85;
@@ -28,11 +28,9 @@ function removeVoice(): void {
 
 /** Включает сирену; false — звук недоступен (нет контекста или шины). */
 export function startSiren(): boolean {
-  if (!G.audio) return false;
-  const ctx = G.audio.context();
-  if (!ctx) return false;
-  const bus = G.audio.bus('weather') || G.audio.bus('ambient');
-  if (!bus) return false;
+  const ctx = ensureContext();
+  const bus = st.buses.weather;
+  if (!ctx || !bus) return false;
   if (voice) {
     setSirenActive(true);
     return true;

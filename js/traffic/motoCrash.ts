@@ -26,6 +26,7 @@ import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/tr
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
 import { G } from '../state.js';
+import { playSfx } from '../audio/sfx.js';
 
 const CAR_NEAR_M = 14;
 const MAX_CAR_HITS = 3;
@@ -170,7 +171,7 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
   const bp = G.bikeRoot.position;
   const dist = Math.hypot(p.x - bp.x, p.z - bp.z);
   if (dist < 85) {
-    G.audio.playSfx('jump_land', { volume: clamp(1 - dist / 95, 0.12, 0.65) });
+    playSfx('jump_land', { volume: clamp(1 - dist / 95, 0.12, 0.65) });
   }
 }
 

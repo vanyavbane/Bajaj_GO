@@ -214,7 +214,7 @@ export function settingsToStorage(settings: AudioSettings): Record<string, strin
   return out;
 }
 
-export function saveAudioSettings(storage: AudioStorage, settings: AudioSettings): void {
+export function saveAudioSettings(storage: Pick<AudioStorage, 'setItem'>, settings: AudioSettings): void {
   const values = settingsToStorage(settings);
   try {
     for (const [key, value] of Object.entries(values)) storage.setItem(key, value);

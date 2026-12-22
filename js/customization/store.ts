@@ -29,9 +29,10 @@ import {
 } from './catalog.js';
 import { getPlayerStats } from '../playerStats.js';
 import { pay } from '../wallet.js';
-import { customColors, saveGarage } from '../catalog.js';
+import { saveGarage } from '../catalog.js';
 import { seasonPassUnlockedCosmetics } from '../seasonCosmetics.js';
 import { customization } from './state.js';
+import { playSfx } from '../audio/sfx.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
@@ -129,7 +130,7 @@ function defaultBikeCustomization(): BikeCustomization {
   };
 }
 
-export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.selectedBikeId): BikeCustomization {
+function normalizeBikeCustomization(raw: unknown, bikeId: string = G.selectedBikeId): BikeCustomization {
   const d = defaultBikeCustomization();
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const color = src.color;
@@ -157,10 +158,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
 }
 
 function getAchievementLevel(id: string): number {
-  const stats = getPlayerStats();
-  const list = stats && Array.isArray(stats.achievements) ? stats.achievements : [];
-  const found = list.find((a: { id?: string; level?: number } | null) => a && a.id === id);
-  return found ? Math.max(0, Number(found.level) || 0) : 0;
+  return getPlayerStats().achievements.find((a) => a.id === id)?.level ?? 0;
 }
 
 /** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
@@ -206,7 +204,7 @@ export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boole
   if (!pay(STICKER_PRICE)) return { ok: false, reason: 'money' };
   customization.stickers.push(option.id);
   saveBikeCustomization();
-  G.audio.playSfx('purchase');
+  playSfx('purchase');
   return { ok: true, owned: true };
 }
 
@@ -231,9 +229,6 @@ export function setBikeCustomization(
   const next = normalizeBikeCustomization({ ...current, ...(patch || {}) }, bikeId);
   if (patch && Object.hasOwn(patch, 'color')) {
     next.color = sanitizeColor(patch.color);
-    if (next.color === null && customColors && typeof customColors === 'object') {
-      delete customColors[bikeId];
-    }
   }
   if (!isCustomizationUnlocked(findById(EXHAUST_OPTIONS, next.exhaust, 'stock'))) next.exhaust = 'stock';
   if (!isCustomizationUnlocked(findById(HEADLIGHT_OPTIONS, next.headlight, 'halogen'))) next.headlight = 'halogen';

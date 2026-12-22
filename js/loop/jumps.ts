@@ -13,6 +13,7 @@ import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
 import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
 import { rampsPool } from '../structures.js';
+import { playSfx } from '../audio/sfx.js';
 
 const $ = G.$;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
@@ -20,7 +21,7 @@ let jumpLineShown = '';
 
 function finishJumpLanding(impactVy = -4): void {
   endSlowMo();
-  G.audio.playSfx('jump_land');
+  playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
   const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
   if (!hardPitch) noteJump();

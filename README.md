@@ -279,7 +279,7 @@ Pulsar NS200 — 1200 ₽, Avenger 220 — 1020 ₽, Dominar 250 — 1600 ₽.
 - Three.js зафиксирован пакетом `three@0.160.0` (лицензия MIT). В разработке его
   подключает Vite, в `dist/bajaj-go.html` он уже внутри файла.
 - Сохранения — `localStorage`: `bajajGO_bank`, `bajajGO_owned`, `bajajGO_selected`,
-  `bajajGO_colors`, `bajajGO_tuning`, `bajajGO_lighting`, `bajajGO_camera`,
+  `bajajGO_tuning`, `bajajGO_lighting`, `bajajGO_camera`,
   `bajajGO_camprofiles`, `bajajGO_fuel`, `bajajGO_wear`, `bajajGO_limp`,
   `bajajGO_order`, `bajajGO_motionBlur`, `bajajGO_motionBlurIntensity`,
   `bajajGO_motionBlurComfort`, `bajajGO_godRays`, `bajajGO_godRaysIntensity`,

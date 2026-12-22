@@ -1,10 +1,13 @@
 /* =========================================================================
- * ЗВУК (AudioManager)
- * Состояния заезда, кадр (обороты → тон двигателя, ветер, день/ночь) и API
- * G.audio. Чистые формулы и настройки — js/engine/sound/audio.ts.
+ * ЗВУК
+ * -------------------------------------------------------------------------
+ * Заезд (старт, конец, кадр: обороты → тон двигателя, ветер, день/ночь),
+ * громкости и подписки страницы. Разовые звуки — sfx.ts, дождь и гром —
+ * weather.ts, чистые формулы и настройки — js/engine/sound/audio.ts.
  * ========================================================================= */
 import { isWalkerBike } from '../engine/ride/walker.js';
 import {
+  AUDIO_FILES,
   DEFAULT_AUDIO_SETTINGS,
   clampPercent,
   engineGain,
@@ -12,217 +15,146 @@ import {
   readAudioSettings,
   windGain,
   type AudioBus,
+  type AudioSettings,
 } from '../engine/sound/audio.js';
-import { G } from '../state.js';
+import type { BikeStats } from '../game-state.d.ts';
+import { readStorage } from '../storage.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
-import { applySettings, ensureContext, getStorage, load, onBufferLoaded, persist, rampParam } from './core.js';
+import { applySettings, ensureContext, load, onBufferLoaded, persist, rampParam } from './core.js';
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
-import { playFootstep, playSfx, playTone } from './sfx.js';
+import { playSfx } from './sfx.js';
 import { st } from './state.js';
-import { playThunder, refreshRain, setRain } from './weather.js';
-import { bikeCatalog } from '../catalogData.js';
+import { setRain } from './weather.js';
 
-export interface AudioUpdateOptions {
-  speed?: number;
-  maxSpeed?: number;
-  gas?: boolean;
-  night?: boolean;
-  rpmFrac?: number;
-  gear?: number;
+/** Двигатель и ветер подстраиваются не чаще, мс. */
+const MODULATE_EVERY_MS = 33;
+
+/** Слышен ли заезд: на паузе, в окнах и в меню двигатель, город и погода молчат. */
+export function setRideSound(active: boolean): void {
+  if (st.active === active) return;
+  st.active = active;
+  if (!st.gameplayGain) return;
+  rampParam(st.gameplayGain.gain, active ? 1 : 0, 0.2);
+  if (!active && st.engineLevel) rampParam(st.engineLevel.gain, 0, 0.2);
+  if (!active && st.rainLoop) rampParam(st.rainLoop.gain.gain, 0, 0.2);
 }
 
-export function initAudio() {
-  st.storage = getStorage();
-  st.settings = readAudioSettings(st.storage);
+export function startRunSound(bike: BikeStats, nightish: boolean): void {
+  ensureContext();
+  st.inRun = true;
+  st.engineId = isWalkerBike(bike) ? '' : bike.id;
+  st.night = nightish;
+  st.lastSpeed = 0;
+  st.lastRpmFrac = 0;
+  st.lastGear = 0;
+  st.lastRate = 1;
+  st.lastGas = false;
+  st.boostUntil = 0;
+  setRideSound(true);
+  if (st.engineId) refreshEngine();
+  else stopEngine(0.1);
+  refreshAmbient();
+  // Эффекты и погода — заранее: файл, который начали грузить в момент удара, опоздает.
+  for (const key of Object.keys(AUDIO_FILES)) if (/^(sfx|weather):/.test(key)) load(key);
+}
 
+export function stopRunSound(): void {
+  st.inRun = false;
+  setRideSound(false);
+  stopEngine(0.4);
+  stopAmbient();
+  setRain(0);
+}
+
+/** Кадр заезда: что слышно сейчас. */
+export function updateRunSound(ride: {
+  speed: number;
+  gas: boolean;
+  night: boolean;
+  rpmFrac: number;
+  gear: number;
+}): void {
+  const nowMs = performance.now();
+  if (!st.ctx || nowMs - st.lastModAt < MODULATE_EVERY_MS) return;
+  st.lastModAt = nowMs;
+  st.lastSpeed = ride.speed;
+  st.lastRpmFrac = ride.rpmFrac;
+  st.lastGear = ride.gear;
+  if (ride.gas && !st.lastGas) st.boostUntil = nowMs + 100;
+  st.lastGas = ride.gas;
+  const boost = ride.gas || nowMs < st.boostUntil ? 1.08 : 1;
+  if (st.engineId) modulateEngine(engineRate(ride.rpmFrac) * boost, engineGain(ride.rpmFrac));
+  if (st.windLoop) rampParam(st.windLoop.gain.gain, windGain(ride.speed), 0.15);
+  if (ride.night !== st.night) {
+    st.night = ride.night;
+    refreshAmbient();
+  }
+}
+
+export function soundSettings(): Readonly<AudioSettings> {
+  return st.settings;
+}
+
+export function setVolume(bus: AudioBus, value: number): void {
+  st.settings[bus] = clampPercent(value, DEFAULT_AUDIO_SETTINGS[bus]);
+  persist();
+}
+
+export function toggleSound(): void {
+  st.settings.soundOn = !st.settings.soundOn;
+  persist();
+}
+
+export function resetSound(): void {
+  st.settings = { ...DEFAULT_AUDIO_SETTINGS };
+  persist();
+}
+
+/** Снимок для отладки и проверок (window.__bajaj). */
+export function soundSnapshot() {
+  return {
+    settings: { ...st.settings },
+    contextState: st.ctx ? st.ctx.state : 'none',
+    active: st.active,
+    inRun: st.inRun,
+    engineId: st.engineId,
+    engineSourceKey: st.engineSourceKey,
+    gear: st.lastGear,
+    rpmFrac: st.lastRpmFrac,
+    rate: st.lastRate,
+    buffers: st.buffers.size,
+    failed: [...st.failed],
+    rain: st.rainWanted,
+    thunder: Boolean(st.thunderSource),
+    night: st.night,
+    city: Boolean(st.cityLoops.city_day || st.cityLoops.city_night),
+  };
+}
+
+/** Любая кнопка щёлкает, кроме тех, у кого свой звук (data-silent). */
+function clickSound(event: MouseEvent): void {
+  if (!(event.target instanceof Element)) return;
+  const el = event.target.closest('wa-button, button, [role="button"], .ctrl');
+  if (el && !el.closest('[data-silent]')) playSfx('click');
+}
+
+export function initAudio(): void {
+  st.settings = readAudioSettings({ getItem: readStorage });
+  applySettings();
   onBufferLoaded((key) => {
     if (key === `engine:${st.engineId}`) refreshEngine();
     if (key.startsWith('ambient:')) refreshAmbient();
-    if (key === 'weather:rain_loop' && st.rainWanted > 0) refreshRain();
   });
 
-  function setGameplayActive(value: boolean): void {
-    const next = Boolean(value) && !st.paused;
-    if (st.active === next) return;
-    st.active = next;
-    if (!st.ctx || !st.gameplayGain) return;
-    rampParam(st.gameplayGain.gain, st.active ? 1 : 0, 0.2);
-    if (!st.active && st.engineLevel) rampParam(st.engineLevel.gain, 0, 0.2);
-    if (!st.active && st.rainLoop) rampParam(st.rainLoop.gain.gain, 0, 0.2);
-  }
-
-  function startRun(bikeId: string, nightish = false): void {
-    ensureContext();
-    st.inRun = true;
-    st.paused = false;
-    st.active = true;
-    const bike = bikeCatalog.find((b) => b.id === bikeId);
-    const walker = isWalkerBike(bike);
-    if (walker) {
-      stopEngine(0.1);
-      st.engineId = '';
-    } else {
-      st.engineId = bikeId || G.selectedBikeId || 'boxer100es';
-    }
-    st.night = Boolean(nightish);
-    st.lastSpeed = 0;
-    st.lastMaxSpeed = 1;
-    st.lastRpmFrac = 0;
-    st.lastGear = 0;
-    st.lastRate = 1;
-    st.lastGas = false;
-    st.boostUntil = 0;
-    if (st.ctx && st.gameplayGain) rampParam(st.gameplayGain.gain, 1, 0.2);
-    if (!walker) refreshEngine();
-    refreshAmbient();
-  }
-
-  function stopRun(): void {
-    st.inRun = false;
-    st.active = false;
-    stopEngine(0.4);
-    stopAmbient();
-    setRain(0);
-    if (st.ctx && st.gameplayGain) rampParam(st.gameplayGain.gain, 0, 0.2);
-  }
-
-  function setPaused(value: boolean): void {
-    st.paused = Boolean(value);
-    setGameplayActive(!st.paused && st.inRun);
-    if (st.ctx && st.ctx.state === 'suspended' && !st.paused) {
-      st.ctx.resume().catch(() => {});
-    }
-  }
-
-  function update(_dt: number, opts: AudioUpdateOptions = {}): void {
-    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (nowMs - st.lastModAt < 33) return;
-    st.lastModAt = nowMs;
-    if (!st.ctx) return;
-    const speed = Number(opts.speed);
-    const maxSpeed = Number(opts.maxSpeed);
-    st.lastSpeed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-    st.lastMaxSpeed = Math.max(1, Number.isFinite(maxSpeed) ? maxSpeed : 1);
-    const rpm = Number(opts.rpmFrac);
-    const fallbackRpm = Math.min(1, st.lastSpeed / st.lastMaxSpeed);
-    st.lastRpmFrac = Number.isFinite(rpm) ? Math.max(0, Math.min(1, rpm)) : fallbackRpm;
-    const gear = Number(opts.gear);
-    st.lastGear = Number.isFinite(gear) ? Math.max(0, Math.round(gear)) : 0;
-    const gas = Boolean(opts.gas);
-    if (gas && !st.lastGas) st.boostUntil = nowMs + 100;
-    st.lastGas = gas;
-    const boost = gas || nowMs < st.boostUntil ? 1.08 : 1;
-    if (st.engineId) modulateEngine(engineRate(st.lastRpmFrac) * boost, engineGain(st.lastRpmFrac));
-    if (st.windLoop) rampParam(st.windLoop.gain.gain, windGain(st.lastSpeed), 0.15);
-    if (typeof opts.night === 'boolean' && opts.night !== st.night) {
-      st.night = opts.night;
-      refreshAmbient();
-    }
-  }
-
-  applySettings();
-
-  const audio = {
-    init: ensureContext,
-    context: ensureContext,
-    bus: (name: AudioBus): GainNode | null => {
-      ensureContext();
-      return st.buses[name] || null;
-    },
-    get settings() {
-      return { ...st.settings };
-    },
-    get active() {
-      return st.active;
-    },
-    get engineId() {
-      return st.engineId;
-    },
-    get pitch() {
-      return st.pitch;
-    },
-    setPitch(value: number) {
-      st.pitch = Math.max(0.45, Math.min(1, Number(value) || 1));
-    },
-    setVolume(bus: AudioBus, value: number) {
-      if (!(bus in DEFAULT_AUDIO_SETTINGS)) return;
-      st.settings[bus] = clampPercent(value, DEFAULT_AUDIO_SETTINGS[bus]);
-      persist();
-    },
-    setSoundOn(value: boolean) {
-      st.settings.soundOn = Boolean(value);
-      persist();
-    },
-    toggleSound() {
-      st.settings.soundOn = !st.settings.soundOn;
-      persist();
-    },
-    reset() {
-      st.settings = { ...DEFAULT_AUDIO_SETTINGS };
-      persist();
-    },
-    startRun,
-    stopRun,
-    setGameplayActive,
-    setPaused,
-    setNight(value: boolean) {
-      if (st.night === Boolean(value)) return;
-      st.night = Boolean(value);
-      refreshAmbient();
-    },
-    setRain,
-    setRainSound: setRain,
-    playThunder,
-    playSfx,
-    playFootstep,
-    playTone,
-    playClick() {
-      playSfx('click');
-    },
-    update,
-    load,
-    snapshot() {
-      return {
-        settings: { ...st.settings },
-        contextState: st.ctx ? st.ctx.state : 'none',
-        active: st.active,
-        inRun: st.inRun,
-        engineId: st.engineId,
-        engineSourceKey: st.engineSourceKey,
-        gear: st.lastGear,
-        rpmFrac: st.lastRpmFrac,
-        rate: st.lastRate,
-        buffers: st.buffers.size,
-        failed: [...st.failed],
-        rain: st.rainWanted,
-        thunder: Boolean(st.thunderSource),
-        night: st.night,
-        city: Boolean(st.cityLoops.city_day || st.cityLoops.city_night),
-      };
-    },
-  };
-  G.audio = audio;
-
-  const unlock = (): void => {
-    const audioCtx = ensureContext();
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-  };
+  // Браузер даёт звук только после первого жеста.
   for (const event of ['pointerdown', 'touchend', 'keydown'] as const) {
-    document.addEventListener(event, unlock, { capture: true, passive: true });
+    document.addEventListener(event, () => ensureContext(), { capture: true, passive: true });
   }
-
-  document.addEventListener(
-    'click',
-    (event) => {
-      const target = event.target;
-      if (!target || !(target instanceof Element)) return;
-      const el = target.closest('wa-button, button, [role="button"], .ctrl');
-      if (!el) return;
-      if (el.closest('[data-silent]')) return;
-      playSfx('click');
-    },
-    true
-  );
-
-  return audio;
+  document.addEventListener('click', clickSound, true);
+  // Кадры в свёрнутой вкладке не идут: без этого двигатель гудел бы дальше на одной ноте.
+  document.addEventListener('visibilitychange', () => {
+    if (!st.ctx) return;
+    if (document.visibilityState === 'hidden') st.ctx.suspend().catch(() => {});
+    else st.ctx.resume().catch(() => {});
+  });
 }
