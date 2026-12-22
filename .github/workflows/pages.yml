@@ -60,6 +60,9 @@ jobs:
             fi
           done
           exit "$fail"
+      # Проверяется та же сборка, что уедет на сайт. Прямой пуш в main не проходит через CI.
+      - name: Smoke test in headless Chrome
+        run: node scripts/smoke.mjs --no-build
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare Pages artifact

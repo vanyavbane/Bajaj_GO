@@ -272,59 +272,58 @@ const SCENARIOS = {
   }`,
 };
 
-const ORDER = [
-  'abort',
-  'late',
-  'crashOnRamp',
-  'restartOnRamp',
-  'towNearGore',
-  'bridge',
-  'bridgeDrive',
-  'mountains',
-  'mountainDrive',
-  'menu',
+/** Две части идут одновременно, каждая в своём браузере: сценарии развязки и поездки по биомам. */
+const PARTS = [
+  ['abort', 'late', 'crashOnRamp', 'restartOnRamp', 'towNearGore'],
+  ['bridge', 'bridgeDrive', 'mountains', 'mountainDrive', 'menu'],
 ];
 /** Сценарию с перезагрузкой нужен его подготовительный шаг. */
 const SETUP = { bridgeDrive: 'bridge', mountainDrive: 'mountains' };
 const picked = process.argv[2] ? process.argv[2].split(',') : null;
 const only = picked ? new Set(picked.flatMap((name) => (SETUP[name] ? [SETUP[name], name] : [name]))) : null;
 
-const { cdp, stop } = await openGame();
-let failed = 0;
-try {
-  for (const name of ORDER) {
-    if (only && !only.has(name)) continue;
-    const out = await cdp.evaluate(`(${SCENARIOS[name]})()`, 120000);
-    if (out && out.reload) {
-      // План кладётся в новую страницу до запуска игры: при уходе со старой игра
-      // сама сохраняет свой план (pagehide) и затёрла бы записанный заранее.
-      const plan = JSON.stringify(JSON.stringify(out.reload));
-      const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: 'localStorage.setItem("bajajGO_roadPlan", ' + plan + ');',
-      });
-      // Метка на старой странице: ждём, пока её не станет, иначе ожидание видит старую.
-      await cdp.evaluate(`window.__probeOldPage = true`);
-      await cdp.send('Page.reload');
-      const t0 = Date.now();
-      while (Date.now() - t0 < 12000) {
-        if (
-          await cdp
-            .evaluate(`!window.__probeOldPage && !!window.__bajaj && !!document.querySelector('#mm-start')`)
-            .catch(() => false)
-        )
-          break;
-        await new Promise((r) => setTimeout(r, 200));
+/** Прогоняет свои сценарии по порядку в одном браузере, возвращает число проваленных. */
+async function runPart(names, portShift) {
+  const { cdp, stop } = await openGame({ portShift });
+  let failed = 0;
+  try {
+    for (const name of names) {
+      const out = await cdp.evaluate(`(${SCENARIOS[name]})()`, 120000);
+      if (out && out.reload) {
+        // План кладётся в новую страницу до запуска игры: при уходе со старой игра
+        // сама сохраняет свой план (pagehide) и затёрла бы записанный заранее.
+        const plan = JSON.stringify(JSON.stringify(out.reload));
+        const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+          source: 'localStorage.setItem("bajajGO_roadPlan", ' + plan + ');',
+        });
+        // Метка на старой странице: ждём, пока её не станет, иначе ожидание видит старую.
+        await cdp.evaluate(`window.__probeOldPage = true`);
+        await cdp.send('Page.reload');
+        const t0 = Date.now();
+        while (Date.now() - t0 < 12000) {
+          if (
+            await cdp
+              .evaluate(`!window.__probeOldPage && !!window.__bajaj && !!document.querySelector('#mm-start')`)
+              .catch(() => false)
+          )
+            break;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        // Дальше страница живёт сама: следующая перезагрузка плана не подменяет.
+        await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+        continue;
       }
-      // Дальше страница живёт сама: следующая перезагрузка плана не подменяет.
-      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-      continue;
+      const bad = out.issues.length > 0;
+      if (bad) failed++;
+      console.log(`${bad ? 'ПРОБЛЕМА' : 'ok'} ${name}: ${JSON.stringify(out)}`);
     }
-    const bad = out.issues.length > 0;
-    if (bad) failed++;
-    console.log(`${bad ? 'ПРОБЛЕМА' : 'ok'} ${name}: ${JSON.stringify(out)}`);
+  } finally {
+    cdp.ws.close();
+    await stop();
   }
-} finally {
-  cdp.ws.close();
-  await stop();
+  return failed;
 }
-process.exit(failed ? 1 : 0);
+
+const parts = PARTS.map((names) => names.filter((name) => !only || only.has(name))).filter((names) => names.length);
+const failed = await Promise.all(parts.map((names, i) => runPart(names, i * 20)));
+process.exit(failed.some((n) => n > 0) ? 1 : 0);
