@@ -69,7 +69,7 @@
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `releaseStick`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
 | 17 | `js/loop/` | `index.ts` (`animate(now)`: `realDt`, slow-mo `dt = realDt × slowMoFactor()`, `updateBiome`, трафик, HUD, `renderFrame`), `state.ts` (`motion`, `frameStats`, `riderDirection`), `ride.ts` (`simulateRun`: скорость, трюки, руль, медиана, очки), `jumps.ts` (трамплины, полёт, `finishJumpLanding`), `menuDemo.ts`, `pose.ts` (`placePlayer`), `driftSmoke.ts` |
-| 18 | `js/postfx/` | `index.ts` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
+| 18 | `js/postfx/` | `index.ts` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `sceneBuffers.ts` — буфер сцены и маска байка, `sunRays.ts` — когда видны лучи. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
 |   | `js/debug.ts` | снимок сцены `window.__bajaj` в разработке и по `?debug`. На экран не выводится |
 
 ## Ключевые переменные
@@ -779,7 +779,7 @@ overheads показывают постер. Загрузка асинхронн
   кокпит и приборка (слой 1) рисуются напрямую в canvas через `clearDepth()`:
   их не размывает и не засвечивает лучами. HUD — отдельный HTML, эффектов не
   касается. Функция кадра — `renderFrame(dt)`, ею пользуется `js/loop/index.ts`
-  и пауза; resize и смена качества графики вызывают `G.postFx.applySize()`.
+  и пауза; resize и смена качества графики вызывают `postFx.applySize()`.
 - **Слои.** Все не-световые объекты `G.bikeRoot` рекурсивно переводятся на
   слой 1, источники света — на слои 0+1. Камера для композера стоит на слое 0;
   `sunLight.shadow.camera.layers.enable(1)` сохраняет тень байка. Живой
@@ -851,7 +851,7 @@ overheads показывают постер. Загрузка асинхронн
 | Дождь, гром и звук погоды | `RAIN_MIN`/`RAIN_MAX`, `GAP_MIN`, `initWeather`/`updateWeather` в `js/weather.ts`, `thunderDelay()` в `js/engine/sound/audio.ts`, шина `weather` в `js/audio/` |
 | Погода, дождь и мокрый асфальт | `RAIN_MIN/RAIN_MAX`, `GAP_MIN`, `initWeather` / `updateWeather` в `js/weather.ts`; `storm` в `todPalettes` и `updateAtmosphereAndTimeOfDay`; `G.stormClouds` в `js/clouds.ts` |
 | Профиль камеры кокпита | `CAM_FOV_*`, `CAM_HEIGHT_*`, `getCamProfile`, `saveCamProfiles` в `js/camera/profile.ts`, экран в `js/camera/settings.ts` |
-| Motion Blur и God Rays | `MotionBlurPass` и `GodRaysPass` в `js/postfx/`, `initPostFx` и `renderFrame` в `js/postfx/index.ts`, сохранение в `js/postfx/visual.ts` |
+| Motion Blur и God Rays | `MotionBlurPass` и `GodRaysPass` в `js/postfx/`, `initPostFx` и `PostFx` в `js/postfx/index.ts`, сохранение в `js/postfx/visual.ts` |
 | Экран настроек с вкладками | `renderSettings` в `js/ui/settings/index.ts`, вкладки в `tabs.ts`, подэкраны в `effects.ts`; стили `.ds-tab*`, `.fx-check` в `css/game.css` |
 | Цвета и компоненты интерфейса | Токены `--bf-*` и `.ds-*` в `packages/design/design.css`; старые `--ds-*` — алиасы; HUD, оверлеи и адаптив — `css/game.css` |
 

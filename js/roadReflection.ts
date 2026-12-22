@@ -221,8 +221,7 @@ function setRoadVisible(visible: boolean): void {
   if (key !== roadMeshesKey) {
     roadMeshesKey = key;
     const mats = new Set<THREE.Material>(roadMats());
-    if (G.M?.lineWhite) mats.add(G.M.lineWhite);
-    if (G.M?.lineYellow) mats.add(G.M.lineYellow);
+    mats.add(G.M.lineWhite).add(G.M.lineYellow);
     roadMeshes = [];
     G.scene.traverse((obj) => {
       if (

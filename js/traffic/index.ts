@@ -60,7 +60,7 @@ import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
 import { placeOnNetwork } from '../road.js';
 
-export let draftTarget: number | undefined;
+export let draftTarget = 0;
 
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');

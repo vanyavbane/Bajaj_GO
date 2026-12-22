@@ -33,17 +33,16 @@ function revealHidden(scene: THREE.Scene): () => void {
 
 function compileScene(asyncMode: boolean): unknown {
   const r = G.renderer;
-  const target = postFx.sceneRT ?? null;
   const prevTarget = r.getRenderTarget();
   const prevLayers = G.camera.layers.mask;
   G.camera.layers.set(0);
   G.camera.layers.enable(1);
   const restore = revealHidden(G.scene);
-  if (target) r.setRenderTarget(target);
+  r.setRenderTarget(postFx.sceneRT);
   try {
     return asyncMode ? r.compileAsync(G.scene, G.camera) : r.compile(G.scene, G.camera);
   } finally {
-    if (target) r.setRenderTarget(prevTarget);
+    r.setRenderTarget(prevTarget);
     restore();
     G.camera.layers.mask = prevLayers;
   }

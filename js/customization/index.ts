@@ -87,10 +87,8 @@ const HEADLIGHT_BASE = { color: 0xfff8e1, emissive: 0xfff4d6 };
 
 function applyHeadlight(cfg: BikeCustomization): void {
   const opt = headlightOption(cfg.headlight);
-  if (G.M?.headlightMat) {
-    G.M.headlightMat.color.setHex(opt.color);
-    G.M.headlightMat.emissive.setHex(opt.emissive);
-  }
+  G.M.headlightMat.color.setHex(opt.color);
+  G.M.headlightMat.emissive.setHex(opt.emissive);
   headlightGlowScale = opt.glow || 1;
   headlightBeam = {
     intensityMult: opt.intensity || 1,
@@ -132,10 +130,8 @@ function applyStickers(cfg: BikeCustomization, bikeId: string): void {
 
 /** Сброс к заводскому виду: qute/Юра/пеший и выход в меню без кастома. */
 function resetPlayerCustomization(): void {
-  if (G.M?.headlightMat) {
-    G.M.headlightMat.color.setHex(HEADLIGHT_BASE.color);
-    G.M.headlightMat.emissive.setHex(HEADLIGHT_BASE.emissive);
-  }
+  G.M.headlightMat.color.setHex(HEADLIGHT_BASE.color);
+  G.M.headlightMat.emissive.setHex(HEADLIGHT_BASE.emissive);
   headlightGlowScale = 1;
   headlightBeam = { intensityMult: 1, distanceMult: 1, color: 0xfff6d6 };
   headlightVersion = (headlightVersion || 0) + 1;
