@@ -4,6 +4,7 @@ import { RoadNetwork, ZONE_M } from './network.ts';
 import type { Ride } from './network.ts';
 import { headingDelta } from './path.ts';
 import { freeSpan, overlapS } from './overlap.ts';
+import { RouteView } from './route.ts';
 import { Trip } from './trip.ts';
 import { biomeChoices, readPlan, storePlan, visitAfter } from './plan.ts';
 
@@ -33,7 +34,7 @@ interface Drive {
 function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const first = net.firstRoad();
   let ride: Ride = { roadId: first.id, s: 10, lat: targetLat(net, { roadId: first.id, s: 10, lat: 0 }, wantExit) };
-  const trip = new Trip(net, ride);
+  const trip = new Trip(ride);
   const startHeading = net.poseOf(ride).heading;
   const roads = [ride.roadId];
   const kinds: string[] = [];
@@ -123,14 +124,21 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const plan2 = net2.zonesOf(net2.firstRoad().id)[0]!;
   const partial = drive(net2, plan2.goreS + 20, true);
   assert(net2.get(partial.ride.roadId).kind === 'ramp', 'байк уже на съезде');
-  const back = partial.trip.behind(partial.ride, 45);
+  const route = new RouteView();
+  route.build(net2, partial.trip, partial.ride, partial.ride.s, 480);
+  /** Точка маршрута на `d` метров впереди байка (минус — позади), с тем же боковым местом. */
+  const along = (d: number) => {
+    const { s, lat } = partial.ride;
+    return route.embed(s + d, route.carry(lat, s, s + d));
+  };
+  const back = along(-45);
   const onHost = net2.get(net2.firstRoad().id).path.project(back.x, back.z);
   const sec = net2.get(net2.firstRoad().id).section(onHost.s);
   assert(
     onHost.dist < sec.right + 1 && onHost.s < plan2.goreS,
     `позади байка — полоса торможения шоссе A (s=${onHost.s.toFixed(1)}, lat=${onHost.lat.toFixed(2)}, кромка ${sec.right.toFixed(2)}, ride ${partial.ride.roadId}@${partial.ride.s.toFixed(1)})`
   );
-  const ahead = partial.trip.ahead(partial.ride, 60);
+  const ahead = along(60);
   const onRamp = net2.get(partial.ride.roadId).path.project(ahead.x, ahead.z);
   assert(onRamp.dist < 1, 'впереди — сам съезд');
 }
@@ -257,7 +265,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
   let ride: Ride = { roadId: net.firstRoad().id, s: 0, lat: 0 };
   ride.lat = targetLat(net, ride, true);
-  const trip = new Trip(net, ride);
+  const trip = new Trip(ride);
   let exits = 0;
   for (let i = 0; i < 4000 && exits < 4; i++) {
     const goal = net.get(ride.roadId).kind === 'ramp' ? 0 : targetLat(net, ride, true);
@@ -291,7 +299,7 @@ function drive(net: RoadNetwork, meters: number, wantExit: boolean): Drive {
   for (const mode of rides) {
     const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: MKAD, visits: zeros(), firstDiverge: 900 });
     let ride: Ride = { roadId: net.firstRoad().id, s: 0, lat: 0 };
-    const trip = new Trip(net, ride);
+    const trip = new Trip(ride);
     let known = '';
     for (let d = 0; d < ZONE_M * 12; d += 10) {
       const zone = net.zonesOf(ride.roadId).find((z) => z.endS > ride.s);

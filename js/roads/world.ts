@@ -19,6 +19,8 @@ export interface RoadWorldState {
   route: RouteView;
   /** Растёт, когда маршрут впереди изменился: модули, державшие объекты впереди, перекладывают их. */
   version: number;
+  /** Сумма сдвигов отсчёта lat на всех переходах байка. Кто хранит lat между кадрами, сдвигает его на прирост. */
+  latShift: number;
   /** Между заездами: биом, визиты, пробег всех заездов. */
   plan: RoadPlanState;
 }
@@ -29,6 +31,7 @@ export const world: RoadWorldState = {
   ride: null,
   route: new RouteView(),
   version: 0,
+  latShift: 0,
   plan: { biome: 0, visits: [], odometer: 0 },
 };
 

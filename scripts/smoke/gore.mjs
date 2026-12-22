@@ -7,6 +7,7 @@ export default async function gore(t) {
   const roadsBefore = t.out.roads;
   for (const mode of ['exit', 'straight']) {
     step(mode + ': новый заезд');
+    B.view('third');
     B.startGame();
     await play(150);
     const ix = G.roads.interchange();
@@ -83,7 +84,26 @@ export default async function gore(t) {
     G.accidentCooldown = 10;
     const before = G.roads.ride.roadId;
     step(mode + ': проезд клина');
-    await play(1400);
+    // На стыке меняется отсчёт lat и курс дороги, но не мир: нос байка и камера не дёргаются.
+    const track = [];
+    for (let i = 0; i < 84; i++) {
+      await play(1000 / 60);
+      const bike = G.bikeRoot.matrixWorld.elements;
+      const cam = G.camera.matrixWorld.elements;
+      const yaw = Math.atan2(-bike[8], bike[10]);
+      // Насколько байк в стороне от камеры, поперёк его курса.
+      const side = (bike[12] - cam[12]) * Math.cos(yaw) + (bike[14] - cam[14]) * Math.sin(yaw);
+      track.push({ road: G.roads.ride.roadId, yaw, side });
+    }
+    const at = track.findIndex((f) => f.road !== before);
+    if (at > 0) {
+      const near = track.slice(at - 1, at + 12);
+      const turns = near.slice(1).map((f, i) => Math.abs(Math.sin(f.yaw - near[i].yaw)));
+      const turnRate = (Math.max(...turns) * 60 * 180) / Math.PI;
+      const slide = Math.max(...near.map((f) => Math.abs(f.side - near[0].side)));
+      if (turnRate > 25) issues.push('на клине нос байка дёрнулся: ' + turnRate.toFixed(0) + '°/с');
+      if (slide > 1.5) issues.push('на клине камеру унесло вбок на ' + slide.toFixed(1) + ' м');
+    }
     const road = G.roads.net.get(G.roads.ride.roadId);
     roadsBefore.push(before + '→' + road.id);
     if (mode === 'exit' && road.kind !== 'ramp')

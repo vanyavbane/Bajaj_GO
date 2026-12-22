@@ -31,7 +31,7 @@ function beforeGore(wantExit: boolean): { net: RoadNetwork; trip: Trip; ride: Ri
   const core = sec.lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
   const lat = wantExit ? aux.offset : (core[0]?.offset ?? 0);
   const ride: Ride = { roadId: host.id, s, lat };
-  const trip = new Trip(net, { roadId: host.id, s: 0, lat });
+  const trip = new Trip({ roadId: host.id, s: 0, lat });
   return { net, trip, ride, odo: s };
 }
 
@@ -137,15 +137,6 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
     kindsBehind.includes('ramp') && kindsBehind.filter((k) => k === 'highway').length >= 2,
     'позади на маршруте A, съезд и B'
   );
-
-  // Камера позади байка: точка Trip.behind совпадает с маршрутом на тот же одометр назад.
-  const back = 30;
-  const behind = trip.behind(ride, back);
-  const viaRoute = route.embed(odo - back, route.carry(ride.lat, odo, odo - back));
-  assert(
-    Math.hypot(behind.x - viaRoute.x, behind.z - viaRoute.z) < 0.05,
-    'Trip.behind и маршрут видят одну точку позади'
-  );
 }
 
 /* ---------- Нос клина: переход не двигает точку ни при каком lat ---------- */
@@ -173,7 +164,7 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
   }
   // Вход на съезд по оси полосы и «отрезок полотна» съезда согласованы.
   assert(
-    Math.abs(diverge.ramp.drivable().from - diverge.handoff().toS) < 1e-9,
+    Math.abs(diverge.ramp.drivable().from - diverge.handoff.toS) < 1e-9,
     'полотно съезда начинается там, куда ведёт переход'
   );
 }

@@ -23,13 +23,12 @@ const _poseTarget = new THREE.Object3D();
 const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _poseExtra = new THREE.Quaternion();
 let bikeBaseY = Number.NaN;
-/** Сглаженный поворот базы байка; hasBikeBase — уже задан с прошлого кадра. */
+/** Сглаженный поворот базы байка по курсу его скорости в мире; hasBikeBase — уже задан с прошлого кадра. */
 const bikeBaseQuat = new THREE.Quaternion();
 let hasBikeBase = false;
 let bikePoseS = Number.NaN;
 let prevWorldX = Number.NaN;
 let prevWorldZ = Number.NaN;
-let bikeVelYaw = 0;
 
 export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): void {
   // Единый знак leanAngle из chassis.ts: у 2-колёсных >0 вправо (заклад внутрь),
@@ -47,43 +46,32 @@ export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): 
       : 0;
   const jump = Number.isFinite(G.jumpState.height) ? G.jumpState.height : 0;
 
-  // База едет по дороге; прыжок, подвеска, реальный курс скорости и руль накладываются сверху.
+  // База едет по дороге; прыжок, подвеска и руль накладываются сверху.
   placeOnRoad(_poseTarget, G.playerS, G.laneOffset, jump, 0, 0, 0);
   const targetY = _poseTarget.position.y - jump;
+  const { x, z } = _poseTarget.position;
   const teleported =
     !Number.isFinite(bikeBaseY) || !hasBikeBase || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
   if (teleported) {
     bikeBaseY = targetY;
     bikeBaseQuat.copy(_poseTarget.quaternion);
     hasBikeBase = true;
-    prevWorldX = _poseTarget.position.x;
-    prevWorldZ = _poseTarget.position.z;
-    bikeVelYaw = 0;
-  } else {
-    const baseAlpha = 1 - Math.exp(-Math.max(0, dt) / 0.045);
-    bikeBaseY += (targetY - bikeBaseY) * baseAlpha;
-    bikeBaseQuat.slerp(_poseTarget.quaternion, baseAlpha);
-    if (dt > 0 && Number.isFinite(prevWorldX) && Number.isFinite(prevWorldZ)) {
-      const here = G.roads.embed(G.playerS, G.laneOffset);
-      const targetYaw = velocityYaw(
-        _poseTarget.position.x - prevWorldX,
-        _poseTarget.position.z - prevWorldZ,
-        here.fx,
-        here.fz,
-        here.rx,
-        here.rz
-      );
-      const yawAlpha = 1 - Math.exp(-dt / 0.09);
-      bikeVelYaw += (targetYaw - bikeVelYaw) * yawAlpha;
-      prevWorldX = _poseTarget.position.x;
-      prevWorldZ = _poseTarget.position.z;
-    }
+  } else if (dt > 0) {
+    // Байк смотрит туда, куда едет. Сглаживается курс в мире целиком, а не отдельно
+    // курс дороги и угол к ней: на развязке обе части меняются скачком, а их сумма — нет.
+    const here = G.roads.embed(G.playerS, G.laneOffset);
+    const yaw = velocityYaw(x - prevWorldX, z - prevWorldZ, here.fx, here.fz, here.rx, here.rz);
+    _poseTarget.quaternion.multiply(_poseExtra.setFromEuler(_poseEuler.set(0, yaw, 0)));
+    bikeBaseY += (targetY - bikeBaseY) * (1 - Math.exp(-dt / 0.045));
+    bikeBaseQuat.slerp(_poseTarget.quaternion, 1 - Math.exp(-dt / 0.08));
   }
+  prevWorldX = x;
+  prevWorldZ = z;
   bikePoseS = G.playerS;
 
   const rearSlip =
     typeof motion.rearSlipAngle === 'number' && Number.isFinite(motion.rearSlipAngle) ? motion.rearSlipAngle : 0;
-  _poseEuler.set(G.jumpState.pitch + stuntPitch + suspPitch, bikeVelYaw + driftYaw + rearSlip, leanRoll);
+  _poseEuler.set(G.jumpState.pitch + stuntPitch + suspPitch, driftYaw + rearSlip, leanRoll);
   _poseExtra.setFromEuler(_poseEuler);
   G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave, _poseTarget.position.z);
   G.bikeRoot.quaternion.copy(bikeBaseQuat).multiply(_poseExtra);

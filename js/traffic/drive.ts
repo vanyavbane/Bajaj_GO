@@ -187,6 +187,9 @@ export function moveAlongNetwork(car: TrafficCar, ds: number): boolean {
     car.targetLaneIdx = -1;
     car.changingLane = false;
   }
+  // Полоса увела машину вбок — машина смотрит вдоль полосы. На съезде полоса идёт по его оси.
+  const drift = moved.roadId === car.roadId && ds > 0 ? moved.lat - car.lateralOffset : 0;
+  car.laneYaw = drift === 0 ? 0 : -Math.atan2(drift, ds);
   car.roadId = moved.roadId;
   car.roadS = moved.s;
   car.lateralOffset = moved.lat;

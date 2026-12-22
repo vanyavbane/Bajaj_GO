@@ -106,6 +106,7 @@ function makeTrafficCar(
     changingLane: false,
     wantsExit: trafficRandom() < EXIT_SHARE,
     heading: lane && lane.direction === 'against' ? Math.PI : 0,
+    laneYaw: 0,
     flashReactTimer: 0,
     steerAngle: 0,
     nearMissAwarded: false,

@@ -119,6 +119,10 @@ export function initRoads(): void {
     get version() {
       return world.version;
     },
+    /** Сумма сдвигов отсчёта lat на переходах: прирост за кадр прибавляют к lat, который хранят сами. */
+    get latShift() {
+      return world.latShift;
+    },
     /** Метры всех прошлых заездов: смена щитов и табличек считается от общего пробега. */
     get odometer() {
       return world.plan.odometer;

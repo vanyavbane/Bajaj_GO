@@ -3,7 +3,7 @@
  *
  * Вся игра меряет путь одометром G.playerS: трафик, декор, трамплины, заказы.
  * Маршрут склеивает участки дорог: позади — то, что байк проехал (Trip),
- * впереди — куда приведёт сеть, если руль не трогать (RoadNetwork.advance).
+ * впереди — куда приведёт сеть, если руль не трогать (RoadNetwork.lookAhead).
  * Пока байк в полосе торможения, впереди уже съезд; ушёл обратно — снова прямо.
  *
  * Смещение lat на каждом участке — в кадре его дороги. Метр дороги — метр одометра.
@@ -62,19 +62,19 @@ export class RouteView {
       });
       odoFrom -= length;
     }
-    // Впереди — куда ведёт сеть. hold — стык для lat до увода полосы.
-    const next = net.advance(ride, ahead);
+    // Впереди — куда ведёт сеть. Те же участки видит машина, когда ищет, кто перед ней.
     let last = legs[legs.length - 1] as RouteLeg;
-    for (const event of next.events) {
-      const odoAt = last.odoFrom + (event.fromS - last.sFrom);
-      last.odoTo = odoAt;
+    let lat = ride.lat;
+    for (const next of net.lookAhead(ride, ahead).slice(1)) {
+      last.odoTo = odo + next.at;
       last = {
-        road: net.get(event.to),
-        odoFrom: odoAt,
+        road: net.get(next.roadId),
+        odoFrom: last.odoTo,
         odoTo: Infinity,
-        sFrom: event.hold.toS,
-        shiftIn: event.hold.shift,
+        sFrom: next.s,
+        shiftIn: next.lat - lat,
       };
+      lat = next.lat;
       legs.push(last);
     }
     this.legs = legs;

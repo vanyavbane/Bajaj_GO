@@ -1,4 +1,5 @@
 import { bodycamShake } from '../engine/graphics/bodycam.js';
+import { type ChaseLat, chasePoint, stepChaseLat } from '../engine/ride/chaseLat.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
@@ -121,7 +122,8 @@ export function toggleCameraMode(): void {
 }
 
 let camBiomeRoll = 0;
-let camLatSmooth = 0;
+let chase: ChaseLat = { lat: 0, axis: 0 };
+let chaseShift = 0;
 let camLatInit = false;
 let bodycamT = 0;
 
@@ -218,14 +220,15 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     const camS = G.playerS - distBehind;
     const distSq = camPosSmooth.distanceToSquared(G.bikeRoot.position);
     if (!camLatInit || distSq > 2500) {
-      camLatSmooth = G.laneOffset;
+      chase = { lat: G.laneOffset, axis: 0 };
       camLatInit = true;
     } else {
       // Боковое смещение камеры сглаживается мягче байка: сначала смещается мотоцикл,
       // затем камера плавно подтягивается за ним — без маятника и укачивания.
-      camLatSmooth += (G.laneOffset - camLatSmooth) * Math.min(1, dt * 5.2);
+      chase = stepChaseLat(chase, G.laneOffset, G.roads.latShift - chaseShift, dt);
     }
-    const camLatLogical = camLatSmooth * (isMenuView ? 0.82 : 0.78) + (isMenuView ? -1.4 : 0);
+    chaseShift = G.roads.latShift;
+    const camLatLogical = chasePoint(chase, isMenuView ? 0.82 : 0.78) + (isMenuView ? -1.4 : 0);
     // lat байка — в кадре его дороги; позади после съезда может лежать другая дорога.
     const camLat = G.roads.carry(camLatLogical, camS);
     const camPose = G.roads.embed(camS, camLat);
@@ -244,7 +247,7 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     G.camera.position.copy(camPosSmooth);
 
     const lookAheadS = G.playerS + (isWalker ? (isMenuView ? 8 : 12) : isMenuView ? 42 : 46);
-    const lookLatLogical = camLatSmooth * (isWalker ? 0.2 : isMenuView ? 0.35 : 0.42);
+    const lookLatLogical = chasePoint(chase, isWalker ? 0.2 : isMenuView ? 0.35 : 0.42);
     const lookLat = G.roads.carry(lookLatLogical, lookAheadS);
     const lookPose = G.roads.embed(lookAheadS, lookLat);
     const targetLookX = lookPose.x;
