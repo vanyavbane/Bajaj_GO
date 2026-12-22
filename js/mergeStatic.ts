@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { livePaint, paintSlot, paintSlots } from './render/livePaint.js';
-import { STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
+import { type PaintZones, STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
 
 const ATTRS = ['position', 'normal', 'uv', 'color'] as const;
 
@@ -26,9 +26,10 @@ interface MergeOptions {
   keep?: Iterable<THREE.Object3D>;
   disposeSources?: boolean;
   directOnly?: boolean;
-  palette?: boolean | 'one';
+  palette?: boolean | 'one' | 'all';
   glow?: boolean;
   live?: boolean;
+  zones?: ReadonlySet<THREE.Material>;
   shadowUnion?: boolean;
 }
 
@@ -38,6 +39,8 @@ interface MergeBucket {
   sources: THREE.Mesh[];
   /** Общий материал склейки; нет — материал исходных мешей. */
   shared?: THREE.Material;
+  vertices: number;
+  zones: PaintZones;
 }
 
 /** Копия геометрии в системе `root`: только position/normal/uv, всегда с индексом. */
@@ -89,6 +92,9 @@ function mergeable(o: THREE.Object3D): o is THREE.Mesh {
  * `palette` — детали одного вида поверхности склеиваются в один меш с цветом
  * в вершинах, даже если материалы разные (render/palette.ts). `palette: 'one'`
  * — для мелких моделей (колесо): все несветящиеся детали в один меш.
+ * `palette: 'all'` — все детали MeshStandard, и светящиеся, в один меш: блеск и
+ * свечение тоже в вершинах.
+ * `zones` — материалы деталей, которые потом перекрашивают (repaintZone).
  * `glow` — светящиеся детали тоже в палитру (яркость по каналам, см. palette.ts).
  * `live` — то же для перекрашиваемых моделей: цвет читается из исходных материалов
  * каждый кадр (render/livePaint.ts).
@@ -106,8 +112,9 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
       if (mergeable(child)) {
         const mat = child.material as THREE.Material;
         // palette: 'one' — мелкая модель (колесо): все виды MeshStandard в «gloss».
-        const look0 = opts.palette ? paletteLook(mat, !!opts.glow) : null;
-        const look = look0 && STANDARD_LOOKS.has(look0) && opts.palette === 'one' ? 'gloss' : look0;
+        const look0 = opts.palette ? paletteLook(mat, !!opts.glow || opts.palette === 'all') : null;
+        const single = opts.palette === 'one' ? 'gloss' : opts.palette === 'all' ? 'glow' : null;
+        const look = look0 && single && STANDARD_LOOKS.has(look0) ? single : look0;
         const slot = opts.live ? paintSlot(mat) : -1;
         const matKey = look ? `palette:${look}:${mat.side}` : slot >= 0 ? `live:${mat.side}` : mat.uuid;
         // В палитре (и с shadowUnion) флаги теней не делят корзину: деталь с
@@ -121,13 +128,25 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
             mesh: child,
             geos: [],
             sources: [],
+            vertices: 0,
+            zones: new Map(),
             shared: look ? paletteMaterial(look, mat.side) : slot >= 0 ? livePaint(mat.side) : undefined,
           };
           buckets.set(key, bucket);
         }
         const geo = bake(child, _inv);
-        if (look) paintVertices(geo, mat as THREE.MeshStandardMaterial, look);
-        else if (slot >= 0) paintSlots(geo, slot);
+        const zone = opts.zones?.has(mat);
+        if (look && look0) {
+          paintVertices(geo, mat as THREE.MeshStandardMaterial, look, { look: look0, own: zone });
+        }
+        if (slot >= 0) paintSlots(geo, slot);
+        const count = geo.getAttribute('position').count;
+        if (zone) {
+          const ranges = bucket.zones.get(mat) ?? [];
+          ranges.push({ start: bucket.vertices, count });
+          bucket.zones.set(mat, ranges);
+        }
+        bucket.vertices += count;
         bucket.geos.push(geo);
         bucket.sources.push(child);
       } else if (!opts.directOnly) {
@@ -160,6 +179,7 @@ export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): { be
     const first = bucket.mesh;
     const out = new THREE.Mesh(merged, bucket.shared || first.material);
     out.name = 'merged';
+    if (bucket.zones.size) out.userData.zones = bucket.zones;
     out.castShadow = bucket.sources.some((m) => m.castShadow);
     out.receiveShadow = bucket.sources.some((m) => m.receiveShadow);
     out.renderOrder = first.renderOrder;

@@ -44,11 +44,7 @@ interface VehicleModel {
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
   riderSeatQuat?: THREE.Quaternion;
-  bikePaintMeshes?: THREE.Mesh[];
-  riderHelmetMeshes?: THREE.Mesh[];
-  riderJacketMeshes?: THREE.Mesh[];
-  riderPantsMeshes?: THREE.Mesh[];
-  riderStripeMeshes?: THREE.Mesh[];
+  painted?: THREE.Mesh[];
 }
 
 /* ---------- цвета и сборка ---------- */
@@ -182,22 +178,12 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     blinkers.push(blinkGroup);
   }
   const moving: THREE.Object3D[] = [...wheels, ...frontPivots, ...blinkers, alertSprite];
-  if (moto) {
-    moving.push(
-      moto.riderGroup,
-      ...moto.bikePaintMeshes,
-      ...moto.riderHelmetMeshes,
-      ...moto.riderJacketMeshes,
-      ...moto.riderPantsMeshes,
-      ...moto.riderStripeMeshes
-    );
-  }
-  // palette: детали одного вида поверхности — один меш с цветом в вершинах
-  // (кузов ближней машины 14 → ~10 вызовов, колесо 3–5 → 1).
-  // glow: фары, габариты и стопы — общие материалы, их яркость одна на все
-  // машины (lighting.ts) — в один меш с каналами яркости.
-  mergeStatic(hiDetail, { keep: moving, palette: true, glow: true });
-  mergeStatic(loDetail, { keep: moving, palette: true, glow: true });
+  if (moto) moving.push(moto.riderGroup, ...moto.painted);
+  // Вся непрозрачная часть машины — один меш: цвет, блеск и свечение в вершинах.
+  // Фары, габариты и стопы — общие материалы, их яркость одна на все машины
+  // (lighting.ts), в вершине лежит канал яркости. Отдельно — стёкла и номера.
+  mergeStatic(hiDetail, { keep: moving, palette: 'all' });
+  mergeStatic(loDetail, { keep: moving, palette: 'all' });
   for (const spin of wheels) mergeStatic(spin, { palette: 'one' });
 
   // Спрайты фар не склеиваются: яркость встречки меняется на каждую машину
