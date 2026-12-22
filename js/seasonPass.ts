@@ -22,6 +22,7 @@ import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
 import { saveBikeCustomization } from './customization/store.js';
+import { customization } from './customization/state.js';
 
 export { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES };
 
@@ -59,9 +60,7 @@ function grantReward(reward: SeasonReward): void {
         earn(100);
       } else {
         state.unlockedCosmetics.push(item.id);
-        if (Array.isArray(G.ownedStickers) && !G.ownedStickers.includes(item.id)) {
-          G.ownedStickers.push(item.id);
-        }
+        if (!customization.stickers.includes(item.id)) customization.stickers.push(item.id);
         saveBikeCustomization();
       }
     }
@@ -193,7 +192,6 @@ export function initSeasonPass(): void {
   const saved = readJsonStorage(STORE_KEY, null);
   state = normalizeSeasonPassState(saved, (id) => Boolean(getSeasonSticker(id)));
   syncUnlockedCosmetics();
-  G.seasonPassActive = true;
 
   checkMonthlyReset(true);
 

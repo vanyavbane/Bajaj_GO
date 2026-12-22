@@ -6,6 +6,7 @@ import { G } from './state.js';
 import { playThunder, setRain } from './audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { playerInTunnel } from './roads/roof.js';
+import { wetAsphalt } from './roadSurface/materials.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -163,7 +164,7 @@ let envPaint = Number.NaN;
 
 function applyRoadWetness(): void {
   // Мочим всё покрытие: материалы асфальта всех видимых дорог.
-  const mats = G.roadWetMats;
+  const mats = wetAsphalt;
   const road = mats[0];
   const baseRough = (road.userData.baseRoughness as number | undefined) ?? 0.86;
   const baseMetal = (road.userData.baseMetalness as number | undefined) ?? 0.04;

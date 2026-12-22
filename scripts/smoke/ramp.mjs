@@ -8,8 +8,9 @@ export default async function ramp(t) {
   {
     B.startGame();
     await play(300);
-    const ramp = G.rampsPool.filter((r) => r.s > G.playerS + 40).sort((a, b) => a.s - b.s)[0];
-    if (!ramp) issues.push('впереди нет трамплина: ' + G.rampsPool.map((r) => Math.round(r.s)).join(', '));
+    const { rampsPool } = B.parts();
+    const ramp = rampsPool.filter((r) => r.s > G.playerS + 40).sort((a, b) => a.s - b.s)[0];
+    if (!ramp) issues.push('впереди нет трамплина: ' + rampsPool.map((r) => Math.round(r.s)).join(', '));
     else {
       B.teleport(ramp.s - 60, ramp.lateralOffset);
       B.setKeys({ gas: true });

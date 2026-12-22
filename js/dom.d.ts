@@ -60,6 +60,11 @@ interface Window {
     weather: typeof import('./weather.js').weather;
     BIOMES: typeof import('./engine/world/biomes.js').BIOMES;
     tilt: typeof import('./controls/state.js').tilt;
+    holdTimeOfDay: typeof import('./atmosphere.js').holdTimeOfDay;
+    runSeed: () => number;
+    loadLevel: () => number;
+    parts: () => Record<string, unknown>;
+    saved: () => Record<string, unknown>;
     createOrder: (name?: string) => unknown;
     openStop: (type: string) => void;
     G?: unknown;

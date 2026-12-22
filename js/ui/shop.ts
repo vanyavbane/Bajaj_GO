@@ -16,7 +16,7 @@ import { getBikeMileage } from '../mileage.js';
 import { bikeCatalog, customColors, getBikeEffectiveStats, ownedBikes, saveGarage, tuningCatalog } from '../catalog.js';
 import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
-import { openShopPreview } from '../shopPreview.js';
+import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { pay } from '../wallet.js';
 
 interface ShopBike {
@@ -51,10 +51,10 @@ export function renderShop(onBack: () => void): void {
 
   // Просматриваемый мотоцикл живёт отдельно от выбранного для заезда.
   // При входе в магазин показываем текущий, при клике по строке — только он.
-  const remembered = shopBikes.find((b) => b.id === G.shopPreviewId);
+  const remembered = shopBikes.find((b) => b.id === previewBikeId);
   const previewBike = remembered || shopBikes.find((b) => b.id === G.selectedBikeId) || shopBikes[0];
   if (!previewBike) return;
-  G.shopPreviewId = previewBike.id;
+  setPreviewBike(previewBike.id);
 
   const previewOwned = ownedBikes.includes(previewBike.id);
   const previewSelected = G.selectedBikeId === previewBike.id;
@@ -83,12 +83,12 @@ export function renderShop(onBack: () => void): void {
 
   // Клик по строке только меняет витрину: selectedBikeId не трогаем.
   const preview = (id: string) => {
-    G.shopPreviewId = id;
+    setPreviewBike(id);
     redraw();
   };
   const select = (id: string) => {
     G.selectedBikeId = id;
-    G.shopPreviewId = id;
+    setPreviewBike(id);
     saveGarage();
     syncVehicleAndCameraVisibility(true);
     redraw();

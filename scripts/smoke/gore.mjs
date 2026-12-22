@@ -61,7 +61,7 @@ export default async function gore(t) {
     if (net)
       net.traverse((o) => {
         // Только плоские слои: у коробок (блоки МКАД, столбики) нижняя грань смотрит вниз по праву.
-        const flatMats = [...G.roadWetMats, G.M.lineWhite, G.M.lineYellow, G.M.sidewalk, G.M.curbWhite];
+        const flatMats = [...B.parts().wetAsphalt, G.M.lineWhite, G.M.lineYellow, G.M.sidewalk, G.M.curbWhite];
         if (!o.isMesh || !o.geometry.attributes.normal || o.material.side === 2 || !flatMats.includes(o.material))
           return;
         const n = o.geometry.attributes.normal;
@@ -116,7 +116,7 @@ export default async function gore(t) {
       const stuck = onRamp.filter((c) => c.speedKmh < 3 && !c.repairQueued);
       if (stuck.length) issues.push('на съезде стоят ' + stuck.length + ' машин');
       // Мосты, эстакады и тоннели не над съездом и не в развязке, и не убежали вдаль.
-      for (const ms of G.megaStructures || []) {
+      for (const ms of B.parts().megaStructures) {
         const ds = ms.userData.s - G.playerS;
         if (ds > 3000) issues.push('мегаструктура убежала на ' + Math.round(ds) + ' м вперёд');
         else if (ds > -20 && G.roads.nearJunction(ms.userData.s, 0))

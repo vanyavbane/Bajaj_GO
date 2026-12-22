@@ -1,5 +1,4 @@
 import { outfitParts } from './outfitRig.js';
-import { G } from './state.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { getPlayerStats } from './playerStats.js';
 
@@ -60,7 +59,7 @@ function isOutfitColorUnlocked(part: OutfitPart, hex: string): boolean {
   return lvl >= idx;
 }
 
-export function normalizeOutfit(raw: unknown): OutfitColors {
+function normalizeOutfit(raw: unknown): OutfitColors {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<OutfitPart, unknown>>;
   return {
     helmet: sanitizeHex(src.helmet, OUTFIT_DEFAULT.helmet),
@@ -78,7 +77,7 @@ export function clampOutfitToAchievements(outfit: unknown): OutfitColors {
   return o;
 }
 
-export function loadOutfit(): OutfitColors {
+function loadOutfit(): OutfitColors {
   const raw = readJsonStorage<unknown>(KEY, null);
   return raw ? normalizeOutfit(raw) : { ...OUTFIT_DEFAULT };
 }
@@ -87,9 +86,12 @@ export function saveOutfit(outfit: unknown): void {
   writeJsonStorage(KEY, normalizeOutfit(outfit));
 }
 
+/** Что сейчас надето на гонщике. */
+export let wornOutfit: OutfitColors = { ...OUTFIT_DEFAULT };
+
 export function applyOutfit(outfit: unknown): OutfitColors {
   const o = normalizeOutfit(outfit);
-  G.outfit = o;
+  wornOutfit = o;
   const parts = outfitParts;
   if (!parts) return o;
   if (parts.helmetMat) parts.helmetMat.color.set(o.helmet);
@@ -106,6 +108,5 @@ export function resetOutfit(): OutfitColors {
 }
 
 export function initOutfit(): void {
-  G.outfit = clampOutfitToAchievements(loadOutfit());
-  applyOutfit(G.outfit);
+  applyOutfit(clampOutfitToAchievements(loadOutfit()));
 }

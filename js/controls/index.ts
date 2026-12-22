@@ -34,7 +34,6 @@ import { tilt } from './state.js';
 export function initControls(): void {
   /* ---------- Состояние и загрузка настроек ---------- */
   G.controlMode = 'buttons';
-  G.controlModeNotice = '';
   tilt.orientationAngle = screenOrientationAngle();
   tilt.axis = tiltAxisForAngle(tilt.orientationAngle);
 

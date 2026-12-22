@@ -10,6 +10,7 @@ import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.
 import { type ExitStop, exitPool } from './models.js';
 import { playExitChime } from '../../effects.js';
 import { lerp, smoothstep } from '../../engine/math.js';
+import { todCycleTime } from '../../atmosphere.js';
 
 const $ = G.$;
 
@@ -27,7 +28,7 @@ export function onStopEntered(fn: (exit: ExitStop) => void): void {
 
 /** Уровень свечения зон: 0.45 днём, 1.0 ночью (закат — плавный переход). */
 export function getExitGlowLevel(): number {
-  const t = G.todCycleTime;
+  const t = todCycleTime;
   if (t < 0.25) return 0.45;
   if (t < 0.4) return lerp(0.45, 0.8, smoothstep(0.25, 0.4, t));
   if (t < 0.55) return lerp(0.8, 1, smoothstep(0.4, 0.55, t));

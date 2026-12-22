@@ -39,6 +39,7 @@ import { freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { BARRIER_BLOCK, BARRIER_STEP_M, barrierGapAt } from './barrier.js';
 import { placeOnNetwork } from '../road.js';
+import { chunkMats } from './materials.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
@@ -87,16 +88,6 @@ export interface ChunkDecor {
   sites: DecorSite[];
   instances: Map<string, number[]>;
 }
-
-/** Материалы полотна: создаются один раз в initRoadSurface. */
-export const chunkMats: {
-  /** Асфальт съезда лежит под асфальтом шоссе: где они касаются, шоссе главнее. */
-  ramp: THREE.Material | null;
-  guard: THREE.Material | null;
-} = {
-  ramp: null,
-  guard: null,
-};
 
 /**
  * Как текстура ложится на ленту. 'along' — вдоль дороги: v = s / TEX_LEN_M, поперёк —

@@ -15,7 +15,6 @@ let gov = createGovernor(1);
 /** Стартовый уровень: слабое устройство начинает с 0.5. */
 export function initGovernor(): void {
   gov = createGovernor(postFx.weak ? 0.5 : 1);
-  G.loadLevel = gov.level;
   setGraphicsLoad(gov.level);
   postFx.setLoadLevel(gov.level);
 }
@@ -28,7 +27,6 @@ export function updateGovernor(dt: number): LoadLevel | null {
   }
   const next = stepGovernor(gov, dt);
   if (next == null) return null;
-  G.loadLevel = next;
   setGraphicsLoad(next);
   postFx.setLoadLevel(next);
   return next;

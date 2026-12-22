@@ -6,7 +6,7 @@ import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
 import { getCamProfile } from './profile.js';
 import { applyBikeCustomization } from '../customization/index.js';
-import { saveBodycam } from '../render/graphicsState.js';
+import { saveBodycam, bodycamSettings } from '../render/graphicsState.js';
 import { customColors, saveGarage, selectedBike } from '../catalog.js';
 import { getBikeCustomization } from '../customization/store.js';
 import { updateBikeStickerVisibility } from '../customization/stickers3d.js';
@@ -24,7 +24,7 @@ import { updateCrashCamera } from './crash.js';
 const $ = G.$;
 
 function bodycamActive(isWalker: boolean): boolean {
-  return !isWalker && !!(G.bodycam && G.bodycam.enabled && (G.bodycam.firstPerson || G.cameraMode === 'cockpit'));
+  return !isWalker && bodycamSettings.enabled && (bodycamSettings.firstPerson || G.cameraMode === 'cockpit');
 }
 
 export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): void {
@@ -107,8 +107,8 @@ function flashCamBadge(): void {
 export function toggleCameraMode(): void {
   if (isWalkerBike(selectedBike())) return;
   // Режим bodycam — это первый человек: переключение возвращает к третьему лицу.
-  if (G.bodycam && G.bodycam.enabled && G.bodycam.firstPerson) {
-    G.bodycam.firstPerson = false;
+  if (bodycamSettings.enabled && bodycamSettings.firstPerson) {
+    bodycamSettings.firstPerson = false;
     G.cameraMode = 'third';
     saveBodycam();
     saveGarage();
@@ -126,6 +126,12 @@ let chase: ChaseLat = { lat: 0, axis: 0 };
 let chaseShift = 0;
 let camLatInit = false;
 let bodycamT = 0;
+/** Старт заезда: 1 — экспозиция притушена, за секунду сходит к 0. */
+let runIntro = 0;
+
+export function startRunIntro(): void {
+  runIntro = 1;
+}
 
 export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlingProfile>): void {
   bodycamT += dt;
@@ -136,8 +142,8 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
   // Крен в поворотах: читаем кривизну профиля дороги.
   // Сглаживание ~6/с убирает дрожь и не даёт камере прыгать на стыках биомов.
   const driving = G.started && !G.ended;
-  if (driving && G.runIntro > 0) G.runIntro = Math.max(0, G.runIntro - dt / 0.95);
-  const intro = driving ? clamp(G.runIntro || 0, 0, 1) : 0;
+  if (driving) runIntro = Math.max(0, runIntro - dt / 0.95);
+  const intro = driving ? runIntro : 0;
   if (G.renderer && G.graphics) {
     const exposure = G.graphics.exposure * (1 - 0.55 * intro);
     if (G.renderer.toneMappingExposure !== exposure) G.renderer.toneMappingExposure = exposure;
@@ -156,7 +162,7 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
   if (!useThirdPersonCam) {
     if (G.camera.parent !== riderPivot) riderPivot.add(G.camera);
     const profile = getCamProfile(G.selectedBikeId);
-    const bc = bodycam ? G.bodycam : null;
+    const bc = bodycam ? bodycamSettings : null;
     const shake = bc ? bodycamShake(bc.shake || 0) : null;
     const t = bodycamT;
     const stuntPitch = G.started && !G.ended && G.stunt ? G.stunt.pitch : 0;

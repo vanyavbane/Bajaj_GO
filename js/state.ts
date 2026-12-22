@@ -1,5 +1,4 @@
 import { initialGearboxState } from './engine/ride/gearbox.js';
-import { initialWalkerState } from './engine/ride/walker.js';
 import type { GameState } from './game-state.d.ts';
 
 export const G: GameState = {
@@ -9,5 +8,4 @@ export const G: GameState = {
     return el;
   },
   gearbox: initialGearboxState(),
-  walkerStep: initialWalkerState(),
 } as GameState;

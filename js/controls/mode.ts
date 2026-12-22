@@ -12,7 +12,7 @@ import { clearTiltKeys } from './zones.js';
 import { refreshScreen } from '../ui/screen.js';
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
-import { releaseStick, tilt } from './state.js';
+import { releaseStick, tilt, setControlNotice } from './state.js';
 
 export interface ControlModeResult {
   ok: boolean;
@@ -28,7 +28,7 @@ export function fallbackToButtons(message: string): void {
   persistMode();
   stopTilt();
   clearTiltKeys();
-  G.controlModeNotice = message;
+  setControlNotice(message);
   showEcoToast(message, true);
   syncControlUi();
   refreshScreen();
@@ -40,7 +40,7 @@ function leaveTilt(next: ControlMode): ControlModeResult {
   stopTilt();
   clearTiltKeys();
   releaseStick();
-  G.controlModeNotice = '';
+  setControlNotice('');
   syncControlUi();
   return { ok: true };
 }
@@ -60,7 +60,7 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
 
   releaseStick();
   G.controlMode = 'tilt';
-  G.controlModeNotice = '';
+  setControlNotice('');
   persistMode();
   startTilt();
   resetTiltHints();

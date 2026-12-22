@@ -26,7 +26,7 @@ async function oneRun(portShift) {
       }
       const cars = G.trafficPool.filter((c) => c.s != null).map((c) => Math.round(c.s * 10) / 10).sort((a, b) => a - b);
       const exits = B.exitPool.map((e) => e.type + '@' + Math.round(e.s));
-      return JSON.stringify({ seed: G.runSeed, ended: G.ended, trace, cars, exits }); })()`,
+      return JSON.stringify({ seed: B.runSeed(), ended: G.ended, trace, cars, exits }); })()`,
       120000
     );
   } finally {

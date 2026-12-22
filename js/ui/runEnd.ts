@@ -67,7 +67,6 @@ export function crashGame(impactSpeedKmh: number): void {
   G.ended = true;
   G.started = false;
   G.gearbox = initialGearboxState();
-  G.runIntro = 0;
   crashScreen.enter();
   G.audio.playSfx('crash');
   leaveRun();

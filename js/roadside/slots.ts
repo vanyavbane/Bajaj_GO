@@ -9,10 +9,19 @@ import type { RoadsideSlot } from '../game-state.js';
 import { G } from '../state.js';
 import type { RoadsideModels } from './models.js';
 
-export const NUM_ROADSIDE_SLOTS = 24;
-export const SLOT_STEP = 20;
+const NUM_ROADSIDE_SLOTS = 24;
+const SLOT_STEP = 20;
 
-/** Создаёт слоты и кладёт их в G.roadsideSlots. */
+export const roadsideSlots: RoadsideSlot[] = [];
+
+/** Новый заезд: слоты снова у старта. */
+export function resetRoadsideSlots(): void {
+  roadsideSlots.forEach((slot, i) => {
+    slot.s = i * SLOT_STEP - 20;
+  });
+}
+
+/** Создаёт слоты: щиты и порталы. */
 export function buildRoadsideSlots(
   { createBillboardMesh }: RoadsideModels,
   biomeSignTextures: THREE.Texture[][]
@@ -65,6 +74,6 @@ export function buildRoadsideSlots(
       G.scene.add(pg);
     }
 
-    G.roadsideSlots.push(slot);
+    roadsideSlots.push(slot);
   }
 }

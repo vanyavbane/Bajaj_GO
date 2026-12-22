@@ -4,13 +4,12 @@
  * Только машины на маршруте байка: под мостом и на соседнем шоссе их нет.
  * Перелёт — в счёт прыжка, авария — окно ДТП, near miss — комбо и очки.
  * ========================================================================= */
-import { COMBO_WINDOW, nearMissPoints } from '../engine/ride/rules.js';
+import { nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
 import { classifyFallenMotoHit } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { noteChirk, noteCombo } from '../runStats.js';
+import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
-import { trackMaxCombo } from '../playerStats.js';
 import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
 import { handleAccident } from '../economy/accident.js';
 
@@ -63,19 +62,16 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
     G.audio.playSfx('near_miss');
-    G.comboCount++;
-    G.comboTimer = COMBO_WINDOW;
-    noteCombo();
-    trackMaxCombo(G.comboCount);
-    const pts = nearMissPoints(G.comboCount, G.roads.directionAt(G.playerS, G.laneOffset));
+    const combo = extendCombo();
+    const pts = nearMissPoints(combo, G.roads.directionAt(G.playerS, G.laneOffset));
     G.score += pts;
     // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
     pushEvent({
       kind: 'combo',
       key: 'combo',
-      value: `×${G.comboCount}`,
+      value: `×${combo}`,
       label: `комбо +${pts} ₽`,
-      level: G.comboCount,
+      level: combo,
     });
   }
 }

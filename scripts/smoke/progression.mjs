@@ -14,12 +14,6 @@ export default async function progression(t) {
   // Экономика и кастомизация
   if (!Number.isFinite(G.bankPoints)) issues.push('G.bankPoints не число: ' + G.bankPoints);
   if (!Number.isFinite(G.fuelM)) issues.push('G.fuelM не число: ' + G.fuelM);
-  if (!G.bikeCustomization || typeof G.bikeCustomization !== 'object') {
-    issues.push('G.bikeCustomization не инициализирован');
-  }
-  if (!Array.isArray(G.ownedStickers)) {
-    issues.push('G.ownedStickers не массив');
-  }
 
   // Бейдж встречки соответствует множителю x1.3 (не старому x2)
   const oncomingBadge = document.getElementById('badge-oncoming');

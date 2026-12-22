@@ -12,6 +12,7 @@ import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { repair } from '../repair/state.js';
 
 /**
  * Полоса машины в этой точке дороги — ближайшая по смещению: набор полос
@@ -128,8 +129,8 @@ export function considerMerge(car: TrafficCar, lanes: readonly RoadLane[]): bool
 
 /** Ремонт: машины его полосы встают в очередь перед щитами и после проезда байка объезжают. */
 export function holdForRepair(car: TrafficCar, oncoming: boolean, lanes: readonly RoadLane[]): void {
-  const ev = G.repairEvent;
-  if (!ev || !ev.active || oncoming || car.changingLane || car.s == null) {
+  const ev = repair.event;
+  if (!ev.active || oncoming || car.changingLane || car.s == null) {
     car.repairQueued = false;
     return;
   }

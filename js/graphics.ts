@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyBodycamValue, sanitizeBodycam } from './engine/graphics/bodycam.js';
+import { applyBodycamValue } from './engine/graphics/bodycam.js';
 import {
   type DeviceHint,
   type GraphicsSettings,
@@ -17,10 +17,17 @@ import { syncVehicleAndCameraVisibility } from './camera/follow.js';
 import { warmShaders } from './render/warmup.js';
 import { applyMaterialTier } from './render/materialTier.js';
 import { paintEnvironment, setEnvironmentMode } from './render/environment.js';
-import { BODYCAM_KEY, publishGraphicsDerived, saveBodycam } from './render/graphicsState.js';
+import {
+  bodycamSettings,
+  loadBodycam,
+  loadLevel,
+  publishGraphicsDerived,
+  saveBodycam,
+  setLoadLevel,
+} from './render/graphicsState.js';
 import { resizeRoadReflection } from './roadReflection.js';
 import { postFx } from './postfx/index.js';
-import { sunLight } from './sky.js';
+import { skyDome, sunLight } from './sky.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
 
@@ -45,19 +52,17 @@ function loadGraphics(): GraphicsSettings {
   }
 }
 
-/** Уровень адаптивного снижения: 1 — как выбрано, 0.5 и 0 — по FPS. */
-const runtime = { level: 1 };
 let shadowKey = '';
 
 export function setBodycamValue(key: string, value: unknown): void {
-  if (!applyBodycamValue(G.bodycam, key, value)) return;
+  if (!applyBodycamValue(bodycamSettings, key, value)) return;
   saveBodycam();
   syncVehicleAndCameraVisibility(!G.started || G.ended);
   if (key === 'enabled') applyGraphics();
 }
 
 export function applyGraphics(): void {
-  const draw = effectiveGraphics(G.graphics, runtime.level);
+  const draw = effectiveGraphics(G.graphics, loadLevel);
   publishGraphicsDerived(draw);
 
   const dpr = window.devicePixelRatio || 1;
@@ -103,7 +108,7 @@ export function applyGraphics(): void {
     G.camera.far = draw.drawDistance;
     G.camera.updateProjectionMatrix();
   }
-  G.skyDome.scale.setScalar((draw.drawDistance * 0.95) / 490);
+  skyDome.scale.setScalar((draw.drawDistance * 0.95) / 490);
   // Туман/окружение применяются через атмосферу (учитывает fog toggle и плотность).
   paintEnvironment();
 
@@ -158,22 +163,14 @@ export function setGraphicsValue(key: string, value: unknown): void {
 /** Адаптивное снижение качества по FPS: 1 — как выбрано, 0.5 и 0 — ниже. */
 export function setGraphicsLoad(level: number): void {
   const next = level <= 0 ? 0 : level < 1 ? 0.5 : 1;
-  if (runtime.level === next) return;
-  runtime.level = next;
+  if (loadLevel === next) return;
+  setLoadLevel(next);
   applyGraphics();
 }
 
 /** Загружает настройки графики и бодикамеры, публикует производные значения. */
 export function initGraphics(): void {
   G.graphics = loadGraphics();
-  G.bodycam = sanitizeBodycam(
-    (() => {
-      try {
-        return JSON.parse(readStored(BODYCAM_KEY) || 'null');
-      } catch {
-        return null;
-      }
-    })()
-  );
+  loadBodycam();
   publishGraphicsDerived(effectiveGraphics(G.graphics, 1));
 }

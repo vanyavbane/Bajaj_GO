@@ -12,6 +12,7 @@ import type { BikeStats } from '../game-state.d.ts';
 import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
 import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
+import { rampsPool } from '../structures.js';
 
 const $ = G.$;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
@@ -64,7 +65,7 @@ function finishJumpLanding(impactVy = -4): void {
  */
 export function rideRamps(prevS: number, bike: BikeStats): number {
   let surfaceRampHeight = 0;
-  for (const ramp of G.rampsPool) {
+  for (const ramp of rampsPool) {
     const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
     const rampLat = ramp.lateralOffset;
     const contact =
