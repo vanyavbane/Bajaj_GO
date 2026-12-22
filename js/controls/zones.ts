@@ -6,25 +6,13 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import { dom } from './dom.js';
+import { hold, release, releaseAll } from './held.js';
 import { hideTiltHints } from './ui.js';
 import { triggerHighBeam } from '../highbeam.js';
 
-type TiltZone = 'gas' | 'brake';
-
-/** Палец → зона ('gas' | 'brake'). */
-const activePointers = new Map<number, TiltZone>();
-
-/** Отпустить все пальцы: режим наклона выключен. */
-export function clearPointers(): void {
-  activePointers.clear();
-}
-
+/** Наклон выключен: отпустить всё и погасить подсветку зон. */
 export function clearTiltKeys(): void {
-  G.keys.gas = false;
-  G.keys.brake = false;
-  G.keys.left = false;
-  G.keys.right = false;
-  activePointers.clear();
+  releaseAll();
   dom.zoneGas.classList.remove('active');
   dom.zoneBrake.classList.remove('active');
 }
@@ -38,32 +26,16 @@ function interactiveTarget(target: EventTarget | null): boolean {
   return !!target.closest('#btn-flash-tilt, #btn-camera-tilt, #btn-pause, #btn-camera, .ds-button, .ds-icon-button');
 }
 
-function releasePointer(e: PointerEvent): void {
-  const zone = activePointers.get(e.pointerId);
-  if (!zone) return;
-  activePointers.delete(e.pointerId);
-  let stillHeld = false;
-  for (const held of activePointers.values()) {
-    if (held === zone) {
-      stillHeld = true;
-      break;
-    }
-  }
-  if (!stillHeld) G.keys[zone] = false;
-}
-
 function pointerDown(e: PointerEvent): void {
   if (!canTiltDrive()) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (interactiveTarget(e.target)) return;
-  const zone: TiltZone = e.clientX > window.innerWidth / 2 ? 'gas' : 'brake';
-  activePointers.set(e.pointerId, zone);
-  G.keys[zone] = true;
+  hold(`zone:${e.pointerId}`, e.clientX > window.innerWidth / 2 ? 'gas' : 'brake');
   hideTiltHints();
 }
 
 function pointerEnd(e: PointerEvent): void {
-  releasePointer(e);
+  release(`zone:${e.pointerId}`);
 }
 
 /** Слушатели касаний и кнопки сигнала. */
@@ -71,13 +43,6 @@ export function bindZones(): void {
   window.addEventListener('pointerdown', pointerDown, { passive: true });
   window.addEventListener('pointerup', pointerEnd, { passive: true });
   window.addEventListener('pointercancel', pointerEnd, { passive: true });
-  window.addEventListener('blur', () => {
-    activePointers.clear();
-    if (G.controlMode === 'tilt') {
-      G.keys.gas = false;
-      G.keys.brake = false;
-    }
-  });
 
   dom.flashBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();

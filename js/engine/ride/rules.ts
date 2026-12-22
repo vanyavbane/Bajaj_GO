@@ -84,13 +84,6 @@ interface BlankJump {
   wobbleTimer: number;
 }
 
-interface RunKeys {
-  left: boolean;
-  right: boolean;
-  gas: boolean;
-  brake: boolean;
-}
-
 export interface RunTarget {
   speed: number;
   distance: number;
@@ -103,7 +96,6 @@ export interface RunTarget {
   accelPitchOffset: number;
   jumpState: BlankJump;
   stunt?: StuntState;
-  keys?: RunKeys;
 }
 
 function blankJumpState(): BlankJump {
@@ -132,10 +124,4 @@ export function resetRun(target: RunTarget, startLane: number): void {
   target.accelPitchOffset = 0;
   target.jumpState = blankJumpState();
   target.stunt = blankStuntState();
-  if (target.keys) {
-    target.keys.left = false;
-    target.keys.right = false;
-    target.keys.gas = false;
-    target.keys.brake = false;
-  }
 }

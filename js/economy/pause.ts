@@ -13,6 +13,7 @@ import { eco, fuelPercent, saveEco } from './store.js';
 import { renderSettings } from '../ui/settings/index.js';
 import { syncControlUi } from '../controls/ui.js';
 import { renderMainMenu } from '../ui/mainMenu.js';
+import { releaseAll } from '../controls/held.js';
 import { releaseStick } from '../controls/state.js';
 import { bankRun, runEarnings } from '../wallet.js';
 
@@ -56,7 +57,7 @@ export function togglePause(): void {
   }
   G.paused = true;
   G.audio.setPaused(true);
-  G.keys.gas = G.keys.brake = G.keys.left = G.keys.right = false;
+  releaseAll();
   releaseStick();
   syncControlUi();
   renderPauseMenu();

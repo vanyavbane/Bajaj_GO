@@ -1,0 +1,69 @@
+/* =========================================================================
+ * УПРАВЛЕНИЕ: КЛАВИАТУРА
+ * -------------------------------------------------------------------------
+ * Газ, тормоз и руль — только в заезде: в меню стрелки и пробел остаются
+ * кнопкам и ползункам. Сочетания с Cmd, Ctrl и Alt принадлежат браузеру.
+ * ========================================================================= */
+import { toggleCameraMode } from '../camera/follow.js';
+import { togglePause } from '../economy/pause.js';
+import { triggerHighBeam } from '../highbeam.js';
+import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isPauseKey } from '../shortcuts.js';
+import { G } from '../state.js';
+import { startGame } from '../ui/run.js';
+import { goBack } from '../ui/screen.js';
+import { hold, release, releaseKind } from './held.js';
+
+const sourceOf = (e: KeyboardEvent): string => `key:${e.code || e.key}`;
+
+/** Нажатие, которое не про езду: назад, пауза, рестарт, дальний, камера. true — обработано. */
+function runCommand(e: KeyboardEvent, driving: boolean): boolean {
+  // В настройках из паузы Escape возвращает на шаг назад, а не в заезд.
+  const closes = e.key === 'Escape' || (G.uiModal && isPauseKey(e));
+  if (closes && goBack()) return true;
+  if (isPauseKey(e) && G.started && !G.ended && !G.uiModal) {
+    togglePause();
+    return true;
+  }
+  if (e.key === 'Enter' && G.currentScreen === 'crash') {
+    startGame();
+    return true;
+  }
+  if (driving && isHighBeamKey(e)) {
+    triggerHighBeam();
+    return true;
+  }
+  if ((G.currentScreen === 'playing' || G.currentScreen === 'main') && isCameraKey(e)) {
+    toggleCameraMode();
+    return true;
+  }
+  return false;
+}
+
+function keyDown(e: KeyboardEvent): void {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const driving = G.started && !G.ended && !G.paused && !G.uiModal;
+  if (runCommand(e, driving)) {
+    e.preventDefault();
+    return;
+  }
+  const action = DRIVE_KEYS[e.key.toLowerCase()];
+  if (!action) return;
+  if (driving) {
+    hold(sourceOf(e), action);
+    e.preventDefault();
+  } else if (e.key === ' ' && e.repeat) {
+    // Газ пробелом держали в момент аварии: он не должен нажать кнопку на экране итогов.
+    e.preventDefault();
+  }
+}
+
+function keyUp(e: KeyboardEvent): void {
+  // macOS не присылает keyup клавиш, отпущенных под Cmd: иначе газ залипал.
+  if (e.key === 'Meta') releaseKind('key:');
+  else if (release(sourceOf(e))) e.preventDefault();
+}
+
+export function bindKeyboard(): void {
+  addEventListener('keydown', keyDown);
+  addEventListener('keyup', keyUp);
+}

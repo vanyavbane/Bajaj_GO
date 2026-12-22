@@ -34,12 +34,14 @@ import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
 import { todCycleTime } from '../atmosphere.js';
 import { resetPedestrians } from '../pedestrians.js';
+import { releaseAll } from '../controls/held.js';
 import { resetRide } from '../loop/ride.js';
 import { resetHighBeam } from '../highbeam.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
 const HINT_KEY = 'bajajGO_hintRuns';
+let hintTimer = 0;
 
 function readHintRuns(): number {
   const raw = readStorage(HINT_KEY);
@@ -79,6 +81,7 @@ export function startGame(): void {
   resetRunMileage();
   resetRunPlayerStats();
   resetDriftSmoke();
+  releaseAll();
   resetRun(G, START_LANE);
   resetHighBeam();
   resetRunSeasonPass();
@@ -130,9 +133,9 @@ export function startGame(): void {
   if (teach) writeHintRuns(shownRuns + 1);
   hint.style.opacity = teach ? '1' : '0';
   bottom.style.opacity = teach ? '1' : '0';
+  clearTimeout(hintTimer);
   if (teach) {
-    setTimeout(() => {
-      if (!G.started) return;
+    hintTimer = window.setTimeout(() => {
       hint.style.opacity = '0';
       bottom.style.opacity = '0';
     }, 5500);
