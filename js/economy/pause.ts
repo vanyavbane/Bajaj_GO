@@ -56,7 +56,6 @@ export function togglePause(): void {
     return;
   }
   G.paused = true;
-  G.audio.setPaused(true);
   releaseAll();
   releaseStick();
   syncControlUi();
@@ -65,7 +64,6 @@ export function togglePause(): void {
 
 function resumeGame(): void {
   G.paused = false;
-  G.audio.setPaused(false);
   hideScreen();
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
@@ -74,7 +72,6 @@ function resumeGame(): void {
 
 function exitToMenuFromPause(): void {
   G.paused = false;
-  G.audio.setPaused(false);
   bankRun();
   G.score = 0;
   G.started = false;

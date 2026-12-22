@@ -52,6 +52,7 @@ import { stick } from '../controls/state.js';
 import { AdManager } from '../ads/index.js';
 import { highBeamOn, tickHighBeam } from '../highbeam.js';
 import { reportFrame } from '../perf/meter.js';
+import { setRideSound, updateRunSound } from '../audio/index.js';
 
 function updateHud(now: number): void {
   const activeMult = oncomingMultiplier(riderDirection());
@@ -130,7 +131,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
 
   // Пауза и открытые модальные окна останавливают симуляцию целиком.
   if (G.paused || G.uiModal) {
-    G.audio.setGameplayActive(false);
+    setRideSound(false);
     setRain(0);
     // Скорая замирает вместе с заездом: мигалки и сирена гаснут, таймеры стоят.
     updateAmbulance(0);
@@ -153,10 +154,9 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // и падают при переключении. Пеший вариант её вообще не использует.
   G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
 
-  G.audio.setGameplayActive(G.started && !G.ended);
-  G.audio.update(realDt, {
+  setRideSound(G.started && !G.ended);
+  updateRunSound({
     speed: G.speed,
-    maxSpeed: effStats.maxSpeed,
     gas: !!(G.keys.gas || (G.controlMode === 'stick' && stick.gas)),
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,

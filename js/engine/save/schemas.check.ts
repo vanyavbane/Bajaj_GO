@@ -1,13 +1,11 @@
 /** Проверки схем сохранений и миграций — без браузера. */
 import { assert } from '../check.ts';
 import { CURRENT_SAVE_VERSION, type Migration, migrateSave, SAVE_VERSION_KEY, type SaveStore } from './migrations.ts';
-import { BikeColors, BikeTuning, checkSave, Order, OwnedBikes, Wear } from './schemas.ts';
+import { BikeTuning, checkSave, Order, OwnedBikes, Wear } from './schemas.ts';
 
 // Схемы: хорошие данные проходят, битые — нет, умолчания подставляются.
 assert(checkSave(OwnedBikes, ['boxer100es', 'ns125']).ok, 'список мотоциклов проходит');
 assert(!checkSave(OwnedBikes, 'boxer100es').ok, 'строка вместо списка не проходит');
-assert(!checkSave(BikeColors, { ns125: 'red' }).ok, 'цвет строкой не проходит');
-assert(!checkSave(BikeColors, { ns125: 0x1000000 }).ok, 'цвет вне 0xFFFFFF не проходит');
 
 const tuning = checkSave(BikeTuning, { ns125: { owned: ['nulevik'] } });
 assert(tuning.ok && tuning.value.ns125.installed.length === 0, 'тюнинг: недостающий список — пустой');
@@ -67,3 +65,19 @@ assert(migrateSave(store, list).length === 0, 'повторно миграции
 const fresh = memoryStore();
 migrateSave(fresh);
 assert(fresh.data[SAVE_VERSION_KEY] === String(CURRENT_SAVE_VERSION), 'новое сохранение получает текущую версию');
+
+// Цвет переезжает в кастомизацию: у Qute верен цвет гаража, у мотоцикла — экрана кастомизации.
+const painted = memoryStore({
+  bajajGO_colors: JSON.stringify({ qute: 1, ns125: 1, ns200: 1 }),
+  bajajGO_customization: JSON.stringify({
+    ownedStickers: ['heart'],
+    bikeCustomization: { qute: { color: 2 }, ns125: { color: 2, tires: 'sport' }, ns200: { color: null } },
+  }),
+});
+migrateSave(painted);
+const moved = JSON.parse(painted.data.bajajGO_customization);
+assert(moved.bikeCustomization.qute.color === 1, 'Qute: цвет из гаража');
+assert(moved.bikeCustomization.ns125.color === 2, 'мотоцикл: цвет из кастомизации');
+assert(moved.bikeCustomization.ns125.tires === 'sport', 'остальная кастомизация цела');
+assert(moved.bikeCustomization.ns200.color === 1, 'без своего цвета — старый');
+assert(moved.ownedStickers[0] === 'heart' && !('bajajGO_colors' in painted.data), 'наклейки целы, старый ключ удалён');

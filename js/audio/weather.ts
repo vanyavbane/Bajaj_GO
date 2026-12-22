@@ -7,7 +7,7 @@ import { makeLoop } from './ambient.js';
 import { getNoise, load, rampParam } from './core.js';
 import { st } from './state.js';
 
-export function refreshRain(): void {
+function refreshRain(): void {
   if (!st.ctx || !st.inRun || st.rainWanted <= 0) return;
   if (st.rainLoop) {
     rampParam(st.rainLoop.gain.gain, rainSoundGain(st.rainWanted), 2.2);

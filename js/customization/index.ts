@@ -33,17 +33,14 @@ import {
   isCustomizationUnlocked,
   isStickerOwned,
   loadBikeCustomization,
-  normalizeBikeCustomization,
   purchaseSticker,
   saveBikeCustomization,
   setBikeCustomization,
   unlockLabel,
 } from './store.js';
 import { getTreadTexture, stickerDataUrl } from './textures.js';
-import { customColors } from '../catalog.js';
 import { bikeCatalog } from '../catalogData.js';
 import { playerTireMat, playerTreadMat } from '../models/playerMaterials.js';
-import { customization } from './state.js';
 
 export let playerExhaustSmoke:
   | {
@@ -280,13 +277,6 @@ export function cancelStickerEdit(): boolean {
 
 export function initBikeCustomization(): void {
   loadBikeCustomization();
-
-  const seeded = customization.bikes;
-  const legacy = customColors && typeof customColors === 'object' ? customColors : {};
-  for (const [bikeId, hex] of Object.entries(legacy)) {
-    if (seeded[bikeId] || typeof hex !== 'number' || !Number.isFinite(hex)) continue;
-    seeded[bikeId] = normalizeBikeCustomization({ color: hex });
-  }
 
   ensurePlayerStickerGroup();
   applyBikeCustomization(G.selectedBikeId);

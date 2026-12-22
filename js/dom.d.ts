@@ -65,6 +65,7 @@ interface Window {
     loadLevel: () => number;
     parts: () => Record<string, unknown>;
     saved: () => Record<string, unknown>;
+    sound: Record<string, unknown>;
     createOrder: (name?: string) => unknown;
     openStop: (type: string) => void;
     G?: unknown;

@@ -42,6 +42,7 @@ import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { releaseAll } from '../controls/held.js';
 import { pay } from '../wallet.js';
 import { tuningCatalog } from '../catalogData.js';
+import { playSfx } from '../audio/sfx.js';
 
 /** Баланс в шапке шторки — у всех окон остановок одинаково. */
 const bank = () => chip({ label: 'Баланс', value: rubles(G.bankPoints) });
@@ -129,7 +130,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
     if (G.fuelM >= FUEL_RANGE_M - 1 || !pay(REFUEL_PRICE)) return;
     G.fuelM = FUEL_RANGE_M;
     G.limpMode = false;
-    G.audio.playSfx('refuel');
+    playSfx('refuel');
     saveEco();
     renderFuelMenu({ message: 'Бак заправлен полностью. Можно ехать дальше!' });
   };
@@ -274,7 +275,7 @@ function replacePart(part: (typeof WEAR_PARTS)[number]): void {
   const price = servicePrice(part);
   if (eco.wear[part] < 300 || !pay(price)) return;
   eco.wear[part] = 0;
-  G.audio.playSfx('repair');
+  playSfx('repair');
   saveEco();
   trackStoRepair();
   renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
@@ -341,7 +342,7 @@ function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
     renderStopTuning(`Не хватает ${rubles('missing' in bought ? bought.missing : 0)} на «${upg.shortName}»`, 'err');
     return;
   }
-  G.audio.playSfx('purchase');
+  playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
   renderStopTuning(
     bought.free ? `«${upg.shortName}» установлено бесплатно по пропуску!` : `«${upg.shortName}» куплено и установлено!`
@@ -351,7 +352,7 @@ function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
 function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   const toggled = toggleUpgrade(bike, upg);
   if (!toggled.ok) return;
-  G.audio.playSfx('purchase');
+  playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
   renderStopTuning(
     toggled.installed ? `Деталь «${upg.shortName}» установлена` : `Деталь «${upg.shortName}» снята (остаётся в гараже)`

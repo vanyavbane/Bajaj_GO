@@ -1,5 +1,4 @@
 import type * as THREE from 'three';
-import type { AudioSettings } from './engine/sound/audio.ts';
 import type { GraphicsSettings } from './engine/graphics/quality.js';
 import type { VehicleHandlingProfile } from './engine/ride/chassis.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
@@ -107,72 +106,6 @@ export interface BikeStats {
   shopAfter?: string;
   /** Явный физический профиль шасси (2 колеса / 4 колеса / пеший). */
   handlingProfile?: Readonly<VehicleHandlingProfile>;
-}
-
-export interface AudioManagerApi {
-  init(): AudioContext | null;
-  context(): AudioContext | null;
-  bus(name: string): GainNode | null;
-  readonly settings: AudioSettings;
-  readonly active: boolean;
-  readonly engineId: string;
-  readonly pitch: number;
-  setPitch(value: number): void;
-  setVolume(bus: string, value: number): void;
-  setSoundOn(value: boolean): void;
-  toggleSound(): void;
-  reset(): void;
-  startRun(bikeId?: string, nightish?: boolean): void;
-  stopRun(): void;
-  setGameplayActive(value: boolean): void;
-  setPaused(value: boolean): void;
-  setNight(value: boolean): void;
-  setRain(level: number): void;
-  setRainSound(level: number): void;
-  playThunder(): void;
-  playSfx(key: string, opts?: { rate?: number; volume?: number }): void;
-  /** Процедурный удар подошвы: L или R. */
-  playFootstep(side?: 'L' | 'R'): void;
-  playTone(opts?: {
-    freq?: number;
-    dur?: number;
-    type?: OscillatorType;
-    level?: number;
-    delay?: number;
-    bus?: string;
-    sweepTo?: number;
-    filterFrom?: number;
-    filterTo?: number;
-  }): void;
-  playClick(): void;
-  update(
-    dt: number,
-    opts: {
-      speed: number;
-      maxSpeed: number;
-      gas: boolean;
-      night: boolean;
-      rpmFrac?: number;
-      gear?: number;
-    }
-  ): void;
-  load(key: string): Promise<AudioBuffer | null>;
-  snapshot(): {
-    settings: AudioSettings;
-    contextState: string;
-    active: boolean;
-    inRun: boolean;
-    engineId: string;
-    engineSourceKey: string;
-    gear: number;
-    rpmFrac: number;
-    rate: number;
-    buffers: number;
-    failed: string[];
-    rain: number;
-    thunder: boolean;
-    night: boolean;
-  };
 }
 
 export interface TuningUpgrade {
@@ -533,7 +466,6 @@ export interface GameState {
   /** Режим управления: кнопки, джойстик или наклон устройства. */
   controlMode: 'buttons' | 'stick' | 'tilt';
   /** Звуковая система: шины, заменяемые MP3 и настройки громкости. */
-  audio: AudioManagerApi;
   jumpState: JumpState;
   trafficPool: TrafficCar[];
   accidentCooldown: number;

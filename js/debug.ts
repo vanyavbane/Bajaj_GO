@@ -1,3 +1,6 @@
+import { setVolume, soundSettings, soundSnapshot, stopRunSound } from './audio/index.js';
+import { ensureContext } from './audio/core.js';
+import { playSfx } from './audio/sfx.js';
 import { ambulanceSnapshot, resetAmbulance, startAmbulance } from './ambulance/index.js';
 import { devToolsEnabled } from './dev-flag.js';
 import { closeOverlayToGame } from './economy/overlay.js';
@@ -159,7 +162,7 @@ export function initDebug(): void {
       road: roadState(),
       repair: repairSnapshot(),
       repairEvent: repairSnapshot(),
-      audio: G.audio ? G.audio.snapshot() : null,
+      audio: soundSnapshot(),
       interchange: interchangeState(),
       render: info
         ? {
@@ -467,7 +470,9 @@ export function initDebug(): void {
     /** Живые объекты сцены, которыми владеют модули. */
     parts: () => ({ megaStructures, rampsPool, pedestrians, roadsideSlots, wetAsphalt, skyDome, repair }),
     /** Сохраняемые настройки и покупки, которые не лежат в G. */
-    saved: () => ({ bodycam: bodycamSettings, visual, customization }),
+    saved: () => ({ bodycam: bodycamSettings, visual, customization, sound: soundSettings() }),
+    /** Звук: контекст без жеста, громкость, снимок. */
+    sound: { ensureContext, setVolume, playSfx, stopRunSound, snapshot: soundSnapshot },
     /** Активный заказ: с ним ДТП открывает окно лекарств, а не кончает заезд. */
     createOrder: (name = 'Проверка') => createOrder(name),
     /** Меню остановки по типу (fuel, sto, tuning, rest_N). */

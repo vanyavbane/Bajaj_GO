@@ -35,6 +35,7 @@ import { bikeThirdPersonRider, bikeThirdPersonRig } from '../models/motorcycle/i
 import { BARRIER_BLOCK, medianBlocksBike } from '../roadSurface/barrier.js';
 import { G } from '../state.js';
 import { crash } from './state.js';
+import { playSfx } from '../audio/sfx.js';
 
 /** Столько секунд падение видно без окна итогов. */
 const SHEET_DELAY_S = 1.1;
@@ -284,7 +285,7 @@ function showContact(actor: Actor, soft: number): void {
   const speed = Math.hypot(body.vel.x, body.vel.z);
   if (body.impact > 3.5 && crash.time >= actor.nextThud) {
     actor.nextThud = crash.time + 0.18;
-    G.audio.playSfx('jump_land', { volume: clamp(body.impact / 14, 0.15, 0.8) });
+    playSfx('jump_land', { volume: clamp(body.impact / 14, 0.15, 0.8) });
     if (soft < 0.5) spawnImpactParticles(body.pos);
   }
   if (body.grounded && speed > 4 && crash.time >= actor.nextPuff) {

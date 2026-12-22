@@ -12,6 +12,7 @@ import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
 import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
 import { handleAccident } from '../economy/accident.js';
+import { playSfx } from '../audio/sfx.js';
 
 /**
  * @param car машина
@@ -55,13 +56,13 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     G.speed = Math.max(25, G.speed * 0.84);
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.38);
     G.accidentCooldown = 0.55;
-    G.audio.playSfx('scrape');
+    playSfx('scrape');
     noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
     pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
-    G.audio.playSfx('near_miss');
+    playSfx('near_miss');
     const combo = extendCombo();
     const pts = nearMissPoints(combo, G.roads.directionAt(G.playerS, G.laneOffset));
     G.score += pts;
@@ -114,7 +115,7 @@ export function meetFallenMoto(car: TrafficCar, playerHalfW: number): void {
     G.speed = Math.max(25, G.speed * 0.88);
     G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.35);
     G.accidentCooldown = 0.55;
-    G.audio.playSfx('scrape');
+    playSfx('scrape');
     noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
     pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'упавший байкер', level: 1 });

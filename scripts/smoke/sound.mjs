@@ -5,8 +5,8 @@ export default async function sound(t) {
   const { B, G, sleep, issues, step } = t;
   // 3. Звук: контекст, двигатель заезда, обороты, громкость, конец заезда.
   step('звук');
-  const A = G.audio;
-  A.init();
+  const A = B.sound;
+  A.ensureContext();
   B.startGame();
   await sleep(300);
   const snd = A.snapshot();
@@ -33,13 +33,13 @@ export default async function sound(t) {
   B.setKeys({ gas: false });
   if (!(topRate > idleRate * 1.15))
     issues.push('звук: под газом тон двигателя не растёт (' + idleRate.toFixed(2) + ' → ' + topRate.toFixed(2) + ')');
-  const vol0 = A.settings.sfx;
+  const vol0 = A.snapshot().settings.sfx;
   A.setVolume('sfx', 42);
-  if (A.settings.sfx !== 42 || !String(localStorage.getItem('bajajGO_vol_sfx') ?? '').includes('42'))
+  if (A.snapshot().settings.sfx !== 42 || !String(localStorage.getItem('bajajGO_vol_sfx') ?? '').includes('42'))
     issues.push('звук: громкость не сохранилась');
   A.setVolume('sfx', vol0);
   A.playSfx('click');
-  A.stopRun();
+  A.stopRunSound();
 
   if (A.snapshot().inRun) issues.push('звук: после конца заезда двигатель не заглушён');
 }

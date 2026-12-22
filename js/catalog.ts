@@ -2,7 +2,7 @@ import { shortfall } from './engine/economy/money.js';
 import { resolveVehicleProfile } from './engine/ride/chassis.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.js';
-import { BikeColors, BikeTuning, OwnedBikes } from './engine/save/schemas.js';
+import { BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 import type { BikeStats, EffectiveStats, TuningRecord, TuningUpgrade } from './game-state.d.ts';
 import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
@@ -13,8 +13,6 @@ import { bikeCatalog, tuningCatalog } from './catalogData.js';
 
 export let ownedBikes: string[];
 
-export let customColors: Record<string, number>;
-
 export function initCatalog(): void {
   // Деньги, гараж и выбранный байк. Старые сохранения со списком ns125 работают как есть.
   loadWallet();
@@ -23,8 +21,6 @@ export function initCatalog(): void {
   if (!ownedBikes.length) ownedBikes = [STARTER_BIKE_ID];
   G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
   if (!ownedBikes.includes(G.selectedBikeId)) G.selectedBikeId = ownedBikes[0];
-
-  customColors = readSave('bajajGO_colors', BikeColors, {});
 
   Object.assign(bikeTuningData, readSave('bajajGO_tuning', BikeTuning, {}));
   const savedCamera = readStorage('bajajGO_camera');
@@ -193,6 +189,5 @@ export function saveGarage(): void {
   writeStorage('bajajGO_selected', G.selectedBikeId);
   writeJsonStorage('bajajGO_lighting', G.graphics);
   writeStorage('bajajGO_camera', G.cameraMode);
-  writeJsonStorage('bajajGO_colors', customColors);
   writeJsonStorage('bajajGO_tuning', bikeTuningData);
 }
