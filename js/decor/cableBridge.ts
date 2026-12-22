@@ -16,7 +16,7 @@ import { decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
-import { nightGlowLevel } from '../lighting.js';
+import { nightGlowLevel } from '../sky.js';
 import { BIOMES } from '../engine/world/biomes.js';
 
 const CHUNK_M = 50;

@@ -33,7 +33,7 @@ import {
   weight,
   weights,
 } from './biomes.js';
-import { pruneLog, snapshot } from './debug.js';
+import { snapshot } from './debug.js';
 import { reset, step } from './drive.js';
 import { carry, edge, embed, locate, odoOf, section, slope, y } from './geometry.js';
 import { bridgeWeight, interchange, nearCrossing, nearJunction } from './junctions.js';
@@ -41,7 +41,7 @@ import { directionAt, marks, nearestLane, randomWithLane, withLanes } from './la
 import { roof, shellAt } from './roof.js';
 import { bindPersistence, creditRun, loadPlan, persist } from './save.js';
 import { clear, offRoute } from './space.js';
-import { world } from './world.js';
+import { pruneLog, world } from './world.js';
 
 /** Сеть, поездка и маршрут байка. До первого reset их нет — сажаем байк на сеть. */
 function seated(): {

@@ -7,7 +7,7 @@
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
-import { trafficLodDistance } from '../graphics.js';
+import { trafficLodDistance } from '../render/graphicsState.js';
 
 /** Вспышка дальнего: только scale своих спрайтов, общий материал не трогаем. */
 export function setHeadGlow(car: TrafficCar, on: boolean): void {

@@ -21,7 +21,7 @@ export type TrafficModel = (typeof TRAFFIC_MODELS)[number];
 
 export type BiomeId = 'city' | 'field' | 'forest' | 'mountain' | 'mkad' | 'embankment' | 'cable_bridge' | 'tunnel';
 
-/** Кто рисует локацию. `slots` — общий пул в biome.js, остальные — свой модуль. */
+/** Кто рисует локацию. `slots` — общий пул в decor/scenery.ts, остальные — свой модуль. */
 export const BIOME_DECORS = [
   'roadside',
   'slots',
@@ -50,7 +50,7 @@ export interface BiomeSign {
   subtitle: string;
 }
 
-/** Сколько процедурных щитов собирает roadside.js. Индекс в `boards` меньше этого числа. */
+/** Сколько процедурных щитов собирает roadside/textures.ts. Индекс в `boards` меньше этого числа. */
 export const PROCEDURAL_BOARDS = 9;
 
 /** Множители неба поверх времени суток. Цвета — 0xRRGGBB. */

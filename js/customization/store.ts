@@ -25,13 +25,12 @@ import {
   numberOr,
   type BikeCustomization,
   type StickerPlacement,
-  type TireOption,
   type UnlockRule,
 } from './catalog.js';
 import { getPlayerStats } from '../playerStats.js';
 import { pay } from '../wallet.js';
 import { customColors, saveGarage } from '../catalog.js';
-import { seasonPassUnlockedCosmetics } from '../seasonPass.js';
+import { seasonPassUnlockedCosmetics } from '../seasonCosmetics.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
@@ -166,9 +165,7 @@ function getAchievementLevel(id: string): number {
 /** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
 function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
   const id = typeof option === 'string' ? option : option?.id;
-  if (!id) return false;
-  const unlocked = Array.isArray(seasonPassUnlockedCosmetics) ? seasonPassUnlockedCosmetics : [];
-  return unlocked.includes(id);
+  return Boolean(id && seasonPassUnlockedCosmetics.includes(id));
 }
 
 export function isCustomizationUnlocked(
@@ -298,20 +295,6 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
   }
   G.bikeCustomization = out;
   return out;
-}
-
-function storedTireOption(bikeId: string): TireOption {
-  const raw = storageObj()[bikeId];
-  const id = raw && typeof raw === 'object' ? raw.tires : 'road';
-  return findById(TIRE_OPTIONS, id, 'road');
-}
-
-export function getTireGripMult(bikeId: string = G.selectedBikeId): number {
-  return storedTireOption(bikeId).gripMult || 1;
-}
-
-export function getTireType(bikeId: string = G.selectedBikeId): TireOption['id'] {
-  return storedTireOption(bikeId).id;
 }
 
 export function canCustomizeBike(bike: { id?: string; vType?: string } | null | undefined): boolean {

@@ -13,7 +13,7 @@ import { eco, fuelPercent, saveEco } from './store.js';
 import { renderSettings } from '../ui/settings/index.js';
 import { syncControlUi } from '../controls/ui.js';
 import { renderMainMenu } from '../ui/mainMenu.js';
-import { releaseStick } from '../input.js';
+import { releaseStick } from '../controls/state.js';
 import { bankRun, runEarnings } from '../wallet.js';
 
 const $ = G.$;

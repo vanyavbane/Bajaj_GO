@@ -20,24 +20,11 @@ import {
   roundDashBezelGroup,
 } from './models/cockpit.js';
 import { getBikeTuningRecord, selectedBike } from './catalog.js';
-
-export let dashCtx: CanvasRenderingContext2D;
+import { initPlayerMaterials } from './models/playerMaterials.js';
 
 export let yuraUnderGlowLight: THREE.PointLight;
 
-export let tankMat: THREE.MeshStandardMaterial;
-
-export let tailLightBrakeMat: THREE.MeshStandardMaterial;
-
-export let dashTex: THREE.CanvasTexture;
-
 export let bikeSpotLights: THREE.SpotLight[];
-
-export let accentMat: THREE.MeshStandardMaterial;
-
-export let playerTreadMat: THREE.MeshStandardMaterial | undefined;
-
-export let playerTireMat: THREE.MeshStandardMaterial | undefined;
 
 let parts: {
   bike: ReturnType<typeof buildMotorcycle>;
@@ -52,26 +39,7 @@ export function initBike(): void {
   G.bikeRoot = new THREE.Group();
   G.scene.add(G.bikeRoot);
 
-  tankMat = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.4 });
-  accentMat = new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 });
-  tailLightBrakeMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.4 });
-
-  // Отдельные материалы шин игрока: кастомизация меняет им map протектора,
-  // не задевая колёса трафика, кокпита и кузова.
-  playerTireMat = G.M.rubber.clone();
-  playerTreadMat = G.M.rubberDark.clone();
-  for (const m of [tankMat, accentMat, tailLightBrakeMat, playerTireMat, playerTreadMat]) {
-    m.userData.noPalette = true;
-  }
-
-  const dashCanvas = document.createElement('canvas');
-  dashCanvas.width = 512;
-  dashCanvas.height = 256;
-  const ctx = dashCanvas.getContext('2d');
-  if (!ctx) throw new Error('Нет 2D-контекста для приборной панели');
-  dashCtx = ctx;
-  dashTex = new THREE.CanvasTexture(dashCanvas);
-  dashTex.colorSpace = THREE.SRGBColorSpace;
+  initPlayerMaterials();
 
   parts = { bike: buildMotorcycle(), qute: buildQuteExterior(), pit: buildCockpits() };
 

@@ -18,7 +18,7 @@ import { selectedBike } from '../catalog.js';
 import { handleAccident } from '../economy/accident.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { placeOnRoad } from '../road.js';
-import { biomeDominant } from '../biome.js';
+import { biomeDominant } from '../biomeState.js';
 import { BIOMES } from '../engine/world/biomes.js';
 
 export let repairNextS: number;

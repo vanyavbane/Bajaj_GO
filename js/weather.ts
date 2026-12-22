@@ -5,7 +5,7 @@ import type { WeatherState } from './game-state.d.ts';
 import { G } from './state.js';
 import { playThunder, setRain } from './audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
-import { playerInTunnel } from './atmosphere.js';
+import { playerInTunnel } from './roads/roof.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');

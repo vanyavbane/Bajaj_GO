@@ -28,7 +28,7 @@ import { closeOverlayToGame, exitButton, openModal, showEcoToast } from './overl
 import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
 import { trackFuelTowCall, trackFuelTowRefusal, trackStoRepair } from '../playerStats.js';
-import { consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
+import { consumeFreeTuningToken, consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
 import {
   getBikeEffectiveStats,
   getUpgradePrice,
@@ -335,7 +335,7 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
 }
 
 function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
-  const bought = purchaseUpgrade(bike, upg);
+  const bought = purchaseUpgrade(bike, upg, () => getFreeTuningTokens() > 0 && consumeFreeTuningToken());
   if (!bought.ok) {
     renderStopTuning(`Не хватает ${rubles('missing' in bought ? bought.missing : 0)} на «${upg.shortName}»`, 'err');
     return;

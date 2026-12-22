@@ -476,8 +476,6 @@ export interface AdManagerApi {
   update: (dt: number) => void;
 }
 
-/** Состояние развилки: выбор ветки в реальном времени. */
-
 export interface BiomeTransition {
   active: boolean;
   from: number;
@@ -485,27 +483,6 @@ export interface BiomeTransition {
   t: number;
 }
 
-export interface ScenerySpin {
-  mesh: THREE.Object3D;
-  speed: number;
-}
-
-/** Один объект декора на стороне слота. Город сюда не входит. */
-export interface SceneryEntry {
-  biome: number;
-  group: THREE.Object3D;
-  meshes: THREE.Object3D[];
-  lodFar: boolean;
-  yaw: number;
-  /** Габарит в локальных осях группы, до поворота и масштаба. */
-  box: { minX: number; maxX: number; minZ: number; maxZ: number };
-  /** Лишний отступ вглубь обочины, если место есть. */
-  extra: number;
-  ds: number;
-  spin: ScenerySpin | null;
-}
-
-/** Общее состояние игры. Известные поля типизированы, остальные пока any. */
 /** Точка на дороге сети: дорога, s на ней, смещение от её оси. */
 export interface RoadAnchor {
   roadId: string;
@@ -513,6 +490,7 @@ export interface RoadAnchor {
   lat: number;
 }
 
+/** Общее состояние игры, к которому обращаются несколько модулей. */
 export interface GameState {
   $: <T extends HTMLElement = HTMLElement>(id: string) => T;
 
@@ -598,7 +576,7 @@ export interface GameState {
   /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.ts). */
   outfit: import('./outfit.js').OutfitColors;
 
-  // ---- Поля G, найденные по присваиваниям (scripts: сгенерировано, уточнять по мере работы) ----
+  /** Объекты сцены, трассы и времени суток, общие для нескольких систем. */
   bikeRoot: THREE.Group;
   bodycam: BodycamSettings;
   controlModeNotice?: string;

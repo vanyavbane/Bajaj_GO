@@ -4,7 +4,7 @@ import { box, cylinder } from '../geom.js';
 import { ARCH_GAP, addBody } from './vehicles/kit.js';
 import { plateFor } from './plate.js';
 import { mergeStatic } from '../mergeStatic.js';
-import { accentMat, tailLightBrakeMat, tankMat } from '../bike.js';
+import { accentMat, tailLightBrakeMat, tankMat } from './playerMaterials.js';
 
 export let yuraTuningGroup: THREE.Group;
 

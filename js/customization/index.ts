@@ -2,8 +2,9 @@
  * КАСТОМИЗАЦИЯ МОТОЦИКЛА: ПРИМЕНЕНИЕ, РЕДАКТОР НАКЛЕЕК И ИНИЦИАЛИЗАЦИЯ
  * -------------------------------------------------------------------------
  * Каталоги опций — catalog.ts, хранение/разблокировки — store.ts,
- * процедурные текстуры — textures.js, 3D-наклейки — stickers3d.ts.
+ * процедурные текстуры — textures.ts, 3D-наклейки — stickers3d.ts.
  * ========================================================================= */
+import type * as THREE from 'three';
 import { G } from '../state.js';
 import {
   CUSTOM_COLORS,
@@ -41,8 +42,7 @@ import {
 } from './store.js';
 import { getTreadTexture, stickerDataUrl } from './textures.js';
 import { bikeCatalog, customColors } from '../catalog.js';
-import { playerTireMat, playerTreadMat } from '../bike.js';
-import { shopPreviewStickerGroup } from '../shopPreview.js';
+import { playerTireMat, playerTreadMat } from '../models/playerMaterials.js';
 
 export let playerExhaustSmoke:
   | {
@@ -172,12 +172,16 @@ export function applyBikeCustomization(bikeId: string = G.selectedBikeId): BikeC
  * ========================================================================= */
 
 let stickerEdit: { bikeId: string; placements: StickerPlacement[]; selectedUid: string | null } | null = null;
+let previewStickerGroup: THREE.Group | null = null;
+
+/** Группа наклеек в 3D-предпросмотре магазина (ставит shopPreview.ts). */
+export function setPreviewStickerGroup(group: THREE.Group | null): void {
+  previewStickerGroup = group;
+}
 
 function syncEditingPreview(): void {
-  if (!stickerEdit) return;
-  const group = shopPreviewStickerGroup;
-  if (!group) return;
-  syncStickerGroup(group, stickerEdit.placements, stickerEdit.bikeId, stickerEdit.selectedUid);
+  if (!stickerEdit || !previewStickerGroup) return;
+  syncStickerGroup(previewStickerGroup, stickerEdit.placements, stickerEdit.bikeId, stickerEdit.selectedUid);
 }
 
 export function beginStickerEdit(bikeId: string = G.selectedBikeId): StickerPlacement[] {
@@ -273,8 +277,7 @@ export function cancelStickerEdit(): boolean {
   if (!stickerEdit) return false;
   const bikeId = stickerEdit.bikeId;
   stickerEdit = null;
-  const group = shopPreviewStickerGroup;
-  if (group) syncStickerGroup(group, getBikeCustomization(bikeId).stickers, bikeId, null);
+  if (previewStickerGroup) syncStickerGroup(previewStickerGroup, getBikeCustomization(bikeId).stickers, bikeId, null);
   return true;
 }
 

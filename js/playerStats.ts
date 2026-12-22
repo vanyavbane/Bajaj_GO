@@ -3,9 +3,9 @@ import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_DEFS, evaluateAchievements } from './achievements.js';
 import { onAchievementUnlock } from './ui/toast.js';
-import { biomeDominant } from './biome.js';
+import { biomeDominant } from './biomeState.js';
 import { ownedBikes } from './catalog.js';
-import { visitCounts } from './roads/save.js';
+import { world } from './roads/world.js';
 
 /**
  * Статистика игрока и вычисление достижений.
@@ -234,8 +234,7 @@ export function trackBiomeVisitByIndex(index: number): void {
 }
 
 function trackAllBiomeVisitsFromCounts(): void {
-  const counts = visitCounts;
-  if (!Array.isArray(counts)) return;
+  const counts = world.plan.visits;
   for (let i = 0; i < BIOMES.length; i++) {
     if ((counts[i] || 0) > 0) trackBiomeVisitByIndex(i);
   }

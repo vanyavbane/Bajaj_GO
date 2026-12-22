@@ -14,9 +14,8 @@ import { BikeColors, BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 import type { BikeStats, ColorSwatch, EffectiveStats, TuningRecord, TuningUpgrade } from './game-state.d.ts';
 import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
-import { consumeFreeTuningToken, getFreeTuningTokens } from './seasonPass.js';
 import { loadWallet, pay } from './wallet.js';
-import { getTireGripMult, getTireType } from './customization/store.js';
+import { tireOption } from './customization/catalog.js';
 
 export let ownedBikes: string[];
 
@@ -452,7 +451,8 @@ export function hasUpgradeOwned(bikeId: string, upgId: string): boolean {
 
 export function purchaseUpgrade(
   bike: BikeStats,
-  upg: TuningUpgrade
+  upg: TuningUpgrade,
+  consumeFreeToken?: () => boolean
 ): { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number } {
   const rec = getBikeTuningRecord(bike.id);
   // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
@@ -462,8 +462,7 @@ export function purchaseUpgrade(
     return { ok: true, owned: true };
   }
   // Бесплатный тюнинг из сезонного пропуска: одноразовый токен важнее денег.
-  const freeTokens = getFreeTuningTokens();
-  if (freeTokens > 0 && consumeFreeTuningToken()) {
+  if (consumeFreeToken?.()) {
     rec.owned.push(upg.id);
     rec.installed.push(upg.id);
     saveGarage();
@@ -492,8 +491,9 @@ export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): Effect
   const base = bikeCatalog.find((x) => x.id === bikeId) || bikeCatalog[0];
   const profile = resolveVehicleProfile(base);
   // Шины кастомизации влияют только множителем сцепления/отклика.
-  const tireGripMult = getTireGripMult(base.id);
-  const tireType = getTireType(base.id);
+  const tire = tireOption(G.bikeCustomization?.[base.id]?.tires);
+  const tireGripMult = tire.gripMult || 1;
+  const tireType = tire.id;
 
   // Пеший вариант не тюнингуют: ни двигателя, ни коробки, ни колёс.
   // Обычный потолок 60 км/ч и износ тоже к нему не применяются.

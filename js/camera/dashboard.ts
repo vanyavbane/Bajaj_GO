@@ -5,8 +5,8 @@ import { G } from '../state.js';
 import { applyWearToStats } from '../economy/store.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { clamp } from '../engine/math.js';
-import { frameStats } from '../loop/index.js';
-import { accentMat, dashCtx, dashTex } from '../bike.js';
+import { frameStats } from '../loop/state.js';
+import { accentMat, dashCtx, dashTex } from '../models/playerMaterials.js';
 
 const TACH_BARS = 22;
 const rad = (deg: number): number => (deg * Math.PI) / 180;

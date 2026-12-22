@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { applyBodycamValue, sanitizeBodycam } from './engine/graphics/bodycam.js';
 import {
   type DeviceHint,
-  GRAPHICS_LABELS,
   type GraphicsSettings,
   applyGraphicsValue,
   copyPreset,
@@ -12,34 +11,18 @@ import {
   sanitizeGraphics,
 } from './engine/graphics/quality.js';
 import { G } from './state.js';
-import { readStorage as readStored, writeStorage as writeStored } from './storage.js';
+import { readStorage as readStored } from './storage.js';
 import { saveGarage } from './catalog.js';
 import { syncVehicleAndCameraVisibility } from './camera/follow.js';
 import { warmShaders } from './render/warmup.js';
 import { applyMaterialTier } from './render/materialTier.js';
 import { paintEnvironment, setEnvironmentMode } from './render/environment.js';
+import { BODYCAM_KEY, publishGraphicsDerived, saveBodycam } from './render/graphicsState.js';
 import { resizeRoadReflection } from './roadReflection.js';
 import { postFx } from './postfx/index.js';
 import { sunLight } from './sky.js';
 
-export let trafficLodDistance: number;
-
-export let shadowQuality: GraphicsSettings['shadows'] | undefined;
-
-export let graphicsLabel: string;
-
-export let activeLampBudget: number;
-
-export let fogRangeScale: number;
-
-export let fogEnabled: boolean;
-
-export let decorDensityFactor: number;
-
-export let drawDistanceMeters: number;
-
 const GRAPHICS_KEY = 'bajajGO_lighting';
-const BODYCAM_KEY = 'bajajGO_bodycam';
 
 function deviceHint(): DeviceHint {
   return {
@@ -66,10 +49,6 @@ function loadGraphics(): GraphicsSettings {
 const runtime = { level: 1 };
 let shadowKey = '';
 
-export function saveBodycam(): void {
-  writeStored(BODYCAM_KEY, JSON.stringify(G.bodycam));
-}
-
 export function setBodycamValue(key: string, value: unknown): void {
   if (!applyBodycamValue(G.bodycam, key, value)) return;
   saveBodycam();
@@ -77,24 +56,9 @@ export function setBodycamValue(key: string, value: unknown): void {
   if (key === 'enabled') applyGraphics();
 }
 
-/** Производные значения нужны декору, туману и LOD даже до создания рендерера. */
-function publishDerived(draw: GraphicsSettings): void {
-  shadowQuality = draw.shadows;
-  activeLampBudget = draw.lamps;
-  trafficLodDistance = draw.lodDistance;
-  drawDistanceMeters = draw.drawDistance;
-  // Процедурный туман скрывает границу: чем дальше обзор, тем реже дымка.
-  const fogMul = (draw.fogDensity || 100) / 100;
-  fogRangeScale = draw.fog ? (560 / draw.drawDistance) * fogMul : 1000;
-  fogEnabled = !!draw.fog;
-  decorDensityFactor = draw.density === 'low' ? 0.55 : draw.density === 'medium' ? 0.8 : 1;
-  graphicsLabel =
-    GRAPHICS_LABELS[G.graphics.preset] + (G.graphics.auto && G.graphics.preset !== 'custom' ? ' · авто' : '');
-}
-
 export function applyGraphics(): void {
   const draw = effectiveGraphics(G.graphics, runtime.level);
-  publishDerived(draw);
+  publishGraphicsDerived(draw);
 
   const dpr = window.devicePixelRatio || 1;
   G.renderer.setPixelRatio(Math.min(dpr, draw.pixelRatio));
@@ -211,5 +175,5 @@ export function initGraphics(): void {
       }
     })()
   );
-  publishDerived(effectiveGraphics(G.graphics, 1));
+  publishGraphicsDerived(effectiveGraphics(G.graphics, 1));
 }

@@ -36,3 +36,18 @@ export const world: RoadWorldState = {
 export function odo(): number {
   return Number.isFinite(G.playerS) ? G.playerS : 0;
 }
+
+export interface PruneLogEntry {
+  odo: number;
+  current: string;
+  kept: string[];
+  dropped: string[];
+}
+
+/** Последние чистки сети: что выброшено и откуда. */
+export const pruneLog: PruneLogEntry[] = [];
+
+export function logPrune(entry: PruneLogEntry): void {
+  pruneLog.push(entry);
+  if (pruneLog.length > 10) pruneLog.shift();
+}

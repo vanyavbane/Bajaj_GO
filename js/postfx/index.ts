@@ -7,7 +7,6 @@ import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import { initGovernor } from '../render/governor.js';
 import { G } from '../state.js';
 import { BodycamPass } from './bodycam.js';
 import { BrightnessPass } from './brightness.js';
@@ -20,11 +19,11 @@ import { detectWeakDevice, loadVisualSettings } from './visual.js';
 import { selectedBike } from '../catalog.js';
 import { weather } from '../weather.js';
 import { clamp, smoothstep } from '../engine/math.js';
-import { frameStats } from '../loop/index.js';
+import { frameStats } from '../loop/state.js';
 import { sunBody, sunLight } from '../sky.js';
-import { playerInTunnel } from '../atmosphere.js';
+import { playerInTunnel } from '../roads/roof.js';
 
-export let postFx: import('./index.ts').PostFx;
+export let postFx: PostFx;
 
 /* ===========================================================================
  * 18. ПОСТ-ЭФФЕКТЫ: MOTION BLUR И GOD RAYS (ЛУЧИ ОТ СОЛНЦА)
@@ -184,7 +183,7 @@ function createPostFx() {
     const inFront = sunDir.dot(camDir) > 0;
     const onScreen = inFront && sunNdc.z < 1 && Math.abs(sunNdc.x) <= 1.5 && Math.abs(sunNdc.y) <= 1.5;
 
-    const inTunnel = !!playerInTunnel;
+    const inTunnel = playerInTunnel;
     const cloud = clamp(weather.cloud, 0, 1);
     const rain = clamp(weather.rain, 0, 1);
     // Ясное небо = 1, плотные тучи или дождь = 0.
@@ -268,17 +267,14 @@ function createPostFx() {
       brightnessPass.enabled = false;
       hdrPlusPass.enabled = false;
       sharpenPass.enabled = false;
-      godRaysPass.enabled = false;
-      motionBlurPass.enabled = false;
-      bodycamPass.enabled = false;
     }
 
     /* ---------- Bodycam ---------- */
     const bc = G.bodycam;
-    const walker = !!(selectedBike && isWalkerBike(selectedBike()));
-    const bcOn = postfxOn && !!(bc && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit'));
+    const walker = isWalkerBike(selectedBike());
+    const bcOn = postfxOn && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit');
     bodycamPass.enabled = bcOn;
-    if (bcOn && bc) {
+    if (bcOn) {
       bodycamPass.uniforms.uTime.value += dt;
       bodycamPass.uniforms.uDistortion.value = clamp((bc.distortion || 0) / 100, 0, 1);
       bodycamPass.uniforms.uVignette.value = clamp((bc.vignette || 0) / 100, 0, 1);
@@ -389,8 +385,4 @@ export type PostFx = ReturnType<typeof createPostFx>;
 
 export function initPostFx(): void {
   postFx = createPostFx();
-  // Регулятор — после записи postFx: на слабом устройстве он сразу
-  // снижает уровень, а applyGraphics настраивает пасы постобработки.
-  initGovernor({ weak: postFx.weak });
-  postFx.setLoadLevel(G.loadLevel);
 }

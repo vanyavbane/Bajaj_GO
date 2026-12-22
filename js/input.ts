@@ -6,29 +6,14 @@ import { startGame } from './ui/run.js';
 import { goBack } from './ui/screen.js';
 import { triggerHighBeam } from './highbeam.js';
 import { toggleCameraMode } from './camera/follow.js';
-import { stick } from './controls/state.js';
+import { placeStickKnob, releaseStick, stick } from './controls/state.js';
 
 function isDriveKey(value: string | undefined): value is DriveKey {
   return value === 'left' || value === 'right' || value === 'gas' || value === 'brake';
 }
 
 const STICK_RADIUS = 46;
-/** Палец на джойстике; null — джойстик отпущен. */
-let stickPointer: number | null = null;
-
-function placeKnob(x: number, y: number): void {
-  G.$('stick-knob').style.transform = `translate(${x}px, ${y}px)`;
-}
-
-/** Отпустить джойстик: руль в центр, газ и тормоз сняты. */
-export function releaseStick(): void {
-  stickPointer = null;
-  stick.steer = 0;
-  stick.gas = false;
-  stick.brake = false;
-  stick.held = false;
-  placeKnob(0, 0);
-}
+/** Инициализация клавиатуры, экранных кнопок, свайпа и джойстика. */
 
 export function initInput(): void {
   const $ = G.$;
@@ -140,7 +125,7 @@ export function initInput(): void {
     const scale = Math.min(1, STICK_RADIUS / mag);
     const kx = dx * scale;
     const ky = dy * scale;
-    placeKnob(kx, ky);
+    placeStickKnob(kx, ky);
     const nx = kx / STICK_RADIUS;
     const ny = ky / STICK_RADIUS;
     stick.steer = Math.abs(nx) < 0.12 ? 0 : Math.max(-1, Math.min(1, nx));
@@ -152,7 +137,7 @@ export function initInput(): void {
       if (G.controlMode !== 'stick') return;
       if (!G.started || G.ended || G.paused || G.uiModal) return;
       e.preventDefault();
-      stickPointer = e.pointerId;
+      stick.pointerId = e.pointerId;
       stick.held = true;
       try {
         stickBase.setPointerCapture(e.pointerId);
@@ -162,11 +147,11 @@ export function initInput(): void {
       applyStick(e);
     });
     stickBase.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== stickPointer) return;
+      if (e.pointerId !== stick.pointerId) return;
       applyStick(e);
     });
     const endStick = (e: PointerEvent) => {
-      if (e.pointerId === stickPointer) releaseStick();
+      if (e.pointerId === stick.pointerId) releaseStick();
     };
     stickBase.addEventListener('pointerup', endStick);
     stickBase.addEventListener('pointercancel', endStick);

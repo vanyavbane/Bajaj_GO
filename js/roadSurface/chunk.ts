@@ -31,7 +31,7 @@ import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import { DASH_LEN_M, dashCenters, markingsOf } from '../engine/road/marking.js';
 import type { Road } from '../engine/road/road.js';
 import { chunkSamples } from '../engine/road/samples.js';
-import { shoulderLats } from '../engine/road/shoulder.js';
+import { SHOULDER, shoulderLats } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import type { DecorSite } from '../game-state.d.ts';
 import { mergeStatic } from '../mergeStatic.js';
@@ -39,7 +39,6 @@ import { freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { BARRIER_BLOCK, BARRIER_STEP_M, barrierGapAt } from './barrier.js';
 import { placeOnNetwork } from '../road.js';
-import { shoulderProfile } from '../biome.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
@@ -218,7 +217,7 @@ export function buildChunk(road: Road, from: number, to: number): THREE.Group {
 
   const asphaltMat = road.kind === 'ramp' ? (chunkMats.ramp ?? G.M.road) : G.M.road;
   const guardMat = chunkMats.guard ?? G.M.chrome;
-  const sh = shoulderProfile;
+  const sh = SHOULDER;
   const noses = road.noses();
 
   for (let i = 0; i < samples.length; i++) {

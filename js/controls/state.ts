@@ -56,6 +56,8 @@ export interface StickState {
   held: boolean;
   /** Идёт ли свайп-руление на #view (перебивает наклон). */
   swipeActive: boolean;
+  /** Активный pointerId на джойстике; null — джойстик отпущен. */
+  pointerId: number | null;
 }
 
 export const stick: StickState = {
@@ -64,4 +66,20 @@ export const stick: StickState = {
   brake: false,
   held: false,
   swipeActive: false,
+  pointerId: null,
 };
+
+export function placeStickKnob(x: number, y: number): void {
+  const knob = document.getElementById('stick-knob');
+  if (knob) knob.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+/** Отпустить джойстик: руль в центр, газ и тормоз сняты. */
+export function releaseStick(): void {
+  stick.pointerId = null;
+  stick.steer = 0;
+  stick.gas = false;
+  stick.brake = false;
+  stick.held = false;
+  placeStickKnob(0, 0);
+}

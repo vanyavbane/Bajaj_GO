@@ -4,8 +4,8 @@
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
  * и настройки. Остальные экраны возвращаются сюда через renderMainMenu.
  * ========================================================================= */
-import { chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
-import { debugRestorePanel } from '../debug.js';
+import { button, chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
+import { devToolsEnabled } from '../dev-flag.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
 import { endCrashCamera } from '../camera/crash.js';
 import { resetCrash } from '../crash/index.js';
@@ -27,7 +27,7 @@ import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { renderCameraSettings } from '../camera/settings.js';
 import { closeShopPreview } from '../shopPreview.js';
-import { graphicsLabel } from '../graphics.js';
+import { graphicsLabel } from '../render/graphicsState.js';
 
 declare const __BUILD_TIME__: string | undefined;
 
@@ -96,7 +96,14 @@ export function renderMainMenu(): void {
             <span class="mm-season-label">Сезонный пропуск</span>
             <b class="mm-season-level">${season.level}/${SEASON_PASS_LEVELS}</b>
           </button>
-          ${debugRestorePanel(restoreEconomy)}
+          ${
+            devToolsEnabled()
+              ? html`<div class="mm-debug" id="debug-dock">
+                  <div class="debug-dock-title">ОТЛАДКА</div>
+                  ${button({ variant: 'compact', label: 'Восстановить статы', onClick: () => restoreEconomy() })}
+                </div>`
+              : ''
+          }
         </div>`,
       ],
       bike: hubBike({

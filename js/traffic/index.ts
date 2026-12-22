@@ -30,7 +30,7 @@ import {
 } from '../engine/traffic/oncoming.js';
 import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { riderDirection } from '../loop/ride.js';
+import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
 import { meetBike } from './contact.js';
 import {

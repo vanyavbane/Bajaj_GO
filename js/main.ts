@@ -28,6 +28,7 @@ import { initOutfit } from './outfit.js';
 import { initPlayerStats } from './playerStats.js';
 import { initPedestrians } from './pedestrians.js';
 import { initPostFx } from './postfx/index.js';
+import { initGovernor } from './render/governor.js';
 import { warmAll } from './render/warmup.js';
 import { initRepair } from './repair/index.js';
 import { initRoads } from './roads/index.js';
@@ -40,6 +41,7 @@ import { initSky } from './sky.js';
 import { initStructures } from './structures.js';
 import { initTraffic } from './traffic/index.js';
 import { initUi } from './ui/index.js';
+import { renderMainMenu } from './ui/mainMenu.js';
 import { initWeather } from './weather.js';
 import { initRoadReflection } from './roadReflection.js';
 
@@ -87,6 +89,9 @@ function boot(): void {
   initShopPreview();
   initCamera();
   initPostFx();
+  // Регулятор — после создания postFx: на слабом устройстве он сразу
+  // снижает уровень, а applyGraphics настраивает пасы постобработки.
+  initGovernor();
   applyGraphics();
   initAtmosphere();
   initLighting();
@@ -97,6 +102,7 @@ function boot(): void {
   initEconomy();
   initRepair();
   initLoop();
+  renderMainMenu();
   initDebug();
   // Отладочный стенд физики только в разработке — в прод-сборку не попадает.
   if (import.meta.env.DEV) {

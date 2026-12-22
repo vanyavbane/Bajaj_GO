@@ -7,7 +7,7 @@ export const WALKER_ID = 'runner';
 export const WALKER_MAX_SPEED_KMH = 10;
 /** Полный цикл походки — два шага (левая и правая нога). */
 export const WALKER_STRIDE_METERS = 2;
-/** Перевод цикла в `t` анимации walkPose из outfitRig.js. */
+/** Перевод цикла в `t` анимации walkPose из outfitRig.ts. */
 export const WALKER_POSE_RATE = (Math.PI * 2) / 5.2;
 export const WALKER_NO_GEAR_TEXT = '—';
 

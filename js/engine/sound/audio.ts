@@ -239,7 +239,7 @@ export function windGain(speed: number): number {
   return Math.max(0, Math.min(1, (finite(speed, 0) - 60) / 180)) * 0.6;
 }
 
-/** Ночной фон: те же границы, что у иконки «moon» в atmosfere.js. */
+/** Ночной фон: те же границы, что у иконки «moon» в atmosphere.ts. */
 export function isNightish(todCycleTime: number): boolean {
   const t = finite(todCycleTime, 0);
   return t >= 0.475 && t < 0.9;

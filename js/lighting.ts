@@ -4,16 +4,15 @@ import { G } from './state.js';
 import { weather } from './weather.js';
 import { smoothstep } from './engine/math.js';
 import { headlightBeam, headlightGlowScale, headlightVersion } from './customization/index.js';
-import { bikeSpotLights, tailLightBrakeMat } from './bike.js';
+import { bikeSpotLights } from './bike.js';
+import { tailLightBrakeMat } from './models/playerMaterials.js';
 import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
-import { moonBody, sunBody, sunLight } from './sky.js';
+import { moonBody, setNightGlowLevel, sunBody, sunLight } from './sky.js';
 import { quayLampMat } from './decor/embankment.js';
-import { shadowQuality } from './graphics.js';
+import { shadowQuality } from './render/graphicsState.js';
 import { stick } from './controls/state.js';
 import { lampHeadMat, windowLitMat } from './roadside/models.js';
-import { playerInTunnel } from './atmosphere.js';
-
-export let nightGlowLevel: number;
+import { playerInTunnel } from './roads/roof.js';
 
 /* =========================================================================
  * СВЕТ КАДРА
@@ -181,7 +180,7 @@ export function initLighting(): void {
   function updateFrameLightingImpl(): void {
     const sunY = sunBody ? sunBody.position.y : 40;
     const nightGlow = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunY);
-    nightGlowLevel = nightGlow;
+    setNightGlowLevel(nightGlow);
     const braking = !!(G.keys && (G.keys.brake || stick.brake));
     const headVersion = headlightVersion || 0;
     if (nightGlow !== litGlow || braking !== litBrake || headVersion !== litHeadVersion) {
@@ -193,6 +192,6 @@ export function initLighting(): void {
     applyHeadlights(nightGlow);
     aimSunAtPlayer();
   }
-  nightGlowLevel = 0;
+  setNightGlowLevel(0);
   updateFrameLighting = updateFrameLightingImpl;
 }

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { SHOULDER } from './engine/road/shoulder.js';
 import { BIOMES, type BiomeDef } from './engine/world/biomes.js';
 import { G } from './state.js';
 import { trackBiomeVisitByIndex } from './playerStats.js';
@@ -8,16 +7,7 @@ import { updateLiveDecor } from './decor/live.js';
 import { resetMegaStructures } from './structures.js';
 import { resetCableBridge, updateCableBridge } from './decor/cableBridge.js';
 import { updateEmbankment } from './decor/embankment.js';
-import type { BiomeTransition } from './game-state.d.ts';
-import type { ShoulderProfile } from './engine/road/shoulder.js';
-
-export let shoulderProfile: ShoulderProfile;
-
-export let biomeTransition: BiomeTransition | null;
-
-export let biomeDominant: number;
-
-export let junctionView: 0 | 1;
+import { setBiomeState } from './biomeState.js';
 
 /* =========================================================================
  * БИОМЫ: ДЕКОР, НЕБО, БАННЕРЫ
@@ -154,17 +144,18 @@ export function updateBiome(dt: number): void {
   G.roads.step(dt);
   const mix = G.roads.route.biome(G.playerS);
   const dominant = mix.t < 0.5 ? mix.from : mix.to;
-  biomeDominant = dominant;
-  biomeTransition = {
-    active: G.started && !G.ended && mix.from !== mix.to && mix.t > 0.001 && mix.t < 0.999,
-    from: mix.from,
-    to: mix.to,
-    t: mix.t,
-  };
-
   // У развязки туман реже: с подъезда и с моста видно шоссе B.
   const ix = G.roads.interchange();
-  junctionView = ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0;
+  setBiomeState(
+    dominant,
+    {
+      active: G.started && !G.ended && mix.from !== mix.to && mix.t > 0.001 && mix.t < 0.999,
+      from: mix.from,
+      to: mix.to,
+      t: mix.t,
+    },
+    ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0
+  );
 
   updateTerrainTint(G.roads.weights(G.playerS));
   updateSplitBanner(splitInfo());
@@ -212,8 +203,6 @@ export function onBiomeEntered(biome: number): void {
 
 /* ---------- Инициализация ---------- */
 export function initBiome(): void {
-  shoulderProfile = SHOULDER;
-  junctionView = 0;
-  biomeTransition = { active: false, from: 0, to: 0, t: 0 };
+  setBiomeState(0, { active: false, from: 0, to: 0, t: 0 }, 0);
   G.laneAssistTarget = null;
 }

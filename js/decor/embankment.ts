@@ -19,8 +19,8 @@ import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
 import { hash01 } from './place.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
-import { playerInTunnel } from '../atmosphere.js';
-import { nightGlowLevel } from '../lighting.js';
+import { playerInTunnel } from '../roads/roof.js';
+import { nightGlowLevel } from '../sky.js';
 
 export let quayLampMat: THREE.MeshLambertMaterial;
 

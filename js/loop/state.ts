@@ -1,0 +1,53 @@
+/* =========================================================================
+ * ЦИКЛ: СОСТОЯНИЕ КАДРА
+ * -------------------------------------------------------------------------
+ * Телеметрия шага заезда и эффективные характеристики текущего кадра.
+ * Пишет цикл (loop/index.ts, loop/ride.ts), читают камера, трафик, пост-эффекты.
+ * ========================================================================= */
+import type { LaneDirection } from '../engine/road/lanes.js';
+import type { WorldContact } from '../engine/world/surface.js';
+import type { EffectiveStats } from '../game-state.d.ts';
+import { G } from '../state.js';
+
+/** Телеметрия шага заезда: крен, занос, тяга, сцепление с дорогой. */
+export interface MotionState {
+  /** Физический угол заклада мотоцикла в поворот (рад, >0 — вправо). */
+  leanAngle: number;
+  /** Боковое ускорение (центробежное + перестроение), м/с². */
+  latAccel: number;
+  /** Угол срыва заднего колеса (рад, >0 — хвост вправо). */
+  rearSlipAngle: number;
+  /** Таймер активного подскальзывания, с. */
+  slideTimer: number;
+  swayEnergy: number;
+  /** Сила воздушного мешка (слипстрима), 0…1. */
+  draft: number;
+  tireSlip: number;
+  tractionRatio: number;
+  isBraking: boolean;
+  /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
+  worldContact?: WorldContact;
+}
+
+export const motion: MotionState = {
+  leanAngle: 0,
+  latAccel: 0,
+  rearSlipAngle: 0,
+  slideTimer: 0,
+  swayEnergy: 0,
+  draft: 0,
+  tireSlip: 0,
+  tractionRatio: 1,
+  isBraking: false,
+};
+
+export let frameStats: EffectiveStats | null = null;
+
+export function setFrameStats(stats: EffectiveStats | null): void {
+  frameStats = stats;
+}
+
+/** Байк по ходу своей полосы или на встречной: встречная даёт двойные очки. */
+export function riderDirection(): LaneDirection {
+  return G.roads.directionAt(G.playerS, G.laneOffset);
+}

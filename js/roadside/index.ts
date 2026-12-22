@@ -17,14 +17,9 @@ import { buildRoadsideModels } from './models.js';
 import { buildRoadsideSlots } from './slots.js';
 import { buildRoadsideTextures } from './textures.js';
 import { weather } from '../weather.js';
-import { activeLampBudget } from '../graphics.js';
-import { lampLights, MAX_ACTIVE_LAMPS } from '../sky.js';
+import { activeLampBudget } from '../render/graphicsState.js';
+import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../sky.js';
 import { AdManager } from '../ads/index.js';
-import { nightGlowLevel } from '../lighting.js';
-
-export let SLOT_STEP: number;
-
-export let NUM_ROADSIDE_SLOTS: number;
 
 /** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
 export let updateRoadside: () => void = () => {
@@ -33,8 +28,6 @@ export let updateRoadside: () => void = () => {
 
 export function initRoadside() {
   const { billboardTextures, biomeSignTextures, billboardIndexByBiome } = buildRoadsideTextures();
-  NUM_ROADSIDE_SLOTS = 24;
-  SLOT_STEP = 20;
   G.roadsideSlots = [];
   const models = buildRoadsideModels(billboardTextures);
   buildRoadsideSlots(models, biomeSignTextures);

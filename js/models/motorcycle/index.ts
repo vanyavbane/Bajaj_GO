@@ -30,7 +30,7 @@ import {
   buildWheelStyle,
 } from './parts.js';
 import { BIKE_SPECS } from './specs.js';
-import { playerTireMat, playerTreadMat } from '../../bike.js';
+import { playerTireMat, playerTreadMat } from '../playerMaterials.js';
 
 /**
  * Мотоциклы игрока: двенадцать версий на общих колёсах.

@@ -16,14 +16,12 @@ import {
   type SeasonPassState,
   type SeasonReward,
 } from './engine/economy/seasonPass.js';
-import { SEASON_STICKER_IDS, getSeasonSticker } from './seasonCosmetics.js';
+import { SEASON_STICKER_IDS, getSeasonSticker, setSeasonPassUnlockedCosmetics } from './seasonCosmetics.js';
 import { G } from './state.js';
 import { showToast } from './ui/toast.js';
 import { readJsonStorage, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
 import { saveBikeCustomization } from './customization/store.js';
-
-export let seasonPassUnlockedCosmetics: string[];
 
 export { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES };
 
@@ -44,7 +42,7 @@ function saveState(): void {
 }
 
 function syncUnlockedCosmetics(): void {
-  seasonPassUnlockedCosmetics = state.unlockedCosmetics.slice();
+  setSeasonPassUnlockedCosmetics(state.unlockedCosmetics.slice());
 }
 
 function grantReward(reward: SeasonReward): void {

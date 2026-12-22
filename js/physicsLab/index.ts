@@ -11,7 +11,7 @@ import { G } from '../state.js';
 import { weather } from '../weather.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { startGame } from '../ui/run.js';
-import { motion } from '../loop/ride.js';
+import { motion } from '../loop/state.js';
 import { html, live, render } from '@bajajgo/design';
 
 interface SliderDef {

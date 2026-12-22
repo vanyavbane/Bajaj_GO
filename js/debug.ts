@@ -1,4 +1,3 @@
-import { type Html, button, html } from '@bajajgo/design';
 import { ambulanceSnapshot, resetAmbulance, startAmbulance } from './ambulance/index.js';
 import { devToolsEnabled } from './dev-flag.js';
 import { closeOverlayToGame } from './economy/overlay.js';
@@ -31,9 +30,9 @@ import { exitPool } from './economy/stops/index.js';
 import { frameProfile, renderFrame } from './render/frame.js';
 import { syncVehicleAndCameraVisibility, toggleCameraMode } from './camera/follow.js';
 import { START_LANE } from './roads/drive.js';
-import { biomeDominant, biomeTransition } from './biome.js';
+import { biomeDominant, biomeTransition } from './biomeState.js';
 import { tilt } from './controls/state.js';
-import { visitCounts } from './roads/save.js';
+import { world } from './roads/world.js';
 
 type KeyName = 'left' | 'right' | 'gas' | 'brake';
 
@@ -55,23 +54,7 @@ function vec(v: Vec3Like | null | undefined): { x: number; y: number; z: number 
   return { x: round(v.x), y: round(v.y), z: round(v.z) };
 }
 
-/**
- * Плашка отладки в главном меню — под сезонным пропуском. Только в разработке
- * и по `?debug`: «Восстановить статы» бесплатно заправляет и чинит байк, у
- * игроков её быть не должно.
- */
-export function debugRestorePanel(restore: () => void): Html {
-  if (!devToolsEnabled()) return '';
-  return html`<div class="mm-debug" id="debug-dock">
-    <div class="debug-dock-title">ОТЛАДКА</div>
-    ${button({ variant: 'compact', label: 'Восстановить статы', onClick: () => restore() })}
-  </div>`;
-}
-
-/**
- * Снимок сцены на window.__bajaj — только в разработке и по `?debug`.
- * Кнопка восстановления статов живёт в главном меню (debugRestorePanel).
- */
+/** Снимок сцены на window.__bajaj — только в разработке и по `?debug`. */
 export function initDebug(): void {
   if (!devToolsEnabled()) return;
 
@@ -161,7 +144,7 @@ export function initDebug(): void {
         current: G.currentBiome,
         dominant: biomeDominant,
         transition: biomeTransition || null,
-        visits: Array.isArray(visitCounts) ? visitCounts.slice() : null,
+        visits: world.plan.visits.slice(),
       },
       road: roadState(),
       repair: repairSnapshot(),

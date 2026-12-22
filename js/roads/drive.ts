@@ -12,7 +12,7 @@ import { G } from '../state.js';
 import { trackRampChoice } from '../playerStats.js';
 import { dominant } from './biomes.js';
 import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S, SAVE_EVERY_S } from './config.js';
-import { logPrune } from './debug.js';
+import { logPrune } from './world.js';
 import { rightmostWith } from './lanes.js';
 import { noteBiome, persist } from './save.js';
 import { odo, world } from './world.js';

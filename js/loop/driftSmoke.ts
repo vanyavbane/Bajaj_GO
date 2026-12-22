@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { fxRandom } from '../engine/random.js';
 import { G } from '../state.js';
-import { driftSmoke } from './index.js';
 
-export type DriftSmokeParticle = THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+type DriftSmokeParticle = THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+
+const driftSmoke: DriftSmokeParticle[] = [];
 
 const _back = new THREE.Vector3();
 const _right = new THREE.Vector3();

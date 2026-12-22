@@ -8,25 +8,10 @@
  * ========================================================================= */
 import { G } from '../state.js';
 import { interchange } from './junctions.js';
-import { world } from './world.js';
+import { pruneLog, world } from './world.js';
 import { roadEdgeMax, roadEdgeMin } from './drive.js';
 
-export interface PruneLogEntry {
-  odo: number;
-  current: string;
-  kept: string[];
-  dropped: string[];
-}
-
 const round = (v: number, k = 1): number => Math.round(v * 10 ** k) / 10 ** k;
-
-/** Последние чистки сети: что выброшено и откуда. */
-export const pruneLog: PruneLogEntry[] = [];
-
-export function logPrune(entry: PruneLogEntry): void {
-  pruneLog.push(entry);
-  if (pruneLog.length > 10) pruneLog.shift();
-}
 
 export function snapshot() {
   const { net, route, ride } = world;

@@ -13,9 +13,8 @@ import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/
 import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
 import { footfallSide, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
-import type { LaneDirection } from '../engine/road/lanes.js';
 import { BIOMES } from '../engine/world/biomes.js';
-import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
+import { worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { tickSeasonPass } from '../seasonPass.js';
 import { noteEdge, tickRunStats } from '../runStats.js';
@@ -37,52 +36,16 @@ import { tickEconomy } from '../economy/index.js';
 import { LIMP_MAX_SPEED } from '../economy/catalog.js';
 import { clamp, lerp } from '../engine/math.js';
 import { ROAD_EDGE, roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
-import { biomeTransition } from '../biome.js';
+import { biomeTransition } from '../biomeState.js';
 import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
 import { stick, tilt } from '../controls/state.js';
-
-/** Телеметрия шага заезда: крен, занос, тяга, сцепление с дорогой. Пишет simulateRun, читают поза и лаборатория физики. */
-export interface MotionState {
-  /** Физический угол заклада мотоцикла в поворот (рад, >0 — вправо). */
-  leanAngle: number;
-  /** Боковое ускорение (центробежное + перестроение), м/с². */
-  latAccel: number;
-  /** Угол срыва заднего колеса (рад, >0 — хвост вправо). */
-  rearSlipAngle: number;
-  /** Таймер активного подскальзывания, с. */
-  slideTimer: number;
-  swayEnergy: number;
-  /** Сила воздушного мешка (слипстрима), 0…1. */
-  draft: number;
-  tireSlip: number;
-  tractionRatio: number;
-  isBraking: boolean;
-  /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
-  worldContact?: WorldContact;
-}
-
-export const motion: MotionState = {
-  leanAngle: 0,
-  latAccel: 0,
-  rearSlipAngle: 0,
-  slideTimer: 0,
-  swayEnergy: 0,
-  draft: 0,
-  tireSlip: 0,
-  tractionRatio: 1,
-  isBraking: false,
-};
+import { motion, riderDirection } from './state.js';
 
 const $ = G.$;
 let oncomingShown = false;
 let medianCooldown = 0;
-
-/** Байк по ходу своей полосы или на встречной: встречная даёт двойные очки. */
-export function riderDirection(): LaneDirection {
-  return G.roads.directionAt(G.playerS, G.laneOffset);
-}
 
 export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: EffectiveStats): void {
   const prevSpeed = G.speed;
@@ -226,7 +189,7 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
     const nextWalker = stepWalker(G.walkerStep, forwardMeters);
     const previousFootfalls = G.walkerStep && Number.isFinite(G.walkerStep.footfalls) ? G.walkerStep.footfalls : 0;
     for (let i = previousFootfalls; i < nextWalker.footfalls; i += 1) {
-      if (G.audio && G.audio.playFootstep) G.audio.playFootstep(footfallSide(i));
+      G.audio.playFootstep(footfallSide(i));
     }
     G.walkerStep = nextWalker;
     if (bikeThirdPersonRig) {

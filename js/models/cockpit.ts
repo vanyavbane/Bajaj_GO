@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { box, cylinder, plane } from '../geom.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
-import { accentMat, dashTex, tankMat } from '../bike.js';
+import { accentMat, dashTex, tankMat } from './playerMaterials.js';
 import { windowLitMat } from '../roadside/models.js';
 
 export let roundDashBezelGroup: THREE.Group;

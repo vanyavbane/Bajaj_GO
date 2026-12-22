@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import type { RoadsideSlot } from '../game-state.js';
 import { G } from '../state.js';
 import type { RoadsideModels } from './models.js';
-import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from './index.js';
+
+export const NUM_ROADSIDE_SLOTS = 24;
+export const SLOT_STEP = 20;
 
 /** Создаёт слоты и кладёт их в G.roadsideSlots. */
 export function buildRoadsideSlots(

@@ -7,7 +7,7 @@
 import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
 import { dom } from './dom.js';
-import { releaseStick } from '../input.js';
+import { releaseStick } from './state.js';
 
 let hintTimer = 0;
 let lastOverlayVisible: boolean | null = null;

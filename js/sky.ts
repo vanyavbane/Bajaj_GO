@@ -15,7 +15,15 @@ export let lampLights: THREE.PointLight[];
 
 export let hemiLight: THREE.HemisphereLight;
 
-export let MAX_ACTIVE_LAMPS: number;
+/** Пул фонарей рассчитан на МКАД: шесть ближайших источников, вне его бюджет урезается настройками графики. */
+export const MAX_ACTIVE_LAMPS = 6;
+
+/** Уровень ночной подсветки (0 — день, 1 — ночь или тоннель; пишет lighting.ts). */
+export let nightGlowLevel = 0;
+
+export function setNightGlowLevel(value: number): void {
+  nightGlowLevel = value;
+}
 
 export function initSky(): void {
   /* =========================================================================
@@ -100,9 +108,6 @@ export function initSky(): void {
 
   initClouds();
 
-  // Пул фонарей рассчитан на МКАД: шесть ближайших источников, вне его
-  // бюджет урезается настройками графики до 4.
-  MAX_ACTIVE_LAMPS = 6;
   lampLights = [];
   for (let i = 0; i < MAX_ACTIVE_LAMPS; i++) {
     const pl = new THREE.PointLight(0xffb74d, 0, 28, 1.7);

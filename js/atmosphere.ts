@@ -6,11 +6,10 @@ import { weather } from './weather.js';
 import { clamp, lerp, smoothstep } from './engine/math.js';
 import { paintEnvironment } from './render/environment.js';
 import { cloudMat, cloudNodes, stormCloudGroup, stormCloudMat, stormClouds, syncCloudInstances } from './clouds.js';
-import { junctionView } from './biome.js';
-import { fogEnabled, fogRangeScale } from './graphics.js';
+import { junctionView } from './biomeState.js';
+import { fogEnabled, fogRangeScale } from './render/graphicsState.js';
+import { setPlayerInTunnel } from './roads/roof.js';
 import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight } from './sky.js';
-
-export let playerInTunnel: boolean;
 
 export let todIsNight: boolean;
 
@@ -214,7 +213,7 @@ export function initAtmosphere(): void {
     }
     const roof = G.roads.roof(playerS);
     const shade = shortTunnel ? 1 : roof;
-    playerInTunnel = shade > 0.45;
+    setPlayerInTunnel(shade > 0.45);
 
     // В тоннеле дождь не идёт (крыша/потолок), но влажность на выезде гасим плавно через weather.
     const wcRaw = clamp(weather.cloud, 0, 1);

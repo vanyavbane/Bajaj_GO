@@ -37,7 +37,7 @@ import { resetMegaStructures, resetRamps } from '../structures.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { START_LANE } from '../roads/drive.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
-import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/index.js';
+import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/slots.js';
 import { bankRun } from '../wallet.js';
 
 /** Сколько первых заездов показывать подсказки управления. */

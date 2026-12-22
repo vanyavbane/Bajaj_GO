@@ -12,7 +12,7 @@ import {
 import { SIDES, arcFender, beam, bx, cl, torus, tube } from './kit.js';
 import { tankBox } from './specs.js';
 import { plateFor } from '../plate.js';
-import { accentMat, tailLightBrakeMat, tankMat } from '../../bike.js';
+import { accentMat, tailLightBrakeMat, tankMat } from '../playerMaterials.js';
 
 /**
  * Рама, мотор, вилка, бак, сиденье и руль одной версии. Всё, что крепится к

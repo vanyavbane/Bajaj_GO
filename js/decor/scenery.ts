@@ -263,7 +263,7 @@ function buildVariant(biome: number, variant: number): BuiltVariant {
   if (id === 'field') return buildFieldVariant(variant);
   if (id === 'mkad') return buildMkadVariant(variant);
   throw new Error(
-    `Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в roadside.js`
+    `Для биома «${id || biome}» нет слота: лес, горы и набережная строятся своими модулями, город — в decor/city.ts`
   );
 }
 

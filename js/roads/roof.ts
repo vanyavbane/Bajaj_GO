@@ -25,6 +25,13 @@ export function shellAt(road: Road, s: number): number {
   return weight > 0 && !G.roads.net.inJunction(road, s, JUNCTION_GAP_M) ? weight : 0;
 }
 
+/** Находится ли байк сейчас под сводом тоннеля (обновляет atmosphere.ts). */
+export let playerInTunnel = false;
+
+export function setPlayerInTunnel(value: boolean): void {
+  playerInTunnel = value;
+}
+
 /** Насколько точка маршрута под сводом: 0 — открытое небо, 1 — глубоко в тоннеле. У портала меняется плавно. */
 export function roof(s: number): number {
   let sum = 0;

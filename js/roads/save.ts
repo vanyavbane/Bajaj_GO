@@ -12,8 +12,6 @@ import { readStorage as readRawStorage, writeJsonStorage } from '../storage.js';
 import { world } from './world.js';
 import { onBiomeEntered } from '../biome.js';
 
-export let visitCounts: number[];
-
 const LEGACY_KEYS = {
   currentBiome: 'bajajGO_currentBiome',
   visitCounts: 'bajajGO_visitCounts',
@@ -43,7 +41,6 @@ export function loadPlan(): void {
   plan.visits = saved.visits.some((n) => n > 0) ? saved.visits : visitAfter(saved.visits, saved.biome);
   plan.odometer = saved.odometer;
   G.currentBiome = plan.biome;
-  visitCounts = plan.visits;
 }
 
 export function persist(): void {
@@ -57,7 +54,6 @@ export function noteBiome(here: number): void {
   plan.biome = here;
   plan.visits = visitAfter(plan.visits, here);
   G.currentBiome = here;
-  visitCounts = plan.visits;
   onBiomeEntered(here);
   persist();
 }

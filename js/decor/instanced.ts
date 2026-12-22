@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { G } from '../state.js';
 import { DECOR_NEAR_M } from './limits.js';
-import { decorDensityFactor, drawDistanceMeters } from '../graphics.js';
+import { decorDensityFactor, drawDistanceMeters } from '../render/graphicsState.js';
 
 interface KindEntry {
   mesh: THREE.InstancedMesh;

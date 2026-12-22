@@ -13,10 +13,11 @@ import { postFx } from '../postfx/index.js';
 let gov = createGovernor(1);
 
 /** Стартовый уровень: слабое устройство начинает с 0.5. */
-export function initGovernor(opts: { weak?: boolean } = {}): void {
-  gov = createGovernor(opts.weak ? 0.5 : 1);
+export function initGovernor(): void {
+  gov = createGovernor(postFx.weak ? 0.5 : 1);
   G.loadLevel = gov.level;
   setGraphicsLoad(gov.level);
+  postFx.setLoadLevel(gov.level);
 }
 
 /** Шаг на кадр. Возвращает новый уровень, если он сменился. */

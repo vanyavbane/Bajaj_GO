@@ -23,7 +23,8 @@ import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
 import { stepCrash } from '../crash/index.js';
 import { crash } from '../crash/state.js';
-import { riderDirection, simulateRun } from './ride.js';
+import { simulateRun } from './ride.js';
+import { riderDirection, setFrameStats } from './state.js';
 import { applyWearToStats } from '../economy/store.js';
 import { updateTraffic } from '../traffic/index.js';
 import { tickFeed, tickJumpParticles, slowMoFactor, updateSlowMo } from '../effects.js';
@@ -32,7 +33,6 @@ import { updateTilt } from '../controls/frame.js';
 import { updateStops } from '../economy/stops/index.js';
 import { updateDeliveryMarker } from '../economy/orders.js';
 import { updateWeather } from '../weather.js';
-import { renderMainMenu } from '../ui/mainMenu.js';
 import { updateRepair } from '../repair/index.js';
 import { updateEcoHud } from '../economy/index.js';
 import { renderFrame } from '../render/frame.js';
@@ -46,15 +46,9 @@ import { updateRoadside } from '../roadside/index.js';
 import { updateFrameLighting } from '../lighting.js';
 import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
 import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
-import type { EffectiveStats } from '../game-state.d.ts';
 import { postFx } from '../postfx/index.js';
 import { stick } from '../controls/state.js';
 import { AdManager } from '../ads/index.js';
-import type { DriftSmokeParticle } from './driftSmoke.js';
-
-export let driftSmoke: DriftSmokeParticle[];
-
-export let frameStats: EffectiveStats | null;
 
 const $ = G.$;
 
@@ -153,7 +147,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   const effStats = getBikeEffectiveStats(bike.id);
   // У пешего варианта нет двигателя: износ не должен поднимать его максималку до 45 км/ч.
   if (!isWalker) applyWearToStats(effStats);
-  frameStats = effStats;
+  setFrameStats(effStats);
   const { profile } = effStats;
 
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
@@ -206,9 +200,6 @@ function frame(now: number, realDt: number, draw: boolean): void {
 
 export function initLoop(): void {
   G.stunt = G.stunt || blankStuntState();
-  driftSmoke = driftSmoke || [];
-
-  renderMainMenu();
 
   addEventListener('resize', () => {
     G.camera.aspect = innerWidth / innerHeight;
