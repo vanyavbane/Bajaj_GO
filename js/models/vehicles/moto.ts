@@ -3,14 +3,14 @@
  * -------------------------------------------------------------------------
  * Переиспользует геометрию мотоциклов игрока (models/motorcycle/*) и риг
  * райдера (outfitRig.ts) с упрощением и склейкой в минимум draw calls.
- * Цвета байка и экипировки райдера переключаются при респавне через
- * кэшированные материалы без аллокаций.
+ * Цвета байка и экипировки райдера при респавне пишутся в вершины их зон.
  * ========================================================================= */
 import * as THREE from 'three';
 import { AXLE_Y, BIKE_FRAMES, FRONT_TIRE_R, REAR_TIRE_R, forkZ, gripOf } from '../../engine/ride/bikeFrame.js';
 import { MOTO_RIDER_COLORS, type MotoRiderPalette, TRAFFIC_MOTO_COLORS } from '../../engine/traffic/moto.js';
 import { mergeStatic } from '../../mergeStatic.js';
 import { HIPS_Y, type OutfitParts, type RideSeat, buildDetailedRider } from '../../outfitRig.js';
+import { repaintZone } from '../../render/palette.js';
 import { G } from '../../state.js';
 import { cl } from '../motorcycle/kit.js';
 import {
@@ -36,7 +36,6 @@ import {
   b,
   drlMat,
   headMat,
-  paint,
   tailMat,
 } from './kit.js';
 
@@ -50,30 +49,20 @@ const WHEEL_STYLE_DEFS: Record<string, WheelStyleOpts> = {
   cruiser5: { spokes: 5, spokeW: 0.075, spokeD: 0.15, disc: true, perf: true, whitewall: true },
 };
 
-/* ---------- кэшированные материалы перекраски (0 аллокаций при спавне) ---------- */
+/* ---------- перекраска при спавне ---------- */
 
-type RiderMatRole = 'helmet' | 'jacket' | 'pants' | 'stripe';
+const zone = (roughness: number, metalness: number) => new THREE.MeshStandardMaterial({ roughness, metalness });
 
-const RIDER_MAT_PARAMS: Record<RiderMatRole, { roughness: number; metalness: number }> = {
-  helmet: { roughness: 0.32, metalness: 0.18 },
-  jacket: { roughness: 0.72, metalness: 0.06 },
-  pants: { roughness: 0.78, metalness: 0.05 },
-  stripe: { roughness: 0.45, metalness: 0.15 },
+/** Зоны, которым при каждом появлении дают новый цвет. В кадре этих материалов нет: цвет уходит в вершины. */
+const ZONES = {
+  bike: zone(0.34, 0.35),
+  helmet: zone(0.32, 0.18),
+  jacket: zone(0.72, 0.06),
+  pants: zone(0.78, 0.05),
+  stripe: zone(0.45, 0.15),
 };
-
-const riderMatCache = new Map<string, THREE.MeshStandardMaterial>();
-
-function cachedRiderMat(role: RiderMatRole, hex: number): THREE.MeshStandardMaterial {
-  const key = `${role}:${hex}`;
-  let mat = riderMatCache.get(key);
-  if (!mat) {
-    const p = RIDER_MAT_PARAMS[role];
-    mat = new THREE.MeshStandardMaterial({ color: hex, roughness: p.roughness, metalness: p.metalness });
-    mat.userData.noPalette = true;
-    riderMatCache.set(key, mat);
-  }
-  return mat;
-}
+const ZONE_SET: ReadonlySet<THREE.Material> = new Set(Object.values(ZONES));
+const color = new THREE.Color();
 
 /** Общие неизменяемые материалы экипировки райдеров трафика. */
 let sharedRiderBase: Pick<OutfitParts, 'visorMat' | 'bootsMat' | 'gloveMat' | 'soleMat' | 'skinMat'> | null = null;
@@ -97,21 +86,12 @@ function getSharedRiderBase() {
   return sharedRiderBase;
 }
 
-function sentinelMat(color: number): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 });
-  m.userData.noPalette = true;
-  return m;
-}
-
 export interface MotoExtras {
   riderGroup: THREE.Group;
   riderSeatPos: THREE.Vector3;
   riderSeatQuat: THREE.Quaternion;
-  bikePaintMeshes: THREE.Mesh[];
-  riderHelmetMeshes: THREE.Mesh[];
-  riderJacketMeshes: THREE.Mesh[];
-  riderPantsMeshes: THREE.Mesh[];
-  riderStripeMeshes: THREE.Mesh[];
+  /** Меши с перекрашиваемыми зонами: байк, гонщик и дальний силуэт. */
+  painted: THREE.Mesh[];
 }
 
 export interface MotoBuildResult {
@@ -128,28 +108,18 @@ function buildTrafficMotoWheel(radius: number, width: number, styleOpts: WheelSt
   return spin;
 }
 
-/** Перекрасить байк и экипировку райдера трафика из кэша материалов (0 аллокаций). */
+/** Перекрасить байк и экипировку райдера: меняются только цвета вершин в его зонах. */
 export function applyMotoColors(
-  model: {
-    bikePaintMeshes?: THREE.Mesh[];
-    riderHelmetMeshes?: THREE.Mesh[];
-    riderJacketMeshes?: THREE.Mesh[];
-    riderPantsMeshes?: THREE.Mesh[];
-    riderStripeMeshes?: THREE.Mesh[];
-  },
+  model: { painted?: readonly THREE.Mesh[] },
   bikeHex: number,
   rider: MotoRiderPalette
 ): void {
-  const bikeMat = paint(bikeHex);
-  const helmetMat = cachedRiderMat('helmet', rider.helmet);
-  const jacketMat = cachedRiderMat('jacket', rider.jacket);
-  const pantsMat = cachedRiderMat('pants', rider.pants);
-  const stripeMat = cachedRiderMat('stripe', rider.stripe);
-  if (model.bikePaintMeshes) for (const m of model.bikePaintMeshes) m.material = bikeMat;
-  if (model.riderHelmetMeshes) for (const m of model.riderHelmetMeshes) m.material = helmetMat;
-  if (model.riderJacketMeshes) for (const m of model.riderJacketMeshes) m.material = jacketMat;
-  if (model.riderPantsMeshes) for (const m of model.riderPantsMeshes) m.material = pantsMat;
-  if (model.riderStripeMeshes) for (const m of model.riderStripeMeshes) m.material = stripeMat;
+  const colors = { ...rider, bike: bikeHex };
+  for (const mesh of model.painted ?? []) {
+    for (const key of ['bike', 'helmet', 'jacket', 'pants', 'stripe'] as const) {
+      repaintZone(mesh, ZONES[key], color.setHex(colors[key]));
+    }
+  }
 }
 
 export function buildMoto(kit: VehicleKit): MotoBuildResult {
@@ -201,12 +171,11 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
   buildSeatTail(bikeBody, spec, frame);
   buildBars(bikeBody, spec, frame);
 
-  const bikePaintMarker = sentinelMat(TRAFFIC_MOTO_COLORS[idx % TRAFFIC_MOTO_COLORS.length]!);
   const bikeAccentMarker = G.M.metalDark;
 
   bikeBody.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || Array.isArray(obj.material)) return;
-    if (obj.material === tankMat) obj.material = bikePaintMarker;
+    if (obj.material === tankMat) obj.material = ZONES.bike;
     else if (obj.material === accentMat) obj.material = bikeAccentMarker;
     else if (obj.material === tailLightBrakeMat) obj.material = tailMat;
     else if (obj.material === G.M.headlightMat) obj.material = headMat;
@@ -214,14 +183,9 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
     else if (obj.material === G.M.amberMat) obj.material = amberMat;
   });
 
-  // Склеиваем статический кузов байка: все детали краски соберутся в 1 меш (noPalette),
-  // остальные детали — в общие palette-меши.
-  mergeStatic(bikeBody, { palette: true, glow: true });
-
-  const bikePaintMeshes: THREE.Mesh[] = [];
-  bikeBody.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && obj.material === bikePaintMarker) bikePaintMeshes.push(obj);
-  });
+  // Весь байк — один меш, гонщик — ещё один (его выбрасывает из седла) и визор.
+  const merge = { palette: 'all', zones: ZONE_SET } as const;
+  mergeStatic(bikeBody, merge);
 
   // Ореол фары для моргания встречки и ночи + поворотники.
   const headZ = forkZ(frame, 0.93) - 0.25;
@@ -233,16 +197,12 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
 
   // Райдер: свой набор перекрашиваемых материалов, фиксированная посадка и склейка.
   const baseMats = getSharedRiderBase();
-  const helmetMarker = sentinelMat(0xffffff);
-  const jacketMarker = sentinelMat(0x222222);
-  const pantsMarker = sentinelMat(0x1a1e24);
-  const stripeMarker = sentinelMat(0xd9363e);
   const riderParts: OutfitParts = {
     ...baseMats,
-    helmetMat: helmetMarker,
-    jacketMat: jacketMarker,
-    pantsMat: pantsMarker,
-    stripeMat: stripeMarker,
+    helmetMat: ZONES.helmet,
+    jacketMat: ZONES.jacket,
+    pantsMat: ZONES.pants,
+    stripeMat: ZONES.stripe,
   };
 
   const rig = buildDetailedRider(riderParts);
@@ -272,46 +232,33 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
   }
   rig.applyRide(seat);
 
-  // Склеиваем геометрию райдера: каждая перекрашиваемая зона (шлем/куртка/штаны/полоса)
-  // становится 1 мешем, остальная мелочь (боты/перчатки/щитки/визор) — 2–3 palette-мешами.
-  mergeStatic(riderGroup, { palette: true });
-
-  const riderHelmetMeshes: THREE.Mesh[] = [];
-  const riderJacketMeshes: THREE.Mesh[] = [];
-  const riderPantsMeshes: THREE.Mesh[] = [];
-  const riderStripeMeshes: THREE.Mesh[] = [];
-  riderGroup.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    if (obj.material === helmetMarker) riderHelmetMeshes.push(obj);
-    else if (obj.material === jacketMarker) riderJacketMeshes.push(obj);
-    else if (obj.material === pantsMarker) riderPantsMeshes.push(obj);
-    else if (obj.material === stripeMarker) riderStripeMeshes.push(obj);
-  });
+  mergeStatic(riderGroup, merge);
 
   // Дальний LOD: узкий силуэт байка и райдера + одна фара и один задний фонарь.
-  const loTank = b(loDetail, 0.52, 0.42, 1.35, bikePaintMarker, 0, 0.78, -0.05, true);
-  bikePaintMeshes.push(loTank);
+  b(loDetail, 0.52, 0.42, 1.35, ZONES.bike, 0, 0.78, -0.05, true);
   b(loDetail, 0.24, 0.66, 0.66, G.M.rubber, 0, AXLE_Y, frame.frontZ);
   b(loDetail, 0.26, 0.68, 0.68, G.M.rubber, 0, AXLE_Y, frame.rearZ);
-  const loJacket = b(loDetail, 0.48, 0.64, 0.36, jacketMarker, 0, 1.24, frame.hip.z + 0.04, true);
-  riderJacketMeshes.push(loJacket);
-  const loHelmet = b(loDetail, 0.32, 0.34, 0.34, helmetMarker, 0, 1.66, frame.hip.z - 0.06);
-  riderHelmetMeshes.push(loHelmet);
+  b(loDetail, 0.48, 0.64, 0.36, ZONES.jacket, 0, 1.24, frame.hip.z + 0.04, true);
+  b(loDetail, 0.32, 0.34, 0.34, ZONES.helmet, 0, 1.66, frame.hip.z - 0.06);
   b(loDetail, 0.24, 0.16, 0.06, headMat, 0, 0.94, frame.frontZ - 0.34);
   b(loDetail, 0.22, 0.12, 0.06, tailMat, 0, 0.9, frame.rearZ + 0.38);
+
+  mergeStatic(loDetail, merge);
+
+  const painted: THREE.Mesh[] = [];
+  for (const part of [bikeBody, riderGroup, loDetail]) {
+    part.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData.zones) painted.push(obj);
+    });
+  }
 
   const extras: MotoExtras = {
     riderGroup,
     riderSeatPos: riderGroup.position.clone(),
     riderSeatQuat: riderGroup.quaternion.clone(),
-    bikePaintMeshes,
-    riderHelmetMeshes,
-    riderJacketMeshes,
-    riderPantsMeshes,
-    riderStripeMeshes,
+    painted,
   };
 
-  // Применяем начальную палитру сразу, чтобы в пуле не оставалось временных sentinel-материалов.
   applyMotoColors(
     extras,
     TRAFFIC_MOTO_COLORS[idx % TRAFFIC_MOTO_COLORS.length]!,

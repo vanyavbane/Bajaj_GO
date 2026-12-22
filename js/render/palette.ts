@@ -4,6 +4,8 @@
  * mergeStatic({ palette }) склеивает детали разных материалов в один меш,
  * перенося цвет материала в вершины. У каждого вида поверхности — один
  * общий материал на всю игру (matte, gloss, metal, glow, lambert, lambertFlat).
+ * У glow блеск и свечение тоже в вершинах, поэтому в него помещается любая деталь
+ * MeshStandard: palette: 'all' складывает туда всю машину.
  * ========================================================================= */
 import * as THREE from 'three';
 
@@ -45,7 +47,7 @@ export function paletteLook(mat: THREE.Material, glow: boolean): PaletteLook | n
     return null;
   }
   if (mat.vertexColors || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
-  if (mat.userData.tier || mat.userData.noPalette) return null;
+  if (mat.userData.tier) return null;
   if (mat instanceof THREE.MeshLambertMaterial) {
     if (isGlowing(mat)) return null;
     return mat.flatShading ? 'lambertFlat' : 'lambert';
@@ -94,16 +96,21 @@ function patchGlow(mat: THREE.MeshStandardMaterial): void {
         `#include <common>
 attribute vec3 glowColor;
 attribute float glowCh;
+attribute vec2 surface;
 uniform float glowLevel[${MAX_GLOW}];
-varying vec3 vGlow;`
+varying vec3 vGlow;
+varying vec2 vSurface;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-vGlow = glowColor * glowLevel[int(glowCh + 0.5)];`
+vGlow = glowColor * glowLevel[int(glowCh + 0.5)];
+vSurface = surface;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nvarying vec2 vSurface;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;')
       .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vGlow;');
   };
   mat.customProgramCacheKey = () => 'palette-glow';
@@ -126,19 +133,43 @@ function fill(geo: THREE.BufferGeometry, name: string, values: readonly number[]
   geo.setAttribute(name, new THREE.BufferAttribute(arr, size));
 }
 
-/** Цвет материала (и для glow — свечение и канал) в вершины геометрии. */
+/** Блеск детали в общем меше: вид поверхности или, если `own`, ровно как у материала. */
+interface Surface {
+  look: PaletteLook;
+  own?: boolean;
+}
+
+/** Цвет материала (и для glow — блеск, свечение и канал) в вершины геометрии. */
 export function paintVertices(
   geo: THREE.BufferGeometry,
   mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial,
-  look: PaletteLook
+  look: PaletteLook,
+  surface: Surface = { look }
 ): void {
   const c = mat.color;
   fill(geo, 'color', [c.r, c.g, c.b]);
-  if (look === 'glow' && mat instanceof THREE.MeshStandardMaterial) {
-    const e = mat.emissive;
-    fill(geo, 'glowColor', [e.r, e.g, e.b]);
-    fill(geo, 'glowCh', [glowSources.indexOf(mat)]);
+  if (look !== 'glow' || !(mat instanceof THREE.MeshStandardMaterial)) return;
+  const glowing = surface.look === 'glow';
+  const e = mat.emissive;
+  fill(geo, 'glowColor', glowing ? [e.r, e.g, e.b] : [0, 0, 0]);
+  fill(geo, 'glowCh', [glowing ? glowSources.indexOf(mat) : 0]);
+  const { roughness, metalness } =
+    surface.own || !(surface.look in LOOK) ? mat : LOOK[surface.look as keyof typeof LOOK];
+  fill(geo, 'surface', [roughness, metalness]);
+}
+
+/** Куски склеенного меша, которые перекрашивают: исходный материал → диапазоны вершин. */
+export type PaintZones = Map<THREE.Material, Array<{ start: number; count: number }>>;
+
+/** Меняет цвет зоны `zone` в склеенном меше. У каждой модели своя геометрия, соседи не затронуты. */
+export function repaintZone(mesh: THREE.Mesh, zone: THREE.Material, color: THREE.Color): void {
+  const ranges = (mesh.userData.zones as PaintZones | undefined)?.get(zone);
+  if (!ranges) return;
+  const attr = mesh.geometry.getAttribute('color');
+  for (const { start, count } of ranges) {
+    for (let i = start; i < start + count; i++) attr.setXYZ(i, color.r, color.g, color.b);
   }
+  attr.needsUpdate = true;
 }
 
 /** Яркость исходных светящихся материалов → склеенные огни. */
