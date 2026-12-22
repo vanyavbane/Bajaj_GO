@@ -1,11 +1,14 @@
 /* =========================================================================
  * 15b. РЕЖИМ УПРАВЛЕНИЯ: КНОПКИ / АКСЕЛЕРОМЕТР
  *
- * Оба режима пишут в одни и те же G.keys.* — физика не меняется.
+ * Все режимы пишут в одни и те же G.keys.* через held.ts — физика не меняется.
  * «Кнопки» — прежние .ctrl[data-key], свайп на #view и #btn-flash.
  * «Акселерометр» — наклон рулит, правая половина экрана — газ,
  * левая — тормоз, сигнал — отдельная кнопка #btn-flash-tilt.
  *
+ *   held.ts  — кто держит газ, тормоз и руль
+ *   keyboard.ts — клавиатура
+ *   touch.ts — экранные кнопки, стик, свайп
  *   axis.ts  — ось наклона, константы, хранилище
  *   dom.ts   — элементы экрана
  *   ui.ts    — видимость и подсказки
@@ -27,6 +30,8 @@ import {
 } from './axis.js';
 import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
+import { bindKeyboard } from './keyboard.js';
+import { bindTouch } from './touch.js';
 import { bindZones } from './zones.js';
 import { clamp } from '../engine/math.js';
 import { tilt } from './state.js';
@@ -81,6 +86,8 @@ export function initControls(): void {
     }
   }
 
+  bindKeyboard();
+  bindTouch();
   bindZones();
   // Смена портрет ↔ ландшафт: ось и калибровка пересчитываются на лету.
   const orientationHandler = () => {

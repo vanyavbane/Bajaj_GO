@@ -18,6 +18,7 @@ import { eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeft
 import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
 import { selectedBike } from '../catalog.js';
 import { resetOrderEarnings } from '../wallet.js';
+import { releaseAll } from '../controls/held.js';
 
 const $ = G.$;
 
@@ -59,7 +60,7 @@ export function tickEconomy(dt: number, traveled: number): void {
   }
   if (!isWalker && G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
     G.speed = 0;
-    G.keys.gas = false;
+    releaseAll();
     openFuelEmpty();
   }
 }

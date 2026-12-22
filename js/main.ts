@@ -19,7 +19,6 @@ import { initCableBridgeDecor } from './decor/cableBridge.js';
 import { initEmbankmentDecor } from './decor/embankment.js';
 import { initTunnelDecor } from './decor/tunnel.js';
 import { applyGraphics, initGraphics } from './graphics.js';
-import { initInput } from './input.js';
 import { initLoop } from './loop/index.js';
 import { initMileage } from './mileage.js';
 import { initOutfit } from './outfit.js';
@@ -92,7 +91,6 @@ function boot(): void {
 
   initUi();
   initControls();
-  initInput();
   initEconomy();
   initRepair();
   initLoop();

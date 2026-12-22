@@ -12,7 +12,7 @@ import { fallbackToButtons } from './mode.js';
 import { updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
 import { clamp, lerp } from '../engine/math.js';
-import { stick, tilt } from './state.js';
+import { tilt } from './state.js';
 
 let tiltLastNow = 0;
 
@@ -64,13 +64,6 @@ export function updateTilt(now: number): void {
     tilt.smoothed = lerp(tilt.smoothed, target, smooth);
   }
 
-  // В наклоне руление идёт аналоговым tilt.smoothed; клавиши не трогаем,
-  // пока активен свайп, и гасим остатки после него.
-  if (!stick.swipeActive) {
-    G.keys.left = false;
-    G.keys.right = false;
-  }
-
-  updateZone(dom.zoneGas, !!G.keys.gas);
-  updateZone(dom.zoneBrake, !!G.keys.brake);
+  updateZone(dom.zoneGas, G.keys.gas);
+  updateZone(dom.zoneBrake, G.keys.brake);
 }

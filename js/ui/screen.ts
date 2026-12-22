@@ -7,7 +7,7 @@
  * Повторный вызов с тем же экраном обновляет его на месте.
  *
  * Имя открытого экрана (G.currentScreen) меняется только здесь. Вместе с ним
- * экран говорит, куда ведёт «Назад»: туда же ведёт Escape (js/input.ts).
+ * экран говорит, куда ведёт «Назад»: туда же ведёт Escape (js/controls/keyboard.ts).
  * ========================================================================= */
 import { type Html, type PageOptions, nothing, page, render } from '@bajajgo/design';
 import type { ScreenId } from '../game-state.d.ts';
