@@ -2,7 +2,7 @@
  * UI: ГЛАВНОЕ МЕНЮ
  * -------------------------------------------------------------------------
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
- * и настройки. Остальные экраны возвращаются сюда через renderMainMenu.
+ * и настройки. Остальные экраны о меню не знают: «назад» им передают.
  * ========================================================================= */
 import { button, chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { devToolsEnabled } from '../dev-flag.js';
@@ -72,26 +72,26 @@ export function renderMainMenu(): void {
     hubScreen({
       start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText(), onClick: startGame }),
       items: [
-        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка', onClick: renderOutfit }),
+        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка', onClick: () => renderOutfit(renderMainMenu) }),
         hubItem({
           id: 'mm-achievements',
           index: 2,
           label: 'Достижения',
           meta: achList.length ? `${achOpen} / ${achList.length}` : '',
-          onClick: renderAchievements,
+          onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({
           id: 'mm-settings',
           index: 3,
           label: 'Настройки',
           meta: `графика: ${String(graphicsLabel || '').toLowerCase()}`,
-          onClick: () => renderSettings(),
+          onClick: () => renderSettings({ crumb: 'Меню', back: renderMainMenu }),
         }),
       ],
       status: [
         chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
         html`<div class="mm-side">
-          <button type="button" class="mm-season" title="Сезонный пропуск: 21 уровень за пробег" @click=${renderSeasonPass}>
+          <button type="button" class="mm-season" title="Сезонный пропуск: 21 уровень за пробег" @click=${() => renderSeasonPass(renderMainMenu)}>
             <span class="mm-season-tag">Сезон</span>
             <span class="mm-season-label">Сезонный пропуск</span>
             <b class="mm-season-level">${season.level}/${SEASON_PASS_LEVELS}</b>
@@ -109,7 +109,7 @@ export function renderMainMenu(): void {
       bike: hubBike({
         name: b.name,
         linkId: 'mm-change-bike',
-        onChange: renderShop,
+        onChange: () => renderShop(renderMainMenu),
         facts: [
           ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
           ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],

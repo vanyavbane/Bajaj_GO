@@ -20,7 +20,6 @@ import {
 import { buildDetailedRider } from '../outfitRig.js';
 import { achievementRoman } from './achievementsScreen.js';
 import { getPlayerStats } from '../playerStats.js';
-import { renderMainMenu } from './mainMenu.js';
 
 type OutfitPart = 'helmet' | 'jacket' | 'pants' | 'boots';
 
@@ -187,13 +186,13 @@ function startOutfitPreview(canvas: HTMLCanvasElement | null): void {
   tick();
 }
 
-export function renderOutfit(): void {
-  drawOutfit();
+export function renderOutfit(onBack: () => void): void {
+  drawOutfit(onBack);
   const canvas = document.getElementById('outfit-preview-canvas');
   startOutfitPreview(canvas instanceof HTMLCanvasElement ? canvas : null);
 }
 
-function drawOutfit(): void {
+function drawOutfit(onBack: () => void): void {
   const rawOutfit = normalizeOutfit(G.outfit || loadOutfit());
   const current = clampOutfitToAchievements(rawOutfit);
   if (
@@ -224,16 +223,16 @@ function drawOutfit(): void {
     const next = { ...current, [part]: color };
     saveOutfit(next);
     applyOutfit(next);
-    drawOutfit();
+    drawOutfit(onBack);
   };
   const reset = () => {
     resetOutfit();
-    drawOutfit();
+    drawOutfit(onBack);
   };
 
   showPage('outfit', {
     title: 'Экипировка',
-    onBack: renderMainMenu,
+    onBack,
     pad: false,
     note: 'Цвета открываются уровнями достижений: Горец — шлем, Лесник — куртка, Питербуржец — штаны, МКАД-ый воин — ботинки.',
     actions: button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: reset }),

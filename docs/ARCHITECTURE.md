@@ -60,7 +60,7 @@
 | 12 | `js/atmosphere.ts` | `todPalettes` (day/sunset/night), `biomeAtmos` (тинты и плотность по биомам), `updateAtmosphereAndTimeOfDay`, `todCycleTime`; гасит небо/свет и сгущает туман по `weather` (`js/weather.ts`) |
 |   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `G.audio.setRain` / `playThunder` |
 | 13 | `js/highbeam.ts` | `triggerHighBeam` (клавиша F), реакция трафика |
-| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`, `crashGame`), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays), `screen.ts` (`showScreen`, `showPage`: единственное место, где меняется `G.currentScreen`; `onBack` экрана — это и «Назад», и Escape), `runEnd.ts` (`leaveRun`: общий конец заезда для аварии и меню). Тюнинг только на съезде |
+| 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`), `runEnd.ts` (`leaveRun`, `crashGame`), `crashScreen.ts` (окно аварии), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays), `screen.ts` (`showScreen`, `showPage`: единственное место, где меняется `G.currentScreen`; `onBack` экрана — это и «Назад», и Escape), `runEnd.ts` (`leaveRun`: общий конец заезда для аварии и меню). Тюнинг только на съезде |
 | 15 | `js/input.ts` | `handleKey`, экранные кнопки, свайп-руление (`stick.swipeActive` перебивает наклон), джойстик `#stick`. Таблица клавиш заезда — `js/shortcuts.ts` |
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `releaseStick`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
@@ -696,7 +696,7 @@ overheads показывают постер. Загрузка асинхронн
 
 - **Модель.** Ножная коробка с шестью передачами и нейтралью живёт в
   `js/engine/ride/gearbox.ts`. Состояние `G.gearbox = { gear, rpmFrac, cooldown }`
-  создаётся в `js/state.ts`, сбрасывается на старте и аварии в `js/ui/run.ts`.
+  создаётся в `js/state.ts`, сбрасывается на старте (`js/ui/run.ts`) и аварии (`js/ui/runEnd.ts`).
   Каждый кадр `stepGearbox()` в `js/loop/index.ts` читает `G.speed` и
   `effStats.maxSpeed`, но саму скорость не меняет — физика, экономика и трафик
   остаются прежними.
@@ -836,7 +836,7 @@ overheads показывают постер. Загрузка асинхронн
 | Авария: падение гонщика и байка | физика `js/engine/ride/ragdoll.ts`, сцена и фазы `ride`/`crash`/`dead` в `js/crash/`, камера `js/camera/crash.ts`, окно итогов в `js/ui/run.ts` |
 | Счётчики заезда (прыжки, комбо, чирки, тоннель) | `js/runStats.ts`: одно событие идёт и в окно смерти, и в достижения; история для графиков — `js/engine/ride/runHistory.ts` |
 | Прыжки и бонусы за перелёт | `jumpState` в `js/state.ts`, `rideRamps`, `stepAirOrGround`, `finishJumpLanding` в `js/loop/jumps.ts` |
-| Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalog.ts`, `crashGame` в `js/ui/run.ts`, доставка в `js/economy/orders.ts` |
+| Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalog.ts`, `crashGame` в `js/ui/runEnd.ts`, доставка в `js/economy/orders.ts` |
 | Съезды и точки интереса | `EXIT_TYPES`, `EXIT_META`, `RESTAURANT_EXIT_TYPES` в `js/economy/catalog.ts`; `chooseExitType`, `resetStops` в `js/economy/stops/placement.ts`; `openStopMenu` в `js/economy/menus.ts` |
 | Маркерные зоны съездов | `crossedExitBox` в `js/engine/ride/rules.ts`; рисунок — `js/economy/stops/textures.ts`, `refreshExitHint` — `js/economy/stops/hint.ts` |
 | Заказы и доставка | `RESTAURANTS` в `js/economy/catalog.ts`; `createOrder`, `tickOrder`, `deliverOrder` в `js/economy/orders.ts` |
@@ -879,6 +879,9 @@ overheads показывают постер. Загрузка асинхронн
   Кадры развязки — `npm run inspect:ix`. Smoke падает,
   если в основном проходе больше 750 вызовов отрисовки.
   Отладочный снимок в консоли — `console.log(__bajaj.roads().text)`.
+- **Без циклов импорта** (правило Biome `noImportCycles`). Экран не импортирует тот, из
+  которого его открыли: «назад» приходит параметром (`renderShop(onBack)`). Столкновения
+  зовут `crashGame`, а окно аварии на него подписано (`onRunCrash`).
 - **ES-модули**: состояние на объекте `G`, в `window` его нет.
   Из консоли браузера к полям не достучаться — только через отладчик/точки останова.
 - **Three.js**: пакет `three`, лицензия MIT. CDN нет.

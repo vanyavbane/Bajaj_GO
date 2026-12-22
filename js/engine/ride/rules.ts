@@ -95,8 +95,6 @@ export interface RunTarget {
   speed: number;
   distance: number;
   score: number;
-  totalJumpBonusRun: number;
-  totalCarsJumpedRun: number;
   comboCount: number;
   comboTimer: number;
   playerS: number;
@@ -130,8 +128,6 @@ export function resetRun(target: RunTarget, startLane: number): void {
   target.speed = 0;
   target.distance = 0;
   target.score = 0;
-  target.totalJumpBonusRun = 0;
-  target.totalCarsJumpedRun = 0;
   target.comboCount = 0;
   target.comboTimer = 0;
   target.playerS = 0;

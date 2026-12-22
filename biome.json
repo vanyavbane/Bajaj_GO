@@ -38,7 +38,8 @@
       "suspicious": {
         "noAssignInExpressions": "off",
         "useIterableCallbackReturn": "off",
-        "noSelfCompare": "warn"
+        "noSelfCompare": "warn",
+        "noImportCycles": "error"
       },
       "complexity": {
         "noImportantStyles": "off",

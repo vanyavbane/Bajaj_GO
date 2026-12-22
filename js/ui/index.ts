@@ -3,7 +3,8 @@
  * -------------------------------------------------------------------------
  * Сборка экранов и всё, что видят остальные модули через G:
  *   mainMenu.ts           — главное меню, центр всех экранов
- *   run.ts                — старт заезда и окно аварии
+ *   run.ts                — старт заезда
+ *   crashScreen.ts        — окно аварии с итогами
  *   shop.ts               — магазин мотоциклов, тюнинг, покраска
  *   outfitScreen.ts       — экипировка и 3D-предпросмотр гонщика
  *   achievementsScreen.ts — сетка достижений
@@ -15,6 +16,7 @@
 import { resetRun } from '../engine/ride/rules.js';
 import { G } from '../state.js';
 import { START_LANE } from '../roads/drive.js';
+import { initCrashScreen } from './crashScreen.js';
 
 export function initUi(): void {
   G.keys = { left: false, right: false, gas: false, brake: false };
@@ -22,4 +24,5 @@ export function initUi(): void {
   G.ended = false;
   G.lastTime = performance.now();
   resetRun(G, START_LANE);
+  initCrashScreen();
 }

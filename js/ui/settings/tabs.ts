@@ -371,6 +371,8 @@ const SOUND_SLIDERS: readonly [AudioBus, string, string][] = [
 export interface TabActions {
   redraw: () => void;
   reopen: () => void;
+  /** Сразу в заезд — есть, если настройки открыты из паузы. */
+  resume?: () => void;
 }
 
 /** Кнопка «Вкл / Выкл». */
@@ -417,8 +419,8 @@ export function graphicsTab({ redraw }: TabActions): Html {
   ];
 }
 
-export function lightingTab({ redraw, reopen }: TabActions): Html {
-  const openEffect = (label: string, on: boolean, open: (back: () => void) => void) =>
+export function lightingTab({ redraw, reopen, resume }: TabActions): Html {
+  const openEffect = (label: string, on: boolean, open: (back: () => void, resume?: () => void) => void) =>
     inline(
       label,
       button({
@@ -426,7 +428,7 @@ export function lightingTab({ redraw, reopen }: TabActions): Html {
         label: `${on ? 'Вкл' : 'Выкл'} ›`,
         pressed: on,
         title: 'Настроить',
-        onClick: () => open(reopen),
+        onClick: () => open(reopen, resume),
       })
     );
   return [

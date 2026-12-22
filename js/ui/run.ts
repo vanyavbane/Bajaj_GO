@@ -1,23 +1,19 @@
 /* =========================================================================
- * UI: СТАРТ ЗАЕЗДА И ОКНО АВАРИИ
+ * UI: СТАРТ ЗАЕЗДА
  * -------------------------------------------------------------------------
- * startGame сбрасывает заезд и показывает HUD; crashGame зачисляет
- * заработанное и показывает итог.
+ * startGame сбрасывает заезд и показывает HUD. Конец заезда — runEnd.ts.
  * ========================================================================= */
-import { button, sheet, stats, trends } from '@bajajgo/design';
 import { isNightish } from '../engine/sound/audio.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { initialWalkerState, isWalkerBike } from '../engine/ride/walker.js';
-import { rubles, runDistance } from '../engine/economy/money.js';
 import { resetRun } from '../engine/ride/rules.js';
-import type { RunCounters } from '../engine/ride/runHistory.js';
-import { beginCrashCamera, endCrashCamera } from '../camera/crash.js';
-import { resetCrash, startCrash } from '../crash/index.js';
-import { resetRunStats, runTimeline } from '../runStats.js';
+import { endCrashCamera } from '../camera/crash.js';
+import { resetCrash } from '../crash/index.js';
+import { resetRunStats } from '../runStats.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { G } from '../state.js';
-import { clearRunEffects, creditRunDistance, leaveRun } from './runEnd.js';
-import { enterScreen, hideScreen, showScreen } from './screen.js';
+import { clearRunEffects, creditRunDistance } from './runEnd.js';
+import { hideScreen } from './screen.js';
 import { currentRunSeed, freshSeed, seedRun } from '../engine/random.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
 import { resetRunSeasonPass } from '../seasonPass.js';
@@ -29,7 +25,6 @@ import { startTiltSession } from '../controls/mode.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { syncControlUi } from '../controls/ui.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
-import { renderMainMenu } from './mainMenu.js';
 import { resetRepair } from '../repair/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
@@ -38,7 +33,6 @@ import { closeShopPreview } from '../shopPreview.js';
 import { START_LANE } from '../roads/drive.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { NUM_ROADSIDE_SLOTS, SLOT_STEP } from '../roadside/slots.js';
-import { bankRun } from '../wallet.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -147,83 +141,4 @@ export function startGame(): void {
       bottom.style.opacity = '0';
     }, 5500);
   }
-}
-
-/** Конец заезда: деньги и статистика зачисляются сразу, окно открывается, когда падение уже видно. */
-export function crashGame(impactSpeedKmh: number): void {
-  if (G.ended) return;
-  G.ended = true;
-  G.started = false;
-  G.gearbox = initialGearboxState();
-  G.runIntro = 0;
-  // Enter и Escape работают сразу, не дожидаясь окна с итогами.
-  enterScreen('crash', renderMainMenu);
-  G.audio.playSfx('crash');
-  leaveRun();
-  if (navigator.vibrate) navigator.vibrate(40);
-  const earned = bankRun();
-  G.roads.persist();
-
-  beginCrashCamera();
-  startCrash(impactSpeedKmh, () => showResults(earned));
-  syncVehicleAndCameraVisibility(true);
-}
-
-function clock(seconds: number): string {
-  const s = Math.round(seconds);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-const TRENDS: { id: keyof RunCounters; icon: string; label: string; text: (value: number) => string }[] = [
-  { id: 'distanceKm', icon: 'signpost-2', label: 'Дистанция', text: runDistance },
-  { id: 'jumps', icon: 'rocket-takeoff', label: 'Прыжки', text: String },
-  { id: 'combos', icon: 'lightning-charge', label: 'Комбо', text: String },
-  { id: 'chirks', icon: 'arrow-left-right', label: 'Чирки', text: String },
-];
-
-/** Итоги заезда. `scrub` — момент под пальцем на графике (0…1): все четыре показывают его. */
-function showResults(earned: number, scrub: number | null = null): void {
-  const { seconds, points } = runTimeline();
-  const last = points.length - 1;
-  const index = scrub === null ? last : Math.round(scrub * last);
-  const at = index / Math.max(1, last);
-  showScreen(
-    'crash',
-    'sheet',
-    sheet({
-      title: 'Авария',
-      kicker: 'Заезд окончен',
-      icon: 'exclamation-triangle-fill',
-      tone: 'danger',
-      body: [
-        trends({
-          items: TRENDS.map((t) => ({
-            icon: t.icon,
-            label: t.label,
-            value: t.text(points[index][t.id]),
-            points: points.map((p) => p[t.id]),
-          })),
-          from: '0:00',
-          to: clock(scrub === null ? seconds : at * seconds),
-          at: scrub === null ? null : at,
-          onScrub: (next) => showResults(earned, next),
-        }),
-        stats([
-          { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' },
-          { label: 'Баланс', value: rubles(G.bankPoints) },
-        ]),
-      ],
-      actions: [
-        button({
-          id: 'crash-restart',
-          variant: 'primary',
-          icon: 'play-fill',
-          label: 'Играть снова',
-          onClick: startGame,
-        }),
-        button({ label: 'В главное меню', onClick: renderMainMenu }),
-      ],
-    }),
-    { tone: 'danger', live: true, onBack: renderMainMenu }
-  );
 }

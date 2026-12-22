@@ -6,7 +6,6 @@ import { WEAR_PARTS, formatClock, isHospitalExit, orderPayout } from './catalog.
 import { openFuelEmpty, openStopMenu } from './menus.js';
 import { buildDeliveryMarker, placeOrderForRun } from './orders.js';
 import { closeOverlayToGame, hideEcoToast, showEcoToast } from './overlay.js';
-import { togglePause } from './pause.js';
 import {
   buildStopTextures,
   ensureStopPool,
@@ -138,10 +137,5 @@ export function initEconomy(): void {
       return;
     }
     openStopMenu(exit);
-  });
-
-  $('btn-pause').addEventListener('click', (e) => {
-    e.preventDefault();
-    if (G.started && !G.ended && !G.uiModal) togglePause();
   });
 }

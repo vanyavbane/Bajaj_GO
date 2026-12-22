@@ -33,7 +33,6 @@ import { G } from '../state.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { selectedBike } from '../catalog.js';
-import { crashGame } from '../ui/run.js';
 import { placeOnNetwork } from '../road.js';
 import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
 
@@ -286,14 +285,15 @@ function targetAmbulanceSpeed(a: Ambulance, lanes: RoadLane[], dt: number): numb
   return target;
 }
 
-export function updateAmbulance(dt: number): void {
+/** Кадр скорой. true — байк в неё въехал: заезд кончает цикл. */
+export function updateAmbulance(dt: number): boolean {
   const a = amb;
-  if (!a) return;
+  if (!a) return false;
   // Пауза, меню и модальное окно: симуляция и звук стоят, мигалки не мигают.
   if (!G.started || G.ended || G.paused || G.uiModal) {
     syncSiren(a, false);
     setBeaconGlow(a.model, LIGHTS_OFF);
-    return;
+    return false;
   }
 
   askTrafficToYield(a);
@@ -301,7 +301,7 @@ export function updateAmbulance(dt: number): void {
   const lanes = road ? coreLanes(road, a.roadS) : [];
   if (!road || !settleLane(a, lanes)) {
     resetAmbulance();
-    return;
+    return false;
   }
 
   // Дорога скорой может на время выпасть из прогноза маршрута — узел,
@@ -348,8 +348,7 @@ export function updateAmbulance(dt: number): void {
         playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
       })
     ) {
-      crashGame(G.speed);
-      return;
+      return true;
     }
   }
 
@@ -376,7 +375,7 @@ export function updateAmbulance(dt: number): void {
   const nowRoad = a.state.phase === 'done' ? null : roadOf(a.roadId);
   if (!nowRoad) {
     resetAmbulance();
-    return;
+    return false;
   }
   placeOnNetwork(a.model.root, nowRoad, a.roadS, a.lateralOffset, 0.02, a.steerAngle * 0.25, 0, -a.steerAngle * 0.08);
 
@@ -386,6 +385,7 @@ export function updateAmbulance(dt: number): void {
     const p = a.model.root.position;
     if (Math.hypot(p.x - here.x, p.z - here.z) > 360) resetAmbulance();
   }
+  return false;
 }
 
 /** Снимок для отладки и проверок: фаза, одометр, полоса и дистанция до байка. */

@@ -11,6 +11,7 @@
  *   driftSmoke.ts — дым дрифта
  * ========================================================================= */
 import { updateAmbulance } from '../ambulance/index.js';
+import { crashGame } from '../ui/runEnd.js';
 import { updateBiome } from '../biome.js';
 import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.js';
 import { oncomingMultiplier } from '../engine/ride/rules.js';
@@ -192,7 +193,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updateStops(dt);
   updateDeliveryMarker();
   updatePedestrians(dt, now);
-  updateAmbulance(dt);
+  if (updateAmbulance(dt)) crashGame(G.speed);
   updateTraffic(dt, now, profile.hitHalfWidthM);
   updateTrafficExhaust(dt, now);
   if (!draw) return;

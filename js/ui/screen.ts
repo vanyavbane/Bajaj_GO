@@ -24,10 +24,17 @@ interface ShowScreenOptions {
 }
 
 let back: (() => void) | undefined;
+let refresh: (() => void) | undefined;
 
 export function enterScreen(id: ScreenId, onBack?: () => void): void {
   G.currentScreen = id;
   back = onBack;
+  refresh = undefined;
+}
+
+/** Состояние сменилось не на экране (датчики замолчали): открытый экран показывает новое, если умеет. */
+export function refreshScreen(): void {
+  refresh?.();
 }
 
 /** «Назад» открытого экрана. false — идти некуда. */
@@ -45,8 +52,9 @@ export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: Sho
   render(view, overlay);
 }
 
-export function showPage(id: ScreenId, options: PageOptions): void {
+export function showPage(id: ScreenId, { onRefresh, ...options }: PageOptions & { onRefresh?: () => void }): void {
   showScreen(id, 'page', page(options), { onBack: options.onBack });
+  refresh = onRefresh;
 }
 
 /** Убирает экран: дальше идёт заезд. */

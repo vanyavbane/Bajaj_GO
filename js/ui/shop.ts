@@ -15,7 +15,6 @@ import { getPlayerStats, trackBikeBought } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
 import { bikeCatalog, customColors, getBikeEffectiveStats, ownedBikes, saveGarage, tuningCatalog } from '../catalog.js';
 import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
-import { renderMainMenu } from './mainMenu.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { openShopPreview } from '../shopPreview.js';
 import { pay } from '../wallet.js';
@@ -31,7 +30,8 @@ interface ShopBike {
   swatches?: Array<{ hex: number; name: string }>;
 }
 
-export function renderShop(): void {
+export function renderShop(onBack: () => void): void {
+  const redraw = () => renderShop(onBack);
   // Магазин: от самой медленной машины к самой быстрой. При равной скорости
   // сначала идёт более дешёвая, затем — по названию. После сортировки карточки
   // с shopAfter вставляются сразу под целевой моделью (у пешего — под Qute Юры).
@@ -84,14 +84,14 @@ export function renderShop(): void {
   // Клик по строке только меняет витрину: selectedBikeId не трогаем.
   const preview = (id: string) => {
     G.shopPreviewId = id;
-    renderShop();
+    redraw();
   };
   const select = (id: string) => {
     G.selectedBikeId = id;
     G.shopPreviewId = id;
     saveGarage();
     syncVehicleAndCameraVisibility(true);
-    renderShop();
+    redraw();
   };
   const buy = () => {
     if (ownedBikes.includes(previewBike.id) || previewLockReason || !pay(previewBike.price)) return;
@@ -105,7 +105,7 @@ export function renderShop(): void {
     setBikeCustomization(previewBike.id, { color: hex });
     saveGarage();
     syncVehicleAndCameraVisibility(true);
-    renderShop();
+    redraw();
   };
 
   /* ---------- левая колонка: компактные строки ---------- */
@@ -181,7 +181,7 @@ export function renderShop(): void {
       label: 'Кастомизация',
       disabled: !previewOwned,
       title: previewOwned ? 'Цвет, наклейки, выхлоп, фары и шины' : 'Купите мотоцикл',
-      onClick: () => renderBikeCustomization(previewBike.id),
+      onClick: () => renderBikeCustomization(redraw, previewBike.id),
     });
   }
   let paint: Html = '';
@@ -201,7 +201,7 @@ export function renderShop(): void {
 
   showPage('shop', {
     title: 'Гараж',
-    onBack: renderMainMenu,
+    onBack,
     aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
     pad: false,
     className: 'shop-page',
