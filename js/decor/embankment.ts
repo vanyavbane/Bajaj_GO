@@ -13,7 +13,7 @@ import { fxRandom, makeRandom } from '../engine/random.js';
 import { smooth01 } from '../engine/road/profile.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { box, cylinder } from '../geom.js';
-import { decorBuilders } from '../roadSurface/chunk.js';
+import { type DecorBuilder, decorBuilders } from '../roadSurface/chunk.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
@@ -22,7 +22,9 @@ import { createCanvasTexture } from '../render/canvasTexture.js';
 import { playerInTunnel } from '../roads/roof.js';
 import { nightGlowLevel } from '../sky.js';
 
-export let quayLampMat: THREE.MeshLambertMaterial;
+let quayLampMat: THREE.MeshLambertMaterial;
+let facades: THREE.MeshLambertMaterial[];
+let waterTex: THREE.Texture;
 
 const CFG = {
   CHUNK_M: 50,
@@ -82,9 +84,163 @@ function forEachWindow(
   }
 }
 
-/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
-export let updateEmbankment: (dt?: number) => void = () => {
-  throw new Error('updateEmbankment: модуль не инициализирован');
+const dummy = new THREE.Object3D();
+const local = new THREE.Object3D();
+const m = new THREE.Matrix4();
+const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+
+/** Декор куска дороги [from, to]. */
+const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
+  if (Math.max(embK(rp, from), embK(rp, (from + to) / 2), embK(rp, to)) < 0.02) return;
+  const start = rp.road.pose(from);
+  const rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0xe1) * 4294967296));
+  const len = to - from;
+
+  const put = (kind: string, s: number, lat: number, yOff: number, sx: number, sy: number, sz: number, yaw = 0) => {
+    rp.place(dummy, s, lat, yOff, yaw);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    sink(kind, m.copy(dummy.matrix));
+  };
+  const putFlat = (kind: string, s: number, depth: number, y: number, width: number, length: number) => {
+    const flank = rp.flank(s, 1, depth);
+    if (!flank) return;
+    rp.place(dummy, s, flank.lat, 0);
+    dummy.position.y = y;
+    dummy.quaternion.multiply(flat);
+    dummy.scale.set(width, length, 1);
+    dummy.updateMatrix();
+    sink(kind, m.copy(dummy.matrix));
+  };
+  const putLamp = (s: number, side: 1 | -1, headOff: number, poleOff: number, k: number, h: number) => {
+    const flank = rp.flank(s, side, headOff * k);
+    if (!flank) return;
+    const pole = flank.edge + side * poleOff * k;
+    put('emb:lampPole', s, pole, h * 0.5, k, h, k);
+    put('emb:lampArm', s, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k);
+    put('emb:lampHead', s, flank.lat, h - 0.15, k, k, k);
+  };
+
+  // Фасады слева: непрерывная линия классицизма с вариациями.
+  for (let d = 0; d < len; d += CFG.FACADE_W) {
+    const s = from + d + CFG.FACADE_W * 0.5;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const h = (CFG.FACADE_H_MIN + rng() * (CFG.FACADE_H_MAX - CFG.FACADE_H_MIN)) * k;
+    const w = CFG.FACADE_W * (0.96 + rng() * 0.08);
+    const dep = (10 + rng() * 3) * k;
+    const yaw = (rng() - 0.5) * 0.03;
+    const roll = rng();
+    const kind = roll < 0.4 ? 'emb:turq' : roll < 0.75 ? 'emb:beige' : 'emb:yellow';
+    const flank = rp.flank(s, -1, CFG.FACADE_DEPTH, dep * 0.5 + 2.0, w * 0.5);
+    if (flank) put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
+  }
+
+  // Парапет и пандус справа.
+  for (let d = 0; d < len; d += 8) {
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.5, 4);
+    if (flank) put('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
+  }
+  for (let d = 0; d < len; d += 16) {
+    const s = from + d + 8;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    for (let step = 0; step < 5; step++) {
+      const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
+      if (flank) put('emb:ramp', s, flank.lat, (-0.4 - step * 1.1) * k, 4, 0.5, 1.6);
+    }
+  }
+
+  // Фонари вдоль набережной.
+  for (let d = 0; d < len; d += CFG.LAMP_STEP) {
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const h = 5.2 * k;
+    putLamp(s, 1, 16.1, 15.5, k, h);
+    if (rng() < 0.5) putLamp(s + 7, -1, 13.1, 12.5, k, h);
+  }
+
+  // Синие знаки вдоль пешеходной зоны.
+  for (let d = 0; d < len; d += CFG.SIGN_STEP) {
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const flank = rp.flank(s, 1, 13 * k);
+    if (!flank) continue;
+    put('emb:signPole', s, flank.lat, 1.4 * k, k, 2.8 * k, k);
+    put('emb:signBoard', s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k);
+  }
+
+  // Силуэты противоположного берега.
+  for (let d = 0; d < len; d += 22) {
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.05) continue;
+    const depth = CFG.BANK_LAT + rng() * 50;
+    const h = (12 + rng() * 22) * k;
+    const w = 16 + rng() * 14;
+    // Дальний берег — фон: рядом с другой дорогой развязки это была бы глухая коробка у обочины.
+    const flank = rp.flank(s, 1, depth, BANK_CLEAR_M, w / 2);
+    if (flank) put('emb:bank', s, flank.lat, h * 0.5 - 2, w, h, 14);
+  }
+
+  // Река и брусчатка: по сегменту на полкуска, внахлёст.
+  for (let d = 0; d < len; d += CFG.CHUNK_M) {
+    const s = from + d + CFG.CHUNK_M * 0.5;
+    const k = embK(rp, s);
+    if (k <= 0.02) continue;
+    const flatLen = CFG.CHUNK_M * 1.08 * k;
+    putFlat('emb:river', s, CFG.RIVER_LAT, CFG.WATER_Y, 220 * k, flatLen);
+    putFlat('emb:cobble', s, 13, 0.06, 9 * k, flatLen);
+  }
+
+  // Пешеходы и катера.
+  for (let i = 0; i < CFG.PED_COUNT * (len / CFG.CHUNK_M); i++) {
+    const s = from + rng() * len;
+    const k = embK(rp, s);
+    if (k < 0.05) continue;
+    const left = rng() < 0.55;
+    const depth = (11 + rng() * 3.5) * k;
+    const h = (1.7 + rng() * 0.25) * k;
+    const yaw = rng() * Math.PI * 2;
+    const flank = rp.flank(s, left ? -1 : 1, depth);
+    if (!flank) continue;
+    put('emb:pedTorso', s, flank.lat, h * 0.62, 0.46 * k, 0.72 * k, 0.28 * k, yaw);
+    put('emb:pedHead', s, flank.lat, h * 1.08, 0.3 * k, 0.3 * k, 0.3 * k, yaw);
+  }
+  if (rng() < 0.5) {
+    const s = from + rng() * len;
+    const k = embK(rp, s);
+    const flank = k >= 0.05 ? rp.flank(s, 1, (40 + rng() * 25) * k) : null;
+    if (flank) {
+      const yaw = rng() * Math.PI * 2;
+      put('emb:boatHull', s, flank.lat, CFG.WATER_Y + 0.5 * k, 7 * k, 1.2 * k, 2.6 * k, yaw);
+      put('emb:boatCabin', s, flank.lat, CFG.WATER_Y + 1.4 * k, 3.4 * k, 1.1 * k, 2.0 * k, yaw);
+    }
+  }
+
+  // Мосты через реку — через каждые BRIDGE_EVERY метров s дороги.
+  for (let s = Math.ceil((from - 400) / CFG.BRIDGE_EVERY) * CFG.BRIDGE_EVERY + 400; s < to; s += CFG.BRIDGE_EVERY) {
+    if (s < from) continue;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const flank = rp.flank(s, 1, CFG.RIVER_LAT);
+    if (!flank) continue;
+    rp.place(dummy, s, flank.lat, 0);
+    dummy.scale.setScalar(k);
+    dummy.updateMatrix();
+    for (const [w, h, dz, x, y, z] of BRIDGE_BLOCKS) {
+      local.position.set(x, y, z);
+      local.scale.set(w, h, dz);
+      local.quaternion.identity();
+      local.updateMatrix();
+      sink('emb:bridge', m.multiplyMatrices(dummy.matrix, local.matrix));
+    }
+  }
 };
 
 export function initEmbankmentDecor(): void {
@@ -156,7 +312,7 @@ export function initEmbankmentDecor(): void {
   const winEmissive5 = facadeWindowEmissiveTexture(5);
   const winEmissive4 = facadeWindowEmissiveTexture(4);
 
-  const waterTex = waterTexture('#1d3a5c', '150,200,240', 6, 6);
+  waterTex = waterTexture('#1d3a5c', '150,200,240', 6, 6);
 
   const cobbleTex = createCanvasTexture(
     256,
@@ -192,9 +348,9 @@ export function initEmbankmentDecor(): void {
     turq: facadeMat(texTurq, winEmissive5),
     beige: facadeMat(texBeige, winEmissive5),
     yellow: facadeMat(texYellow, winEmissive4),
-    lampGlow: M(0xfff2c8, { emissive: 0xffd98a, emissiveIntensity: 0.9 }),
   };
-  quayLampMat = mats.lampGlow;
+  facades = [mats.turq, mats.beige, mats.yellow];
+  quayLampMat = M(0xfff2c8, { emissive: 0xffd98a, emissiveIntensity: 0.9 });
 
   const unitBox = box(1, 1, 1);
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -205,7 +361,7 @@ export function initEmbankmentDecor(): void {
   defineKind('emb:ramp', unitBox, M(0x5f646a), { max: 800 });
   defineKind('emb:lampPole', cylinder(0.09, 0.13, 1, 6), M(0x1c2026), { castShadow: true, max: 1000 });
   defineKind('emb:lampArm', unitBox, M(0x1c2026), { max: 1000 });
-  defineKind('emb:lampHead', new THREE.IcosahedronGeometry(0.28, 0), mats.lampGlow, { max: 1000 });
+  defineKind('emb:lampHead', new THREE.IcosahedronGeometry(0.28, 0), quayLampMat, { max: 1000 });
   defineKind('emb:signPole', cylinder(0.05, 0.06, 1, 5), M(0x1c2026), { max: 500 });
   defineKind('emb:signBoard', unitBox, M(0x1565c0), { max: 500 });
   defineKind('emb:pedTorso', unitBox, M(0xffffff), { max: 900 });
@@ -222,174 +378,18 @@ export function initEmbankmentDecor(): void {
   );
   defineKind('emb:cobble', plane, new THREE.MeshLambertMaterial({ map: cobbleTex, transparent: true }), { max: 300 });
 
-  const dummy = new THREE.Object3D();
-  const local = new THREE.Object3D();
-  const m = new THREE.Matrix4();
-  const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  decorBuilders.push(buildEmbankment);
+}
 
-  decorBuilders.push(({ rp, from, to, put: sink }) => {
-    if (Math.max(embK(rp, from), embK(rp, (from + to) / 2), embK(rp, to)) < 0.02) return;
-    const start = rp.road.pose(from);
-    const rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0xe1) * 4294967296));
-    const len = to - from;
-
-    const put = (kind: string, s: number, lat: number, yOff: number, sx: number, sy: number, sz: number, yaw = 0) => {
-      rp.place(dummy, s, lat, yOff, yaw);
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      sink(kind, m.copy(dummy.matrix));
-    };
-    const putFlat = (kind: string, s: number, depth: number, y: number, width: number, length: number) => {
-      const flank = rp.flank(s, 1, depth);
-      if (!flank) return;
-      rp.place(dummy, s, flank.lat, 0);
-      dummy.position.y = y;
-      dummy.quaternion.multiply(flat);
-      dummy.scale.set(width, length, 1);
-      dummy.updateMatrix();
-      sink(kind, m.copy(dummy.matrix));
-    };
-    const putLamp = (s: number, side: 1 | -1, headOff: number, poleOff: number, k: number, h: number) => {
-      const flank = rp.flank(s, side, headOff * k);
-      if (!flank) return;
-      const pole = flank.edge + side * poleOff * k;
-      put('emb:lampPole', s, pole, h * 0.5, k, h, k);
-      put('emb:lampArm', s, pole, h + 0.1, 1.6 * k, 0.16 * k, 0.16 * k);
-      put('emb:lampHead', s, flank.lat, h - 0.15, k, k, k);
-    };
-
-    // Фасады слева: непрерывная линия классицизма с вариациями.
-    for (let d = 0; d < len; d += CFG.FACADE_W) {
-      const s = from + d + CFG.FACADE_W * 0.5;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      const h = (CFG.FACADE_H_MIN + rng() * (CFG.FACADE_H_MAX - CFG.FACADE_H_MIN)) * k;
-      const w = CFG.FACADE_W * (0.96 + rng() * 0.08);
-      const dep = (10 + rng() * 3) * k;
-      const yaw = (rng() - 0.5) * 0.03;
-      const roll = rng();
-      const kind = roll < 0.4 ? 'emb:turq' : roll < 0.75 ? 'emb:beige' : 'emb:yellow';
-      const flank = rp.flank(s, -1, CFG.FACADE_DEPTH, dep * 0.5 + 2.0, w * 0.5);
-      if (flank) put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
-    }
-
-    // Парапет и пандус справа.
-    for (let d = 0; d < len; d += 8) {
-      const s = from + d;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.5, 4);
-      if (flank) put('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
-    }
-    for (let d = 0; d < len; d += 16) {
-      const s = from + d + 8;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      for (let step = 0; step < 5; step++) {
-        const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
-        if (flank) put('emb:ramp', s, flank.lat, (-0.4 - step * 1.1) * k, 4, 0.5, 1.6);
-      }
-    }
-
-    // Фонари вдоль набережной.
-    for (let d = 0; d < len; d += CFG.LAMP_STEP) {
-      const s = from + d;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      const h = 5.2 * k;
-      putLamp(s, 1, 16.1, 15.5, k, h);
-      if (rng() < 0.5) putLamp(s + 7, -1, 13.1, 12.5, k, h);
-    }
-
-    // Синие знаки вдоль пешеходной зоны.
-    for (let d = 0; d < len; d += CFG.SIGN_STEP) {
-      const s = from + d;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      const flank = rp.flank(s, 1, 13 * k);
-      if (!flank) continue;
-      put('emb:signPole', s, flank.lat, 1.4 * k, k, 2.8 * k, k);
-      put('emb:signBoard', s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k);
-    }
-
-    // Силуэты противоположного берега.
-    for (let d = 0; d < len; d += 22) {
-      const s = from + d;
-      const k = embK(rp, s);
-      if (k < 0.05) continue;
-      const depth = CFG.BANK_LAT + rng() * 50;
-      const h = (12 + rng() * 22) * k;
-      const w = 16 + rng() * 14;
-      // Дальний берег — фон: рядом с другой дорогой развязки это была бы глухая коробка у обочины.
-      const flank = rp.flank(s, 1, depth, BANK_CLEAR_M, w / 2);
-      if (flank) put('emb:bank', s, flank.lat, h * 0.5 - 2, w, h, 14);
-    }
-
-    // Река и брусчатка: по сегменту на полкуска, внахлёст.
-    for (let d = 0; d < len; d += CFG.CHUNK_M) {
-      const s = from + d + CFG.CHUNK_M * 0.5;
-      const k = embK(rp, s);
-      if (k <= 0.02) continue;
-      const flatLen = CFG.CHUNK_M * 1.08 * k;
-      putFlat('emb:river', s, CFG.RIVER_LAT, CFG.WATER_Y, 220 * k, flatLen);
-      putFlat('emb:cobble', s, 13, 0.06, 9 * k, flatLen);
-    }
-
-    // Пешеходы и катера.
-    for (let i = 0; i < CFG.PED_COUNT * (len / CFG.CHUNK_M); i++) {
-      const s = from + rng() * len;
-      const k = embK(rp, s);
-      if (k < 0.05) continue;
-      const left = rng() < 0.55;
-      const depth = (11 + rng() * 3.5) * k;
-      const h = (1.7 + rng() * 0.25) * k;
-      const yaw = rng() * Math.PI * 2;
-      const flank = rp.flank(s, left ? -1 : 1, depth);
-      if (!flank) continue;
-      put('emb:pedTorso', s, flank.lat, h * 0.62, 0.46 * k, 0.72 * k, 0.28 * k, yaw);
-      put('emb:pedHead', s, flank.lat, h * 1.08, 0.3 * k, 0.3 * k, 0.3 * k, yaw);
-    }
-    if (rng() < 0.5) {
-      const s = from + rng() * len;
-      const k = embK(rp, s);
-      const flank = k >= 0.05 ? rp.flank(s, 1, (40 + rng() * 25) * k) : null;
-      if (flank) {
-        const yaw = rng() * Math.PI * 2;
-        put('emb:boatHull', s, flank.lat, CFG.WATER_Y + 0.5 * k, 7 * k, 1.2 * k, 2.6 * k, yaw);
-        put('emb:boatCabin', s, flank.lat, CFG.WATER_Y + 1.4 * k, 3.4 * k, 1.1 * k, 2.0 * k, yaw);
-      }
-    }
-
-    // Мосты через реку — через каждые BRIDGE_EVERY метров s дороги.
-    for (let s = Math.ceil((from - 400) / CFG.BRIDGE_EVERY) * CFG.BRIDGE_EVERY + 400; s < to; s += CFG.BRIDGE_EVERY) {
-      if (s < from) continue;
-      const k = embK(rp, s);
-      if (k < 0.03) continue;
-      const flank = rp.flank(s, 1, CFG.RIVER_LAT);
-      if (!flank) continue;
-      rp.place(dummy, s, flank.lat, 0);
-      dummy.scale.setScalar(k);
-      dummy.updateMatrix();
-      for (const [w, h, dz, x, y, z] of BRIDGE_BLOCKS) {
-        local.position.set(x, y, z);
-        local.scale.set(w, h, dz);
-        local.quaternion.identity();
-        local.updateMatrix();
-        sink('emb:bridge', m.multiplyMatrices(dummy.matrix, local.matrix));
-      }
-    }
-  });
-
-  /** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
-  updateEmbankment = (dt = 0) => {
-    const w = EMBANKMENT >= 0 ? G.roads.weights(G.playerS)[EMBANKMENT] || 0 : 0;
-    const op = smooth01((w - 0.02) / 0.4);
-    const visK = smooth01(w / 0.35);
-    const nightGlow = playerInTunnel ? 1 : nightGlowLevel || 0;
-    const winGlow = nightGlow * visK * 1.15;
-    mats.turq.emissiveIntensity = mats.beige.emissiveIntensity = mats.yellow.emissiveIntensity = winGlow;
-    mats.lampGlow.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK, 0.3);
-    waterTex.offset.x += dt * 0.012;
-    waterTex.offset.y += dt * 0.02;
-  };
+/** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
+export function updateEmbankment(dt: number): void {
+  const w = EMBANKMENT >= 0 ? G.roads.weights(G.playerS)[EMBANKMENT] || 0 : 0;
+  const op = smooth01((w - 0.02) / 0.4);
+  const visK = smooth01(w / 0.35);
+  const nightGlow = playerInTunnel ? 1 : nightGlowLevel;
+  const winGlow = nightGlow * visK * 1.15;
+  for (const mat of facades) mat.emissiveIntensity = winGlow;
+  quayLampMat.emissiveIntensity = (0.25 + 0.9 * nightGlow) * Math.max(op, visK, 0.3);
+  waterTex.offset.x += dt * 0.012;
+  waterTex.offset.y += dt * 0.02;
 }

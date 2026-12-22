@@ -34,7 +34,7 @@ import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
 import { todCycleTime } from '../atmosphere.js';
 import { resetPedestrians } from '../pedestrians.js';
-import { resetWalker } from '../loop/ride.js';
+import { resetRide } from '../loop/ride.js';
 import { resetHighBeam } from '../highbeam.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
@@ -67,7 +67,7 @@ export function startGame(): void {
   G.started = true;
   G.ended = false;
   G.gearbox = initialGearboxState();
-  if (isWalkerBike(selectedBike())) resetWalker();
+  resetRide(isWalkerBike(selectedBike()));
   G.audio.startRun(G.selectedBikeId, isNightish(todCycleTime));
   clearRunEffects();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль

@@ -9,9 +9,10 @@
  *   models.js   — здания, щиты, фонари
  *   slots.js    — 24 слота вдоль трассы
  * ========================================================================= */
+import type * as THREE from 'three';
 import { initCityDecor } from '../decor/city.js';
 import { initSignSites } from '../decor/signs.js';
-import type { BillboardSite, PortalSite } from '../game-state.js';
+import type { BillboardSite, PortalSite, RoadsideSlot } from '../game-state.js';
 import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
 import { buildRoadsideSlots, roadsideSlots } from './slots.js';
@@ -21,148 +22,131 @@ import { activeLampBudget } from '../render/graphicsState.js';
 import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../sky.js';
 import { AdManager } from '../ads/index.js';
 
-/** Шаги, которые собирает init вместе с мешами и текстурами (живые привязки ESM). */
-export let updateRoadside: () => void = () => {
-  throw new Error('updateRoadside: модуль не инициализирован');
-};
+/** Щиты и порталы ищут точки не дальше этого. */
+const SITE_VIEW_M = 600;
+/** Фонарь освещает дорогу, если его голова не дальше этого от байка. */
+const LAMP_VIEW_M = 95;
 
-export function initRoadside() {
-  const { billboardTextures, biomeSignTextures, billboardIndexByBiome } = buildRoadsideTextures();
-  const models = buildRoadsideModels(billboardTextures);
-  buildRoadsideSlots(models, biomeSignTextures);
+let art: ReturnType<typeof buildRoadsideTextures>;
+
+export function initRoadside(): void {
+  art = buildRoadsideTextures();
+  const models = buildRoadsideModels(art.billboardTextures);
+  buildRoadsideSlots(models, art.biomeSignTextures);
   initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
   initSignSites();
+}
 
-  /** Щиты и порталы ищут точки не дальше этого. */
-  const SITE_VIEW_M = 600;
+type Near<T> = T & { d: number };
+type Billboard = NonNullable<RoadsideSlot['billboard']>;
+type Portal = NonNullable<RoadsideSlot['portal']>;
 
-  function updateRoadsideImpl() {
-    // Свет — у ближайших голов фонарей: фонари стоят в кусках дорог (js/decor/city.ts).
-    const bike = G.bikeRoot.position;
-    const nearestLampPositions = G.roadChunks.lampsNear(bike.x, bike.z, 95);
-
-    // Щиты и порталы встают на точки у дорог (js/decor/signs.ts): свою точку
-    // с тем же номером из 24, ближайшую впереди. Сзади — только если впереди нет.
-    const sites = G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M);
-    const heading = G.roads.embed(G.playerS, 0);
-    const fx = heading.fx;
-    const fz = heading.fz;
-    type Near<T> = T & { d: number };
-    const boards = sites.filter((site): site is Near<BillboardSite> => site.kind === 'billboard');
-    const portals = sites.filter((site): site is Near<PortalSite> => site.kind === 'portal');
-    const pick = <T extends Near<BillboardSite> | Near<PortalSite>>(list: T[], idx: number): T | null => {
-      let best: T | null = null;
-      let bestScore = Infinity;
-      for (const site of list) {
-        if (site.idx !== idx) continue;
-        const ahead = (site.x - bike.x) * fx + (site.z - bike.z) * fz;
-        const score = site.d + (ahead < -40 ? SITE_VIEW_M : 0);
-        if (score < bestScore) {
-          bestScore = score;
-          best = site;
-        }
-      }
-      return best;
-    };
-
-    for (const slot of roadsideSlots) {
-      const board = slot.billboard ? pick(boards, slot.idx) : null;
-      const portal = slot.portal ? pick(portals, slot.idx) : null;
-      const site = board || portal;
-      // Для рекламы слот — это место на пути: видео играет, пока щит близко.
-      slot.s = site ? G.playerS + site.d : G.playerS + SITE_VIEW_M * 2;
-      if (board && slot.billboard) {
-        slot.billboard.group.position.set(board.x, board.y, board.z);
-        slot.billboard.group.quaternion.copy(board.quaternion);
-      }
-      if (portal && slot.portal) {
-        slot.portal.group.position.set(portal.x, portal.y, portal.z);
-        slot.portal.group.quaternion.copy(portal.quaternion);
-        slot.portal.group.scale.set(portal.scaleX, 1, 1);
-      }
-
-      // Билборды разрешены везде. В городе и на МКАД — раз в 200 м (высокая
-      // плотность), в остальных биомах — один на круг, текст по биому.
-      const adVersion = AdManager ? AdManager.version : 0;
-      if (slot.billboard) {
-        const bb = slot.billboard;
-        bb.group.visible = board != null;
-        if (board) {
-          const dom = board.biome;
-          const list = billboardIndexByBiome[dom] || billboardIndexByBiome[0];
-          const rot = board.rot + (board.metro && bb.side > 0 ? 1 : 0);
-          const texIndex = list[((rot % list.length) + list.length) % list.length];
-          if (bb.biome !== dom || bb.texIndex !== texIndex || bb.adVersion !== adVersion) {
-            bb.biome = dom;
-            bb.texIndex = texIndex;
-            bb.adVersion = adVersion;
-            // Единая точка выбора: внешний провайдер → файлы AdManager/ →
-            // процедурная текстура. Без баннера материал остаётся прежним.
-            const banner = AdManager
-              ? AdManager.pickBannerForSlot({
-                  kind: 'billboard',
-                  id: 'billboard-' + slot.idx,
-                  material: bb.faceMat,
-                  slot,
-                  sOffset: 6,
-                })
-              : null;
-            bb.banner = banner;
-            bb.faceMat.map = banner ? banner.texture : billboardTextures[texIndex];
-            bb.faceMat.needsUpdate = true;
-            if (banner && AdManager) AdManager.reportImpression(banner.bannerId);
-          }
-        }
-      }
-
-      if (slot.portal) {
-        const po = slot.portal;
-        po.group.visible = portal != null;
-        if (portal) {
-          const dom = portal.biome;
-          const list = biomeSignTextures[dom] || biomeSignTextures[0];
-          const texIndex = portal.metro ? Math.floor(slot.idx / 6) % list.length : portal.rot % list.length;
-          if (po.biome !== dom || po.texIndex !== texIndex || po.adVersion !== adVersion) {
-            po.biome = dom;
-            po.texIndex = texIndex;
-            po.adVersion = adVersion;
-            // На оверхеде AdManager вернёт только изображение или постер видео.
-            const banner = AdManager
-              ? AdManager.pickBannerForSlot({
-                  kind: 'overhead',
-                  id: 'overhead-' + slot.idx,
-                  material: po.boardMat,
-                  slot,
-                })
-              : null;
-            po.banner = banner;
-            po.boardMat.map = banner ? banner.texture : list[texIndex];
-            po.boardMat.needsUpdate = true;
-            if (banner && AdManager) AdManager.reportImpression(banner.bannerId);
-          }
-        }
-      }
-    }
-
-    nearestLampPositions.sort((a, b) => a.d - b.d);
-
-    const setting = Number.isFinite(activeLampBudget) ? activeLampBudget : G.graphics.lamps;
-    // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
-    const mwNow = G.roads.mkadWeight(G.playerS);
-    const cap = mwNow > 0.5 ? 6 : 4;
-    const lampBudget = Math.min(MAX_ACTIVE_LAMPS, setting, cap);
-    const wetGlow = 1 + 0.55 * weather.wet;
-    const lampGlow = nightGlowLevel;
-    for (let i = 0; i < lampLights.length; i++) {
-      const pl = lampLights[i];
-      if (lampGlow > 0.04 && i < lampBudget && i < nearestLampPositions.length) {
-        const lp = nearestLampPositions[i];
-        pl.position.set(lp.x, lp.y, lp.z);
-        pl.intensity = 42 * wetGlow * lampGlow;
-      } else {
-        pl.intensity = 0;
-      }
-    }
+/** Своя точка с тем же номером из 24, ближайшая впереди. Сзади — только если впереди нет. */
+function nearestSite<T extends BillboardSite | PortalSite>(
+  sites: Near<T>[],
+  idx: number,
+  fx: number,
+  fz: number
+): Near<T> | null {
+  const bike = G.bikeRoot.position;
+  let best: Near<T> | null = null;
+  let bestScore = Infinity;
+  for (const site of sites) {
+    if (site.idx !== idx) continue;
+    const ahead = (site.x - bike.x) * fx + (site.z - bike.z) * fz;
+    const score = site.d + (ahead < -40 ? SITE_VIEW_M : 0);
+    if (score >= bestScore) continue;
+    bestScore = score;
+    best = site;
   }
-  updateRoadside = updateRoadsideImpl;
+  return best;
+}
+
+/**
+ * Картинка щита или портала. Единая точка выбора: внешний провайдер → файлы AdManager/ →
+ * процедурная текстура. На оверхеде AdManager вернёт только изображение или постер видео.
+ */
+function paintBoard(
+  board: Billboard | Portal,
+  mat: THREE.MeshStandardMaterial,
+  biome: number,
+  texIndex: number,
+  own: THREE.Texture,
+  request: () => Parameters<typeof AdManager.pickBannerForSlot>[0]
+): void {
+  const { version } = AdManager;
+  if (board.biome === biome && board.texIndex === texIndex && board.adVersion === version) return;
+  board.biome = biome;
+  board.texIndex = texIndex;
+  board.adVersion = version;
+  board.banner = AdManager.pickBannerForSlot(request());
+  mat.map = board.banner ? board.banner.texture : own;
+  mat.needsUpdate = true;
+  if (board.banner) AdManager.reportImpression(board.banner.bannerId);
+}
+
+/** Билборды разрешены везде: в городе и на МКАД чаще, в остальных биомах один на круг. */
+function seatBillboard(slot: RoadsideSlot, bb: Billboard, site: BillboardSite | null): void {
+  bb.group.visible = site != null;
+  if (!site) return;
+  bb.group.position.set(site.x, site.y, site.z);
+  bb.group.quaternion.copy(site.quaternion);
+  const list = art.billboardIndexByBiome[site.biome] || art.billboardIndexByBiome[0];
+  const rot = site.rot + (site.metro && bb.side > 0 ? 1 : 0);
+  const texIndex = list[((rot % list.length) + list.length) % list.length];
+  paintBoard(bb, bb.faceMat, site.biome, texIndex, art.billboardTextures[texIndex], () => ({
+    kind: 'billboard',
+    id: 'billboard-' + slot.idx,
+    material: bb.faceMat,
+    slot,
+    sOffset: 6,
+  }));
+}
+
+function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): void {
+  po.group.visible = site != null;
+  if (!site) return;
+  po.group.position.set(site.x, site.y, site.z);
+  po.group.quaternion.copy(site.quaternion);
+  po.group.scale.set(site.scaleX, 1, 1);
+  const list = art.biomeSignTextures[site.biome] || art.biomeSignTextures[0];
+  const texIndex = site.metro ? Math.floor(slot.idx / 6) % list.length : site.rot % list.length;
+  paintBoard(po, po.boardMat, site.biome, texIndex, list[texIndex], () => ({
+    kind: 'overhead',
+    id: 'overhead-' + slot.idx,
+    material: po.boardMat,
+    slot,
+  }));
+}
+
+/** Свет — у ближайших голов фонарей: сами фонари стоят в кусках дорог (js/decor/city.ts). */
+function lightNearestLamps(): void {
+  const bike = G.bikeRoot.position;
+  const lamps = G.roadChunks.lampsNear(bike.x, bike.z, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
+  // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
+  const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget, G.roads.mkadWeight(G.playerS) > 0.5 ? 6 : 4);
+  const intensity = nightGlowLevel > 0.04 ? 42 * (1 + 0.55 * weather.wet) * nightGlowLevel : 0;
+  lampLights.forEach((light, i) => {
+    const lamp = i < budget ? lamps[i] : undefined;
+    light.intensity = lamp ? intensity : 0;
+    if (lamp && intensity > 0) light.position.set(lamp.x, lamp.y, lamp.z);
+  });
+}
+
+export function updateRoadside(): void {
+  const bike = G.bikeRoot.position;
+  const sites = G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M);
+  const boards = sites.filter((site): site is Near<BillboardSite> => site.kind === 'billboard');
+  const portals = sites.filter((site): site is Near<PortalSite> => site.kind === 'portal');
+  const { fx, fz } = G.roads.embed(G.playerS, 0);
+
+  for (const slot of roadsideSlots) {
+    const board = slot.billboard ? nearestSite(boards, slot.idx, fx, fz) : null;
+    const portal = slot.portal ? nearestSite(portals, slot.idx, fx, fz) : null;
+    // Для рекламы слот — это место на пути: видео играет, пока щит близко.
+    slot.s = G.playerS + ((board || portal)?.d ?? SITE_VIEW_M * 2);
+    if (slot.billboard) seatBillboard(slot, slot.billboard, board);
+    if (slot.portal) seatPortal(slot, slot.portal, portal);
+  }
+  lightNearestLamps();
 }
