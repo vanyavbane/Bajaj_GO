@@ -10,7 +10,7 @@ export default async function settings(t) {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await sleep(60);
   };
-  const state = () => JSON.stringify([G.graphics, G.bodycam, G.visual, G.audio.settings]);
+  const state = () => JSON.stringify([G.graphics, B.saved().bodycam, B.saved().visual, G.audio.settings]);
   /** Двигает ползунок, как игрок, и ставит обратно. */
   const drag = async (slider, changed) => {
     const name = slider.getAttribute('aria-label');

@@ -42,7 +42,7 @@ export default async function start(t) {
   }
 
   // Обочина: слоты стоят вдоль трассы, позиции конечные.
-  const slots = G.roadsideSlots || [];
+  const slots = B.parts().roadsideSlots;
   if (slots.length < 10) issues.push('слотов обочины мало: ' + slots.length);
   if (slots.some((sl) => sl.billboard && !Number.isFinite(sl.billboard.group.position.x)))
     issues.push('NaN в слоте обочины');

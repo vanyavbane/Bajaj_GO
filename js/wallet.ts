@@ -31,15 +31,27 @@ export function pay(price: number): boolean {
   return true;
 }
 
+/** Заказы этого заезда уже на балансе: в конце их не зачисляют второй раз. */
+let bankedOrders = 0;
+
+export function earnOrder(reward: number): void {
+  earn(reward);
+  bankedOrders += reward;
+}
+
+export function resetOrderEarnings(): void {
+  bankedOrders = 0;
+}
+
 /** Сколько заезд принёс сверх уже зачисленных заказов. */
 export function runEarnings(): number {
-  return creditRun(G.score, G.bankedOrderRun);
+  return creditRun(G.score, bankedOrders);
 }
 
 /** Конец заезда: заработанное — на баланс. Возвращает сумму. */
 export function bankRun(): number {
   const earned = runEarnings();
   earn(earned);
-  G.bankedOrderRun = 0;
+  bankedOrders = 0;
   return earned;
 }

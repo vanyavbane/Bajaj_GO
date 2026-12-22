@@ -108,7 +108,7 @@ try {
     }
     await cdp.evaluate(SETTLED);
     const note = await cdp.evaluate(
-      `(() => { const B = window.__bajaj, G = B.G; G.todHold = 0.62; const dock = document.getElementById('debug-dock'); if (dock) dock.style.display = 'none'; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`,
+      `(() => { const B = window.__bajaj, G = B.G; B.holdTimeOfDay(0.62); const dock = document.getElementById('debug-dock'); if (dock) dock.style.display = 'none'; try { ${open} } catch (e) { return 'ошибка: ' + e.message; } return ''; })()`,
       60000
     );
     // Вкладки настроек открываются через 50 мс после экрана.

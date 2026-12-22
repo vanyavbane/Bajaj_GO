@@ -1,5 +1,5 @@
 /** Сохранение Motion Blur и God Rays. Проходы эти ключи не читают сами. */
-import { G } from '../state.js';
+import type { VisualSettings } from '../game-state.d.ts';
 import { readStorage, writeStorage } from '../storage.js';
 import { clamp } from '../engine/math.js';
 
@@ -28,6 +28,8 @@ function readFlag(key: string, fallback: boolean): boolean {
   return fallback;
 }
 
+export let visual: VisualSettings;
+
 export function detectWeakDevice(): boolean {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 4;
@@ -35,7 +37,7 @@ export function detectWeakDevice(): boolean {
 }
 
 export function loadVisualSettings(weak: boolean): void {
-  G.visual = {
+  visual = {
     motionBlur: readFlag(KEY_MB, true),
     motionBlurIntensity: readNumber(KEY_MB_INTENSITY, weak ? 36 : MB_DEFAULT_INTENSITY, 0, 100),
     motionBlurComfort: readFlag(KEY_MB_COMFORT, false),
@@ -47,8 +49,7 @@ export function loadVisualSettings(weak: boolean): void {
 }
 
 export function saveVisualSettings(): void {
-  const v = G.visual;
-  if (!v) return;
+  const v = visual;
   writeStorage(KEY_MB, v.motionBlur ? 'on' : 'off');
   writeStorage(KEY_MB_INTENSITY, String(Math.round(v.motionBlurIntensity)));
   writeStorage(KEY_MB_COMFORT, v.motionBlurComfort ? 'on' : 'off');

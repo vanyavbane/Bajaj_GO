@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { G } from '../state.js';
 import { loadCamProfiles } from './profile.js';
 
 export let camPosSmooth: THREE.Vector3;
@@ -14,6 +13,5 @@ export let camLookSmooth: THREE.Vector3;
 export function initCamera(): void {
   camPosSmooth = new THREE.Vector3(0, 3.1, 6.4);
   camLookSmooth = new THREE.Vector3(0, 1.2, -32);
-  G.runIntro = 0;
   loadCamProfiles();
 }

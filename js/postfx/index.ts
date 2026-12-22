@@ -14,13 +14,14 @@ import { GodRaysPass } from './godRays.js';
 import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { SharpenPass } from './sharpen.js';
-import { detectWeakDevice, loadVisualSettings } from './visual.js';
+import { detectWeakDevice, loadVisualSettings, visual } from './visual.js';
 import { selectedBike } from '../catalog.js';
 import { weather } from '../weather.js';
 import { clamp, smoothstep } from '../engine/math.js';
 import { frameStats } from '../loop/state.js';
 import { sunBody, sunLight } from '../sky.js';
 import { playerInTunnel } from '../roads/roof.js';
+import { bodycamSettings, loadLevel } from '../render/graphicsState.js';
 
 export let postFx: PostFx;
 
@@ -202,7 +203,7 @@ function createPostFx() {
     const clearSky = (1 - smoothstep(0.12, 0.55, cloud)) * (1 - smoothstep(0.04, 0.3, rain));
     // Высота солнца: ночью (и глубоко за горизонтом) лучей нет.
     const elevation = sunBody.visible ? smoothstep(-8, 6, sunWorld.y) : 0;
-    const enabled = !!G.visual.godRays && G.visual.godRaysIntensity > 0.01;
+    const enabled = !!visual.godRays && visual.godRaysIntensity > 0.01;
     const target = enabled && onScreen && !inTunnel ? clearSky * elevation : 0;
 
     return { onScreen, target, tunnel: inTunnel };
@@ -210,8 +211,7 @@ function createPostFx() {
 
   /** Пасы постобработки под текущий кадр: включены ли и с какими параметрами. */
   function updatePasses(dt: number): void {
-    const autoLevel = G.loadLevel;
-    if (!G.visual) return;
+    const autoLevel = loadLevel;
 
     const paused = G.paused || G.uiModal;
 
@@ -224,15 +224,15 @@ function createPostFx() {
     const gr = godRaysPass.uniforms;
     gr.uSunScreenUV.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
     if (sunLight) gr.uSunColor.value.copy(sunLight.color);
-    gr.uIntensity.value = (G.visual.godRaysIntensity / 100) * autoLevel;
-    gr.uLength.value = G.visual.godRaysLength / 100;
+    gr.uIntensity.value = (visual.godRaysIntensity / 100) * autoLevel;
+    gr.uLength.value = visual.godRaysLength / 100;
     gr.uSunVisible.value = sunVisible;
     const g = G.graphics;
     const postfxOn = g.postfx !== false;
     godRaysPass.enabled =
       postfxOn &&
-      !!G.visual.godRays &&
-      G.visual.godRaysIntensity > 0.01 &&
+      !!visual.godRays &&
+      visual.godRaysIntensity > 0.01 &&
       autoLevel > 0 &&
       sunVisible > 0.01 &&
       sunState.onScreen;
@@ -242,10 +242,10 @@ function createPostFx() {
     const speedRatio = paused ? 0 : clamp((G.speed || 0) / Math.max(1, maxSpeed), 0, 1);
     const mb = motionBlurPass.uniforms;
     mb.uSpeedRatio.value = speedRatio;
-    mb.uIntensity.value = (G.visual.motionBlurIntensity / 100) * autoLevel;
-    mb.uComfort.value = G.visual.motionBlurComfort ? 1 : 0;
+    mb.uIntensity.value = (visual.motionBlurIntensity / 100) * autoLevel;
+    mb.uComfort.value = visual.motionBlurComfort ? 1 : 0;
     motionBlurPass.enabled =
-      postfxOn && !!G.visual.motionBlur && G.visual.motionBlurIntensity > 0.01 && autoLevel > 0 && speedRatio > 0.01;
+      postfxOn && !!visual.motionBlur && visual.motionBlurIntensity > 0.01 && autoLevel > 0 && speedRatio > 0.01;
 
     /* ---------- Bloom / FXAA / мастер-тумблер ---------- */
     bloomPass.enabled = postfxOn && !!g.bloom && autoLevel >= 1;
@@ -262,7 +262,7 @@ function createPostFx() {
     }
 
     /* ---------- Bodycam ---------- */
-    const bc = G.bodycam;
+    const bc = bodycamSettings;
     const walker = isWalkerBike(selectedBike());
     const bcOn = postfxOn && bc.enabled && !walker && (bc.firstPerson || G.cameraMode === 'cockpit');
     bodycamPass.enabled = bcOn;

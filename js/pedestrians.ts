@@ -21,14 +21,13 @@ export interface Pedestrian {
   phase: number;
 }
 
-/** Пешеходы на тротуарах; тот же массив лежит в G.pedestrians. */
-const list: Pedestrian[] = [];
+/** Пешеходы на тротуарах. */
+export const pedestrians: Pedestrian[] = [];
 
 export function initPedestrians(): void {
   /* =========================================================================
    * 8. ПЕШЕХОДЫ НА ТРОТУАРАХ
    * ========================================================================= */
-  G.pedestrians = list;
   const pedColors = [0xd32f2f, 0x1976d2, 0x388e3c, 0xfbc02d, 0x8e24aa, 0x00838f, 0x5d4037];
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.7 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.8 });
@@ -58,7 +57,7 @@ export function initPedestrians(): void {
     pg.scale.set(1, scaleH, 1);
     G.scene.add(pg);
 
-    G.pedestrians.push({
+    pedestrians.push({
       group: pg,
       legL,
       legR,
@@ -86,12 +85,17 @@ function respawn(ped: Pedestrian, i: number): void {
   ped.roadS = at.s;
 }
 
+/** Новый заезд: все встанут вдоль маршрута заново. */
+export function resetPedestrians(): void {
+  for (const ped of pedestrians) ped.roadId = null;
+}
+
 export function updatePedestrians(dt: number, now: number): void {
   const net = G.roads.net;
   const bike = G.bikeRoot.position;
   const ahead = G.roads.embed(G.playerS, 0);
-  for (let i = 0; i < list.length; i++) {
-    const ped = list[i]!;
+  for (let i = 0; i < pedestrians.length; i++) {
+    const ped = pedestrians[i]!;
     // Первый кадр или новая сеть: раскладываем вдоль маршрута через 16 м.
     if (ped.roadId == null) {
       const at = G.roads.locate(G.playerS + i * 16 - 30);

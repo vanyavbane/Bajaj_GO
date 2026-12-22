@@ -1,12 +1,10 @@
 import type * as THREE from 'three';
 import type { AudioSettings } from './engine/sound/audio.ts';
-import type { BodycamSettings } from './engine/graphics/bodycam.js';
 import type { GraphicsSettings } from './engine/graphics/quality.js';
 import type { VehicleHandlingProfile } from './engine/ride/chassis.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { StuntState } from './engine/ride/stunts.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
-import type { WalkerStepState } from './engine/ride/walker.ts';
 import type { TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
 import type { OncomingState } from './engine/traffic/oncoming.js';
@@ -518,38 +516,23 @@ export interface GameState {
   laneAssistTarget: number | null;
 
   selectedBikeId: string;
-  /** Кастомизация по каждому купленному мотоциклу. */
-  bikeCustomization: Record<string, BikeCustomization>;
-  /** Купленные наклейки (достижения/пропуск дают свои бесплатно). */
-  ownedStickers?: string[];
-  /** Сезонный пропуск активен: палитра и цветной дым доступны всем. */
-  seasonPassActive: boolean;
-  shopPreviewId?: string | null;
   bankPoints: number;
   cameraMode: 'cockpit' | 'third';
   started: boolean;
-  /** Зерно текущего заезда (js/engine/random.ts): `?seed=…` повторяет заезд. */
-  runSeed?: number;
   ended: boolean;
   /** Ножная коробка: передача и обороты общие для тахометра и двигателя. */
   gearbox: GearboxState;
   /** Пружинно-демпферная подвеска байка. */
   suspension?: SuspensionState;
-  /** Фаза походки и число касаний дороги для пешего варианта. */
-  walkerStep: WalkerStepState;
   speed: number;
   distance: number;
   score: number;
-  comboCount: number;
-  comboTimer: number;
   playerS: number;
   laneOffset: number;
   lateralVelocity: number;
   steerVisual: number;
   slipDriftVel: number;
   accelPitchOffset: number;
-  highBeamTimer: number;
-  highBeamCooldown: number;
   keys: { left: boolean; right: boolean; gas: boolean; brake: boolean };
   /** Режим управления: кнопки, джойстик или наклон устройства. */
   controlMode: 'buttons' | 'stick' | 'tilt';
@@ -558,10 +541,6 @@ export interface GameState {
   jumpState: JumpState;
   trafficPool: TrafficCar[];
   accidentCooldown: number;
-  /** Скорая после «Больницы»: старт, кадр и сброс на выходе/аварии. js/ambulance/. */
-  repairEvent: RepairEvent;
-  repairPool: RepairSlot[];
-  visual: VisualSettings;
   M: {
     road: THREE.MeshStandardMaterial;
     chrome: THREE.MeshStandardMaterial;
@@ -577,34 +556,15 @@ export interface GameState {
   /** Экономика и жизненный цикл заезда (js/economy/, js/ui/run.ts). */
   fuelM: number;
   limpMode: boolean;
-  bankedOrderRun: number;
   paused: boolean;
   uiModal: boolean;
   currentScreen: ScreenId;
 
-  loadLevel: number;
-
-  /** Экипировка, пробег, статистика, достижения (js/outfit.ts, js/mileage.ts, js/playerStats.ts). */
-  outfit: import('./outfit.js').OutfitColors;
-
   /** Объекты сцены, трассы и времени суток, общие для нескольких систем. */
   bikeRoot: THREE.Group;
-  bodycam: BodycamSettings;
-  controlModeNotice?: string;
   graphics: GraphicsSettings;
-  lastTime: number;
-  megaStructures: THREE.Object3D[];
-  pedestrians: import('./pedestrians.ts').Pedestrian[];
-  rampsPool: RampItem[];
   roadChunks: RoadChunksApi;
-  roadWetMats: THREE.MeshStandardMaterial[];
-  roadsideSlots: RoadsideSlot[];
-  runIntro: number;
-  skyDome: THREE.Mesh;
   stunt: StuntState;
-  todCycleTime: number;
-  /** Отладка: зафиксировать время суток (0…1). */
-  todHold?: number | null;
 }
 
 /** Трамплин на дороге (js/structures.ts). */

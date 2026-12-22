@@ -3,14 +3,16 @@ import { type Html, button, callout, choiceGrid, field, html, icon, inline, note
 import { toggleCameraMode } from '../../camera/follow.js';
 import { renderCameraSettings } from '../../camera/settings.js';
 import { setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
-import { tilt } from '../../controls/state.js';
+import { tilt, controlNotice, setControlNotice } from '../../controls/state.js';
 import { calibrateTilt, probeTiltSensors, stopTilt } from '../../controls/tilt.js';
-import { BODYCAM_DEFAULTS, type BodycamSettings } from '../../engine/graphics/bodycam.js';
+import type { BodycamSettings } from '../../engine/graphics/bodycam.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { type AudioBus, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { chooseGraphics, setBodycamValue, setGraphicsValue } from '../../graphics.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
+import { bodycamSettings } from '../../render/graphicsState.js';
+import { visual } from '../../postfx/visual.js';
 
 export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
 
@@ -433,14 +435,14 @@ export function lightingTab({ redraw, reopen, resume }: TabActions): Html {
     );
   return [
     graphicsControls(LIGHTING_CONTROLS, redraw),
-    openEffect('Motion blur', G.visual.motionBlur, renderMotionBlurSettings),
-    openEffect('Лучи от солнца', G.visual.godRays, renderGodRaysSettings),
+    openEffect('Motion blur', visual.motionBlur, renderMotionBlurSettings),
+    openEffect('Лучи от солнца', visual.godRays, renderGodRaysSettings),
     note('Эффекты применяются мгновенно и сохраняются в браузере. Bloom работает на ярких источниках.'),
   ];
 }
 
 export function cameraTab({ redraw, reopen }: TabActions): Html {
-  const bc = G.bodycam || BODYCAM_DEFAULTS;
+  const bc = bodycamSettings;
   const flip = (key: 'firstPerson' | 'enabled') => () => {
     setBodycamValue(key, !bc[key]);
     redraw();
@@ -475,12 +477,12 @@ async function chooseControlMode(mode: 'stick' | 'buttons' | 'tilt', redraw: () 
   if (mode === G.controlMode) return;
   calibrationInfo = '';
   const result = await setControlMode(mode);
-  if (!result.ok) G.controlModeNotice = result.message || 'Не удалось включить акселерометр.';
+  if (!result.ok) setControlNotice(result.message || 'Не удалось включить акселерометр.');
   redraw();
   if (mode !== 'tilt' || !result.ok) return;
   if (!(await probeTiltSensors(2200))) {
     await setControlMode('buttons');
-    G.controlModeNotice = 'Датчики не отвечают. Переключено на кнопки.';
+    setControlNotice('Датчики не отвечают. Переключено на кнопки.');
   } else if (!(G.started && !G.ended)) stopTilt();
   redraw();
 }
@@ -545,7 +547,7 @@ export function controlsTab({ redraw }: TabActions): Html {
         !available
       ),
     ]),
-    G.controlModeNotice ? callout(G.controlModeNotice, 'err') : '',
+    controlNotice ? callout(controlNotice, 'err') : '',
     calibrationInfo ? note(calibrationInfo) : '',
     mode === 'tilt' && available
       ? [

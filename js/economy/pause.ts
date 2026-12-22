@@ -69,7 +69,6 @@ function resumeGame(): void {
   $('hud').hidden = false;
   $('controls').hidden = G.controlMode === 'tilt';
   syncControlUi();
-  G.lastTime = performance.now();
 }
 
 function exitToMenuFromPause(): void {

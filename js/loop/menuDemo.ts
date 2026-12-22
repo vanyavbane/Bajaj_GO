@@ -10,6 +10,7 @@ import { G } from '../state.js';
 import { spinOwnWheels } from './pose.js';
 import { selectedBike } from '../catalog.js';
 import { lerp } from '../engine/math.js';
+import { rampsPool } from '../structures.js';
 
 // Меню едет медленнее всех попутных полос (минимум 50–55 км/ч в биомах),
 // поэтому байк не догоняет машины в своём ряду и не накладывается на них.
@@ -43,7 +44,7 @@ export function advanceMenuDemo(dt: number, now: number): void {
   }
 
   let deckHeight = 0;
-  for (const ramp of G.rampsPool) {
+  for (const ramp of rampsPool) {
     // Флаг мог остаться с прошлого заезда: пока трамплин впереди, сбрасываем.
     if (G.playerS < ramp.s - ramp.length * 0.5) ramp.triggeredThisPass = false;
     const rampLat = ramp.lateralOffset;

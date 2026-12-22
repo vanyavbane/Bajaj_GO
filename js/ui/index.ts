@@ -22,7 +22,6 @@ export function initUi(): void {
   G.keys = { left: false, right: false, gas: false, brake: false };
   G.started = false;
   G.ended = false;
-  G.lastTime = performance.now();
   resetRun(G, START_LANE);
   initCrashScreen();
 }

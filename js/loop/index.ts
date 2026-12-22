@@ -50,20 +50,11 @@ import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
 import { postFx } from '../postfx/index.js';
 import { stick } from '../controls/state.js';
 import { AdManager } from '../ads/index.js';
-
-const $ = G.$;
-
-function tickTransientTimers(dt: number): void {
-  if (G.highBeamTimer > 0) {
-    G.highBeamTimer -= dt;
-    if (G.highBeamTimer <= 0) $('badge-beam').hidden = true;
-  }
-  if (G.highBeamCooldown > 0) G.highBeamCooldown -= dt;
-}
+import { highBeamOn, tickHighBeam } from '../highbeam.js';
 
 function updateHud(now: number): void {
   const activeMult = oncomingMultiplier(riderDirection());
-  updateCockpitDashboard(now, G.speed, G.distance, G.score, activeMult, G.highBeamTimer > 0);
+  updateCockpitDashboard(now, G.speed, G.distance, G.score, activeMult, highBeamOn());
   updateEcoHud(now);
 }
 
@@ -72,16 +63,18 @@ function updateHud(now: number): void {
  * (ремонт, пешеходы, приборка) получают `now` отсюда и не видят разрыва.
  */
 let clockOffset = 0;
+/** Игровое время прошлого кадра. */
+let lastTime = 0;
 let fastForwarding = false;
 
 function animate(browserNow: number): void {
   requestAnimationFrame(animate);
   if (fastForwarding) return;
-  // Браузер даёт время начала кадра: после перемотки и сброса lastTime оно может быть раньше
+  // Браузер даёт время начала кадра: после перемотки оно может быть раньше
   // игровых часов. Время назад не идёт, иначе байк на кадр сдавал бы назад.
-  const now = Math.max(G.lastTime, browserNow + clockOffset);
-  const realDt = Math.min(0.04, (now - G.lastTime) / 1000);
-  G.lastTime = now;
+  const now = Math.max(lastTime, browserNow + clockOffset);
+  const realDt = Math.min(0.04, (now - lastTime) / 1000);
+  lastTime = now;
   frame(now, realDt, true);
 }
 
@@ -101,7 +94,7 @@ export function fastForward(seconds: number, step = 1 / 60): void {
   try {
     for (let i = 0; i < steps; i++) {
       now = base + (i + 1) * step * 1000;
-      G.lastTime = now;
+      lastTime = now;
       frame(now, step, false);
     }
   } finally {
@@ -143,7 +136,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
     return;
   }
 
-  tickTransientTimers(dt);
+  tickHighBeam(dt);
 
   const bike = selectedBike();
   const isWalker = isWalkerBike(bike);
@@ -211,5 +204,6 @@ export function initLoop(): void {
     postFx.applySize();
   });
 
+  lastTime = performance.now();
   requestAnimationFrame(animate);
 }

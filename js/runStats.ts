@@ -15,7 +15,8 @@ import {
   type RunCounters,
   type RunHistory,
 } from './engine/ride/runHistory.js';
-import { trackChirk, trackTunnelDistance } from './playerStats.js';
+import { COMBO_WINDOW } from './engine/ride/rules.js';
+import { trackChirk, trackMaxCombo, trackTunnelDistance } from './playerStats.js';
 import { G } from './state.js';
 
 /** Столько секунд без касания кромки — и следующее касание уже новый чирк. */
@@ -24,6 +25,9 @@ const EDGE_RELEASE_S = 0.6;
 let jumps = 0;
 let combos = 0;
 let chirks = 0;
+/** Текущая серия проездов вплотную: множит очки за дистанцию. */
+export let comboCount = 0;
+let comboTimer = 0;
 let sinceEdge = EDGE_RELEASE_S;
 let history: RunHistory = createHistory();
 
@@ -31,6 +35,8 @@ export function resetRunStats(): void {
   jumps = 0;
   combos = 0;
   chirks = 0;
+  comboCount = 0;
+  comboTimer = 0;
   sinceEdge = EDGE_RELEASE_S;
   history = createHistory();
 }
@@ -43,8 +49,20 @@ export function noteJump(): void {
   jumps += 1;
 }
 
-export function noteCombo(): void {
+/** Проезд вплотную: серия растёт. Возвращает её длину. */
+export function extendCombo(): number {
   combos += 1;
+  comboCount += 1;
+  comboTimer = COMBO_WINDOW;
+  trackMaxCombo(comboCount);
+  return comboCount;
+}
+
+/** Серия гаснет, если давно не было проезда вплотную. */
+export function tickCombo(dt: number): void {
+  if (comboTimer <= 0) return;
+  comboTimer -= dt;
+  if (comboTimer <= 0) comboCount = 0;
 }
 
 export function noteChirk(): void {

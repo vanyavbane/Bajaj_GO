@@ -33,6 +33,17 @@ import { START_LANE } from './roads/drive.js';
 import { biomeDominant, biomeTransition } from './biomeState.js';
 import { tilt } from './controls/state.js';
 import { world } from './roads/world.js';
+import { repair } from './repair/state.js';
+import { holdTimeOfDay } from './atmosphere.js';
+import { currentRunSeed } from './engine/random.js';
+import { megaStructures, rampsPool } from './structures.js';
+import { pedestrians } from './pedestrians.js';
+import { roadsideSlots } from './roadside/slots.js';
+import { wetAsphalt } from './roadSurface/materials.js';
+import { skyDome } from './sky.js';
+import { bodycamSettings, loadLevel } from './render/graphicsState.js';
+import { visual } from './postfx/visual.js';
+import { customization } from './customization/state.js';
 
 type KeyName = 'left' | 'right' | 'gas' | 'brake';
 
@@ -103,8 +114,7 @@ export function initDebug(): void {
   }
 
   function repairSnapshot() {
-    const ev = G.repairEvent;
-    if (!ev) return null;
+    const ev = repair.event;
     return {
       active: !!ev.active,
       s: round(ev.s, 1),
@@ -367,8 +377,8 @@ export function initDebug(): void {
 
   /** Ставит байка перед ямой, чтобы проверить объезд, ДТП или перелёт. */
   function repairApproach(offset = -20, lane?: number) {
-    const ev = G.repairEvent;
-    if (!ev || !ev.active) return null;
+    const ev = repair.event;
+    if (!ev.active) return null;
     const shift = Number(offset);
     G.playerS = Math.max(0, ev.s + (Number.isFinite(shift) ? shift : -20));
     if (lane != null && Number.isFinite(Number(lane))) G.laneOffset = Number(lane);
@@ -451,6 +461,13 @@ export function initDebug(): void {
     weather,
     BIOMES,
     tilt,
+    holdTimeOfDay,
+    runSeed: currentRunSeed,
+    loadLevel: () => loadLevel,
+    /** Живые объекты сцены, которыми владеют модули. */
+    parts: () => ({ megaStructures, rampsPool, pedestrians, roadsideSlots, wetAsphalt, skyDome, repair }),
+    /** Сохраняемые настройки и покупки, которые не лежат в G. */
+    saved: () => ({ bodycam: bodycamSettings, visual, customization }),
     /** Активный заказ: с ним ДТП открывает окно лекарств, а не кончает заезд. */
     createOrder: (name = 'Проверка') => createOrder(name),
     /** Меню остановки по типу (fuel, sto, tuning, rest_N). */

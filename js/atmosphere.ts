@@ -9,9 +9,18 @@ import { cloudMat, cloudNodes, stormCloudGroup, stormCloudMat, stormClouds, sync
 import { junctionView } from './biomeState.js';
 import { fogEnabled, fogRangeScale } from './render/graphicsState.js';
 import { setPlayerInTunnel } from './roads/roof.js';
-import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight } from './sky.js';
+import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome } from './sky.js';
+import { megaStructures } from './structures.js';
 
 export let todIsNight: boolean;
+/** Время суток, доля цикла 0…1. */
+export let todCycleTime = 0.38;
+let heldTime: number | null = null;
+
+/** Отладка: остановить сутки на этом времени; null — снова идут. */
+export function holdTimeOfDay(time: number | null): void {
+  heldTime = time;
+}
 
 const TUNNEL = biomeIndexOf('tunnel');
 const FIELD = biomeIndexOf('field');
@@ -155,10 +164,6 @@ export function initAtmosphere(): void {
     _biomeField = w[FIELD];
   }
 
-  G.todCycleTime = 0.38;
-  G.highBeamTimer = 0;
-  G.highBeamCooldown = 0;
-
   const FOG_BASE = 0.0024;
   const _skyTop = new THREE.Color();
   const _skyMid = new THREE.Color();
@@ -173,35 +178,35 @@ export function initAtmosphere(): void {
 
   function updateAtmosphereAndTimeOfDayImpl(dt: number, playerS: number): void {
     // Отладочная страница держит сутки на месте: цикл и меню их не сдвигают.
-    if (typeof G.todHold === 'number') {
-      G.todCycleTime = G.todHold;
+    if (heldTime !== null) {
+      todCycleTime = heldTime;
     } else if (!G.started && !G.ended) {
-      G.todCycleTime = 0.385;
+      todCycleTime = 0.385;
     } else if (G.started && !G.ended) {
-      G.todCycleTime = (G.todCycleTime + dt * 0.0085) % 1;
+      todCycleTime = (todCycleTime + dt * 0.0085) % 1;
     }
 
     let pA: TodPalette;
     let pB: TodPalette;
     let t: number;
-    if (G.todCycleTime < 0.4) {
+    if (todCycleTime < 0.4) {
       pA = todPalettes.day;
       pB = todPalettes.sunset;
-      t = smoothstep(0.25, 0.4, G.todCycleTime);
-    } else if (G.todCycleTime < 0.7) {
+      t = smoothstep(0.25, 0.4, todCycleTime);
+    } else if (todCycleTime < 0.7) {
       pA = todPalettes.sunset;
       pB = todPalettes.night;
-      t = smoothstep(0.4, 0.55, G.todCycleTime);
+      t = smoothstep(0.4, 0.55, todCycleTime);
     } else {
       pA = todPalettes.night;
       pB = todPalettes.day;
-      t = smoothstep(0.82, 0.98, G.todCycleTime);
+      t = smoothstep(0.82, 0.98, todCycleTime);
     }
     // Звуковое окружение читает тот же флаг, что и иконка времени суток.
-    todIsNight = isNightish(G.todCycleTime);
+    todIsNight = isNightish(todCycleTime);
 
     let shortTunnel = false;
-    for (const ms of G.megaStructures) {
+    for (const ms of megaStructures) {
       if (ms.visible === false) continue;
       if (
         ms.userData.type === 'tunnel' &&
@@ -274,7 +279,7 @@ export function initAtmosphere(): void {
 
     const px = G.bikeRoot.position.x;
     const pz = G.bikeRoot.position.z;
-    G.skyDome.position.set(px, 0, pz);
+    skyDome.position.set(px, 0, pz);
     // Облака лежат впереди по курсу маршрута. После поворота на съезде поле облаков
     // медленно доворачивается за дорогой, а не крутится вместе с камерой.
     const routeHeading = G.roads ? G.roads.embed(G.playerS, 0).heading : 0;
@@ -291,7 +296,7 @@ export function initAtmosphere(): void {
     // к горизонту только к 0.5. Из-за этого старт заезда гасил окна и фонари,
     // хотя меню на тех же часах держало солнце низко. Сдвиг 0.115 совпадает
     // с этой высотой и для меню, и для заезда.
-    const sunAngle = (G.todCycleTime + 0.115) * Math.PI * 2;
+    const sunAngle = (todCycleTime + 0.115) * Math.PI * 2;
     const sunLift = Math.sin(sunAngle) * 140 + 35;
     const moonLift = -Math.sin(sunAngle) * 140 + 35;
     const tunnelHide = clamp((roof - 0.2) / 0.5, 0, 1);

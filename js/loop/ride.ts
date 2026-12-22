@@ -12,12 +12,12 @@ import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.j
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
 import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
-import { footfallSide, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
+import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { tickSeasonPass } from '../seasonPass.js';
-import { noteEdge, tickRunStats } from '../runStats.js';
+import { comboCount, noteEdge, tickCombo, tickRunStats } from '../runStats.js';
 import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
@@ -42,6 +42,15 @@ import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
 import { stick, tilt } from '../controls/state.js';
 import { motion, riderDirection } from './state.js';
+
+/** Фаза походки и число касаний дороги для пешего варианта. */
+let walker = initialWalkerState();
+
+/** Новый пеший заезд: шаг с начала. */
+export function resetWalker(): void {
+  walker = initialWalkerState();
+  bikeThirdPersonRig.applyWalk(0);
+}
 
 const $ = G.$;
 let oncomingShown = false;
@@ -186,12 +195,11 @@ export function simulateRun(dt: number, now: number, bike: BikeStats, effStats: 
   if (isWalker) {
     // Фаза бега привязана к пройденным метрам, а не к времени: шаг и звук
     // совпадают с касанием подошвы даже при slow-mo и разгоне.
-    const nextWalker = stepWalker(G.walkerStep, forwardMeters);
-    const previousFootfalls = G.walkerStep && Number.isFinite(G.walkerStep.footfalls) ? G.walkerStep.footfalls : 0;
-    for (let i = previousFootfalls; i < nextWalker.footfalls; i += 1) {
+    const nextWalker = stepWalker(walker, forwardMeters);
+    for (let i = walker.footfalls; i < nextWalker.footfalls; i += 1) {
       G.audio.playFootstep(footfallSide(i));
     }
-    G.walkerStep = nextWalker;
+    walker = nextWalker;
     if (bikeThirdPersonRig) {
       bikeThirdPersonRig.applyWalk(walkerPoseTime(nextWalker.phase));
     }
@@ -305,13 +313,10 @@ function steer(
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */
 function score(dt: number): void {
-  if (G.comboTimer > 0) {
-    G.comboTimer -= dt;
-    if (G.comboTimer <= 0) G.comboCount = 0;
-  }
+  tickCombo(dt);
   const rideDirection = riderDirection();
   const oncomingMult = oncomingMultiplier(rideDirection);
-  G.score += distancePoints(G.speed, dt, rideDirection, G.comboCount);
+  G.score += distancePoints(G.speed, dt, rideDirection, comboCount);
 
   const oncomingOn = oncomingMult !== 1;
   if (oncomingOn !== oncomingShown) {

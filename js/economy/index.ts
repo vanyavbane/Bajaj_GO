@@ -17,6 +17,7 @@ import {
 import { eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
 import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
 import { selectedBike } from '../catalog.js';
+import { resetOrderEarnings } from '../wallet.js';
 
 const $ = G.$;
 
@@ -31,7 +32,7 @@ export function prepareRunEconomy(): void {
   clearAccident();
   resetAmbulance();
   ecoSaveTimer = 0;
-  G.bankedOrderRun = 0;
+  resetOrderEarnings();
   hideEcoToast();
 
   ensureStopPool();
@@ -124,7 +125,6 @@ export function initEconomy(): void {
   G.paused = false;
   G.uiModal = false;
   G.accidentCooldown = 0;
-  G.bankedOrderRun = 0;
   loadEco();
 
   buildStopTextures();

@@ -31,6 +31,7 @@ import { getPlayerStats } from '../playerStats.js';
 import { pay } from '../wallet.js';
 import { customColors, saveGarage } from '../catalog.js';
 import { seasonPassUnlockedCosmetics } from '../seasonCosmetics.js';
+import { customization } from './state.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
@@ -133,7 +134,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const color = src.color;
   d.color = typeof color === 'number' && Number.isFinite(color) ? color & 0xffffff : null;
-  if (d.color !== null && !G.seasonPassActive && !CUSTOM_COLORS.some((c) => c.hex === d.color)) {
+  if (d.color !== null && !SEASON_PASS_ACTIVE && !CUSTOM_COLORS.some((c) => c.hex === d.color)) {
     d.color = null;
   }
   d.stickers = normalizeStickerList(Array.isArray(src.stickers) ? src.stickers : undefined, bikeId);
@@ -151,7 +152,7 @@ export function normalizeBikeCustomization(raw: unknown, bikeId: string = G.sele
   d.tires = findById(TIRE_OPTIONS, src.tires, 'road').id;
   const smokeRaw = src.smokeColor ?? (exhaustRaw && typeof exhaustRaw === 'object' ? exhaustRaw.smokeColor : undefined);
   d.smokeColor = findById(SMOKE_COLORS, smokeRaw, 'gray').id;
-  if (!G.seasonPassActive) d.smokeColor = 'gray';
+  if (!SEASON_PASS_ACTIVE) d.smokeColor = 'gray';
   return d;
 }
 
@@ -174,7 +175,7 @@ export function isCustomizationUnlocked(
   const unlock = option?.unlock;
   if (!unlock) return true;
   if (unlock.reward) return isSeasonRewardUnlocked(option);
-  if (unlock.seasonPass) return Boolean(G.seasonPassActive);
+  if (unlock.seasonPass) return SEASON_PASS_ACTIVE;
   if (unlock.achievement) return getAchievementLevel(unlock.achievement) >= (Number(unlock.level) || 1);
   return true;
 }
@@ -189,19 +190,10 @@ export function unlockLabel(option: { unlock?: UnlockRule | null } | null | unde
   return 'Недоступно';
 }
 
-function storageObj(): Record<string, BikeCustomization> {
-  return G.bikeCustomization && typeof G.bikeCustomization === 'object' ? G.bikeCustomization : {};
-}
-
-function ownedStickerList(): string[] {
-  if (!Array.isArray(G.ownedStickers)) G.ownedStickers = [];
-  return G.ownedStickers;
-}
-
 export function isStickerOwned(stickerId: string): boolean {
   const option = findById(STICKERS, stickerId, 'none');
   if (option.id === 'none') return true;
-  if (ownedStickerList().includes(option.id)) return true;
+  if (customization.stickers.includes(option.id)) return true;
   if (option.unlock) return isCustomizationUnlocked(option);
   return false;
 }
@@ -212,14 +204,14 @@ export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boole
   if (isStickerOwned(option.id)) return { ok: true, owned: true };
   if (!isCustomizationUnlocked(option)) return { ok: false, reason: 'locked' };
   if (!pay(STICKER_PRICE)) return { ok: false, reason: 'money' };
-  ownedStickerList().push(option.id);
+  customization.stickers.push(option.id);
   saveBikeCustomization();
   G.audio.playSfx('purchase');
   return { ok: true, owned: true };
 }
 
 export function getBikeCustomization(bikeId: string = G.selectedBikeId): BikeCustomization {
-  return normalizeBikeCustomization(storageObj()[bikeId], bikeId);
+  return normalizeBikeCustomization(customization.bikes[bikeId], bikeId);
 }
 
 function sanitizeColor(color: unknown): number | null {
@@ -228,7 +220,7 @@ function sanitizeColor(color: unknown): number | null {
   const hex = color & 0xffffff;
   const option = [...CUSTOM_COLORS, ...SEASON_COLORS].find((c) => c.hex === hex);
   if (option) return isCustomizationUnlocked(option) ? hex : null;
-  return G.seasonPassActive ? hex : null;
+  return SEASON_PASS_ACTIVE ? hex : null;
 }
 
 export function setBikeCustomization(
@@ -247,15 +239,15 @@ export function setBikeCustomization(
   if (!isCustomizationUnlocked(findById(HEADLIGHT_OPTIONS, next.headlight, 'halogen'))) next.headlight = 'halogen';
   if (!isCustomizationUnlocked(findById(TIRE_OPTIONS, next.tires, 'road'))) next.tires = 'road';
   if (!isCustomizationUnlocked(findById(SMOKE_COLORS, next.smokeColor, 'gray'))) next.smokeColor = 'gray';
-  G.bikeCustomization = { ...storageObj(), [bikeId]: next };
+  customization.bikes = { ...customization.bikes, [bikeId]: next };
   return next;
 }
 
 export function saveBikeCustomization(): void {
   writeJsonStorage(STORE_KEY, {
     placeVersion: PLACE_VERSION,
-    bikeCustomization: storageObj(),
-    ownedStickers: ownedStickerList().slice(),
+    bikeCustomization: customization.bikes,
+    ownedStickers: customization.stickers.slice(),
   });
   saveGarage();
 }
@@ -270,10 +262,10 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
     parsed && typeof parsed === 'object' && parsed.bikeCustomization && typeof parsed.bikeCustomization === 'object'
       ? parsed.bikeCustomization
       : {};
-  G.seasonPassActive = SEASON_PASS_ACTIVE;
   const knownSticker = (id: unknown): id is string =>
     typeof id === 'string' && STICKERS.some((s) => s.id === id && s.id !== 'none');
-  G.ownedStickers = parsed && Array.isArray(parsed.ownedStickers) ? parsed.ownedStickers.filter(knownSticker) : [];
+  customization.stickers =
+    parsed && Array.isArray(parsed.ownedStickers) ? parsed.ownedStickers.filter(knownSticker) : [];
   for (const raw of Object.values(src)) {
     if (!raw || typeof raw !== 'object') continue;
     const rec = raw as Record<string, unknown>;
@@ -281,10 +273,10 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
       for (const item of rec.stickers) {
         const it = item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
         const id = it ? it.id || it.sticker : null;
-        if (knownSticker(id) && !G.ownedStickers.includes(id)) G.ownedStickers.push(id);
+        if (knownSticker(id) && !customization.stickers.includes(id)) customization.stickers.push(id);
       }
     } else if (knownSticker(rec.sticker)) {
-      if (!G.ownedStickers.includes(rec.sticker)) G.ownedStickers.push(rec.sticker);
+      if (!customization.stickers.includes(rec.sticker)) customization.stickers.push(rec.sticker);
     }
   }
   const out: Record<string, BikeCustomization> = {};
@@ -293,7 +285,7 @@ export function loadBikeCustomization(): Record<string, BikeCustomization> {
     out[bikeId] = normalizeBikeCustomization(raw, bikeId);
     if (!moved) for (const p of out[bikeId].stickers) moveOldSticker(p, bikeId);
   }
-  G.bikeCustomization = out;
+  customization.bikes = out;
   return out;
 }
 

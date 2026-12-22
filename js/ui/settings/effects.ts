@@ -1,8 +1,7 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
 import { type Html, button, check, html, inline, slider } from '@bajajgo/design';
 import type { VisualSettings } from '../../game-state.d.ts';
-import { saveVisualSettings } from '../../postfx/visual.js';
-import { G } from '../../state.js';
+import { saveVisualSettings, visual } from '../../postfx/visual.js';
 import { showPage } from '../screen.js';
 
 interface EffectPage {
@@ -15,7 +14,7 @@ interface EffectPage {
 }
 
 function renderEffectPage(spec: EffectPage, back: () => void, resume?: () => void): void {
-  const v = G.visual;
+  const v = visual;
   const on = v[spec.toggle];
   const save = (patch: Partial<VisualSettings>) => {
     Object.assign(v, patch);
@@ -69,14 +68,14 @@ export function renderMotionBlurSettings(back: () => void, resume?: () => void):
       toggle: 'motionBlur',
       defaults: () => ({
         motionBlur: true,
-        motionBlurIntensity: G.visual.weakDevice ? 36 : 60,
+        motionBlurIntensity: visual.weakDevice ? 36 : 60,
         motionBlurComfort: false,
       }),
       sliders: [{ key: 'motionBlurIntensity', label: 'Интенсивность', hint: 'с ~80 км/ч' }],
       extra: (set) =>
         check({
           label: 'Уменьшить укачивание',
-          checked: G.visual.motionBlurComfort,
+          checked: visual.motionBlurComfort,
           onChange: (motionBlurComfort) => set({ motionBlurComfort }),
         }),
     },

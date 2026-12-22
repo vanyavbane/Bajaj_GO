@@ -3,13 +3,34 @@ import { highbeamYieldLane } from './engine/traffic/traffic.js';
 import { G } from './state.js';
 import { laneFree } from './traffic/drive.js';
 
+let timer = 0;
+let cooldown = 0;
+
+/** Дальний сейчас горит. */
+export function highBeamOn(): boolean {
+  return timer > 0;
+}
+
+export function resetHighBeam(): void {
+  timer = 0;
+  cooldown = 0;
+}
+
+export function tickHighBeam(dt: number): void {
+  if (timer > 0) {
+    timer -= dt;
+    if (timer <= 0) G.$('badge-beam').hidden = true;
+  }
+  if (cooldown > 0) cooldown -= dt;
+}
+
 /* =========================================================================
  * 13. ДАЛЬНИЙ СВЕТ (КЛАВИША F)
  * ========================================================================= */
 export function triggerHighBeam(): void {
-  if (!G.started || G.ended || G.paused || G.uiModal || G.highBeamCooldown > 0) return;
-  G.highBeamTimer = 0.42;
-  G.highBeamCooldown = 0.85;
+  if (!G.started || G.ended || G.paused || G.uiModal || cooldown > 0) return;
+  timer = 0.42;
+  cooldown = 0.85;
   G.audio.playSfx('high_beam');
   G.$('badge-beam').hidden = false;
 

@@ -35,6 +35,10 @@ interface MegaUserData {
   length?: number;
 }
 
+/** Мосты, эстакады и короткие тоннели над маршрутом. */
+export const megaStructures: THREE.Object3D[] = [];
+export const rampsPool: RampItem[] = [];
+
 const megaData = (ms: THREE.Object3D): MegaUserData => ms.userData as MegaUserData;
 
 function addBox(
@@ -169,7 +173,7 @@ function findSafeRampS(candidateS: number): number {
       conflict = true;
       s += 140;
     }
-    for (const ms of G.megaStructures) {
+    for (const ms of megaStructures) {
       const msS = megaData(ms).s;
       if (Math.abs(s - msS) < 55) {
         conflict = true;
@@ -196,19 +200,19 @@ function seatRamp(ramp: RampItem, odo: number): void {
 
 /** Трамплины заново вдоль начала маршрута: старт заезда. */
 export function resetRamps(): void {
-  G.rampsPool.forEach((ramp, i) => seatRamp(ramp, 150 + i * 280));
+  rampsPool.forEach((ramp, i) => seatRamp(ramp, 150 + i * 280));
 }
 
 /** Трамплины позади байка переезжают вперёд. */
 export function recycleRamps(): void {
   const bike = G.bikeRoot.position;
-  if (G.rampsPool.some((ramp) => !ramp.anchor)) resetRamps();
-  for (const ramp of G.rampsPool) {
+  if (rampsPool.some((ramp) => !ramp.anchor)) resetRamps();
+  for (const ramp of rampsPool) {
     if (!ramp.anchor) continue;
     const { odo, stale } = isStaleAnchor(ramp.anchor, 32, bike);
     if (stale) {
       let maxRampS = G.playerS;
-      for (const other of G.rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
+      for (const other of rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
       seatRamp(ramp, maxRampS + 240 + structuresRandom() * 200);
       continue;
     }
@@ -219,7 +223,7 @@ export function recycleRamps(): void {
 /** Мосты и тоннели не встают в развязку, на съезд и на вантовый мост. */
 function clearOfJunction(ms: THREE.Object3D, s0: number): number {
   const crowded = (s: number) =>
-    G.megaStructures.some((other) => other !== ms && Math.abs(megaData(other).s - s) < MEGA_GAP_M);
+    megaStructures.some((other) => other !== ms && Math.abs(megaData(other).s - s) < MEGA_GAP_M);
   let s = s0;
   for (let k = 0; k < 20 && (G.roads.nearJunction(s, 60) || G.roads.onBridge(s) || crowded(s)); k++) s += 60;
   return s;
@@ -251,7 +255,7 @@ function seatMega(ms: THREE.Object3D, odo: number): boolean {
 
 function nextMegaOdo(ms: THREE.Object3D): number {
   let at = G.playerS + 65;
-  for (const other of G.megaStructures) {
+  for (const other of megaStructures) {
     const s = megaData(other).s;
     if (other !== ms && s < G.playerS + MEGA_NEAR_M) at = Math.max(at, s + MEGA_STEP_M);
   }
@@ -259,12 +263,12 @@ function nextMegaOdo(ms: THREE.Object3D): number {
 }
 
 function seatMegaStructures(): void {
-  for (const ms of G.megaStructures) {
+  for (const ms of megaStructures) {
     const d = megaData(ms);
     d.anchor = null;
     d.s = NaN;
   }
-  G.megaStructures.forEach((ms, i) => seatMega(ms, 220 + i * MEGA_STEP_M));
+  megaStructures.forEach((ms, i) => seatMega(ms, 220 + i * MEGA_STEP_M));
 }
 
 /** Мосты и тоннели над маршрутом: якоря, масштаб по биому, машинки на настиле. */
@@ -274,7 +278,7 @@ export function updateMegaStructures(dt: number): void {
     seatMegaStructures();
     seated = true;
   }
-  for (const ms of G.megaStructures) {
+  for (const ms of megaStructures) {
     const d = megaData(ms);
     if (!d.anchor && !seatMega(ms, nextMegaOdo(ms))) continue;
     if (!d.anchor) continue;
@@ -314,11 +318,10 @@ export function resetMegaStructures(): void {
  * 7. МОСТЫ, ЭСТАКАДЫ, ТОННЕЛИ И ТРАМПЛИНЫ (VOXEL-РАМПЫ ДЛЯ ПРЫЖКОВ)
  * ========================================================================= */
 export function initStructures(): void {
-  G.megaStructures = [];
   for (let i = 0; i < 4; i++) {
     const mesh = i === 2 ? createShortTunnelStructure() : createOverpassStructure();
     G.scene.add(mesh);
-    G.megaStructures.push(mesh);
+    megaStructures.push(mesh);
   }
 
   // ПУЛ VOXEL-ТРАМПЛИНОВ НА ПОПУТНЫХ ПОЛОСАХ (3 и 4)
@@ -339,11 +342,10 @@ export function initStructures(): void {
   });
   const rampDeckMat = new THREE.MeshStandardMaterial({ map: rampStripeTex, roughness: 0.45, metalness: 0.55 });
   const rampWoodMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 });
-  G.rampsPool = [];
   for (let i = 0; i < 3; i++) {
     const r = createVoxelRampMesh(rampDeckMat, rampWoodMat);
     G.scene.add(r.group);
-    G.rampsPool.push({
+    rampsPool.push({
       mesh: r.group,
       width: r.width,
       length: r.length,
