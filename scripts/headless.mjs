@@ -223,7 +223,9 @@ export async function openGame(opts = {}) {
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
     if (opts.cores) await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: opts.cores });
-    const page0 = built ? 'bajaj-go.html' : '';
+    // Для сайта (npm run build:web) в dist/ лежит index.html, для одного файла — bajaj-go.html.
+    const single = existsSync(join(root, 'dist/bajaj-go.html'));
+    const page0 = built ? (single ? 'bajaj-go.html' : 'index.html') : '';
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${page0}?debug=1` });
 
     const started = Date.now();
