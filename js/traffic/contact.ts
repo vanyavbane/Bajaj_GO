@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { COMBO_WINDOW, nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
+import { classifyFallenMotoHit } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { noteChirk, noteCombo } from '../runStats.js';
 import { G } from '../state.js';
@@ -76,5 +77,50 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
       label: `комбо +${pts} ₽`,
       level: G.comboCount,
     });
+  }
+}
+
+/**
+ * Столкновение игрока с упавшим мотоциклом трафика:
+ * - упавший мотоцикл → авария (handleAccident);
+ * - упавший райдер → чирк (отскок, звук, очки чирка, без смерти).
+ */
+export function meetFallenMoto(car: TrafficCar, playerHalfW: number): void {
+  const state = car.motoCrash;
+  if (!state) return;
+
+  const bp = G.bikeRoot.position;
+  const bikePos = state.bike.body.pos;
+  const riderPos = state.rider.body.pos;
+  const bikeDistM = Math.hypot(bikePos.x - bp.x, bikePos.z - bp.z);
+  const riderDistM = Math.hypot(riderPos.x - bp.x, riderPos.z - bp.z);
+  if (bikeDistM > 12 && riderDistM > 12) return;
+
+  const kind = classifyFallenMotoHit({
+    airborne: G.jumpState.airborne,
+    height: G.jumpState.height,
+    speed: G.speed,
+    cooldown: G.accidentCooldown,
+    riderGrazed: state.riderGrazed,
+    playerHalfW,
+    bikeDistM,
+    riderDistM,
+  });
+
+  if (kind === 'bike_crash') {
+    handleAccident(car);
+  } else if (kind === 'rider_chirk') {
+    state.riderGrazed = true;
+    const at = G.roads.embed(G.playerS, G.laneOffset);
+    const sideDot = (bp.x - riderPos.x) * at.rx + (bp.z - riderPos.z) * at.rz;
+    const pushDir = sideDot >= 0 ? 1 : -1;
+    G.lateralVelocity = pushDir * 3.8;
+    G.speed = Math.max(25, G.speed * 0.88);
+    G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.35);
+    G.accidentCooldown = 0.55;
+    G.audio.playSfx('scrape');
+    noteChirk();
+    spawnOverflyParticles(G.bikeRoot.position);
+    pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'упавший байкер', level: 1 });
   }
 }

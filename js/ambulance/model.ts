@@ -75,8 +75,8 @@ function buildModel(): AmbulanceModel {
 
   const moving = [...wheels, ...frontPivots, ...blinkers, ...beacons.map((x) => x.mesh)];
   mergeStatic(hiDetail, { keep: moving });
-  mergeStatic(loDetail, { keep: moving });
-  for (const spin of wheels) mergeStatic(spin);
+  loDetail.visible = false;
+  for (const spin of wheels) mergeStatic(spin, { palette: 'one' });
 
   root.visible = false;
   return {

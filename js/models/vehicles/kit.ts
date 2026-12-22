@@ -220,24 +220,17 @@ export function cylY(
   return mesh;
 }
 
-function addWheel(
-  hiDetail: THREE.Object3D,
-  wheels: THREE.Object3D[],
-  frontPivots: THREE.Object3D[],
-  x: number,
-  z: number,
+function buildWheelParts(
+  spin: THREE.Object3D,
+  xOff: number,
   radius: number,
   width: number,
-  isFront: boolean,
-  opts: WheelOptions = {}
+  sideSign: 1 | -1,
+  opts: WheelOptions
 ): void {
-  const pivot = new THREE.Group();
-  pivot.position.set(x, radius, z);
-  const spin = new THREE.Group();
-  pivot.add(spin);
-
   const tire = new THREE.Mesh(cylinder(radius, radius, width, opts.heavy ? 14 : 12), G.M.rubber);
   tire.rotation.z = Math.PI / 2;
+  tire.position.x = xOff;
   tire.castShadow = true;
   spin.add(tire);
 
@@ -245,13 +238,12 @@ function addWheel(
   for (const sx of [-1, 1]) {
     const side = new THREE.Mesh(cylinder(radius * 0.93, radius * 0.93, 0.035, 14), rubberDark);
     side.rotation.z = Math.PI / 2;
-    side.position.x = sx * (width / 2 - 0.005);
+    side.position.x = xOff + sx * (width / 2 - 0.005);
     spin.add(side);
   }
 
-  cylX(spin, radius * 0.58, width + 0.02, opts.heavy ? G.M.metalDark : G.M.chrome, 0, 0, 0, 10);
-  const sideSign = x >= 0 ? 1 : -1;
-  const faceX = sideSign * (width / 2 + 0.025);
+  cylX(spin, radius * 0.58, width + 0.02, opts.heavy ? G.M.metalDark : G.M.chrome, xOff, 0, 0, 10);
+  const faceX = xOff + sideSign * (width / 2 + 0.025);
 
   const spokeCount = opts.heavy ? 6 : 5;
   if (opts.spokes !== false) {
@@ -260,21 +252,68 @@ function addWheel(
       spoke.rotation.x = (i / spokeCount) * Math.PI;
     }
   }
-  cylX(spin, radius * 0.2, width + 0.09, G.M.chrome, 0, 0, 0, 10);
+  cylX(spin, radius * 0.2, width + 0.09, G.M.chrome, xOff, 0, 0, 10);
 
   // Болты вокруг втулки.
   for (let i = 0; i < 5; i += 1) {
     const a = (i / 5) * TAU;
     b(spin, 0.03, 0.04, 0.04, G.M.metalDark, faceX, Math.cos(a) * radius * 0.32, Math.sin(a) * radius * 0.32);
   }
-  // Суппорт стоит на месте: он на поворотном узле, а не на крутящемся колесе.
+}
+
+function addFrontWheel(
+  hiDetail: THREE.Object3D,
+  wheels: THREE.Object3D[],
+  frontPivots: THREE.Object3D[],
+  x: number,
+  z: number,
+  radius: number,
+  width: number,
+  opts: WheelOptions
+): void {
+  const pivot = new THREE.Group();
+  pivot.position.set(x, radius, z);
+  const spin = new THREE.Group();
+  pivot.add(spin);
+
+  const sideSign: 1 | -1 = x >= 0 ? 1 : -1;
+  buildWheelParts(spin, 0, radius, width, sideSign, opts);
+
+  // Суппорт на hiDetail: склеивается с кузовом в общий меш (0 лишних draw calls на машину).
   if (opts.caliper) {
-    b(pivot, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, -sideSign * (width / 2 + 0.03), radius * 0.45, 0);
+    b(hiDetail, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, x - sideSign * (width / 2 + 0.03), radius * 1.45, z);
   }
 
   hiDetail.add(pivot);
   wheels.push(spin);
-  if (isFront) frontPivots.push(pivot);
+  frontPivots.push(pivot);
+}
+
+/** Вся задняя ось (2 или 4 колеса) в одной группе spin: 1 draw call вместо 2–4. */
+function addRearAxle(
+  hiDetail: THREE.Object3D,
+  wheels: THREE.Object3D[],
+  x: number,
+  z: number,
+  radius: number,
+  width: number,
+  opts: WheelOptions
+): void {
+  const pivot = new THREE.Group();
+  pivot.position.set(0, radius, z);
+  const spin = new THREE.Group();
+  pivot.add(spin);
+
+  buildWheelParts(spin, -x, radius, width, -1, opts);
+  buildWheelParts(spin, x, radius, width, 1, opts);
+  if (opts.dualRear) {
+    const inner = x - width - 0.06;
+    buildWheelParts(spin, -inner, radius, width, -1, opts);
+    buildWheelParts(spin, inner, radius, width, 1, opts);
+  }
+
+  hiDetail.add(pivot);
+  wheels.push(spin);
 }
 
 /** От борта до середины колеса: шина не выступает за кузов. */
@@ -295,20 +334,12 @@ export function addWheelSet(
 ): void {
   const x = halfW - wheelInset(width);
   if (zF != null) {
-    addWheel(hiDetail, wheels, frontPivots, -x, zF, radius, width, true, { ...opts, caliper: true });
-    addWheel(hiDetail, wheels, frontPivots, x, zF, radius, width, true, { ...opts, caliper: true });
+    addFrontWheel(hiDetail, wheels, frontPivots, -x, zF, radius, width, { ...opts, caliper: true });
+    addFrontWheel(hiDetail, wheels, frontPivots, x, zF, radius, width, { ...opts, caliper: true });
   }
   const rearZ = Array.isArray(zR) ? zR : [zR];
   for (const z of rearZ) {
-    if (opts.dualRear) {
-      addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, -(x - width - 0.06), z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, x - width - 0.06, z, radius, width, false, opts);
-    } else {
-      addWheel(hiDetail, wheels, frontPivots, -x, z, radius, width, false, opts);
-      addWheel(hiDetail, wheels, frontPivots, x, z, radius, width, false, opts);
-    }
+    addRearAxle(hiDetail, wheels, x, z, radius, width, opts);
   }
 }
 
@@ -436,16 +467,20 @@ export function addMirror(
   }
 }
 
+export function addHeadGlow(parent: THREE.Object3D, x: number, y: number, z: number, scale = 0.95): void {
+  const glare = new THREE.Sprite(getHeadGlowMat());
+  glare.position.set(x, y, z);
+  glare.scale.set(scale, scale, 1);
+  glare.userData.headGlow = true;
+  glare.userData.baseGlowScale = [glare.scale.x, glare.scale.y];
+  parent.add(glare);
+}
+
 export function addHeadlight(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number): void {
   b(parent, w + 0.06, h + 0.06, 0.05, G.M.chrome, x, y, z + 0.02);
   b(parent, w, h, 0.07, headMat, x, y, z);
   b(parent, w * 0.84, h * 0.28, 0.025, drlMat, x, y + h * 0.26, z - 0.035);
-  const glare = new THREE.Sprite(getHeadGlowMat());
-  glare.position.set(x, y, z - 0.07);
-  glare.scale.set(0.95, 0.95, 1);
-  glare.userData.headGlow = true;
-  glare.userData.baseGlowScale = [glare.scale.x, glare.scale.y];
-  parent.add(glare);
+  addHeadGlow(parent, x, y, z - 0.07, 0.95);
 }
 
 export function addTaillight(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number): void {
@@ -467,6 +502,22 @@ export function addBlinker(
   const mesh = b(parent, w, h, 0.05, amberMat, x, y, z);
   mesh.visible = false;
   blinkers.push(mesh);
+}
+
+/** Упрощённые фары и габариты на дальнем LOD: склеиваются в один palette:glow-меш, ночью нет поп-ина. */
+export function addLodLights(
+  loDetail: THREE.Object3D,
+  halfW: number,
+  halfL: number,
+  y: number,
+  w = 0.34,
+  h = 0.16
+): void {
+  const x = halfW * 0.68;
+  for (const side of [-1, 1]) {
+    b(loDetail, w, h, 0.05, headMat, side * x, y, -halfL - 0.01);
+    b(loDetail, w, h, 0.05, tailMat, side * x, y, halfL + 0.01);
+  }
 }
 
 export function addPlate(

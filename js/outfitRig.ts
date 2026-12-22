@@ -128,15 +128,23 @@ const blendPose = (a: Pose, b: Pose, t: number): Pose => {
   return o;
 };
 
+const RIDER_DARK_MAT = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.85, metalness: 0.1 });
+const RIDER_PAD_MAT = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.6, metalness: 0.25 });
+const RIDER_CHROME_MAT = new THREE.MeshStandardMaterial({
+  color: 0xb8c0c8,
+  roughness: 0.22,
+  metalness: 0.9,
+  envMapIntensity: 1.2,
+});
+
 /**
  * Детализированная модель райдера: шлем, куртка, руки, ноги, ботинки.
- * Используется и в предпросмотре экипировки, и в игре (3-е лицо).
+ * Используется и в предпросмотре экипировки, и в игре (3-е лицо), и для трафик-мотоциклов.
  * Модель стоит лицом к +z, ноль — под стопами.
  */
-export function buildDetailedRider() {
+export function buildDetailedRider(parts: OutfitParts = outfitParts) {
   const sharedMat = (key: OutfitMatKey, params: THREE.MeshStandardMaterialParameters) =>
-    outfitParts[key] ?? (outfitParts[key] = new THREE.MeshStandardMaterial(params));
-  const mat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(params);
+    parts[key] ?? (parts[key] = new THREE.MeshStandardMaterial(params));
 
   const helmetMat = sharedMat('helmetMat', { color: 0x111111, roughness: 0.32, metalness: 0.18 });
   const visorMat = sharedMat('visorMat', {
@@ -154,9 +162,9 @@ export function buildDetailedRider() {
   const gloveMat = sharedMat('gloveMat', { color: 0x1a1d22, roughness: 0.85, metalness: 0.04 });
   const soleMat = sharedMat('soleMat', { color: 0x0b0d10, roughness: 0.95, metalness: 0.02 });
   const skinMat = sharedMat('skinMat', { color: 0xc49a7c, roughness: 0.8, metalness: 0.02 });
-  const darkMat = mat({ color: 0x15181d, roughness: 0.85, metalness: 0.1 });
-  const padMat = mat({ color: 0x23272e, roughness: 0.6, metalness: 0.25 });
-  const chromeMat = mat({ color: 0xb8c0c8, roughness: 0.22, metalness: 0.9, envMapIntensity: 1.2 });
+  const darkMat = RIDER_DARK_MAT;
+  const padMat = RIDER_PAD_MAT;
+  const chromeMat = RIDER_CHROME_MAT;
 
   const g = new THREE.Group();
   const group = (parent: THREE.Object3D, x = 0, y = 0, z = 0) => {

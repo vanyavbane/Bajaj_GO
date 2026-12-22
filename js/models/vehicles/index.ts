@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { isTrafficModel } from '../../engine/world/biomes.js';
 import type { TrafficModel } from '../../engine/world/biomeTypes.js';
 import { mergeStatic } from '../../mergeStatic.js';
-import { alertMat, b, paint } from './kit.js';
+import { addLodLights, alertMat, b, paint } from './kit.js';
 import type { VehicleBounds, VehicleKit } from './kit.js';
 import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
 import { buildGazelle } from './gazelle.js';
@@ -24,6 +24,7 @@ import { buildKamaz } from './kamaz.js';
 import { buildTruck } from './truck.js';
 import { buildBus } from './bus.js';
 import { buildQute } from './qute.js';
+import { buildMoto, type MotoExtras } from './moto.js';
 
 interface VehicleModel {
   root: THREE.Group;
@@ -40,6 +41,14 @@ interface VehicleModel {
   wheelRadius: number;
   exhaust: THREE.Vector3[];
   type: TrafficModel;
+  riderGroup?: THREE.Group;
+  riderSeatPos?: THREE.Vector3;
+  riderSeatQuat?: THREE.Quaternion;
+  bikePaintMeshes?: THREE.Mesh[];
+  riderHelmetMeshes?: THREE.Mesh[];
+  riderJacketMeshes?: THREE.Mesh[];
+  riderPantsMeshes?: THREE.Mesh[];
+  riderStripeMeshes?: THREE.Mesh[];
 }
 
 /* ---------- цвета и сборка ---------- */
@@ -95,26 +104,32 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
       return [v(-hw + 0.22, 0.32, hl + 0.06)];
     case 'qute_traffic':
       return [v(-hw + 0.14, 0.26, hl + 0.03)];
+    case 'moto':
+      return [v(0.32, 0.42, hl - 0.18)];
     default:
       return [v(-hw + 0.22, 0.28, hl - 0.04)];
   }
 }
 
-function build(type: TrafficModel, kit: VehicleKit): VehicleBounds {
+function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; moto?: MotoExtras } {
   switch (type) {
     case 'qute_traffic':
-      return buildQute(kit);
+      return { bounds: buildQute(kit) };
     case 'gazelle_flatbed':
     case 'gazelle_van':
-      return buildGazelle(kit, type === 'gazelle_van');
+      return { bounds: buildGazelle(kit, type === 'gazelle_van') };
     case 'kamaz':
-      return buildKamaz(kit);
+      return { bounds: buildKamaz(kit) };
     case 'truck':
-      return buildTruck(kit, paint(trailerColor(kit.idx)));
+      return { bounds: buildTruck(kit, paint(trailerColor(kit.idx))) };
     case 'bus':
-      return buildBus(kit);
+      return { bounds: buildBus(kit) };
+    case 'moto': {
+      const built = buildMoto(kit);
+      return { bounds: built.bounds, moto: built.extras };
+    }
     default:
-      return buildPassenger(kit, PASSENGER_SPECS[type]);
+      return { bounds: buildPassenger(kit, PASSENGER_SPECS[type]) };
   }
 }
 
@@ -139,7 +154,11 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   const blinkers: THREE.Object3D[] = [];
   const idx = Math.abs(variant | 0);
 
-  const bounds = build(type, { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx });
+  const { bounds, moto } = build(type, { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx });
+  if (type !== 'moto') {
+    const lodLightY = Math.min(1.05, Math.max(0.72, bounds.wheelRadius * 2.1));
+    addLodLights(loDetail, bounds.halfWidth, bounds.halfLength, lodLightY);
+  }
 
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;
@@ -163,6 +182,16 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     blinkers.push(blinkGroup);
   }
   const moving: THREE.Object3D[] = [...wheels, ...frontPivots, ...blinkers, alertSprite];
+  if (moto) {
+    moving.push(
+      moto.riderGroup,
+      ...moto.bikePaintMeshes,
+      ...moto.riderHelmetMeshes,
+      ...moto.riderJacketMeshes,
+      ...moto.riderPantsMeshes,
+      ...moto.riderStripeMeshes
+    );
+  }
   // palette: детали одного вида поверхности — один меш с цветом в вершинах
   // (кузов ближней машины 14 → ~10 вызовов, колесо 3–5 → 1).
   // glow: фары, габариты и стопы — общие материалы, их яркость одна на все
@@ -170,8 +199,6 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   mergeStatic(hiDetail, { keep: moving, palette: true, glow: true });
   mergeStatic(loDetail, { keep: moving, palette: true, glow: true });
   for (const spin of wheels) mergeStatic(spin, { palette: 'one' });
-  // Поворотный узел переднего колеса: неподвижные относительно него детали.
-  for (const pivot of frontPivots) mergeStatic(pivot, { keep: wheels, palette: 'one' });
 
   // Спрайты фар не склеиваются: яркость встречки меняется на каждую машину
   // своим scale, общий glow-материал из lighting.ts остаётся нетронутым.
@@ -195,5 +222,6 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
     type,
+    ...(moto ?? {}),
   };
 }

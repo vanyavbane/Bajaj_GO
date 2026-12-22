@@ -15,6 +15,7 @@ export const TRAFFIC_MODELS = [
   'truck',
   'bus',
   'qute_traffic',
+  'moto',
 ] as const;
 
 export type TrafficModel = (typeof TRAFFIC_MODELS)[number];

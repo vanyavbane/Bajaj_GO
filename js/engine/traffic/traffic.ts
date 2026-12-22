@@ -29,7 +29,7 @@ export interface TrafficStep {
 /** Шаг чужой машины: ход, перестроение, затухание реакции на свет.
  *  flow задаёт направление явно. Без него его берёт полоса, на которой машина стоит. */
 export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly Lane[], flow?: 1 | -1): TrafficStep {
-  const here = lanes[car.laneIdx];
+  const here = lanes.find((lane) => lane.index === car.laneIdx);
   const oncoming = flow == null ? here?.direction === 'against' : flow < 0;
   const move = worldMeters(car.speedKmh, dt);
   let lateralOffset = car.lateralOffset;
@@ -39,15 +39,21 @@ export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly L
   const flashReactTimer = car.flashReactTimer > 0 ? car.flashReactTimer - dt : car.flashReactTimer;
 
   if (changingLane) {
-    const target = lanes[car.targetLaneIdx]?.offset ?? Number.NaN;
-    const diff = target - lateralOffset;
-    lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), 4.2 * dt);
-    steerAngle = clamp(diff * 0.25, -0.35, 0.35);
-    if (Math.abs(diff) < 0.06) {
-      lateralOffset = target;
-      laneIdx = car.targetLaneIdx;
+    const targetLane = lanes.find((lane) => lane.index === car.targetLaneIdx);
+    if (!targetLane) {
       changingLane = false;
-      steerAngle = 0;
+      steerAngle *= 0.85;
+    } else {
+      const target = targetLane.offset;
+      const diff = target - lateralOffset;
+      lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), 4.2 * dt);
+      steerAngle = clamp(diff * 0.25, -0.35, 0.35);
+      if (Math.abs(diff) < 0.06) {
+        lateralOffset = target;
+        laneIdx = car.targetLaneIdx;
+        changingLane = false;
+        steerAngle = 0;
+      }
     }
   } else {
     steerAngle *= 0.85;
@@ -135,7 +141,7 @@ export function highbeamYieldLane(
   if (!Number.isFinite(laneWidth) || laneWidth <= 0) {
     throw new Error(`laneWidth должен прийти из биома машины, получено ${laneWidth}`);
   }
-  const here = lanes[car.laneIdx];
+  const here = lanes.find((lane) => lane.index === car.laneIdx);
   if (!here || here.direction !== 'with' || car.changingLane) return null;
   const distAhead = car.s - playerS;
   if (distAhead < 6 || distAhead > 60) return null;

@@ -27,9 +27,11 @@ export function settleCarLane(car: TrafficCar, lanes: readonly RoadLane[]): void
     if (!best || Math.abs(lane.offset - car.lateralOffset) < Math.abs(best.offset - car.lateralOffset)) best = lane;
   }
   if (!best) return;
-  if (!car.changingLane || !lanes[car.targetLaneIdx]) {
+  const targetLane = lanes[car.targetLaneIdx];
+  if (!car.changingLane || !targetLane || targetLane.direction !== dir) {
     car.laneIdx = best.index;
     car.targetLaneIdx = best.index;
+    car.changingLane = false;
   } else {
     car.laneIdx = best.index;
   }
@@ -57,6 +59,29 @@ export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: reado
     if (ds > -(reach + MERGE_BEHIND_M) && ds < reach + MERGE_AHEAD_M) return false;
   }
   return true;
+}
+
+/**
+ * Обгон мотоцикла трафика: ищет свободную соседнюю полосу своего направления
+ * (сначала левее — быстрее, затем правее). Если свободно — запускает перестроение.
+ */
+export function tryMotoOvertake(car: TrafficCar, oncoming: boolean, lanes: readonly RoadLane[]): boolean {
+  if (car.changingLane) return false;
+  const dir = oncoming ? 'against' : 'with';
+  const core = lanes.filter((lane) => lane.direction === dir && lane.aux == null);
+  const pos = core.findIndex((lane) => lane.index === car.laneIdx);
+  if (pos < 0) return false;
+  // Попутные сначала пробуют левую (быструю) полосу, встречные — ближайшую к центру/краю.
+  const order = oncoming ? [pos + 1, pos - 1] : [pos - 1, pos + 1];
+  for (const nextPos of order) {
+    const alt = core[nextPos];
+    if (!alt) continue;
+    if (!laneFree(car, alt, lanes)) continue;
+    car.targetLaneIdx = alt.index;
+    car.changingLane = true;
+    return true;
+  }
+  return false;
 }
 
 /**

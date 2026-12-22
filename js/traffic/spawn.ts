@@ -7,11 +7,14 @@
 import { runStream } from '../engine/random.js';
 import type { Road, RoadLane } from '../engine/road/road.js';
 import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
+import { isTrafficMoto, pickMotoColor, pickRiderPalette, trafficMotoSpeed } from '../engine/traffic/moto.js';
 import { createOncomingState, resetOncomingState } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { applyMotoColors } from '../models/vehicles/moto.js';
 import { G } from '../state.js';
 import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
+import { resetMotoCrash } from './motoCrash.js';
 
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');
@@ -77,6 +80,46 @@ function pickLane(lanes: readonly RoadLane[], model: TrafficCarModel): number {
   return lane ? lane.index : 0;
 }
 
+function makeTrafficCar(
+  model: TrafficCarModel,
+  roadId: string,
+  roadS: number,
+  s: number | null,
+  idx: number,
+  lane: RoadLane | undefined
+): TrafficCar {
+  const isMoto = isTrafficMoto(model.type);
+  if (isMoto) {
+    const bikeHex = pickMotoColor(trafficRandom());
+    applyMotoColors(model, bikeHex, pickRiderPalette(trafficRandom(), bikeHex));
+  }
+  const baseSpeed = lane ? lane.speed : 60;
+  return {
+    model,
+    roadId,
+    roadS,
+    s,
+    laneIdx: idx,
+    targetLaneIdx: idx,
+    lateralOffset: lane ? lane.offset : 0,
+    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : isMoto ? trafficMotoSpeed(baseSpeed) : baseSpeed,
+    changingLane: false,
+    wantsExit: trafficRandom() < EXIT_SHARE,
+    heading: lane && lane.direction === 'against' ? Math.PI : 0,
+    flashReactTimer: 0,
+    steerAngle: 0,
+    nearMissAwarded: false,
+    jumpedInCurrentJump: false,
+    oncoming: createOncomingState(),
+    smokes: rollTrafficSmoke(model.type, trafficRandom()),
+    smokeTimer: 0,
+    active: true,
+    retiring: false,
+    repairQueued: false,
+    motoCrash: null,
+  };
+}
+
 /** Новая машина на маршруте в точке одометра `s`. */
 export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
   // Не рождаться в другой машине: свободная полоса здесь, иначе чуть дальше.
@@ -99,30 +142,7 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
       idx = pickLane(lanes, model);
     }
   }
-  const lane = lanes[idx];
-  return {
-    model,
-    roadId: at.road.id,
-    roadS: at.s,
-    s,
-    laneIdx: idx,
-    targetLaneIdx: idx,
-    lateralOffset: lane ? lane.offset : 0,
-    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : lane ? lane.speed : 60,
-    changingLane: false,
-    wantsExit: trafficRandom() < EXIT_SHARE,
-    heading: lane && lane.direction === 'against' ? Math.PI : 0,
-    flashReactTimer: 0,
-    steerAngle: 0,
-    nearMissAwarded: false,
-    jumpedInCurrentJump: false,
-    oncoming: createOncomingState(),
-    smokes: rollTrafficSmoke(model.type, trafficRandom()),
-    smokeTimer: 0,
-    active: true,
-    retiring: false,
-    repairQueued: false,
-  };
+  return makeTrafficCar(model, at.road.id, at.s, s, idx, lanes[idx]);
 }
 
 /**
@@ -161,18 +181,7 @@ function parkedOnRoad(model: TrafficCarModel, road: Road, roadS0: number): Traff
       idx = pickLane(lanes, model);
     }
   }
-  const lane = lanes[idx];
-  return {
-    ...parkedTraffic(model, G.playerS + 300),
-    roadId: road.id,
-    roadS,
-    s: null,
-    laneIdx: idx,
-    targetLaneIdx: idx,
-    lateralOffset: lane ? lane.offset : 0,
-    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : lane ? lane.speed : 60,
-    heading: lane && lane.direction === 'against' ? Math.PI : 0,
-  };
+  return makeTrafficCar(model, road.id, roadS, null, idx, lanes[idx]);
 }
 
 /**
@@ -188,7 +197,7 @@ export function seedOffRoute(dt: number): void {
   let far: TrafficCar | null = null;
   let farDist = 200;
   for (const car of G.trafficPool) {
-    if (!car.active || car.s == null) continue;
+    if (!car.active || car.s == null || car.motoCrash) continue;
     const d = Math.abs(car.s - G.playerS);
     if (d > farDist) {
       far = car;
@@ -197,6 +206,7 @@ export function seedOffRoute(dt: number): void {
   }
   const spot = far ? offRouteSpot() : null;
   if (!far || !spot) return;
+  resetMotoCrash(far);
   releaseTrafficExhaust(far);
   Object.assign(far, parkedOnRoad(far.model, spot.road, spot.s));
   far.model.alertSprite.visible = false;
@@ -209,6 +219,7 @@ export function seedOffRoute(dt: number): void {
  * а часть машин уходит на видимое шоссе вне маршрута.
  */
 export function resetTrafficVehicle(car: TrafficCar, newS: number, lat: number | null = null): void {
+  resetMotoCrash(car);
   releaseTrafficExhaust(car);
   const spot = lat == null && G.started && trafficRandom() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
   Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
@@ -235,6 +246,7 @@ export function resetTrafficVehicle(car: TrafficCar, newS: number, lat: number |
 }
 
 export function hide(car: TrafficCar): void {
+  resetMotoCrash(car);
   releaseTrafficExhaust(car);
   car.active = false;
   car.retiring = false;

@@ -14,8 +14,15 @@
  *   contact.ts — встреча с байком: перелёт, ДТП, near miss
  *   look.ts    — мигалка, LOD, колёса
  * ========================================================================= */
+import { clamp } from '../engine/math.js';
 import { runStream } from '../engine/random.js';
 import { draftFromCar } from '../engine/ride/draft.js';
+import {
+  isTrafficMoto,
+  shouldMotoCrashIntoLeader,
+  shouldMotoOvertake,
+  trafficMotoSpeed,
+} from '../engine/traffic/moto.js';
 import {
   ONCOMING_PARAMS,
   beginOncomingManeuver,
@@ -32,7 +39,7 @@ import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycl
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
-import { meetBike } from './contact.js';
+import { meetBike, meetFallenMoto } from './contact.js';
 import {
   considerExit,
   considerMerge,
@@ -42,10 +49,12 @@ import {
   leaderOf,
   moveAlongNetwork,
   settleCarLane,
+  tryMotoOvertake,
 } from './drive.js';
 import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
+import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
 import { placeOnNetwork } from '../road.js';
 
@@ -60,7 +69,7 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   if (!playerOnOncoming) return chosen;
   const found: Array<{ car: TrafficCar; ahead: number }> = [];
   for (const car of G.trafficPool) {
-    if (!car.active || car.s == null) continue;
+    if (!car.active || car.s == null || car.motoCrash) continue;
     if (car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down') continue;
     const lane = lanesOf(car)[car.laneIdx];
     if (!lane || lane.direction !== 'against' || car.heading <= Math.PI / 2) continue;
@@ -104,6 +113,18 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     } else if (!wantActive) {
       car.retiring = true;
     }
+
+    // Упавший мотоцикл трафика: ragdoll-физика байка и райдера, отдельная проверка столкновений.
+    if (car.motoCrash) {
+      if (stepMotoCrash(car, dt)) {
+        hide(car);
+        continue;
+      }
+      if (!menuDemo && !G.ended) meetFallenMoto(car, playerHalfW);
+      continue;
+    }
+
+    const isMoto = isTrafficMoto(car.model.type);
 
     // Кувыркающуюся машину не трогает обычная логика полос: она уже вне потока.
     const frozen = car.oncoming.phase === 'tumble' || car.oncoming.phase === 'down';
@@ -178,9 +199,42 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
         continue;
       }
     } else {
-      const laneSpeed = car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : lane ? lane.speed : car.speedKmh;
+      const baseSpeed = lane ? lane.speed : car.speedKmh;
+      const laneSpeed =
+        car.model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : isMoto ? trafficMotoSpeed(baseSpeed) : baseSpeed;
       // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
-      const ahead = leaderOf(car, oncoming ? -1 : 1);
+      const ahead = leaderOf(
+        car,
+        oncoming ? -1 : 1,
+        undefined,
+        (other) => other.oncoming.phase !== 'tumble' && other.oncoming.phase !== 'down' && !other.motoCrash
+      );
+
+      // Мотоцикл трафика: обгоняет медленную машину по свободной соседней полосе, иначе тормозит.
+      if (isMoto && ahead && !car.changingLane && !car.repairQueued && !car.ambulanceYield) {
+        if (shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)) {
+          tryMotoOvertake(car, oncoming, lanes);
+        }
+      }
+
+      // Столкновение мотоцикла трафика с машиной впереди → ragdoll-падение байка и райдера.
+      if (
+        isMoto &&
+        ahead &&
+        !menuDemo &&
+        !car.repairQueued &&
+        car.oncoming.phase === 'idle' &&
+        shouldMotoCrashIntoLeader(ahead.gap, car.speedKmh, ahead.car.speedKmh)
+      ) {
+        const roadNow = net.get(car.roadId);
+        const rp = roadNow.pose(car.roadS);
+        if (Math.hypot(rp.x - here.x, rp.z - here.z) < 220) {
+          placeOnNetwork(car.model.root, roadNow, car.roadS, car.lateralOffset, 0, car.heading, 0, 0);
+          triggerMotoCrash(car, roadNow, flow);
+          continue;
+        }
+      }
+
       let targetSpeed = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
       // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
       if (squeezed) targetSpeed = Math.min(targetSpeed, laneSpeed * 0.6);
@@ -212,12 +266,20 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
       if (car.s != null) {
         const recycle = trafficRecycle(car.s, G.playerS);
         if (recycle) {
+          if (car.retiring) {
+            hide(car);
+            continue;
+          }
           resetTrafficVehicle(car, recycle.base + trafficRandom() * recycle.spread);
           continue;
         }
       } else {
         const rp = recycledRoad.pose(car.roadS);
         if (Math.hypot(rp.x - here.x, rp.z - here.z) > OFF_ROUTE_KEEP_M) {
+          if (car.retiring) {
+            hide(car);
+            continue;
+          }
           resetTrafficVehicle(car, G.playerS + 230 + trafficRandom() * 130);
           continue;
         }
@@ -247,7 +309,9 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
       }
     }
 
-    const vehicleYaw = car.heading - car.steerAngle * 0.45;
+    const localSteer = flow * car.steerAngle;
+    const vehicleYaw = car.heading - localSteer * 0.45;
+    const motoRoll = isMoto && !tumbling ? clamp(-localSteer * 0.65, -0.35, 0.35) : 0;
     placeOnNetwork(
       car.model.root,
       road,
@@ -256,7 +320,7 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
       car.oncoming.height,
       vehicleYaw,
       car.oncoming.pitch,
-      car.oncoming.roll
+      car.oncoming.roll + motoRoll
     );
     car.model.root.visible = true;
 
@@ -268,12 +332,12 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
       continue;
     }
 
-    showDetail(car, distToPlayer, step);
+    showDetail(car, distToPlayer, step, flow, odo == null || oncoming || tumbling);
 
     // Столкновения и слипстрим — только с машинами на маршруте байка.
     if (odo == null) continue;
     if (menuDemo || G.ended) continue;
-    if (!oncoming && !tumbling && !G.jumpState.airborne) {
+    if (!isMoto && !oncoming && !tumbling && !G.jumpState.airborne) {
       const gapM = odo - car.model.halfLength - G.playerS;
       if (gapM > 0.5 && gapM < 30) {
         const d = draftFromCar(G.speed, {

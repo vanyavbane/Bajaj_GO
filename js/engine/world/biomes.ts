@@ -73,6 +73,7 @@ export const BIOMES: readonly BiomeDef[] = [
       pref: [
         'sedan',
         'taxi',
+        'moto',
         'hatchback',
         'crossover',
         'bus',
@@ -123,6 +124,7 @@ export const BIOMES: readonly BiomeDef[] = [
         'gazelle_van',
         'kamaz',
         'truck',
+        'moto',
         'bus',
         'sedan',
         'taxi',
@@ -168,6 +170,7 @@ export const BIOMES: readonly BiomeDef[] = [
       count: 9,
       pref: [
         'sedan',
+        'moto',
         'hatchback',
         'crossover',
         'suv',
@@ -221,6 +224,7 @@ export const BIOMES: readonly BiomeDef[] = [
       pref: [
         'truck',
         'kamaz',
+        'moto',
         'gazelle_flatbed',
         'gazelle_van',
         'bus',
@@ -269,6 +273,7 @@ export const BIOMES: readonly BiomeDef[] = [
       count: 36,
       pref: [
         'sedan',
+        'moto',
         'crossover',
         'suv',
         'taxi',
@@ -318,6 +323,7 @@ export const BIOMES: readonly BiomeDef[] = [
       count: 18,
       pref: [
         'sedan',
+        'moto',
         'taxi',
         'hatchback',
         'crossover',
@@ -368,6 +374,7 @@ export const BIOMES: readonly BiomeDef[] = [
       count: 24,
       pref: [
         'sedan',
+        'moto',
         'taxi',
         'hatchback',
         'crossover',
@@ -420,6 +427,7 @@ export const BIOMES: readonly BiomeDef[] = [
       count: 20,
       pref: [
         'sedan',
+        'moto',
         'taxi',
         'hatchback',
         'crossover',

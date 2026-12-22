@@ -5,7 +5,7 @@ import { assert, log } from '../check.ts';
  * рождённые рядом или с разной скоростью (Qute 50, съезд 60, шоссе 70+),
  * проезжали друг сквозь друга.
  */
-import { FOLLOW_LOOK_M, MIN_GAP_M, followSpeed } from './traffic.ts';
+import { FOLLOW_LOOK_M, MIN_GAP_M, followSpeed, highbeamYieldLane, stepTrafficCar } from './traffic.ts';
 import { worldMeters } from '../ride/bike.ts';
 
 /* ---------- Правила ---------- */
@@ -48,5 +48,35 @@ for (const [fast, slow, start] of [
     `${fast} за ${slow}: дистанция после минуты ${finalGap.toFixed(1)} м`
   );
 }
+
+/* ---------- Перестроение и дальний свет: защита от пропавшей полосы и сдвига индексов ---------- */
+const filteredLanes = [
+  { index: 1, offset: -2.4, speed: 60, direction: 'against' as const, side: 'left' as const },
+  { index: 2, offset: 2.4, speed: 70, direction: 'with' as const, side: 'right' as const },
+  { index: 3, offset: 7.2, speed: 80, direction: 'with' as const, side: 'right' as const },
+];
+const safeStep = stepTrafficCar(
+  {
+    laneIdx: 2,
+    targetLaneIdx: 99,
+    lateralOffset: 2.4,
+    s: 100,
+    speedKmh: 70,
+    changingLane: true,
+    flashReactTimer: 0,
+    steerAngle: 0.2,
+  },
+  1 / 60,
+  filteredLanes
+);
+assert(
+  Number.isFinite(safeStep.lateralOffset) && !safeStep.changingLane,
+  'пропавшая целевая полоса не даёт NaN и отменяет перестроение'
+);
+assert(
+  highbeamYieldLane({ laneIdx: 2, changingLane: false, s: 120, lateralOffset: 2.4 }, 100, 2.4, filteredLanes, 4.8) ===
+    3,
+  'дальний свет ищет полосу по lane.index, даже если массив отфильтрован'
+);
 
 log('traffic ok');

@@ -1,11 +1,12 @@
 /* =========================================================================
  * ТРАФИК: ПУЛ МАШИН
  * -------------------------------------------------------------------------
- * 11 типов: легковые, кроссоверы, SUV, Газели, КАМАЗ, фура, автобус и Qute.
+ * 12 типов: легковые, кроссоверы, SUV, Газели, КАМАЗ, фура, автобус, Qute
+ * и мотоциклы с райдерами (20% пула).
  * Размер пула — максимум из BIOMES[].traffic.count, типы по кругу.
  * activeMask[биом] — какие машины пула работают в этом биоме: сначала
- * предпочтительные типы, затем остальные до лимита. Тяжёлые машины
- * гарантированно есть в каждом биоме, даже если предпочтения заняли все слоты.
+ * предпочтительные типы, затем остальные до лимита. Тяжёлые машины и
+ * мотоциклы гарантированно есть в каждом биоме.
  * ========================================================================= */
 import type { TrafficModel } from '../engine/world/biomes.js';
 import { createVehicleModel } from '../models/vehicles/index.js';
@@ -20,26 +21,27 @@ export function buildFleet(): void {
   const HEAVY_TYPES = new Set<TrafficModel>(['kamaz', 'truck', 'bus']);
   G.trafficPool = [];
   const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
+  // 4 из 20 = 20% мотоциклов (TRAFFIC_MOTO_SHARE), распределены равномерно по пулу.
   const vehicleTypes: TrafficModel[] = [
     'sedan',
-    'sedan',
+    'moto',
     'sedan',
     'hatchback',
-    'hatchback',
-    'crossover',
     'crossover',
     'taxi',
-    'taxi',
-    'suv',
+    'moto',
     'suv',
     'gazelle_flatbed',
-    'gazelle_flatbed',
-    'gazelle_van',
     'gazelle_van',
     'kamaz',
+    'moto',
+    'sedan',
+    'hatchback',
+    'crossover',
+    'taxi',
+    'moto',
     'truck',
     'bus',
-    'qute_traffic',
     'qute_traffic',
   ];
   const POOL_SIZE = Math.max(...BIOMES.map((biome) => biome.traffic.count));
@@ -54,8 +56,11 @@ export function buildFleet(): void {
   }
 
   const heavyIndices: number[] = [];
+  const motoIndices: number[] = [];
   for (let i = 0; i < POOL_SIZE; i++) {
-    if (HEAVY_TYPES.has(G.trafficPool[i].model.type)) heavyIndices.push(i);
+    const type = G.trafficPool[i].model.type;
+    if (HEAVY_TYPES.has(type)) heavyIndices.push(i);
+    if (type === 'moto') motoIndices.push(i);
   }
 
   /* Какие машины пула работают в каждом биоме. Сначала идут предпочтительные
@@ -83,6 +88,18 @@ export function buildFleet(): void {
         }
       }
       mask[heavyIndices[0]] = 1;
+    }
+
+    // Хотя бы один мотоцикл в потоке в любом биоме.
+    if (limit >= 5 && motoIndices.length > 0 && !motoIndices.some((i) => mask[i] === 1)) {
+      for (let k = limit - 1; k >= 0; k--) {
+        const idx = order[k];
+        if (!heavyIndices.includes(idx) && !motoIndices.includes(idx)) {
+          mask[idx] = 0;
+          break;
+        }
+      }
+      mask[motoIndices[0]] = 1;
     }
     activeMask.push(mask);
   }

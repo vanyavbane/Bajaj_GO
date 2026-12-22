@@ -7,7 +7,7 @@
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
-import { trafficLodDistance } from '../render/graphicsState.js';
+import { drawDistanceMeters, trafficLodDistance } from '../render/graphicsState.js';
 
 /** Вспышка дальнего: только scale своих спрайтов, общий материал не трогаем. */
 export function setHeadGlow(car: TrafficCar, on: boolean): void {
@@ -56,16 +56,33 @@ export function blinkAlert(car: TrafficCar, now: number): void {
   }
 }
 
-/** Вблизи — детальная модель с крутящимися колёсами, вдали — простая. */
-export function showDetail(car: TrafficCar, distToPlayer: number, step: { move: number }): void {
+/** Вблизи — детальная модель с крутящимися колёсами, вдали — простая, за дальностью прорисовки — скрыта. */
+export function showDetail(
+  car: TrafficCar,
+  distToPlayer: number,
+  step: { move: number },
+  flow: 1 | -1,
+  showHeadGlows: boolean
+): void {
+  const maxDist = (drawDistanceMeters || 600) + 25;
+  if (distToPlayer > maxDist) {
+    car.model.root.visible = false;
+    return;
+  }
   const lodDistance = G.graphics && G.graphics.lod === false ? Infinity : trafficLodDistance || 145;
   const useLod = distToPlayer > lodDistance;
   car.model.hiDetail.visible = !useLod;
   car.model.loDetail.visible = useLod;
 
+  const glows = car.model.headGlows;
+  if (glows) {
+    const glowVis = !useLod && showHeadGlows;
+    for (const glow of glows) glow.visible = glowVis;
+  }
+
   if (!useLod) {
     const wheelSpin = step.move / car.model.wheelRadius;
     for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
-    for (const fp of car.model.frontPivots) fp.rotation.y = -car.steerAngle;
+    for (const fp of car.model.frontPivots) fp.rotation.y = -flow * car.steerAngle;
   }
 }

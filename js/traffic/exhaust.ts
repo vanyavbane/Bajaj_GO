@@ -62,6 +62,7 @@ const opacities = new Float32Array(MAX);
 const colors = new Float32Array(MAX * 3);
 const particles: ExhaustParticle[] = [];
 let cursor = 0;
+let hadLive = false;
 
 const TRAFFIC_SMOKE_COLOR = 0x34383c;
 
@@ -318,11 +319,16 @@ function writeAttributes(): number {
       opacities[i] = 0;
     }
   }
+  if (live === 0 && !hadLive) {
+    points.visible = false;
+    return 0;
+  }
+  hadLive = live > 0;
   posAttr.needsUpdate = true;
   geometry.attributes.aSize.needsUpdate = true;
   geometry.attributes.aOpacity.needsUpdate = true;
   geometry.attributes.aColor.needsUpdate = true;
-  points.visible = live > 0;
+  points.visible = hadLive;
   return live;
 }
 
@@ -339,17 +345,15 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
     trafficExhaust.pixelScaleUniform.value = h / (2 * Math.tan((fov * Math.PI) / 360));
   }
 
-  const enabled = !G.graphics || G.graphics.trafficExhaust !== false;
-  if (!enabled) {
-    for (const p of particles) if (p.active) deactivate(p);
-    writeAttributes();
-    return;
+  const trafficEnabled = !G.graphics || G.graphics.trafficExhaust !== false;
+  if (!trafficEnabled) {
+    for (const p of particles) if (p.active && p.car) deactivate(p);
   }
 
   for (const p of particles) updateParticle(p, dt);
 
   const canSpawn = !!(G.started && !G.ended && !G.paused && !G.uiModal);
-  if (canSpawn && G.trafficPool) {
+  if (trafficEnabled && canSpawn && G.trafficPool) {
     const player = G.bikeRoot ? G.bikeRoot.position : G.camera ? G.camera.position : null;
     for (const car of G.trafficPool) {
       if (!car.active || !car.smokes) continue;

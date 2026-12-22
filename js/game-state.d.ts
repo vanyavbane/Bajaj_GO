@@ -256,6 +256,15 @@ export interface TrafficCar {
     wheelRadius: number;
     /** Локальные точки выхлопа для дыма. */
     exhaust: THREE.Vector3[];
+    /** Детали трафик-мотоцикла: отдельный райдер для ragdoll и меши покраски. */
+    riderGroup?: THREE.Group;
+    riderSeatPos?: THREE.Vector3;
+    riderSeatQuat?: THREE.Quaternion;
+    bikePaintMeshes?: THREE.Mesh[];
+    riderHelmetMeshes?: THREE.Mesh[];
+    riderJacketMeshes?: THREE.Mesh[];
+    riderPantsMeshes?: THREE.Mesh[];
+    riderStripeMeshes?: THREE.Mesh[];
   };
   /** Дорога сети, по которой машина едет, и s на ней. */
   roadId: string;
@@ -289,6 +298,8 @@ export interface TrafficCar {
   repairQueued?: boolean;
   /** Скорая просит уступить: соседняя полоса занята — притормозить. */
   ambulanceYield?: boolean;
+  /** Состояние падения трафик-мотоцикла (ragdoll байка и райдера). */
+  motoCrash?: import('./traffic/motoCrash.js').MotoCrashState | null;
 }
 
 /** Активный участок дорожных работ. */
