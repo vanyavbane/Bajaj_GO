@@ -1,7 +1,17 @@
 name: CI
 
+# Сообщает о поломке, но ничего не держит: ни слияние, ни выкладку (pages.yml).
 on:
   pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'Enhancements/**'
+      - '.vscode/**'
+      - '.editorconfig'
+      - 'README.md'
+      - '*.txt'
+  push:
     branches: [main]
     paths-ignore:
       - 'docs/**'

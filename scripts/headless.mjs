@@ -167,6 +167,7 @@ export function ensureBuilt() {
  * исходников прогону не мешают, и проверяется ровно то, что уедет на сайт.
  *
  * opts.cores — подменить navigator.hardwareConcurrency: 2 ядра — слабое устройство.
+ * opts.still — не рисовать кадры: игра только перематывается, шейдеры не собираются.
  * opts.dev — исходники через dev-сервер, даже если BAJAJ_BUILT=1.
  * opts.portShift — сдвиг портов, чтобы несколько игр поднимались одновременно.
  */
@@ -191,6 +192,8 @@ export async function openGame(opts = {}) {
           '--use-gl=angle',
           '--use-angle=swiftshader',
           '--enable-unsafe-swiftshader',
+          // Без видеокарты кадр стоит столько, сколько в нём пикселей: 1280×800 — больше секунды.
+          '--window-size=640,400',
         ]
       : [];
   const chrome = launch(chromeBin, [
@@ -225,13 +228,15 @@ export async function openGame(opts = {}) {
     if (opts.cores) await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: opts.cores });
     // Для сайта (npm run build:web) в dist/ лежит index.html, для одного файла — bajaj-go.html.
     const single = existsSync(join(root, 'dist/bajaj-go.html'));
+    if (opts.still)
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.requestAnimationFrame = () => 0;' });
     const page0 = built ? (single ? 'bajaj-go.html' : 'index.html') : '';
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${page0}?debug=1` });
 
     const started = Date.now();
     let ready = false;
     while (Date.now() - started < 12000) {
-      ready = await cdp.evaluate(`!!window.__bajaj && !!document.querySelector('#mm-start')`);
+      ready = await cdp.evaluate(`!!window.__bajaj && !!document.querySelector('#mm-start')`, 30000);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 200));
     }

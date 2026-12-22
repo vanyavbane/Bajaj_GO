@@ -37,32 +37,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      # Полный гейт качества (typecheck, lint, design, knip, unit-тесты) + сборка веб-бандла параллельно.
-      - name: Check and build
-        shell: bash
-        run: |
-          set -u
-          declare -A pids
-          npm run typecheck & pids[typecheck]=$!
-          npm run lint      & pids[lint]=$!
-          npm run format:check & pids[format]=$!
-          npm run design    & pids[design]=$!
-          npm run api       & pids[api]=$!
-          npm run cycles    & pids[cycles]=$!
-          npm run knip      & pids[knip]=$!
-          npm test          & pids[test]=$!
-          npm run build:web & pids[build:web]=$!
-          fail=0
-          for name in "${!pids[@]}"; do
-            if ! wait "${pids[$name]}"; then
-              echo "::error::Step failed: $name"
-              fail=1
-            fi
-          done
-          exit "$fail"
-      # Проверяется та же сборка, что уедет на сайт. Прямой пуш в main не проходит через CI.
-      - name: Smoke test in headless Chrome
-        run: node scripts/smoke.mjs --no-build
+      # Проверки выкладку не держат: они идут рядом, в ci.yml. Не выложится только то, что не собралось.
+      - run: npm run build:web
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare Pages artifact
