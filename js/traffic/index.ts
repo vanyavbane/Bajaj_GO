@@ -310,7 +310,7 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     }
 
     const localSteer = flow * car.steerAngle;
-    const vehicleYaw = car.heading - localSteer * 0.45;
+    const vehicleYaw = car.heading + car.laneYaw - localSteer * 0.45;
     const motoRoll = isMoto && !tumbling ? clamp(-localSteer * 0.65, -0.35, 0.35) : 0;
     placeOnNetwork(
       car.model.root,

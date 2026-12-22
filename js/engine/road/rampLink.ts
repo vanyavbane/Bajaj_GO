@@ -96,8 +96,8 @@ abstract class RampLink extends Junction {
     return (this.lane.inner(s) + this.lane.outer(s)) * 0.5;
   }
 
-  /** Переход с дороги, где ride был, на другую сторону узла. */
-  abstract handoff(): Handoff;
+  /** Переход по оси полосы на другую сторону узла. Дороги у узла не двигаются, поэтому он постоянный. */
+  abstract readonly handoff: Handoff;
 }
 
 export class Diverge extends RampLink {
@@ -108,6 +108,14 @@ export class Diverge extends RampLink {
   readonly kind = 'diverge';
   readonly hostFrom: number;
   readonly goreS: number;
+  readonly handoff: Handoff;
+  /** s на съезде, где он отделился от шоссе и стал отдельным полотном. */
+  readonly rampFrom: number;
+  /**
+   * Откуда рисовать съезд. На клине он уже повёрнут к шоссе, и края среза полосы
+   * торможения проецируются в разные s: с меньшего полотно начинается без щели.
+   */
+  readonly rampSeamFrom: number;
 
   constructor(f: {
     /** Шоссе A и съезд R; до клина s съезда — это s шоссе минус `hostFrom`. */
@@ -123,6 +131,10 @@ export class Diverge extends RampLink {
     super(host, ramp, 'decel', hostFrom, goreS, -hostFrom, (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)));
     this.hostFrom = hostFrom;
     this.goreS = goreS;
+    this.handoff = this.handoffAt(this.center(goreS));
+    this.rampFrom = this.handoff.toS;
+    const edges = [this.lane.inner(goreS), this.lane.outer(goreS)].map((lat) => this.handoffAt(lat).toS);
+    this.rampSeamFrom = Math.max(0, Math.min(...edges) - 0.1);
     this.attach();
   }
 
@@ -141,11 +153,6 @@ export class Diverge extends RampLink {
 
   spanOn(road: Road): Span {
     return road === this.host ? { from: this.hostFrom, to: this.goreS } : { from: 0, to: this.rampFrom };
-  }
-
-  /** Переход на оси полосы торможения. */
-  handoff(): Handoff {
-    return this.handoffAt(this.center(this.goreS));
   }
 
   /**
@@ -167,23 +174,7 @@ export class Diverge extends RampLink {
   }
 
   override exitFrom(road: Road): Pass | null {
-    return road === this.host ? { ...this.handoff(), to: this.ramp } : null;
-  }
-
-  /** s на съезде, где он отделился от шоссе и стал отдельным полотном. */
-  get rampFrom(): number {
-    return this.handoff().toS;
-  }
-
-  /**
-   * Минимальное s на съезде, покрывающее обе кромки среза полосы торможения на goreS:
-   * т.к. съезд на клине уже повёрнут относительно шоссе, левый и правый края проецируются
-   * в разные s; берущий меньший гарантирует геометрически точный стык без щели и без магических констант.
-   */
-  get rampSeamFrom(): number {
-    const leftS = this.handoffAt(this.lane.inner(this.goreS)).toS;
-    const rightS = this.handoffAt(this.lane.outer(this.goreS)).toS;
-    return Math.max(0, Math.min(leftS, rightS) - 0.1);
+    return road === this.host ? { ...this.handoff, to: this.ramp } : null;
   }
 
   describe(): string {
@@ -200,6 +191,7 @@ export class Merge extends RampLink {
   readonly rampEnd: number;
   readonly hostFrom: number;
   readonly hostTo: number;
+  readonly handoff: Handoff;
 
   constructor(f: {
     /** Шоссе B и съезд R. */
@@ -216,6 +208,7 @@ export class Merge extends RampLink {
     this.rampEnd = rampEnd;
     this.hostFrom = hostFrom;
     this.hostTo = hostTo;
+    this.handoff = { fromS: rampEnd, toS: hostFrom, shift: this.center(hostFrom) };
     this.attach();
   }
 
@@ -223,16 +216,12 @@ export class Merge extends RampLink {
     return road === this.host ? { from: this.hostFrom, to: this.hostTo } : { from: this.rampEnd, to: this.ramp.to };
   }
 
-  handoff(): Handoff {
-    return { fromS: this.rampEnd, toS: this.hostFrom, shift: this.center(this.hostFrom) };
-  }
-
   override pass(road: Road, _prevS: number, s: number): Pass | null {
     return s < this.rampEnd ? null : this.exitFrom(road);
   }
 
   override exitFrom(road: Road): Pass | null {
-    return road === this.ramp ? { ...this.handoff(), to: this.host } : null;
+    return road === this.ramp ? { ...this.handoff, to: this.host } : null;
   }
 
   describe(): string {

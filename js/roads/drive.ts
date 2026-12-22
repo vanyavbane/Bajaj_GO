@@ -64,7 +64,7 @@ function seatAtOrigin(): void {
   if (!world.net) return;
   const first = world.net.get(originId);
   world.ride = { roadId: first.id, s: 0, lat: 0 };
-  world.trip = new Trip(world.net, world.ride);
+  world.trip = new Trip(world.ride);
   lastOdo = 0;
   saveTimer = 0;
   pruneTimer = 0;
@@ -126,6 +126,7 @@ export function step(dt = 0): void {
   const moved = net.travel({ ...ride, lat: G.laneOffset }, ds);
   for (const event of moved.events) {
     trip.record(event);
+    world.latShift += event.shift;
     // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.
     if (G.laneAssistTarget != null) G.laneAssistTarget += event.shift;
     // Байк ушёл с шоссе на съезд развязки.

@@ -282,6 +282,8 @@ export interface TrafficCar {
   wantsExit: boolean;
   /** Куда смотрит кузов: 0 по ходу, π навстречу. Доворачивается, а не прыгает. */
   heading: number;
+  /** Угол полосы к дороге под машиной, рад: полоса торможения отходит от шоссе под углом. */
+  laneYaw: number;
   flashReactTimer: number;
   steerAngle: number;
   nearMissAwarded: boolean;
@@ -694,6 +696,8 @@ export interface RoadsApi {
   placeAtAnchor: (obj: THREE.Object3D, a: RoadAnchor, height?: number, yaw?: number) => boolean;
   nominalWidth: number;
   readonly version: number;
+  /** Сумма сдвигов отсчёта lat на переходах байка между дорогами. */
+  readonly latShift: number;
   readonly odometer: number;
   readonly net: RoadNetwork;
   readonly route: RouteView;

@@ -2,14 +2,13 @@
  * Маршрут игрока: по каким дорогам он уже проехал.
  * Камере и всему, что смотрит «на N метров назад», нужна точка на прошлой
  * дороге: после съезда камера ещё стоит на шоссе A, а байк уже на R.
- * Вперёд смотрит сама сеть: RoadNetwork.advance на копии ride.
+ * Сам Trip только помнит: точки позади и впереди отдаёт маршрут (RouteView).
  *
  * Одометр — пройденные метры. Он не прыгает на переходах:
  * на шоссе и на съезде метр дороги — это метр пути.
  */
 
-import type { HandoffEvent, Ride, RoadNetwork } from './network.ts';
-import type { PathPoint } from './path.ts';
+import type { HandoffEvent, Ride } from './network.ts';
 
 export interface TripLeg {
   roadId: string;
@@ -25,11 +24,9 @@ export interface TripLeg {
 const KEEP_LEGS = 4;
 
 export class Trip {
-  private readonly net: RoadNetwork;
   private readonly legs: TripLeg[];
 
-  constructor(net: RoadNetwork, ride: Ride) {
-    this.net = net;
+  constructor(ride: Ride) {
     this.legs = [{ roadId: ride.roadId, entryS: ride.s, exitS: Infinity, shiftOut: 0 }];
   }
 
@@ -51,33 +48,5 @@ export class Trip {
   /** Дороги маршрута, от старых к текущей. Их нельзя выбрасывать из сети. */
   roadIds(): Set<string> {
     return new Set(this.legs.map((leg) => leg.roadId));
-  }
-
-  /**
-   * Точка на `back` метров позади ride по пройденному маршруту, с тем же
-   * боковым местом байка. Если прошлой дороги уже нет, берётся начало текущей.
-   */
-  behind(ride: Ride, back: number): PathPoint {
-    let remaining = back;
-    let lat = ride.lat;
-    let s = ride.s;
-    for (let i = this.legs.length - 1; i >= 0; i--) {
-      const leg = this.legs[i] as TripLeg;
-      const road = this.net.has(leg.roadId) ? this.net.get(leg.roadId) : null;
-      if (!road) break;
-      if (s - remaining >= leg.entryS || i === 0) return road.embed(s - remaining, lat);
-      remaining -= s - leg.entryS;
-      const prev = this.legs[i - 1];
-      if (!prev || !this.net.has(prev.roadId)) return road.embed(leg.entryS, lat);
-      lat -= prev.shiftOut;
-      s = prev.exitS;
-    }
-    return this.net.get(ride.roadId).embed(ride.s - back, ride.lat);
-  }
-
-  /** Точка на `ahead` метров впереди: куда приведёт дорога, если руль не трогать. */
-  ahead(ride: Ride, ahead: number): PathPoint {
-    const next = this.net.advance(ride, ahead).ride;
-    return this.net.get(next.roadId).embed(next.s, next.lat);
   }
 }
