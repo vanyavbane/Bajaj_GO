@@ -2,19 +2,22 @@
  * ТРАФИК: автобус
  * ========================================================================= */
 import { G } from '../../state.js';
+import { type Yz, beam } from '../shapes.js';
 import {
   addBlinker,
   addBody,
   addHeadlight,
+  addLetters,
+  addMarkers,
   addMirror,
   addPlate,
   addPlateLight,
   addTaillight,
   addWheelSet,
-  amberMat,
   b,
   busSignMat,
   carGlassMat,
+  farGlassMat,
   roundedRoof,
 } from './kit.js';
 import type { VehicleBounds, VehicleKit } from './kit.js';
@@ -28,71 +31,82 @@ export function buildBus({
   blinkers,
   idx,
 }: VehicleKit): VehicleBounds {
-  const w = 3.7;
+  const w = 2.5;
   const halfW = w / 2;
   const L = 8.2;
   const halfL = L / 2;
   const roof = 3.0;
-  const bodyBottom = 0.75;
+  const bodyBottom = 0.36;
+  const bodyTop = roof - 0.14;
 
-  const wheelR = 0.5;
-  const wheelW = 0.34;
+  const wheelR = 0.48;
+  const wheelW = 0.3;
   const frontZ = -2.55;
   const rearZ = 2.4;
+  // Лобовое чуть завалено назад.
+  const line: Yz[] = [
+    [1.3, -halfL],
+    [bodyTop, -halfL + 0.14],
+    [bodyTop, halfL],
+  ];
   addBody(hiDetail, bodyMat, {
     w,
     bottom: bodyBottom,
-    top: roof - 0.14,
-    front: -halfL,
-    back: halfL,
+    top: line,
     wheels: [frontZ, rearZ],
     wheelR,
     wheelW,
+    trim: G.M.mattePlastic,
   });
-  roundedRoof(hiDetail, w, roof, L, 0, bodyMat, 3);
+  roundedRoof(hiDetail, bodyMat, w * 0.96, L - 0.24, bodyTop, roof, 0.08);
 
-  // Окна салона: по 5 с каждой стороны.
+  // Тёмный пояс остекления, на нём окна одним шагом. Справа первое и четвёртое место занимают двери.
+  const windowY = 2.3;
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i += 1) {
-      b(hiDetail, 0.05, 0.95, 1.06, carGlassMat, side * (halfW + 0.02), 2.38, -2.65 + i * 1.25);
-      b(hiDetail, 0.06, 1.0, 0.12, bodyMat, side * (halfW + 0.02), 2.35, -3.25 + i * 1.25);
+    b(hiDetail, 0.02, 1.08, L - 0.5, G.M.mattePlastic, side * halfW, windowY, 0.15);
+    for (let i = 0; i < 6; i += 1) {
+      const z = -3.35 + i * 1.3;
+      if (side < 0 || (i !== 0 && i !== 3)) {
+        b(hiDetail, 0.05, 0.95, 1.14, carGlassMat, side * (halfW + 0.005), windowY, z);
+        continue;
+      }
+      // Дверь: рама, две створки со стеклом и порог.
+      const doorZ = i ? z : -3.6;
+      b(hiDetail, 0.05, 2.2, 0.94, G.M.mattePlastic, side * (halfW + 0.005), 1.67, doorZ);
+      for (const half of [-1, 1]) {
+        b(hiDetail, 0.03, 2.08, 0.4, bodyMat, side * (halfW + 0.025), 1.67, doorZ + half * 0.22);
+        b(hiDetail, 0.02, 1.5, 0.3, farGlassMat, side * (halfW + 0.04), 1.86, doorZ + half * 0.22);
+      }
     }
-    // Двери: передняя перед колесом, средняя между осями.
-    for (const z of [-3.6, 1.1]) {
-      b(hiDetail, 0.06, 2.1, 0.95, bodyMat, side * (halfW + 0.03), 1.82, z);
-      b(hiDetail, 0.02, 0.95, 0.82, carGlassMat, side * (halfW + 0.06), 2.4, z);
-      b(hiDetail, 0.03, 0.05, 0.82, G.M.mattePlastic, side * (halfW + 0.065), 2.95, z);
-      b(hiDetail, 0.05, 0.2, 0.28, G.M.mattePlastic, side * (halfW - 0.18), 0.52, z);
-    }
-    // Полоса по борту и молдинг.
-    b(hiDetail, 0.03, 0.22, L * 0.94, G.M.chrome, side * (halfW + 0.03), 1.15, 0);
-    b(hiDetail, 0.02, 0.05, rearZ - frontZ - 1.2, G.M.mattePlastic, side * (halfW + 0.045), 0.78, (frontZ + rearZ) / 2);
-    addMirror(hiDetail, side, halfW + 0.06, 2.55, -halfL + 0.05, bodyMat, true);
+    // Полоса по борту.
+    b(hiDetail, 0.03, 0.14, side < 0 ? L * 0.96 : 3.0, G.M.chrome, side * (halfW + 0.005), 1.3, side < 0 ? 0 : 2.5);
+    if (side > 0) b(hiDetail, 0.03, 0.14, 3.0, G.M.chrome, halfW + 0.005, 1.3, -1.55);
+    addMirror(hiDetail, side, halfW, 2.4, -halfL + 0.15, bodyMat, true);
   }
 
   // Лобовое, заднее стекло и маршрутная табличка.
-  b(hiDetail, w * 0.9, 1.0, 0.08, carGlassMat, 0, 2.4, -halfL - 0.02);
-  b(hiDetail, w * 0.86, 0.9, 0.08, carGlassMat, 0, 2.35, halfL + 0.02);
-  b(hiDetail, 1.9, 0.32, 0.06, busSignMat, 0, 2.92, -halfL - 0.04);
+  beam(hiDetail, carGlassMat, w * 0.92, 0.05, 0, [1.36, -halfL], [2.42, -halfL + 0.09]);
+  b(hiDetail, w * 0.86, 0.9, 0.06, carGlassMat, 0, 2.3, halfL + 0.01);
+  beam(hiDetail, G.M.mattePlastic, w * 0.92, 0.05, 0, [2.44, -halfL + 0.09], [2.82, -halfL + 0.125]);
+  b(hiDetail, 1.5, 0.28, 0.06, busSignMat, 0, 2.63, -halfL + 0.07);
+  addLetters(hiDetail, '42', G.M.mattePlastic, 0.2, 2.63, -halfL + 0.03, -1);
 
   // Бамперы и оптика.
-  b(hiDetail, w * 1.01, 0.3, 0.24, G.M.mattePlastic, 0, 0.6, -halfL - 0.04, true);
-  b(hiDetail, w * 1.01, 0.26, 0.2, G.M.mattePlastic, 0, 0.6, halfL + 0.04, true);
+  b(hiDetail, w * 1.01, 0.3, 0.24, G.M.mattePlastic, 0, 0.5, -halfL - 0.04, true);
+  b(hiDetail, w * 1.01, 0.26, 0.2, G.M.mattePlastic, 0, 0.5, halfL + 0.04, true);
   for (const side of [-1, 1]) {
-    addHeadlight(hiDetail, side * w * 0.33, 1.05, -halfL - 0.05, 0.5, 0.26);
-    addBlinker(hiDetail, blinkers, side * w * 0.45, 1.3, -halfL - 0.06, 0.16, 0.1);
-    addTaillight(hiDetail, side * w * 0.34, 1.1, halfL + 0.06, 0.34, 0.32);
-    addBlinker(hiDetail, blinkers, side * w * 0.46, 0.85, halfL + 0.07, 0.16, 0.1);
+    addHeadlight(hiDetail, side * w * 0.33, 0.88, -halfL - 0.02, w * 0.18, 0.22);
+    addBlinker(hiDetail, blinkers, side * w * 0.46, 0.88, -halfL - 0.02, w * 0.05, 0.2);
+    addTaillight(hiDetail, side * w * 0.4, 1.0, halfL + 0.02, 0.18, 0.4);
+    addBlinker(hiDetail, blinkers, side * w * 0.4, 1.3, halfL + 0.02, 0.18, 0.12);
   }
-  addPlate(hiDetail, idx, 0, 0.65, -halfL - 0.14);
-  addPlate(hiDetail, idx, 0, 0.68, halfL + 0.14);
-  addPlateLight(hiDetail, 0, 0.78, halfL + 0.12);
+  addPlate(hiDetail, idx, 0, 0.5, -halfL - 0.17);
+  addPlate(hiDetail, idx, 0, 0.5, halfL + 0.15);
+  addPlateLight(hiDetail, 0, 0.59, halfL + 0.15);
 
   // Крыша: кондиционер и антенна.
-  b(hiDetail, 1.6, 0.22, 2.0, G.M.mattePlastic, 0, roof + 0.08, 0.2);
-  for (let i = -2; i <= 2; i += 1) {
-    b(hiDetail, 0.13, 0.07, 0.09, amberMat, i * 0.34, roof + 0.01, -halfL + 0.35);
-  }
+  b(hiDetail, 1.6, 0.22, 2.0, G.M.mattePlastic, 0, roof + 0.1, 0.2);
+  addMarkers(hiDetail, w, roof + 0.03, -halfL + 0.32);
 
   addWheelSet(hiDetail, wheels, frontPivots, halfW, frontZ, rearZ, wheelR, wheelW, { heavy: true, caliper: true });
 

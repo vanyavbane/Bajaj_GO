@@ -63,35 +63,6 @@ export function torus(
   return put(parent, new THREE.TorusGeometry(radius, tube, 4, 18), mat, x, y, z, rx, ry);
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
-const _dir = new THREE.Vector3();
-
-type Yz = readonly [y: number, z: number];
-
-/** Ставит меш, вытянутый по Y, между двумя точками одной продольной плоскости. */
-function span(m: THREE.Mesh, x: number, a: Yz, b: Yz): THREE.Mesh {
-  m.position.set(x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-  m.quaternion.setFromUnitVectors(UP, _dir.set(0, b[0] - a[0], b[1] - a[1]).normalize());
-  return m;
-}
-
-const lengthOf = (a: Yz, b: Yz) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-
-/** Круглая труба от точки до точки: концы всегда там, где названы. */
-export function tube(parent: THREE.Object3D, mat: THREE.Material, r: number, x: number, a: Yz, b: Yz, seg = 8) {
-  const m = new THREE.Mesh(cylinder(r, r, lengthOf(a, b), seg), mat);
-  m.castShadow = true;
-  parent.add(m);
-  return span(m, x, a, b);
-}
-
-/** Брус от точки до точки: `w` — толщина поперёк байка, `h` — в плоскости рамы. */
-export function beam(parent: THREE.Object3D, mat: THREE.Material, w: number, h: number, x: number, a: Yz, b: Yz) {
-  const m = new THREE.Mesh(box(w, lengthOf(a, b), h), mat);
-  parent.add(m);
-  return span(m, x, a, b);
-}
-
 /** Крыло: `n` пластин по дуге вокруг оси колеса. Углы от верха, вперёд — минус. */
 export function arcFender(
   parent: THREE.Object3D,

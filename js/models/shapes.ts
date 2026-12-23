@@ -81,3 +81,45 @@ export function addTorus(
 ): THREE.Mesh {
   return put(target, new THREE.TorusGeometry(radius, tube, rSeg, tSeg), mat, x, y, z, rx, ry, rz);
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+
+export type Yz = readonly [y: number, z: number];
+
+/** Ставит меш, вытянутый по Y, между двумя точками одной продольной плоскости. */
+function span(m: THREE.Mesh, x: number, a: Yz, b: Yz): THREE.Mesh {
+  m.position.set(x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  m.quaternion.setFromUnitVectors(UP, _dir.set(0, b[0] - a[0], b[1] - a[1]).normalize());
+  return m;
+}
+
+const lengthOf = (a: Yz, b: Yz) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** Круглая труба от точки до точки: концы всегда там, где названы. */
+export function tube(parent: THREE.Object3D, mat: THREE.Material, r: number, x: number, a: Yz, b: Yz, seg = 8) {
+  const m = new THREE.Mesh(cylinder(r, r, lengthOf(a, b), seg), mat);
+  m.castShadow = true;
+  parent.add(m);
+  return span(m, x, a, b);
+}
+
+/** Брус от точки до точки: `w` — толщина поперёк машины, `h` — в продольной плоскости. */
+export function beam(parent: THREE.Object3D, mat: THREE.Material, w: number, h: number, x: number, a: Yz, b: Yz) {
+  const m = new THREE.Mesh(box(w, lengthOf(a, b), h), mat);
+  parent.add(m);
+  return span(m, x, a, b);
+}
+
+/** Пластина по контуру сбоку: точки (y, z) по кругу, от `x0` до `x1` поперёк машины. */
+export function profile(
+  parent: THREE.Object3D,
+  mat: THREE.Material,
+  outline: readonly Yz[],
+  x0: number,
+  x1: number
+): THREE.Mesh {
+  const shape = new THREE.Shape(outline.map(([y, z]) => new THREE.Vector2(z, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false });
+  return put(parent, geo, mat, x1, 0, 0, 0, -Math.PI / 2, 0, true);
+}
