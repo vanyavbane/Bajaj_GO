@@ -16,7 +16,8 @@ export interface Pedestrian {
   roadId: string | null;
   roadS: number;
   side: -1 | 1;
-  lateralOffset: number;
+  /** Насколько дальше от кромки, чем остальные, метры. */
+  jitter: number;
   walkSpeed: number;
   phase: number;
 }
@@ -65,7 +66,7 @@ export function initPedestrians(): void {
       roadId: null,
       roadS: 0,
       side: i % 2 === 0 ? -1 : 1,
-      lateralOffset: (i % 2 === 0 ? -1 : 1) * (10.7 + (i % 3) * 0.55),
+      jitter: (i % 3) * 0.55,
       walkSpeed: i % 4 === 0 ? 0 : (1.1 + (i % 3) * 0.45) * (i % 2 === 0 ? 1 : -1),
       phase: i * 1.3,
     });
@@ -75,12 +76,14 @@ export function initPedestrians(): void {
 /**
  * Пешеход идёт по своей дороге (roadId, roadS), а не по маршруту байка: смена
  * полосы его не двигает. Новое место — только когда он ушёл из вида: дальше
- * PED_VIEW_M или позади байка. Тогда он встаёт впереди на маршруте.
+ * PED_VIEW_M или позади байка. Тогда он встаёт впереди на маршруте, у края
+ * видимости: ближе он возникал бы на глазах.
  */
 const PED_VIEW_M = 420;
-function respawn(ped: Pedestrian, i: number): void {
-  const odo = G.playerS + 30 + ((i * 97 + Math.floor(pedestriansRandom() * 1000)) % 360);
-  const at = G.roads.locate(odo);
+const PED_SPAWN_M = 320;
+const PED_SPAWN_SPREAD_M = 80;
+function respawn(ped: Pedestrian): void {
+  const at = G.roads.locate(G.playerS + PED_SPAWN_M + pedestriansRandom() * PED_SPAWN_SPREAD_M);
   ped.roadId = at.road.id;
   ped.roadS = at.s;
 }
@@ -102,13 +105,13 @@ export function updatePedestrians(dt: number, now: number): void {
       ped.roadId = at.road.id;
       ped.roadS = at.s;
     }
-    if (!net.has(ped.roadId)) respawn(ped, i);
+    if (!net.has(ped.roadId)) respawn(ped);
     let road = net.get(ped.roadId);
     ped.roadS += ped.walkSpeed * dt;
     let p = road.pose(ped.roadS);
     const behind = (p.x - bike.x) * ahead.fx + (p.z - bike.z) * ahead.fz < -30;
     if (behind || Math.hypot(p.x - bike.x, p.z - bike.z) > PED_VIEW_M || ped.roadS < road.from || ped.roadS > road.to) {
-      respawn(ped, i);
+      respawn(ped);
       road = net.get(ped.roadId);
       p = road.pose(ped.roadS);
     }
@@ -122,9 +125,8 @@ export function updatePedestrians(dt: number, now: number): void {
 
     // Пешеходы существуют только в городе: вместе с тротуаром они
     // подтягиваются к кромке дороги и уменьшаются при переходе.
-    const jitter = Math.max(0, Math.abs(ped.lateralOffset) - 10.7);
-    const side = ped.side < 0 ? -1 : 1;
-    const gap = 1.15 + jitter * cw;
+    const { side } = ped;
+    const gap = 1.15 + ped.jitter * cw;
     const sec = road.section(ped.roadS);
     const lat = (side < 0 ? sec.left : sec.right) + side * gap;
     // Не на чужом асфальте: у клина и въезда тротуара нет.

@@ -10,7 +10,7 @@
  *   pose.ts       — посадка байка на дорогу и вращение колёс
  *   driftSmoke.ts — дым дрифта
  * ========================================================================= */
-import { updateAmbulance } from '../ambulance/index.js';
+import { pauseAmbulance, updateAmbulance } from '../ambulance/index.js';
 import { crashGame } from '../ui/runEnd.js';
 import { updateBiome } from '../biome.js';
 import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.js';
@@ -133,8 +133,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   if (G.paused || G.uiModal) {
     setRideSound(false);
     setRain(0);
-    // Скорая замирает вместе с заездом: мигалки и сирена гаснут, таймеры стоят.
-    updateAmbulance(0);
+    pauseAmbulance();
     if (!draw) return;
     renderFrame(realDt);
     return;

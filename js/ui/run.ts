@@ -23,6 +23,8 @@ import { startTiltSession } from '../controls/mode.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { syncControlUi } from '../controls/ui.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { resetAmbulance } from '../ambulance/index.js';
+import { resetWeather } from '../weather.js';
 import { resetRepair } from '../repair/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
 import { syncVehicleAndCameraVisibility, startRunIntro } from '../camera/follow.js';
@@ -71,6 +73,8 @@ export function startGame(): void {
   resetRide(isWalkerBike(selectedBike()));
   startRunSound(selectedBike(), isNightish(todCycleTime));
   clearRunEffects();
+  resetWeather();
+  resetAmbulance();
   // Рестарт посреди заезда: метры прошлого — в счётчики, пока сеть дорог и G.distance ещё его.
   saveProgress();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль

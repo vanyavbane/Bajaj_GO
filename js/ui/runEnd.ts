@@ -5,7 +5,6 @@
  * HUD и эффекты заезда гаснут. Окно аварии — crashScreen.ts: заезд кончают
  * столкновения, и об экранах они не знают.
  * ========================================================================= */
-import { resetAmbulance } from '../ambulance/index.js';
 import { beginCrashCamera } from '../camera/crash.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { stopTilt } from '../controls/tilt.js';
@@ -15,18 +14,15 @@ import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { saveProgress } from '../progress.js';
 import { G } from '../state.js';
 import { bankRun } from '../wallet.js';
-import { resetWeather } from '../weather.js';
 import { playSfx } from '../audio/sfx.js';
 import { stopRunSound } from '../audio/index.js';
 
 const RUN_HUD = ['hud', 'tp-hud', 'controls'];
 const RUN_BADGES = ['jump-live', 'badge-beam', 'badge-oncoming'];
 
-/** Замедление, погода, скорая и плашки прошлого заезда. */
+/** Замедление и плашки прошлого заезда. Погода и скорая остаются: после удара сцена ещё живёт. */
 export function clearRunEffects(): void {
   resetSlowMo();
-  resetWeather();
-  resetAmbulance();
   for (const id of RUN_BADGES) G.$(id).hidden = true;
   clearFeed();
 }

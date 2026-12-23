@@ -6,6 +6,7 @@ import { biomeIndexOf } from './engine/world/biomes.js';
 import type { RampItem, RoadAnchor } from './game-state.js';
 import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
+import { trackAnchor } from './roads/anchor.js';
 import { createCanvasTexture } from './render/canvasTexture.js';
 
 const MKAD = biomeIndexOf('mkad');
@@ -14,8 +15,6 @@ const structuresRandom = runStream('structures');
 
 /** Трамплин вне маршрута: одометр далеко позади, игра его не видит. */
 const OFF_ROUTE_S = -1e9;
-/** Объект вне маршрута дальше этого от байка переезжает вперёд. */
-const STRANDED_M = 450;
 /** Мосты и тоннели не ближе этого друг к другу, метры. */
 const MEGA_GAP_M = 120;
 /** Шаг между конструкциями и окно, в котором соседи задают следующее место. */
@@ -61,13 +60,6 @@ function addBox(
   if (shadow === 'both') m.receiveShadow = true;
   parent.add(m);
   return m;
-}
-
-function isStaleAnchor(anchor: RoadAnchor, behindM: number, bike: THREE.Vector3) {
-  const odo = G.roads.anchorOdo(anchor);
-  const p = G.roads.anchorPoint(anchor);
-  const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
-  return { odo, stale: stranded || (odo != null && odo < G.playerS - behindM) };
 }
 
 function createOverpassStructure(): THREE.Group {
@@ -205,11 +197,10 @@ export function resetRamps(): void {
 
 /** Трамплины позади байка переезжают вперёд. */
 export function recycleRamps(): void {
-  const bike = G.bikeRoot.position;
   if (rampsPool.some((ramp) => !ramp.anchor)) resetRamps();
   for (const ramp of rampsPool) {
     if (!ramp.anchor) continue;
-    const { odo, stale } = isStaleAnchor(ramp.anchor, 32, bike);
+    const { odo, stale } = trackAnchor(ramp.anchor, 32);
     if (stale) {
       let maxRampS = G.playerS;
       for (const other of rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
@@ -273,7 +264,6 @@ function seatMegaStructures(): void {
 
 /** Мосты и тоннели над маршрутом: якоря, масштаб по биому, машинки на настиле. */
 export function updateMegaStructures(dt: number): void {
-  const bike = G.bikeRoot.position;
   if (!seated) {
     seatMegaStructures();
     seated = true;
@@ -282,7 +272,7 @@ export function updateMegaStructures(dt: number): void {
     const d = megaData(ms);
     if (!d.anchor && !seatMega(ms, nextMegaOdo(ms))) continue;
     if (!d.anchor) continue;
-    const { odo, stale } = isStaleAnchor(d.anchor, 65, bike);
+    const { odo, stale } = trackAnchor(d.anchor, 65);
     if (stale) {
       if (!seatMega(ms, nextMegaOdo(ms))) continue;
     } else {

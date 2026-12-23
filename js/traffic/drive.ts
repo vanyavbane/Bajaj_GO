@@ -129,32 +129,26 @@ export function considerMerge(car: TrafficCar, lanes: readonly RoadLane[]): bool
 
 /** Ремонт: машины его полосы встают в очередь перед щитами и после проезда байка объезжают. */
 export function holdForRepair(car: TrafficCar, oncoming: boolean, lanes: readonly RoadLane[]): void {
-  const ev = repair.event;
-  if (!ev.active || oncoming || car.changingLane || car.s == null) {
-    car.repairQueued = false;
-    return;
-  }
-  const lat = G.roads.carry(car.lateralOffset, ev.s, car.s);
-  if (!sameLaneOffset(lat, ev.laneOffset) || car.s > ev.s + 2 || car.s < ev.s - 80) {
-    car.repairQueued = false;
-    return;
-  }
+  car.repairQueued = false;
+  const { site } = repair;
+  if (!site || oncoming || car.changingLane) return;
+  const { roadId, s: pitS, lat } = site.anchor;
+  const inLane = (c: TrafficCar) => c.roadId === roadId && sameLaneOffset(c.lateralOffset, lat);
+  if (!inLane(car) || car.roadS > pitS + 2 || car.roadS < pitS - 80) return;
   let rank = 0;
   for (const other of G.trafficPool) {
-    if (other === car || !other.active || other.s == null) continue;
-    const otherLat = G.roads.carry(other.lateralOffset, ev.s, other.s);
-    if (sameLaneOffset(otherLat, ev.laneOffset) && other.s > car.s && other.s < ev.s) rank++;
+    if (other !== car && other.active && inLane(other) && other.roadS > car.roadS && other.roadS < pitS) rank++;
   }
-  const stop = repairStopS(ev.s, ev.length, rank);
+  const stop = repairStopS(pitS, site.length, rank);
   car.repairQueued = true;
-  if (car.s >= stop - 0.5) {
-    car.roadS -= car.s - stop;
-    car.s = stop;
+  if (car.roadS >= stop - 0.5) {
+    if (car.s != null) car.s -= car.roadS - stop;
+    car.roadS = stop;
     car.speedKmh = 0;
-  } else if (car.s > stop - 14) {
+  } else if (car.roadS > stop - 14) {
     car.speedKmh = Math.min(car.speedKmh, 14);
   }
-  if (G.playerS > ev.s + ev.length && car.speedKmh < 2) {
+  if (site.s != null && G.playerS > site.s + site.length && car.speedKmh < 2) {
     const alt = besideWithLane(
       lanes.filter((lane) => lane.aux == null),
       car.laneIdx

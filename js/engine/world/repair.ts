@@ -17,12 +17,6 @@ export interface RepairSiteInput {
   ramps: Array<{ s: number }>;
   /** Остановки (АЗС, СТО, ресторан), не съезды графа. */
   stops: Array<{ s: number }>;
-  repairs: Array<{ s: number; active?: boolean }>;
-}
-
-export interface RepairQueueTarget {
-  s: number;
-  laneIdx: number;
 }
 
 /** Случайная отметка следующего события в окне 3500 ± 500 м. */
@@ -38,7 +32,7 @@ export function repairAllowed(biome: string): boolean {
 
 /**
  * Площадка свободна, если рядом нет развязки, можно подъехать за 180 м,
- * и вперёд ещё нет моста, трамплина, остановки или другого ремонта.
+ * и вперёд ещё нет моста, трамплина или остановки.
  */
 export function repairSiteClear(s: number, input: RepairSiteInput): boolean {
   if (!Number.isFinite(s)) return false;
@@ -53,9 +47,6 @@ export function repairSiteClear(s: number, input: RepairSiteInput): boolean {
   for (const stop of input.stops) {
     if (Math.abs(stop.s - s) < 55) return false;
   }
-  for (const other of input.repairs) {
-    if ((other.active ?? true) && Math.abs(other.s - s) < 120) return false;
-  }
   return true;
 }
 
@@ -68,20 +59,6 @@ export function repairStopS(eventS: number, length: number, rank = 0): number {
 export function repairQueueCount(roll = repairRandom()): number {
   const r = Math.max(0, Math.min(1, Number.isFinite(roll) ? roll : 0.5));
   return 3 + Math.min(2, Math.floor(r * 3));
-}
-
-export function repairQueueTargets(
-  eventS: number,
-  length: number,
-  laneIdx: number,
-  count: number
-): RepairQueueTarget[] {
-  const total = Math.max(0, Math.min(5, Math.floor(Number.isFinite(count) ? count : 0)));
-  const targets: RepairQueueTarget[] = [];
-  for (let rank = 0; rank < total; rank++) {
-    targets.push({ s: repairStopS(eventS, length, rank), laneIdx });
-  }
-  return targets;
 }
 
 /** AABB зоны: метр запаса по ходу и полуширина байка поперёк. */

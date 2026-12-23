@@ -16,7 +16,7 @@ const weatherRandom = runStream('weather');
  * -------------------------------------------------------------------------
  * Модуль не создаёт объекты в кадре: капли живут в одном InstancedMesh,
  * грозовые тучи предсозданы в sky.ts. Все переходы — плавные (3–5 сек).
- * Таймеры тикают только в активном заезде; пауза/меню/гараж их морозят.
+ * Расписание тикает только в заезде; после аварии начатый дождь идёт дальше.
  * ========================================================================= */
 
 const RAIN_MIN = 25;
@@ -52,7 +52,7 @@ const state = weather;
 
 /* ---------- Voxel-капли: один InstancedMesh на весь дождь ---------- */
 const dropGeo = new THREE.BoxGeometry(0.05, 1.15, 0.05);
-dropGeo.rotateX(0.13); // лёгкий наклон по направлению движения
+dropGeo.rotateX(0.13); // наклон по ветру: он в мире один и тот же, куда бы ни повернула дорога
 const rainMat = new THREE.MeshBasicMaterial({
   color: 0xbfdcff,
   transparent: true,
@@ -77,11 +77,19 @@ const dropVY = new Float32Array(MAX_DROPS);
 const dropVZ = new Float32Array(MAX_DROPS);
 const dropLen = new Float32Array(MAX_DROPS);
 
+/** Коробка дождя вокруг байка, метры: вдоль курса, в обе стороны и по высоте. */
+const RAIN_BACK_M = 20;
+const RAIN_LENGTH_M = 155;
+const RAIN_WIDTH_M = 100;
+const RAIN_HEIGHT_M = 42;
+/** Капли исчезают чуть ниже дороги. */
+const RAIN_FLOOR_M = -1.5;
+
 function seedDrops(): void {
   for (let i = 0; i < MAX_DROPS; i++) {
-    dropX[i] = (fxRandom() - 0.5) * 100;
-    dropY[i] = fxRandom() * 40;
-    dropZ[i] = 20 - fxRandom() * 155;
+    dropX[i] = fxRandom() * RAIN_LENGTH_M;
+    dropY[i] = fxRandom() * RAIN_HEIGHT_M;
+    dropZ[i] = fxRandom() * RAIN_LENGTH_M;
     dropVX[i] = (fxRandom() - 0.5) * 2;
     dropVY[i] = -50 - fxRandom() * 20;
     dropVZ[i] = -5 - fxRandom() * 5;
@@ -89,12 +97,8 @@ function seedDrops(): void {
   }
 }
 
-function respawnDrop(i: number, px: number, pz: number, groundY: number): void {
-  dropX[i] = px + (fxRandom() - 0.5) * 100;
-  dropY[i] = groundY + 20 + fxRandom() * 26;
-  dropZ[i] = pz + 16 - fxRandom() * 156;
-  // Скорость сохраняем, чтобы каждая капля падала стабильно.
-}
+/** Сколько прибавить к v, чтобы попасть в отрезок [from, from + size): целое число размеров. */
+const wrapBy = (v: number, from: number, size: number): number => -Math.floor((v - from) / size) * size;
 
 let flashEl!: HTMLElement;
 
@@ -159,71 +163,65 @@ function updateFlash(dt: number): void {
 }
 
 /* ---------- Дорога: влажный асфальт ---------- */
-let wetPaint = Number.NaN;
-let envPaint = Number.NaN;
+/** Сухие образцы асфальта и тротуара. */
+let dryRoad!: THREE.MeshStandardMaterial;
+let dryWalk!: THREE.MeshStandardMaterial;
+/** Отражение неба на сухом асфальте: зависит от графики. */
+let dryRoadEnv = 0;
+let paintedWet = Number.NaN;
 
+/** Мочит все дороги и тротуар; материалы трогает, только когда влажность изменилась. */
 function applyRoadWetness(): void {
-  // Мочим всё покрытие: материалы асфальта всех видимых дорог.
-  const mats = wetAsphalt;
-  const road = mats[0];
-  const baseRough = (road.userData.baseRoughness as number | undefined) ?? 0.86;
-  const baseMetal = (road.userData.baseMetalness as number | undefined) ?? 0.04;
-  const baseEnv = (road.userData.baseEnvIntensity as number | undefined) ?? road.envMapIntensity ?? 0.35;
-  road.userData.baseRoughness = baseRough;
-  road.userData.baseMetalness = baseMetal;
-  road.userData.baseEnvIntensity = baseEnv;
-  // Базовый цвет запоминаем один раз: в дождь асфальт темнеет,
-  // а не светлеет от буста окружения.
-  if (!road.userData.baseColor) road.userData.baseColor = road.color.clone();
-  const baseColor = road.userData.baseColor as THREE.Color;
-
   const w = state.wet;
-  if (w === wetPaint && baseEnv === envPaint) return;
-  wetPaint = w;
-  envPaint = baseEnv;
-  for (const mat of mats) {
-    mat.roughness = baseRough - 0.44 * w;
-    mat.metalness = baseMetal + 0.22 * w;
+  if (w === paintedWet) return;
+  paintedWet = w;
+  for (const mat of wetAsphalt) {
+    mat.roughness = dryRoad.roughness - 0.44 * w;
+    mat.metalness = dryRoad.metalness + 0.22 * w;
     // Еле заметное отражение неба: умеренный буст плюс затемнение цвета,
     // иначе полотно просто белеет.
-    mat.envMapIntensity = baseEnv * (1 + 0.45 * w);
-    mat.color.copy(baseColor).multiplyScalar(1 - 0.35 * w);
+    mat.envMapIntensity = dryRoadEnv * (1 + 0.45 * w);
+    mat.color.copy(dryRoad.color).multiplyScalar(1 - 0.35 * w);
   }
+  const { sidewalk } = G.M;
+  // На слабой графике тротуар — Lambert: он только темнеет.
+  if (sidewalk instanceof THREE.MeshStandardMaterial) {
+    sidewalk.roughness = dryWalk.roughness - (dryWalk.roughness - 0.45) * w * 0.7;
+  }
+  sidewalk.color.copy(dryWalk.color).multiplyScalar(1 - 0.12 * w);
+}
 
-  // Тротуар мочится тем же источником влаги, без второго блока в атмосфере.
-  const walk = G.M.sidewalk;
-  if (walk instanceof THREE.MeshStandardMaterial) {
-    if (walk.userData.baseRoughness == null) walk.userData.baseRoughness = walk.roughness;
-    if (!walk.userData.baseColor) walk.userData.baseColor = walk.color.clone();
-    const walkWet = Math.max(w, state.rain * 0.85);
-    const baseWalkRough = walk.userData.baseRoughness as number;
-    walk.roughness = baseWalkRough - (baseWalkRough - 0.45) * walkWet * 0.7;
-    walk.color.copy(walk.userData.baseColor as THREE.Color).multiplyScalar(1 - 0.12 * walkWet);
-  }
+/** Настройки графики сменили силу отражений: влажность накладывается поверх новой. */
+export function setDryRoadEnv(intensity: number): void {
+  dryRoadEnv = intensity;
+  paintedWet = Number.NaN;
+  applyRoadWetness();
 }
 
 /* ---------- Капли вокруг игрока ---------- */
 function updateDrops(dt: number): void {
-  const mesh = rainMesh;
-  const active = Math.min(MAX_DROPS, Math.round(MAX_DROPS * state.rain));
-  mesh.visible = active > 0;
-  mesh.count = active;
-  if (active <= 0) return;
+  const active = Math.round(MAX_DROPS * state.rain);
+  rainMesh.visible = active > 0;
+  rainMesh.count = active;
+  if (!active) return;
 
-  const bike = G.bikeRoot;
-  const px = bike ? bike.position.x : 0;
-  const pz = bike ? bike.position.z : 0;
-  const groundY = bike ? bike.position.y : 0;
-  const matrices = mesh.instanceMatrix.array;
+  const { x: px, y: py, z: pz } = G.bikeRoot.position;
+  const { fx, fz } = G.roads.embed(G.playerS, G.laneOffset);
+  const matrices = rainMesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
     dropX[i] += dropVX[i] * dt;
     dropY[i] += dropVY[i] * dt;
     dropZ[i] += dropVZ[i] * dt;
-
-    if (dropY[i] < groundY - 1.5 || dropZ[i] > pz + 20 || dropZ[i] < pz - 165 || Math.abs(dropX[i] - px) > 58) {
-      respawnDrop(i, px, pz, groundY);
-    }
+    // Коробка едет и поворачивает вместе с байком; капля, вышедшая через одну
+    // грань, входит через противоположную, и дождь везде одинаково густой.
+    const dx = dropX[i] - px;
+    const dz = dropZ[i] - pz;
+    const along = wrapBy(dx * fx + dz * fz, -RAIN_BACK_M, RAIN_LENGTH_M);
+    const across = wrapBy(dz * fx - dx * fz, -RAIN_WIDTH_M / 2, RAIN_WIDTH_M);
+    dropX[i] += along * fx - across * fz;
+    dropZ[i] += along * fz + across * fx;
+    dropY[i] += wrapBy(dropY[i], py + RAIN_FLOOR_M, RAIN_HEIGHT_M);
 
     // Капля не поворачивается: в матрице меняются только длина и место.
     const at = i * 16;
@@ -232,10 +230,10 @@ function updateDrops(dt: number): void {
     matrices[at + 13] = dropY[i];
     matrices[at + 14] = dropZ[i];
   }
-  mesh.instanceMatrix.needsUpdate = true;
+  rainMesh.instanceMatrix.needsUpdate = true;
 }
 
-/* ---------- Публичный сброс для старта/меню/аварии ---------- */
+/* ---------- Публичный сброс для старта и меню ---------- */
 export function resetWeather(): void {
   state.raining = false;
   state.elapsed = 0;
@@ -284,10 +282,10 @@ export function updateWeather(dt: number): void {
   }
 
   // Расписание и молнии живут только в активном заезде.
-  const inTunnel = !!playerInTunnel;
+  const inTunnel = playerInTunnel;
 
   // В тоннеле дождь и молнии не запускаются, а дорога постепенно подсыхает.
-  if (G.started && !G.ended && !G.paused && !G.uiModal) {
+  if (G.started) {
     state.elapsed += dt;
 
     if (!state.raining && !inTunnel && state.elapsed >= state.nextRainAt) beginRain();
@@ -311,9 +309,7 @@ export function updateWeather(dt: number): void {
 
   state.rain = approach(state.rain, target, rainStep);
   state.cloud = approach(state.cloud, inTunnel ? Math.min(state.cloud, 0.25) : target, cloudStep);
-  // Внутри тоннеля дорога постепенно подсыхает (крыша), снаружи — обычная логика.
-  const wetTarget = inTunnel ? 0 : target;
-  state.wet = approach(state.wet, wetTarget, wetStep);
+  state.wet = approach(state.wet, target, wetStep);
 
   updateDrops(dt);
   updateFlash(dt);
@@ -327,5 +323,7 @@ export function initWeather(): void {
   G.scene.add(rainMesh);
   seedDrops();
   flashEl = G.$('lightning-flash');
+  dryRoad = G.M.road.clone();
+  dryWalk = G.M.sidewalk.clone() as THREE.MeshStandardMaterial;
   scheduleFirst();
 }

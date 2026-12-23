@@ -26,7 +26,7 @@ interface Window {
     forceWeather: (on?: boolean) => unknown;
     view: (mode?: string) => unknown;
     startAt: (meters: number, viewMode?: string) => unknown;
-    forceRepair: (...args: unknown[]) => unknown;
+    forceRepair: (s?: number) => unknown;
     repairApproach: (offset?: number, lane?: number) => unknown;
     repairSnapshot: () => unknown;
     ambulance: () => unknown;

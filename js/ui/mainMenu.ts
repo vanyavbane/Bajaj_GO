@@ -13,6 +13,8 @@ import { G } from '../state.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
+import { resetAmbulance } from '../ambulance/index.js';
+import { resetWeather } from '../weather.js';
 import { leaveRun } from './runEnd.js';
 import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
@@ -51,6 +53,8 @@ function buildStamp(): string {
 
 export function renderMainMenu(): void {
   leaveRun();
+  resetWeather();
+  resetAmbulance();
   closeShopPreview();
   resetCrash();
   endCrashCamera();

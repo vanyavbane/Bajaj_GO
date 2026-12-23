@@ -5,228 +5,150 @@ import {
   repairCollision,
   repairMark,
   repairQueueCount,
-  repairQueueTargets,
   repairSiteClear,
+  repairStopS,
 } from '../engine/world/repair.js';
-import type { RepairSpawnOptions, TrafficCar } from '../game-state.js';
+import type { TrafficCar } from '../game-state.js';
 import { exitPool } from '../economy/stops/models.js';
 import { G } from '../state.js';
-import { buildRepairSlots } from './site.js';
+import { type RepairModel, buildRepairModel } from './site.js';
 import { runStream } from '../engine/random.js';
 import { pushEvent } from '../effects.js';
 import { selectedBike } from '../catalog.js';
 import { handleAccident } from '../economy/accident.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
-import { placeOnRoad } from '../road.js';
-import { biomeDominant } from '../biomeState.js';
+import { trackAnchor } from '../roads/anchor.js';
 import { BIOMES } from '../engine/world/biomes.js';
-import { noRepair, repair } from './state.js';
+import { repair } from './state.js';
 import { megaStructures, rampsPool } from '../structures.js';
-
-export let repairNextS: number;
-
-export let repairProgress: number;
 
 /** Случайность подсистемы «repair»: свой поток от зерна заезда. */
 const repairRandom = runStream('repair');
 
-/**
- * Ремонт дороги: один активный участок на попутной полосе города или МКАД.
- * Площадку (щиты, конусы, рабочие, экскаватор) строит site.js.
- * Счётчик копится только там. Провал лежит на полотне: лента дороги сплошная,
- * поэтому яма читается тёмным пятном и обломками, а не дыркой в меше.
- */
-function nextMark(): number {
-  return repairMark();
-}
+/** Сколько метров города и МКАД осталось до следующего ремонта. */
+export let repairLeftM: number;
 
-function biomeId(): string {
-  const index = Number.isInteger(biomeDominant) ? biomeDominant : G.currentBiome;
-  const biome = BIOMES[index];
-  return biome ? biome.id : '';
-}
+/** Площадка: щиты, конусы, рабочие, экскаватор. Одна — двух ремонтов сразу не бывает. */
+let model: RepairModel;
 
-function biomeIdAt(s: number): string {
-  const biome = BIOMES[G.roads.dominant(s)];
-  return biome ? biome.id : '';
-}
+const SPAWN_AHEAD_M = 200;
+const SPAWN_STEP_M = 90;
+const SPAWN_TRIES = 6;
+/** Проехали дальше этого — ремонт убирается, метры. */
+const BEHIND_M = 100;
+const NEAR_LOD_M = 150;
+/** Полуширина ямы, метры. */
+const PIT_HALF_WIDTH_M = 1.7;
 
-function allowedHere(): boolean {
-  return repairAllowed(biomeId());
-}
+const allowedAt = (s: number): boolean => repairAllowed(BIOMES[G.roads.dominant(s)].id);
 
-function allowedAt(s: number): boolean {
-  return repairAllowed(biomeIdAt(s));
-}
-
-function siteBlocked(s: number): boolean {
-  return !repairSiteClear(s, {
-    junctionAt: (at: number) => G.roads.nearJunction(at, 0),
+const siteClear = (s: number): boolean =>
+  repairSiteClear(s, {
+    junctionAt: (at) => G.roads.nearJunction(at, 0),
     allowedAt,
-    structures: megaStructures.map((ms) => ({
-      s: Number(ms.userData.s ?? NaN),
-      visible: ms.visible !== false,
-    })),
+    structures: megaStructures.map((ms) => ({ s: ms.userData.s as number, visible: ms.visible })),
     ramps: rampsPool,
     stops: exitPool,
-    repairs: repair.pool,
   });
+
+/** Первая свободная площадка впереди. null — в окне поиска места нет. */
+function findSite(): number | null {
+  for (let i = 0; i < SPAWN_TRIES; i++) {
+    const s = G.playerS + SPAWN_AHEAD_M + i * SPAWN_STEP_M;
+    if (siteClear(s)) return s;
+  }
+  return null;
 }
 
 /** Машины пробки берутся из общего пула, а не создаются заново. */
-function seedRepairQueue(s: number, length: number, laneIdx: number, laneOffset: number): number {
-  const targets = repairQueueTargets(s, length, laneIdx, repairQueueCount());
-  if (!targets.length) return 0;
-  const candidates = G.trafficPool.filter((car) => {
-    if (car.repairQueued) return false;
-    if (car.model.type === 'qute_traffic') return false;
-    // Не трогаем машины в кадре: только невидимые впереди или позади игрока.
-    return !car.active || (car.s != null && (car.s > G.playerS + 180 || car.s < G.playerS - 60));
-  });
+function seedQueue(s: number, length: number, lat: number): void {
   const middle = s - 25;
-  // Машины без позиции (вне дороги) — в конец: с s = null сравнение давало NaN.
+  // Машины без позиции на маршруте — в конец.
   const away = (car: TrafficCar) => (car.s == null ? Infinity : Math.abs(car.s - middle));
-  candidates.sort((a, b) => away(a) - away(b));
-  const used = Math.min(targets.length, candidates.length);
-  for (let i = 0; i < used; i++) {
-    const car = candidates[i];
-    const target = targets[i];
-    resetTrafficVehicle(car, target.s, laneOffset);
-    car.repairQueued = true;
-    car.speedKmh = 0;
-    car.changingLane = false;
-    car.heading = 0;
-    car.nearMissAwarded = false;
-    car.jumpedInCurrentJump = false;
-    car.retiring = false;
-  }
-  return used;
+  G.trafficPool
+    .filter(
+      (car) =>
+        car.model.type !== 'qute_traffic' &&
+        // Не трогаем машины в кадре: только невидимые, впереди или позади игрока.
+        (!car.active || (car.s != null && (car.s > G.playerS + 180 || car.s < G.playerS - 60)))
+    )
+    .sort((a, b) => away(a) - away(b))
+    .slice(0, repairQueueCount())
+    .forEach((car, rank) => {
+      resetTrafficVehicle(car, repairStopS(s, length, rank), lat);
+      car.repairQueued = true;
+      car.speedKmh = 0;
+    });
 }
 
-function releaseRepairQueue() {
-  for (const car of G.trafficPool) car.repairQueued = false;
-}
-
-/** options нужны только отладке: точная точка, полоса и длина зоны. */
-export function spawnRepair(opts: RepairSpawnOptions = {}): boolean {
-  if (repair.event.active) return false;
-  const forcedS = Number(opts.s);
-  const hasForcedS = Number.isFinite(forcedS) && forcedS > 0;
-  let s = hasForcedS ? forcedS : G.playerS + 200;
-  if (!opts.force && !hasForcedS && !allowedHere()) return false;
-  if (!opts.force && G.jumpState.airborne) return false;
-  if (!opts.force) {
-    // Первая свободная площадка вперёд, а не только фиксированные +200 м.
-    for (let attempt = 0; attempt < 6 && siteBlocked(s); attempt++) s += 90;
-    if (siteBlocked(s)) return false;
-  }
-  if (!allowedAt(s)) return false;
-
+/** Ставит ремонт впереди. `forcedS` — точное место без проверки соседей, для отладки. */
+export function spawnRepair(forcedS?: number): boolean {
+  if (repair.site) return false;
+  const s = forcedS ?? findSite();
+  if (s == null || !allowedAt(s)) return false;
   // Полосы дороги маршрута в точке ремонта: только попутные основного хода.
-  const withLanes = G.roads.withLanes(s);
-  if (!withLanes.length) return false;
-  let laneIdx = withLanes[Math.floor(repairRandom() * withLanes.length)].index;
-  const forcedLane = opts.laneIdx == null ? NaN : Number(opts.laneIdx);
-  if (Number.isInteger(forcedLane)) {
-    const lane = withLanes.find((item) => item.index === forcedLane);
-    if (lane) laneIdx = lane.index;
-  }
-  const laneOffset = (withLanes.find((lane) => lane.index === laneIdx) || withLanes[0]).offset;
+  const lanes = G.roads.withLanes(s);
+  if (!lanes.length) return false;
+  const lat = lanes[Math.floor(repairRandom() * lanes.length)].offset;
+  const length = 6 + repairRandom() * 4;
 
-  const forcedLength = opts.length == null ? NaN : Number(opts.length);
-  const length = Number.isFinite(forcedLength) ? Math.max(6, Math.min(10, forcedLength)) : 6 + repairRandom() * 4;
-  const slot = repair.pool.find((item) => !item.active);
-  if (!slot) return false;
-
-  slot.active = true;
-  slot.s = s;
-  slot.laneIdx = laneIdx;
-  slot.lateralOffset = laneOffset;
-  slot.length = length;
-  slot.group.visible = true;
-  slot.group.scale.set(1, 1, length / 8);
-  repair.event = {
-    active: true,
-    s,
-    laneIdx,
-    length,
-    laneOffset,
-    biome: biomeIdAt(s),
-  };
-  seedRepairQueue(s, length, laneIdx, laneOffset);
+  const anchor = G.roads.anchorAt(s, lat);
+  repair.site = { anchor, s, length, hit: false };
+  G.roads.placeAtAnchor(model.group, anchor);
+  model.group.scale.z = length / 8;
+  model.group.visible = true;
+  seedQueue(s, length, lat);
   pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
   return true;
 }
 
-/** Попадание в яму в мировых метрах поперёк дороги, как и сама отрисовка. */
-function checkRepairCollision(playerS: number, playerWorldLat: number, halfW = 1.7): boolean {
-  const ev = repair.event;
-  if (!ev.active) return false;
-  const siteLat = G.roads.nearestLane(ev.s, ev.laneOffset);
-  return repairCollision(playerS, playerWorldLat, ev.s, siteLat, ev.length, halfW);
+function removeRepair(): void {
+  repair.site = null;
+  model.group.visible = false;
+  for (const car of G.trafficPool) car.repairQueued = false;
 }
 
-export function updateRepair(dt: number, now: number): void {
-  if (G.started && !G.ended && allowedHere()) {
-    // Считаем те же метры, что проехал байк: со скоростью мира, а не спидометра.
-    repairProgress += worldMeters(G.speed, dt);
-  }
-  if (G.started && !G.ended && !repair.event.active && allowedHere() && repairProgress >= repairNextS) {
-    if (spawnRepair()) {
-      repairProgress = 0;
-      repairNextS = nextMark();
-    }
-  }
-
-  const ev = repair.event;
-  const slot = ev.active ? repair.pool.find((item) => item.active && item.s === ev.s) : null;
-  if (!slot) return;
-
-  if (slot.s < G.playerS - 100) {
-    slot.active = false;
-    slot.group.visible = false;
-    releaseRepairQueue();
-    repair.event = noRepair();
-    return;
-  }
-
-  // Если маршрут впереди сменил дорогу, ремонт садится на ближайшую попутную.
-  slot.lateralOffset = G.roads.nearestLane(slot.s, slot.lateralOffset);
-  ev.laneOffset = slot.lateralOffset;
-  placeOnRoad(slot.group, slot.s, slot.lateralOffset, 0);
-  const dist = Math.abs(slot.s - G.playerS);
-  slot.near.visible = dist < 150;
+function animateSite(now: number): void {
+  model.near.visible = model.group.position.distanceTo(G.bikeRoot.position) < NEAR_LOD_M;
   const wave = Math.sin(now * 0.001);
-  for (const worker of slot.workers) {
+  for (const worker of model.workers) {
     worker.head.rotation.y = wave * 0.35;
     worker.arm.rotation.x = wave * 0.5;
   }
-  slot.digger.boom.rotation.x = Math.sin(now * 0.0005) * 0.18;
+  model.boom.rotation.x = Math.sin(now * 0.0005) * 0.18;
+}
 
-  if (!G.started || G.ended || G.jumpState.airborne) return;
-  if (G.accidentCooldown > 0 || G.uiModal) return;
-  const bikeLat = G.laneOffset;
-  const half = resolveVehicleProfile(selectedBike()).hitHalfWidthM;
-  if (!checkRepairCollision(G.playerS, bikeLat, 1.7 + half)) return;
-  G.accidentCooldown = 2.5;
+export function updateRepair(dt: number, now: number): void {
+  if (G.started && !repair.site && allowedAt(G.playerS)) {
+    // Считаем те же метры, что проехал байк: со скоростью мира, а не спидометра.
+    repairLeftM -= worldMeters(G.speed, dt);
+    if (repairLeftM <= 0 && !G.jumpState.airborne && spawnRepair()) repairLeftM = repairMark();
+  }
+
+  const { site } = repair;
+  if (!site) return;
+  const { odo, stale } = trackAnchor(site.anchor, BEHIND_M);
+  if (stale) {
+    removeRepair();
+    return;
+  }
+  site.s = odo;
+  animateSite(now);
+
+  if (odo == null || site.hit || !G.started || G.jumpState.airborne || G.accidentCooldown > 0) return;
+  const halfW = PIT_HALF_WIDTH_M + resolveVehicleProfile(selectedBike()).hitHalfWidthM;
+  if (!repairCollision(G.playerS, G.laneOffset, odo, site.anchor.lat, site.length, halfW)) return;
+  site.hit = true;
   handleAccident(null);
 }
 
 export function resetRepair(): void {
-  for (const slot of repair.pool) {
-    slot.active = false;
-    slot.group.visible = false;
-  }
-  releaseRepairQueue();
-  repair.event = noRepair();
-  repairProgress = 0;
-  repairNextS = nextMark();
+  removeRepair();
+  repairLeftM = repairMark();
 }
 
-/** Площадки ремонта в сцене и первая отметка, где он появится. */
+/** Площадка ремонта в сцене и первая отметка, где он появится. */
 export function initRepair(): void {
-  repairProgress = 0;
-  repairNextS = nextMark();
-  repair.event = noRepair();
-  repair.pool = buildRepairSlots(2);
+  model = buildRepairModel();
+  resetRepair();
 }

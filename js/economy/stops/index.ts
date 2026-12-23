@@ -20,6 +20,7 @@ import {
   exitBoxCenter,
 } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
+import { trackAnchor } from '../../roads/anchor.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
@@ -39,8 +40,6 @@ export function syncStopTrack(): void {
   exitPrevS = G.playerS;
 }
 
-/** Остановка вне маршрута дальше этого от байка переезжает вперёд, метры. */
-const STRANDED_M = 450;
 /** Дальше этого впереди остановка ещё может переехать из развязки, метры. */
 const STOP_MOVE_AHEAD_M = 150;
 
@@ -49,7 +48,6 @@ export function updateStops(dt = 0): void {
   const fromS = exitPrevS == null ? G.playerS : exitPrevS;
   const glow = getExitGlowLevel();
 
-  const bike = G.bikeRoot.position;
   let maxS = G.playerS;
   for (const e of exitPool) if (e.s > maxS) maxS = e.s;
 
@@ -58,11 +56,9 @@ export function updateStops(dt = 0): void {
     if (!e.anchor) {
       if (e.pendingS == null || !seatStop(e, e.pendingS)) continue;
     }
-    const odo = G.roads.anchorOdo(e.anchor ?? null);
-    const p = G.roads.anchorPoint(e.anchor ?? null);
-    // Осталась на дороге, куда байк не поехал, и ушла из вида — или позади.
-    const stranded = odo == null && (!p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M);
-    if (stranded || (odo != null && odo < G.playerS - 50)) {
+    if (!e.anchor) continue;
+    const { odo, stale } = trackAnchor(e.anchor, 50);
+    if (stale) {
       maxS = clearStopS(maxS + EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP));
       e.type = chooseExitType(maxS);
       e.used = false;

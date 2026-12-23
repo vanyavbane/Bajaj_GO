@@ -14,7 +14,7 @@ const WAIL_DEPTH = 260;
 
 let voice: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
 
-function removeVoice(): void {
+export function stopSiren(): void {
   const v = voice;
   voice = null;
   if (!v) return;
@@ -60,8 +60,4 @@ export function startSiren(): boolean {
 export function setSirenActive(active: boolean): void {
   if (!voice) return;
   rampParam(voice.gain.gain, active ? SIREN_LEVEL : 0, 0.15);
-}
-
-export function stopSiren(): void {
-  removeVoice();
 }
