@@ -16,7 +16,7 @@
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
 import { draftFromCar } from '../engine/ride/draft.js';
-import { stepDriverState } from '../engine/traffic/driver.js';
+import { stepDriverDoor } from '../engine/traffic/driver.js';
 import {
   isTrafficMoto,
   shouldMotoCrashIntoLeader,
@@ -308,7 +308,7 @@ function draftBehind(car: TrafficCar, odo: number, lat: number): number {
 /** Кадр одной машины. Возвращает слипстрим, который она даёт байку. */
 function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   const { dt, now, menuDemo } = frame;
-  stepDriverState(car.driver, dt);
+  stepDriverDoor(car.driver, dt);
   // Упавший мотоцикл трафика: ragdoll байка и райдера, столкновение считается отдельно.
   if (car.motoCrash) {
     if (stepMotoCrash(car, dt)) hide(car);

@@ -190,7 +190,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updatePedestrians(dt, now);
   if (updateAmbulance(dt)) crashGame(G.speed);
   updateTraffic(dt, now, profile.hitHalfWidthM);
-  updateDriverEvents(dt, now, profile.hitHalfWidthM);
+  updateDriverEvents(dt, profile.hitHalfWidthM);
   updateSpeech(dt);
   updateTrafficExhaust(dt, now);
   if (!draw) return;

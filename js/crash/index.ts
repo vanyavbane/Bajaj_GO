@@ -25,7 +25,7 @@ import {
   hitWall,
   stepBody,
 } from '../engine/ride/ragdoll.js';
-import { guardHeights, guardLat, metroWeightOf } from '../engine/road/dressing.js';
+import { guardHeights } from '../engine/road/dressing.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
@@ -33,6 +33,7 @@ import type { TrafficCar } from '../game-state.d.ts';
 import { resetDriftSmoke, puffSmoke, updateDriftSmoke } from '../loop/driftSmoke.js';
 import { bikeThirdPersonRider, bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { BARRIER_BLOCK, medianBlocksBike } from '../roadSurface/barrier.js';
+import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
 import { crash } from './state.js';
 import { playSfx } from '../audio/sfx.js';
@@ -205,8 +206,8 @@ export function resetCrash(): void {
   seat.parent.add(bikeThirdPersonRider);
   bikeThirdPersonRider.position.copy(seat.position);
   bikeThirdPersonRider.quaternion.copy(seat.quaternion);
-  if (isWalkerBike(selectedBike())) bikeThirdPersonRig.applyWalk(0);
-  else bikeThirdPersonRig.applyRide();
+  if (isWalkerBike(selectedBike())) bikeThirdPersonRig.walk(0);
+  else bikeThirdPersonRig.ride();
   seat = null;
 }
 
@@ -251,7 +252,7 @@ function groundUnder(actor: Actor, at: ReturnType<typeof G.roads.embed>): Ground
   return { y: at.y, slopeX: at.fx * slope, slopeZ: at.fz * slope, soft: clamp(over / 0.8, 0, 1) };
 }
 
-/** Край мира у дороги, отбойник города и МКАД, бетонный разделитель МКАД. */
+/** Край мира у дороги, отбойник, бетонный разделитель МКАД. */
 function meetBarriers(actor: Actor, at: ReturnType<typeof G.roads.embed>): void {
   const { body, s, lat } = actor;
   const side = lat < 0 ? -1 : 1;
@@ -264,10 +265,10 @@ function meetBarriers(actor: Actor, at: ReturnType<typeof G.roads.embed>): void 
   if (past > 0) hitWall(body, -side * at.rx, -side * at.rz, past);
 
   const bottom = body.pos.y - bodyClearance(body) - at.y;
-  const guard = metroWeightOf(mix);
-  if (!walled && guard > 0.5 && bottom < guardHeights(guard).high) {
+  const guard = walled ? null : guardAt(here.road, here.s, side);
+  if (guard && guard.weight > 0.5 && bottom < guardHeights(guard.weight).high) {
     // Перелетевшего через балку отбойник держит уже снаружи.
-    const gap = (lat - guardLat(edge, side)) * side;
+    const gap = (lat - guard.lat) * side;
     const out = gap > 0 ? side : -side;
     if (Math.abs(gap) < GUARD_GAP_M) hitWall(body, out * at.rx, out * at.rz, GUARD_GAP_M - Math.abs(gap));
   }
@@ -315,7 +316,7 @@ export function stepCrash(dt: number): void {
   if (crash.rider) aimLamp(crash.rider.pos);
 
   const spin = crash.rider ? Math.hypot(crash.rider.spin.x, crash.rider.spin.y, crash.rider.spin.z) : 0;
-  bikeThirdPersonRig.applyLimp(Math.min(1, crash.time / 0.25), crash.time, clamp(spin / 8, 0, 1));
+  bikeThirdPersonRig.limp(Math.min(1, crash.time / 0.25), crash.time, clamp(spin / 8, 0, 1));
 
   if (crash.phase === 'crash' && crash.time >= SHEET_DELAY_S) {
     crash.phase = 'dead';

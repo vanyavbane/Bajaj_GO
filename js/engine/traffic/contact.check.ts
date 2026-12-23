@@ -1,5 +1,5 @@
 import { assert } from '../check.ts';
-import { classifyCarContact, hitsOpenDoor } from './contact.ts';
+import { classifyCarContact, hitsOpenDoor, SweptGap } from './contact.ts';
 
 const base = {
   airborne: false,
@@ -44,3 +44,14 @@ assert(!hitsOpenDoor({ ...door, reach: 0.1 }, rider), 'приоткрытая д
 assert(!hitsOpenDoor(door, { ...rider, height: 1.6 }), 'в прыжке байк выше двери');
 assert(hitsOpenDoor({ ...door, ahead: -5, closed: 5.6 }, rider), 'за длинный кадр дверь не проскочить');
 assert(!hitsOpenDoor({ ...door, ahead: -5 }, rider), 'позади дверь уже не бьёт');
+
+/* ---------- Мелкий предмет не проскочить между кадрами ---------- */
+for (let start = 0; start < 5.5; start += 0.5) {
+  const gap = new SweptGap();
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let z = 20 + start; z > -20; z -= 5.5) nearest = Math.min(nearest, gap.step(0.3, z));
+  assert(Math.abs(nearest - 0.3) < 1e-9, 'предмет в 0.3 м от пути виден при шаге 5.5 м, где бы ни начался кадр');
+}
+const moved = new SweptGap();
+moved.step(0, 40);
+assert(moved.step(0, -40) === 40, 'байк переставили через предмет — это не удар');

@@ -22,6 +22,7 @@ import {
   stepBody,
 } from '../engine/ride/ragdoll.js';
 import type { Road } from '../engine/road/road.js';
+import { SweptGap } from '../engine/traffic/contact.js';
 import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
@@ -42,6 +43,8 @@ interface FallenActor {
   lat: number;
   hits: Map<TrafficCar, number>;
   nextPuff: number;
+  /** Расстояние до байка игрока. */
+  gap: SweptGap;
 }
 
 export interface MotoCrashState {
@@ -74,6 +77,7 @@ function makeFallenActor(
     lat,
     hits: new Map(),
     nextPuff: 0,
+    gap: new SweptGap(),
   };
 }
 

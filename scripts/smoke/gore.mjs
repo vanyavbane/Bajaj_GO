@@ -27,7 +27,7 @@ export default async function gore(t) {
     // Перед клином каждая дорога в пределах видимости нарисована своими кусками
     // (roadSurface/chunks.js) — независимо от того, куда ведёт маршрут.
     step(mode + ': видимость дорог');
-    for (let i = 0; i < 30 && G.roadChunks.stats.pending > 0; i++) await play(50);
+    for (let i = 0; i < 30 && G.roadChunks.queue.pending > 0; i++) await play(50);
     const here = G.roads.embed(G.playerS, G.laneOffset);
     const drawn = G.roadChunks.drawn();
     for (const road of G.roads.net.all()) {

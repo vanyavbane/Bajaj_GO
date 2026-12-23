@@ -1,3 +1,5 @@
+import { clamp } from '../math.ts';
+
 /** Контакт байка с машиной: перелёт, авария, near miss. Ветки те же, что были в кадре. */
 export function crashOverlap(
   dS: number,
@@ -89,4 +91,32 @@ export function hitsOpenDoor(
   if (door.reach < 0.2 || bike.speed <= 22 || bike.cooldown > 0 || bike.height > door.top) return false;
   if (door.ahead > DOOR_ALONG_M || door.ahead < -DOOR_ALONG_M - Math.max(0, door.closed)) return false;
   return door.beside > 0 && door.beside < door.reach + bike.halfWidth;
+}
+
+/** Дальше этого за кадр не сближаются: байк или предмет переставили, путь между точками не считается, м. */
+const TELEPORT_M = 12;
+
+/**
+ * Расстояние от байка до мелкого предмета, ближайшее за кадр. На 340 км/ч при
+ * 25 кадрах байк проходит 5 м за кадр: по одной точке предмет оказался бы то
+ * впереди, то уже позади.
+ */
+export class SweptGap {
+  private x = Number.NaN;
+  private z = Number.NaN;
+
+  /** `x`, `z` — где предмет относительно байка в этом кадре. */
+  step(x: number, z: number): number {
+    const fromX = this.x;
+    const fromZ = this.z;
+    this.x = x;
+    this.z = z;
+    const dx = x - fromX;
+    const dz = z - fromZ;
+    const path = Math.hypot(dx, dz);
+    // Первый кадр (NaN) сюда тоже попадает.
+    if (!(path > 1e-6 && path < TELEPORT_M)) return Math.hypot(x, z);
+    const t = clamp(-(fromX * dx + fromZ * dz) / (path * path), 0, 1);
+    return Math.hypot(fromX + dx * t, fromZ + dz * t);
+  }
 }

@@ -18,7 +18,7 @@ import { clamp } from '../engine/math.js';
 import { motion } from './state.js';
 import { poseBike, spinBikeWheels } from '../models/motorcycle/index.js';
 import { QUTE_WHEEL_R, quteFrontPivots, quteWheels } from '../models/qute.js';
-import { quteSteeringWheelPivot } from '../models/cockpit.js';
+import { quteSteeringWheelPivot } from '../models/cockpit/qute.js';
 import { tailLightBrakeMat } from '../models/playerMaterials.js';
 
 const _poseTarget = new THREE.Object3D();

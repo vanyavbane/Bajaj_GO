@@ -6,7 +6,7 @@
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
 import type { Road, RoadLane } from '../engine/road/road.js';
-import { createDriverState, resetDriverState } from '../engine/traffic/driver.js';
+import { createDriverState } from '../engine/traffic/driver.js';
 import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
 import { isTrafficMoto, pickMotoColor, pickRiderPalette, trafficMotoSpeed } from '../engine/traffic/moto.js';
 import { createOncomingState, resetOncomingState } from '../engine/traffic/oncoming.js';
@@ -109,7 +109,7 @@ function makeTrafficCar(
     nearMissAwarded: false,
     jumpedInCurrentJump: false,
     oncoming: createOncomingState(),
-    driver: createDriverState({ x: model.driverSeat.x, y: model.driverSeat.y, z: model.driverSeat.z }),
+    driver: createDriverState(model.driverSeat.x),
     smokes: rollTrafficSmoke(model.type, trafficRandom()),
     smokeTimer: 0,
     active: true,
@@ -232,7 +232,7 @@ export function hide(car: TrafficCar): void {
   car.model.alertSprite.visible = false;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);
-  resetDriverState(car.driver, { x: car.model.driverSeat.x, y: car.model.driverSeat.y, z: car.model.driverSeat.z });
+  car.driver = createDriverState(car.model.driverSeat.x);
   clearHeadGlow(car);
   car.model.root.visible = false;
 }

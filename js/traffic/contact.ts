@@ -131,11 +131,10 @@ export function meetFallenMoto(car: TrafficCar, playerHalfW: number): void {
   if (!state) return;
 
   const bp = G.bikeRoot.position;
-  const bikePos = state.bike.body.pos;
   const riderPos = state.rider.body.pos;
-  const bikeDistM = Math.hypot(bikePos.x - bp.x, bikePos.z - bp.z);
-  const riderDistM = Math.hypot(riderPos.x - bp.x, riderPos.z - bp.z);
-  if (bikeDistM > 12 && riderDistM > 12) return;
+  const [bikeDistM, riderDistM] = [state.bike, state.rider].map(({ body, gap }) =>
+    gap.step(body.pos.x - bp.x, body.pos.z - bp.z)
+  );
 
   const kind = classifyFallenMotoHit({
     airborne: G.jumpState.airborne,

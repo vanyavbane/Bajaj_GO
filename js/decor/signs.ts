@@ -13,7 +13,7 @@
  *            в остальных — номер 7; не в развязке.
  * ========================================================================= */
 import * as THREE from 'three';
-import { decorBuilders } from '../roadSurface/chunk.js';
+import { decorBuilders } from './builders.js';
 import { G } from '../state.js';
 
 const SLOT_M = 20;

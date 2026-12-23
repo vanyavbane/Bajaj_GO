@@ -54,7 +54,7 @@ export function resetRide(isWalker: boolean): void {
   resetMotion();
   G.suspension = initialSuspensionState();
   walker = initialWalkerState();
-  if (isWalker) bikeThirdPersonRig.applyWalk(0);
+  if (isWalker) bikeThirdPersonRig.walk(0);
 }
 
 const $ = G.$;
@@ -225,7 +225,7 @@ function walk(meters: number): void {
   const next = stepWalker(walker, meters);
   for (let i = walker.footfalls; i < next.footfalls; i += 1) playFootstep(footfallSide(i));
   walker = next;
-  bikeThirdPersonRig.applyWalk(walkerPoseTime(next.phase));
+  bikeThirdPersonRig.walk(walkerPoseTime(next.phase));
 }
 
 /** Куда просит игрок: −1…1 от наклона, стика или клавиш. */

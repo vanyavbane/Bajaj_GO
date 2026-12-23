@@ -1,7 +1,7 @@
 /** Экипировка гонщика: цвета, что открыто достижениями и что надето. */
 import type { AchievementId } from './engine/progress/achievements.js';
 import { Outfit, type OutfitColors, defaultOutfit } from './engine/save/schemas.js';
-import { outfitParts } from './outfitRig.js';
+import { playerRiderMaterials } from './rider/materials.js';
 import { levelOf } from './playerStats.js';
 import { readSave, writeJsonStorage } from './storage.js';
 
@@ -36,7 +36,7 @@ export function isColorUnlocked(part: OutfitPart, hex: string): boolean {
 
 function putOn(outfit: OutfitColors): void {
   wornOutfit = outfit;
-  for (const { id } of OUTFIT_PARTS) outfitParts[`${id}Mat`]?.color.set(outfit[id]);
+  for (const { id } of OUTFIT_PARTS) playerRiderMaterials[id].color.set(outfit[id]);
 }
 
 export function wearOutfit(outfit: OutfitColors): void {

@@ -1,62 +1,54 @@
 /**
  * Обочина и откос: высота земли сбоку от асфальта.
- * Откос куска дороги (roadSurface/chunk.js) и декор (forest, mountain, roadside) читают
+ * Откос куска дороги (roadSurface/chunk.ts) и декор (decor/place.ts) читают
  * один профиль, поэтому объекты стоят на земле, а не висят над откосом.
  */
+import { lerp } from '../math.ts';
+import { smooth01 } from './profile.ts';
 
-export interface ShoulderProfile {
-  /** Номинальная кромка откоса на прямой, метры от оси. Лента считает свою кромку от асфальта. */
-  lip: number;
-  berm: number;
-  far: number;
-  lipY: number;
-  bermY: number;
-  farY: number;
-  /** Бордюр и тротуар. На вес города отодвигает откос от асфальта. */
-  cityEdge: number;
+/** Перелом откоса: метры от оси дороги и высота над полотном. */
+interface SlopePoint {
+  lat: number;
+  y: number;
+}
+/** Земля от кромки наружу: край обочины, вал, подножие. */
+export type Slope = readonly [lip: SlopePoint, berm: SlopePoint, far: SlopePoint];
+
+/** Бордюр 0.35 м и тротуар 3.2 м: откос начинается за ними, по весу города. */
+export const CITY_EDGE_M = 3.55;
+export const LIP_Y_M = 0.08;
+const BERM = { lat: 22, y: 1.8 } as const;
+const FAR = { lat: 95, y: -4.5 } as const;
+/** Набережная: справа ровный берег от кромки и спуск к воде. */
+const QUAY_BERM = { lat: 17, y: 0.08 } as const;
+const QUAY_FAR = { lat: 30, y: -6 } as const;
+
+/** Насколько справа уже набережная при доле биома `share`: берег, вода и откос меняются вместе. */
+export function quayWeight(share: number): number {
+  return smooth01((share - 0.02) / 0.4);
 }
 
-export interface ShoulderLats {
-  lip: number;
-  berm: number;
-  far: number;
+/** Откос со стороны кромки `half` метров от оси. `quay` — вес набережной (слева 0). Внутрь кромки не складывается. */
+export function slopeOf(half: number, city: number, quay = 0): Slope {
+  const lip = half + CITY_EDGE_M * city;
+  const berm = Math.max(BERM.lat, lip + 1.5);
+  const far = Math.max(FAR.lat, berm + (FAR.lat - BERM.lat));
+  return [
+    { lat: lerp(lip, half, quay), y: LIP_Y_M },
+    { lat: lerp(berm, QUAY_BERM.lat, quay), y: lerp(BERM.y, QUAY_BERM.y, quay) },
+    { lat: lerp(far, QUAY_FAR.lat, quay), y: lerp(FAR.y, QUAY_FAR.y, quay) },
+  ];
 }
 
-export const SHOULDER: ShoulderProfile = {
-  lip: 12.7,
-  berm: 22,
-  far: 95,
-  lipY: 0.08,
-  bermY: 1.8,
-  farY: -4.5,
-  /** Бордюр 0.35 м + тротуар 3.2 м. Откос начинается за ними, по весу города. */
-  cityEdge: 3.55,
-};
-
-/** Откос начинается снаружи кромки асфальта и не складывается внутрь неё. */
-export function shoulderLats(asphaltAbs: number, cityOuter: number, shoulder: ShoulderProfile): ShoulderLats {
-  const lip = Math.abs(asphaltAbs) + cityOuter;
-  const berm = Math.max(shoulder.berm, lip + 1.5);
-  const far = Math.max(shoulder.far, berm + (shoulder.far - shoulder.berm));
-  return { lip, berm, far };
-}
-
-/**
- * Высота земли на удалении от оси. Те же три точки, что у ленты откоса:
- * между ними отрезок, за дальней точкой — её высота.
- */
-export function shoulderHeight(absLat: number, lats: ShoulderLats, shoulder: ShoulderProfile): number {
-  const a = Math.abs(absLat);
-  if (a <= lats.lip) return shoulder.lipY;
-  if (a <= lats.berm) {
-    const span = lats.berm - lats.lip;
-    const t = span > 0 ? (a - lats.lip) / span : 0;
-    return shoulder.lipY + t * (shoulder.bermY - shoulder.lipY);
+/** Высота земли на удалении от оси: между точками отрезок, за крайними — их высота. */
+export function slopeHeight(absLat: number, slope: Slope): number {
+  let prev = slope[0];
+  for (const point of slope) {
+    if (absLat <= point.lat) {
+      const span = point.lat - prev.lat;
+      return span > 0 ? lerp(prev.y, point.y, (absLat - prev.lat) / span) : prev.y;
+    }
+    prev = point;
   }
-  if (a <= lats.far) {
-    const span = lats.far - lats.berm;
-    const t = span > 0 ? (a - lats.berm) / span : 0;
-    return shoulder.bermY + t * (shoulder.farY - shoulder.bermY);
-  }
-  return shoulder.farY;
+  return prev.y;
 }

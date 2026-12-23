@@ -93,7 +93,7 @@ function freeBubble(): Bubble {
 
 /** Водитель машины говорит фразу на тему. Уже говорящий не перебивает себя. */
 export function say(car: TrafficCar, topic: Topic): void {
-  if (!car.driver.present || bubbles.some((bubble) => bubble.car === car)) return;
+  if (bubbles.some((bubble) => bubble.car === car)) return;
   if (topic === 'close' && fxRandom() > CLOSE_CHANCE) return;
   const lines = LINES[topic];
   const { texture, aspect } = pictureOf(lines[Math.floor(fxRandom() * lines.length)]!);
