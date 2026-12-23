@@ -43,9 +43,6 @@ export interface PathHit {
   dist: number;
 }
 
-/** Ячейка сетки пути, метры. Вопрос «рядом ли дорога» смотрит только соседние ячейки. */
-const GRID_CELL = 32;
-
 /**
  * Кусок пути. `turn(t)` — насколько курс уже повернул от начала куска, t от 0 до 1.
  * Куски склеиваются по курсу, поэтому стык без излома, если turn(0) = 0.
@@ -127,8 +124,8 @@ export class Path {
   private ys: Float64Array;
   private hs: Float64Array;
   private ks: Float64Array;
-  /** Сетка: ячейка → индексы точек пути в ней. Строится при первом nearest(). */
-  private grid: Map<number, number[]> | null = null;
+  /** Отрезок прошлого ответа nearest(): с него начинается следующий поиск. */
+  private lastFound = 0;
 
   private constructor(xs: Float64Array, zs: Float64Array, ys: Float64Array, hs: Float64Array) {
     const count = xs.length;
@@ -161,7 +158,6 @@ export class Path {
       next.hs.map((h) => h + turns)
     );
     this.ks = curvatures(this.hs);
-    this.grid = null;
   }
 
   /** Оставляет от пути отрезок [from, to]. Метки s точек прежние. */
@@ -175,7 +171,6 @@ export class Path {
     this.hs = this.hs.slice(i0, i1);
     this.ks = this.ks.slice(i0, i1);
     this.from += i0 * PATH_STEP;
-    this.grid = null;
   }
 
   /** Собирает путь из кусков. Высота — функция длины дуги этого пути. */
@@ -249,50 +244,30 @@ export class Path {
     return new Path(xs, zs, ys, hs);
   }
 
-  private cellKey(cx: number, cz: number): number {
-    return cx * 100003 + cz;
-  }
-
-  private buildGrid(): Map<number, number[]> {
-    const grid = new Map<number, number[]>();
-    for (let i = 0; i < this.xs.length; i++) {
-      const key = this.cellKey(Math.floor((this.xs[i] ?? 0) / GRID_CELL), Math.floor((this.zs[i] ?? 0) / GRID_CELL));
-      let list = grid.get(key);
-      if (!list) grid.set(key, (list = []));
-      list.push(i);
-    }
-    return grid;
-  }
-
+  /**
+   * Ближайшая к (x, z) точка оси, не дальше maxDist.
+   * Соседние точки пути не дальше PATH_STEP друг от друга. Поэтому, если до точки i
+   * на D метров больше, чем до лучшей найденной, ближайшие D метров пути ответом
+   * быть не могут: их перешагиваем. Дальняя дорога стоит нескольких проверок.
+   * Первым проверяется прошлый ответ: спрашивают обычно про соседние места, и точная
+   * оценка с самого начала делает шаги длиннее. На сам ответ она не влияет.
+   */
   nearest(x: number, z: number, maxDist: number): PathHit | null {
-    if (!this.grid) this.grid = this.buildGrid();
     const last = this.xs.length - 1;
-    // Отрезок i..i+1 длиной PATH_STEP: его точка i не дальше maxDist + шаг от искомой.
-    const reach = maxDist + PATH_STEP;
-    const c0x = Math.floor((x - reach) / GRID_CELL);
-    const c1x = Math.floor((x + reach) / GRID_CELL);
-    const c0z = Math.floor((z - reach) / GRID_CELL);
-    const c1z = Math.floor((z + reach) / GRID_CELL);
+    this.toSegment(Math.min(this.lastFound, last - 1), x, z);
+    let best = Math.min(maxDist, Math.sqrt(segment.d2));
     let bestS: number | null = null;
-    let bestD2 = maxDist * maxDist;
-    for (let cx = c0x; cx <= c1x; cx++) {
-      for (let cz = c0z; cz <= c1z; cz++) {
-        const list = this.grid.get(this.cellKey(cx, cz));
-        if (!list) continue;
-        for (const idx of list) {
-          for (const i of [idx - 1, idx]) {
-            if (i < 0 || i >= last) continue;
-            this.toSegment(i, x, z);
-            if (segment.d2 <= bestD2) {
-              bestD2 = segment.d2;
-              bestS = segment.s;
-            }
-          }
-        }
+    for (let i = 0; i < last; ) {
+      this.toSegment(i, x, z);
+      const dist = Math.sqrt(segment.d2);
+      if (dist <= best) {
+        best = dist;
+        bestS = segment.s;
+        this.lastFound = i;
       }
+      i += Math.max(1, Math.floor((dist - best) / PATH_STEP));
     }
-    if (bestS == null) return null;
-    return this.hit(bestS, bestD2, x, z);
+    return bestS == null ? null : this.hit(bestS, best, x, z);
   }
 
   /** Ближайшая к (x, z) точка отрезка i. Ответ — в `segment`, без нового объекта: это горячий цикл. */
@@ -309,9 +284,9 @@ export class Path {
     segment.d2 = px * px + pz * pz;
   }
 
-  private hit(s: number, d2: number, x: number, z: number): PathHit {
+  private hit(s: number, dist: number, x: number, z: number): PathHit {
     const p = this.pose(s);
-    return { s, lat: (x - p.x) * p.rx + (z - p.z) * p.rz, dist: Math.sqrt(d2) };
+    return { s, lat: (x - p.x) * p.rx + (z - p.z) * p.rz, dist };
   }
 
   /** Поза на оси. За концами путь продолжается прямой по курсу конца, на высоте конца. */
@@ -366,7 +341,7 @@ export class Path {
         bestS = segment.s;
       }
     }
-    return this.hit(bestS, bestD2, x, z);
+    return this.hit(bestS, Math.sqrt(bestD2), x, z);
   }
 }
 

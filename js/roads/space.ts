@@ -8,6 +8,7 @@
  * Место у дороги для декора — js/decor/place.ts.
  * ========================================================================= */
 import type { Road } from '../engine/road/road.js';
+import type { PathHit } from '../engine/road/path.js';
 import { world } from './world.js';
 
 export interface RoadBounds {
@@ -25,6 +26,10 @@ export interface OffRoutePiece {
 
 /** Потолок поиска свободного места за кромкой: дальше чужой асфальт не проверяем. */
 export const FREE_OPEN_M = 95;
+/** Шире самого широкого сечения (МКАД с полосой торможения) асфальт не бывает: метры от оси. */
+const ASPHALT_HALF_MAX_M = 30;
+/** Шаг луча freeBeyond, метры. */
+const RAY_STEP_M = 2;
 
 /** Отрезок дороги: габарит в плане по оси и сколько узлов дороги рядом с ним. */
 export interface RoadSlab {
@@ -101,7 +106,7 @@ export function slabsNear(road: Road, box: RoadBounds, pad: number): RoadSlab[] 
  * `margin` — запас от кромки, метры.
  */
 export function clear(x: number, z: number, margin = 1, except: Road | null = null): boolean {
-  return clearOf(roadsNear({ minX: x, maxX: x, minZ: z, maxZ: z }, margin, except), x, z, margin);
+  return clearance(roadsNear({ minX: x, maxX: x, minZ: z, maxZ: z }, margin, except), x, z, margin) != null;
 }
 
 /** Дороги сети, кроме `except`, чей асфальт с запасом `margin` может задеть габарит `box`. */
@@ -110,18 +115,28 @@ function roadsNear(box: RoadBounds, margin: number, except: Road | null): Road[]
   return world.net.all().filter((road) => road !== except && slabsNear(road, box, 40 + margin).length > 0);
 }
 
-/** Точка не лежит на асфальте ни одной из `roads`. */
-function clearOf(roads: readonly Road[], x: number, z: number, margin: number): boolean {
+/** Точка с ответом nearest() лежит на асфальте дороги. */
+function onAsphalt(road: Road, hit: PathHit, margin: number): boolean {
+  if (hit.s <= road.from || hit.s >= road.to) return false;
+  const span = road.drivable();
+  if (hit.s < span.from || hit.s > span.to) return false;
+  const sec = road.section(hit.s);
+  return hit.lat > sec.left - margin && hit.lat < sec.right + margin;
+}
+
+/**
+ * Сколько метров от точки до ближайшего асфальта `roads` заведомо свободно. Меньше нуля —
+ * асфальт может быть рядом, null — точка уже на нём. Дальше `reach` дороги не ищутся.
+ */
+function clearance(roads: readonly Road[], x: number, z: number, margin: number, reach = 0): number | null {
+  let room = Infinity;
   for (const road of roads) {
-    // Шире самого широкого сечения (МКАД с полосой торможения) асфальт не бывает.
-    const hit = road.path.nearest(x, z, 30 + margin);
-    if (!hit || hit.s <= road.from || hit.s >= road.to) continue;
-    const span = road.drivable();
-    if (hit.s < span.from || hit.s > span.to) continue;
-    const sec = road.section(hit.s);
-    if (hit.lat > sec.left - margin && hit.lat < sec.right + margin) return false;
+    const hit = road.path.nearest(x, z, ASPHALT_HALF_MAX_M + margin + reach);
+    if (!hit) continue;
+    if (onAsphalt(road, hit, margin)) return null;
+    room = Math.min(room, hit.dist - ASPHALT_HALF_MAX_M - margin);
   }
-  return true;
+  return room;
 }
 
 /**
@@ -141,21 +156,22 @@ export function freeBeyond(road: Road, s: number, side: number, edge: number, ma
   const ray = { minX: Math.min(bx, ex), maxX: Math.max(bx, ex), minZ: Math.min(bz, ez), maxZ: Math.max(bz, ez) };
   const others = roadsNear(ray, 0.5, road);
   if (others.length === 0) return maxDist;
-  const free = (d: number) => clearOf(others, bx + dx * d, bz + dz * d, 0.5);
+  const at = (d: number, reach = 0) => clearance(others, bx + dx * d, bz + dz * d, 0.5, reach);
 
-  let prev = 0;
-  for (let d = 2; d <= maxDist; d += 2) {
-    if (!free(d)) {
-      let lo = prev;
+  for (let d = RAY_STEP_M; d <= maxDist; ) {
+    const room = at(d, maxDist - d);
+    if (room == null) {
+      let lo = d - RAY_STEP_M;
       let hi = d;
       for (let i = 0; i < 5; i++) {
         const mid = (lo + hi) * 0.5;
-        if (free(mid)) lo = mid;
+        if (at(mid) != null) lo = mid;
         else hi = mid;
       }
       return lo;
     }
-    prev = d;
+    // Ближайшие `room` метров луча свободны: проверять их незачем.
+    d += RAY_STEP_M * (1 + Math.floor(Math.max(0, room) / RAY_STEP_M));
   }
   return maxDist;
 }

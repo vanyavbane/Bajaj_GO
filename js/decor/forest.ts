@@ -81,7 +81,7 @@ export function initForestDecor(): void {
   const eul = new THREE.Euler();
   const UP = new THREE.Vector3(0, 1, 0);
 
-  decorBuilders.push(({ rp, from, to, put }) => {
+  decorBuilders.push(function* ({ rp, from, to, put }) {
     const weightAt = (s: number): number => {
       const mix = rp.mix(s);
       const w = (mix.from === FOREST ? 1 - mix.t : 0) + (mix.to === FOREST ? mix.t : 0);
@@ -184,6 +184,7 @@ export function initForestDecor(): void {
       const cellsD = Math.ceil(CFG.TREE_DEPTH / CFG.TREE_MIN_SPACING);
       const pTree = (CFG.FOREST_TREE_DENSITY * CFG.TREE_MIN_SPACING * CFG.TREE_MIN_SPACING) / CFG.TREE_DEPTH;
       for (let i = 0; i < cellsS; i++) {
+        yield;
         for (let j = 0; j < cellsD; j++) {
           if (rng() > pTree) continue;
           const s = from + (i + 0.5) * CFG.TREE_MIN_SPACING + (rng() - 0.5) * CFG.JITTER_AMOUNT;
@@ -206,6 +207,7 @@ export function initForestDecor(): void {
       const bCellsD = Math.ceil(CFG.BUSH_DEPTH / CFG.BUSH_CELL);
       const pBush = (CFG.FOREST_BUSH_DENSITY * CFG.BUSH_CELL * CFG.BUSH_CELL) / CFG.BUSH_DEPTH;
       for (let i = 0; i < bCellsS; i++) {
+        yield;
         for (let j = 0; j < bCellsD; j++) {
           if (rng() > pBush) continue;
           const s = from + (i + 0.5) * CFG.BUSH_CELL + (rng() - 0.5) * CFG.JITTER_AMOUNT * 0.8;

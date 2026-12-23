@@ -90,7 +90,7 @@ const m = new THREE.Matrix4();
 const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
 /** Декор куска дороги [from, to]. */
-const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
+const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
   if (Math.max(embK(rp, from), embK(rp, (from + to) / 2), embK(rp, to)) < 0.02) return;
   const start = rp.road.pose(from);
   const rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0xe1) * 4294967296));
@@ -123,6 +123,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Фасады слева: непрерывная линия классицизма с вариациями.
   for (let d = 0; d < len; d += CFG.FACADE_W) {
+    yield;
     const s = from + d + CFG.FACADE_W * 0.5;
     const k = embK(rp, s);
     if (k < 0.03) continue;
@@ -138,6 +139,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Парапет и пандус справа.
   for (let d = 0; d < len; d += 8) {
+    yield;
     const s = from + d;
     const k = embK(rp, s);
     if (k < 0.03) continue;
@@ -145,6 +147,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
     if (flank) put('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
   }
   for (let d = 0; d < len; d += 16) {
+    yield;
     const s = from + d + 8;
     const k = embK(rp, s);
     if (k < 0.03) continue;
@@ -156,6 +159,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Фонари вдоль набережной.
   for (let d = 0; d < len; d += CFG.LAMP_STEP) {
+    yield;
     const s = from + d;
     const k = embK(rp, s);
     if (k < 0.03) continue;
@@ -166,6 +170,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Синие знаки вдоль пешеходной зоны.
   for (let d = 0; d < len; d += CFG.SIGN_STEP) {
+    yield;
     const s = from + d;
     const k = embK(rp, s);
     if (k < 0.03) continue;
@@ -177,6 +182,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Силуэты противоположного берега.
   for (let d = 0; d < len; d += 22) {
+    yield;
     const s = from + d;
     const k = embK(rp, s);
     if (k < 0.05) continue;
@@ -190,6 +196,7 @@ const buildEmbankment: DecorBuilder = ({ rp, from, to, put: sink }) => {
 
   // Река и брусчатка: по сегменту на полкуска, внахлёст.
   for (let d = 0; d < len; d += CFG.CHUNK_M) {
+    yield;
     const s = from + d + CFG.CHUNK_M * 0.5;
     const k = embK(rp, s);
     if (k <= 0.02) continue;
