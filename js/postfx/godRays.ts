@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { FULLSCREEN_VERTEX } from './screenPass.js';
+import { FULLSCREEN_VERTEX, withOutput } from './screenPass.js';
 
 /* ---------------------------------------------------------------------------
  * God Rays: радиальный screen-space blur ярких пикселей от солнца.
@@ -123,7 +123,7 @@ export class GodRaysPass extends Pass {
         tMask: { value: null },
       },
       vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader: GOD_RAYS_COMPOSITE,
+      fragmentShader: withOutput(GOD_RAYS_COMPOSITE),
       depthTest: false,
       depthWrite: false,
     });

@@ -69,7 +69,7 @@
 | 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `releaseStick`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
 | 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
 | 17 | `js/loop/` | `index.ts` (`animate(now)`: `realDt`, slow-mo `dt = realDt × slowMoFactor()`, `updateBiome`, трафик, HUD, `renderFrame`), `state.ts` (`motion`, `frameStats`, `riderDirection`), `ride.ts` (`simulateRun`: скорость, трюки, руль, медиана, очки), `jumps.ts` (трамплины, полёт, `finishJumpLanding`), `menuDemo.ts`, `pose.ts` (`placePlayer`), `driftSmoke.ts` |
-| 18 | `js/postfx/` | `index.ts` собирает цепочку: яркость → HDR+ → резкость → God Rays → Motion Blur → `OutputPass`. Проходы — отдельные файлы. `sceneBuffers.ts` — буфер сцены и маска байка, `sunRays.ts` — когда видны лучи. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
+| 18 | `js/postfx/` | `index.ts` собирает эффекты: яркость → HDR+ → свечение → резкость → God Rays → Motion Blur → бодикам → FXAA. Проходы — отдельные файлы, `chain.ts` гоняет их без лишних копий экрана. `sceneBuffers.ts` — буфер сцены и маска байка, `sunRays.ts` — когда видны лучи. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
 | 18a | `js/perf/` | Экран замера по адресу `?perf`: `meter.ts` (крючок кадра), `bench.ts` (замер), `rideLog.ts` (кадры заезда), `index.ts` (значок, экран, отчёт). Без `?perf` не делает ничего |
 |   | `js/debug.ts` | снимок сцены `window.__bajaj` в разработке и по `?debug`. На экран не выводится |
 
@@ -443,7 +443,7 @@ animate(now)
   ├─ updatePedestrians
   ├─ updateTraffic: движение, перелёты, столкновения → handleAccident()
   ├─ HUD → приборная панель, бейджи, updateEcoHud()
-  └─ renderFrame(realDt): composer (слой 0) → слой 1 поверх
+  └─ renderFrame(realDt): мир и байк в один буфер → цепочка эффектов на экран
 ```
 
 Slow-mo меняет только `dt` игрового мира. `updateSlowMo` продолжает плавно
@@ -781,14 +781,17 @@ overheads показывают постер. Загрузка асинхронн
 Старый экран «Графика» стал вкладкой этого экрана, отражения перенесены во
 вкладку «Освещение». Состояние — `visual` в `js/postfx/visual.ts`, ключи localStorage перечислены выше.
 
-- **Порядок рендера.** `EffectComposer`: `RenderPass` (слой 0 — мир) →
-  `GodRaysPass` → `MotionBlurPass` → `OutputPass`. После композера мотоцикл,
-  кокпит и приборка (слой 1) рисуются напрямую в canvas через `clearDepth()`:
-  их не размывает и не засвечивает лучами. HUD — отдельный HTML, эффектов не
-  касается. Функция кадра — `renderFrame(dt)`, ею пользуется `js/loop/index.ts`
-  и пауза; resize и смена качества графики вызывают `postFx.applySize()`.
+- **Порядок рендера.** Мир и мотоцикл рисуются одним проходом в буфер сцены
+  (`sceneBuffers.ts`), дальше `PassChain` (`js/postfx/chain.ts`) ведёт кадр через
+  включённые эффекты. Первый эффект читает буфер сцены напрямую, последний сам
+  пишет на экран: отдельных проходов «скопировать кадр» и «перевести цвет» нет,
+  а каждый такой проход — перерисовка всего экрана. Перевод цвета (тональная
+  кривая и sRGB) добавляет в шейдер `withOutput` из `screenPass.ts`; новый проход
+  на `ScreenPass` получает его сам. Свечение рисует поверх своего входа, поэтому
+  перед ним и после него цепочка при нужде вставляет копию. Функция кадра —
+  `renderFrame(dt)`; resize и смена качества графики вызывают `postFx.applySize()`.
 - **Слои.** Все не-световые объекты `G.bikeRoot` рекурсивно переводятся на
-  слой 1, источники света — на слои 0+1. Камера для композера стоит на слое 0;
+  слой 1, источники света — на слои 0+1. Камера вне кадра стоит на слое 0;
   `sunLight.shadow.camera.layers.enable(1)` сохраняет тень байка. Живой
   предпросмотр кокпита временно включает слой 1 и возвращает его обратно.
 - **Motion Blur.** Лёгкий горизонтальный 7-tap blur: сила растёт от 35 %
