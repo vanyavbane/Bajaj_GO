@@ -63,3 +63,30 @@ export function classifyCarContact(hit: CarContact): CarContactKind | null {
   }
   return null;
 }
+
+/** Открытая дверь в кадре дороги байка. */
+export interface OpenDoor {
+  /** Метры от байка до двери вперёд по маршруту. */
+  ahead: number;
+  /** На сколько байк сблизился с машиной за кадр, метры. */
+  closed: number;
+  /** Метры от борта машины до байка в сторону двери: отрицательные — байк по другую сторону. */
+  beside: number;
+  /** На сколько дверь торчит от борта, метры. */
+  reach: number;
+  /** Верх двери над дорогой, метры. */
+  top: number;
+}
+
+/** Половина длины байка и толщина двери вдоль дороги, метры. */
+const DOOR_ALONG_M = 1;
+
+/** Байк влетел в дверь. Дверь тонкая, поэтому считается весь путь за кадр: на 350 км/ч её не проскочить. */
+export function hitsOpenDoor(
+  door: OpenDoor,
+  bike: { height: number; speed: number; halfWidth: number; cooldown: number }
+): boolean {
+  if (door.reach < 0.2 || bike.speed <= 22 || bike.cooldown > 0 || bike.height > door.top) return false;
+  if (door.ahead > DOOR_ALONG_M || door.ahead < -DOOR_ALONG_M - Math.max(0, door.closed)) return false;
+  return door.beside > 0 && door.beside < door.reach + bike.halfWidth;
+}

@@ -59,7 +59,7 @@ import {
 } from './drive.js';
 import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
-import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
+import { blinkAlert, clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
 import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, respawnAhead } from './spawn.js';
 import { placeOnNetwork } from '../road.js';
@@ -405,11 +405,12 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   const at = car.model.root.position;
   const dist = Math.hypot(at.x - frame.bikeX, at.z - frame.bikeZ);
   showDetail(car, dist, went.move, flow, odo == null || oncoming || tumbling);
+  poseDoor(car);
 
   // Столкновения и слипстрим — только с машинами на маршруте байка.
   if (odo == null || menuDemo || G.ended) return 0;
   const draft = isTrafficMoto(car.model.type) || oncoming || tumbling ? 0 : draftBehind(car, odo, lat);
-  meetBike(car, odo, lat, oncoming, frame.playerHalfW);
+  meetBike(car, odo, lat, oncoming, frame.playerHalfW, dt);
   return draft;
 }
 

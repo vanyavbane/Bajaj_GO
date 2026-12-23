@@ -113,5 +113,11 @@ export function buildKamaz({
   // LOD.
   b(loDetail, w, 2.5, L * 0.98, bodyMat, 0, 1.55, 0.2);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: wheelR };
+  return {
+    halfWidth: halfW,
+    halfLength: halfL,
+    roofHeight: roof,
+    wheelRadius: wheelR,
+    door: { z: cabZ + 0.1, len: 1.7, y: 1.68, height: 1.35, window: 0 },
+  };
 }

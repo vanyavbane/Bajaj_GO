@@ -407,4 +407,21 @@ assert(
   'resetTrashDisruption мгновенно очищает визор и рывки'
 );
 
+/* ---------- Дверь настежь: попутная, издалека, в пробке чаще ---------- */
+const doorRoll = (opts: RoadDriverActionOpts, roll: number) => {
+  const state = createDriverState({ x: -0.4, y: 1, z: 0 });
+  return { state, action: rollRoadDriverAction(state, opts, () => roll) };
+};
+const far = { oncoming: false, aheadM: 80 };
+const opened = doorRoll({ ...far, doorSpeedKmh: 60 }, 0.08);
+assert(opened.action === 'door' && opened.state.eventTimer === DRIVER_PARAMS.doorHoldS, 'дверь держится до байка');
+assert(doorRoll({ ...far, doorSpeedKmh: 60 }, 0.3).action === 'none', 'на ходу дверь открывают редко');
+assert(doorRoll({ ...far, doorSpeedKmh: 5 }, 0.3).action === 'door', 'в пробке — чаще');
+assert(
+  doorRoll({ ...far, aheadM: 30, doorSpeedKmh: 5 }, 0.3).action === 'none',
+  'перед носом байка дверь не открывают'
+);
+assert(doorRoll({ ...far, oncoming: true, doorSpeedKmh: 5 }, 0.3).action === 'none', 'встречная дверь не открывает');
+assert(doorRoll(far, 0.08).action === 'none', 'без двери открывать нечего');
+
 log('driver ok');

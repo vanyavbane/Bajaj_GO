@@ -17,10 +17,10 @@ export interface DriverAnchor {
 export type DriverEventKind = 'none' | 'trash' | 'kettlebell' | 'maneuver' | 'brake' | 'door' | 'hazard';
 
 /** Дорожное действие водителя при сближении с игроком. */
-export type RoadDriverAction = 'none' | 'trash' | 'kettlebell';
+export type RoadDriverAction = 'none' | 'trash' | 'kettlebell' | 'door';
 
 /** Вид брошенного водителем предмета. */
-export type DriverProjectileKind = Exclude<RoadDriverAction, 'none'>;
+export type DriverProjectileKind = Exclude<RoadDriverAction, 'none' | 'door'>;
 
 /** Результат столкновения игрока с брошенным предметом. */
 export type DriverProjectileHit = 'crash' | 'graze' | null;
@@ -37,6 +37,17 @@ export const DRIVER_PARAMS = Object.freeze({
   presenceChance: 1,
   /** Скорость плавного открытия/закрытия водительской двери, долей/с. */
   doorOpenSpeed: 4,
+  /** Угол полностью открытой двери, рад. */
+  doorOpenRad: 1.15,
+  /** Сколько секунд дверь стоит открытой: байк успевает доехать до неё. */
+  doorHoldS: 5,
+  /** Ближе этого дверь не открывают: игрок не успеет увернуться, м. */
+  doorMinM: 45,
+  /** Шанс открыть дверь на ходу и в пробке, на проезд машины. */
+  doorChance: 0.13,
+  doorJamChance: 0.4,
+  /** Медленнее этого машина считается стоящей в пробке, км/ч. */
+  doorJamKmh: 18,
   /** Минимальная дистанция впереди игрока для броска предмета, м. */
   roadActionMinM: 18,
   /** Максимальная дистанция впереди игрока для броска предмета, м. */
@@ -96,6 +107,8 @@ export interface DriverState {
 export interface RoadDriverActionOpts {
   oncoming: boolean;
   aheadM: number;
+  /** Скорость машины, км/ч, если у неё есть дверь. Без неё дверь не открыть. */
+  doorSpeedKmh?: number;
 }
 
 /** Параметры создания брошенного водителем предмета. */
@@ -246,6 +259,7 @@ export function rollDriverEvent(
  * Взвешенный бросок дорожного действия водителя при входе машины в зону видимого сближения.
  * - `kettlebell` (15 кг чугунная гиря): ультра-редко и ТОЛЬКО со встречной полосы.
  * - `trash` (мусор из окна): умеренно, для любой машины с водителем.
+ * - `door` (дверь настежь): только попутная и издалека, в пробке чаще.
  * Бросок выполняется не чаще раза за проезд машины (`roadActionRolled`), чтобы шанс не зависел от FPS.
  */
 export function rollRoadDriverAction(
@@ -269,9 +283,14 @@ export function rollRoadDriverAction(
     else if (roll < DRIVER_PARAMS.kettlebellChance + DRIVER_PARAMS.trashChance) picked = 'trash';
   } else if (roll < DRIVER_PARAMS.trashChance) {
     picked = 'trash';
+  } else if (opts.doorSpeedKmh != null && opts.aheadM >= DRIVER_PARAMS.doorMinM) {
+    const chance =
+      opts.doorSpeedKmh < DRIVER_PARAMS.doorJamKmh ? DRIVER_PARAMS.doorJamChance : DRIVER_PARAMS.doorChance;
+    if (roll < DRIVER_PARAMS.trashChance + chance) picked = 'door';
   }
   if (picked === 'none') return 'none';
   activateDriverEvent(state, picked);
+  if (picked === 'door') state.eventTimer = DRIVER_PARAMS.doorHoldS;
   return picked;
 }
 

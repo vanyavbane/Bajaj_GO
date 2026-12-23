@@ -132,6 +132,8 @@ export interface TrafficCar {
     exhaust: THREE.Vector3[];
     /** Локальные координаты посадки водителя относительно модели. */
     driverSeat: THREE.Vector3;
+    /** Водительская дверь; у мотоцикла и автобуса её нет. */
+    door: import('./models/vehicles/kit.js').DriverDoor | null;
     /** Детали трафик-мотоцикла: отдельный райдер для ragdoll и меши покраски. */
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;

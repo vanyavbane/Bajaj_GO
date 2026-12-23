@@ -157,5 +157,11 @@ export function buildTruck(
   // LOD.
   b(loDetail, w, 2.4, L * 0.98, bodyMat, 0, 2.0, 0);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: cabRoof, wheelRadius: wheelR };
+  return {
+    halfWidth: halfW,
+    halfLength: halfL,
+    roofHeight: cabRoof,
+    wheelRadius: wheelR,
+    door: { z: cabZ + 0.15, len: 1.8, y: 1.8, height: 1.45, window: 0 },
+  };
 }

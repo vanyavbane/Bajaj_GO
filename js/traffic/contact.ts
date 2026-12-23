@@ -5,7 +5,9 @@
  * Перелёт — в счёт прыжка, авария — окно ДТП, near miss — комбо и очки.
  * ========================================================================= */
 import { nearMissPoints } from '../engine/ride/rules.js';
-import { classifyCarContact } from '../engine/traffic/contact.js';
+import { worldMeters } from '../engine/ride/bike.js';
+import { classifyCarContact, hitsOpenDoor } from '../engine/traffic/contact.js';
+import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { classifyFallenMotoHit, isTrafficMoto } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { extendCombo, noteChirk } from '../runStats.js';
@@ -17,6 +19,25 @@ import { sfxRate } from '../engine/sound/audio.js';
 import { handleAccident } from '../economy/accident.js';
 import { playSfx } from '../audio/sfx.js';
 import { triggerMotoCrash } from './motoCrash.js';
+import { say } from './speech.js';
+
+/** Байк влетел в распахнутую водительскую дверь. */
+function hitDoor(car: TrafficCar, odo: number, carLat: number, flow: 1 | -1, playerHalfW: number, dt: number): boolean {
+  const { door, halfWidth } = car.model;
+  if (!door || car.driver.doorAngle <= 0) return false;
+  // Борт с дверью: у встречной машины левый борт смотрит в другую сторону дороги.
+  const side = car.driver.doorSide * flow;
+  return hitsOpenDoor(
+    {
+      ahead: odo - door.z * flow - G.playerS,
+      closed: worldMeters(G.speed - car.speedKmh * flow, dt),
+      beside: (G.laneOffset - carLat) * side - halfWidth,
+      reach: door.len * Math.sin(car.driver.doorAngle * DRIVER_PARAMS.doorOpenRad),
+      top: door.top,
+    },
+    { height: G.jumpState.height, speed: G.speed, halfWidth: playerHalfW, cooldown: G.accidentCooldown }
+  );
+}
 
 /**
  * @param car машина
@@ -24,8 +45,22 @@ import { triggerMotoCrash } from './motoCrash.js';
  * @param carLat lat машины в кадре дороги байка
  * @param oncoming машина едет навстречу
  * @param playerHalfW половина ширины байка
+ * @param dt секунды кадра
  */
-export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming: boolean, playerHalfW: number): void {
+export function meetBike(
+  car: TrafficCar,
+  odo: number,
+  carLat: number,
+  oncoming: boolean,
+  playerHalfW: number,
+  dt: number
+): void {
+  if (hitDoor(car, odo, carLat, oncoming ? -1 : 1, playerHalfW, dt)) {
+    pushEvent({ kind: 'bad', key: 'door', value: 'ДВЕРЬ!', label: 'водитель открыл настежь', level: 3 });
+    say(car, 'doorHit');
+    handleAccident(car);
+    return;
+  }
   const kind = classifyCarContact({
     airborne: G.jumpState.airborne,
     height: G.jumpState.height,
@@ -55,6 +90,7 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     }
     handleAccident(car);
   } else if (kind === 'graze') {
+    say(car, 'close');
     // Боковое чиркание попутной машины: отскок в сторону, потеря части скорости и раскачка без ДТП.
     const pushDir = G.laneOffset >= carLat ? 1 : -1;
     const minClear = car.model.halfWidth + playerHalfW + 0.18;
@@ -69,6 +105,7 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
+    say(car, 'close');
     playSfx('near_miss');
     const combo = extendCombo();
     const pts = nearMissPoints(combo, G.roads.directionAt(G.playerS, G.laneOffset));

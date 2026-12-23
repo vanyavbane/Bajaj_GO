@@ -3,6 +3,7 @@ import { isKnockedOver } from './engine/traffic/oncoming.js';
 import { highbeamYieldLane } from './engine/traffic/traffic.js';
 import { G } from './state.js';
 import { laneFree } from './traffic/drive.js';
+import { say } from './traffic/speech.js';
 import { playSfx } from './audio/sfx.js';
 
 let timer = 0;
@@ -53,6 +54,7 @@ export function triggerHighBeam(): void {
     if (!targetLane || !laneFree(car, targetLane, lanes)) continue;
     car.changingLane = true;
     car.targetLaneIdx = targetLane.index;
+    say(car, 'beam');
     car.flashReactTimer = 1.6;
     car.model.alertSprite.visible = true;
   }
