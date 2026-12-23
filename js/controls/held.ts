@@ -36,7 +36,6 @@ export function releaseKind(prefix: string): void {
 export function releaseStick(): void {
   stick.pointerId = null;
   stick.steer = 0;
-  stick.throttle = 0;
   stick.held = false;
   release('stick');
   placeStickKnob(0, 0);
