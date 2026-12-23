@@ -10,20 +10,17 @@ import type { BodySpec } from '../ride/ragdoll.ts';
 /** На сколько км/ч мотоциклы трафика быстрее базовой скорости полосы. */
 export const TRAFFIC_MOTO_SPEED_BONUS = 15;
 
-/** Прибавка скорости мотоцикла трафика при обгоне по встречной полосе в «Горах», км/ч. */
-export const MOTO_OVERTAKE_BOOST_KMH = 12;
-
 /** Доля мотоциклов в пуле трафика (0.20 = 20% участников). */
 export const TRAFFIC_MOTO_SHARE = 0.2;
 
 /** Дистанция до медленной машины впереди, при которой мотоцикл ищет обгон, м (больше followSpeed want ~23 м). */
-export const MOTO_OVERTAKE_GAP_M = 30;
+const MOTO_OVERTAKE_GAP_M = 30;
 
-/** Минимальный свободный просвет до встречной машины для выхода на обгон по встречке в «Горах», м. */
-export const MOTO_ONCOMING_OVERTAKE_CLEAR_M = 65;
+/** На столько быстрее должно быть в соседней полосе, чтобы мотоцикл туда перестроился, км/ч. */
+const MOTO_LANE_GAIN_KMH = 8;
 
-/** Дистанция до встречной машины во время обгона, при которой мотоцикл срочно возвращается в свою полосу, м. */
-export const MOTO_ONCOMING_ABORT_M = 55;
+/** После перестроения мотоцикл держит полосу не меньше этого, с. */
+export const MOTO_LANE_HOLD_S = 8;
 
 /** Максимальный угол наклона мотоцикла трафика в поворотах и при перестроениях, рад (~33°). */
 export const MOTO_MAX_LEAN_RAD = 0.58;
@@ -116,6 +113,14 @@ export function shouldMotoOvertake(gapM: number, ownTargetKmh: number, leaderSpe
   return gapM <= MOTO_OVERTAKE_GAP_M && leaderSpeedKmh < ownTargetKmh - 2;
 }
 
+/**
+ * Есть ли смысл перестраиваться: поедет ли мотоцикл в соседней полосе заметно быстрее,
+ * чем за нынешним лидером. `altLeaderKmh` — кто едет впереди там (null — свободно).
+ */
+export function motoLaneIsFaster(altTargetKmh: number, altLeaderKmh: number | null, leaderKmh: number): boolean {
+  return Math.min(altTargetKmh, altLeaderKmh ?? altTargetKmh) >= leaderKmh + MOTO_LANE_GAIN_KMH;
+}
+
 /** Мотоцикл трафика врезался в машину впереди (не успел оттормозить или подрезали). */
 export function shouldMotoCrashIntoLeader(gapM: number, ownSpeedKmh: number, leaderSpeedKmh: number): boolean {
   return gapM <= MOTO_CRASH_GAP_M && ownSpeedKmh - leaderSpeedKmh >= MOTO_CRASH_REL_SPEED_KMH;
@@ -148,44 +153,6 @@ export function classifyFallenMotoHit(hit: FallenMotoHitInput): FallenMotoHitKin
   if (hit.bikeDistM < MOTO_BIKE_SPEC.radius + hit.playerHalfW + 0.15) return 'bike_crash';
   if (!hit.riderGrazed && hit.riderDistM < MOTO_RIDER_SPEC.radius + hit.playerHalfW + 0.25) return 'rider_chirk';
   return null;
-}
-
-export interface OncomingOvertakeInput {
-  biomeId: string;
-  sameDirLaneCount: number;
-  hasOppositeLane: boolean;
-  oppositeLaneFree: boolean;
-  /** Дистанция вдоль хода до ближайшей машины впереди во встречной полосе, м (null — свободно). */
-  oncomingGapM: number | null;
-}
-
-/**
- * Разрешение на обгон по встречной полосе для мотоцикла трафика:
- * только в биоме «Горы» (2 полосы: 1 попутная, 1 встречная), когда соседняя
- * точка свободна и впереди достаточный просвет до встречного транспорта.
- */
-export function canMotoOvertakeOncoming(input: OncomingOvertakeInput): boolean {
-  if (input.biomeId !== 'mountain') return false;
-  if (input.sameDirLaneCount !== 1 || !input.hasOppositeLane || !input.oppositeLaneFree) return false;
-  return input.oncomingGapM == null || input.oncomingGapM >= MOTO_ONCOMING_OVERTAKE_CLEAR_M;
-}
-
-export interface OncomingReturnInput {
-  homeLaneFree: boolean;
-  /** Зазор вдоль хода до медленной машины впереди в родной полосе, м (null — обогнали / свободно). */
-  homeSlowCarAheadM: number | null;
-  /** Зазор вдоль хода до приближающейся машины в текущей встречной полосе, м (null — никого). */
-  oncomingThreatM: number | null;
-  inMountainBiome: boolean;
-}
-
-/** Пора ли мотоциклу трафика возвращаться в свою полосу после обгона по встречке. */
-export function shouldMotoReturnToHomeLane(input: OncomingReturnInput): boolean {
-  if (!input.homeLaneFree) return false;
-  if (!input.inMountainBiome) return true;
-  if (input.oncomingThreatM != null && input.oncomingThreatM < MOTO_ONCOMING_ABORT_M) return true;
-  if (input.homeSlowCarAheadM != null && input.homeSlowCarAheadM < MOTO_OVERTAKE_GAP_M) return false;
-  return true;
 }
 
 /**

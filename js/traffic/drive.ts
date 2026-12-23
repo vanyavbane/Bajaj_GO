@@ -8,42 +8,12 @@
 import { goreOf } from '../engine/road/auxLanes.js';
 import { besideWithLane, sameLaneOffset } from '../engine/road/lanes.js';
 import type { RoadLane } from '../engine/road/road.js';
-import {
-  MOTO_ONCOMING_OVERTAKE_CLEAR_M,
-  MOTO_OVERTAKE_GAP_M,
-  canMotoOvertakeOncoming,
-  shouldMotoReturnToHomeLane,
-} from '../engine/traffic/moto.js';
-import { isKnockedOver } from '../engine/traffic/oncoming.js';
+import { MOTO_LANE_HOLD_S, motoLaneIsFaster, trafficMotoSpeed } from '../engine/traffic/moto.js';
 import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
-import { BIOMES } from '../engine/world/biomes.js';
 import { repairStopS } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { repair } from '../repair/state.js';
-
-/** Фактическое направление движения машины вдоль дороги (сохраняется при встречном обгоне мотоцикла). */
-export function carFlowOf(car: TrafficCar, lanes: readonly RoadLane[]): 1 | -1 {
-  if (car.motoOvertakeFlow != null) return car.motoOvertakeFlow;
-  const lane = lanes[car.laneIdx];
-  if (lane) return lane.direction === 'against' ? -1 : 1;
-  return car.heading > Math.PI / 2 ? -1 : 1;
-}
-
-function biomeIdOf(car: TrafficCar): string {
-  const mix = G.roads.net.get(car.roadId).biome(car.roadS);
-  return BIOMES[mix.t < 0.5 ? mix.from : mix.to]?.id ?? '';
-}
-
-function nearestCoreLane(lanes: readonly RoadLane[], lat: number, direction?: 'with' | 'against'): RoadLane | null {
-  let best: RoadLane | null = null;
-  for (const lane of lanes) {
-    if (lane.aux != null) continue;
-    if (direction && lane.direction !== direction) continue;
-    if (!best || Math.abs(lane.offset - lat) < Math.abs(best.offset - lat)) best = lane;
-  }
-  return best;
-}
 
 /**
  * Полоса машины в этой точке дороги — ближайшая по смещению: набор полос
@@ -51,22 +21,6 @@ function nearestCoreLane(lanes: readonly RoadLane[], lat: number, direction?: 'w
  * — перестроение в ближайшую своего направления.
  */
 export function settleCarLane(car: TrafficCar, lanes: readonly RoadLane[]): void {
-  if (car.motoOvertakeFlow != null) {
-    const best = nearestCoreLane(lanes, car.lateralOffset) ?? lanes[0] ?? null;
-    if (!best) return;
-    const targetLane = lanes[car.targetLaneIdx];
-    if (!car.changingLane || !targetLane || targetLane.aux != null) {
-      car.laneIdx = best.index;
-      car.targetLaneIdx = best.index;
-      car.changingLane = false;
-    } else {
-      car.laneIdx = best.index;
-    }
-    const target = lanes[car.targetLaneIdx];
-    if (target && Math.abs(target.offset - car.lateralOffset) > 0.06) car.changingLane = true;
-    return;
-  }
-
   const here = lanes[car.laneIdx];
   const dir = here ? here.direction : car.heading > Math.PI / 2 ? 'against' : 'with';
   let best: RoadLane | null = null;
@@ -109,152 +63,39 @@ export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: reado
   return true;
 }
 
-/** Ближайший зазор вдоль `flow` до машины в полосе `laneOffset` (с учётом игрока при встречном обгоне). */
-function gapInLaneAhead(
-  car: TrafficCar,
-  laneOffset: number,
-  flow: 1 | -1,
-  look: number,
-  includePlayer: boolean,
-  counts: (other: TrafficCar) => boolean = () => true
-): number | null {
-  let bestGap = look;
-  let found = false;
-  for (const other of G.trafficPool) {
-    if (
-      other === car ||
-      !other.active ||
-      other.roadId !== car.roadId ||
-      other.motoCrash ||
-      isKnockedOver(other.oncoming)
-    ) {
-      continue;
-    }
-    if (!counts(other)) continue;
-    if (Math.abs(other.lateralOffset - laneOffset) > SAME_LANE_M) continue;
-    const ahead = (other.roadS - car.roadS) * flow;
-    if (!(ahead > 0)) continue;
-    const gap = ahead - car.model.halfLength - other.model.halfLength;
-    if (gap < bestGap) {
-      bestGap = gap;
-      found = true;
-    }
-  }
-  if (includePlayer && car.s != null && G.started && !G.ended) {
-    const playerLat = G.roads.carry(G.laneOffset, car.s, G.playerS);
-    if (Math.abs(playerLat - laneOffset) < 2.1) {
-      const ahead = (G.playerS - car.s) * flow;
-      if (ahead > -4) {
-        const gap = Math.max(0, ahead - car.model.halfLength - 1.2);
-        if (gap < bestGap) {
-          bestGap = gap;
-          found = true;
-        }
-      }
-    }
-  }
-  return found ? bestGap : null;
-}
-
 /**
- * Обгон мотоцикла трафика: ищет свободную соседнюю полосу своего направления
- * (сначала левее — быстрее, затем правее). В двухполосном биоме «Горы»
- * (1 полоса в каждую сторону) может выйти на встречную полосу для обгона.
+ * Обгон мотоцикла трафика по соседней полосе своего направления (сначала левее —
+ * быстрее, затем правее), если там свободно и правда быстрее. На встречку не выезжает.
  */
-export function tryMotoOvertake(car: TrafficCar, oncoming: boolean, lanes: readonly RoadLane[]): boolean {
-  if (car.changingLane || car.motoOvertakeFlow != null) return false;
-  const flow: 1 | -1 = oncoming ? -1 : 1;
-  const dir = oncoming ? 'against' : 'with';
+export function tryMotoOvertake(
+  car: TrafficCar,
+  flow: 1 | -1,
+  lanes: readonly RoadLane[],
+  leaderKmh: number,
+  counts: (other: TrafficCar) => boolean
+): boolean {
+  const dir = flow < 0 ? 'against' : 'with';
   const core = lanes.filter((lane) => lane.direction === dir && lane.aux == null);
   const pos = core.findIndex((lane) => lane.index === car.laneIdx);
   if (pos < 0) return false;
   // Попутные сначала пробуют левую (быструю) полосу, встречные — ближайшую к центру/краю.
-  const order = oncoming ? [pos + 1, pos - 1] : [pos - 1, pos + 1];
+  const order = flow < 0 ? [pos + 1, pos - 1] : [pos - 1, pos + 1];
   for (const nextPos of order) {
     const alt = core[nextPos];
-    if (!alt) continue;
-    if (!laneFree(car, alt, lanes)) continue;
+    if (!alt || !laneFree(car, alt, lanes)) continue;
+    const there = leaderOf(
+      { roadId: car.roadId, roadS: car.roadS, lateralOffset: alt.offset, model: car.model },
+      flow,
+      undefined,
+      (other) => other !== car && counts(other)
+    );
+    if (!motoLaneIsFaster(trafficMotoSpeed(alt.speed), there?.car.speedKmh ?? null, leaderKmh)) continue;
     car.targetLaneIdx = alt.index;
     car.changingLane = true;
+    car.motoLaneHold = MOTO_LANE_HOLD_S;
     return true;
   }
-
-  // Двухполосный горный серпантин: пробуем обгон с выездом на встречку.
-  if (core.length === 1 && car.oncoming.phase === 'idle') {
-    const oppositeDir = oncoming ? 'with' : 'against';
-    const opposite = nearestCoreLane(lanes, car.lateralOffset, oppositeDir);
-    const oppositeFree = opposite != null && laneFree(car, opposite, lanes);
-    const oncomingGapM =
-      opposite != null
-        ? gapInLaneAhead(car, opposite.offset, flow, MOTO_ONCOMING_OVERTAKE_CLEAR_M + 20, flow < 0)
-        : null;
-    if (
-      canMotoOvertakeOncoming({
-        biomeId: biomeIdOf(car),
-        sameDirLaneCount: core.length,
-        hasOppositeLane: opposite != null,
-        oppositeLaneFree: oppositeFree,
-        oncomingGapM,
-      }) &&
-      opposite
-    ) {
-      car.motoOvertakeFlow = flow;
-      car.targetLaneIdx = opposite.index;
-      car.changingLane = true;
-      return true;
-    }
-  }
   return false;
-}
-
-/** Возврат мотоцикла трафика в родную полосу после обгона по встречке в «Горах». */
-export function updateMotoOncomingOvertake(car: TrafficCar, lanes: readonly RoadLane[], ownTargetKmh: number): void {
-  const flow = car.motoOvertakeFlow;
-  if (flow == null) return;
-  const homeDir = flow < 0 ? 'against' : 'with';
-  const here = lanes[car.laneIdx];
-  if (!car.changingLane && here && here.direction === homeDir) {
-    car.motoOvertakeFlow = null;
-    return;
-  }
-  if (car.changingLane) return;
-
-  const homeLane = nearestCoreLane(lanes, car.lateralOffset, homeDir);
-  if (!homeLane) {
-    car.motoOvertakeFlow = null;
-    return;
-  }
-
-  const homeLaneFree = laneFree(car, homeLane, lanes);
-  const homeSlowCarAheadM = gapInLaneAhead(
-    car,
-    homeLane.offset,
-    flow,
-    MOTO_OVERTAKE_GAP_M + 8,
-    false,
-    (other) => carFlowOf(other, lanes) === flow && other.speedKmh < ownTargetKmh - 2
-  );
-  const currentOffset = here ? here.offset : car.lateralOffset;
-  const oncomingThreatM = gapInLaneAhead(
-    car,
-    currentOffset,
-    flow,
-    MOTO_ONCOMING_OVERTAKE_CLEAR_M + 10,
-    flow < 0,
-    (other) => carFlowOf(other, lanes) !== flow
-  );
-
-  if (
-    shouldMotoReturnToHomeLane({
-      homeLaneFree,
-      homeSlowCarAheadM,
-      oncomingThreatM,
-      inMountainBiome: biomeIdOf(car) === 'mountain',
-    })
-  ) {
-    car.targetLaneIdx = homeLane.index;
-    car.changingLane = true;
-  }
 }
 
 /**
@@ -263,7 +104,7 @@ export function updateMotoOncomingOvertake(car: TrafficCar, lanes: readonly Road
  * к ходу: когда зазор клина открылся, в зазоре сеть тянет машину обратно к ходу.
  */
 export function considerExit(car: TrafficCar, lanes: readonly RoadLane[]): void {
-  if (!car.wantsExit || car.changingLane || car.ambulanceYield || car.motoOvertakeFlow != null) return;
+  if (!car.wantsExit || car.changingLane || car.ambulanceYield) return;
   const aux = lanes.find((lane) => lane.aux === 'decel');
   if (!aux) return;
   const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
@@ -303,7 +144,7 @@ export function considerMerge(car: TrafficCar, lanes: readonly RoadLane[]): bool
 export function holdForRepair(car: TrafficCar, oncoming: boolean, lanes: readonly RoadLane[]): void {
   car.repairQueued = false;
   const { site } = repair;
-  if (!site || oncoming || car.changingLane || car.motoOvertakeFlow != null) return;
+  if (!site || oncoming || car.changingLane) return;
   const { roadId, s: pitS, lat } = site.anchor;
   const inLane = (c: TrafficCar) => c.roadId === roadId && sameLaneOffset(c.lateralOffset, lat);
   if (!inLane(car) || car.roadS > pitS + 2 || car.roadS < pitS - 80) return;

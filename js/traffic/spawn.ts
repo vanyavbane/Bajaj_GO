@@ -117,7 +117,7 @@ function makeTrafficCar(
     repairQueued: false,
     motoCrash: null,
     motoLean: 0,
-    motoOvertakeFlow: null,
+    motoLaneHold: 0,
   };
 }
 
@@ -228,7 +228,7 @@ export function hide(car: TrafficCar): void {
   car.retiring = false;
   car.ambulanceYield = false;
   car.motoLean = 0;
-  car.motoOvertakeFlow = null;
+  car.motoLaneHold = 0;
   car.model.alertSprite.visible = false;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);

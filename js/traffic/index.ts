@@ -18,7 +18,6 @@ import { runStream } from '../engine/random.js';
 import { draftFromCar } from '../engine/ride/draft.js';
 import { stepDriverState } from '../engine/traffic/driver.js';
 import {
-  MOTO_OVERTAKE_BOOST_KMH,
   isTrafficMoto,
   shouldMotoCrashIntoLeader,
   shouldMotoOvertake,
@@ -45,7 +44,6 @@ import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import {
-  carFlowOf,
   considerExit,
   considerMerge,
   faceTraffic,
@@ -55,7 +53,6 @@ import {
   moveAlongNetwork,
   settleCarLane,
   tryMotoOvertake,
-  updateMotoOncomingOvertake,
 } from './drive.js';
 import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
@@ -148,13 +145,7 @@ function keepForBiome(car: TrafficCar, i: number, mask: Uint8Array): boolean {
 
 /** Один бросок 2% за жизнь машины, в момент входа в зону реакции: уйти от байка в сторону. */
 function reactToWrongWay(car: TrafficCar, lanes: readonly RoadLane[], ahead: number): void {
-  if (
-    car.changingLane ||
-    car.motoOvertakeFlow != null ||
-    car.oncoming.phase !== 'idle' ||
-    car.oncoming.rolled ||
-    !inReactionRange(ahead)
-  ) {
+  if (car.changingLane || car.oncoming.phase !== 'idle' || car.oncoming.rolled || !inReactionRange(ahead)) {
     return;
   }
   if (!rollOncoming(car.oncoming)) return;
@@ -189,44 +180,21 @@ function stepKnockedOver(car: TrafficCar, dt: number): boolean {
   return !over && !behind;
 }
 
-function laneSpeedOf(car: TrafficCar, lanes: readonly RoadLane[], flow: 1 | -1): number {
+function laneSpeedOf(car: TrafficCar, lanes: readonly RoadLane[]): number {
   if (car.model.type === 'qute_traffic') return QUTE_TRAFFIC_SPEED;
-  if (isTrafficMoto(car.model.type) && car.motoOvertakeFlow != null) {
-    const homeDir = flow < 0 ? 'against' : 'with';
-    const homeLane = lanes.find((l) => l.direction === homeDir && l.aux == null) ?? lanes[car.laneIdx];
-    const base = homeLane ? homeLane.speed : car.speedKmh;
-    return trafficMotoSpeed(base) + MOTO_OVERTAKE_BOOST_KMH;
-  }
   const lane = lanes[car.laneIdx];
   const speed = lane ? lane.speed : car.speedKmh;
   return isTrafficMoto(car.model.type) ? trafficMotoSpeed(speed) : speed;
 }
 
-/** Мотоцикл трафика въехал в машину впереди (или лоб в лоб на обгоне): байк и райдер падают. true — упал. */
-function crashIntoLeader(car: TrafficCar, ahead: Leader, flow: 1 | -1, headOn: boolean, frame: TrafficFrame): boolean {
+/** Мотоцикл трафика въехал в машину впереди: байк и райдер падают. true — упал. */
+function crashIntoLeader(car: TrafficCar, ahead: Leader, flow: 1 | -1, frame: TrafficFrame): boolean {
   if (frame.menuDemo || car.repairQueued || car.oncoming.phase !== 'idle') return false;
-  const effectiveLeaderSpeed = headOn ? -ahead.car.speedKmh : ahead.car.speedKmh;
-  if (!shouldMotoCrashIntoLeader(ahead.gap, car.speedKmh, effectiveLeaderSpeed)) return false;
+  if (!shouldMotoCrashIntoLeader(ahead.gap, car.speedKmh, ahead.car.speedKmh)) return false;
   if (distToBike(car, frame) >= 220) return false;
   const road = G.roads.net.get(car.roadId);
   placeOnNetwork(car.model.root, road, car.roadS, car.lateralOffset, 0, car.heading, 0, car.motoLean ?? 0);
   triggerMotoCrash(car, road, flow);
-  // Лобовое столкновение двух мотоциклов трафика: падают оба.
-  if (headOn && isTrafficMoto(ahead.car.model.type) && !ahead.car.motoCrash && G.roads.net.has(ahead.car.roadId)) {
-    const otherRoad = G.roads.net.get(ahead.car.roadId);
-    const otherFlow: 1 | -1 = flow === 1 ? -1 : 1;
-    placeOnNetwork(
-      ahead.car.model.root,
-      otherRoad,
-      ahead.car.roadS,
-      ahead.car.lateralOffset,
-      0,
-      ahead.car.heading,
-      0,
-      ahead.car.motoLean ?? 0
-    );
-    triggerMotoCrash(ahead.car, otherRoad, otherFlow);
-  }
   return true;
 }
 
@@ -250,23 +218,21 @@ function cruise(
   frame: TrafficFrame
 ): Cruise | null {
   const { dt, now } = frame;
-  const laneSpeed = laneSpeedOf(car, lanes, flow);
+  const laneSpeed = laneSpeedOf(car, lanes);
   // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
-  const ahead = leaderOf(car, flow, undefined, (other) => !isKnockedOver(other.oncoming) && !other.motoCrash);
-  const headOn = ahead != null && carFlowOf(ahead.car, lanes) !== flow;
+  const upright = (other: TrafficCar) => !isKnockedOver(other.oncoming) && !other.motoCrash;
+  const ahead = leaderOf(car, flow, undefined, upright);
 
   if (isTrafficMoto(car.model.type)) {
-    if (car.motoOvertakeFlow != null) {
-      updateMotoOncomingOvertake(car, lanes, laneSpeed);
-    } else if (ahead && !headOn) {
-      // Мотоцикл обгоняет медленную машину по свободной соседней (или встречной в «Горах») полосе.
-      const free = !car.changingLane && !car.repairQueued && !car.ambulanceYield;
-      if (free && shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)) tryMotoOvertake(car, flow < 0, lanes);
+    car.motoLaneHold = Math.max(0, car.motoLaneHold - dt);
+    // Мотоцикл обгоняет медленную машину по соседней полосе, иначе тормозит.
+    const free = !car.changingLane && !car.repairQueued && !car.ambulanceYield && car.motoLaneHold === 0;
+    if (ahead && free && shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)) {
+      tryMotoOvertake(car, flow, lanes, ahead.car.speedKmh, upright);
     }
-    if (ahead && crashIntoLeader(car, ahead, flow, headOn, frame)) return null;
+    if (ahead && crashIntoLeader(car, ahead, flow, frame)) return null;
   }
-  // При встречном обгоне не тормозим до нуля прямо на встречной полосе: либо успеваем вернуться, либо ДТП.
-  adjustSpeed(car, laneSpeed, headOn ? null : ahead, squeezed, dt);
+  adjustSpeed(car, laneSpeed, ahead, squeezed, dt);
 
   const wasFlashing = car.flashReactTimer > 0;
   const step = stepTrafficCar(car, dt, lanes, flow);
@@ -356,7 +322,7 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   if (isTrafficMoto(car.model.type) && car.flashReactTimer > 0) {
     car.flashReactTimer = 0;
     car.model.alertSprite.visible = false;
-    if (car.changingLane && car.motoOvertakeFlow == null) {
+    if (car.changingLane) {
       car.changingLane = false;
       car.targetLaneIdx = car.laneIdx;
     }
@@ -370,7 +336,7 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
     squeezed = considerMerge(car, lanes);
   }
   const facing = (!frozen && car.changingLane && lanes[car.targetLaneIdx]) || lanes[car.laneIdx];
-  const flow: 1 | -1 = car.motoOvertakeFlow ?? (facing?.direction === 'against' ? -1 : 1);
+  const flow: 1 | -1 = facing?.direction === 'against' ? -1 : 1;
   const oncoming = flow < 0;
 
   // Моргание — только визуал. Общий glow-материал не трогаем, меняем scale спрайтов.
