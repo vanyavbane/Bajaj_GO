@@ -11,7 +11,6 @@ import {
   repairCollision,
   repairMark,
   repairQueueCount,
-  repairQueueTargets,
   repairSiteClear,
   repairStopS,
   type RepairSiteInput,
@@ -32,7 +31,6 @@ const clear: RepairSiteInput = {
   structures: [],
   ramps: [],
   stops: [],
-  repairs: [],
 };
 const at = (s: number) => repairSiteClear(1000, { ...clear, junctionAt: (x) => Math.abs(x - s) < 1 });
 
@@ -57,15 +55,10 @@ assert(!repairSiteClear(1000, { ...clear, ramps: [{ s: 1040 }] }), 'трампл
 assert(repairSiteClear(1000, { ...clear, ramps: [{ s: 1060 }] }), 'далёкий трамплин не мешает');
 assert(!repairSiteClear(1000, { ...clear, stops: [{ s: 960 }] }), 'остановка рядом не проходит');
 assert(repairSiteClear(1000, { ...clear, stops: [{ s: 940 }] }), 'далёкая остановка не мешает');
-assert(!repairSiteClear(1000, { ...clear, repairs: [{ s: 1100, active: true }] }), 'второй ремонт рядом не проходит');
-assert(repairSiteClear(1000, { ...clear, repairs: [{ s: 1100, active: false }] }), 'неактивный ремонт не мешает');
 
 assert(Math.abs(repairStopS(1000, 8) - 992) < 1e-9, 'первая машина в 4 м от края');
 assert(Math.abs(repairStopS(1000, 8, 3) - 968) < 1e-9, 'четвёртая машина через 8 м');
 assert(repairQueueCount(0) === 3 && repairQueueCount(0.99) === 5, 'очередь из 3–5 машин');
-const queue = repairQueueTargets(1000, 8, 3, 4);
-assert(queue.length === 4 && queue.every((car) => car.laneIdx === 3), 'очередь стоит в полосе ремонта');
-assert(Math.abs(queue[3].s - 968) < 1e-9, 'очередь не скучивается');
 
 assert(repairCollision(1000, 3, 1000, 3, 8, 2), 'попадание в яму');
 assert(repairCollision(1004, 3, 1000, 3, 8, 2), 'метр запаса по ходу входит в зону');

@@ -27,7 +27,7 @@ import {
   createAmbulanceState,
   stepAmbulance,
 } from '../engine/traffic/ambulance.js';
-import { beginKnockedTumble } from '../engine/traffic/oncoming.js';
+import { beginKnockedTumble, isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.js';
 import { G } from '../state.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
@@ -35,13 +35,13 @@ import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { selectedBike } from '../catalog.js';
 import { placeOnNetwork } from '../road.js';
 import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
-import { isKnockedOver } from '../engine/traffic/oncoming.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
 
 const BLOCK_LOOK_M = 34;
 const LANE_CHANGE_SPEED = 3.4;
+const PULL_OVER_SPEED = 1.8;
 const SHOULDER_OFFSET_M = 1.1;
 const PLAYER_CORRIDOR_M = 80;
 const LIGHTS_OFF = { left: 0, right: 0 };
@@ -101,18 +101,13 @@ function isLaneClear(
   return true;
 }
 
-function settleLane(a: Ambulance, lanes: RoadLane[]): boolean {
-  const here = lanes.find((lane) => lane.index === a.laneIdx);
-  if (!here || (a.changingLane && !lanes.some((lane) => lane.index === a.targetLaneIdx))) {
-    const pick = pickLane(lanes, a.lateralOffset);
-    if (!pick) return false;
-    a.laneIdx = pick.index;
-    a.targetLaneIdx = pick.index;
-    a.lateralOffset = pick.offset;
-    a.changingLane = false;
-    a.steerAngle = 0;
-  }
-  return true;
+/** Полоса, ближайшая к месту скорой: доезжает до неё плавно. */
+function takeNearestLane(a: Ambulance, lanes: RoadLane[]): void {
+  const lane = pickLane(lanes, a.lateralOffset);
+  if (!lane) return;
+  a.laneIdx = lane.index;
+  a.targetLaneIdx = lane.index;
+  a.changingLane = false;
 }
 
 function tryChangeLane(a: Ambulance, lanes: RoadLane[]): boolean {
@@ -140,8 +135,8 @@ function knockBlocker(car: TrafficCar): void {
   car.changingLane = false;
   car.targetLaneIdx = car.laneIdx;
   car.ambulanceYield = false;
-  if (car.model.alertSprite) car.model.alertSprite.visible = false;
-  if (car.model.blinkers) for (const blinker of car.model.blinkers) blinker.visible = false;
+  car.model.alertSprite.visible = false;
+  for (const blinker of car.model.blinkers ?? []) blinker.visible = false;
 }
 
 /** Трафик впереди на полосе скорой просит соседнюю попутную полосу. */
@@ -179,6 +174,13 @@ function syncSiren(a: Ambulance, want: boolean): void {
     setSirenActive(false);
     a.sirenOn = false;
   }
+}
+
+/** Пауза и окна: сирена молчит, мигалки не горят. Продолжится со следующего кадра. */
+export function pauseAmbulance(): void {
+  if (!amb) return;
+  syncSiren(amb, false);
+  setBeaconGlow(amb.model, LIGHTS_OFF);
 }
 
 export function resetAmbulance(): void {
@@ -234,37 +236,18 @@ export function startAmbulance(): void {
   amb.sirenOn = startSiren();
 }
 
+/** Держит скорую на оси её полосы (ось плывёт на смене биома), а при остановке — у обочины. */
 function steerAmbulance(a: Ambulance, lanes: RoadLane[], dt: number): void {
-  const phase = a.state.phase;
-  // Цель по полосе: крайняя правая попутная, при остановке — её обочина.
-  if (phase === 'stopping' || phase === 'lingering') {
-    const here = lanes.find((lane) => lane.index === a.laneIdx) || pickLane(lanes, a.lateralOffset);
-    if (here) {
-      const diff = here.offset + SHOULDER_OFFSET_M - a.lateralOffset;
-      a.lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), 1.8 * dt);
-      a.steerAngle = clamp(diff * 0.2, -0.18, 0.18);
-    }
-    a.changingLane = false;
-    return;
-  }
-  if (!a.changingLane) {
-    a.steerAngle *= 0.86;
-    return;
-  }
-  const targetLane = lanes.find((lane) => lane.index === a.targetLaneIdx);
-  if (!targetLane) {
-    a.changingLane = false;
-    a.targetLaneIdx = a.laneIdx;
-    return;
-  }
-  const diff = targetLane.offset - a.lateralOffset;
-  a.lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), LANE_CHANGE_SPEED * dt);
+  const lane = lanes.find((item) => item.index === a.targetLaneIdx);
+  if (!lane) return;
+  const pullingOver = a.state.phase !== 'approach';
+  const diff = lane.offset + (pullingOver ? SHOULDER_OFFSET_M : 0) - a.lateralOffset;
+  const speed = pullingOver ? PULL_OVER_SPEED : LANE_CHANGE_SPEED;
+  a.lateralOffset += clamp(diff, -speed * dt, speed * dt);
   a.steerAngle = clamp(diff * 0.22, -0.3, 0.3);
   if (Math.abs(diff) < 0.06) {
-    a.lateralOffset = targetLane.offset;
-    a.laneIdx = targetLane.index;
+    a.laneIdx = lane.index;
     a.changingLane = false;
-    a.steerAngle = 0;
   }
 }
 
@@ -289,20 +272,16 @@ function targetAmbulanceSpeed(a: Ambulance, lanes: RoadLane[], dt: number): numb
 export function updateAmbulance(dt: number): boolean {
   const a = amb;
   if (!a) return false;
-  // Пауза, меню и модальное окно: симуляция и звук стоят, мигалки не мигают.
-  if (!G.started || G.ended || G.paused || G.uiModal) {
-    syncSiren(a, false);
-    setBeaconGlow(a.model, LIGHTS_OFF);
-    return false;
-  }
 
   askTrafficToYield(a);
   const road = roadOf(a.roadId);
   const lanes = road ? coreLanes(road, a.roadS) : [];
-  if (!road || !settleLane(a, lanes)) {
+  if (!road || !lanes.length) {
     resetAmbulance();
     return false;
   }
+  // Полоса кончилась — в ближайшую из оставшихся.
+  if (!lanes.some((lane) => lane.index === a.targetLaneIdx)) takeNearestLane(a, lanes);
 
   // Дорога скорой может на время выпасть из прогноза маршрута — узел,
   // развязка, смена биома. Это не конец: скорая продолжает ехать по сети.
@@ -317,15 +296,11 @@ export function updateAmbulance(dt: number): boolean {
   const move = worldMeters(a.speedKmh, dt);
   if (move > 0.001) {
     const moved = G.roads.net.advance({ roadId: a.roadId, s: a.roadS, lat: a.lateralOffset }, move);
-    if (moved.events.length) {
-      a.laneIdx = -1;
-      a.targetLaneIdx = -1;
-      a.changingLane = false;
-      a.steerAngle = 0;
-    }
     a.roadId = moved.ride.roadId;
     a.roadS = moved.ride.s;
     a.lateralOffset = moved.ride.lat;
+    // Другая дорога — другой счёт полос.
+    if (moved.events.length) takeNearestLane(a, coreLanes(G.roads.net.get(a.roadId), a.roadS));
     a.s = G.roads.odoOf(a.roadId, a.roadS);
     for (const wheel of a.model.wheels) wheel.rotation.x -= move / a.model.wheelRadius;
   }
@@ -334,7 +309,8 @@ export function updateAmbulance(dt: number): boolean {
   a.state = stepAmbulance(a.state, dt, move, a.speedKmh);
 
   // Байк задел скорую — смерть сразу, без окна лекарств и продолжения заезда.
-  if (a.s != null) {
+  let hit = false;
+  if (G.started && a.s != null) {
     const hitLat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
     if (
       ambulanceContact({
@@ -348,17 +324,19 @@ export function updateAmbulance(dt: number): boolean {
         playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
       })
     ) {
-      return true;
+      hit = true;
+      a.state = { ...a.state, phase: 'stopping' };
     }
   }
 
   // На остановке мигалки и сирена гаснут, объект ещё стоит 3–5 с.
   const lightsOn = a.state.phase === 'approach' || a.state.phase === 'stopping';
-  syncSiren(a, lightsOn && !G.paused && !G.uiModal);
+  syncSiren(a, lightsOn && G.started && !hit);
   setBeaconGlow(a.model, lightsOn ? ambulanceBeacon(a.state.beaconT) : LIGHTS_OFF);
 
   // Мягкий коридор: пока игрок позади скорой, lane-assist держит его в её полосе.
   if (
+    G.started &&
     lightsOn &&
     a.s != null &&
     G.playerS < a.s &&
@@ -385,7 +363,7 @@ export function updateAmbulance(dt: number): boolean {
     const p = a.model.root.position;
     if (Math.hypot(p.x - here.x, p.z - here.z) > 360) resetAmbulance();
   }
-  return false;
+  return hit;
 }
 
 /** Снимок для отладки и проверок: фаза, одометр, полоса и дистанция до байка. */

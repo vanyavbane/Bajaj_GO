@@ -8,6 +8,7 @@
  * объект виден, но для байка недосягаем.
  * ========================================================================= */
 import type * as THREE from 'three';
+import { G } from '../state.js';
 import type { Road } from '../engine/road/road.js';
 import { locate, odoOf } from './geometry.js';
 import { world } from './world.js';
@@ -48,4 +49,19 @@ export function placeAtAnchor(obj: THREE.Object3D, a: RoadAnchor | null | undefi
   if (!road || !a) return false;
   placeOnNetwork(obj, road, a.s, a.lat, height, yaw);
   return true;
+}
+
+/** Объект на дороге вне маршрута дальше этого от байка ушёл из вида, метры. */
+const STRANDED_M = 450;
+
+/**
+ * Где объект на якоре для байка: одометр (null — его дорога вне маршрута) и пора ли
+ * его убрать — остался позади дальше `behindM` или на дороге, куда байк не поехал.
+ */
+export function trackAnchor(a: RoadAnchor, behindM: number): { odo: number | null; stale: boolean } {
+  const odo = anchorOdo(a);
+  if (odo != null) return { odo, stale: odo < G.playerS - behindM };
+  const p = anchorPoint(a);
+  const bike = G.bikeRoot.position;
+  return { odo, stale: !p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M };
 }

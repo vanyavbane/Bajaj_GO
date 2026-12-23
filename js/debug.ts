@@ -27,7 +27,7 @@ import { setControlMode, setTiltInvert, setTiltSensitivity } from './controls/mo
 import { syncControlUi } from './controls/ui.js';
 import { resetTrafficVehicle } from './traffic/spawn.js';
 import { chooseGraphics, setGraphicsLoad } from './graphics.js';
-import { repairNextS, repairProgress, spawnRepair } from './repair/index.js';
+import { repairLeftM, spawnRepair } from './repair/index.js';
 import { restoreStats } from './economy/index.js';
 import { exitPool } from './economy/stops/index.js';
 import { frameProfile, renderFrame } from './render/frame.js';
@@ -117,16 +117,15 @@ export function initDebug(): void {
   }
 
   function repairSnapshot() {
-    const ev = repair.event;
+    const { site } = repair;
     return {
-      active: !!ev.active,
-      s: round(ev.s, 1),
-      laneIdx: ev.laneIdx,
-      length: round(ev.length, 1),
-      biome: ev.biome || '',
-      progress: round(repairProgress, 1),
-      next: round(repairNextS, 1),
-      queue: G.trafficPool ? G.trafficPool.filter((car) => car && car.repairQueued).length : 0,
+      active: !!site,
+      s: site?.s == null ? null : round(site.s, 1),
+      roadId: site?.anchor.roadId ?? null,
+      lat: site ? round(site.anchor.lat, 2) : null,
+      length: site ? round(site.length, 1) : null,
+      leftM: round(repairLeftM, 1),
+      queue: G.trafficPool.filter((car) => car.repairQueued).length,
     };
   }
 
@@ -161,7 +160,6 @@ export function initDebug(): void {
       },
       road: roadState(),
       repair: repairSnapshot(),
-      repairEvent: repairSnapshot(),
       audio: soundSnapshot(),
       interchange: interchangeState(),
       render: info
@@ -367,25 +365,20 @@ export function initDebug(): void {
     };
   }
 
-  /** Принудительный ремонт в заданной точке: s — центр зоны, не позиция байка. */
-  function forceRepair(options?: unknown) {
-    if (!G.started && startGame) startGame();
-    const opts = (options && typeof options === 'object' ? options : {}) as { s?: number; [k: string]: unknown };
-    const targetS = Number(opts.s);
-    if (Number.isFinite(targetS) && targetS > 0) G.playerS = Math.max(0, targetS - 200);
-    if (Number.isFinite(G.accidentCooldown)) G.accidentCooldown = 0;
-    const spawned = spawnRepair(opts);
-    return { spawned, ...repairSnapshot() };
+  /** Ремонт в точке `s` одометра (байк встаёт за 200 м до неё) или на первом свободном месте. */
+  function forceRepair(s?: number) {
+    if (!G.started) startGame();
+    if (s != null) G.playerS = Math.max(0, s - 200);
+    G.accidentCooldown = 0;
+    return { spawned: spawnRepair(s ?? G.playerS + 200), ...repairSnapshot() };
   }
 
   /** Ставит байка перед ямой, чтобы проверить объезд, ДТП или перелёт. */
   function repairApproach(offset = -20, lane?: number) {
-    const ev = repair.event;
-    if (!ev.active) return null;
-    const shift = Number(offset);
-    G.playerS = Math.max(0, ev.s + (Number.isFinite(shift) ? shift : -20));
-    if (lane != null && Number.isFinite(Number(lane))) G.laneOffset = Number(lane);
-    else G.laneOffset = ev.laneOffset;
+    const { site } = repair;
+    if (site?.s == null) return null;
+    G.playerS = Math.max(0, site.s + offset);
+    G.laneOffset = lane ?? site.anchor.lat;
     G.lateralVelocity = 0;
     G.slipDriftVel = 0;
     G.accidentCooldown = 0;

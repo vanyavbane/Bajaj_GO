@@ -1,8 +1,14 @@
-/** Ремонт дороги: текущий участок и пул площадок. Пишет repair/index.ts, читает трафик. */
-import type { RepairEvent, RepairSlot } from '../game-state.d.ts';
+/** Ремонт дороги: текущий участок. Пишет repair/index.ts, читает трафик. */
+import type { RoadAnchor } from '../roads/anchor.js';
 
-export function noRepair(): RepairEvent {
-  return { active: false, s: 0, laneIdx: 0, length: 0, laneOffset: 0, biome: '' };
+export interface RepairSite {
+  /** Место на дороге: байк может свернуть на съезд, яма останется. */
+  anchor: RoadAnchor;
+  /** Одометр ямы; null — её дорога вне маршрута. */
+  s: number | null;
+  length: number;
+  /** Байк уже попал в эту яму: второй раз она не бьёт. */
+  hit: boolean;
 }
 
-export const repair: { event: RepairEvent; pool: RepairSlot[] } = { event: noRepair(), pool: [] };
+export const repair: { site: RepairSite | null } = { site: null };

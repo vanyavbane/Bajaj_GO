@@ -233,36 +233,6 @@ export interface TrafficCar {
 
 /** Активный участок дорожных работ. */
 /** Параметры ремонта для отладки: точная точка, полоса и длина зоны. */
-export interface RepairSpawnOptions {
-  s?: number;
-  laneIdx?: number;
-  length?: number;
-  force?: boolean;
-}
-
-export interface RepairEvent {
-  active: boolean;
-  s: number;
-  laneIdx: number;
-  length: number;
-  laneOffset: number;
-  biome: string;
-}
-
-/** Переиспользуемая модель ремонта: дальний LOD, ближняя сцена и анимация. */
-export interface RepairSlot {
-  group: THREE.Group;
-  far: THREE.Group;
-  near: THREE.Group;
-  workers: Array<{ head: THREE.Object3D; arm: THREE.Object3D }>;
-  digger: { boom: THREE.Object3D; bucket: THREE.Object3D };
-  active: boolean;
-  s: number;
-  laneIdx: number;
-  lateralOffset: number;
-  length: number;
-}
-
 interface DecorSiteBase {
   /** Номер слота обочины из 24: щит и портал встают на точку со своим номером. */
   idx: number;

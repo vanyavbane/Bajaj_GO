@@ -1,3 +1,4 @@
+import { setDryRoadEnv } from './weather.js';
 import * as THREE from 'three';
 import { applyBodycamValue } from './engine/graphics/bodycam.js';
 import {
@@ -111,8 +112,7 @@ export function applyGraphics(): void {
   const boost = draw.reflectionMode === 'pmrem' ? 1.25 : draw.reflectionMode === 'static' ? 1 : 0.65;
   const envMul = Math.max(0, (draw.envIntensity ?? 100) / 100);
   const roadEnv = (G.graphics.reflections ? (crisp ? 1.15 : 0.7) * boost : 0.45) * envMul;
-  G.M.road.envMapIntensity = roadEnv;
-  G.M.road.userData.baseEnvIntensity = roadEnv;
+  setDryRoadEnv(roadEnv);
   G.M.chrome.envMapIntensity = (G.graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8) * envMul;
   G.M.glass.envMapIntensity = (G.graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85) * envMul;
 
