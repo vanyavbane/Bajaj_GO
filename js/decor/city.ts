@@ -1,7 +1,7 @@
 /* =========================================================================
  * ДЕКОР: ГОРОД И МКАД — ДОМА, ФОНАРИ, ДЕРЕВЬЯ
  * -------------------------------------------------------------------------
- * Ставятся кусками дороги (builders.ts) по сетке SLOT_M метров s самой
+ * Ставятся кусками дороги (builders.ts) по сетке ROADSIDE_STEP_M метров s самой
  * дороги: на каждом шаге по фонарю и дому с каждой стороны, на чётных — дерево
  * у левого дома. Модели те же, что у прежних слотов обочины, и номер модели —
  * тот же номер шага по кругу из 24, поэтому прямая дорога выглядит как раньше.
@@ -11,14 +11,14 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { HOUSES_PRESENT } from '../engine/world/decor.js';
+import { ROADSIDE_STEP_M } from '../engine/world/overpass.js';
 import { decorBuilders } from './builders.js';
 
-const SLOT_M = 20;
 const VARIANTS = 24;
 const HOUSE_WANT_M = 12;
 const LAMP_GAP_M = 0.8;
 /** Дерево — посередине промежутка между домами. */
-const TREE_GAP_M = SLOT_M / 2;
+const TREE_GAP_M = ROADSIDE_STEP_M / 2;
 
 interface BuildingVariant {
   group: THREE.Group;
@@ -71,9 +71,9 @@ export function initCityDecor(models: CityModels, treeMats: THREE.Material[]): v
   const head = new THREE.Vector3();
 
   decorBuilders.push(function* ({ rp, from, to, group, lamps: lampPoints }) {
-    for (let k = Math.ceil(from / SLOT_M); k * SLOT_M < to; k++) {
+    for (let k = Math.ceil(from / ROADSIDE_STEP_M); k * ROADSIDE_STEP_M < to; k++) {
       yield;
-      const s = k * SLOT_M;
+      const s = k * ROADSIDE_STEP_M;
       const city = rp.city(s);
       const mw = rp.mkad(s);
       const infra = Math.max(city, mw);

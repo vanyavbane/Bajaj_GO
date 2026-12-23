@@ -5,6 +5,7 @@
  * на новый заезд и аварийная АЗС при пустом баке.
  * ========================================================================= */
 import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
+import { signShift } from '../../engine/world/overpass.js';
 import { outerLane } from '../../engine/road/lanes.js';
 import { G } from '../../state.js';
 import {
@@ -77,11 +78,19 @@ export function seatStop(e: ExitStop, odo: number): boolean {
 /** Ближе этого к другой остановке не встаём, м: иначе щиты и зоны лягут друг на друга. */
 const STOP_CLEARANCE_M = 200;
 
+/** Щит остановки стоит на столько раньше её точки, метры (models.ts). */
+const SIGN_BACK_M = 5.5;
+
+/** Точка не раньше `odo`, где щит остановки не входит в дом, рекламу или мост. */
+function betweenHouses(odo: number): number {
+  return odo + signShift(G.roads.locate(odo).s - SIGN_BACK_M);
+}
+
 /** Ближайшее место для `e` не раньше `odo`: вне развязки (там полоса торможения и съезд) и не вплотную к другой. */
 export function clearStopS(odo: number, e: ExitStop): number {
   const taken = (s: number) => exitPool.some((o) => o !== e && Math.abs(stopPlace(o) - s) < STOP_CLEARANCE_M);
-  let s = odo;
-  for (let tries = 0; tries < 25 && (G.roads.nearJunction(s, 80) || taken(s)); tries++) s += 120;
+  let s = betweenHouses(odo);
+  for (let tries = 0; tries < 25 && (G.roads.nearJunction(s, 80) || taken(s)); tries++) s = betweenHouses(s + 120);
   return s;
 }
 
@@ -159,5 +168,5 @@ export function spawnEmergencyFuelStop(): void {
   best.type = 'fuel';
   best.used = false;
   updateExitSign(best);
-  seatStop(best, G.playerS + 70);
+  seatStop(best, betweenHouses(G.playerS + 70));
 }
