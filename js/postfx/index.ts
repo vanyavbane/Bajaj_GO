@@ -4,23 +4,17 @@
  * Порядок рендера:
  *   Мир и мотоцикл в один буфер (sceneBuffers.ts; глубина общая)
  *   → яркость → HDR+ → свечение → резкость → лучи солнца → размытие →
- *   бодикам → FXAA → OutputPass.
+ *   бодикам → FXAA. Проходы гоняет chain.ts: последний включённый пишет на экран.
  *   Размытие и лучи не трогают пиксели байка. HUD — HTML.
  *
- * Важно: при рендере в render target (EffectComposer) three не применяет
- * tone mapping — его делает только OutputPass (финальный проход в canvas),
- * поэтому цветовая цепочка не удваивается.
+ * Важно: при рендере в буфер three не применяет tone mapping — его делает только
+ * проход, который пишет на экран, поэтому цветовая цепочка не удваивается.
  *
  * Яркость, HDR+ и резкость настраивает graphics.ts при смене настроек,
  * остальные пасы — updatePasses каждый кадр.
  * ========================================================================= */
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { selectedBike } from '../catalog.js';
 import { clamp } from '../engine/math.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
@@ -30,6 +24,8 @@ import { sunLight } from '../sky.js';
 import { G } from '../state.js';
 import { BodycamPass } from './bodycam.js';
 import { BrightnessPass } from './brightness.js';
+import { PassChain } from './chain.js';
+import { FxaaPass } from './fxaa.js';
 import { GodRaysPass } from './godRays.js';
 import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
@@ -58,12 +54,21 @@ class PostFx {
   readonly hdrPlusPass = new HDRPlusPass();
   readonly sharpenPass = new SharpenPass();
   private readonly buffers = new SceneBuffers();
-  private readonly composer = new EffectComposer(G.renderer);
   private readonly bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.26, 0.55, 0.82);
   private readonly godRaysPass = new GodRaysPass();
   private readonly motionBlurPass = new MotionBlurPass();
   private readonly bodycamPass = new BodycamPass();
-  private readonly fxaaPass = new ShaderPass(FXAAShader);
+  private readonly fxaaPass = new FxaaPass();
+  private readonly chain = new PassChain(this.buffers.scene, [
+    this.brightnessPass,
+    this.hdrPlusPass,
+    this.bloomPass,
+    this.sharpenPass,
+    this.godRaysPass,
+    this.motionBlurPass,
+    this.bodycamPass,
+    this.fxaaPass,
+  ]);
   /** В буфере сцены есть кадр: на паузе его можно не перерисовывать. */
   private sceneReady = false;
   /** Замер (js/perf/): кадр без единого эффекта, шейдеры при этом те же. */
@@ -75,20 +80,6 @@ class PostFx {
     const mask = this.buffers.mask.texture;
     this.motionBlurPass.uniforms.tMask.value = mask;
     this.godRaysPass.compositeMaterial.uniforms.tMask.value = mask;
-    for (const pass of [
-      new TexturePass(this.buffers.scene.texture),
-      this.brightnessPass,
-      this.hdrPlusPass,
-      this.bloomPass,
-      this.sharpenPass,
-      this.godRaysPass,
-      this.motionBlurPass,
-      this.bodycamPass,
-      this.fxaaPass,
-      new OutputPass(),
-    ]) {
-      this.composer.addPass(pass);
-    }
   }
 
   /** Цель основного прохода: ключ шейдера зависит от неё, прогрев компилирует в неё же. */
@@ -98,20 +89,15 @@ class PostFx {
 
   /** Эффекты: всё между кадром сцены и выводом на экран. */
   get effects() {
-    return this.composer.passes.slice(1, -1);
+    return this.chain.passes;
   }
 
   /** Буферы и пасы под новый размер окна и DPR. */
   applySize(): void {
     this.sceneReady = false;
-    const { composer } = this;
-    composer.setPixelRatio(G.renderer.getPixelRatio());
-    composer.setSize(innerWidth, innerHeight);
-    const { width, height } = composer.renderTarget1;
+    const { x: width, y: height } = G.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.buffers.setSize(width, height);
-    this.bloomPass.setSize(width, height);
-    this.bodycamPass.setSize(width, height);
-    this.fxaaPass.material.uniforms.resolution.value.set(1 / width, 1 / height);
+    this.chain.setSize(width, height);
   }
 
   /** Уровень регулятора 1 / 0.5 / 0 (render/governor.ts) смягчает дорогие эффекты. */
@@ -164,25 +150,13 @@ class PostFx {
       if (this.godRaysPass.enabled || this.motionBlurPass.enabled) this.buffers.drawBikeMask();
       this.sceneReady = true;
     }
-    this.composer.render();
+    this.chain.render(G.renderer);
   }
 
-  /**
-   * Прогрев: все пасы один раз включены и прогнаны, чтобы их шейдеры
-   * скомпилировались при загрузке, а не на первом кадре заезда (размытие
-   * включается от скорости, лучи — от солнца: раньше это был фриз в езде).
-   */
+  /** Прогрев: шейдеры всех проходов и маски байка собираются при загрузке, а не в езде. */
   warmUp(): void {
-    const { passes } = this.composer;
-    const was = passes.map((pass) => pass.enabled);
-    try {
-      for (const pass of passes) pass.enabled = true;
-      this.composer.render(0);
-    } finally {
-      passes.forEach((pass, i) => {
-        pass.enabled = was[i] ?? true;
-      });
-    }
+    this.buffers.drawBikeMask();
+    this.chain.warmUp(G.renderer);
   }
 }
 
