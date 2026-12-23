@@ -33,6 +33,16 @@ export function stopLane(s: number): number {
 /** Остановка вне маршрута: для игры её нет (одометр далеко позади). */
 export const OFF_ROUTE_S = -1e9;
 
+/** Остановка ждёт места в точке odo: на дороге её пока нет. */
+function waitAt(e: ExitStop, odo: number): false {
+  e.anchor = null;
+  e.pendingS = odo;
+  e.s = OFF_ROUTE_S;
+  e.group.visible = false;
+  e.marker.visible = false;
+  return false;
+}
+
 /**
  * Ставит остановку на дорогу маршрута в точке odo: щит у обочины и зона в
  * крайней попутной полосе — якоря на дороге (G.roads.anchorAt). Дальше
@@ -40,29 +50,17 @@ export const OFF_ROUTE_S = -1e9;
  * За концом известной дороги не встаёт (false): ждёт, пока сеть дорастёт.
  */
 export function seatStop(e: ExitStop, odo: number): boolean {
+  // Сначала — известна ли дорога: за её концом биом ещё не настоящий, и остановка
+  // убегала бы от тоннеля на километры вперёд.
+  const at = G.roads.locate(odo);
+  if (at.s > at.road.to) return waitAt(e, odo);
   // Тоннель/запрещённые биомы: POI не ставим, откладываем вперёд.
-  if (!G.roads.poiAllowed(odo)) {
-    e.anchor = null;
-    e.pendingS = odo + 80;
-    e.s = OFF_ROUTE_S;
-    e.group.visible = false;
-    e.marker.visible = false;
-    return false;
-  }
+  if (!G.roads.poiAllowed(odo)) return waitAt(e, odo + 80);
   // Остановка могла ждать места или переехать вперёд: проверяем биом уже
   // в точке установки, а не только там, где тип выбирали.
   if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(odo)) {
     e.type = randomRestaurantType();
     updateExitSign(e);
-  }
-  const at = G.roads.locate(odo);
-  if (at.s > at.road.to) {
-    e.anchor = null;
-    e.pendingS = odo;
-    e.s = OFF_ROUTE_S;
-    e.group.visible = false;
-    e.marker.visible = false;
-    return false;
   }
   const zoneOdo = odo - EXIT_ZONE_OFFSET;
   e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, 1) + 3.1);
@@ -76,15 +74,29 @@ export function seatStop(e: ExitStop, odo: number): boolean {
   return true;
 }
 
-/** Ближайшее место не раньше `odo` вне развязки: там полоса торможения и съезд. */
-export function clearStopS(odo: number): number {
+/** Ближе этого к другой остановке не встаём, м: иначе щиты и зоны лягут друг на друга. */
+const STOP_CLEARANCE_M = 200;
+
+/** Ближайшее место для `e` не раньше `odo`: вне развязки (там полоса торможения и съезд) и не вплотную к другой. */
+export function clearStopS(odo: number, e: ExitStop): number {
+  const taken = (s: number) => exitPool.some((o) => o !== e && Math.abs(stopPlace(o) - s) < STOP_CLEARANCE_M);
   let s = odo;
-  for (let tries = 0; tries < 25 && G.roads.nearJunction(s, 80); tries++) s += 120;
+  for (let tries = 0; tries < 25 && (G.roads.nearJunction(s, 80) || taken(s)); tries++) s += 120;
   return s;
 }
 
+/** Где остановка стоит или встанет, когда дорога туда дорастёт. */
+export function stopPlace(e: ExitStop): number {
+  return e.pendingS ?? e.s;
+}
+
+/** Типы впереди. Ждущие места тоже считаются: иначе следующая повторит их тип. */
+function typesAhead(): ExitType[] {
+  return exitPool.filter((e) => stopPlace(e) > G.playerS - 10).map((e) => e.type);
+}
+
 function randomRestaurantType(): RestaurantExitType {
-  const ahead = exitPool.filter((o) => o.s > G.playerS - 10).map((o) => o.type);
+  const ahead = typesAhead();
   const free = RESTAURANT_EXIT_TYPES.filter((t) => !ahead.includes(t));
   const pool = free.length ? free : RESTAURANT_EXIT_TYPES;
   return pool[Math.floor(stopsRandom() * pool.length)];
@@ -92,7 +104,7 @@ function randomRestaurantType(): RestaurantExitType {
 
 /** Приоритет: АЗС → больница (где биом разрешает) → ресторан (если нет заказа) → СТО → тюнинг. */
 export function chooseExitType(s = G.playerS + 600): ExitType {
-  const ahead = exitPool.filter((o) => o.s > G.playerS - 10).map((o) => o.type);
+  const ahead = typesAhead();
   if (!ahead.includes('fuel')) return 'fuel';
   if (G.roads.hospitalAllowed(s) && !ahead.includes(HOSPITAL_EXIT_TYPE)) return HOSPITAL_EXIT_TYPE;
   if (!eco.order && !ahead.some(isRestaurantExit)) return randomRestaurantType();
@@ -106,6 +118,11 @@ export function chooseExitType(s = G.playerS + 600): ExitType {
 
 /** Начало заезда: сервисы, больница (где можно) и рестораны впереди. */
 export function resetStops(): void {
+  // Места прошлого заезда новым не мешают.
+  for (const e of exitPool) {
+    e.pendingS = null;
+    e.s = OFF_ROUTE_S;
+  }
   let s = G.playerS + 360;
   const restOrder = RESTAURANT_EXIT_TYPES.slice().sort(() => stopsRandom() - 0.5);
   // Больница не встаёт в поле, горах и на вантовом мосту: там её место
@@ -114,8 +131,8 @@ export function resetStops(): void {
     ? ['fuel', HOSPITAL_EXIT_TYPE, 'sto', restOrder[0], 'tuning']
     : ['fuel', restOrder[0], 'sto', restOrder[1], 'tuning'];
   for (let i = 0; i < exitPool.length; i++) {
-    s = clearStopS(s);
     const e = exitPool[i];
+    s = clearStopS(s, e);
     let type = rotation[i % rotation.length];
     // Больница не встаёт в поле, горы или на вантовый мост: место остановки
     // может оказаться в запрещённом биоме уже после первого шага ротации.

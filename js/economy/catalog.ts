@@ -49,8 +49,8 @@ export const ORDER_MIN_TIME = 30;
 export const ORDER_MAX_TIME = 120;
 
 /** Расстояние между остановками на трассе, метры. */
-export const EXIT_MIN_GAP = 300;
-export const EXIT_MAX_GAP = 800;
+export const EXIT_MIN_GAP = 200;
+export const EXIT_MAX_GAP = 300;
 export const EXIT_COUNT = 5;
 
 /** Ресурс деталей, метры. Износ копится до трёх ресурсов. */
