@@ -78,6 +78,9 @@ interface BlankJump {
   height: number;
   vy: number;
   pitch: number;
+  /** Вращение сальто, рад/с, и начал ли его игрок в этом прыжке. */
+  spin: number;
+  flipping: boolean;
   startS: number;
   carsJumped: number;
   liveBonus: number;
@@ -104,6 +107,8 @@ function blankJumpState(): BlankJump {
     height: 0,
     vy: 0,
     pitch: 0,
+    spin: 0,
+    flipping: false,
     startS: 0,
     carsJumped: 0,
     liveBonus: 0,

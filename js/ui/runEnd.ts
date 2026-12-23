@@ -19,7 +19,7 @@ import { playSfx } from '../audio/sfx.js';
 import { stopRunSound } from '../audio/index.js';
 
 const RUN_HUD = ['hud', 'tp-hud', 'controls'];
-const RUN_BADGES = ['jump-live', 'badge-beam', 'badge-oncoming'];
+const RUN_BADGES = ['jump-live', 'stunt-live', 'badge-beam', 'badge-oncoming'];
 
 /** Замедление и плашки прошлого заезда. Погода и скорая остаются: после удара сцена ещё живёт. */
 export function clearRunEffects(): void {

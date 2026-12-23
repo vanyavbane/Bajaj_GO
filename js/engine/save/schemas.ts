@@ -79,6 +79,8 @@ export interface PlayerStats {
   flightDistanceM: number;
   wheelieDistanceM: number;
   stoppieDistanceM: number;
+  /** Сальто с приземлением на колёса. */
+  flips: number;
   /** Метры в тоннелях. */
   tunnelDistanceM: number;
   maxCombo: number;
@@ -101,6 +103,7 @@ export const PlayerStatsSave = v.object({
   flightDistanceM: counter,
   wheelieDistanceM: counter,
   stoppieDistanceM: counter,
+  flips: counter,
   tunnelDistanceM: counter,
   maxCombo: counter,
   maxSpeedKmh: counter,

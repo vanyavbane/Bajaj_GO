@@ -2,7 +2,7 @@
  * ЭКОНОМИКА: ОСТАНОВКИ НА ТРАССЕ
  * -------------------------------------------------------------------------
  * Пять остановок (АЗС, СТО, тюнинг, рестораны) переиспользуются: ушедшая
- * назад переносится вперёд на 300–800 м. Остановка стоит на дороге (якорь),
+ * назад переносится вперёд на 200–300 м. Остановка стоит на дороге (якорь),
  * а не на маршруте: ушёл байк на съезд — она остаётся на прямом шоссе. У каждой щит у обочины и светящаяся
  * зона в крайней попутной полосе. Медленнее 50 км/ч через зону — открывается
  * меню остановки (onStopEntered). В развязку остановка не встаёт.
@@ -24,7 +24,7 @@ import { trackAnchor } from '../../roads/anchor.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
-import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane } from './placement.js';
+import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane, stopPlace } from './placement.js';
 import { runStream } from '../../engine/random.js';
 import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { clamp } from '../../engine/math.js';
@@ -49,17 +49,17 @@ export function updateStops(dt = 0): void {
   const glow = getExitGlowLevel();
 
   let maxS = G.playerS;
-  for (const e of exitPool) if (e.s > maxS) maxS = e.s;
+  for (const e of exitPool) maxS = Math.max(maxS, stopPlace(e));
 
   for (const e of exitPool) {
     // Ждёт места: дорога там, куда она встаёт, ещё не известна.
     if (!e.anchor) {
-      if (e.pendingS == null || !seatStop(e, e.pendingS)) continue;
+      if (e.pendingS == null || !seatStop(e, clearStopS(e.pendingS, e))) continue;
     }
     if (!e.anchor) continue;
     const { odo, stale } = trackAnchor(e.anchor, 50);
     if (stale) {
-      maxS = clearStopS(maxS + EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP));
+      maxS = clearStopS(maxS + EXIT_MIN_GAP + stopsRandom() * (EXIT_MAX_GAP - EXIT_MIN_GAP), e);
       e.type = chooseExitType(maxS);
       e.used = false;
       e.zoneFlash = 0;
@@ -71,7 +71,7 @@ export function updateStops(dt = 0): void {
       // Развязку впереди сеть кладёт позже, чем встала остановка: если та
       // оказалась в развязке и ещё далеко, она переезжает дальше по маршруту.
       if (odo != null && odo - G.playerS > STOP_MOVE_AHEAD_M && G.roads.nearJunction(odo, 80)) {
-        if (!seatStop(e, clearStopS(odo))) continue;
+        if (!seatStop(e, clearStopS(odo, e))) continue;
       }
     }
     const zoneS = e.s - EXIT_ZONE_OFFSET;

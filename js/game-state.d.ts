@@ -105,6 +105,9 @@ export interface JumpState {
   height: number;
   vy: number;
   pitch: number;
+  /** Вращение сальто, рад/с, и начал ли его игрок в этом прыжке. */
+  spin: number;
+  flipping: boolean;
   startS: number;
   carsJumped: number;
   liveBonus: number;
