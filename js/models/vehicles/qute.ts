@@ -71,5 +71,11 @@ export function buildQute({
 
   b(loDetail, w, roof - 0.2, L, bodyMat, 0, (roof - 0.2) / 2 + 0.05, 0);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: 0.3 };
+  return {
+    halfWidth: halfW,
+    halfLength: halfL,
+    roofHeight: roof,
+    wheelRadius: 0.3,
+    door: { z: -0.285, len: 0.54, y: 0.68, height: 0.62, window: 0.45 },
+  };
 }

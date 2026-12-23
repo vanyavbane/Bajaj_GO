@@ -151,17 +151,19 @@ export function buildPassenger(
   b(hiDetail, w * 0.86, 0.1, cabLen * 0.98, bodyMat, 0, roof - 0.05, cabZ, true);
   roundedRoof(hiDetail, w * 0.86, roof - 0.1, cabLen * 0.94, cabZ, bodyMat, 2);
 
+  // Двери: передняя и задняя, одной длины.
+  const doorFront = Math.max(sideFront, cabinFront) + 0.03;
+  const doorLen = (Math.min(sideBack, cabinRear) - doorFront) / 2 - 0.03;
+  const doorH = belt - 0.42;
+  const doorY = (0.38 + belt) / 2;
   for (const side of [-1, 1]) {
     const px = side * w * 0.42;
     // A-, B-, C-стойки.
     b(hiDetail, 0.07, cabH, 0.11, bodyMat, px, belt + cabH / 2, cabinFront + 0.05);
     b(hiDetail, 0.07, cabH, 0.09, G.M.mattePlastic, px, belt + cabH / 2, cabZ);
     b(hiDetail, 0.07, cabH * 0.92, 0.11, bodyMat, px, belt + cabH / 2, cabinRear - 0.04);
-    // Двери: передняя и задняя.
-    const doorFront = Math.max(sideFront, cabinFront) + 0.03;
-    const doorLen = (Math.min(sideBack, cabinRear) - doorFront) / 2 - 0.03;
     for (const z of [doorFront + doorLen / 2, doorFront + doorLen * 1.5 + 0.03])
-      addDoor(hiDetail, side, halfW, z, doorLen, belt - 0.42, (0.38 + belt) / 2, bodyMat);
+      addDoor(hiDetail, side, halfW, z, doorLen, doorH, doorY, bodyMat);
     // Зеркало у передней стойки.
     addMirror(hiDetail, side, w * 0.43, belt + cabH * 0.62, cabinFront + 0.05, bodyMat, false);
     // Порог с накладкой и хром-полосой.
@@ -251,5 +253,11 @@ export function buildPassenger(
   b(loDetail, w, roof - 0.22, L * 0.98, bodyMat, 0, (roof - 0.22) / 2 + 0.05, 0);
   b(loDetail, w * 0.84, cabH + 0.08, cabLen, farGlassMat, 0, belt + cabH / 2, cabZ);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof + (style === 'taxi' ? 0.24 : 0), wheelRadius: r };
+  return {
+    halfWidth: halfW,
+    halfLength: halfL,
+    roofHeight: roof + (style === 'taxi' ? 0.24 : 0),
+    wheelRadius: r,
+    door: { z: doorFront + doorLen / 2, len: doorLen, y: doorY, height: doorH, window: cabH * 0.8 },
+  };
 }

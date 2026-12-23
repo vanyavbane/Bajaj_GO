@@ -1,5 +1,5 @@
 import { assert } from '../check.ts';
-import { classifyCarContact } from './contact.ts';
+import { classifyCarContact, hitsOpenDoor } from './contact.ts';
 
 const base = {
   airborne: false,
@@ -33,3 +33,14 @@ assert(
   classifyCarContact({ ...base, airborne: true, height: 1.2, dS: 1.0, dLat: 0.2 }) === 'overfly',
   'перелёт — overfly'
 );
+
+/* ---------- Открытая дверь ---------- */
+const door = { ahead: 0, closed: 0.5, beside: 0.5, reach: 0.8, top: 1.4 };
+const rider = { height: 0, speed: 100, halfWidth: 0.38, cooldown: 0 };
+assert(hitsOpenDoor(door, rider), 'байк у борта бьётся в дверь');
+assert(!hitsOpenDoor({ ...door, beside: 1.3 }, rider), 'мимо двери байк проезжает');
+assert(!hitsOpenDoor({ ...door, beside: -2.5 }, rider), 'с другой стороны машины двери нет');
+assert(!hitsOpenDoor({ ...door, reach: 0.1 }, rider), 'приоткрытая дверь не бьёт');
+assert(!hitsOpenDoor(door, { ...rider, height: 1.6 }), 'в прыжке байк выше двери');
+assert(hitsOpenDoor({ ...door, ahead: -5, closed: 5.6 }, rider), 'за длинный кадр дверь не проскочить');
+assert(!hitsOpenDoor({ ...door, ahead: -5 }, rider), 'позади дверь уже не бьёт');

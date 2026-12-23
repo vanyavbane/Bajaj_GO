@@ -28,6 +28,7 @@ import { simulateRun } from './ride.js';
 import { riderDirection, setFrameStats } from './state.js';
 import { applyWearToStats } from '../economy/store.js';
 import { updateDriverEvents } from '../traffic/driverEvents.js';
+import { updateSpeech } from '../traffic/speech.js';
 import { updateTraffic } from '../traffic/index.js';
 import { tickFeed } from '../effects/feed.js';
 import { tickJumpParticles } from '../effects/particles.js';
@@ -190,6 +191,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   if (updateAmbulance(dt)) crashGame(G.speed);
   updateTraffic(dt, now, profile.hitHalfWidthM);
   updateDriverEvents(dt, now, profile.hitHalfWidthM);
+  updateSpeech(dt);
   updateTrafficExhaust(dt, now);
   if (!draw) return;
   updateHud(now);

@@ -27,6 +27,7 @@ import { roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
 import { lanesOf } from './spawn.js';
+import { say } from './speech.js';
 
 const TRASH_POOL_SIZE = 9;
 const KETTLEBELL_POOL_SIZE = 3;
@@ -544,8 +545,14 @@ export function updateDriverEvents(dt: number, _now: number, playerHalfW: number
     if (!car.active || car.s == null || car.motoCrash || isKnockedOver(car.oncoming)) continue;
     const aheadM = car.s - G.playerS;
     const oncoming = isCarOncoming(car);
-    const action = rollRoadDriverAction(car.driver, { oncoming, aheadM });
-    if (action !== 'none') spawnFromCar(car, action, oncoming);
+    const action = rollRoadDriverAction(car.driver, {
+      oncoming,
+      aheadM,
+      doorSpeedKmh: car.model.door ? car.speedKmh : undefined,
+    });
+    if (action === 'none') continue;
+    say(car, action);
+    if (action !== 'door') spawnFromCar(car, action, oncoming);
   }
 
   const bikePos = G.bikeRoot.position;

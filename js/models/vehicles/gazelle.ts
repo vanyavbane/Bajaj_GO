@@ -163,5 +163,17 @@ export function buildGazelle(
   b(loDetail, w, 2.4, L * 0.96, bodyMat, 0, 1.4, 0);
   b(loDetail, w * 0.96, 0.8, 1.9, bodyMat, 0, 1.9, cabFront + 0.95);
 
-  return { halfWidth: halfW, halfLength: halfL, roofHeight: roof, wheelRadius: WHEEL_R };
+  return {
+    halfWidth: halfW,
+    halfLength: halfL,
+    roofHeight: roof,
+    wheelRadius: WHEEL_R,
+    door: {
+      z: cab.cabZ + 0.05,
+      len: 1.5,
+      y: 0.7 + (cab.cabTop - 0.78) / 2,
+      height: (cab.cabTop - 0.78) * 0.72,
+      window: 0,
+    },
+  };
 }

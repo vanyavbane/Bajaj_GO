@@ -11,6 +11,7 @@ import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
 import { plateMaterial } from '../plate.js';
 import { glowTex } from '../../scene.js';
+import { mergeStatic } from '../../mergeStatic.js';
 
 export let trafficGlowMat: THREE.SpriteMaterial;
 
@@ -20,6 +21,28 @@ export interface VehicleBounds {
   roofHeight: number;
   /** По нему крутятся колёса: оборот — это пройденная окружность. */
   wheelRadius: number;
+  /** Водительская дверь; у мотоцикла и автобуса её нет. */
+  door?: DoorSpec;
+}
+
+/** Где на левом борту водительская дверь: середина по длине и высоте, размеры, высота стекла над ней. */
+export interface DoorSpec {
+  z: number;
+  len: number;
+  y: number;
+  height: number;
+  window: number;
+}
+
+/** Открытая дверь: пока закрыта, скрыта — её рисует сам кузов. */
+export interface DriverDoor {
+  group: THREE.Group;
+  /** Петля у передней кромки. */
+  hinge: THREE.Group;
+  len: number;
+  /** Середина двери вдоль машины и верх над дорогой, метры. */
+  z: number;
+  top: number;
 }
 
 /** Что получает сборщик каждой машины: куда класть детали и что двигается отдельно. */
@@ -123,6 +146,11 @@ export const carGlassMat = new THREE.MeshStandardMaterial({
 });
 /** Стекло дальней модели: непрозрачное, поэтому склеивается с кузовом. */
 export const farGlassMat = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.3, metalness: 0.55 });
+const doorReflectorMat = new THREE.MeshStandardMaterial({
+  color: 0xff3b30,
+  emissive: 0xff2a1a,
+  emissiveIntensity: 1.4,
+});
 export const alertMat = new THREE.MeshBasicMaterial({ color: 0xffab00 });
 export const taxiSignMat = new THREE.MeshStandardMaterial({
   color: 0xffeb3b,
@@ -461,6 +489,29 @@ export function addDoor(
     b(parent, 0.4, 0.07, 0.4, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, opts.stepZ);
     b(parent, 0.06, 0.16, 0.4, G.M.metalDark, side * (halfW - 0.36), y - height / 2 - 0.05, opts.stepZ);
   }
+}
+
+/** Распахнутая дверь на петле и тёмный проём под ней. */
+export function buildDriverDoor(halfW: number, spec: DoorSpec, bodyMat: THREE.Material): DriverDoor {
+  const { z, len, y, height, window } = spec;
+  const group = new THREE.Group();
+  const hinge = new THREE.Group();
+  const x = -(halfW + 0.075);
+  b(group, 0.03, height + window, len, G.M.mattePlastic, x, y + window / 2, z);
+  hinge.position.set(x - 0.03, y, z - len / 2);
+  b(hinge, 0.07, height, len, bodyMat, 0, 0, len / 2);
+  b(hinge, 0.03, height * 0.8, len * 0.86, G.M.mattePlastic, 0.045, 0, len / 2);
+  b(hinge, 0.06, 0.05, len * 0.4, G.M.chrome, 0.07, height * 0.12, len * 0.5);
+  if (window > 0) {
+    b(hinge, 0.04, window, len * 0.84, farGlassMat, 0, (height + window) / 2, len * 0.5);
+    b(hinge, 0.06, 0.05, len, bodyMat, 0, height / 2 + window, len / 2);
+  }
+  // Катафот изнутри смотрит назад, на байк: распахнутую дверь видно и ночью.
+  b(hinge, 0.02, 0.1, len * 0.5, doorReflectorMat, 0.07, -height * 0.25, len * 0.62);
+  mergeStatic(hinge, { palette: 'one' });
+  group.add(hinge);
+  group.visible = false;
+  return { group, hinge, len, z, top: y + height / 2 + window };
 }
 
 /** Зеркало на борту `side`; `halfW` — расстояние от середины машины до крепления. */

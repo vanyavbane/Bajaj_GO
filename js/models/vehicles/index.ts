@@ -17,8 +17,8 @@ import { isTrafficModel } from '../../engine/world/biomes.js';
 import type { TrafficModel } from '../../engine/world/biomeTypes.js';
 import { mergeStatic } from '../../mergeStatic.js';
 import { isPlate } from '../plate.js';
-import { addLodLights, alertMat, b, paint } from './kit.js';
-import type { VehicleBounds, VehicleKit } from './kit.js';
+import { addLodLights, alertMat, b, buildDriverDoor, paint } from './kit.js';
+import type { DriverDoor, VehicleBounds, VehicleKit } from './kit.js';
 import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
 import { buildGazelle } from './gazelle.js';
 import { buildKamaz } from './kamaz.js';
@@ -44,6 +44,7 @@ interface VehicleModel {
   wheelRadius: number;
   exhaust: THREE.Vector3[];
   driverSeat: THREE.Vector3;
+  door: DriverDoor | null;
   type: TrafficModel;
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
@@ -189,6 +190,9 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     addLodLights(loDetail, bounds.halfWidth, bounds.halfLength, lodLightY);
   }
 
+  const door = bounds.door ? buildDriverDoor(bounds.halfWidth, bounds.door, bodyMat) : null;
+  if (door) root.add(door.group);
+
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;
 
@@ -244,6 +248,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
     driverSeat: driverSeatPoint(type, bounds, moto),
+    door,
     type,
     ...(moto ?? {}),
   };

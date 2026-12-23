@@ -4,6 +4,7 @@
  * Мигалка и поворотники, пока машина реагирует на дальний свет; LOD вдали;
  * колёса и руль вблизи.
  * ========================================================================= */
+import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
@@ -89,4 +90,13 @@ export function showDetail(
     for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
     for (const fp of car.model.frontPivots) fp.rotation.y = -flow * car.steerAngle;
   }
+}
+
+/** Водительская дверь: закрытую рисует кузов, открытая — отдельный меш на петле. */
+export function poseDoor(car: TrafficCar): void {
+  const { door } = car.model;
+  if (!door) return;
+  const open = car.driver.doorAngle;
+  door.group.visible = open > 0;
+  door.hinge.rotation.y = -open * DRIVER_PARAMS.doorOpenRad;
 }
