@@ -1,0 +1,108 @@
+/* =========================================================================
+ * ЦИКЛ: ВИЛЛИ, СТОППИ И ЗАНОС В ЗАЕЗДЕ
+ * -------------------------------------------------------------------------
+ * Правила и баланс — engine/ride/stunts.ts. Здесь их видно и слышно: шкала
+ * баланса, раскачка у предела, очки за чистый трюк, удар колеса и переворот.
+ * ========================================================================= */
+import { playSfx } from '../audio/sfx.js';
+import { pushEvent } from '../effects/feed.js';
+import { meters, rubles } from '../engine/economy/money.js';
+import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
+import { type StuntEnd, balanceGauge, stepStunt } from '../engine/ride/stunts.js';
+import { type SlideState, noSlide, stepSlide } from '../engine/ride/slide.js';
+import { impulseLanding } from '../engine/ride/suspension.js';
+import { G } from '../state.js';
+import { crashGame } from '../ui/runEnd.js';
+
+const $ = G.$;
+const NAMES = { wheelie: 'Вилли', stoppie: 'Стоппи' } as const;
+/** Удар колеса о дорогу: столько скорости остаётся и столько секунд байк раскачивает. */
+const SLAM_KEEP = 0.8;
+const SLAM_WOBBLE_S = 0.5;
+/** Перебор, который байк вытянул сам, стоит дороже: и скорости, и раскачки. */
+const SAVE_KEEP = 0.6;
+const SAVE_WOBBLE_S = 1.1;
+/** Трюк дешевле этого — просто подскок: без плашки и очков. */
+const MIN_POINTS = 5;
+
+let inDanger = false;
+
+interface StuntControls {
+  gas: boolean;
+  brake: boolean;
+  maxSpeed: number;
+  profile: Readonly<VehicleHandlingProfile>;
+}
+
+export function advanceStunt(dt: number, controls: StuntControls): void {
+  G.stunt = stepStunt(G.stunt, { dt, speed: G.speed, airborne: G.jumpState.airborne, ...controls });
+  showBalance();
+  if (G.stunt.end) land(G.stunt.end);
+}
+
+/** Шкала баланса. За опасной чертой байк ещё и водит из стороны в сторону. */
+function showBalance(): void {
+  const gauge = balanceGauge(G.stunt);
+  const box = $('stunt-live');
+  if (box.hidden !== !gauge) box.hidden = !gauge;
+  const danger = !!gauge && gauge.at > gauge.danger;
+  if (danger && !inDanger && navigator.vibrate) navigator.vibrate(25);
+  if (danger !== inDanger) box.classList.toggle('danger', danger);
+  inDanger = danger;
+  if (!gauge) return;
+  if (danger) G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, 0.12);
+  box.style.setProperty('--at', `${(gauge.at * 100).toFixed(1)}%`);
+  box.style.setProperty('--sweet', `${(gauge.sweet * 100).toFixed(1)}%`);
+  box.style.setProperty('--danger', `${(gauge.danger * 100).toFixed(1)}%`);
+  const name = G.stunt.mode === 'stoppie' ? NAMES.stoppie : NAMES.wheelie;
+  const text = `${name} · ${meters(G.stunt.meters)} · +${rubles(Math.round(G.stunt.points))}`;
+  const label = $('stunt-live-text');
+  if (label.textContent !== text) label.textContent = text;
+}
+
+let slide: SlideState = noSlide();
+/** Непойманный занос бросает байк обратно: столько секунд раскачки. */
+const SNAP_WOBBLE_S = 0.45;
+
+export function resetSlide(): void {
+  slide = noSlide();
+}
+
+export function trackSlide(now: Parameters<typeof stepSlide>[1]): void {
+  const { state, end } = stepSlide(slide, now);
+  slide = state;
+  if (!end) return;
+  if (end.how === 'snap') G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, SNAP_WOBBLE_S);
+  if (end.points < MIN_POINTS) return;
+  G.score += end.points;
+  pushEvent({
+    kind: end.how === 'snap' ? 'hard' : 'land',
+    value: `+${rubles(end.points)}`,
+    label: `${end.how === 'caught' ? 'занос пойман' : 'занос'} · ${meters(end.meters)}`,
+    key: 'slide',
+  });
+}
+
+function land(end: StuntEnd): void {
+  if (end.how === 'flip') {
+    crashGame(G.speed);
+    return;
+  }
+  const saved = end.how === 'saved';
+  const slam = end.how === 'slam' || saved;
+  if (slam) {
+    G.speed *= saved ? SAVE_KEEP : SLAM_KEEP;
+    G.jumpState.wobbleTimer = saved ? SAVE_WOBBLE_S : SLAM_WOBBLE_S;
+    playSfx('jump_land');
+  }
+  if (!G.jumpState.airborne) G.suspension = impulseLanding(G.suspension, slam ? -8 : -3, slam);
+  if (saved) pushEvent({ kind: 'hard', value: 'Еле удержал', label: 'отпускай раньше' });
+  if (end.points < MIN_POINTS) return;
+  G.score += end.points;
+  pushEvent({
+    kind: slam ? 'hard' : 'land',
+    value: `+${rubles(end.points)}`,
+    label: `${slam ? 'удар колеса' : NAMES[end.mode].toLowerCase()} · ${meters(end.meters)}`,
+    long: end.points >= 100,
+  });
+}

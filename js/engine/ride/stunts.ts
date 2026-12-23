@@ -1,30 +1,94 @@
-/** Стоппи, вили, дрифт: конфиг, состояние и чистый шаг без DOM/Three. */
+/**
+ * Вилли, стоппи и дрифт. Без DOM и Three.js.
+ *
+ * Трюк начинает сам игрок: короткое нажатие и сразу второе с удержанием. Газ — вилли
+ * (у Qute Юры — дрифт), тормоз — стоппи. Дальше байк — перевёрнутый маятник: педаль
+ * поднимает колесо, без неё оно опускается. Держать надо у точки баланса. Первый перебор
+ * байк вытягивает сам, второй вскоре после него — переворот.
+ */
 
-import { runStream } from '../random.ts';
-import { type VehicleHandlingProfile, resolveVehicleProfile } from './chassis.ts';
+import { clamp } from '../math.ts';
+import { worldMeters } from './bike.ts';
+import type { VehicleHandlingProfile } from './chassis.ts';
 
-/** Случайность подсистемы «stunts»: свой поток от зерна заезда. */
-const stuntsRandom = runStream('stunts');
+/** Маятник одного трюка. Углы в радианах, ускорения в рад/с². */
+export interface BalanceTuning {
+  /** Угол, на котором колесо висит само. */
+  balance: number;
+  /** Дальше этого угла байк заметно раскачивает: пора отпускать педаль. */
+  danger: number;
+  /** Дальше этого — перебор: байк вытягивает сам или переворачивается. */
+  limit: number;
+  /** Скорость подъёма в момент старта, рад/с. */
+  kick: number;
+  /** Как сильно поднимает педаль. */
+  lift: number;
+  /** Как сильно тянет вниз вес: полностью внизу и ноль в точке баланса. */
+  weight: number;
+  /** Опускание без педали поверх веса: работает и за точкой баланса, поэтому спастись можно. */
+  settle: number;
+  /** Затухание, 1/с. */
+  damping: number;
+  /** Очки за метр в точке баланса. */
+  pointsPerM: number;
+}
+
+export const WHEELIE: Readonly<BalanceTuning> = {
+  balance: 0.62,
+  danger: 0.84,
+  limit: 1.1,
+  kick: 1,
+  lift: 2.2,
+  weight: 1.6,
+  settle: 0.9,
+  damping: 3,
+  pointsPerM: 0.15,
+};
+
+export const STOPPIE: Readonly<BalanceTuning> = {
+  balance: 0.52,
+  danger: 0.7,
+  limit: 0.95,
+  kick: 1,
+  lift: 2.3,
+  weight: 1.5,
+  settle: 1,
+  damping: 3,
+  pointsPerM: 0.8,
+};
+
 export const STUNT = {
-  STOPPIE_MIN_START_SPEED: 105,
-  STOPPIE_HOLD_SPEED: 40,
-  STOPPIE_BRAKE_MULTIPLIER: 1.5,
-  STOPPIE_CHANCE: 0.1,
-  STOPPIE_MAX_PITCH: -0.72,
-  STOPPIE_RISE_TIME: 0.55,
-  STOPPIE_FALL_TIME: 0.45,
+  /** Первое нажатие короче этого и пауза короче этой — двойное нажатие, с. */
+  TAP_S: 0.25,
+  GAP_S: 0.3,
 
-  WHEELIE_MIN_MAX_SPEED: 150,
-  WHEELIE_CHANCE: 0.3,
-  WHEELIE_AUTO_DROP_SPEED: 80,
-  WHEELIE_HOLD_MIN: 30,
-  WHEELIE_HOLD_MAX: 75,
-  WHEELIE_MAX_PITCH: 0.62,
-  WHEELIE_RISE_TIME: 0.95,
-  WHEELIE_FALL_TIME: 0.85,
+  /** Вилли: выше этой доли максималки мотору не хватает тяги поднять колесо. */
+  WHEELIE_START_FRAC: 0.75,
+  /** Какую часть тяги съедает скорость к максималке. */
+  WHEELIE_SPEED_FADE: 0.75,
   WHEELIE_STEER_SENSITIVITY: 0.58,
+  /** Противоположная педаль роняет колесо с таким ускорением, рад/с². */
+  DROP: 6,
+  /** Колесо упало быстрее этого, рад/с — удар: байк раскачивает, очков вдвое меньше. */
+  SLAM: 1.2,
 
-  DRIFT_CHANCE: 0.3,
+  /** Столько секунд после спасения байк ещё не успокоился: новый перебор — переворот. */
+  SHAKEN_S: 15,
+
+  STOPPIE_MIN_SPEED: 60,
+  /** Медленнее этого инерции нет: заднее колесо опускается само. */
+  STOPPIE_END_SPEED: 8,
+  /** На переднем колесе тормозит слабее, чтобы было что держать. */
+  STOPPIE_BRAKE_MULTIPLIER: 0.6,
+
+  /** Каждую секунду трюка байк резче на эту долю, но не больше NERVE_MAX. */
+  NERVE_PER_S: 0.18,
+  NERVE_MAX: 2.4,
+  /** И каждый метр дороже: за столько секунд цена удваивается, но не больше GREED_MAX раз. */
+  GREED_S: 8,
+  GREED_MAX: 3,
+
+  DRIFT_START_SPEED: 90,
   DRIFT_END_SPEED: 130,
   DRIFT_MAX_SLIP: 0.55,
   DRIFT_STEER_SENSITIVITY: 0.72,
@@ -34,37 +98,65 @@ export const STUNT = {
 
 type StuntMode = 'none' | 'stoppie' | 'wheelie' | 'drift';
 
+/** Педаль: сколько держат, сколько прошло с отпускания, было ли последнее нажатие коротким. */
+interface PedalTap {
+  down: boolean;
+  heldS: number;
+  sinceS: number;
+  short: boolean;
+}
+
+/** Чем кончился трюк: чисто, с ударом колеса о дорогу, еле спасся или перевернулся. */
+export interface StuntEnd {
+  mode: 'wheelie' | 'stoppie';
+  how: 'clean' | 'slam' | 'saved' | 'flip';
+  meters: number;
+  points: number;
+}
+
 export interface StuntState {
   mode: StuntMode;
-  phase: 'rise' | 'hold' | 'fall';
+  /** Наклон байка: >0 — переднее колесо вверх, <0 — заднее. */
   pitch: number;
+  /** Скорость подъёма колеса, рад/с: >0 — вверх в обоих трюках. */
+  rise: number;
+  /** Сколько длится трюк, с. */
+  timeS: number;
+  meters: number;
+  points: number;
+  /** Сколько секунд ещё помнится прошлый перебор. */
+  shakenS: number;
+  /** Занос дрифта и его дым, 0…1. */
   slip: number;
   smoke: number;
-  brakeRollDone: boolean;
-  startRollDone: boolean;
-  wasStopped: boolean;
-  wasBraking: boolean;
+  driftEnding: boolean;
+  gasTap: PedalTap;
+  brakeTap: PedalTap;
+  /** Только в шаге, где игрок попросил сальто: 1 — назад, −1 — вперёд. */
+  flip: -1 | 0 | 1;
+  /** Только в шаге, на котором трюк закончился. */
+  end: StuntEnd | null;
 }
+
+const restingPedal = (): PedalTap => ({ down: false, heldS: 0, sinceS: 99, short: false });
 
 export function blankStuntState(): StuntState {
   return {
     mode: 'none',
-    phase: 'rise',
     pitch: 0,
+    rise: 0,
+    timeS: 0,
+    meters: 0,
+    points: 0,
+    shakenS: 0,
     slip: 0,
     smoke: 0,
-    brakeRollDone: false,
-    startRollDone: false,
-    wasStopped: true,
-    wasBraking: false,
+    driftEnding: false,
+    gasTap: restingPedal(),
+    brakeTap: restingPedal(),
+    flip: 0,
+    end: null,
   };
-}
-
-interface StuntBike {
-  id: string;
-  maxSpeed: number; // effective max speed with tuning
-  vType: string;
-  variant?: string;
 }
 
 export interface StuntInput {
@@ -73,164 +165,145 @@ export interface StuntInput {
   gas: boolean;
   brake: boolean;
   airborne: boolean;
-  bike: StuntBike;
-  profile?: Readonly<VehicleHandlingProfile>;
-  rand?: () => number;
+  /** Максималка с тюнингом: от неё зависит, на какой скорости хватает тяги на вилли. */
+  maxSpeed: number;
+  profile: Readonly<VehicleHandlingProfile>;
 }
 
 function approach(cur: number, target: number, rate: number): number {
-  if (cur < target) return Math.min(target, cur + rate);
-  if (cur > target) return Math.max(target, cur - rate);
-  return cur;
+  return cur < target ? Math.min(target, cur + rate) : Math.max(target, cur - rate);
+}
+
+/** Шаг педали. `double` — это второе нажатие двойного. */
+function stepPedal(prev: PedalTap, down: boolean, dt: number): { tap: PedalTap; double: boolean } {
+  if (down && !prev.down) {
+    return { tap: { down, heldS: 0, sinceS: 0, short: false }, double: prev.short && prev.sinceS <= STUNT.GAP_S };
+  }
+  if (down) return { tap: { ...prev, heldS: prev.heldS + dt }, double: false };
+  if (prev.down) return { tap: { down, heldS: 0, sinceS: 0, short: prev.heldS <= STUNT.TAP_S }, double: false };
+  return { tap: { ...prev, sinceS: prev.sinceS + dt }, double: false };
+}
+
+/**
+ * Сальто просят тем же жестом, но первое нажатие может быть долгим: на трамплин
+ * въезжают с зажатым газом. Просто зажатая или впервые нажатая педаль не крутит.
+ */
+function flipAsked(prev: StuntState, { gas, brake, airborne, profile }: StuntInput): -1 | 0 | 1 {
+  if (!airborne || !profile.canWheelie) return 0;
+  const again = (tap: PedalTap, down: boolean) => down && !tap.down && tap.sinceS <= STUNT.GAP_S;
+  if (again(prev.gasTap, gas)) return 1;
+  return again(prev.brakeTap, brake) ? -1 : 0;
+}
+
+/** Какой трюк начинает двойное нажатие. */
+function stuntToStart(gasTwice: boolean, brakeTwice: boolean, input: StuntInput): StuntMode {
+  const { speed, maxSpeed, airborne, profile } = input;
+  if (airborne) return 'none';
+  if (gasTwice && profile.canDriftLaunch && speed < STUNT.DRIFT_START_SPEED) return 'drift';
+  if (gasTwice && profile.canWheelie && speed < maxSpeed * STUNT.WHEELIE_START_FRAC) return 'wheelie';
+  if (brakeTwice && profile.canStoppie && speed >= STUNT.STOPPIE_MIN_SPEED) return 'stoppie';
+  return 'none';
+}
+
+/** Чем кончается шаг маятника: null — трюк продолжается. */
+function stepBalance(s: StuntState, input: StuntInput, tune: Readonly<BalanceTuning>): StuntEnd['how'] | null {
+  const { dt, speed, gas, brake, maxSpeed } = input;
+  const wheelie = s.mode === 'wheelie';
+  const pedal = wheelie ? gas && !brake : brake && speed > STUNT.STOPPIE_END_SPEED;
+  const drop = wheelie ? brake : gas && !brake;
+  const speedFrac = clamp(speed / Math.max(1, maxSpeed), 0, 1);
+  const lift = wheelie ? tune.lift * (1 - STUNT.WHEELIE_SPEED_FADE * speedFrac * speedFrac) : tune.lift;
+
+  const up = Math.abs(s.pitch);
+  const weight = tune.weight * Math.max(0, 1 - up / tune.balance);
+  const push = drop ? -STUNT.DROP : pedal ? lift : -tune.settle;
+  s.timeS += dt;
+  // Долгий трюк — нервный: те же силы, но резче.
+  const nerve = Math.min(STUNT.NERVE_MAX, 1 + s.timeS * STUNT.NERVE_PER_S);
+  s.rise += ((push - weight) * nerve - tune.damping * s.rise) * dt;
+  const next = up + s.rise * dt;
+  s.pitch = (wheelie ? 1 : -1) * Math.max(0, next);
+
+  const greed = Math.min(STUNT.GREED_MAX, 1 + s.timeS / STUNT.GREED_S);
+  const moved = worldMeters(speed, dt);
+  s.meters += moved;
+  s.points += moved * tune.pointsPerM * greed * clamp(up / tune.balance, 0, 1);
+
+  if (next >= tune.limit) return s.shakenS > 0 ? 'flip' : 'saved';
+  if (next > 0) return null;
+  return s.rise < -STUNT.SLAM ? 'slam' : 'clean';
+}
+
+function finish(s: StuntState, how: StuntEnd['how']): void {
+  if (s.mode !== 'wheelie' && s.mode !== 'stoppie') return;
+  const share = how === 'clean' ? 1 : how === 'slam' ? 0.5 : 0;
+  s.end = { mode: s.mode, how, meters: s.meters, points: Math.round(s.points * share) };
+  if (how === 'saved') s.shakenS = STUNT.SHAKEN_S;
+  s.mode = 'none';
+  s.rise = 0;
+}
+
+function stepDrift(s: StuntState, { dt, speed, gas, brake, airborne }: StuntInput): void {
+  if (speed >= STUNT.DRIFT_END_SPEED || !gas || brake || airborne) s.driftEnding = true;
+  if (!s.driftEnding) {
+    s.slip = approach(s.slip, STUNT.DRIFT_MAX_SLIP, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_RISE_TIME) * dt);
+    s.smoke = approach(s.smoke, 1, dt * 2.5);
+    return;
+  }
+  s.slip = approach(s.slip, 0, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_FALL_TIME) * dt);
+  s.smoke = approach(s.smoke, 0, dt * 2.5);
+  if (s.slip > 0.001) return;
+  s.slip = 0;
+  s.smoke = 0;
+  s.mode = 'none';
 }
 
 export function stepStunt(state: StuntState, input: StuntInput): StuntState {
-  const { dt, speed, gas, brake, airborne, bike } = input;
-  const profile = input.profile ?? resolveVehicleProfile(bike);
-  const rand = input.rand || stuntsRandom;
-  const s: StuntState = { ...state };
-
-  const stopped = speed < 0.5;
-  if (stopped) {
-    s.wasStopped = true;
-    s.startRollDone = false;
-  }
-  if (!brake) s.brakeRollDone = false;
-
-  // Airborne interrupts active stunt into fall.
-  if (airborne && s.mode !== 'none') {
-    s.phase = 'fall';
-  }
+  const { dt, gas, brake, airborne } = input;
+  const gasStep = stepPedal(state.gasTap, gas, dt);
+  const brakeStep = stepPedal(state.brakeTap, brake, dt);
+  const s: StuntState = { ...state, gasTap: gasStep.tap, brakeTap: brakeStep.tap, end: null };
+  s.flip = flipAsked(state, input);
+  s.shakenS = Math.max(0, s.shakenS - dt);
 
   if (s.mode === 'none') {
+    // После прыжка или переворота наклон возвращается плавно.
     s.pitch = approach(s.pitch, 0, dt * 3.5);
-    s.slip = approach(s.slip, 0, dt * 4.5);
-    s.smoke = approach(s.smoke, 0, dt * 2.5);
-
-    // Stoppie trigger: brake edge, speed >= threshold
-    const brakeEdge = brake && !s.wasBraking;
-    if (!airborne && brakeEdge && !s.brakeRollDone) {
-      s.brakeRollDone = true;
-      if (speed >= STUNT.STOPPIE_MIN_START_SPEED && profile.canStoppie && rand() < STUNT.STOPPIE_CHANCE) {
-        s.mode = 'stoppie';
-        s.phase = 'rise';
-      }
-    }
-
-    // Start-from-zero triggers
-    const startEdge = s.wasStopped && gas && !brake && speed < 5;
-    if (!airborne && s.mode === 'none' && startEdge && !s.startRollDone) {
-      s.startRollDone = true;
-      if (profile.canDriftLaunch) {
-        if (rand() < STUNT.DRIFT_CHANCE) {
-          s.mode = 'drift';
-          s.phase = 'rise';
-        }
-      } else if (profile.canWheelie && bike.maxSpeed > STUNT.WHEELIE_MIN_MAX_SPEED) {
-        if (rand() < STUNT.WHEELIE_CHANCE) {
-          s.mode = 'wheelie';
-          s.phase = 'rise';
-        }
-      }
-    }
-
-    if (speed > 5) s.wasStopped = false;
-    s.wasBraking = brake;
+    s.mode = stuntToStart(gasStep.double, brakeStep.double, input);
+    if (s.mode === 'none') return s;
+    s.timeS = 0;
+    s.meters = 0;
+    s.points = 0;
+    s.driftEnding = false;
+    s.rise = s.mode === 'wheelie' ? WHEELIE.kick : s.mode === 'stoppie' ? STOPPIE.kick : 0;
     return s;
   }
-
-  if (s.mode === 'stoppie') {
-    const targetHold = STUNT.STOPPIE_MAX_PITCH; // negative = nose down
-    if (s.phase === 'rise') {
-      s.pitch = approach(s.pitch, targetHold, (Math.abs(targetHold) / STUNT.STOPPIE_RISE_TIME) * dt);
-      if (s.pitch <= targetHold + 0.01) {
-        s.pitch = targetHold;
-        s.phase = 'hold';
-      }
-      if (!brake && speed > STUNT.STOPPIE_HOLD_SPEED + 5) s.phase = 'fall';
-    } else if (s.phase === 'hold') {
-      s.pitch = approach(s.pitch, targetHold, dt * 1.5);
-      // Remain on front wheel if stopped while braking; fall after brake released.
-      if (speed < 1 && !brake) s.phase = 'fall';
-      if (speed <= STUNT.STOPPIE_HOLD_SPEED && speed > 1) s.phase = 'fall';
-      if (!brake && speed > STUNT.STOPPIE_HOLD_SPEED + 8) s.phase = 'fall';
-    }
-    if (s.phase === 'fall') {
-      s.pitch = approach(s.pitch, 0, (Math.abs(STUNT.STOPPIE_MAX_PITCH) / STUNT.STOPPIE_FALL_TIME) * dt);
-      if (s.pitch >= -0.001) {
-        s.pitch = 0;
-        s.mode = 'none';
-        s.phase = 'rise';
-      }
-    }
-    if (s.mode === 'stoppie' && speed < 1 && !brake && s.phase !== 'fall') s.phase = 'fall';
-    s.slip = approach(s.slip, 0, dt * 4);
-    s.smoke = approach(s.smoke, 0, dt * 3);
-  }
-
-  if (s.mode === 'wheelie') {
-    const target = STUNT.WHEELIE_MAX_PITCH; // positive = nose up
-    if (s.phase === 'rise') {
-      s.pitch = approach(s.pitch, target, (target / STUNT.WHEELIE_RISE_TIME) * dt);
-      if (s.pitch >= target - 0.01) {
-        s.pitch = target;
-        s.phase = 'hold';
-      }
-      if (!gas || brake) s.phase = 'fall';
-    }
-    if (s.phase === 'hold') {
-      s.pitch = approach(s.pitch, target, dt * 1.2);
-      if (speed >= STUNT.WHEELIE_AUTO_DROP_SPEED) s.phase = 'fall';
-      else if (!gas) s.phase = 'fall';
-      else if (brake) s.phase = 'fall';
-      else if (speed < STUNT.WHEELIE_HOLD_MIN) s.phase = 'fall';
-    }
-    if (s.phase === 'fall') {
-      // Resume wheelie if gas is pressed again before fully down.
-      const canResume = gas && !brake && speed < STUNT.WHEELIE_AUTO_DROP_SPEED && speed > 1;
-      if (canResume && s.pitch > 0.001) {
-        s.phase = 'hold';
-      } else {
-        s.pitch = approach(s.pitch, 0, (STUNT.WHEELIE_MAX_PITCH / STUNT.WHEELIE_FALL_TIME) * dt);
-        if (s.pitch <= 0.001) {
-          s.pitch = 0;
-          s.mode = 'none';
-          s.phase = 'rise';
-        }
-      }
-    }
-    s.slip = approach(s.slip, 0, dt * 4);
-    s.smoke = approach(s.smoke, 0, dt * 3);
-  }
-
   if (s.mode === 'drift') {
-    if (s.phase === 'rise') {
-      s.slip = approach(s.slip, STUNT.DRIFT_MAX_SLIP, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_RISE_TIME) * dt);
-      s.smoke = approach(s.smoke, 1, dt * 2.5);
-      if (s.slip >= STUNT.DRIFT_MAX_SLIP - 0.01) {
-        s.slip = STUNT.DRIFT_MAX_SLIP;
-        s.phase = 'hold';
-      }
-    }
-    if (s.phase === 'hold') {
-      s.slip = approach(s.slip, STUNT.DRIFT_MAX_SLIP, dt * 1.5);
-      s.smoke = approach(s.smoke, 1, dt * 2);
-      if (speed >= STUNT.DRIFT_END_SPEED || !gas || brake) s.phase = 'fall';
-    }
-    if (s.phase === 'fall') {
-      s.slip = approach(s.slip, 0, (STUNT.DRIFT_MAX_SLIP / STUNT.DRIFT_FALL_TIME) * dt);
-      s.smoke = approach(s.smoke, 0, dt * 2.5);
-      if (s.slip <= 0.001) {
-        s.slip = 0;
-        s.smoke = 0;
-        s.mode = 'none';
-        s.phase = 'rise';
-      }
-    }
-    s.pitch = approach(s.pitch, 0, dt * 3);
+    stepDrift(s, input);
+    return s;
   }
-
-  if (speed > 5) s.wasStopped = false;
-  s.wasBraking = brake;
+  if (airborne) {
+    finish(s, 'clean');
+    return s;
+  }
+  const how = stepBalance(s, input, s.mode === 'wheelie' ? WHEELIE : STOPPIE);
+  if (how) finish(s, how);
   return s;
+}
+
+/** Где байк на шкале баланса: 0 — колесо на дороге, 1 — переворот. Null — трюка нет. */
+export function balanceGauge(s: StuntState): { at: number; sweet: number; danger: number } | null {
+  if (s.mode !== 'wheelie' && s.mode !== 'stoppie') return null;
+  const tune = s.mode === 'wheelie' ? WHEELIE : STOPPIE;
+  return {
+    at: clamp(Math.abs(s.pitch) / tune.limit, 0, 1),
+    sweet: tune.balance / tune.limit,
+    danger: tune.danger / tune.limit,
+  };
+}
+
+/** На сколько поднять байк, чтобы при наклоне опорное колесо осталось на дороге, м. */
+export function stuntLift(pitch: number, wheelbaseM: number, axleY: number): number {
+  const tilt = Math.abs(pitch);
+  return Math.sin(tilt) * wheelbaseM * 0.5 + axleY * (1 - Math.cos(tilt));
 }

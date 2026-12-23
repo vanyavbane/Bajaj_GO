@@ -122,67 +122,21 @@ assert(resolveVehicleProfile({ id: WALKER_ID }) === WALKER_PROFILE, 'пеший 
 }
 
 /* ---------- 5. Трюки управляются профилем шасси ---------- */
-const alwaysTrigger = () => 0;
-
-const stuntStoppieSport = stepStunt(blankStuntState(), {
-  dt: DT,
-  speed: 120,
-  gas: false,
-  brake: true,
-  airborne: false,
-  bike: { id: 'ns200', maxSpeed: 180, vType: 'bike', variant: 'pulsar' },
-  profile: TWO_WHEEL_PROFILE,
-  rand: alwaysTrigger,
-});
-assert(stuntStoppieSport.mode === 'stoppie', 'спорт-байк может встать в стоппи');
-
-const stuntStoppieCruiser = stepStunt(blankStuntState(), {
-  dt: DT,
-  speed: 120,
-  gas: false,
-  brake: true,
-  airborne: false,
-  bike: { id: 'avenger220', maxSpeed: 165, vType: 'bike', variant: 'avenger' },
-  profile: TWO_WHEEL_CRUISER_PROFILE,
-  rand: alwaysTrigger,
-});
-assert(stuntStoppieCruiser.mode === 'none', 'круизёр с длинной базой не делает стоппи');
-
-const stuntStartQute = stepStunt(blankStuntState(), {
-  dt: DT,
-  speed: 0,
-  gas: true,
-  brake: false,
-  airborne: false,
-  bike: { id: 'qute', maxSpeed: 170, vType: 'qute' },
-  profile: FOUR_WHEEL_PROFILE,
-  rand: alwaysTrigger,
-});
-assert(stuntStartQute.mode === 'none', 'обычный Qute не делает ни вили, ни дрифт-старт');
-
-const stuntStartYura = stepStunt(blankStuntState(), {
-  dt: DT,
-  speed: 0,
-  gas: true,
-  brake: false,
-  airborne: false,
-  bike: { id: 'qute_yura', maxSpeed: 210, vType: 'yura' },
-  profile: FOUR_WHEEL_SPORT_PROFILE,
-  rand: alwaysTrigger,
-});
-assert(stuntStartYura.mode === 'drift', 'Qute Юры стартует в управляемый дрифт');
-
-const stuntStartSport = stepStunt(blankStuntState(), {
-  dt: DT,
-  speed: 0,
-  gas: true,
-  brake: false,
-  airborne: false,
-  bike: { id: 'dominar400', maxSpeed: 195, vType: 'bike', variant: 'dominar' },
-  profile: TWO_WHEEL_PROFILE,
-  rand: alwaysTrigger,
-});
-assert(stuntStartSport.mode === 'wheelie', 'мощный 2-колёсный байк встаёт в вили');
+/** Двойное нажатие педали: коротко, пауза, снова. */
+function doubleTap(pedal: 'gas' | 'brake', speed: number, profile: typeof TWO_WHEEL_PROFILE) {
+  let s = blankStuntState();
+  for (const down of [true, true, false, false, true]) {
+    const gas = down && pedal === 'gas';
+    const brake = down && pedal === 'brake';
+    s = stepStunt(s, { dt: 0.05, speed, gas, brake, airborne: false, maxSpeed: 180, profile });
+  }
+  return s.mode;
+}
+assert(doubleTap('brake', 120, TWO_WHEEL_PROFILE) === 'stoppie', 'спорт-байк встаёт в стоппи');
+assert(doubleTap('brake', 120, TWO_WHEEL_CRUISER_PROFILE) === 'none', 'круизёр с длинной базой не делает стоппи');
+assert(doubleTap('gas', 0, FOUR_WHEEL_PROFILE) === 'none', 'обычный Qute не делает ни вилли, ни дрифт');
+assert(doubleTap('gas', 0, FOUR_WHEEL_SPORT_PROFILE) === 'drift', 'Qute Юры уходит в дрифт');
+assert(doubleTap('gas', 0, TWO_WHEEL_PROFILE) === 'wheelie', '2-колёсный байк встаёт в вилли');
 
 /* ---------- 6. Трансмиссия: торможение двигателем и провал при переключении ---------- */
 const shiftState = { gear: 2, rpmFrac: 0.75, cooldown: SHIFT_COOLDOWN };

@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { velocityYaw } from '../engine/ride/bike.js';
 import { ackermannAngles, type VehicleHandlingProfile } from '../engine/ride/chassis.js';
+import { AXLE_Y } from '../engine/ride/bikeFrame.js';
+import { stuntLift } from '../engine/ride/stunts.js';
 import { STATIC_SAG, type SuspensionState } from '../engine/ride/suspension.js';
 import { G } from '../state.js';
 import { placeOnRoad } from '../road.js';
@@ -22,6 +24,9 @@ import { tailLightBrakeMat } from '../models/playerMaterials.js';
 const _poseTarget = new THREE.Object3D();
 const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _poseExtra = new THREE.Quaternion();
+const _spinShift = new THREE.Vector3();
+/** Высота центра байка с гонщиком над дорогой, м. */
+const FLIP_CENTER_M = 0.8;
 let bikeBaseY = Number.NaN;
 /** Сглаженный поворот базы байка по курсу его скорости в мире; hasBikeBase — уже задан с прошлого кадра. */
 const bikeBaseQuat = new THREE.Quaternion();
@@ -73,8 +78,15 @@ export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): 
     typeof motion.rearSlipAngle === 'number' && Number.isFinite(motion.rearSlipAngle) ? motion.rearSlipAngle : 0;
   _poseEuler.set(G.jumpState.pitch + stuntPitch + suspPitch, driftYaw + rearSlip, leanRoll);
   _poseExtra.setFromEuler(_poseEuler);
-  G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave, _poseTarget.position.z);
+  // Байк наклоняется вокруг колеса, на котором едет, а не вокруг своей середины.
+  const lift = stuntLift(stuntPitch, profile.wheelbaseM, AXLE_Y);
+  G.bikeRoot.position.set(_poseTarget.position.x, bikeBaseY + jump + suspHeave + lift, _poseTarget.position.z);
   G.bikeRoot.quaternion.copy(bikeBaseQuat).multiply(_poseExtra);
+  if (G.jumpState.flipping) {
+    // Сальто крутится вокруг середины байка, а не вокруг пятна колёс.
+    _spinShift.set(0, FLIP_CENTER_M * (1 - Math.cos(G.jumpState.pitch)), -FLIP_CENTER_M * Math.sin(G.jumpState.pitch));
+    G.bikeRoot.position.add(_spinShift.applyQuaternion(bikeBaseQuat));
+  }
 
   animateVehicleAssemblies(profile, leanRoll, susp, rearSlip);
 }

@@ -548,6 +548,9 @@ export function controlsTab({ redraw }: TabActions): Html {
         !available
       ),
     ]),
+    note(
+      'Трюки: быстро нажмите газ дважды и держите — вилли, тормоз дважды — стоппи. Отпускайте и снова нажимайте, чтобы удержать баланс. В полёте отпустите и снова нажмите газ — сальто назад, тормоз — вперёд. Занос ловят рулём в его сторону.'
+    ),
     controlNotice ? callout(controlNotice, 'err') : '',
     calibrationInfo ? note(calibrationInfo) : '',
     mode === 'tilt' && available
