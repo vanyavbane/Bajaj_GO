@@ -17,66 +17,6 @@ export interface ColorSwatch {
   hex: number;
 }
 
-/** Наклейка на поверхности мотоцикла: точка и нормаль в локальных координатах. */
-export interface StickerPlacement {
-  uid: string;
-  id: string;
-  x: number;
-  y: number;
-  z: number;
-  nx: number;
-  ny: number;
-  nz: number;
-}
-
-/** Сохранённый кастом мотоцикла: цвет кузова, наклейки, выхлоп, фары и шины. */
-export interface BikeCustomization {
-  color: number | null;
-  sticker: string;
-  stickers: StickerPlacement[];
-  exhaust: string;
-  headlight: string;
-  tires: string;
-  smokeColor: string;
-}
-
-/** Награда уровня сезонного пропуска. */
-export type SeasonPassRewardItem =
-  | { kind: 'sticker'; id: string; name: string }
-  | { kind: 'money'; amount: number }
-  | { kind: 'tuning'; count: number }
-  | { kind: 'tow'; count: number };
-
-export interface SeasonPassReward {
-  month: number;
-  level: number;
-  key: string;
-  claimed: boolean;
-  claimable?: boolean;
-  items: SeasonPassRewardItem[];
-}
-
-/** Снимок пропуска для экрана: прогресс месяца и все 21 награда. */
-export interface SeasonPassSnapshot {
-  level: number;
-  nextLevel: number | null;
-  distanceM: number;
-  progressM: number;
-  levelNeedM: number;
-  nextThresholdM: number | null;
-  toNextM: number;
-  progressPct: number;
-  monthIndex: number;
-  monthKey: string;
-  resetLabel: string;
-  freeTuningTokens: number;
-  towTokens: number;
-  unlockedCosmetics: string[];
-  claimedKeys: string[];
-  claimableCount: number;
-  rewards: SeasonPassReward[];
-}
-
 export type VehicleKind = 'bike' | 'qute' | 'yura';
 
 /** Внешняя модель мотоцикла: обычный Pulsar, простой Boxer или чоппер Avenger. */

@@ -7,12 +7,12 @@
  * Частицы обновляются в общем кадре `updateTrafficExhaust` после трафика.
  * ========================================================================= */
 import * as THREE from 'three';
+import { type PlayerSmoke, playerSmoke } from '../customization/apply.js';
 import { fxRandom } from '../engine/random.js';
 import { EXHAUST_PARAMS } from '../engine/traffic/exhaust.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { G } from '../state.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
-import { playerExhaustSmoke } from '../customization/index.js';
+import { G } from '../state.js';
 
 let trafficExhaust: TrafficExhaustSystem;
 
@@ -41,14 +41,6 @@ interface TrafficExhaustSystem {
   points: THREE.Points;
   particles: ExhaustParticle[];
   pixelScaleUniform: { value: number };
-}
-
-interface PlayerSmokeConfig {
-  active: boolean;
-  interval: number;
-  size: number;
-  colorHex: number;
-  timer: number;
 }
 
 const P = EXHAUST_PARAMS;
@@ -236,7 +228,7 @@ function spawnOne(car: TrafficCar): void {
 }
 
 /** Дым из выхлопа игрока: тот же пул, но цвет и частота — из кастомизации. */
-function spawnPlayerSmoke(config: PlayerSmokeConfig): void {
+function spawnPlayerSmoke(config: PlayerSmoke): void {
   const root = G.bikeRoot;
   if (!root) return;
   const p = claimParticle();
@@ -332,6 +324,9 @@ function writeAttributes(): number {
   return live;
 }
 
+/** До следующего клуба из трубы игрока, с. */
+let playerSmokeTimer = 0;
+
 /** Дым: обновление пула и рождение новых частиц в существующем кадре. */
 export function updateTrafficExhaust(dt: number, _now?: number): void {
   ensureSystem();
@@ -374,18 +369,11 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
   }
 
   // Дым игрока: активен только при выбранном «спортивном» выхлопе.
-  const playerSmoke = playerExhaustSmoke;
-  if (canSpawn && playerSmoke && playerSmoke.active) {
-    const speed = Number(G.speed) || 0;
-    if (speed > 1.5) {
-      const timer = (playerSmoke.timer || 0) - dt;
-      playerSmoke.timer = timer;
-      if (timer <= 0) {
-        playerSmoke.timer = Math.max(0.08, Number(playerSmoke.interval) || 0.32);
-        spawnPlayerSmoke(playerSmoke);
-      }
-    } else {
-      playerSmoke.timer = 0;
+  if (canSpawn && playerSmoke) {
+    playerSmokeTimer = G.speed > 1.5 ? playerSmokeTimer - dt : 0;
+    if (playerSmokeTimer < 0) {
+      playerSmokeTimer = playerSmoke.interval;
+      spawnPlayerSmoke(playerSmoke);
     }
   }
 

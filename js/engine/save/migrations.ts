@@ -49,7 +49,7 @@ function moveColors(store: SaveStore): void {
     if (typeof color !== 'number') continue;
     if (id.startsWith('qute') || typeof bikes[id]?.color !== 'number') bikes[id] = { ...bikes[id], color };
   }
-  store.write('bajajGO_customization', JSON.stringify({ placeVersion: 2, ...saved, bikeCustomization: bikes }));
+  store.write('bajajGO_customization', JSON.stringify({ ...saved, bikeCustomization: bikes }));
   store.remove('bajajGO_colors');
 }
 
@@ -66,6 +66,32 @@ function fillOldStats(store: SaveStore): void {
   store.write('bajajGO_playerStats', JSON.stringify(stats));
 }
 
+/** Первые сезонные пороги считали весь пробег разом: 5000 м — первый уровень, дальше по одному на 500 м. */
+const firstSeasonLevel = (distanceM: number): number =>
+  distanceM < 5000 ? 0 : Math.min(21, 1 + Math.floor((distanceM - 5000) / 500));
+
+/**
+ * Наклейки сезона лежали в двух списках: у пропуска и среди купленных. Остаётся
+ * один, купленные. В него же попадает всё, что уже наклеено: сначала наклейки
+ * были бесплатными.
+ */
+function mergeStickers(store: SaveStore): void {
+  const { version, distanceM, unlockedCosmetics, ...season } = readDict(store, 'bajajGO_seasonPass');
+  const saved = readDict(store, 'bajajGO_customization');
+  const bikes = Object.values((saved.bikeCustomization ?? {}) as Record<string, Dict | null>);
+  const glued = bikes.flatMap((bike) =>
+    Array.isArray(bike?.stickers) ? bike.stickers.map((s: Dict | null) => s?.id) : [bike?.sticker]
+  );
+  const lists = [saved.ownedStickers, unlockedCosmetics, glued].flatMap((x) => (Array.isArray(x) ? x : []));
+  const owned = [...new Set(lists)].filter((id) => typeof id === 'string' && id !== 'none');
+  if (owned.length) store.write('bajajGO_customization', JSON.stringify({ ...saved, ownedStickers: owned }));
+
+  if (store.read('bajajGO_seasonPass') == null) return;
+  if (version !== 2) Object.assign(season, { level: firstSeasonLevel(Number(distanceM) || 0), progressM: 0 });
+  if (Array.isArray(season.claimed)) season.claimed = Object.fromEntries(season.claimed.map((key) => [key, true]));
+  store.write('bajajGO_seasonPass', JSON.stringify(season));
+}
+
 /**
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: N, what, run }.
@@ -74,6 +100,7 @@ const MIGRATIONS: Migration[] = [
   { to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} },
   { to: 2, what: 'цвет мотоцикла — только в кастомизации', run: moveColors },
   { to: 3, what: 'статистика: съезды и покупки из старых полей', run: fillOldStats },
+  { to: 4, what: 'наклейки: один список купленных, сезон без старых полей', run: mergeStickers },
 ];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

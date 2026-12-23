@@ -6,6 +6,8 @@
  * Без DOM, localStorage и G — проверяется в seasonPass.check.ts.
  * ========================================================================= */
 
+import type { SeasonPassState } from '../save/schemas.ts';
+
 export const SEASON_PASS_LEVELS = 21;
 export const SEASON_PASS_START_M = 5000;
 const SEASON_PASS_STEP_M = 500;
@@ -19,7 +21,7 @@ export const SEASON_PASS_LEVEL_DISTANCES: readonly number[] = Array.from(
   (_, index) => SEASON_PASS_START_M + index * SEASON_PASS_STEP_M
 );
 
-type SeasonRewardItem =
+export type SeasonRewardItem =
   | { kind: 'sticker'; id: string; name: string }
   | { kind: 'money'; amount: number }
   | { kind: 'tuning'; count: number }
@@ -37,34 +39,15 @@ interface SeasonRewardView extends SeasonReward {
   claimable: boolean;
 }
 
-export interface SeasonPassState {
-  version: 2;
-  level: number;
-  progressM: number;
-  lastResetMonth: string;
-  claimed: Record<string, boolean>;
-  unlockedCosmetics: string[];
-  freeTuningTokens: number;
-  towTokens: number;
-}
-
 export interface SeasonPassSnapshot {
   level: number;
   nextLevel: number | null;
-  distanceM: number;
   progressM: number;
   levelNeedM: number;
-  nextThresholdM: number | null;
-  toNextM: number;
   progressPct: number;
-  monthIndex: number;
-  monthKey: string;
   resetLabel: string;
   freeTuningTokens: number;
   towTokens: number;
-  unlockedCosmetics: string[];
-  claimedKeys: string[];
-  claimableCount: number;
   rewards: SeasonRewardView[];
 }
 
@@ -170,80 +153,9 @@ function nextResetLabel(monthKey: string): string {
   return next.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function clampNumber(value: unknown, min: number, max: number): number {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return min;
-  return Math.max(min, Math.min(max, n));
-}
-
 function levelNeedM(level: number): number {
   if (level >= SEASON_PASS_LEVELS) return SEASON_PASS_LEVEL_DISTANCES[SEASON_PASS_LEVELS - 1];
   return SEASON_PASS_LEVEL_DISTANCES[Math.max(0, level)];
-}
-
-/** Старые кумулятивные пороги (v1): 5000, 5500, 6000... */
-function oldLevelForDistance(distanceM: number): number {
-  let level = 0;
-  for (let i = 0; i < SEASON_PASS_LEVEL_DISTANCES.length; i++) {
-    if (distanceM >= SEASON_PASS_LEVEL_DISTANCES[i]) level = i + 1;
-    else break;
-  }
-  return level;
-}
-
-export function normalizeSeasonPassState(
-  raw: unknown,
-  isKnownSticker: (id: string) => boolean,
-  nowMonthKey: string = currentMonthKey()
-): SeasonPassState {
-  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const rawMonth = String(src.lastResetMonth || '');
-  const lastResetMonth = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : nowMonthKey;
-
-  const claimed: Record<string, boolean> = {};
-  if (Array.isArray(src.claimed)) {
-    for (const key of src.claimed) {
-      if (typeof key === 'string') claimed[key] = true;
-    }
-  } else if (src.claimed && typeof src.claimed === 'object') {
-    for (const [key, value] of Object.entries(src.claimed as Record<string, unknown>)) {
-      if (value) claimed[key] = true;
-    }
-  }
-
-  const unlockedCosmetics: string[] = [];
-  if (Array.isArray(src.unlockedCosmetics)) {
-    for (const id of src.unlockedCosmetics) {
-      if (typeof id === 'string' && isKnownSticker(id) && !unlockedCosmetics.includes(id)) {
-        unlockedCosmetics.push(id);
-      }
-    }
-  }
-
-  let level = Math.floor(clampNumber(src.level, 0, SEASON_PASS_LEVELS));
-  let progressM = clampNumber(src.progressM, 0, 100_000_000);
-  if (src.version !== 2) {
-    const oldDistanceM = clampNumber(src.distanceM, 0, 100_000_000);
-    level = oldLevelForDistance(oldDistanceM);
-    progressM = 0;
-  }
-  if (level >= SEASON_PASS_LEVELS) {
-    level = SEASON_PASS_LEVELS;
-    progressM = 0;
-  } else {
-    progressM = Math.min(progressM, levelNeedM(level));
-  }
-
-  return {
-    version: 2,
-    level,
-    progressM,
-    lastResetMonth,
-    claimed,
-    unlockedCosmetics,
-    freeTuningTokens: Math.floor(clampNumber(src.freeTuningTokens, 0, 1000)),
-    towTokens: Math.floor(clampNumber(src.towTokens, 0, 1000)),
-  };
 }
 
 /** Прибавляет пройденные метры к прогрессу сезона (чистая функция). */
@@ -286,37 +198,23 @@ export function seasonPassSnapshot(
   state: SeasonPassState,
   rewardsTable: readonly (readonly SeasonReward[])[]
 ): SeasonPassSnapshot {
-  const monthIndex = monthIndexFromKey(state.lastResetMonth);
-  const rewards = rewardsTable[monthIndex] || [];
-  const level = state.level;
-  const nextLevel = level < SEASON_PASS_LEVELS ? level + 1 : null;
-  const levelNeed = level >= SEASON_PASS_LEVELS ? levelNeedM(SEASON_PASS_LEVELS - 1) : levelNeedM(level);
-  const progressM = level >= SEASON_PASS_LEVELS ? levelNeed : Math.min(state.progressM, levelNeed);
-  const toNextM = level >= SEASON_PASS_LEVELS ? 0 : Math.max(0, levelNeed - progressM);
-  const claimableCount = rewards.filter((r) => level >= r.level && !state.claimed[r.key]).length;
-
+  const { level, claimed } = state;
+  const done = level >= SEASON_PASS_LEVELS;
+  const need = levelNeedM(level);
+  const progressM = done ? need : Math.min(state.progressM, need);
   return {
     level,
-    nextLevel,
-    distanceM: progressM,
+    nextLevel: done ? null : level + 1,
     progressM,
-    levelNeedM: levelNeed,
-    nextThresholdM: level >= SEASON_PASS_LEVELS ? null : levelNeed,
-    toNextM,
-    progressPct: clampNumber((progressM / Math.max(1, levelNeed)) * 100, 0, 100),
-    monthIndex,
-    monthKey: state.lastResetMonth,
+    levelNeedM: need,
+    progressPct: (progressM / need) * 100,
     resetLabel: nextResetLabel(state.lastResetMonth),
     freeTuningTokens: state.freeTuningTokens,
     towTokens: state.towTokens,
-    unlockedCosmetics: state.unlockedCosmetics.slice(),
-    claimedKeys: Object.keys(state.claimed),
-    claimableCount,
-    rewards: rewards.map((reward) => ({
+    rewards: rewardsTable[monthIndexFromKey(state.lastResetMonth)].map((reward) => ({
       ...reward,
-      items: reward.items.map((item) => ({ ...item })),
-      claimed: Boolean(state.claimed[reward.key]),
-      claimable: level >= reward.level && !state.claimed[reward.key],
+      claimed: claimed[reward.key] === true,
+      claimable: level >= reward.level && !claimed[reward.key],
     })),
   };
 }

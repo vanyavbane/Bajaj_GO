@@ -4,15 +4,19 @@
  * 21 уровень за пробег сезона, сетка наград месяца и прогресс до
  * следующего. Достигнутые награды нужно забрать вручную нажатием.
  * ========================================================================= */
-import { type Html, chip, html, icon, nothing, tag } from '@bajajgo/design';
+import { chip, type Html, html, icon, nothing, tag } from '@bajajgo/design';
+import { stickerDataUrl } from '../customization/textures.js';
 import { meters, rubles } from '../engine/economy/money.js';
-import { stickerDataUrl } from '../customization/index.js';
-import { SEASON_PASS_LEVELS, SEASON_PASS_LEVEL_DISTANCES, claimSeasonReward, getSeasonPass } from '../seasonPass.js';
-import type { SeasonPassRewardItem } from '../game-state.d.ts';
+import {
+  SEASON_PASS_LEVEL_DISTANCES,
+  SEASON_PASS_LEVELS,
+  type SeasonRewardItem,
+} from '../engine/economy/seasonPass.js';
+import { claimSeasonReward, getSeasonPass } from '../seasonPass.js';
 import { showPage } from './screen.js';
 
 /** Одна награда уровня: наклейка, деньги, тюнинг или жетон эвакуатора. */
-function rewardItem(item: SeasonPassRewardItem): Html {
+function rewardItem(item: SeasonRewardItem): Html {
   if (item.kind === 'money') {
     return html`<span class="sp-reward is-money">
       <span class="sp-reward-ico" aria-hidden="true">₽</span>
@@ -52,7 +56,7 @@ export function renderSeasonPass(onBack: () => void): void {
     count > 0 ? html`<span class="sp-bonus">${tag(label, 'good')} ${unit}: <b>${count}</b></span>` : '';
 
   const cards = data.rewards.map((reward) => {
-    const claimable = data.level >= reward.level && !reward.claimed;
+    const { claimable } = reward;
     const claim = () => {
       if (claimSeasonReward(reward.level)) renderSeasonPass(onBack);
     };
@@ -65,7 +69,7 @@ export function renderSeasonPass(onBack: () => void): void {
       ? 'Получено'
       : claimable
         ? 'Забрать'
-        : meters(SEASON_PASS_LEVEL_DISTANCES[reward.level - 1] || 0);
+        : meters(SEASON_PASS_LEVEL_DISTANCES[reward.level - 1]);
     return html`<article
       class="sp-level ${reward.claimed ? 'is-done' : claimable ? 'is-ready' : 'is-locked'}"
       role=${claimable ? 'button' : nothing}

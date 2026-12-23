@@ -2,8 +2,9 @@
  * УПРАВЛЕНИЕ: СОСТОЯНИЕ
  * -------------------------------------------------------------------------
  * Датчик наклона и экранный стик. Пишет controls/, читает кадр.
- * Модуль без импортов: его можно подключать откуда угодно без циклов.
+ * Модуль без импортов кода: его можно подключать откуда угодно без циклов.
  * ========================================================================= */
+import type { TiltCalibration } from '../engine/save/schemas.js';
 
 /** Датчик наклона: доступность, настройки, калибровка, сглаженное значение. */
 export interface TiltState {
@@ -12,7 +13,8 @@ export interface TiltState {
   raw: { beta: number; gamma: number; alpha: number };
   sensitivity: number;
   invert: boolean;
-  calibration: { beta: number; gamma: number; calibratedAt: number; axis: 'beta' | 'gamma' | ''; angle: number };
+  /** null — нуля ещё нет: руль стоит прямо, пока датчик не соберёт показания. */
+  calibration: TiltCalibration | null;
   smoothed: number;
   /** Текущая ориентация экрана (0/90/180/270) и выбранная по ней ось наклона. */
   orientationAngle: number;
@@ -32,7 +34,7 @@ export const tilt: TiltState = {
   raw: { beta: 0, gamma: 0, alpha: 0 },
   sensitivity: 1,
   invert: false,
-  calibration: { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 },
+  calibration: null,
   smoothed: 0,
   orientationAngle: 0,
   axis: 'gamma',

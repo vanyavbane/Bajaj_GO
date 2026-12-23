@@ -119,8 +119,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // возврат времени, чтобы эффект завершился до продолжения заезда.
   const dt = realDt * (G.paused ? slowMoFactor() : updateSlowMo(realDt));
 
-  // Живой предпросмотр камеры в настройках (лёгкий рендер ~30 fps)
-  if (draw && camPreviewActive) renderCameraPreview(now);
+  if (draw && camPreviewActive) renderCameraPreview();
   if (draw && shopPreviewActive) renderShopPreview(now);
 
   tickFeed(dt);

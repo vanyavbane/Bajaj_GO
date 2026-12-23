@@ -3,7 +3,7 @@ import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
 import { initBike } from './bike.js';
-import { initBikeCustomization } from './customization/index.js';
+import { initBikeCustomization } from './customization/apply.js';
 import { initBiome } from './biome.js';
 import { initLiveDecor } from './decor/live.js';
 import { initSceneryDecor } from './decor/scenery.js';

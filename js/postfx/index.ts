@@ -153,6 +153,14 @@ class PostFx {
     this.chain.render(G.renderer);
   }
 
+  /** Кадр с текущей камеры — в чужой холст, растянутый под его размер. Сам экран перерисует следующий кадр. */
+  snapshot(canvas: HTMLCanvasElement): void {
+    this.sceneReady = false;
+    this.renderComposited();
+    this.sceneReady = false;
+    canvas.getContext('2d')?.drawImage(G.renderer.domElement, 0, 0, canvas.width, canvas.height);
+  }
+
   /** Прогрев: шейдеры всех проходов и маски байка собираются при загрузке, а не в езде. */
   warmUp(): void {
     this.buffers.drawBikeMask();

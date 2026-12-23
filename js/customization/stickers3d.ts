@@ -4,12 +4,13 @@
  * Геометрия, материалы, кольцо выделения и синхронизация мешей наклеек.
  * ========================================================================= */
 import * as THREE from 'three';
-import { tankOf } from '../models/motorcycle/specs.js';
-import { numberOr, type StickerPlacement } from './catalog.js';
-import { makeStickerTexture } from './textures.js';
+import type { StickerPlacement } from '../engine/save/schemas.js';
 import { bikeChassisGroup } from '../models/motorcycle/index.js';
+import { tankOf } from '../models/motorcycle/specs.js';
+import { makeStickerTexture } from './textures.js';
 
-export let bikeStickerGroup: THREE.Group | undefined;
+/** Наклейки на мотоцикле игрока. */
+export let playerStickers: THREE.Group;
 
 /** Общий размер наклейки: чуть меньше бака, чтобы читалась и не вылезала. */
 function stickerSize(bikeId: string): number {
@@ -25,22 +26,18 @@ function getStickerGeometry(): THREE.PlaneGeometry {
 
 const stickerMaterialCache = new Map<string, THREE.MeshBasicMaterial>();
 
-function getStickerMaterial(stickerId: string): THREE.MeshBasicMaterial | null {
-  if (!stickerId || stickerId === 'none') return null;
-  if (!stickerMaterialCache.has(stickerId)) {
-    stickerMaterialCache.set(
-      stickerId,
-      new THREE.MeshBasicMaterial({
-        map: makeStickerTexture(stickerId),
-        transparent: true,
-        depthWrite: false,
-        depthTest: true,
-        toneMapped: false,
-        side: THREE.FrontSide,
-      })
-    );
+function getStickerMaterial(stickerId: string): THREE.MeshBasicMaterial {
+  let material = stickerMaterialCache.get(stickerId);
+  if (!material) {
+    material = new THREE.MeshBasicMaterial({
+      map: makeStickerTexture(stickerId),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    stickerMaterialCache.set(stickerId, material);
   }
-  return stickerMaterialCache.get(stickerId) || null;
+  return material;
 }
 
 const FLAT_NORMAL = new THREE.Vector3(0, 0, 1);
@@ -72,97 +69,49 @@ function ensureSelectionRing(mesh: THREE.Mesh): THREE.Object3D {
   return ring;
 }
 
-function stickerMeshMap(group: THREE.Group): Map<string, THREE.Mesh> {
-  const cached = group.userData.meshes;
-  if (cached instanceof Map) return cached;
-  const map = new Map<string, THREE.Mesh>();
-  for (const child of group.children) {
-    const uid = child?.userData?.stickerUid;
-    if (typeof uid === 'string' && child instanceof THREE.Mesh) map.set(uid, child);
-  }
-  group.userData.meshes = map;
-  return map;
-}
-
-function applyStickerTransform(
-  mesh: THREE.Mesh | null | undefined,
-  placement: StickerPlacement | null | undefined,
-  bikeId: string,
-  selected: boolean
-): void {
-  if (!mesh || !placement) return;
-  _normal.set(numberOr(placement.nx, 1), numberOr(placement.ny, 0), numberOr(placement.nz, 0));
+function placeSticker(mesh: THREE.Mesh, p: StickerPlacement, bikeId: string, selected: boolean): void {
+  _normal.set(p.nx, p.ny, p.nz);
   if (_normal.lengthSq() < 1e-6) _normal.set(1, 0, 0);
   _normal.normalize();
   const size = stickerSize(bikeId) * (selected ? 1.12 : 1);
-  mesh.position.set(
-    numberOr(placement.x, 0) + _normal.x * 0.004,
-    numberOr(placement.y, 0) + _normal.y * 0.004,
-    numberOr(placement.z, 0) + _normal.z * 0.004
-  );
+  mesh.position.set(p.x, p.y, p.z).addScaledVector(_normal, 0.004);
   mesh.quaternion.setFromUnitVectors(FLAT_NORMAL, _normal);
   mesh.scale.set(size, size, 1);
-  mesh.visible = true;
-  ensureSelectionRing(mesh).visible = Boolean(selected);
+  ensureSelectionRing(mesh).visible = selected;
 }
 
-/** Приводит группу плоскостей к списку наклеек (меши переиспользуются по uid). */
+/** Приводит группу к списку наклеек: меши переиспользуются по uid. */
 export function syncStickerGroup(
-  group: THREE.Group | null | undefined,
-  placements: readonly StickerPlacement[] | null | undefined,
+  group: THREE.Group,
+  placements: readonly StickerPlacement[],
   bikeId: string,
   selectedUid: string | null = null
 ): void {
-  if (!group) return;
-  const list = Array.isArray(placements) ? placements : [];
-  const byUid = new Map<string, StickerPlacement>();
-  for (const item of list) {
-    if (item && typeof item.uid === 'string' && item.uid) byUid.set(item.uid, item);
-  }
-  const meshes = stickerMeshMap(group);
-  for (const [uid, mesh] of Array.from(meshes.entries())) {
-    if (byUid.has(uid)) continue;
-    group.remove(mesh);
-    meshes.delete(uid);
-  }
-  for (const placement of list) {
-    const material = getStickerMaterial(placement.id);
-    if (!material) continue;
-    let mesh = meshes.get(placement.uid);
+  const spare = new Map<string, THREE.Mesh>();
+  for (const child of group.children) if (child instanceof THREE.Mesh) spare.set(child.userData.stickerUid, child);
+  for (const p of placements) {
+    const material = getStickerMaterial(p.id);
+    let mesh = spare.get(p.uid);
     if (!mesh) {
       mesh = new THREE.Mesh(getStickerGeometry(), material);
-      mesh.name = `bikeSticker-${placement.uid}`;
-      mesh.userData.stickerUid = placement.uid;
+      mesh.userData.stickerUid = p.uid;
+      mesh.renderOrder = 30;
       group.add(mesh);
-      meshes.set(placement.uid, mesh);
     }
-    if (mesh.material !== material) mesh.material = material;
-    mesh.renderOrder = 30;
-    applyStickerTransform(mesh, placement, bikeId, placement.uid === selectedUid);
+    spare.delete(p.uid);
+    mesh.material = material;
+    placeSticker(mesh, p, bikeId, p.uid === selectedUid);
   }
-  group.userData.placements = list.map((item) => ({ ...item }));
-  group.userData.placementCount = list.length;
-  group.userData.stickerId = list.length ? list[list.length - 1].id : 'none';
-  group.visible = list.length > 0;
+  for (const mesh of spare.values()) group.remove(mesh);
+  group.visible = placements.length > 0;
 }
 
-function createBikeStickerGroup(): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'bikeStickers';
-  group.userData = { stickerId: 'none', placementCount: 0, meshes: new Map() };
-  return group;
+export function initPlayerStickers(): void {
+  playerStickers = new THREE.Group();
+  playerStickers.name = 'bikeStickers';
+  bikeChassisGroup.add(playerStickers);
 }
 
-export function ensurePlayerStickerGroup(): THREE.Group | null {
-  if (bikeStickerGroup) return bikeStickerGroup;
-  if (!bikeChassisGroup) return null;
-  bikeStickerGroup = createBikeStickerGroup();
-  bikeChassisGroup.add(bikeStickerGroup);
-  return bikeStickerGroup;
-}
-
-export function updateBikeStickerVisibility(visible: boolean): void {
-  const group = bikeStickerGroup;
-  if (!group) return;
-  group.visible = Boolean(visible) && (group.userData.placementCount || 0) > 0;
+export function showPlayerStickers(visible: boolean): void {
+  playerStickers.visible = visible && playerStickers.children.length > 0;
 }

@@ -145,6 +145,129 @@ export const Outfit = v.object({
 
 export const defaultOutfit = (): OutfitColors => v.parse(Outfit, {});
 
+/** Наклейка на мотоцикле: точка и нормаль в его локальных координатах. */
+export interface StickerPlacement {
+  uid: string;
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+}
+
+/** Кастомизация мотоцикла: цвет кузова (null — заводской), наклейки и id деталей. */
+export interface BikeCustomization {
+  color: number | null;
+  stickers: StickerPlacement[];
+  exhaust: string;
+  headlight: string;
+  tires: string;
+  smokeColor: string;
+}
+
+const coord = v.pipe(v.number(), v.finite());
+const Sticker = v.object({
+  uid: v.pipe(v.string(), v.minLength(1)),
+  id: v.pipe(v.string(), v.minLength(1)),
+  x: coord,
+  y: coord,
+  z: coord,
+  nx: v.optional(coord, 1),
+  ny: v.optional(coord, 0),
+  nz: v.optional(coord, 0),
+});
+/** Список, где битая запись выпадает сама и не тянет за собой остальные. */
+const listOf = <T>(item: v.GenericSchema<unknown, T>) =>
+  v.pipe(
+    v.array(v.fallback(v.nullable(item), null)),
+    v.transform((items) => items.filter((x): x is NonNullable<typeof x> => x !== null))
+  );
+const idOr = (id: string) => v.fallback(v.optional(v.string(), id), id);
+
+const BikeLook = v.object({
+  color: v.fallback(
+    v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffffff))), null),
+    null
+  ),
+  stickers: v.fallback(
+    v.optional(listOf(Sticker), () => []),
+    () => []
+  ),
+  exhaust: idOr('stock'),
+  headlight: idOr('halogen'),
+  tires: idOr('road'),
+  smokeColor: idOr('gray'),
+}) as v.GenericSchema<unknown, BikeCustomization>;
+
+export const defaultLook = (): BikeCustomization => v.parse(BikeLook, {});
+
+/** Кастомизация всех мотоциклов и купленные наклейки. */
+export const CustomizationSave = v.object({
+  bikeCustomization: v.optional(v.record(v.string(), BikeLook), () => ({})),
+  ownedStickers: v.fallback(
+    v.optional(listOf(v.string()), () => []),
+    () => []
+  ),
+}) as v.GenericSchema<unknown, { bikeCustomization: Record<string, BikeCustomization>; ownedStickers: string[] }>;
+
+/** Сезонный пропуск: уровень и метры внутри него, забранные награды, жетоны. */
+export interface SeasonPassState {
+  level: number;
+  progressM: number;
+  /** Месяц сезона, «2026-12». Пустая строка — сезон ещё не начат. */
+  lastResetMonth: string;
+  claimed: Record<string, boolean>;
+  freeTuningTokens: number;
+  towTokens: number;
+}
+const whole = v.fallback(v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)), 0), 0);
+export const SeasonPassSave = v.object({
+  level: whole,
+  progressM: counter,
+  lastResetMonth: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}$/)), ''), ''),
+  claimed: v.fallback(
+    v.optional(v.record(v.string(), v.fallback(v.boolean(), false)), () => ({})),
+    () => ({})
+  ),
+  freeTuningTokens: whole,
+  towTokens: whole,
+}) as v.GenericSchema<unknown, SeasonPassState>;
+
+export const emptySeason = (): SeasonPassState => v.parse(SeasonPassSave, {});
+
+/** Угол обзора и высота глаза в кокпите. Нет поля — значение по умолчанию. */
+export interface CamProfileData {
+  fov?: number;
+  height?: number;
+}
+const maybeNumber = v.fallback(v.optional(coord), undefined);
+export const CamProfiles = v.record(v.string(), v.object({ fov: maybeNumber, height: maybeNumber })) as v.GenericSchema<
+  unknown,
+  Record<string, CamProfileData>
+>;
+
+/** Нулевое положение телефона для управления наклоном. */
+export interface TiltCalibration {
+  beta: number;
+  gamma: number;
+  /** Когда откалиброван, мс. */
+  calibratedAt: number;
+  axis: 'beta' | 'gamma';
+  /** Поворот экрана, при котором калибровали. */
+  angle: number;
+}
+export const Calibration = v.nullable(
+  v.object({
+    beta: coord,
+    gamma: coord,
+    calibratedAt: meters,
+    axis: v.picklist(['beta', 'gamma']),
+    angle: coord,
+  })
+) as v.GenericSchema<unknown, TiltCalibration | null>;
+
 /** Результат проверки: данные по схеме или причина, почему не подошли. */
 export type Checked<T> = { ok: true; value: T; reason?: undefined } | { ok: false; value?: undefined; reason: string };
 

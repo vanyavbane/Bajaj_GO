@@ -1,25 +1,25 @@
+import { dressPlayerVehicle, yuraUnderGlowLight } from '../bike.js';
+import { saveCameraMode, selectedBike } from '../catalog.js';
+import { crash } from '../crash/state.js';
+import { applyBikeCustomization } from '../customization/apply.js';
+import { showPlayerStickers } from '../customization/stickers3d.js';
+import { getBikeCustomization } from '../customization/store.js';
 import { bodycamShake } from '../engine/graphics/bodycam.js';
+import { clamp, lerp } from '../engine/math.js';
 import { type ChaseLat, chasePoint, stepChaseLat } from '../engine/ride/chaseLat.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import { G } from '../state.js';
-import { getCamProfile } from './profile.js';
-import { applyBikeCustomization } from '../customization/index.js';
-import { saveBodycam, bodycamSettings } from '../render/graphicsState.js';
-import { saveGarage, selectedBike } from '../catalog.js';
-import { getBikeCustomization } from '../customization/store.js';
-import { updateBikeStickerVisibility } from '../customization/stickers3d.js';
-import { clamp, lerp } from '../engine/math.js';
-import { dressPlayerVehicle, yuraUnderGlowLight } from '../bike.js';
-import { accentMat, tankMat } from '../models/playerMaterials.js';
-import { bikeChassisGroup, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
-import { bikeCockpitGroup, quteCockpitGroup, quteYuraInteriorNeon, riderPivot } from '../models/cockpit.js';
-import { camLookSmooth, camPosSmooth } from './index.js';
-import { quteExteriorGroup, yuraTuningGroup } from '../models/qute.js';
 import { motion } from '../loop/state.js';
-import { crash } from '../crash/state.js';
+import { bikeCockpitGroup, quteCockpitGroup, quteYuraInteriorNeon, riderPivot } from '../models/cockpit.js';
+import { bikeChassisGroup, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
+import { accentMat, tankMat } from '../models/playerMaterials.js';
+import { quteExteriorGroup, yuraTuningGroup } from '../models/qute.js';
+import { bodycamSettings, saveBodycam } from '../render/graphicsState.js';
+import { G } from '../state.js';
 import { updateCrashCamera } from './crash.js';
+import { camLookSmooth, camPosSmooth } from './index.js';
+import { getCamProfile } from './profile.js';
 
 const $ = G.$;
 
@@ -40,13 +40,11 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
   accentMat.color.setHex(b.accent);
 
   dressPlayerVehicle(b);
-  applyBikeCustomization(b.id);
+  applyBikeCustomization();
 
   // Бодикам — это первое лицо даже если глобально выбран режим third.
   const effectiveThirdPerson = bodycam ? false : isWalker || forceMenuThirdPerson || G.cameraMode === 'third';
-  if (updateBikeStickerVisibility) {
-    updateBikeStickerVisibility(effectiveThirdPerson && !isQute && !isWalker);
-  }
+  showPlayerStickers(effectiveThirdPerson && !isQute && !isWalker);
 
   riderSeat.visible = effectiveThirdPerson && !isQute;
   if (isQute) {
@@ -111,12 +109,12 @@ export function toggleCameraMode(): void {
     bodycamSettings.firstPerson = false;
     G.cameraMode = 'third';
     saveBodycam();
-    saveGarage();
+    saveCameraMode();
     syncVehicleAndCameraVisibility(!G.started || G.ended);
     return;
   }
   G.cameraMode = G.cameraMode === 'cockpit' ? 'third' : 'cockpit';
-  saveGarage();
+  saveCameraMode();
   syncVehicleAndCameraVisibility(!G.started || G.ended);
   flashCamBadge();
 }
@@ -124,7 +122,6 @@ export function toggleCameraMode(): void {
 let camBiomeRoll = 0;
 let chase: ChaseLat = { lat: 0, axis: 0 };
 let chaseShift = 0;
-let camLatInit = false;
 let bodycamT = 0;
 /** Старт заезда: 1 — экспозиция притушена, за секунду сходит к 0. */
 let runIntro = 0;
@@ -199,7 +196,10 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
       G.camera.updateProjectionMatrix();
     }
   } else {
-    if (G.camera.parent !== G.scene) G.scene.add(G.camera);
+    // Из кокпита камера выходит сразу на место: пока игрок смотрел из-за руля,
+    // её точка осталась там, где он туда сел.
+    let snap = G.camera.parent !== G.scene;
+    if (snap) G.scene.add(G.camera);
     // Вид от третьего лица фиксированный — профиль кокпита не применяется.
     if (Math.abs(G.camera.fov - 75) > 0.01) {
       G.camera.fov = 75;
@@ -224,10 +224,10 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
       : (isMenuView ? 3.35 : 3.05 + G.jumpState.height * 0.72 + clamp(G.speed / 320, 0, 0.45)) + intro * 1.15;
 
     const camS = G.playerS - distBehind;
-    const distSq = camPosSmooth.distanceToSquared(G.bikeRoot.position);
-    if (!camLatInit || distSq > 2500) {
+    // После телепорта и нового заезда — тоже сразу.
+    snap ||= camPosSmooth.distanceToSquared(G.bikeRoot.position) > 2500;
+    if (snap) {
       chase = { lat: G.laneOffset, axis: 0 };
-      camLatInit = true;
     } else {
       // Боковое смещение камеры сглаживается мягче байка: сначала смещается мотоцикл,
       // затем камера плавно подтягивается за ним — без маятника и укачивания.
@@ -243,10 +243,9 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     const targetCamZ = camPose.z;
     const targetCamY = Math.max(minSafeY, G.roads.y(G.playerS) + heightAboveRoad);
 
-    // Ось камеры теперь непрерывна на стыке ленты, поэтому ускорение
-    // догона на 30 м только само создавало рывок. Быстрый догон нужен лишь
-    // после телепорта, когда камера реально осталась далеко позади.
-    const followRate = distSq > 2500 ? 1 : Math.min(1, dt * 8.5);
+    // Место и взгляд догоняют байк вместе: поставить на место только камеру —
+    // и она на миг смотрит назад.
+    const followRate = snap ? 1 : Math.min(1, dt * 8.5);
     camPosSmooth.x = lerp(camPosSmooth.x, targetCamX, followRate);
     camPosSmooth.y = lerp(camPosSmooth.y, targetCamY, followRate);
     camPosSmooth.z = lerp(camPosSmooth.z, targetCamZ, followRate);
@@ -260,9 +259,9 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     const targetLookZ = lookPose.z;
     const targetLookY = G.roads.y(lookAheadS) + (isWalker ? 1.1 : 1.25) + G.jumpState.height * 0.25;
 
-    camLookSmooth.x = lerp(camLookSmooth.x, targetLookX, Math.min(1, dt * 8.5));
-    camLookSmooth.y = lerp(camLookSmooth.y, targetLookY, Math.min(1, dt * 8.5));
-    camLookSmooth.z = lerp(camLookSmooth.z, targetLookZ, Math.min(1, dt * 8.5));
+    camLookSmooth.x = lerp(camLookSmooth.x, targetLookX, followRate);
+    camLookSmooth.y = lerp(camLookSmooth.y, targetLookY, followRate);
+    camLookSmooth.z = lerp(camLookSmooth.z, targetLookZ, followRate);
 
     G.camera.lookAt(camLookSmooth);
     G.camera.rotation.z += -G.steerVisual * 0.01 + camBiomeRoll;

@@ -1,22 +1,17 @@
-import { setDryRoadEnv } from './weather.js';
 import * as THREE from 'three';
+import { syncVehicleAndCameraVisibility } from './camera/follow.js';
 import { applyBodycamValue } from './engine/graphics/bodycam.js';
 import {
-  type DeviceHint,
-  type GraphicsSettings,
   applyGraphicsValue,
   copyPreset,
+  type DeviceHint,
   detectAutoPreset,
   effectiveGraphics,
+  type GraphicsSettings,
   materialTier,
   sanitizeGraphics,
 } from './engine/graphics/quality.js';
-import { G } from './state.js';
-import { readStorage as readStored } from './storage.js';
-import { saveGarage } from './catalog.js';
-import { syncVehicleAndCameraVisibility } from './camera/follow.js';
-import { warmShaders } from './render/warmup.js';
-import { applyMaterialTier } from './render/materialTier.js';
+import { postFx } from './postfx/index.js';
 import { paintEnvironment, setEnvironmentMode } from './render/environment.js';
 import {
   bodycamSettings,
@@ -26,8 +21,12 @@ import {
   saveBodycam,
   setLoadLevel,
 } from './render/graphicsState.js';
-import { postFx } from './postfx/index.js';
+import { applyMaterialTier } from './render/materialTier.js';
+import { warmShaders } from './render/warmup.js';
 import { skyDome, sunLight } from './sky.js';
+import { G } from './state.js';
+import { readStorage as readStored, writeJsonStorage } from './storage.js';
+import { setDryRoadEnv } from './weather.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
 
@@ -139,13 +138,13 @@ export function chooseGraphics(key: string, raw?: unknown): void {
   applyGraphics();
   // Новые тени/окружение — новые варианты шейдеров: собрать сейчас, в меню.
   warmShaders();
-  saveGarage();
+  writeJsonStorage(GRAPHICS_KEY, G.graphics);
 }
 
 export function setGraphicsValue(key: string, value: unknown): void {
   if (!applyGraphicsValue(G.graphics, key, value, deviceHint())) return;
   applyGraphics();
-  saveGarage();
+  writeJsonStorage(GRAPHICS_KEY, G.graphics);
 }
 
 /** Адаптивное снижение качества по FPS: 1 — как выбрано, 0.5 и 0 — ниже. */

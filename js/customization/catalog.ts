@@ -6,44 +6,21 @@
 import type { AchievementId } from '../engine/progress/achievements.js';
 import { SEASON_STICKERS, type SeasonSticker } from '../seasonCosmetics.js';
 
-export const SEASON_PASS_ACTIVE = true;
 export const STICKER_PRICE = 100;
 export const STICKER_LIMIT = 30;
 
+/** Что открывает вариант: достижение нужного уровня или награда сезонного пропуска. */
 export interface UnlockRule {
   achievement?: AchievementId;
   level?: number;
-  seasonPass?: boolean;
   reward?: boolean;
-  label?: string;
-}
-
-export interface StickerPlacement {
-  uid: string;
-  id: string;
-  x: number;
-  y: number;
-  z: number;
-  nx: number;
-  ny: number;
-  nz: number;
-}
-
-export interface BikeCustomization {
-  color: number | null;
-  sticker: string;
-  stickers: StickerPlacement[];
-  exhaust: string;
-  headlight: string;
-  tires: string;
-  smokeColor: string;
+  label: string;
 }
 
 export interface ColorOption {
   id: string;
   name: string;
   hex: number | null;
-  season?: boolean;
   unlock: UnlockRule | null;
 }
 
@@ -145,16 +122,10 @@ const SEASON_COLOR_DEFS: readonly [string, string, number][] = [
   ['sp_tangerine', 'Мандарин', 0xff6d00],
 ];
 
-export const SEASON_COLORS: readonly ColorOption[] = SEASON_COLOR_DEFS.map(([id, name, hex]) => ({
-  id,
-  name,
-  hex,
-  season: true,
-  unlock: { seasonPass: true, label: 'Сезонный пропуск' },
-}));
+/** Расширенная палитра. Рядом с ней пипетка: можно взять и любой свой цвет. */
+export const SEASON_COLORS = SEASON_COLOR_DEFS.map(([id, name, hex]) => ({ id, name, hex }));
 
 export const STICKERS: readonly StickerOption[] = [
-  { id: 'none', name: 'Нет', group: 'basic', unlock: null },
   { id: 'heart', name: 'В сердечке', group: 'basic', unlock: null },
   {
     id: 'sela_dala',
@@ -243,31 +214,18 @@ export const TIRE_OPTIONS: readonly TireOption[] = [
 
 export const SMOKE_COLORS: readonly SmokeColorOption[] = [
   { id: 'gray', name: 'Серый', hex: 0x3a3f45, unlock: null },
-  { id: 'blue', name: 'Синий', hex: 0x3b82d8, unlock: { seasonPass: true, label: 'Сезонный пропуск' } },
-  { id: 'red', name: 'Красный', hex: 0xd84a4a, unlock: { seasonPass: true, label: 'Сезонный пропуск' } },
-  { id: 'violet', name: 'Фиолетовый', hex: 0x8b5cf6, unlock: { seasonPass: true, label: 'Сезонный пропуск' } },
+  { id: 'blue', name: 'Синий', hex: 0x3b82d8, unlock: null },
+  { id: 'red', name: 'Красный', hex: 0xd84a4a, unlock: null },
+  { id: 'violet', name: 'Фиолетовый', hex: 0x8b5cf6, unlock: null },
 ];
 
-export function findById<T extends { id: string }>(list: readonly T[], id: unknown, fallbackId: string): T {
-  return list.find((item) => item.id === id) || list.find((item) => item.id === fallbackId) || list[0];
-}
+/** Вариант по id из сохранения. Неизвестный id — первый в списке, заводской. */
+const optionOf =
+  <T extends { id: string }>(list: readonly T[]) =>
+  (id: string | undefined): T =>
+    list.find((item) => item.id === id) ?? list[0];
 
-export function numberOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-export function headlightOption(id: unknown): HeadlightOption {
-  return findById(HEADLIGHT_OPTIONS, id, 'halogen');
-}
-
-export function tireOption(id: unknown): TireOption {
-  return findById(TIRE_OPTIONS, id, 'road');
-}
-
-export function exhaustOption(id: unknown): ExhaustOption {
-  return findById(EXHAUST_OPTIONS, id, 'stock');
-}
-
-export function smokeColorOption(id: unknown): SmokeColorOption {
-  return findById(SMOKE_COLORS, id, 'gray');
-}
+export const headlightOption = optionOf(HEADLIGHT_OPTIONS);
+export const tireOption = optionOf(TIRE_OPTIONS);
+export const exhaustOption = optionOf(EXHAUST_OPTIONS);
+export const smokeColorOption = optionOf(SMOKE_COLORS);

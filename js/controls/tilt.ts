@@ -14,9 +14,9 @@ import {
   tiltAxisForAngle,
   writeStorage,
 } from './axis.js';
-import { clearHintTimer, syncControlUi } from './ui.js';
 import { releaseKind } from './held.js';
 import { tilt } from './state.js';
+import { clearHintTimer, syncControlUi } from './ui.js';
 
 type PermissionRequest = () => Promise<'granted' | 'denied'>;
 
@@ -76,13 +76,7 @@ function finishCalibration(): void {
 }
 
 function beginCalibration(): void {
-  tilt.calibration = {
-    beta: 0,
-    gamma: 0,
-    calibratedAt: 0,
-    axis: tilt.axis,
-    angle: tilt.orientationAngle,
-  };
+  tilt.calibration = null;
   tilt.calibrationSamples = [];
   tilt.calibrating = true;
 }
@@ -134,7 +128,7 @@ export function startTilt(): boolean {
   tilt.startedAt = performance.now();
   tilt.smoothed = 0;
   const calibrationFresh =
-    tilt.calibration.calibratedAt > 0 &&
+    tilt.calibration !== null &&
     tilt.calibration.axis === tilt.axis &&
     tilt.calibration.angle === tilt.orientationAngle &&
     Date.now() - tilt.calibration.calibratedAt < CALIBRATION_MAX_AGE;

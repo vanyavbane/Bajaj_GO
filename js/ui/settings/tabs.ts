@@ -1,19 +1,19 @@
 /** Вкладки настроек: описание ручек, разметка и действия. Каркас экрана — index.ts. */
-import { type Html, button, callout, choiceGrid, field, html, icon, inline, note, slider } from '@bajajgo/design';
+import { button, callout, choiceGrid, field, type Html, html, icon, inline, note, slider } from '@bajajgo/design';
+import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 import { toggleCameraMode } from '../../camera/follow.js';
 import { renderCameraSettings } from '../../camera/settings.js';
 import { setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
-import { tilt, controlNotice, setControlNotice } from '../../controls/state.js';
+import { controlNotice, setControlNotice, tilt } from '../../controls/state.js';
 import { calibrateTilt, probeTiltSensors, stopTilt } from '../../controls/tilt.js';
 import type { BodycamSettings } from '../../engine/graphics/bodycam.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { type AudioBus, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { chooseGraphics, setBodycamValue, setGraphicsValue } from '../../graphics.js';
+import { visual } from '../../postfx/visual.js';
+import { bodycamSettings } from '../../render/graphicsState.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
-import { bodycamSettings } from '../../render/graphicsState.js';
-import { visual } from '../../postfx/visual.js';
-import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 
 export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
 
@@ -503,7 +503,7 @@ function startCalibration(redraw: () => void): void {
 
 function calibrationText(): string {
   const cal = tilt.calibration;
-  if (!cal || cal.calibratedAt <= 0) return 'Калибруется сама в начале заезда';
+  if (!cal) return 'Калибруется сама в начале заезда';
   const angle = cal.axis === 'beta' ? `β=${cal.beta.toFixed(1)}` : `γ=${cal.gamma.toFixed(1)}`;
   return `Калибровка: ${angle}° · ${new Date(cal.calibratedAt).toLocaleDateString('ru-RU')}`;
 }

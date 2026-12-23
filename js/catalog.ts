@@ -1,15 +1,15 @@
+import { bikeCatalog, tuningCatalog } from './catalogData.js';
+import { tireOption } from './customization/catalog.js';
+import { customization } from './customization/state.js';
 import { shortfall } from './engine/economy/money.js';
 import { resolveVehicleProfile } from './engine/ride/chassis.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
-import { WALKER_MAX_SPEED_KMH, isWalkerBike } from './engine/ride/walker.js';
+import { isWalkerBike, WALKER_MAX_SPEED_KMH } from './engine/ride/walker.js';
 import { BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 import type { BikeStats, EffectiveStats, TuningRecord, TuningUpgrade } from './game-state.d.ts';
 import { G } from './state.js';
 import { readSave, readStorage, writeJsonStorage, writeStorage } from './storage.js';
 import { loadWallet, pay } from './wallet.js';
-import { tireOption } from './customization/catalog.js';
-import { customization } from './customization/state.js';
-import { bikeCatalog, tuningCatalog } from './catalogData.js';
 
 export let ownedBikes: string[];
 
@@ -184,10 +184,12 @@ export function selectedBike(): BikeStats {
   return bikeCatalog.find((x) => x.id === G.selectedBikeId) || bikeCatalog[0];
 }
 
+export function saveCameraMode(): void {
+  writeStorage('bajajGO_camera', G.cameraMode);
+}
+
 export function saveGarage(): void {
   writeJsonStorage('bajajGO_owned', ownedBikes);
   writeStorage('bajajGO_selected', G.selectedBikeId);
-  writeJsonStorage('bajajGO_lighting', G.graphics);
-  writeStorage('bajajGO_camera', G.cameraMode);
   writeJsonStorage('bajajGO_tuning', bikeTuningData);
 }

@@ -5,14 +5,15 @@
  * Подсветка тач-зон, страховка смены ориентации, возврат на кнопки,
  * если датчики не ответили за SENSOR_TIMEOUT.
  * ========================================================================= */
+
+import { clamp, lerp } from '../engine/math.js';
 import { G } from '../state.js';
-import { SENSOR_TIMEOUT, TILT_FULL_ANGLE, normalizeTiltDelta, tiltAxisSign } from './axis.js';
+import { normalizeTiltDelta, SENSOR_TIMEOUT, TILT_FULL_ANGLE, tiltAxisSign } from './axis.js';
 import { dom } from './dom.js';
 import { fallbackToButtons } from './mode.js';
+import { tilt } from './state.js';
 import { updateTiltOrientation } from './tilt.js';
 import { syncControlUi } from './ui.js';
-import { clamp, lerp } from '../engine/math.js';
-import { tilt } from './state.js';
 
 let tiltLastNow = 0;
 
@@ -51,15 +52,13 @@ export function updateTilt(now: number): void {
     return;
   }
 
-  if (tilt.calibrating && tilt.calibration.calibratedAt === 0) {
+  const { calibration, axis } = tilt;
+  if (!calibration) {
     tilt.smoothed = lerp(tilt.smoothed, 0, smooth);
   } else {
     const invert = tilt.invert ? -1 : 1;
-    const axis = tilt.axis === 'beta' ? 'beta' : 'gamma';
-    const rawAngle = axis === 'beta' ? tilt.raw.beta : tilt.raw.gamma;
-    const zero = Number(tilt.calibration[axis]) || 0;
     // Без мёртвой зоны: даже небольшой наклон сразу даёт малый поворот.
-    const delta = normalizeTiltDelta((rawAngle - zero) * tiltAxisSign(tilt.orientationAngle));
+    const delta = normalizeTiltDelta((tilt.raw[axis] - calibration[axis]) * tiltAxisSign(tilt.orientationAngle));
     const target = clamp((delta / TILT_FULL_ANGLE) * tilt.sensitivity * invert, -1, 1);
     tilt.smoothed = lerp(tilt.smoothed, target, smooth);
   }
