@@ -20,11 +20,11 @@ import {
 import type { BikeStats } from '../game-state.d.ts';
 import { readStorage } from '../storage.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
-import { applySettings, ensureContext, load, onBufferLoaded, persist, rampParam } from './core.js';
+import { applySettings, ensureContext, load, onBufferLoaded, persist, smoothParam } from './core.js';
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
 import { playSfx } from './sfx.js';
 import { st } from './state.js';
-import { setRain } from './weather.js';
+import { refreshRain, setRain } from './weather.js';
 
 /** Двигатель и ветер подстраиваются не чаще, мс. */
 const MODULATE_EVERY_MS = 33;
@@ -34,9 +34,8 @@ export function setRideSound(active: boolean): void {
   if (st.active === active) return;
   st.active = active;
   if (!st.gameplayGain) return;
-  rampParam(st.gameplayGain.gain, active ? 1 : 0, 0.2);
-  if (!active && st.engineLevel) rampParam(st.engineLevel.gain, 0, 0.2);
-  if (!active && st.rainLoop) rampParam(st.rainLoop.gain.gain, 0, 0.2);
+  smoothParam(st.gameplayGain.gain, active ? 1 : 0, 0.07);
+  if (!active && st.engineLevel) smoothParam(st.engineLevel.gain, 0, 0.07);
 }
 
 export function startRunSound(bike: BikeStats, nightish: boolean): void {
@@ -83,8 +82,8 @@ export function updateRunSound(ride: {
   if (ride.gas && !st.lastGas) st.boostUntil = nowMs + 100;
   st.lastGas = ride.gas;
   const boost = ride.gas || nowMs < st.boostUntil ? 1.08 : 1;
-  if (st.engineId) modulateEngine(engineRate(ride.rpmFrac) * boost, engineGain(ride.rpmFrac));
-  if (st.windLoop) rampParam(st.windLoop.gain.gain, windGain(ride.speed), 0.15);
+  if (st.engineId) modulateEngine(engineRate(ride.rpmFrac) * boost, engineGain(ride.rpmFrac), ride.gas);
+  if (st.windLoop) st.windLoop.gain.gain.setTargetAtTime(windGain(ride.speed), st.ctx.currentTime, 0.12);
   if (ride.night !== st.night) {
     st.night = ride.night;
     refreshAmbient();
@@ -144,6 +143,7 @@ export function initAudio(): void {
   onBufferLoaded((key) => {
     if (key === `engine:${st.engineId}`) refreshEngine();
     if (key.startsWith('ambient:')) refreshAmbient();
+    if (key === 'weather:rain_loop') refreshRain();
   });
 
   // Браузер даёт звук только после первого жеста.

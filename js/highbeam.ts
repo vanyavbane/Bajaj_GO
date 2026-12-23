@@ -1,3 +1,4 @@
+import { isTrafficMoto } from './engine/traffic/moto.js';
 import { isKnockedOver } from './engine/traffic/oncoming.js';
 import { highbeamYieldLane } from './engine/traffic/traffic.js';
 import { G } from './state.js';
@@ -38,7 +39,7 @@ export function triggerHighBeam(): void {
   for (const car of G.trafficPool) {
     // Уступают только машины на маршруте байка: на соседнем шоссе дальний свет не виден.
     if (!car.active || car.s == null || car.repairQueued || car.motoCrash) continue;
-    if (isKnockedOver(car.oncoming)) continue;
+    if (isTrafficMoto(car.model.type) || isKnockedOver(car.oncoming)) continue;
     const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;
     // Место байка в кадре дороги машины.
     const playerLane = G.roads.carry(G.laneOffset, car.s);

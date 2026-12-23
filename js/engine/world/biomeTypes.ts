@@ -73,6 +73,8 @@ export interface BiomeDef {
   sub: string;
   short: string;
   accent: number;
+  /** Сложность локации, 0–100%: влияет на награду и подпись локации. */
+  difficulty: number;
   lanes: number;
   oncoming: number;
   laneWidth: number;

@@ -4,16 +4,32 @@
  * мотоцикла (авария) и упавшего райдера (чирк). Без Three.js и DOM.
  */
 
+import { clamp } from '../math.ts';
 import type { BodySpec } from '../ride/ragdoll.ts';
 
 /** На сколько км/ч мотоциклы трафика быстрее базовой скорости полосы. */
 export const TRAFFIC_MOTO_SPEED_BONUS = 15;
 
+/** Прибавка скорости мотоцикла трафика при обгоне по встречной полосе в «Горах», км/ч. */
+export const MOTO_OVERTAKE_BOOST_KMH = 12;
+
 /** Доля мотоциклов в пуле трафика (0.20 = 20% участников). */
 export const TRAFFIC_MOTO_SHARE = 0.2;
 
-/** Дистанция до медленной машины впереди, при которой мотоцикл ищет обгон, м. */
-const MOTO_OVERTAKE_GAP_M = 18;
+/** Дистанция до медленной машины впереди, при которой мотоцикл ищет обгон, м (больше followSpeed want ~23 м). */
+export const MOTO_OVERTAKE_GAP_M = 30;
+
+/** Минимальный свободный просвет до встречной машины для выхода на обгон по встречке в «Горах», м. */
+export const MOTO_ONCOMING_OVERTAKE_CLEAR_M = 65;
+
+/** Дистанция до встречной машины во время обгона, при которой мотоцикл срочно возвращается в свою полосу, м. */
+export const MOTO_ONCOMING_ABORT_M = 55;
+
+/** Максимальный угол наклона мотоцикла трафика в поворотах и при перестроениях, рад (~33°). */
+export const MOTO_MAX_LEAN_RAD = 0.58;
+
+/** Скорость экспоненциального сглаживания наклона мотоцикла трафика, 1/с. */
+const MOTO_LEAN_RATE = 6.5;
 
 /** Порог столкновения мотоцикла трафика с машиной впереди: зазор (м) и сближение (км/ч). */
 const MOTO_CRASH_GAP_M = 0.65;
@@ -132,4 +148,65 @@ export function classifyFallenMotoHit(hit: FallenMotoHitInput): FallenMotoHitKin
   if (hit.bikeDistM < MOTO_BIKE_SPEC.radius + hit.playerHalfW + 0.15) return 'bike_crash';
   if (!hit.riderGrazed && hit.riderDistM < MOTO_RIDER_SPEC.radius + hit.playerHalfW + 0.25) return 'rider_chirk';
   return null;
+}
+
+export interface OncomingOvertakeInput {
+  biomeId: string;
+  sameDirLaneCount: number;
+  hasOppositeLane: boolean;
+  oppositeLaneFree: boolean;
+  /** Дистанция вдоль хода до ближайшей машины впереди во встречной полосе, м (null — свободно). */
+  oncomingGapM: number | null;
+}
+
+/**
+ * Разрешение на обгон по встречной полосе для мотоцикла трафика:
+ * только в биоме «Горы» (2 полосы: 1 попутная, 1 встречная), когда соседняя
+ * точка свободна и впереди достаточный просвет до встречного транспорта.
+ */
+export function canMotoOvertakeOncoming(input: OncomingOvertakeInput): boolean {
+  if (input.biomeId !== 'mountain') return false;
+  if (input.sameDirLaneCount !== 1 || !input.hasOppositeLane || !input.oppositeLaneFree) return false;
+  return input.oncomingGapM == null || input.oncomingGapM >= MOTO_ONCOMING_OVERTAKE_CLEAR_M;
+}
+
+export interface OncomingReturnInput {
+  homeLaneFree: boolean;
+  /** Зазор вдоль хода до медленной машины впереди в родной полосе, м (null — обогнали / свободно). */
+  homeSlowCarAheadM: number | null;
+  /** Зазор вдоль хода до приближающейся машины в текущей встречной полосе, м (null — никого). */
+  oncomingThreatM: number | null;
+  inMountainBiome: boolean;
+}
+
+/** Пора ли мотоциклу трафика возвращаться в свою полосу после обгона по встречке. */
+export function shouldMotoReturnToHomeLane(input: OncomingReturnInput): boolean {
+  if (!input.homeLaneFree) return false;
+  if (!input.inMountainBiome) return true;
+  if (input.oncomingThreatM != null && input.oncomingThreatM < MOTO_ONCOMING_ABORT_M) return true;
+  if (input.homeSlowCarAheadM != null && input.homeSlowCarAheadM < MOTO_OVERTAKE_GAP_M) return false;
+  return true;
+}
+
+/**
+ * Плавный естественный наклон мотоцикла трафика (extraRoll для placeOnNetwork):
+ * объединяет центробежный заклад в дугу дороги и крен при перестроении,
+ * экспоненциально сглаживается без скачка при сбросе steerAngle в ноль.
+ */
+export function stepMotoLean(
+  currentLean: number,
+  steerAngle: number,
+  curvature: number,
+  speedKmh: number,
+  flow: 1 | -1,
+  dt: number
+): number {
+  const safeCurrent = Number.isFinite(currentLean) ? currentLean : 0;
+  const vMs = Math.max(0, speedKmh) / 3.6;
+  const curveLean = Math.atan2(vMs * vMs * curvature * 0.9, 9.81);
+  const steerLean = steerAngle * 0.85;
+  const target = clamp(-flow * (curveLean + steerLean), -MOTO_MAX_LEAN_RAD, MOTO_MAX_LEAN_RAD);
+  if (!(dt > 0)) return safeCurrent;
+  const alpha = 1 - Math.exp(-dt * MOTO_LEAN_RATE);
+  return safeCurrent + (target - safeCurrent) * alpha;
 }

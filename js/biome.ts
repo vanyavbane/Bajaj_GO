@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIOMES, type BiomeDef } from './engine/world/biomes.js';
+import { BIOMES, biomeDifficultyLabel, biomeRewardMultiplier, type BiomeDef } from './engine/world/biomes.js';
 import { G } from './state.js';
 import { trackBiomeVisit } from './playerStats.js';
 import { pushEvent } from './effects/feed.js';
@@ -51,9 +51,18 @@ function hexColor(value: number): string {
   return '#' + n.toString(16).padStart(6, '0');
 }
 
-/** Въезд в локацию — плашка в ленте событий. */
+/** Въезд в локацию — плашка в ленте событий со сложностью и множителем награды. */
 function announceBiome(biome: BiomeDef): void {
-  pushEvent({ kind: 'land', key: 'biome', value: biome.short || biome.name, label: 'въезд', long: true, silent: true });
+  const tier = biomeDifficultyLabel(biome.difficulty);
+  const mult = biomeRewardMultiplier(biome.difficulty);
+  pushEvent({
+    kind: biome.difficulty >= 80 ? 'hard' : 'land',
+    key: 'biome',
+    value: biome.short || biome.name,
+    label: `${biome.difficulty}% · ${tier} · ×${mult.toFixed(2)}`,
+    long: true,
+    silent: true,
+  });
 }
 
 let splitDom: SplitDom | null | undefined;
@@ -95,15 +104,21 @@ function updateSplitBanner(info: SplitInfo | null): void {
 
   const straight = BIOMES[info.straight];
   const exit = BIOMES[info.exit];
+  const splitLabel = (biome: BiomeDef): string =>
+    `${biome.short} · ${biome.difficulty}% · ${biomeDifficultyLabel(biome.difficulty)}`;
+  const splitTitle = (biome: BiomeDef): string =>
+    `${biome.short}: сложность ${biome.difficulty}% (${biomeDifficultyLabel(biome.difficulty)}), награда ×${biomeRewardMultiplier(biome.difficulty).toFixed(2)}`;
   if (els.leftIco) els.leftIco.setAttribute('name', straight.icon);
-  if (els.leftName) els.leftName.textContent = straight.short;
+  if (els.leftName) els.leftName.textContent = splitLabel(straight);
   if (els.rightIco) els.rightIco.setAttribute('name', exit.icon);
-  if (els.rightName) els.rightName.textContent = exit.short;
+  if (els.rightName) els.rightName.textContent = splitLabel(exit);
   if (els.left) {
+    els.left.title = splitTitle(straight);
     els.left.style.setProperty('--opt-accent', hexColor(straight.accent));
     els.left.classList.toggle('active', !info.exiting);
   }
   if (els.right) {
+    els.right.title = splitTitle(exit);
     els.right.style.setProperty('--opt-accent', hexColor(exit.accent));
     els.right.classList.toggle('active', info.exiting);
   }
@@ -185,11 +200,13 @@ function biomeDisplayInfo(): { biome: BiomeDef; choices: number[]; leftM: number
   };
 }
 
-/** «Город · дальше Горы или МКАД» — подпись под кнопкой старта. */
+/** «Город (45% · СРЕДНЕ) → Горы 92% или МКАД 78% · 1.2 км» — подпись под кнопкой старта. */
 export function biomeRouteText(): string {
   const info = biomeDisplayInfo();
-  const next = info.choices.map((b) => BIOMES[b].short).join(' или ');
-  return next ? `${info.biome.short} → ${next} · ${(info.leftM / 1000).toFixed(1)} км` : info.biome.short;
+  const { biome } = info;
+  const here = `${biome.short} (${biome.difficulty}% · ${biomeDifficultyLabel(biome.difficulty)})`;
+  const next = info.choices.map((b) => `${BIOMES[b].short} ${BIOMES[b].difficulty}%`).join(' или ');
+  return next ? `${here} → ${next} · ${(info.leftM / 1000).toFixed(1)} км` : here;
 }
 
 /** Дорога сама говорит, когда байк въехал в другой биом. */

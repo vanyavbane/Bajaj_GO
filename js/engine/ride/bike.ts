@@ -46,6 +46,8 @@ export interface SpeedSpec {
   draft?: number;
   /** Множитель сопротивления качению покрытия из WorldContact (1 — сухой асфальт). */
   rollMul?: number;
+  /** Аналоговое открытие газа, 0…1 (по умолчанию 1 — полный газ). */
+  throttle?: number;
 }
 
 export interface SpeedStep {
@@ -66,13 +68,25 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
   );
   const draft = clamp(typeof spec.draft === 'number' && Number.isFinite(spec.draft) ? spec.draft : 0, 0, 1);
   const rollMul = clamp(typeof spec.rollMul === 'number' && Number.isFinite(spec.rollMul) ? spec.rollMul : 1, 0.5, 4);
+  const throttle = clamp(typeof spec.throttle === 'number' && Number.isFinite(spec.throttle) ? spec.throttle : 1, 0, 1);
   // В воздушном мешке эффективная максималка чуть выше (+8%) и разгон бодрее (+18%).
   const effMax = maxSpeed * (1 + 0.08 * draft);
   let next = speed;
-  if (gas && !brake) {
-    const speedRatio = speed / Math.max(1, effMax);
-    const accelCurve = accel * torqueMult * (1 + 0.18 * draft) * (1.05 - 0.65 * speedRatio * speedRatio);
-    next = Math.min(effMax, speed + accelCurve * dt);
+  if (gas && !brake && throttle > 0) {
+    const throttleScale = 0.25 + 0.75 * throttle;
+    const effTarget = effMax * throttleScale;
+    if (throttle < 1 && speed > effTarget) {
+      // Скорость выше целевой для текущего открытия газа — мягко сбавляем естественным сопротивлением.
+      const aeroDrag = profile.aeroDrag * speed * speed * (1 - 0.38 * draft);
+      const rolling = profile.rollingDrag * rollMul;
+      const dragDecel = rolling + aeroDrag + engineBrake;
+      next = Math.max(effTarget, speed - dragDecel * dt);
+    } else {
+      const speedRatio = speed / Math.max(1, effTarget);
+      const accelCurve =
+        accel * torqueMult * (1 + 0.18 * draft) * throttleScale * (1.05 - 0.65 * speedRatio * speedRatio);
+      next = Math.min(effTarget, speed + accelCurve * dt);
+    }
   } else {
     // Физическое сопротивление: качение покрытия + квадратичная аэродинамика (v²), снижаемая в слипстриме.
     const aeroDrag = profile.aeroDrag * speed * speed * (1 - 0.38 * draft);

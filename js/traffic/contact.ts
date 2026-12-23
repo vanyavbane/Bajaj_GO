@@ -6,7 +6,7 @@
  * ========================================================================= */
 import { nearMissPoints } from '../engine/ride/rules.js';
 import { classifyCarContact } from '../engine/traffic/contact.js';
-import { classifyFallenMotoHit } from '../engine/traffic/moto.js';
+import { classifyFallenMotoHit, isTrafficMoto } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
@@ -16,6 +16,7 @@ import { triggerSlowMo } from '../effects/slowMo.js';
 import { sfxRate } from '../engine/sound/audio.js';
 import { handleAccident } from '../economy/accident.js';
 import { playSfx } from '../audio/sfx.js';
+import { triggerMotoCrash } from './motoCrash.js';
 
 /**
  * @param car машина
@@ -49,6 +50,9 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     playSfx('jump_overfly', { rate: sfxRate(cCount) });
     if (cCount >= 3) triggerSlowMo();
   } else if (kind === 'crash') {
+    if (!G.ended && !G.uiModal && isTrafficMoto(car.model.type) && !car.motoCrash && G.roads.net.has(car.roadId)) {
+      triggerMotoCrash(car, G.roads.net.get(car.roadId), oncoming ? -1 : 1);
+    }
     handleAccident(car);
   } else if (kind === 'graze') {
     // Боковое чиркание попутной машины: отскок в сторону, потеря части скорости и раскачка без ДТП.

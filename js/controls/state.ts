@@ -59,6 +59,8 @@ export function setControlNotice(text: string): void {
 export interface StickState {
   /** −1…1, горизонталь джойстика. */
   steer: number;
+  /** 0…1, плавный газ джойстика (0 — накат или отпущен). */
+  throttle: number;
   /** Палец на стике. Пока его нет, рулят клавиши. */
   held: boolean;
   /** Идёт ли свайп-руление на #view (перебивает наклон). */
@@ -69,6 +71,7 @@ export interface StickState {
 
 export const stick: StickState = {
   steer: 0,
+  throttle: 0,
   held: false,
   swipeActive: false,
   pointerId: null,

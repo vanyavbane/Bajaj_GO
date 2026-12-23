@@ -44,6 +44,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'МНОГОЭТАЖКИ · ВЫВЕСКИ · ПЕШЕХОДЫ',
     short: 'Город',
     accent: 0x4fc3f7,
+    difficulty: 45,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -93,6 +94,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'ПШЕНИЦА · ВЕТРЯКИ · АМБАРЫ',
     short: 'Поля',
     accent: 0xffb300,
+    difficulty: 20,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -142,6 +144,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'ЕЛИ · ВАЛУНЫ · ЛЕСНАЯ ДОРОГА',
     short: 'Лес',
     accent: 0x66bb6a,
+    difficulty: 50,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -191,6 +194,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'СЕРПАНТИН · СКАЛЫ · ПЕРЕВАЛ',
     short: 'Горы',
     accent: 0xb0bec5,
+    difficulty: 92,
     lanes: 2,
     oncoming: 1,
     laneWidth: 4.6,
@@ -244,6 +248,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: '8 ПОЛОС · ЭСТАКАДЫ · РАЗВЯЗКИ',
     short: 'МКАД',
     accent: 0xff7043,
+    difficulty: 78,
     lanes: 8,
     oncoming: 4,
     laneWidth: 4.3,
@@ -294,6 +299,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'НЕВА · КЛАССИЦИЗМ · ПАРАПЕТ И ФОНАРИ',
     short: 'Набережная',
     accent: 0x7fb3d5,
+    difficulty: 35,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -344,6 +350,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'ПРОЛЁТ · ПИЛОНЫ · ВАНТЫ · ВОДА',
     short: 'Мост',
     accent: 0x5ec8e8,
+    difficulty: 55,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -395,6 +402,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sub: 'НАТРИЙ · БЕТОН · 4 ПОЛОСЫ',
     short: 'Тоннель',
     accent: 0xffb35a,
+    difficulty: 65,
     lanes: 4,
     oncoming: 2,
     laneWidth: 4.75,
@@ -485,6 +493,21 @@ export function biomeIndexOf(id: BiomeId): number {
   const index = BIOMES.findIndex((biome) => biome.id === id);
   if (index < 0) throw new Error(`В каталоге нет биома ${id}`);
   return index;
+}
+
+/** Множитель денежной награды за сложность биома: 1.00× при 0% → 1.80× при 100%. */
+export function biomeRewardMultiplier(difficulty: number): number {
+  const clamped = Number.isFinite(difficulty) ? Math.max(0, Math.min(100, difficulty)) : 0;
+  return 1 + (clamped / 100) * 0.8;
+}
+
+/** Краткий уровень сложности локации для HUD и меню. */
+export function biomeDifficultyLabel(difficulty: number): string {
+  const clamped = Number.isFinite(difficulty) ? Math.max(0, Math.min(100, difficulty)) : 0;
+  if (clamped < 35) return 'ЛЕГКО';
+  if (clamped < 60) return 'СРЕДНЕ';
+  if (clamped < 80) return 'СЛОЖНО';
+  return 'БЕЗУМИЕ';
 }
 
 function clampVisit(value: unknown): number {

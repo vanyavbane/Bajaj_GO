@@ -1,6 +1,8 @@
 /** Окно аварии: итоги заезда с графиками, «Играть снова» и выход в меню. */
 import { button, sheet, stats, trends } from '@bajajgo/design';
+import { biomeDominant } from '../biomeState.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
+import { BIOMES, biomeDifficultyLabel, biomeRewardMultiplier } from '../engine/world/biomes.js';
 import type { RunCounters } from '../engine/ride/runHistory.js';
 import { runTimeline } from '../runStats.js';
 import { G } from '../state.js';
@@ -31,12 +33,14 @@ function showResults(earned: number, scrub: number | null = null): void {
   const last = points.length - 1;
   const index = scrub === null ? last : Math.round(scrub * last);
   const at = index / Math.max(1, last);
+  const biome = BIOMES[biomeDominant] ?? BIOMES[0];
+  const mult = biomeRewardMultiplier(biome.difficulty);
   showScreen(
     'crash',
     'sheet',
     sheet({
       title: 'Авария',
-      kicker: 'Заезд окончен',
+      kicker: `${biome.short} · ${biome.difficulty}% ${biomeDifficultyLabel(biome.difficulty)} · ×${mult.toFixed(2)}`,
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
       body: [

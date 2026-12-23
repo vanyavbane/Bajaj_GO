@@ -43,6 +43,7 @@ interface VehicleModel {
   roofHeight: number;
   wheelRadius: number;
   exhaust: THREE.Vector3[];
+  driverSeat: THREE.Vector3;
   type: TrafficModel;
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
@@ -107,6 +108,35 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
       return [v(0.32, 0.42, hl - 0.18)];
     default:
       return [v(-hw + 0.22, 0.28, hl - 0.04)];
+  }
+}
+
+/**
+ * Локальная точка посадки водителя относительно 3D-модели транспорта.
+ * У мотоцикла — фактическая точка седла райдера, у закрытых кузовов —
+ * водительское место в кабине относительно габаритов модели.
+ */
+function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, moto?: MotoExtras): THREE.Vector3 {
+  if (moto?.riderSeatPos) return moto.riderSeatPos.clone();
+  const hw = bounds.halfWidth;
+  const hl = bounds.halfLength;
+  const rh = bounds.roofHeight;
+  switch (type) {
+    case 'moto':
+      return new THREE.Vector3(0, rh * 0.55, 0.1);
+    case 'qute_traffic':
+      return new THREE.Vector3(-hw * 0.42, rh * 0.52, -0.18);
+    case 'gazelle_flatbed':
+    case 'gazelle_van':
+      return new THREE.Vector3(-hw * 0.45, rh * 0.56, -hl + 1.05);
+    case 'kamaz':
+      return new THREE.Vector3(-hw * 0.48, rh * 0.56, -hl + 1.25);
+    case 'truck':
+      return new THREE.Vector3(-hw * 0.48, rh * 0.56, -hl + 1.3);
+    case 'bus':
+      return new THREE.Vector3(-hw * 0.52, rh * 0.55, -hl + 1.05);
+    default:
+      return new THREE.Vector3(-hw * 0.42, rh * 0.54, -hl * 0.12);
   }
 }
 
@@ -213,6 +243,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     roofHeight: bounds.roofHeight,
     wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
+    driverSeat: driverSeatPoint(type, bounds, moto),
     type,
     ...(moto ?? {}),
   };

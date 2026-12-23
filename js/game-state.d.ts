@@ -6,6 +6,7 @@ import type { StuntState } from './engine/ride/stunts.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
 import type { TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
+import type { DriverState } from './engine/traffic/driver.js';
 import type { OncomingState } from './engine/traffic/oncoming.js';
 import type { Ride, RoadNetwork } from './engine/road/network.js';
 import type { BiomeMix, Road, RoadLane, Section } from './engine/road/road.js';
@@ -129,6 +130,8 @@ export interface TrafficCar {
     wheelRadius: number;
     /** Локальные точки выхлопа для дыма. */
     exhaust: THREE.Vector3[];
+    /** Локальные координаты посадки водителя относительно модели. */
+    driverSeat: THREE.Vector3;
     /** Детали трафик-мотоцикла: отдельный райдер для ragdoll и меши покраски. */
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;
@@ -159,6 +162,8 @@ export interface TrafficCar {
   jumpedInCurrentJump: boolean;
   /** Реакция на игрока, поехавшего по встречке: моргание, манёвр, кувырок. */
   oncoming: OncomingState;
+  /** Базовое состояние водителя: наличие, локальный якорь и вероятностные события. */
+  driver: DriverState;
   active: boolean;
   retiring: boolean;
   /** Машина дымит из выхлопа; бросок делается при каждом рождении из пула. */
@@ -171,6 +176,10 @@ export interface TrafficCar {
   ambulanceYield?: boolean;
   /** Состояние падения трафик-мотоцикла (ragdoll байка и райдера). */
   motoCrash?: import('./traffic/motoCrash.js').MotoCrashState | null;
+  /** Плавный угол крена трафик-мотоцикла в поворотах и при перестроениях, рад. */
+  motoLean?: number;
+  /** Исходное направление (1 | -1) трафик-мотоцикла во время обгона по встречной полосе в «Горах». */
+  motoOvertakeFlow?: 1 | -1 | null;
 }
 
 /** Активный участок дорожных работ. */

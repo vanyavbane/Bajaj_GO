@@ -32,6 +32,7 @@ export function defineBiome<const Speeds extends readonly number[]>(def: {
   sub: string;
   short: string;
   accent: number;
+  difficulty: number;
   lanes: Speeds['length'];
   oncoming: number;
   laneWidth: number;
@@ -47,6 +48,9 @@ export function defineBiome<const Speeds extends readonly number[]>(def: {
   route?: boolean;
   traffic: BiomeTraffic;
 }): BiomeDef {
+  if (!Number.isFinite(def.difficulty) || def.difficulty < 0 || def.difficulty > 100) {
+    throw new Error(`Биом ${def.id}: сложность должна быть числом от 0 до 100`);
+  }
   if (def.lanes < 1) throw new Error(`Биом ${def.id}: нужна хотя бы одна полоса`);
   if (!Number.isInteger(def.oncoming) || def.oncoming < 0 || def.oncoming >= def.lanes) {
     throw new Error(`Биом ${def.id}: встречных ${def.oncoming} при ${def.lanes} полосах`);

@@ -6,7 +6,9 @@
  * SAVE_EVERY_S, в конце заезда и когда вкладку закрыли или спрятали. Сами
  * счётчики о заезде и о закрытии страницы не знают.
  * ========================================================================= */
+import { biomeDominant } from './biomeState.js';
 import { saveEco } from './economy/store.js';
+import { BIOMES, biomeRewardMultiplier } from './engine/world/biomes.js';
 import { addMileage, saveMileage } from './mileage.js';
 import { addBiomeMeters, savePlayerStats } from './playerStats.js';
 import { addOdometer, persist } from './roads/save.js';
@@ -32,6 +34,10 @@ function creditDistance(): void {
   addBiomeMeters(meters);
   addSeasonMeters(meters);
   addOdometer(meters);
+  const biome = BIOMES[biomeDominant] ?? BIOMES[0];
+  const extraMult = biomeRewardMultiplier(biome.difficulty) - 1;
+  // distancePoints даёт meters * 0.6 базовых очков; доначисляем долю за сложность текущего биома.
+  if (extraMult > 0) G.score += meters * 0.6 * extraMult;
 }
 
 export function saveProgress(): void {

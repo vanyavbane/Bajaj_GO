@@ -43,6 +43,8 @@ export function syncControlUi(): void {
   const stickVisible = G.controlMode === 'stick' && inRun;
   if (dom.overlay.hidden !== !tiltVisible) dom.overlay.hidden = !tiltVisible;
   if (dom.stick.hidden === stickVisible) dom.stick.hidden = !stickVisible;
+  if (dom.stickBrake.hidden === stickVisible) dom.stickBrake.hidden = !stickVisible;
+  dom.hudFrame.classList.toggle('stick-mode', stickVisible);
   dom.controls.classList.toggle('stick-mode', G.controlMode === 'stick');
   if (!stickVisible && stick.held) releaseStick();
   if (G.controlMode === 'tilt') {

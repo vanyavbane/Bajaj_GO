@@ -8,7 +8,9 @@
 import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import { latePenalty, rubles } from '../engine/economy/money.js';
+import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
 import { placeIfMoved } from '../engine/world/stream.js';
+import { biomeDominant } from '../biomeState.js';
 import { G } from '../state.js';
 import {
   type DeliveryOrder,
@@ -96,7 +98,8 @@ export function createOrder(restaurantName: string): DeliveryOrder {
   const dist = Math.round(ORDER_MIN_M + ordersRandom() * (ORDER_MAX_M - ORDER_MIN_M));
   const ratio = (dist - ORDER_MIN_M) / (ORDER_MAX_M - ORDER_MIN_M);
   const timeLimit = Math.round(ORDER_MIN_TIME + ratio * (ORDER_MAX_TIME - ORDER_MIN_TIME));
-  const baseReward = Math.round(200 + ratio * 450);
+  const biome = BIOMES[biomeDominant] ?? BIOMES[0];
+  const baseReward = Math.round((200 + ratio * 450) * biomeRewardMultiplier(biome.difficulty));
   const order: DeliveryOrder = {
     restaurant: restaurantName,
     targetS: G.playerS + dist,

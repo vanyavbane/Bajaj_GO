@@ -164,6 +164,8 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
   car.speedKmh = 0;
   car.changingLane = false;
   car.targetLaneIdx = car.laneIdx;
+  car.motoOvertakeFlow = null;
+  car.motoLean = 0;
   car.model.alertSprite.visible = false;
 
   const p = bikeActor.body.pos;
@@ -185,6 +187,8 @@ export function resetMotoCrash(car: TrafficCar): void {
     riderGroup.visible = true;
   }
   car.motoCrash = null;
+  car.motoOvertakeFlow = null;
+  car.motoLean = 0;
 }
 
 /** Шаг физики упавшего мотоцикла и райдера. True — пора убрать с дороги. */

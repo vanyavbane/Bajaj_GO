@@ -1,5 +1,14 @@
 import { assert, log } from '../check.ts';
-import { BIOME_NEXT, BIOMES, laneLayoutOf, storedBiomeIndex, storedVisits, transitionIndexes } from './biomes.ts';
+import {
+  BIOME_NEXT,
+  BIOMES,
+  biomeDifficultyLabel,
+  biomeRewardMultiplier,
+  laneLayoutOf,
+  storedBiomeIndex,
+  storedVisits,
+  transitionIndexes,
+} from './biomes.ts';
 import { defaultRunOffset, directionEdge, lanesOf, offsetDirection, outerLane, roadFrom } from '../road/lanes.ts';
 import { stepTrafficCar } from '../traffic/traffic.ts';
 
@@ -180,5 +189,65 @@ const merged = stepTrafficCar(
   1
 );
 assert(merged.ds > 0 && !merged.oncoming, 'на съезде бывшая встречная едет вперёд и перестраивается');
+
+/* ---------- Сложность биомов и множитель награды ---------- */
+for (const biome of BIOMES) {
+  assert(
+    Number.isFinite(biome.difficulty) && biome.difficulty >= 0 && biome.difficulty <= 100,
+    `${biome.id}: сложность в диапазоне 0–100`
+  );
+}
+const mountainBiome = BIOMES.find((b) => b.id === 'mountain')!;
+const fieldBiome = BIOMES.find((b) => b.id === 'field')!;
+assert(
+  BIOMES.every((b) => b.id === 'mountain' || mountainBiome.difficulty > b.difficulty),
+  'Горы — самая сложная локация каталога'
+);
+assert(
+  BIOMES.every((b) => b.id === 'field' || fieldBiome.difficulty < b.difficulty),
+  'Поля — самая спокойная локация каталога'
+);
+assert(Math.abs(biomeRewardMultiplier(0) - 1) < 1e-9, 'при 0% сложности множитель 1.0×');
+assert(Math.abs(biomeRewardMultiplier(100) - 1.8) < 1e-9, 'при 100% сложности множитель 1.8×');
+assert(
+  Math.abs(biomeRewardMultiplier(-25) - 1) < 1e-9 &&
+    Math.abs(biomeRewardMultiplier(150) - 1.8) < 1e-9 &&
+    Math.abs(biomeRewardMultiplier(Number.NaN) - 1) < 1e-9,
+  'множитель безопасно ограничивает значения вне 0–100 и NaN'
+);
+assert(
+  biomeRewardMultiplier(mountainBiome.difficulty) > biomeRewardMultiplier(fieldBiome.difficulty),
+  'награда в горах заметно выше, чем в полях'
+);
+const samples = [0, 20, 35, 45, 50, 55, 65, 78, 92, 100];
+for (let i = 1; i < samples.length; i++) {
+  assert(
+    biomeRewardMultiplier(samples[i]!) > biomeRewardMultiplier(samples[i - 1]!),
+    `множитель строго растёт от ${samples[i - 1]}% к ${samples[i]}%`
+  );
+}
+assert(
+  biomeDifficultyLabel(0) === 'ЛЕГКО' && biomeDifficultyLabel(20) === 'ЛЕГКО' && biomeDifficultyLabel(34) === 'ЛЕГКО',
+  'до 35% — ЛЕГКО'
+);
+assert(
+  biomeDifficultyLabel(35) === 'СРЕДНЕ' &&
+    biomeDifficultyLabel(45) === 'СРЕДНЕ' &&
+    biomeDifficultyLabel(59) === 'СРЕДНЕ',
+  '35–59% — СРЕДНЕ'
+);
+assert(
+  biomeDifficultyLabel(60) === 'СЛОЖНО' &&
+    biomeDifficultyLabel(78) === 'СЛОЖНО' &&
+    biomeDifficultyLabel(79) === 'СЛОЖНО',
+  '60–79% — СЛОЖНО'
+);
+assert(
+  biomeDifficultyLabel(80) === 'БЕЗУМИЕ' &&
+    biomeDifficultyLabel(mountainBiome.difficulty) === 'БЕЗУМИЕ' &&
+    biomeDifficultyLabel(100) === 'БЕЗУМИЕ',
+  'от 80% и выше — БЕЗУМИЕ'
+);
+assert(biomeDifficultyLabel(Number.NaN) === 'ЛЕГКО', 'NaN в подписи сложности не падает');
 
 log('biome catalog ok');

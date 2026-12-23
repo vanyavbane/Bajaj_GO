@@ -68,6 +68,13 @@ export function rampParam(param: AudioParam | null | undefined, target: number, 
   param.linearRampToValueAtTime(value, now + Math.max(0.01, duration));
 }
 
+/** Плавная экспоненциальная огибающая без cancel/ramp-щелчков и провалов. */
+export function smoothParam(param: AudioParam | null | undefined, target: number, timeConstant = 0.1): void {
+  if (!param || !st.ctx) return;
+  const value = Number.isFinite(target) ? target : 0;
+  param.setTargetAtTime(value, st.ctx.currentTime, Math.max(0.005, timeConstant));
+}
+
 export function applySettings(): void {
   if (!st.ctx || !st.master) return;
   rampParam(st.master.gain, st.settings.soundOn ? st.settings.master / 100 : 0, 0.1);
@@ -137,7 +144,7 @@ function afterLoad(key: string): void {
 
 export function getNoise(): AudioBuffer | null {
   if (st.noiseBuffer || !st.ctx) return st.noiseBuffer;
-  const length = Math.floor(st.ctx.sampleRate * 2);
+  const length = Math.floor(st.ctx.sampleRate * 4);
   st.noiseBuffer = st.ctx.createBuffer(1, length, st.ctx.sampleRate);
   const data = st.noiseBuffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = fxRandom() * 2 - 1;

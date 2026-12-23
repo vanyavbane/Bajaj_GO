@@ -184,6 +184,7 @@ function drive(step: RideStep, contact: WorldContact): ReturnType<typeof stepSpe
   const stepped = stepSpeed(G.speed, dt, {
     gas,
     brake,
+    throttle: G.controlMode === 'stick' && stick.held ? stick.throttle : 1,
     maxSpeed: limping ? Math.min(stats.maxSpeed, LIMP_MAX_SPEED) : stats.maxSpeed,
     accel: stats.accel,
     brakeDecel,

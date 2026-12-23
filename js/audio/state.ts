@@ -9,6 +9,19 @@ export interface AudioLoopHandle {
   gain: GainNode;
 }
 
+export interface EngineSynthHandle {
+  sources: AudioScheduledSourceNode[];
+  subOsc: OscillatorNode;
+  mainOsc: OscillatorNode;
+  detuneOsc: OscillatorNode;
+  noiseFilter: BiquadFilterNode | null;
+  noiseGain: GainNode | null;
+  lp1: BiquadFilterNode;
+  lp2: BiquadFilterNode;
+  trim: GainNode;
+  baseCutoff: number;
+}
+
 export interface AudioRuntimeState {
   settings: AudioSettings;
   ctx: AudioContext | null;
@@ -27,8 +40,7 @@ export interface AudioRuntimeState {
   engineSourceKey: string;
   engineSource: AudioBufferSourceNode | null;
   engineLevel: GainNode | null;
-  engineFilter: BiquadFilterNode | null;
-  engineOscs: OscillatorNode[];
+  engineSynth: EngineSynthHandle | null;
   electricOsc: OscillatorNode | null;
   electricGain: GainNode | null;
   cityLoops: Record<string, AudioLoopHandle | null>;
@@ -67,8 +79,7 @@ export const st: AudioRuntimeState = {
   engineSourceKey: '',
   engineSource: null,
   engineLevel: null,
-  engineFilter: null,
-  engineOscs: [],
+  engineSynth: null,
   electricOsc: null,
   electricGain: null,
   cityLoops: Object.create(null),

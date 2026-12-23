@@ -22,6 +22,7 @@ import { selectedBike } from '../catalog.js';
 import { startTiltSession } from '../controls/mode.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { syncControlUi } from '../controls/ui.js';
+import { resetDriverEvents } from '../traffic/driverEvents.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { resetAmbulance } from '../ambulance/index.js';
 import { resetWeather } from '../weather.js';
@@ -96,6 +97,7 @@ export function startGame(): void {
   resetMegaStructures();
   resetRamps();
   resetPedestrians();
+  resetDriverEvents();
   // Сначала все машины с дороги: иначе проверка «место занято» при расстановке
   // видит машины, ещё стоящие там, где их оставило меню (реальное время), и
   // заезд с тем же seed начинался бы с другим трафиком.
