@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { isTrafficModel } from '../../engine/world/biomes.js';
 import type { TrafficModel } from '../../engine/world/biomeTypes.js';
 import { mergeStatic } from '../../mergeStatic.js';
+import { isPlate } from '../plate.js';
 import { addLodLights, alertMat, b, paint } from './kit.js';
 import type { VehicleBounds, VehicleKit } from './kit.js';
 import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
@@ -35,6 +36,8 @@ interface VehicleModel {
   alertSprite: THREE.Mesh;
   blinkers: THREE.Object3D[];
   headGlows: THREE.Sprite[];
+  /** Номера: у каждого своя картинка, поэтому они не склеены с кузовом. */
+  plates: THREE.Object3D[];
   halfWidth: number;
   halfLength: number;
   roofHeight: number;
@@ -189,8 +192,10 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   // Спрайты фар не склеиваются: яркость встречки меняется на каждую машину
   // своим scale, общий glow-материал из lighting.ts остаётся нетронутым.
   const headGlows: THREE.Sprite[] = [];
+  const plates: THREE.Object3D[] = [];
   root.traverse((obj) => {
     if (obj instanceof THREE.Sprite && obj.userData.headGlow) headGlows.push(obj);
+    if (obj instanceof THREE.Mesh && isPlate(obj.material)) plates.push(obj);
   });
 
   return {
@@ -202,6 +207,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     alertSprite,
     blinkers,
     headGlows,
+    plates,
     halfWidth: bounds.halfWidth,
     halfLength: bounds.halfLength,
     roofHeight: bounds.roofHeight,

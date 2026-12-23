@@ -16,6 +16,7 @@ import {
   b,
   carGlassMat,
   cylY,
+  farGlassMat,
   roundedRoof,
   taxiSignMat,
 } from './kit.js';
@@ -248,7 +249,7 @@ export function buildPassenger(
 
   // Простой силуэт для дальнего LOD.
   b(loDetail, w, roof - 0.22, L * 0.98, bodyMat, 0, (roof - 0.22) / 2 + 0.05, 0);
-  b(loDetail, w * 0.84, cabH + 0.08, cabLen, carGlassMat, 0, belt + cabH / 2, cabZ);
+  b(loDetail, w * 0.84, cabH + 0.08, cabLen, farGlassMat, 0, belt + cabH / 2, cabZ);
 
   return { halfWidth: halfW, halfLength: halfL, roofHeight: roof + (style === 'taxi' ? 0.24 : 0), wheelRadius: r };
 }

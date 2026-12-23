@@ -9,6 +9,9 @@ import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { drawDistanceMeters, trafficLodDistance } from '../render/graphicsState.js';
 
+/** Дальше номер машины не прочитать: он пара точек на экране. */
+const PLATE_VIEW_M = 50;
+
 /** Вспышка дальнего: только scale своих спрайтов, общий материал не трогаем. */
 export function setHeadGlow(car: TrafficCar, on: boolean): void {
   const glows = car.model.headGlows;
@@ -81,6 +84,7 @@ export function showDetail(
   }
 
   if (!useLod) {
+    for (const plate of car.model.plates) plate.visible = distToPlayer < PLATE_VIEW_M;
     const wheelSpin = move / car.model.wheelRadius;
     for (const w of car.model.wheels) w.rotation.x -= wheelSpin;
     for (const fp of car.model.frontPivots) fp.rotation.y = -flow * car.steerAngle;

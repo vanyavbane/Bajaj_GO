@@ -121,6 +121,8 @@ export const carGlassMat = new THREE.MeshStandardMaterial({
   transparent: true,
   opacity: 0.62,
 });
+/** Стекло дальней модели: непрозрачное, поэтому склеивается с кузовом. */
+export const farGlassMat = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.3, metalness: 0.55 });
 export const alertMat = new THREE.MeshBasicMaterial({ color: 0xffab00 });
 export const taxiSignMat = new THREE.MeshStandardMaterial({
   color: 0xffeb3b,
@@ -220,6 +222,23 @@ export function cylY(
   return mesh;
 }
 
+/**
+ * Тень колеса: неподвижный брусок внутри шины. Он склеивается с кузовом, а само
+ * колесо крутится и теней не отбрасывает — иначе каждое стоило бы вызова в карте теней.
+ */
+export function addWheelShadow(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  width: number
+): void {
+  // Сторона квадрата, вписанного в шину; ширина с запасом на поворот руля.
+  const side = radius * 1.38;
+  b(parent, width * 0.5, side, side, rubberDark, x, y, z, true);
+}
+
 function buildWheelParts(
   spin: THREE.Object3D,
   xOff: number,
@@ -231,7 +250,6 @@ function buildWheelParts(
   const tire = new THREE.Mesh(cylinder(radius, radius, width, opts.heavy ? 14 : 12), G.M.rubber);
   tire.rotation.z = Math.PI / 2;
   tire.position.x = xOff;
-  tire.castShadow = true;
   spin.add(tire);
 
   // Боковины шины: два тёмных кольца по краям — визуальный протектор.
@@ -279,6 +297,7 @@ function addFrontWheel(
   const sideSign: 1 | -1 = x >= 0 ? 1 : -1;
   buildWheelParts(spin, 0, radius, width, sideSign, opts);
 
+  addWheelShadow(hiDetail, x, radius, z, radius, width);
   // Суппорт на hiDetail: склеивается с кузовом в общий меш (0 лишних draw calls на машину).
   if (opts.caliper) {
     b(hiDetail, 0.06, radius * 0.32, radius * 0.24, G.M.filterRed, x - sideSign * (width / 2 + 0.03), radius * 1.45, z);
@@ -311,6 +330,7 @@ function addRearAxle(
     buildWheelParts(spin, -inner, radius, width, -1, opts);
     buildWheelParts(spin, inner, radius, width, 1, opts);
   }
+  for (const side of [-x, x]) addWheelShadow(hiDetail, side, radius, z, radius, width);
 
   hiDetail.add(pivot);
   wheels.push(spin);

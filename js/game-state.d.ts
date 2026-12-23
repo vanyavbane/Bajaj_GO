@@ -121,6 +121,8 @@ export interface TrafficCar {
     alertSprite: THREE.Object3D;
     blinkers?: THREE.Object3D[];
     headGlows: THREE.Sprite[];
+    /** Номера, видны только вблизи. */
+    plates: THREE.Object3D[];
     halfWidth: number;
     halfLength: number;
     roofHeight: number;
