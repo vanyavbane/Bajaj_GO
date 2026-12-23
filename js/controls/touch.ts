@@ -6,13 +6,17 @@
  * ========================================================================= */
 import { toggleCameraMode } from '../camera/follow.js';
 import { togglePause } from '../economy/pause.js';
-import { mapStickInput, STICK_ORIGIN_Y } from '../engine/ride/stick.js';
+import { clamp } from '../engine/math.js';
 import { triggerHighBeam } from '../highbeam.js';
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
 import { hold, release, releaseAll, releaseStick } from './held.js';
 import { placeStickKnob, stick } from './state.js';
 
+const STICK_RADIUS = 46;
+/** Ход стика, с которого начинается руль, и с которого — газ или тормоз. */
+const STICK_STEER_FROM = 0.12;
+const STICK_DRIVE_FROM = 0.42;
 /** Сдвиг пальца, с которого свайп рулит, пиксели. */
 const SWIPE_FROM_PX = 36;
 
@@ -73,12 +77,13 @@ function bindActionButtons(): void {
 function moveStick(base: HTMLElement, e: PointerEvent): void {
   const rect = base.getBoundingClientRect();
   const dx = e.clientX - (rect.left + rect.width * 0.5);
-  const dy = e.clientY - (rect.top + rect.height * STICK_ORIGIN_Y);
-  const mapped = mapStickInput(dx, dy);
-  placeStickKnob(mapped.knobX, mapped.knobY);
-  stick.steer = mapped.steer;
-  stick.throttle = mapped.throttle;
-  if (mapped.drive === 'gas') hold('stick', 'gas');
+  const dy = e.clientY - (rect.top + rect.height * 0.5);
+  const scale = Math.min(1, STICK_RADIUS / (Math.hypot(dx, dy) || 1));
+  placeStickKnob(dx * scale, dy * scale);
+  const nx = (dx * scale) / STICK_RADIUS;
+  const ny = (dy * scale) / STICK_RADIUS;
+  stick.steer = Math.abs(nx) < STICK_STEER_FROM ? 0 : clamp(nx, -1, 1);
+  if (Math.abs(ny) > STICK_DRIVE_FROM) hold('stick', ny < 0 ? 'gas' : 'brake');
   else release('stick');
 }
 
