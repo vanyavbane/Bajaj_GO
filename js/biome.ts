@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BIOMES, type BiomeDef } from './engine/world/biomes.js';
 import { G } from './state.js';
 import { trackBiomeVisit } from './playerStats.js';
-import { pushEvent } from './effects.js';
+import { pushEvent } from './effects/feed.js';
 import { updateLiveDecor } from './decor/live.js';
 import { resetMegaStructures } from './structures.js';
 import { resetCableBridge, updateCableBridge } from './decor/cableBridge.js';

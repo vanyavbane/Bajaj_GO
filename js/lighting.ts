@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { bikeSpotLights } from './bike.js';
-import { stick } from './controls/state.js';
 import { type PlayerHeadlight, playerHeadlight } from './customization/apply.js';
 import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
 import { smoothstep } from './engine/math.js';
@@ -56,7 +55,7 @@ function applyNightLights(glow: number): void {
   fadeEmissive(amberMat, 0.18, 1.25, glow);
   fadeEmissive(drlMat, 0.4, 1.5, glow);
   trafficGlowMat.opacity = 0.05 + 0.65 * glow;
-  const braking = G.keys.brake || stick.brake;
+  const braking = G.keys.brake;
   const tail = 0.35 + 0.75 * glow;
   tailLightBrakeMat.emissiveIntensity = braking ? tail * 3.1 : tail;
 }
@@ -165,7 +164,7 @@ let litLamp: PlayerHeadlight | null = null;
 export function updateFrameLighting(): void {
   const nightGlow = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
   setNightGlowLevel(nightGlow);
-  const braking = G.keys.brake || stick.brake;
+  const braking = G.keys.brake;
   if (nightGlow !== litGlow || braking !== litBrake || playerHeadlight !== litLamp) {
     litGlow = nightGlow;
     litBrake = braking;

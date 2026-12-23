@@ -14,7 +14,6 @@ import { renderSettings } from '../ui/settings/index.js';
 import { syncControlUi } from '../controls/ui.js';
 import { renderMainMenu } from '../ui/mainMenu.js';
 import { releaseAll } from '../controls/held.js';
-import { releaseStick } from '../controls/state.js';
 import { bankRun, runEarnings } from '../wallet.js';
 
 const $ = G.$;
@@ -57,7 +56,6 @@ export function togglePause(): void {
   }
   G.paused = true;
   releaseAll();
-  releaseStick();
   syncControlUi();
   renderPauseMenu();
 }

@@ -28,7 +28,9 @@ import { simulateRun } from './ride.js';
 import { riderDirection, setFrameStats } from './state.js';
 import { applyWearToStats } from '../economy/store.js';
 import { updateTraffic } from '../traffic/index.js';
-import { tickFeed, tickJumpParticles, slowMoFactor, updateSlowMo } from '../effects.js';
+import { tickFeed } from '../effects/feed.js';
+import { tickJumpParticles } from '../effects/particles.js';
+import { slowMoFactor, updateSlowMo } from '../effects/slowMo.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { updateTilt } from '../controls/frame.js';
 import { updateStops } from '../economy/stops/index.js';
@@ -48,7 +50,6 @@ import { updateFrameLighting } from '../lighting.js';
 import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
 import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
 import { postFx } from '../postfx/index.js';
-import { stick } from '../controls/state.js';
 import { AdManager } from '../ads/index.js';
 import { highBeamOn, tickHighBeam } from '../highbeam.js';
 import { reportFrame } from '../perf/meter.js';
@@ -155,7 +156,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setRideSound(G.started && !G.ended);
   updateRunSound({
     speed: G.speed,
-    gas: !!(G.keys.gas || (G.controlMode === 'stick' && stick.gas)),
+    gas: G.keys.gas,
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,
     gear: G.gearbox.gear,

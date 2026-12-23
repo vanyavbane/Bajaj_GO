@@ -57,7 +57,7 @@ import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
-import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, resetTrafficVehicle, seedOffRoute } from './spawn.js';
+import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, respawnAhead } from './spawn.js';
 import { placeOnNetwork } from '../road.js';
 
 export let draftTarget = 0;
@@ -119,7 +119,7 @@ function distToBike(car: TrafficCar, frame: TrafficFrame): number {
 /** Машина уехала из вида: возвращается впереди байка, а лишняя в этом биоме прячется. */
 function recycle(car: TrafficCar, base: number, spread: number): void {
   if (car.retiring) hide(car);
-  else resetTrafficVehicle(car, base + trafficRandom() * spread);
+  else respawnAhead(car, base + trafficRandom() * spread);
 }
 
 /** Машина с номером i в пуле нужна не всякому биому. false — в этом кадре её нет. */
@@ -130,14 +130,14 @@ function keepForBiome(car: TrafficCar, i: number, mask: Uint8Array): boolean {
   const wanted = ((mix && activeMask[mix.t < 0.5 ? mix.from : mix.to]) || mask)[i] === 1;
   // Машины пробки у ремонта держатся, даже если биом их больше не просит.
   if (wanted || car.repairQueued) {
+    car.retiring = false;
     if (car.active) return true;
     // Машина возвращается в биом далеко впереди, вне видимости игрока.
-    car.active = true;
-    car.retiring = false;
-    resetTrafficVehicle(car, G.playerS + AHEAD_M + trafficRandom() * AHEAD_SPREAD_M);
+    respawnAhead(car, G.playerS + AHEAD_M + trafficRandom() * AHEAD_SPREAD_M);
     return true;
   }
   if (!car.active) return false;
+  // Лишняя доезжает и прячется, когда уйдёт из окна вокруг байка (recycle), а не на глазах.
   car.retiring = true;
   return true;
 }
@@ -227,14 +227,14 @@ function cruise(
   adjustSpeed(car, laneSpeed, ahead, squeezed, dt);
 
   const wasFlashing = car.flashReactTimer > 0;
-  const step = stepTrafficCar({ ...car, s: car.roadS }, dt, lanes, flow);
+  const step = stepTrafficCar(car, dt, lanes, flow);
   faceTraffic(car, flow, dt);
   car.lateralOffset = step.lateralOffset;
   car.steerAngle = step.steerAngle;
   car.laneIdx = step.laneIdx;
   car.changingLane = step.changingLane;
   car.flashReactTimer = step.flashReactTimer;
-  if (!moveAlongNetwork(car, step.s - car.roadS)) {
+  if (!moveAlongNetwork(car, step.ds)) {
     hide(car);
     return null;
   }
@@ -345,11 +345,6 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   const at = car.model.root.position;
   const dist = Math.hypot(at.x - frame.bikeX, at.z - frame.bikeZ);
-  // Машины, выбывшие из биома, доезжают и скрываются вдали.
-  if (car.retiring && dist > 150) {
-    hide(car);
-    return 0;
-  }
   showDetail(car, dist, went.move, flow, odo == null || oncoming || tumbling);
 
   // Столкновения и слипстрим — только с машинами на маршруте байка.
@@ -362,7 +357,6 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 export function updateTraffic(dt: number, now: number, playerHalfW: number): void {
   const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];
   const bike = G.roads.embed(G.playerS, G.laneOffset);
-  seedOffRoute(dt);
 
   // Поведения не запускаются в меню, на паузе и в модальном окне.
   const playerOnOncoming = G.started && !G.ended && !G.paused && !G.uiModal && riderDirection() === 'against';
