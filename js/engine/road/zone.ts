@@ -6,7 +6,10 @@
  * отхода съезда, поэтому развязка всегда стоит на ровном прямом месте, куски
  * сходятся без излома, а поза в точке отхода известна заранее — start + f · u.
  * Съезд и шоссе B кладёт layZone(), когда игрок подъезжает; тогда же сеть
- * достраивает само шоссе куском из onwardSpec().
+ * достраивает само шоссе следующим куском.
+ *
+ * Весь расчёт развязки — черновик зоны (draftZone): он ничего не меняет в сети, и
+ * сеть считает его по шагам, пока байк подъезжает. Укладка берёт готовое.
  *
  * Здесь только постройка: функции возвращают дороги и узлы, а хранит их
  * RoadNetwork (network.ts). Номера дорог выдаёт сеть.
@@ -17,7 +20,8 @@ import { goreOf } from './auxLanes.ts';
 import { exitForZone, layInterchange, rampBlend } from './interchange.ts';
 import type { ExitSpec, Interchange } from './interchange.ts';
 import { Crossing } from './junction.ts';
-import { Diverge, Merge } from './rampLink.ts';
+import { Diverge, Merge, laneEdges } from './rampLink.ts';
+import type { LaneEdges } from './rampLink.ts';
 import { Path, wavyPath } from './path.ts';
 import type { PathPiece, PathStart } from './path.ts';
 import { makeProfile } from './profile.ts';
@@ -25,6 +29,7 @@ import { BIOME_FADE_M, Ramp } from './road.ts';
 import type { Highway, HighwayPiece } from './road.ts';
 import { biomeChoices, visitAfter } from './plan.ts';
 import type { ZoneChoice } from './plan.ts';
+import { type Steps, finish } from '../steps.ts';
 
 /** Длина зоны по маршруту: от развязки до развязки. */
 export const ZONE_M = 1500;
@@ -46,6 +51,21 @@ export interface ZonePlan {
   choice: ZoneChoice;
   divergeS: number;
   ix: Interchange;
+}
+
+/** Кусок шоссе и план развязки на нём. */
+export interface ZonePiece {
+  piece: HighwayPiece;
+  plan: ZonePlan;
+}
+
+/** Всё, что надо посчитать для укладки развязки. */
+export interface ZoneDraft {
+  /** Шоссе B и следующий кусок шоссе зоны. */
+  b: ZonePiece;
+  onward: ZonePiece;
+  decel: LaneEdges;
+  accel: LaneEdges;
 }
 
 /**
@@ -70,6 +90,8 @@ export class Zone {
   readonly ix: Interchange;
   /** Съезд, B и узлы — когда развязку положили. */
   laid: LaidZone | null = null;
+  private readonly drafting: Steps<ZoneDraft> = draftZone(this);
+  private ready: ZoneDraft | null = null;
 
   /** Зона последнего куска шоссе, который начался на `at`. */
   constructor(road: Highway, at: number, plan: ZonePlan) {
@@ -81,6 +103,20 @@ export class Zone {
     this.divergeS = at + plan.divergeS;
     this.endS = road.to;
     this.ix = plan.ix;
+  }
+
+  /** Один шаг черновика развязки. false — он уже готов. */
+  prepare(): boolean {
+    if (this.ready) return false;
+    const step = this.drafting.next();
+    if (step.done) this.ready = step.value;
+    return true;
+  }
+
+  /** Черновик развязки. Что не успели посчитать заранее, считается сразу. */
+  draft(): ZoneDraft {
+    this.ready ??= finish(this.drafting);
+    return this.ready;
   }
 
   /** Нос клина: здесь кончается асфальт между ходом и съездом, здесь решается, куда едет байк. */
@@ -161,7 +197,7 @@ function rightLaneOffset(biome: number): number {
 }
 
 /** Кусок шоссе и план развязки на нём. Сама развязка ещё не положена. */
-export function planZone(spec: ZoneSpec): { piece: HighwayPiece; plan: ZonePlan } {
+export function* planZone(spec: ZoneSpec): Steps<ZonePiece> {
   const { start, biome, visits, zone, calmUntil } = spec;
   const choice = biomeChoices(biome, visits);
   // Шоссе вантового моста: пролёт прямо после ровного начала, развязка — после моста.
@@ -183,6 +219,7 @@ export function planZone(spec: ZoneSpec): { piece: HighwayPiece; plan: ZonePlan 
     bRight: halfWidth(choice.exit),
     bRightLane: rightLaneOffset(choice.exit),
   });
+  yield;
   const clearU = divergeAt + ix.clearS;
   const profile = PROFILES[biome];
   if (!profile) throw new Error(`Нет профиля биома ${biome}`);
@@ -211,7 +248,7 @@ export function planZone(spec: ZoneSpec): { piece: HighwayPiece; plan: ZonePlan 
 }
 
 /** Следующий кусок того же шоссе, за развязкой зоны: в биоме прямого хода, с конца прошлого. */
-export function onwardSpec({ road, zone, visits, choice, divergeS, endS }: Zone): ZoneSpec {
+function onwardSpec({ road, zone, visits, choice, divergeS, endS }: Zone): ZoneSpec {
   return {
     start: road.pose(endS),
     biome: choice.straight,
@@ -222,17 +259,45 @@ export function onwardSpec({ road, zone, visits, choice, divergeS, endS }: Zone)
   };
 }
 
+/** Шоссе B: ровно до конца разгонной полосы, отход своей развязки — через зону по маршруту. */
+function exitSpec({ ix, zone, visits, choice }: Zone): ZoneSpec {
+  return {
+    start: ix.bStart,
+    lead: ix.spec.lead,
+    biome: choice.exit,
+    visits: visitAfter(visits, choice.exit),
+    zone: zone + 1,
+    calmUntil: ix.bMergeS + 100,
+    divergeS: ix.bAccelS + Math.max(ZONE_M - ix.accelS, 400),
+  };
+}
+
+/** Считает развязку зоны. Дороги не трогает: метры s на шоссе не меняются, сколько бы ни шёл расчёт. */
+function* draftZone(zone: Zone): Steps<ZoneDraft> {
+  const { ix, road, divergeS, goreS } = zone;
+  const { lanes } = ix.spec;
+  const b = yield* planZone(exitSpec(zone));
+  yield;
+  const onward = yield* planZone(onwardSpec(zone));
+  yield;
+  const decel = yield* laneEdges(road.path, ix.ramp, lanes, divergeS, goreS, -divergeS);
+  yield;
+  const accel = yield* laneEdges(b.piece.path, ix.ramp, lanes, ix.bAccelS, ix.bMergeS, ix.accelS - ix.bAccelS);
+  return { b, onward, decel, accel };
+}
+
 /**
  * Кладёт развязку зоны: съезд и шоссе B, с узлами между ними.
- * `nextId` выдаёт номер новой дороги, `addHighway` строит и регистрирует шоссе в сети.
+ * `nextId` выдаёт номер новой дороги, `addHighway` регистрирует шоссе в сети.
  */
 export function layZone(
   plan: Zone,
   nextId: (prefix: string) => string,
-  addHighway: (spec: ZoneSpec) => Highway
+  addHighway: (piece: ZonePiece) => Highway
 ): LaidZone {
   const { ix, road: host, choice, divergeS } = plan;
   const { spec, bridge } = ix;
+  const draft = plan.draft();
 
   const ramp = new Ramp(
     nextId('R'),
@@ -240,24 +305,28 @@ export function layZone(
     (s) => ({ from: plan.biome, to: choice.exit, t: rampBlend(ix, s) }),
     spec.lanes
   );
-
-  // B: ровно до конца разгонной полосы, отход своей развязки — через зону по маршруту.
-  const b = addHighway({
-    start: ix.bStart,
-    lead: spec.lead,
-    biome: choice.exit,
-    visits: visitAfter(plan.visits, choice.exit),
-    zone: plan.zone + 1,
-    calmUntil: ix.bMergeS + 100,
-    divergeS: ix.bAccelS + Math.max(ZONE_M - ix.accelS, 400),
-  });
+  const b = addHighway(draft.b);
 
   const hostS = divergeS + bridge.hostS;
   return {
     ramp,
     b,
-    diverge: new Diverge({ host, ramp, hostFrom: divergeS, goreS: plan.goreS, taper: spec.taper }),
-    merge: new Merge({ host: b, ramp, rampEnd: ix.accelS, hostFrom: ix.bAccelS, hostTo: ix.bMergeS }),
+    diverge: new Diverge({
+      host,
+      ramp,
+      hostFrom: divergeS,
+      goreS: plan.goreS,
+      taper: spec.taper,
+      edges: draft.decel,
+    }),
+    merge: new Merge({
+      host: b,
+      ramp,
+      rampEnd: ix.accelS,
+      hostFrom: ix.bAccelS,
+      hostTo: ix.bMergeS,
+      edges: draft.accel,
+    }),
     crossing:
       bridge.over === 'host'
         ? new Crossing(host, hostS, b, bridge.otherS)
