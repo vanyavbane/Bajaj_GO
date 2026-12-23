@@ -22,7 +22,8 @@ import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
 import { SEASON_PASS_LEVELS, getSeasonPass } from '../seasonPass.js';
 import { biomeRouteText } from '../biome.js';
-import { getPlayerStats } from '../playerStats.js';
+import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
+import { openAchievements } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
@@ -66,8 +67,6 @@ export function renderMainMenu(): void {
   const eff = getBikeEffectiveStats(b.id);
   const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
   const mileage = getBikeMileage(b.id);
-  const achList = getPlayerStats().achievements;
-  const achOpen = achList.filter((a) => a.level > 0).length;
   const season = getSeasonPass();
 
   showScreen(
@@ -81,7 +80,7 @@ export function renderMainMenu(): void {
           id: 'mm-achievements',
           index: 2,
           label: 'Достижения',
-          meta: achList.length ? `${achOpen} / ${achList.length}` : '',
+          meta: `${openAchievements()} / ${ACHIEVEMENTS.length}`,
           onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOMES, type BiomeDef } from './engine/world/biomes.js';
 import { G } from './state.js';
-import { trackBiomeVisitByIndex } from './playerStats.js';
+import { trackBiomeVisit } from './playerStats.js';
 import { pushEvent } from './effects.js';
 import { updateLiveDecor } from './decor/live.js';
 import { resetMegaStructures } from './structures.js';
@@ -194,7 +194,7 @@ export function biomeRouteText(): string {
 
 /** Дорога сама говорит, когда байк въехал в другой биом. */
 export function onBiomeEntered(biome: number): void {
-  trackBiomeVisitByIndex(biome);
+  trackBiomeVisit(biome);
   if (G.started && !G.ended) announceBiome(BIOMES[biome]);
 }
 

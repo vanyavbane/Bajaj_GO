@@ -26,7 +26,6 @@ import {
   saveBodycam,
   setLoadLevel,
 } from './render/graphicsState.js';
-import { resizeRoadReflection } from './roadReflection.js';
 import { postFx } from './postfx/index.js';
 import { skyDome, sunLight } from './sky.js';
 
@@ -118,7 +117,6 @@ export function applyGraphics(): void {
 
   // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
   postFx.applySize();
-  resizeRoadReflection();
 
   const fx = postFx;
   const postfxOn = draw.postfx !== false;

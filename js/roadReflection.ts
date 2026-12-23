@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type GraphicsSettings, effectiveGraphics } from './engine/graphics/quality.js';
+import { effectiveGraphics } from './engine/graphics/quality.js';
 import { G } from './state.js';
 import { rainMesh, weather } from './weather.js';
 import { loadLevel } from './render/graphicsState.js';
@@ -12,16 +12,21 @@ import { wetAsphalt } from './roadSurface/materials.js';
  * onBeforeCompile с искажением рябью и маской луж (только High/Ultra PMREM).
  * ========================================================================= */
 
-const ROAD_Y = 0.02;
+/** Зеркало чуть выше полотна, метры. */
+const LIFT_M = 0.02;
+/** Наклон зеркала — по дороге от байка до этой точки впереди, метры. */
+const SLOPE_AHEAD_M = 30;
+
 const _q = new THREE.Quaternion();
 const _pos = new THREE.Vector3();
 const _up = new THREE.Vector3();
-const _normal = new THREE.Vector3();
 const _target = new THREE.Vector3();
 const _bufSize = new THREE.Vector2();
 const _clipQ = new THREE.Vector4();
 const _clipC = new THREE.Vector3();
 const _clipPlane = new THREE.Plane();
+/** Плоскость дороги под байком: на холмах и мостах она не на нуле и с уклоном. */
+const _road = new THREE.Plane();
 
 const FRAGMENT_COMMON_PATCH = `#include <common>
 uniform sampler2D uReflectionTex;
@@ -83,24 +88,6 @@ const FRAGMENT_EMISSIVE_PATCH = `#include <emissivemap_fragment>
   }
 }`;
 
-function createReflectionTarget(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-  const ext = renderer.extensions;
-  const halfFloatOk = renderer.capabilities.isWebGL2
-    ? !!(ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'))
-    : !!(ext.has('OES_texture_half_float') && ext.has('EXT_color_buffer_half_float'));
-  const opts: THREE.RenderTargetOptions = {
-    format: THREE.RGBAFormat,
-    type: halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType,
-    depthBuffer: true,
-    stencilBuffer: false,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-  };
-  const rt = new THREE.WebGLRenderTarget(2, 2, opts);
-  rt.texture.name = 'RoadReflection';
-  return rt;
-}
-
 function createUniforms(texture: THREE.Texture) {
   return {
     uReflectionTex: { value: texture },
@@ -118,11 +105,9 @@ function createUniforms(texture: THREE.Texture) {
 type ReflectionUniforms = ReturnType<typeof createUniforms>;
 
 function patchRoadMaterial(mat: THREE.Material, uniforms: ReflectionUniforms): void {
-  if (!mat || mat.userData._roadReflectionPatched) return;
-  mat.userData._roadReflectionPatched = true;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, activeRenderer) => {
-    prev?.(shader, activeRenderer);
+    prev(shader, activeRenderer);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRoadWorldPos;')
@@ -138,7 +123,7 @@ function patchRoadMaterial(mat: THREE.Material, uniforms: ReflectionUniforms): v
 }
 
 function applyObliqueClip(mirrorCamera: THREE.Camera): void {
-  _clipPlane.set(_normal.set(0, 1, 0), -ROAD_Y).applyMatrix4(mirrorCamera.matrixWorldInverse);
+  _clipPlane.copy(_road).applyMatrix4(mirrorCamera.matrixWorldInverse);
   const p = mirrorCamera.projectionMatrix.elements;
   _clipQ.set(
     (Math.sign(_clipPlane.normal.x) + p[8]) / p[0],
@@ -157,21 +142,27 @@ function applyObliqueClip(mirrorCamera: THREE.Camera): void {
   p[14] = _clipPlane.constant * scale - 1;
 }
 
+function placeRoadPlane(): void {
+  const here = G.roads.embed(G.playerS, G.laneOffset);
+  const slope = (G.roads.y(G.playerS + SLOPE_AHEAD_M) - here.y) / SLOPE_AHEAD_M;
+  _road.normal.set(-here.fx * slope, 1, -here.fz * slope).normalize();
+  _road.constant = -_road.normal.dot(_pos.set(here.x, here.y + LIFT_M, here.z));
+}
+
+/** Точка по другую сторону плоскости дороги. */
+const mirrorPoint = (p: THREE.Vector3): THREE.Vector3 => p.addScaledVector(_road.normal, -2 * _road.distanceToPoint(p));
+
 function syncMirrorCamera(
   camera: THREE.PerspectiveCamera,
   mirror: THREE.PerspectiveCamera,
   uniforms: ReflectionUniforms
 ): void {
-  camera.getWorldPosition(_pos);
-  _pos.y = 2 * ROAD_Y - _pos.y;
-  mirror.position.copy(_pos);
-
+  placeRoadPlane();
   camera.getWorldQuaternion(_q);
-  camera.getWorldPosition(_target).add(_up.set(0, 0, -1).applyQuaternion(_q));
-  _target.y = 2 * ROAD_Y - _target.y;
-  _up.set(0, 1, 0).applyQuaternion(_q);
-  _up.y = -_up.y;
-  mirror.up.copy(_up);
+  camera.getWorldPosition(_pos);
+  mirrorPoint(_target.set(0, 0, -1).applyQuaternion(_q).add(_pos));
+  mirror.position.copy(mirrorPoint(_pos));
+  mirror.up.copy(_up.set(0, 1, 0).applyQuaternion(_q).reflect(_road.normal));
   mirror.lookAt(_target);
   mirror.scale.copy(camera.scale);
   mirror.updateMatrixWorld();
@@ -183,126 +174,79 @@ function syncMirrorCamera(
   uniforms.uReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
 }
 
-const roadMats = (): THREE.Material[] => wetAsphalt;
-const getDraw = (): GraphicsSettings => effectiveGraphics(G.graphics, loadLevel);
-
 /** Зеркальная камера, буфер и униформы; создаёт initRoadReflection. */
 let mirrorCamera!: THREE.PerspectiveCamera;
 let rt!: THREE.WebGLRenderTarget;
 let uniforms!: ReflectionUniforms;
 
+/** Кадров с включения зеркала: первый рисуется всегда, дальше — каждый `reflectionEvery`. */
 let frame = 0;
-let lastW = 0;
-let lastH = 0;
-let lastScale = 0;
-let roadMeshes: THREE.Object3D[] = [];
-let roadMeshesKey = '';
 
-const ensurePatched = () => {
-  for (const m of roadMats()) patchRoadMaterial(m, uniforms);
-};
-
-function resizeForQuality(draw: GraphicsSettings): void {
-  const scale = draw.preset === 'ultra' || draw.reflectionEvery === 1 ? 0.75 : 0.5;
-  const size = G.renderer.getDrawingBufferSize(_bufSize);
-  const w = Math.max(2, Math.floor(size.x * scale));
-  const h = Math.max(2, Math.floor(size.y * scale));
-  if (w === lastW && h === lastH && scale === lastScale) return;
-  lastW = w;
-  lastH = h;
-  lastScale = scale;
-  rt.setSize(w, h);
-  uniforms.uReflectionTexel.value.set(1 / w, 1 / h);
+function fitTarget(sharp: boolean): void {
+  const scale = sharp ? 0.75 : 0.5;
+  const { x, y } = G.renderer.getDrawingBufferSize(_bufSize);
+  rt.setSize(Math.max(2, Math.floor(x * scale)), Math.max(2, Math.floor(y * scale)));
+  uniforms.uReflectionTexel.value.set(1 / rt.width, 1 / rt.height);
 }
 
-function setRoadVisible(visible: boolean): void {
-  const chunks = G.roadChunks;
-  const key = `${chunks ? `${chunks.stats.built}|${chunks.stats.decorBuilt}|${chunks.group.children.length}` : ''}|${G.scene.children.length}`;
-  if (key !== roadMeshesKey) {
-    roadMeshesKey = key;
-    const mats = new Set<THREE.Material>(roadMats());
-    mats.add(G.M.lineWhite).add(G.M.lineYellow);
-    roadMeshes = [];
-    G.scene.traverse((obj) => {
-      if (
-        obj instanceof THREE.Mesh &&
-        !Array.isArray(obj.material) &&
-        (mats.has(obj.material) || obj.material.userData?._rrRoadMark)
-      ) {
-        roadMeshes.push(obj);
-      }
-    });
-  }
-  for (const obj of roadMeshes) {
-    if (!visible) {
-      obj.userData._rrVisSaved = obj.visible;
-      obj.visible = false;
-    } else if (obj.userData._rrVisSaved !== undefined) {
-      obj.visible = Boolean(obj.userData._rrVisSaved);
-      delete obj.userData._rrVisSaved;
-    }
-  }
+/** Прячет полотно и разметку: дорога не отражает саму себя. Возвращает спрятанное. */
+function hideRoads(): THREE.Object3D[] {
+  const mats = new Set<THREE.Material>([...wetAsphalt, G.M.lineWhite, G.M.lineYellow]);
+  const hidden: THREE.Object3D[] = [];
+  G.roadChunks.group.traverseVisible((obj) => {
+    if (obj instanceof THREE.Mesh && mats.has(obj.material as THREE.Material)) hidden.push(obj);
+  });
+  for (const obj of hidden) obj.visible = false;
+  return hidden;
 }
 
 /** Зеркало мокрой дороги: свой рендер-таргет до основного кадра. */
 export function updateRoadReflection(dt: number): void {
-  const draw = getDraw();
-  const wet = weather.wet;
-  uniforms.uTime.value += dt || 0;
+  const draw = effectiveGraphics(G.graphics, loadLevel);
+  const strength = draw.reflectionStrength / 100;
+  const { wet } = weather;
+  const want =
+    draw.reflectionMode === 'pmrem' && draw.roadReflections && draw.postfx !== false && wet > 0.01 && strength > 0.001;
+  uniforms.uTime.value += dt;
   uniforms.uWetness.value = wet;
-  uniforms.uRippleStrength.value = Math.max(0, Math.min(1, (draw.puddleRipple ?? 0) / 100));
-  uniforms.uReflectionStrength.value = Math.max(0, Math.min(1, (draw.reflectionStrength ?? 0) / 100));
+  uniforms.uRippleStrength.value = draw.puddleRipple / 100;
+  uniforms.uReflectionStrength.value = strength;
   uniforms.uReflectionSharpness.value = draw.reflectionEvery === 1 ? 0.25 : 0.1;
+  uniforms.uHasReflection.value = want ? 1 : 0;
   G.camera.updateMatrixWorld();
   G.camera.getWorldPosition(uniforms.uCamPos.value);
-  ensurePatched();
-
-  const want =
-    draw.reflectionMode === 'pmrem' &&
-    !!draw.roadReflections &&
-    draw.postfx !== false &&
-    wet > 0.01 &&
-    uniforms.uReflectionStrength.value > 0.001;
-  uniforms.uHasReflection.value = want ? 1 : 0;
-  if (!want) return;
-
-  frame++;
-  resizeForQuality(draw);
+  if (!want) {
+    frame = 0;
+    return;
+  }
+  // Матрица меняется вместе с картинкой: новая матрица на старой картинке дрожит.
+  if (frame++ % draw.reflectionEvery !== 0) return;
+  fitTarget(draw.reflectionEvery === 1);
   syncMirrorCamera(G.camera, mirrorCamera, uniforms);
-  if (frame % Math.max(1, Math.min(3, Number(draw.reflectionEvery) || 2)) !== 0) return;
 
-  const prevRT = G.renderer.getRenderTarget();
-  const prevXr = G.renderer.xr.enabled;
-  const prevShadowAuto = G.renderer.shadowMap.autoUpdate;
-  const rainVis = rainMesh.visible;
-  G.renderer.xr.enabled = false;
-  G.renderer.shadowMap.autoUpdate = false;
-  setRoadVisible(false);
+  const { renderer } = G;
+  const prevShadowAuto = renderer.shadowMap.autoUpdate;
+  const rainVisible = rainMesh.visible;
+  renderer.shadowMap.autoUpdate = false;
   rainMesh.visible = false;
+  const hidden = hideRoads();
 
-  G.renderer.setRenderTarget(rt);
-  G.renderer.clear(true, true, true);
-  G.renderer.render(G.scene, mirrorCamera);
+  renderer.setRenderTarget(rt);
+  renderer.clear();
+  renderer.render(G.scene, mirrorCamera);
+  renderer.setRenderTarget(null);
 
-  rainMesh.visible = rainVis;
-  setRoadVisible(true);
-  G.renderer.shadowMap.autoUpdate = prevShadowAuto;
-  G.renderer.xr.enabled = prevXr;
-  G.renderer.setRenderTarget(prevRT);
-}
-
-/** Буфер зеркала под новый размер и DPR. */
-export function resizeRoadReflection(): void {
-  lastW = 0;
-  lastH = 0;
-  resizeForQuality(getDraw());
+  for (const obj of hidden) obj.visible = true;
+  rainMesh.visible = rainVisible;
+  renderer.shadowMap.autoUpdate = prevShadowAuto;
 }
 
 export function initRoadReflection(): void {
   mirrorCamera = G.camera.clone();
   mirrorCamera.layers.set(0);
   mirrorCamera.layers.enable(1);
-  rt = createReflectionTarget(G.renderer);
+  rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType });
+  rt.texture.name = 'RoadReflection';
   uniforms = createUniforms(rt.texture);
-  ensurePatched();
+  for (const mat of wetAsphalt) patchRoadMaterial(mat, uniforms);
 }

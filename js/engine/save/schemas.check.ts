@@ -81,3 +81,13 @@ assert(moved.bikeCustomization.ns125.color === 2, 'мотоцикл: цвет и
 assert(moved.bikeCustomization.ns125.tires === 'sport', 'остальная кастомизация цела');
 assert(moved.bikeCustomization.ns200.color === 1, 'без своего цвета — старый');
 assert(moved.ownedStickers[0] === 'heart' && !('bajajGO_colors' in painted.data), 'наклейки целы, старый ключ удалён');
+
+// Старая статистика: левые повороты становятся съездами, покупки видны по гаражу.
+const veteran = memoryStore({
+  bajajGO_playerStats: JSON.stringify({ forkLeftChoices: 7, chirks: 3 }),
+  bajajGO_owned: JSON.stringify(['boxer100es', 'ns125', 'ns200']),
+});
+migrateSave(veteran);
+const veteranStats = JSON.parse(veteran.data.bajajGO_playerStats);
+assert(veteranStats.rampChoices === 7 && veteranStats.bikesBought === 2, 'съезды и покупки восстановлены');
+assert(veteranStats.chirks === 3 && !('forkLeftChoices' in veteranStats), 'остальная статистика цела');

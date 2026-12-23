@@ -155,11 +155,6 @@ export function pushEvent(ev: FeedEvent): void {
   render(html`<b>${ev.value}</b>${ev.label ? html`<span>${ev.label}</span>` : ''}`, item.el);
 }
 
-/** Старый вызов (отладка): текст целиком — как подпись без значения. */
-export function pushFeed(text: string | number, tone?: string, level?: number): void {
-  pushEvent({ kind: tone, value: String(text), level });
-}
-
 export function tickFeed(dt: number): void {
   if (G.uiModal || G.paused) return;
   for (let i = feedItems.length - 1; i >= 0; i--) {
