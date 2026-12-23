@@ -311,8 +311,9 @@ export function initSceneryDecor(): void {
 
   const hubWorld = new THREE.Vector3();
 
-  decorBuilders.push(({ rp, from, to, group, sites }) => {
+  decorBuilders.push(function* ({ rp, from, to, group, sites }) {
     for (let k = Math.ceil(from / SLOT_M); k * SLOT_M < to; k++) {
+      yield;
       const i = ((k % SLOTS) + SLOTS) % SLOTS;
       for (const side of [-1, 1] as const) {
         for (const biome of slotBiomes) {

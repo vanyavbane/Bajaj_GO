@@ -1,4 +1,5 @@
 import { assert, log } from '../check.ts';
+import { makeRandom } from '../random.ts';
 import { Path, bend, headingDelta, sidestep, straight } from './path.ts';
 import { RAMP_LANE_WIDTH } from './auxLanes.ts';
 import { EXITS, exitForZone, hump, layInterchange, rampBlend } from './interchange.ts';
@@ -41,11 +42,29 @@ for (let s = 3; s < arc.to; s += 23) {
     const fast = arc.nearest(p.x, p.z, 20);
     assert(
       fast != null && Math.abs(fast.s - full.s) < 1e-6 && Math.abs(fast.lat - full.lat) < 1e-6,
-      `nearest по сетке совпадает с project на s=${s}, lat=${lat}`
+      `nearest совпадает с project на s=${s}, lat=${lat}`
     );
   }
 }
 assert(arc.nearest(5000, 5000, 30) == null, 'дальняя точка: nearest пуст');
+
+// nearest перешагивает далёкие отрезки, project смотрит все: ответ обязан быть один.
+// Путь с петлёй: у точки внутри неё ближайших мест несколько, с разными s.
+const loop = Path.build({ x: 40, z: -10, heading: 1 }, [
+  straight(700),
+  bend(Math.PI * 1.9, 640),
+  sidestep(9, 120),
+  straight(300),
+]);
+const random = makeRandom(7);
+for (let n = 0; n < 3000; n++) {
+  const base = loop.embed(random() * loop.to, (random() - 0.5) * 300);
+  const full = loop.project(base.x, base.z);
+  const reach = 5 + random() * 90;
+  const fast = loop.nearest(base.x, base.z, reach);
+  assert((fast != null) === full.dist <= reach, `nearest находит дорогу ровно в пределах ${reach} м`);
+  assert(!fast || Math.abs(fast.dist - full.dist) < 1e-9, 'nearest не пропускает место ближе');
+}
 
 const step = Path.build({ x: 0, z: 0, heading: 0 }, [sidestep(6, 90)]);
 const stepEnd = step.pose(step.to);

@@ -67,8 +67,9 @@ export function initCityDecor(models: CityModels, treeMats: THREE.Material[]): v
 
   const head = new THREE.Vector3();
 
-  decorBuilders.push(({ rp, from, to, group, lamps: lampPoints }) => {
+  decorBuilders.push(function* ({ rp, from, to, group, lamps: lampPoints }) {
     for (let k = Math.ceil(from / SLOT_M); k * SLOT_M < to; k++) {
+      yield;
       const s = k * SLOT_M;
       const city = rp.city(s);
       const mw = rp.mkad(s);

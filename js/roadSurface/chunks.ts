@@ -11,13 +11,14 @@
  * рядом с ним (тротуар и откос обрываются у чужого асфальта). Пока новый кусок
  * не готов, старый остаётся на месте — дыр нет.
  *
- * Дальние куски строятся в пределах BUILD_MS_PER_FRAME мс за кадр (кусок — около 3 мс); кусок у самого байка —
- * сразу, сколько бы их ни было (старт заезда, телепорт).
+ * Дальний кусок строится по шагам, по BUILD_MS_PER_FRAME мс за кадр: целиком он дороже
+ * кадра телефона. Кусок у самого байка — сразу, сколько бы их ни было (старт заезда, телепорт).
  * ========================================================================= */
 import * as THREE from 'three';
 import { refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road } from '../engine/road/road.js';
+import { type Steps, finish } from '../engine/steps.js';
 import type { DecorSite } from '../game-state.d.ts';
 import { type RoadBounds, boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
@@ -28,8 +29,8 @@ const CHUNK_M = 100;
 const VIEW_M = 700;
 /** Куски ближе этого строятся сразу, без очереди. */
 const URGENT_M = 260;
-/** Сколько миллисекунд кадра можно тратить на сборку дальних кусков (хотя бы один кусок). */
-const BUILD_MS_PER_FRAME = 4;
+/** Сколько миллисекунд кадра можно тратить на сборку дальних кусков (хотя бы один шаг). */
+const BUILD_MS_PER_FRAME = 2;
 /** Склеенный декор куска (дома, фонари, фасады) виден ближе этого; дальние виды экземпляров — до VIEW_M. */
 const DECOR_VIEW_M = DECOR_NEAR_M;
 /** Декор ближе этого строится сразу, дальше — в очередь. */
@@ -60,8 +61,13 @@ interface ChunkEntry {
 
 interface BuildJob {
   c: ChunkEntry;
-  dist: number;
   decor: boolean;
+}
+
+/** Начатая сборка. `sig` — какой кусок строим: если он успел измениться, начинаем заново. */
+interface Build extends BuildJob {
+  sig: string;
+  steps: Steps<() => void>;
 }
 
 function disposeGroup(parent: THREE.Group, child: THREE.Group): void {
@@ -102,31 +108,73 @@ export function initChunks(): (playerS: number) => void {
     chunks.delete(key);
   }
 
-  const stats = { built: 0, ms: 0, maxMs: 0, pending: 0, decorBuilt: 0, decorMs: 0 };
+  const stats = { built: 0, pending: 0, decorBuilt: 0 };
 
-  function buildDecorOf(c: ChunkEntry): void {
-    const t0 = performance.now();
-    const decor = buildDecor(c.road, c.from, c.to);
-    stats.decorBuilt += 1;
-    stats.decorMs += performance.now() - t0;
-    dropDecor(c);
-    c.decor = decor;
-    c.decorBuilt = c.sig;
-    c.builtAt = stats.built + stats.decorBuilt * 1e6;
-    if (decor.group) group.add(decor.group);
+  /** Шаги сборки. Итог — как показать готовое: до этого на месте стоит прежний кусок. */
+  function* stepsOf({ c, decor }: BuildJob, sig: string): Steps<() => void> {
+    if (decor) {
+      const next = yield* buildDecor(c.road, c.from, c.to);
+      return () => {
+        stats.decorBuilt += 1;
+        dropDecor(c);
+        c.decor = next;
+        c.decorBuilt = sig;
+        c.builtAt = stats.decorBuilt;
+        if (!next.group) return;
+        next.group.visible = c.dist <= DECOR_VIEW_M;
+        group.add(next.group);
+      };
+    }
+    const mesh = yield* buildChunk(c.road, c.from, c.to);
+    return () => {
+      stats.built += 1;
+      if (c.mesh) disposeGroup(group, c.mesh);
+      c.mesh = mesh;
+      c.built = sig;
+      group.add(mesh);
+    };
   }
 
-  function build(c: ChunkEntry): void {
-    const t0 = performance.now();
-    const mesh = buildChunk(c.road, c.from, c.to);
-    const ms = performance.now() - t0;
-    stats.built += 1;
-    stats.ms += ms;
-    stats.maxMs = Math.max(stats.maxMs, ms);
-    if (c.mesh) disposeGroup(group, c.mesh);
-    c.mesh = mesh;
-    c.built = c.sig;
-    group.add(mesh);
+  let current: Build | null = null;
+
+  const sameJob = (a: BuildJob, b: BuildJob): boolean => a.c === b.c && a.decor === b.decor;
+
+  /** Декор — после асфальта своего куска: без асфальта он висел бы в воздухе над пустотой. */
+  const ready = (job: BuildJob): boolean => !job.decor || job.c.built === job.c.sig;
+
+  /** Срочно — только то, чего ещё нет: пересборка ждёт очереди, старый кусок стоит на месте. */
+  const urgent = ({ c, decor }: BuildJob): boolean =>
+    decor ? c.decor == null && c.dist <= DECOR_URGENT_M : c.mesh == null && c.dist <= URGENT_M;
+
+  /** Начатая сборка этого куска или новая. */
+  function begin(job: BuildJob): Build {
+    if (current && sameJob(current, job)) return current;
+    return { ...job, sig: job.c.sig, steps: stepsOf(job, job.c.sig) };
+  }
+
+  function buildNow(job: BuildJob): void {
+    const build = begin(job);
+    if (build === current) current = null;
+    finish(build.steps)();
+  }
+
+  /** Очередь (ближние первыми) в пределах времени кадра. Возвращает, сколько осталось. */
+  function work(jobs: BuildJob[]): number {
+    const deadline = performance.now() + BUILD_MS_PER_FRAME;
+    const left = new Set(jobs);
+    do {
+      if (!current) {
+        const next = [...left].find(ready);
+        if (!next) break;
+        current = begin(next);
+      }
+      const step = current.steps.next();
+      if (!step.done) continue;
+      step.value();
+      for (const job of left) if (sameJob(job, current)) left.delete(job);
+      current = null;
+    } while (performance.now() < deadline);
+    return left.size;
   }
 
   function update(playerS: number): void {
@@ -173,39 +221,26 @@ export function initChunks(): (playerS: number) => void {
         c.dist = dist;
         if (c.decor && c.decor.group) c.decor.group.visible = dist <= DECOR_VIEW_M;
         c.sig = signature(road, Math.max(from, road.from), c.box);
-        if (c.built !== c.sig) queue.push({ c, dist, decor: false });
+        if (c.built !== c.sig) queue.push({ c, decor: false });
         // Декор строится на всю дальность кусков: дальние виды (река, берег) видны дальше домов.
-        if (c.decorBuilt !== c.sig) decorQueue.push({ c, dist, decor: true });
+        if (c.decorBuilt !== c.sig) decorQueue.push({ c, decor: true });
       }
     }
     for (const key of [...chunks.keys()]) if (!wanted.has(key)) drop(key);
     refreshDecorInstances();
-    // Сначала асфальт, потом декор. Ближние — сразу, дальние — в пределах бюджета кадра.
-    queue.sort((a, b) => a.dist - b.dist);
-    decorQueue.sort((a, b) => a.dist - b.dist);
-    const t0 = performance.now();
-    let pending = 0;
-    let first = true;
-    for (const job of [...queue, ...decorQueue]) {
-      // Срочно — только то, чего ещё нет: пересборка существующего куска ждёт бюджета,
-      // старый кусок стоит на месте. Иначе новая развязка впереди пересобирала все
-      // ближние куски в одном кадре (шаг 35–47 мс).
-      const exists = job.decor ? job.c.decor != null : job.c.mesh != null;
-      const urgent = !exists && job.dist <= (job.decor ? DECOR_URGENT_M : URGENT_M);
-      if (!urgent && !first && performance.now() - t0 > BUILD_MS_PER_FRAME) {
-        pending += 1;
-        continue;
-      }
-      // Декор — после асфальта своего куска: без асфальта он висел бы в воздухе над пустотой.
-      if (job.decor && job.c.built !== job.c.sig) {
-        pending += 1;
-        continue;
-      }
-      if (job.decor) buildDecorOf(job.c);
-      else build(job.c);
-      if (!urgent) first = false;
+    // Начатый кусок выбросили или он изменился: доделывать нечего.
+    if (current && (chunks.get(`${current.c.road.id}|${current.c.k}`) !== current.c || current.sig !== current.c.sig)) {
+      current = null;
     }
-    stats.pending = pending;
+    // Сначала асфальт, потом декор: ближние первыми.
+    queue.sort((a, b) => a.c.dist - b.c.dist);
+    decorQueue.sort((a, b) => a.c.dist - b.c.dist);
+    const later: BuildJob[] = [];
+    for (const job of [...queue, ...decorQueue]) {
+      if (urgent(job) && ready(job)) buildNow(job);
+      else later.push(job);
+    }
+    stats.pending = work(later);
   }
 
   /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас виден. */
