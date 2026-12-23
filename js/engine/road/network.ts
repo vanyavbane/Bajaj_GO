@@ -19,13 +19,16 @@ import { PATH_STEP } from './path.ts';
 import type { PathPose, PathStart } from './path.ts';
 import { Highway } from './road.ts';
 import type { Road, Span } from './road.ts';
-import { ZONE_M, Zone, layZone, onwardSpec, planZone } from './zone.ts';
-import type { ZoneSpec } from './zone.ts';
+import { ZONE_M, Zone, layZone, planZone } from './zone.ts';
+import type { ZonePiece } from './zone.ts';
+import { finish } from '../steps.ts';
 
 export { ZONE_M } from './zone.ts';
 
 /** За сколько метров пути до отхода съезда кладётся развязка. Дальше прогноза маршрута (AHEAD_M). */
 const LAY_AHEAD_M = 900;
+/** За столько метров до укладки развязку начинают считать, по шагу за кадр. */
+const PREPARE_M = 100;
 /** Пересечение — развязка на столько метров в обе стороны от моста. */
 const CROSSING_HALF_M = 60;
 /** Земля развязки: высота и наибольшая полуширина квадрата вокруг пересечения. */
@@ -82,7 +85,7 @@ export class RoadNetwork {
   private readonly origin: Highway;
 
   constructor(opts: NetworkStart) {
-    this.origin = this.addHighway({
+    const first = planZone({
       start: opts.start,
       biome: opts.biome,
       visits: opts.visits,
@@ -90,6 +93,7 @@ export class RoadNetwork {
       calmUntil: 0,
       divergeS: opts.firstDiverge ?? ZONE_M - 600,
     });
+    this.origin = this.addHighway(finish(first));
   }
 
   /* ---------- Чтение ---------- */
@@ -186,8 +190,7 @@ export class RoadNetwork {
   }
 
   /** Новое шоссе с первой зоной. */
-  private addHighway(spec: ZoneSpec): Highway {
-    const { piece, plan } = planZone(spec);
+  private addHighway({ piece, plan }: ZonePiece): Highway {
     const road = new Highway(this.nextId('H'), piece);
     this.roads.set(road.id, road);
     this.zones.set(road.id, [new Zone(road, 0, plan)]);
@@ -205,14 +208,14 @@ export class RoadNetwork {
     const laid = layZone(
       zone,
       (prefix) => this.nextId(prefix),
-      (spec) => this.addHighway(spec)
+      (piece) => this.addHighway(piece)
     );
     this.roads.set(laid.ramp.id, laid.ramp);
     this.junctions.push(laid.diverge, laid.merge, laid.crossing);
     zone.laid = laid;
 
     const { road } = zone;
-    const { piece, plan } = planZone(onwardSpec(zone));
+    const { piece, plan } = zone.draft().onward;
     const at = road.to;
     road.grow(piece);
     zones.push(new Zone(road, at, plan));
@@ -248,12 +251,31 @@ export class RoadNetwork {
       if (!next || next.laid || ride.s <= next.divergeS - reach) break;
       this.layInterchange(road.id);
     }
+    for (const { at, left } of this.exitsAhead(road, ride, reach)) this.layAhead(at, left);
+  }
+
+  /** Куда с дороги можно съехать в ближайшие `reach` метров и сколько метров останется после съезда. */
+  private exitsAhead(road: Road, ride: Ride, reach: number): { at: Ride; left: number }[] {
+    const out: { at: Ride; left: number }[] = [];
     for (const j of road.junctions) {
       const exit = j.exitFrom(road);
       if (!exit || ride.s > exit.fromS) continue;
       const left = reach - (exit.fromS - ride.s);
-      if (left > 0) this.layAhead({ roadId: exit.to.id, s: exit.toS, lat: 0 }, left);
+      if (left > 0) out.push({ at: { roadId: exit.to.id, s: exit.toS, lat: 0 }, left });
     }
+    return out;
+  }
+
+  /**
+   * Один шаг расчёта ближайшей развязки, которую скоро класть. Сеть от этого не меняется:
+   * когда и какие дороги лягут, решает только layAhead(). true — шаг сделан.
+   */
+  private prepareAhead(ride: Ride, reach: number): boolean {
+    const road = this.roads.get(ride.roadId);
+    if (!road) return false;
+    const next = this.zonesOf(road.id).at(-1);
+    if (next && !next.laid && ride.s > next.divergeS - reach && next.prepare()) return true;
+    return this.exitsAhead(road, ride, reach).some(({ at, left }) => this.prepareAhead(at, left));
   }
 
   /** Шаг байка: сначала сеть достраивается впереди, потом ride едет. */
@@ -261,6 +283,7 @@ export class RoadNetwork {
     const known = this.serial;
     this.layAhead(ride, LAY_AHEAD_M + Math.max(0, ds));
     if (this.serial !== known) this.yieldGround(ride);
+    else this.prepareAhead(ride, LAY_AHEAD_M + PREPARE_M);
     return this.advance(ride, ds);
   }
 

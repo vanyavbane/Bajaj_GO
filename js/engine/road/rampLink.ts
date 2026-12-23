@@ -12,7 +12,9 @@ import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
 import type { AnyJunction, Handoff, Pass } from './junction.ts';
 import { PATH_STEP } from './path.ts';
+import type { Path } from './path.ts';
 import type { Ramp, Road, Span } from './road.ts';
+import type { Steps } from '../steps.ts';
 
 /**
  * Кромка съезда (`lat` от его оси) в кадре шоссе: таблица смещений по метру s шоссе.
@@ -20,11 +22,11 @@ import type { Ramp, Road, Span } from './road.ts';
  * отходя под углом, съезд проходит больше метров, чем шоссе. Поэтому полоса кончается
  * ровно там, где начинается полотно съезда, без уступа.
  */
-function sampleEdge(host: Road, ramp: Road, from: number, to: number, rampOffset: number, lat: number): Float64Array {
+function sampleEdge(host: Path, ramp: Path, from: number, to: number, rampOffset: number, lat: number): Float64Array {
   const table = new Float64Array(Math.max(2, Math.ceil((to - from) / PATH_STEP) + 1));
   const project = (s: number, near: number) => {
     const p = ramp.embed(s + rampOffset, lat);
-    return host.path.project(p.x, p.z, near, 30);
+    return host.project(p.x, p.z, near, 30);
   };
   let s = from - PATH_STEP * 4;
   let prev = project(s, from);
@@ -49,6 +51,28 @@ function tableAt(table: Float64Array, from: number, s: number): number {
   return (table[i] ?? 0) * (1 - t) + (table[i + 1] ?? 0) * t;
 }
 
+/** Кромки вспомогательной полосы: таблицы смещений от оси шоссе по метру. */
+export interface LaneEdges {
+  readonly inner: Float64Array;
+  readonly outer: Float64Array;
+}
+
+/** Кромки полосы на шоссе `host` от `from` до `to`: s съезда — это s шоссе плюс `rampOffset`. */
+export function* laneEdges(
+  host: Path,
+  ramp: Path,
+  lanes: number,
+  from: number,
+  to: number,
+  rampOffset: number
+): Steps<LaneEdges> {
+  const half = lanes * RAMP_LANE_WIDTH * 0.5;
+  const inner = sampleEdge(host, ramp, from, to, rampOffset, -half);
+  yield;
+  const outer = sampleEdge(host, ramp, from, to, rampOffset, half);
+  return { inner, outer };
+}
+
 /**
  * Узел съезда: шоссе-хозяин, съезд и вспомогательная полоса на шоссе,
  * кромки которой — проекции кромок съезда. Полосу узел сам надевает на шоссе.
@@ -65,15 +89,13 @@ abstract class RampLink extends Junction {
     kind: AuxLane['kind'],
     from: number,
     to: number,
-    rampOffset: number,
+    edges: LaneEdges,
     open: AuxLane['open']
   ) {
     super();
     this.host = host;
     this.ramp = ramp;
-    const half = ramp.lanes * RAMP_LANE_WIDTH * 0.5;
-    const inner = sampleEdge(host, ramp, from, to, rampOffset, -half);
-    const outer = sampleEdge(host, ramp, from, to, rampOffset, half);
+    const { inner, outer } = edges;
     this.lane = {
       kind,
       lanes: ramp.lanes,
@@ -126,15 +148,16 @@ export class Diverge extends RampLink {
     goreS: number;
     /** Длина, на которой полоса растёт из нуля. */
     taper: number;
+    edges: LaneEdges;
   }) {
-    const { host, ramp, hostFrom, goreS, taper } = f;
-    super(host, ramp, 'decel', hostFrom, goreS, -hostFrom, (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)));
+    const { host, ramp, hostFrom, goreS, taper, edges } = f;
+    super(host, ramp, 'decel', hostFrom, goreS, edges, (s) => Math.min(1, Math.max(0, (s - hostFrom) / taper)));
     this.hostFrom = hostFrom;
     this.goreS = goreS;
     this.handoff = this.handoffAt(this.center(goreS));
     this.rampFrom = this.handoff.toS;
-    const edges = [this.lane.inner(goreS), this.lane.outer(goreS)].map((lat) => this.handoffAt(lat).toS);
-    this.rampSeamFrom = Math.max(0, Math.min(...edges) - 0.1);
+    const seam = [this.lane.inner(goreS), this.lane.outer(goreS)].map((lat) => this.handoffAt(lat).toS);
+    this.rampSeamFrom = Math.max(0, Math.min(...seam) - 0.1);
     this.attach();
   }
 
@@ -202,9 +225,10 @@ export class Merge extends RampLink {
     hostFrom: number;
     /** s на B, где разгонная полоса кончилась. */
     hostTo: number;
+    edges: LaneEdges;
   }) {
-    const { host, ramp, rampEnd, hostFrom, hostTo } = f;
-    super(host, ramp, 'accel', hostFrom, hostTo, rampEnd - hostFrom, () => 1);
+    const { host, ramp, rampEnd, hostFrom, hostTo, edges } = f;
+    super(host, ramp, 'accel', hostFrom, hostTo, edges, () => 1);
     this.rampEnd = rampEnd;
     this.hostFrom = hostFrom;
     this.hostTo = hostTo;
