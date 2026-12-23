@@ -3,10 +3,13 @@
  * -------------------------------------------------------------------------
  * Взлёт с трамплина (от 60 км/ч), живая строка бонуса в полёте и посадка:
  * мягкая даёт полный бонус, жёсткая режет скорость и раскачивает байк.
+ * Сальто крутит игрок (engine/ride/flight.ts); посадка на голову — авария.
  * ========================================================================= */
 import { meters, rubles } from '../engine/economy/money.js';
-import { jumpLaunchVy, rampUnderBike, stepGroundedPose, stepJump } from '../engine/ride/bike.js';
-import { HARD_LANDING_PITCH, HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
+import { jumpLaunchVy, rampUnderBike, stepGroundedPose } from '../engine/ride/bike.js';
+import { flipBonus, flipsOf, judgeLanding, offWheels, stepFlight } from '../engine/ride/flight.js';
+import { HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
+import { STUNT } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { noteJump } from '../runStats.js';
@@ -15,22 +18,50 @@ import { pushEvent } from '../effects/feed.js';
 import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { rampsPool } from '../structures.js';
 import { playSfx } from '../audio/sfx.js';
+import { track } from '../playerStats.js';
+import { crashGame } from '../ui/runEnd.js';
+import { hintTrick } from './hints.js';
 
 const $ = G.$;
+/** Столько скорости остаётся после посадки на голову, поверх потери за жёсткую. */
+const SAVED_LANDING_KEEP = 0.7;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
 let jumpLineShown = '';
+
+function landingName({ how, flips }: ReturnType<typeof judgeLanding>): string {
+  if (how === 'hard' || how === 'crash') return 'жёсткая посадка ·';
+  if (flips === 0) return 'прыжок';
+  const name = flips === 1 ? 'сальто' : `сальто ×${flips}`;
+  return how === 'perfect' ? `${name}, ровно ·` : `${name} ·`;
+}
 
 function finishJumpLanding(impactVy = -4): void {
   endSlowMo();
   playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
-  const hardPitch = Math.abs(G.jumpState.pitch) > HARD_LANDING_PITCH;
+  const landing = judgeLanding(G.jumpState.pitch, G.jumpState.flipping);
+  const headFirst = landing.how === 'crash';
+  if (headFirst && G.stunt.shakenS > 0) {
+    $('jump-live').hidden = true;
+    crashGame(G.speed);
+    return;
+  }
+  // Первую посадку на голову байк вытягивает, как и первый перебор в вилли.
+  if (headFirst) {
+    G.stunt.shakenS = STUNT.SHAKEN_S;
+    G.speed *= SAVED_LANDING_KEEP;
+    pushEvent({ kind: 'hard', value: 'Еле удержал', label: 'крути меньше' });
+  }
+  const hardPitch = landing.how === 'hard' || headFirst;
+  const flips = headFirst ? 0 : landing.flips;
   if (!hardPitch) noteJump();
   G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
 
-  if (G.jumpState.carsJumped > 0 || jumpDist > 16) {
+  track('flips', flips);
+
+  if (G.jumpState.carsJumped > 0 || jumpDist > 16 || flips > 0 || hardPitch) {
     const count = G.jumpState.carsJumped;
-    const totalBonus = jumpBonus(count, jumpDist, !hardPitch);
+    const totalBonus = jumpBonus(count, jumpDist, !hardPitch) + flipBonus(landing);
 
     if (hardPitch) {
       G.speed = hardLandingSpeed(G.speed);
@@ -44,16 +75,18 @@ function finishJumpLanding(impactVy = -4): void {
     pushEvent({
       kind: hardPitch ? 'hard' : count > 0 ? 'money' : 'land',
       value: `+${pay}`,
-      label: hardPitch ? `жёсткая посадка · ${flown}` : `прыжок ${flown}${count > 0 ? ` · ×${count}` : ''}`,
-      level: count,
-      long: count >= 3,
+      label: `${landingName(landing)} ${flown}${!hardPitch && count > 0 ? ` · ×${count}` : ''}`,
+      level: count + flips,
+      long: count >= 3 || flips > 0,
     });
   }
 
   G.jumpState.airborne = false;
   G.jumpState.height = 0;
   G.jumpState.vy = 0;
-  G.jumpState.pitch = 0;
+  G.jumpState.pitch = offWheels(G.jumpState.pitch);
+  G.jumpState.spin = 0;
+  G.jumpState.flipping = false;
   G.jumpState.carsJumped = 0;
   G.jumpState.liveBonus = 0;
   $('jump-live').hidden = true;
@@ -88,6 +121,9 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         G.jumpState.height = surfaceRampHeight + 0.08;
         G.jumpState.vy = jumpLaunchVy(G.speed, bike.massFactor);
         G.jumpState.pitch = 0.2;
+        G.jumpState.spin = 0;
+        G.jumpState.flipping = false;
+        hintTrick('flips');
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;
@@ -107,10 +143,12 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
 export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
   if (G.jumpState.airborne) {
     const preVy = G.jumpState.vy;
-    const air = stepJump(G.jumpState, dt, G.keys.gas, G.keys.brake);
+    const air = stepFlight(G.jumpState, dt, G.keys.gas, G.keys.brake, G.stunt.flip);
     G.jumpState.vy = air.vy;
     G.jumpState.height = air.height;
     G.jumpState.pitch = air.pitch;
+    G.jumpState.spin = air.spin;
+    G.jumpState.flipping = air.flipping;
 
     if (air.landed) {
       finishJumpLanding(preVy);
@@ -118,7 +156,8 @@ export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
       const jumpDistNow = Math.max(0, G.playerS - G.jumpState.startS);
       const count = G.jumpState.carsJumped;
       G.jumpState.liveBonus = jumpBonus(count, jumpDistNow, false);
-      const jumpLine = `+${rubles(G.jumpState.liveBonus)}${count > 0 ? ` · ×${count}` : ''}`;
+      const flips = flipsOf(air.pitch);
+      const jumpLine = `+${rubles(G.jumpState.liveBonus)}${count > 0 ? ` · ×${count}` : ''}${flips > 0 ? ` · сальто ×${flips}` : ''}`;
       if (jumpLine !== jumpLineShown) {
         jumpLineShown = jumpLine;
         $('jump-live-text').textContent = jumpLine;

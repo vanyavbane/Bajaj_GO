@@ -171,6 +171,14 @@ const TABLE = [
     value: (s) => s.stoppieDistanceM,
   },
   {
+    id: 'flipper',
+    title: 'Кувырком',
+    description: 'Сальто с трамплина.',
+    icon: '🤸',
+    levels: [1, 10, 40, 120, 300],
+    value: (s) => s.flips,
+  },
+  {
     id: 'worm',
     title: 'Червь',
     description: 'Пробег по тоннелям.',

@@ -137,6 +137,8 @@ export interface SteerStep extends SteerBody {
   tractionRatio: number;
   /** True, если байк сейчас реально скользит за пределом сцепления. */
   sliding: boolean;
+  /** Руль повёрнут в сторону заноса: игрок его ловит. */
+  counterSteer: boolean;
 }
 
 export interface SteerTuning {
@@ -242,8 +244,13 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const swayOverload = isFourWheel ? clamp((swayEnergy - 0.32) * 1.0, 0, 1.1) : 0;
 
   // Загрузка круга сцепления.
-  const latG = Math.abs(aCentrip * 0.32 + aSteer * 0.1 + steerVisual * (spec.speed > 50 ? 1.6 : 0.5)) / 9.81;
-  const longG = (Math.abs(spec.longAccel) / 3.6 / 9.81) * 0.38 + (spec.brake && spec.speed > 40 ? 0.24 : 0);
+  // У мотоцикла заклад на скорости ест почти весь держак, а торможение по прямой укладывается
+  // в предел: срывает их сумма, дождь или поворот не по скорости.
+  const steerG = isTwoWheel ? steerVisual * (0.25 + 0.4 * fast) * 9.81 : steerVisual * (spec.speed > 50 ? 1.6 : 0.5);
+  const latG = Math.abs(aCentrip * 0.32 + aSteer * 0.1 + steerG) / 9.81;
+  const longG = isTwoWheel
+    ? (Math.abs(spec.longAccel) / 3.6 / 9.81) * 0.27
+    : (Math.abs(spec.longAccel) / 3.6 / 9.81) * 0.38 + (spec.brake && spec.speed > 40 ? 0.24 : 0);
   const demandG = Math.hypot(latG, longG);
   const tractionRatio = spec.airborne || spec.speed < 35 ? 0 : demandG / muEff;
   const overLimit = Math.max(0, tractionRatio - STEER_TUNING.slideThreshold);
@@ -260,8 +267,11 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   }
 
   // Срыв сцепления: у 2-колёсных — срыв заднего колеса; у 4-колёсных — управляемый занос (от oversteer или раскачки).
-  const slipDir =
-    Math.abs(aCentrip + aSteer) > 0.4
+  // Уже сорвавшийся мотоцикл скользит в ту же сторону, куда бы ни повернули руль: иначе его не поймать.
+  const alreadySliding = isTwoWheel && body.slideTimer > 0 && Math.abs(body.rearSlipAngle) > 0.04;
+  const slipDir = alreadySliding
+    ? -Math.sign(body.rearSlipAngle)
+    : Math.abs(aCentrip + aSteer) > 0.4
       ? Math.sign(aCentrip + aSteer)
       : Math.abs(steerVisual) > 0.05
         ? Math.sign(steerVisual)
@@ -270,13 +280,14 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const slideTrigger = isFourWheel ? 0.14 - effectiveOversteer * 0.2 : 0.16;
   const minSlideSpeed = swayOverload > 0.12 ? 45 : 55;
   if (effectiveOverLimit > Math.max(0.05, slideTrigger) && !spec.airborne && spec.speed > minSlideSpeed) {
-    slideTimer = Math.min(1.4, slideTimer + dt * (1.2 + effectiveOverLimit * 2.5));
+    slideTimer = Math.min(isTwoWheel ? 1.1 : 1.4, slideTimer + dt * (1.2 + effectiveOverLimit * 2.5));
     if (isTwoWheel && overLimit > 0.25) wobbleTimer = Math.max(wobbleTimer, 0.22);
   }
+  const counterSteer = slipDir !== 0 && dir * slipDir < -0.15;
+  if (isTwoWheel && counterSteer && !spec.brake) slideTimer = Math.max(0, slideTimer - dt * 2);
   const sliding = slideTimer > 0.08 && !spec.airborne && spec.speed > 35;
 
   // Контрруление (руль против заноса) и отпускание тормоза ускоряют выход из срыва.
-  const counterSteer = slipDir !== 0 && dir * slipDir < -0.15;
   const recoverRate = (counterSteer ? 7.5 : 4.2) * (spec.brake ? 0.55 : 1.0);
   let targetRearSlip = 0;
   if (!spec.airborne && (effectiveOverLimit > 0 || sliding)) {
@@ -306,7 +317,9 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
     0.004 *
     profile.windSensitivity *
     clamp(spec.speed / 120, 0.15, 1.25);
-  const slideWash = sliding ? -slipDir * ((isFourWheel ? 1.5 : 2.2) + overLimit * 4.2) * (counterSteer ? 0.45 : 1) : 0;
+  const slideWash = sliding
+    ? -slipDir * (isFourWheel ? 1.5 + overLimit * 4.2 : 2 + Math.min(1, overLimit) * 2.6) * (counterSteer ? 0.45 : 1)
+    : 0;
   const slipDriftVel = lerp(body.slipDriftVel, (centrifugal + slip + windPush + slideWash) * air, dt * 4.5);
   const laneOffset = body.laneOffset + (lateralVelocity + slipDriftVel + wobblePenalty) * dt;
 
@@ -363,6 +376,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
       slideTimer: 0,
       swayEnergy: 0,
       sliding: false,
+      counterSteer: false,
       scraped: true,
     };
   }
@@ -380,6 +394,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
     slideTimer,
     swayEnergy,
     sliding,
+    counterSteer,
     scraped: false,
   };
 }

@@ -10,7 +10,7 @@ import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { stepDraft } from '../engine/ride/draft.js';
 import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
-import { STUNT, blankStuntState, stepStunt } from '../engine/ride/stunts.js';
+import { STUNT, blankStuntState } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
 import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import { BIOMES } from '../engine/world/biomes.js';
@@ -22,6 +22,8 @@ import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
+import { hintTrick } from './hints.js';
+import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
 import { track, trackMax } from '../playerStats.js';
 import { medianBlocksBike } from '../roadSurface/barrier.js';
 import { tickOrder } from '../economy/orders.js';
@@ -48,6 +50,7 @@ let runMs = 0;
 export function resetRide(isWalker: boolean): void {
   runMs = 0;
   medianCooldown = 0;
+  resetSlide();
   resetMotion();
   G.suspension = initialSuspensionState();
   walker = initialWalkerState();
@@ -88,12 +91,13 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
 
   const prevSpeed = G.speed;
   const roof = G.roads.roof(G.playerS);
-  // Трюк до скорости: стоппи усиливает тормоз уже в кадре, где начался.
-  advanceStunt(step, dt);
+  // Трюк до скорости: стоппи меняет тормоз уже в кадре, где начался. У пешего мотоцикла нет.
+  if (isWalker) G.stunt = blankStuntState();
+  else advanceStunt(dt, { gas: step.gas, brake: step.brake, maxSpeed: stats.maxSpeed, profile });
+  // Переворот — авария: дальше заезд ведёт js/crash/.
+  if (G.ended) return;
   const contact = touchWorld(roof);
   const stepped = drive(step, contact);
-  // И ещё раз с новой скоростью: удержать трюк или сорвать.
-  advanceStunt(step, 0);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
   steer(step, contact, stepped.accelDelta);
@@ -129,25 +133,10 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   }
 
   score(dt);
+  if (profile.canWheelie && runMs > 9000 && G.speed > 30 && G.speed < 100) hintTrick('wheelieDistanceM');
+  if (profile.canStoppie && runMs > 45000 && G.speed > 80) hintTrick('stoppieDistanceM');
   tickRunStats(dt, roof > 0.5);
   if (!isWalker) spinOwnWheels(meters);
-}
-
-/** Вилли, стоппи и дрифт. У пешего мотоцикла нет. */
-function advanceStunt({ bike, stats, profile, isWalker, gas, brake }: RideStep, dt: number): void {
-  if (isWalker) {
-    G.stunt = blankStuntState();
-    return;
-  }
-  G.stunt = stepStunt(G.stunt, {
-    dt,
-    speed: G.speed,
-    gas,
-    brake,
-    airborne: G.jumpState.airborne,
-    bike: { id: bike.id, maxSpeed: stats.maxSpeed, vType: bike.vType, variant: bike.variant },
-    profile,
-  });
 }
 
 /** Контакт с миром: биом (мост, тоннель, горы, МКАД), уклон дороги, обочина и ветер. */
@@ -263,7 +252,17 @@ function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, l
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
 
-  const { wobbleTimer, scraped, sliding, laneOffset, lateralVelocity, steerVisual, slipDriftVel, ...body } = stepSteer(
+  const {
+    wobbleTimer,
+    scraped,
+    sliding,
+    counterSteer,
+    laneOffset,
+    lateralVelocity,
+    steerVisual,
+    slipDriftVel,
+    ...body
+  } = stepSteer(
     {
       laneOffset: G.laneOffset,
       lateralVelocity: G.lateralVelocity,
@@ -304,6 +303,9 @@ function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, l
   if (sliding) G.speed = Math.max(0, G.speed - (18 + body.tireSlip * 16) * dt);
   if (scraped) G.speed = scrapeSpeed(G.speed, dt);
   noteEdge(scraped, dt);
+  if (profile.kind === 'two_wheel') {
+    trackSlide({ meters: worldMeters(G.speed, dt), sliding, angle: body.rearSlipAngle, counterSteer, scraped });
+  }
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */

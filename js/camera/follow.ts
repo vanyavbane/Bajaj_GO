@@ -165,7 +165,8 @@ export function updateFollowCamera(dt: number, handling: Readonly<VehicleHandlin
     const stuntPitch = G.started && !G.ended && G.stunt ? G.stunt.pitch : 0;
     const stuntY = stuntPitch > 0 ? stuntPitch * 0.1 : stuntPitch * 0.08;
     const stuntZ = stuntPitch > 0 ? -stuntPitch * 0.08 : -stuntPitch * 0.06;
-    const stuntCamPitch = stuntPitch > 0 ? stuntPitch * 0.32 : stuntPitch * 0.85;
+    // Камера уже наклонена вместе с байком: гонщик возвращает взгляд к дороге.
+    const stuntCamPitch = -stuntPitch * 0.6;
     riderPivot.position.set(0, handling.seatHeightM + stuntY, handling.seatForwardM + stuntZ);
 
     const susp = G.suspension;
