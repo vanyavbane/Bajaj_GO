@@ -12,7 +12,7 @@ import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
 import { runStream } from '../engine/random.js';
-import { endSlowMo } from '../effects.js';
+import { endSlowMo } from '../effects/slowMo.js';
 import { pay } from '../wallet.js';
 import { crashGame } from '../ui/runEnd.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';

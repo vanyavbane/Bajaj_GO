@@ -60,7 +60,6 @@ const safeStep = stepTrafficCar(
     laneIdx: 2,
     targetLaneIdx: 99,
     lateralOffset: 2.4,
-    s: 100,
     speedKmh: 70,
     changingLane: true,
     flashReactTimer: 0,
@@ -74,9 +73,20 @@ assert(
   'пропавшая целевая полоса не даёт NaN и отменяет перестроение'
 );
 assert(
-  highbeamYieldLane({ laneIdx: 2, changingLane: false, s: 120, lateralOffset: 2.4 }, 100, 2.4, filteredLanes, 4.8) ===
-    3,
+  highbeamYieldLane({ laneIdx: 2, changingLane: false, s: 120, lateralOffset: 2.4 }, 100, 2.4, filteredLanes) === 3,
   'дальний свет ищет полосу по lane.index, даже если массив отфильтрован'
+);
+
+const wide = [2.4, 7.2, 12].map((offset, index) => ({
+  index,
+  offset,
+  speed: 70,
+  direction: 'with' as const,
+  side: 'right' as const,
+}));
+assert(
+  highbeamYieldLane({ laneIdx: 2, changingLane: false, s: 120, lateralOffset: 12 }, 100, 7.2, wide) === null,
+  'машина в соседней с байком полосе дальнему не уступает'
 );
 
 log('traffic ok');

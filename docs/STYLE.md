@@ -335,7 +335,7 @@ Awesome из CDN не грузится: игра — один HTML и работ
 - **Достижение не закрывает дорогу:** компактная плашка сверху по центру
   (на телефоне — над дорогой, ниже ленты), фанфара та же.
 
-API: `pushEvent({ kind, value, label, key, long, silent })` (`js/effects.ts`),
+API: `pushEvent({ kind, value, label, key, long, silent })` (`js/effects/feed.ts`),
 `showEcoToast(value, bad, label)` (`js/economy/overlay.ts`). Цвет плашки —
 `kind`: `money` золото, `land`/`combo` акцент, `hard`/`bad` красный, `ok` зелёный.
 

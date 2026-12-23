@@ -23,8 +23,6 @@ export let roadEdgeMin: number;
 
 export let START_LANE: number;
 
-export let ROAD_EDGE: number;
-
 let lastOdo = 0;
 let pruneTimer = 0;
 let routeKey = '';
@@ -50,7 +48,6 @@ function applyLimits(): void {
   const sec = world.route.section(odo());
   roadEdgeMin = sec.left + EDGE_MARGIN_M;
   roadEdgeMax = sec.right - EDGE_MARGIN_M;
-  ROAD_EDGE = Math.max(Math.abs(roadEdgeMin), roadEdgeMax);
 }
 
 function planKey(): string {

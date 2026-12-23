@@ -55,12 +55,10 @@ export function setControlNotice(text: string): void {
   controlNotice = text;
 }
 
-/** Экранный стик и свайп: руль, газ, тормоз, удержание. */
+/** Экранный стик и свайп. Газ и тормоз стика лежат в G.keys: их держит источник 'stick' (held.ts). */
 export interface StickState {
   /** −1…1, горизонталь джойстика. */
   steer: number;
-  gas: boolean;
-  brake: boolean;
   /** Палец на стике. Пока его нет, рулят клавиши. */
   held: boolean;
   /** Идёт ли свайп-руление на #view (перебивает наклон). */
@@ -71,8 +69,6 @@ export interface StickState {
 
 export const stick: StickState = {
   steer: 0,
-  gas: false,
-  brake: false,
   held: false,
   swipeActive: false,
   pointerId: null,
@@ -81,14 +77,4 @@ export const stick: StickState = {
 export function placeStickKnob(x: number, y: number): void {
   const knob = document.getElementById('stick-knob');
   if (knob) knob.style.transform = `translate(${x}px, ${y}px)`;
-}
-
-/** Отпустить джойстик: руль в центр, газ и тормоз сняты. */
-export function releaseStick(): void {
-  stick.pointerId = null;
-  stick.steer = 0;
-  stick.gas = false;
-  stick.brake = false;
-  stick.held = false;
-  placeStickKnob(0, 0);
 }

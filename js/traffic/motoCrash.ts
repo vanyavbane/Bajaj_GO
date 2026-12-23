@@ -7,7 +7,7 @@
  * по телу упавшего райдера засчитывается как чирк (без смерти).
  * ========================================================================= */
 import * as THREE from 'three';
-import { spawnImpactParticles } from '../effects.js';
+import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';

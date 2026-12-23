@@ -10,7 +10,10 @@ import { classifyFallenMotoHit } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
-import { playJumpSound, pushEvent, spawnOverflyParticles, triggerSlowMo } from '../effects.js';
+import { pushEvent } from '../effects/feed.js';
+import { spawnOverflyParticles } from '../effects/particles.js';
+import { triggerSlowMo } from '../effects/slowMo.js';
+import { sfxRate } from '../engine/sound/audio.js';
 import { handleAccident } from '../economy/accident.js';
 import { playSfx } from '../audio/sfx.js';
 
@@ -43,7 +46,7 @@ export function meetBike(car: TrafficCar, odo: number, carLat: number, oncoming:
     const cCount = G.jumpState.carsJumped;
     spawnOverflyParticles(car.model.root.position);
     // Цифры полёта уже на индикаторе прыжка: здесь только звук.
-    playJumpSound('overfly', cCount);
+    playSfx('jump_overfly', { rate: sfxRate(cCount) });
     if (cCount >= 3) triggerSlowMo();
   } else if (kind === 'crash') {
     handleAccident(car);

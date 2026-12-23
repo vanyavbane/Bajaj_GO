@@ -12,7 +12,7 @@ import { initCatalog } from './catalog.js';
 import { initControls } from './controls/index.js';
 import { initDebug } from './debug.js';
 import { initEconomy } from './economy/index.js';
-import { initEffects } from './effects.js';
+import { initEffects } from './effects/particles.js';
 import { initForestDecor } from './decor/forest.js';
 import { initMountainDecor } from './decor/mountain.js';
 import { initCableBridgeDecor } from './decor/cableBridge.js';

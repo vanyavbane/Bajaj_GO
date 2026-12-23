@@ -12,7 +12,8 @@ import { clearTiltKeys } from './zones.js';
 import { refreshScreen } from '../ui/screen.js';
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
-import { releaseStick, tilt, setControlNotice } from './state.js';
+import { releaseStick } from './held.js';
+import { tilt, setControlNotice } from './state.js';
 
 export interface ControlModeResult {
   ok: boolean;

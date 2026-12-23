@@ -8,6 +8,7 @@ import { assert, log } from '../check.ts';
 import { classifyCarContact } from '../traffic/contact.ts';
 import { stepSpeed, stepSteer, velocityYaw, worldMeters } from './bike.ts';
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
+import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
 import type { CarContact } from '../traffic/contact.ts';
 import type { SteerBody, SteerSpec } from './bike.ts';
 import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
@@ -18,8 +19,8 @@ const DT = 1 / 60;
 /* ---------- Руль: кромки асфальта держат байк ---------- */
 {
   const base: SteerSpec = {
-    left: false,
-    right: true,
+    ...DRY_STRAIGHT,
+    steer: 1,
     brake: false,
     speed: 120,
     airborne: false,
@@ -27,22 +28,21 @@ const DT = 1 / 60;
     profile: TWO_WHEEL_PROFILE,
     wideTires: false,
     upgradedBrakes: false,
-    roadEdge: 8,
   };
   for (const spec of [
     { ...base, roadEdgeMin: -6.1, roadEdgeMax: 9.4 },
-    { ...base, right: false, left: true, roadEdgeMin: -6.1, roadEdgeMax: 9.4 },
+    { ...base, steer: -1, roadEdgeMin: -6.1, roadEdgeMax: 9.4 },
     { ...base, speed: 30, roadEdgeMin: -1.5, roadEdgeMax: 1.5 },
     { ...base, curvature: 0.02, speed: 200, roadEdgeMin: -5, roadEdgeMax: 5 },
   ]) {
-    let body: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 };
+    let body: SteerBody = STILL;
     let scraped = false;
     for (let i = 0; i < 600; i++) {
       const out = stepSteer(body, DT, i * 16, spec);
       scraped ||= out.scraped;
       body = out;
       assert(
-        body.laneOffset >= spec.roadEdgeMin! - 1e-9 && body.laneOffset <= spec.roadEdgeMax! + 1e-9,
+        body.laneOffset >= spec.roadEdgeMin - 1e-9 && body.laneOffset <= spec.roadEdgeMax + 1e-9,
         `руль вывел за кромку: ${body.laneOffset.toFixed(2)} вне ${spec.roadEdgeMin}..${spec.roadEdgeMax}`
       );
       assert(Number.isFinite(body.laneOffset) && Number.isFinite(body.lateralVelocity), 'руль дал NaN');
@@ -51,35 +51,24 @@ const DT = 1 / 60;
   }
 
   // Без руля на прямой байк не уплывает.
-  let body: SteerBody = { laneOffset: 2, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 };
+  let body: SteerBody = { ...STILL, laneOffset: 2 };
   for (let i = 0; i < 300; i++)
-    body = stepSteer(body, DT, i * 16, { ...base, right: false, roadEdgeMin: -8, roadEdgeMax: 8 });
+    body = stepSteer(body, DT, i * 16, { ...base, steer: 0, roadEdgeMin: -8, roadEdgeMax: 8 });
   assert(
     Math.abs(body.laneOffset - 2) < 0.05,
     `без руля на прямой байк стоит в полосе (${body.laneOffset.toFixed(3)})`
   );
 
   // Аналоговый наклон −1…1 сильнее 1 не рулит.
-  const hard = stepSteer(
-    { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 },
-    DT,
-    0,
-    { ...base, steer: 5, roadEdgeMin: -8, roadEdgeMax: 8 }
-  );
-  const full = stepSteer(
-    { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 },
-    DT,
-    0,
-    { ...base, steer: 1, roadEdgeMin: -8, roadEdgeMax: 8 }
-  );
+  const hard = stepSteer(STILL, DT, 0, { ...base, steer: 5, roadEdgeMin: -8, roadEdgeMax: 8 });
+  const full = stepSteer(STILL, DT, 0, { ...base, steer: 1, roadEdgeMin: -8, roadEdgeMax: 8 });
   assert(Math.abs(hard.laneOffset - full.laneOffset) < 1e-12, 'наклон обрезается до ±1');
 }
 
 /* ---------- Руль на высокой скорости: резче, но без рывка ---------- */
 {
   const baseHigh: SteerSpec = {
-    left: false,
-    right: true,
+    ...DRY_STRAIGHT,
     steer: 1,
     brake: false,
     speed: 160,
@@ -88,12 +77,11 @@ const DT = 1 / 60;
     profile: TWO_WHEEL_PROFILE,
     wideTires: false,
     upgradedBrakes: false,
-    roadEdge: 20,
     roadEdgeMin: -20,
     roadEdgeMax: 20,
   };
   const run = (spec: SteerSpec): SteerBody => {
-    let b: SteerBody = { laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 };
+    let b: SteerBody = STILL;
     for (let i = 0; i < 60; i++) b = stepSteer(b, DT, i * 16, spec);
     return b;
   };
@@ -112,7 +100,7 @@ const DT = 1 / 60;
 
   // Формулы непрерывны: на границах режимов нет скачка отклика.
   const step = (speed: number): SteerBody =>
-    stepSteer({ laneOffset: 0, lateralVelocity: 0, steerVisual: 0, slipDriftVel: 0, wobbleTimer: 0 }, DT, 0, {
+    stepSteer(STILL, DT, 0, {
       ...baseHigh,
       speed,
       curvature: 0.01,
@@ -158,17 +146,10 @@ const DT = 1 / 60;
   assert(velocityYaw(0, 0, 0, -1, 1, 0) === 0, 'на месте yaw = 0');
 
   // Физика круга сцепления, ветра и реального угла заклада в повороте.
-  const neutral: SteerBody = {
-    laneOffset: 0,
-    lateralVelocity: 0,
-    steerVisual: 0,
-    slipDriftVel: 0,
-    wobbleTimer: 0,
-    leanAngle: 0,
-  };
+  const neutral: SteerBody = STILL;
   const curveSpec: SteerSpec = {
-    left: false,
-    right: false,
+    ...DRY_STRAIGHT,
+    steer: 0,
     brake: false,
     speed: 120,
     airborne: false,
@@ -176,7 +157,6 @@ const DT = 1 / 60;
     profile: TWO_WHEEL_PROFILE,
     wideTires: false,
     upgradedBrakes: false,
-    roadEdge: 20,
   };
   let coasting = neutral;
   let braking = neutral;
@@ -189,8 +169,8 @@ const DT = 1 / 60;
     'круг сцепления: резкое торможение в дуге усиливает снос'
   );
   assert(
-    (coasting.leanAngle ?? 0) > 0.25,
-    `в правом повороте на 120 км/ч байк физически закладывается внутрь (${(coasting.leanAngle ?? 0).toFixed(2)} рад)`
+    coasting.leanAngle > 0.25,
+    `в правом повороте на 120 км/ч байк физически закладывается внутрь (${coasting.leanAngle.toFixed(2)} рад)`
   );
 
   let windy = neutral;
@@ -203,7 +183,7 @@ const DT = 1 / 60;
   // а отпускание тормоза + контрруление возвращает сцепление.
   let wetSlide = stepSteer(neutral, DT, 0, {
     ...curveSpec,
-    right: true,
+    steer: 1,
     brake: true,
     speed: 135,
     wet: 1,
@@ -213,7 +193,7 @@ const DT = 1 / 60;
   for (let i = 1; i < 35; i++) {
     wetSlide = stepSteer(wetSlide, DT, i * 16, {
       ...curveSpec,
-      right: true,
+      steer: 1,
       brake: true,
       speed: 135,
       wet: 1,
@@ -237,8 +217,7 @@ const DT = 1 / 60;
     recovered = stepSteer(recovered, DT, (40 + i) * 16, {
       ...curveSpec,
       curvature: 0,
-      left: false,
-      right: false,
+      steer: 0,
       brake: false,
       speed: 100,
       wet: 0,

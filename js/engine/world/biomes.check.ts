@@ -156,7 +156,6 @@ const meet = stepTrafficCar(
     laneIdx: 0,
     targetLaneIdx: 0,
     lateralOffset: -6,
-    s: 10,
     speedKmh: 36,
     changingLane: false,
     flashReactTimer: 0,
@@ -165,13 +164,12 @@ const meet = stepTrafficCar(
   0.5,
   meetLanes
 );
-assert(meet.s < 10 && meet.oncoming, 'на двусторонней встречная едет навстречу');
+assert(meet.ds < 0 && meet.oncoming, 'на двусторонней встречная едет навстречу');
 const merged = stepTrafficCar(
   {
     laneIdx: 0,
     targetLaneIdx: 2,
     lateralOffset: -6,
-    s: 10,
     speedKmh: 36,
     changingLane: true,
     flashReactTimer: 0,
@@ -181,6 +179,6 @@ const merged = stepTrafficCar(
   lanesOf({ offsets: [-6, -2, 2, 6], oncomingCount: 0, way: 'one-way' }),
   1
 );
-assert(merged.s > 10 && !merged.oncoming, 'на съезде бывшая встречная едет вперёд и перестраивается');
+assert(merged.ds > 0 && !merged.oncoming, 'на съезде бывшая встречная едет вперёд и перестраивается');
 
 log('biome catalog ok');

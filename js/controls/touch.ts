@@ -10,8 +10,8 @@ import { clamp } from '../engine/math.js';
 import { triggerHighBeam } from '../highbeam.js';
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
-import { hold, release, releaseAll } from './held.js';
-import { placeStickKnob, releaseStick, stick } from './state.js';
+import { hold, release, releaseAll, releaseStick } from './held.js';
+import { placeStickKnob, stick } from './state.js';
 
 const STICK_RADIUS = 46;
 /** Ход стика, с которого начинается руль, и с которого — газ или тормоз. */
@@ -83,8 +83,8 @@ function moveStick(base: HTMLElement, e: PointerEvent): void {
   const nx = (dx * scale) / STICK_RADIUS;
   const ny = (dy * scale) / STICK_RADIUS;
   stick.steer = Math.abs(nx) < STICK_STEER_FROM ? 0 : clamp(nx, -1, 1);
-  stick.gas = ny < -STICK_DRIVE_FROM;
-  stick.brake = ny > STICK_DRIVE_FROM;
+  if (Math.abs(ny) > STICK_DRIVE_FROM) hold('stick', ny < 0 ? 'gas' : 'brake');
+  else release('stick');
 }
 
 function bindStick(): void {
@@ -145,7 +145,6 @@ function bindSwipe(): void {
 /** Окно потеряло фокус: события отпускания могут не прийти. */
 function dropAll(): void {
   endSwipe();
-  releaseStick();
   releaseAll();
   for (const btn of document.querySelectorAll('.ctrl.on')) btn.classList.remove('on');
 }

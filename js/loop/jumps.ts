@@ -11,7 +11,8 @@ import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
-import { endSlowMo, playJumpSound, pushEvent, resetSlowMoJump } from '../effects.js';
+import { pushEvent } from '../effects/feed.js';
+import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { rampsPool } from '../structures.js';
 import { playSfx } from '../audio/sfx.js';
 
@@ -95,7 +96,7 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         $('jump-live').hidden = false;
         jumpLineShown = '+0 ₽';
         $('jump-live-text').textContent = jumpLineShown;
-        playJumpSound('launch', 1);
+        playSfx('jump_launch');
       }
     }
   }
