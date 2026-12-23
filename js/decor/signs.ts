@@ -31,7 +31,8 @@ export function initSignSites(): void {
       const rot = Math.floor(rp.rand(s, idx) * 1000);
       if (idx % 2 === 1 && (metro ? idx % 10 === 5 : idx === 7)) {
         const side = idx % 4 === 1 ? 1 : -1;
-        const at = s + 6;
+        // Посередине промежутка между домами: ближе щит входит в угол дома.
+        const at = s + SLOT_M / 2;
         const lat = rp.decorLat(at, side, 4.8, 4.7);
         if (lat != null) {
           rp.place(dummy, at, lat, rp.ground(at, lat), side * -0.18);

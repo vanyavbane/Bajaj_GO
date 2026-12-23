@@ -4,14 +4,14 @@
  * Поле: стога, мельница, амбар, силос, забор. МКАД: панельная высотка, ЛЭП,
  * двойные мачты, офисная башня, шумозащитный экран. Ставятся кусками дороги
  * по сетке SLOT_M метров s самой дороги, на каждом шаге — модель своего биома
- * с каждой стороны, если вес биома в точке есть. Номер модели — тот же номер
+ * с каждой стороны; на стыке биомов слот достаётся одному из них, по весу. Номер модели — тот же номер
  * шага по кругу из 20, что у прежних слотов. Место — fitDecor: бровка, ряд
  * домов, вода и чужая дорога (js/engine/world/decor.ts). Лопасти мельниц
  * крутятся отдельно (decor/live.ts): здесь кусок кладёт их точку.
  * ========================================================================= */
 import * as THREE from 'three';
 import { BIOMES } from '../engine/world/biomes.js';
-import type { DecorBox } from '../engine/world/decor.js';
+import { type DecorBox, cellShift } from '../engine/world/decor.js';
 import { box, cylinder } from '../geom.js';
 import { decorBuilders } from './builders.js';
 
@@ -209,7 +209,7 @@ function buildMkadVariant(variant: number): BuiltVariant {
       addBox(g, M.mkadMetal, 0.34, 3.4, 0.34, 7.2, y + 1.7, 0);
     }
     for (const x of [-7.2, -2.6, 2.6, 7.2]) {
-      addBox(g, M.wire, 0.07, 0.07, 34, x, 27.6, 0);
+      addBox(g, M.wire, 0.07, 0.07, 18.6, x, 27.6, 0);
     }
   } else if (variant === 2) {
     // Двойные мачты освещения.
@@ -237,11 +237,11 @@ function buildMkadVariant(variant: number): BuiltVariant {
   } else {
     // Шумозащитный экран вдоль МКАД.
     lat = 32;
-    addBox(g, M.mkadConcrete, 0.4, 4.4, 30, 0, 2.2, 0);
-    for (let z = -12; z <= 12; z += 6) {
+    addBox(g, M.mkadConcrete, 0.4, 4.4, 18.6, 0, 2.2, 0);
+    for (let z = -8; z <= 8; z += 4) {
       addBox(g, M.mkadMetal, 0.55, 4.8, 0.55, 0, 2.4, z);
     }
-    addBox(g, M.mkadGlass, 0.2, 2.4, 29.4, 0.16, 2.6, 0);
+    addBox(g, M.mkadGlass, 0.2, 2.4, 18, 0.16, 2.6, 0);
   }
 
   return { group: g, lat, spin: null };
@@ -291,6 +291,14 @@ function template(biome: number, variant: number): SceneryTemplate {
   return t;
 }
 
+/** Полуразмеры модели вдоль и поперёк дороги после поворота. */
+function halfSize({ box: b, yaw }: SceneryTemplate, scale: number): { along: number; across: number } {
+  const x = Math.max(-b.minX, b.maxX) * scale;
+  const z = Math.max(-b.minZ, b.maxZ) * scale;
+  const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+  return { along: x * n + z * c, across: x * c + z * n };
+}
+
 /** Ступица мельницы с лопастями — для живого декора (decor/live.ts). */
 export function windmillHubTemplate(): THREE.Object3D {
   for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
@@ -316,18 +324,19 @@ export function initSceneryDecor(): void {
       yield;
       const i = ((k % SLOTS) + SLOTS) % SLOTS;
       for (const side of [-1, 1] as const) {
-        for (const biome of slotBiomes) {
-          const ds = (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4;
-          const s = k * SLOT_M + ds;
-          const mix = rp.mix(s);
-          const bw = (mix.from === biome ? 1 - mix.t : 0) + (mix.to === biome ? mix.t : 0);
-          if (bw <= 0.02) continue;
+        const mix = rp.mix(k * SLOT_M);
+        const biome = rp.rand(k * SLOT_M, side * 17) < mix.t ? mix.to : mix.from;
+        if (slotBiomes.includes(biome)) {
           const variant = (((i * 3 + (side > 0 ? 2 : 0) + biome) % 5) + 5) % 5;
           const t = template(biome, variant);
           const scale = BIOMES[biome]?.sceneryScale || 1;
+          const size = halfSize(t, scale);
+          const want = (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4;
+          const s = k * SLOT_M + cellShift(want, SLOT_M, size.along);
           const extra = ((i + biome) % 3) * 2.2;
           const lat = rp.fit(s, side, t.box, t.yaw, scale, extra);
           if (lat == null) continue;
+          rp.occupy({ s, lat, ...size });
           const obj = t.group.clone(true);
           obj.scale.setScalar(scale);
           rp.place(obj, s, lat, rp.ground(s, lat), t.yaw);

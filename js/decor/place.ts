@@ -14,8 +14,8 @@ import { cityWeightOf, metroWeightOf, mixWeight } from '../engine/road/dressing.
 import type { Road } from '../engine/road/road.js';
 import { LIP_Y_M, quayWeight, slopeHeight, slopeOf } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
-import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor } from '../engine/world/decor.js';
-import type { DecorBox, DecorSide } from '../engine/world/decor.js';
+import { decorBand, decorBehindHouses, decorClosed, decorFree, fitDecor, spotsOverlap } from '../engine/world/decor.js';
+import type { DecorBox, DecorSide, DecorSpot } from '../engine/world/decor.js';
 import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { placeOnNetwork } from '../road.js';
@@ -39,6 +39,8 @@ export function hash01(a: number, b = 0, c = 0): number {
 export function roadPlace(road: Road) {
   const net = G.roads.net;
   const rooms = new Map<number, DecorSide>();
+  /** Что крупное уже стоит в этом куске: следующие строители обходят. */
+  const spots: DecorSpot[] = [];
 
   const mix = (s: number) => road.biome(s);
   const city = (s: number) => cityWeightOf(mix(s));
@@ -71,6 +73,12 @@ export function roadPlace(road: Road) {
     return true;
   };
 
+  /**
+   * Объект целиком ближе к своей дороге, чем к любой чужой. Между съездом и шоссе
+   * место есть у обеих: ставит та, что ближе, иначе дома встают друг в друга.
+   */
+  const ours = (s: number, lat: number, depth: number, reach: number): boolean => clearAt(s, lat, depth + reach);
+
   /** Сторона дороги в точке: город, вода, свободно до чужого асфальта, мост. */
   function room(s: number, side: number): DecorSide {
     const sign: -1 | 1 = side < 0 ? -1 : 1;
@@ -87,6 +95,7 @@ export function roadPlace(road: Road) {
       side: sign,
       edge: gridEdge,
       city: city(grid),
+      houses: metro(grid),
       embankment: embankment(grid),
       free: decorFree(free, FREE_OPEN_M),
       blocked: road.crossingAt(grid, 40) != null || road.bridgeWeight(grid) > 0,
@@ -106,6 +115,13 @@ export function roadPlace(road: Road) {
     edge,
     room,
 
+    /** Место свободно от крупного в этом куске. */
+    vacant: (spot: DecorSpot): boolean => !spots.some((other) => spotsOverlap(spot, other)),
+    /** Крупный объект занял место. */
+    occupy: (spot: DecorSpot): void => {
+      spots.push(spot);
+    },
+
     /** lat центра объекта: желаемые метры за кромкой и вынос габарита. null — не влезает. */
     decorLat(s: number, side: number, want: number, reach: number): number | null {
       const here = room(s, side);
@@ -117,15 +133,19 @@ export function roadPlace(road: Road) {
       const sign = side < 0 ? -1 : 1;
       const lat = edge(s, sign) + sign * depth;
       // В зоне развязки проверяем реальный габарит дома (центр + перед/зад), чтобы углы не вылезали на чужое шоссе.
-      return net.inJunction(road, s, 260) && !footprintClear(s, lat, inset + 1.2, inset) ? null : lat;
+      if (!net.inJunction(road, s, 260)) return lat;
+      return footprintClear(s, lat, inset + 1.2, inset) && ours(s, lat, depth, inset) ? lat : null;
     },
 
-    /** Лес и горы: глубина за кромкой не в ряду домов, не в воде, не на чужой дороге. */
+    /** Лес и горы: глубина за кромкой не в ряду домов, не в амбаре, не в воде, не на чужой дороге. */
     decorWild(s: number, side: number, depth: number): boolean {
       const here = room(s, side);
       const band = decorBand(here);
       if (!band) return false;
-      return depth >= decorClearOfCity(here.city, band.min) && depth <= band.max;
+      if (depth < decorBehindHouses(here.houses, band.min) || depth > band.max) return false;
+      const sign = side < 0 ? -1 : 1;
+      const spot = { s, lat: edge(s, sign) + sign * depth, along: 0.8, across: 0.8 };
+      return !spots.some((other) => spotsOverlap(spot, other));
     },
 
     /** Фонарь у самой кромки, но не над водой и не на мосту. */
@@ -142,7 +162,9 @@ export function roadPlace(road: Road) {
       const x = Math.max(-box.minX, box.maxX) * scale;
       const z = Math.max(-box.minZ, box.maxZ) * scale;
       const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
-      return footprintClear(s, lat, x * c + z * n + 1.2, x * n + z * c) ? lat : null;
+      const across = x * c + z * n;
+      const depth = Math.abs(lat - edge(s, side < 0 ? -1 : 1));
+      return footprintClear(s, lat, across + 1.2, x * n + z * c) && ours(s, lat, depth, across) ? lat : null;
     },
 
     /** Точка на depth метров за кромкой, если весь габарит (margin, halfAlong) не залезает на чужой асфальт. */
