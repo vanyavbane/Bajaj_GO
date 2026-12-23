@@ -9,7 +9,7 @@
 import { RoadNetwork, ZONE_M } from '../engine/road/network.js';
 import { Trip } from '../engine/road/trip.js';
 import { G } from '../state.js';
-import { trackRampChoice } from '../playerStats.js';
+import { track } from '../playerStats.js';
 import { dominant } from './biomes.js';
 import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S } from './config.js';
 import { logPrune } from './world.js';
@@ -128,7 +128,7 @@ export function step(dt = 0): void {
     // Сдвиг кадра — для чужой цели. Смещение байка уже в ride: полоса ушла вбок или сменилась дорога.
     if (G.laneAssistTarget != null) G.laneAssistTarget += event.shift;
     // Байк ушёл с шоссе на съезд развязки.
-    if (event.kind === 'diverge') trackRampChoice();
+    if (event.kind === 'diverge') track('rampChoices');
   }
   G.laneOffset = moved.ride.lat;
   world.ride = moved.ride;

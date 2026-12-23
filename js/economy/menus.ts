@@ -27,7 +27,7 @@ import { createOrder } from './orders.js';
 import { closeOverlayToGame, exitButton, openModal, showEcoToast } from './overlay.js';
 import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
-import { trackFuelTowCall, trackFuelTowRefusal, trackStoRepair } from '../playerStats.js';
+import { track } from '../playerStats.js';
 import { consumeFreeTuningToken, consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
 import {
   getBikeEffectiveStats,
@@ -170,7 +170,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
 
 /** Эвакуатор уже оплачен (деньгами или жетоном): переносим байк к АЗС. */
 function towToFuelStop(): void {
-  trackFuelTowCall();
+  track('fuelTowCalls');
   G.playerS += 120;
   // Сначала сеть доезжает до новой точки, потом полоса — в кадре её дороги.
   G.roads.step(0);
@@ -225,7 +225,7 @@ export function openFuelEmpty(): void {
         button({
           label: `Отказаться · своим ходом (${LIMP_MAX_SPEED} км/ч)`,
           onClick: () => {
-            trackFuelTowRefusal();
+            track('fuelTowRefusals');
             goLimp('до АЗС');
           },
         }),
@@ -277,7 +277,7 @@ function replacePart(part: (typeof WEAR_PARTS)[number]): void {
   eco.wear[part] = 0;
   playSfx('repair');
   saveEco();
-  trackStoRepair();
+  track('stoRepairs');
   renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
 }
 

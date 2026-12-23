@@ -12,7 +12,7 @@ import { G } from './state.js';
 import { getSeasonPass } from './seasonPass.js';
 import { environmentStats } from './render/environment.js';
 import { fastForward, gameClock } from './loop/index.js';
-import { pushEvent, pushFeed } from './effects.js';
+import { pushEvent } from './effects.js';
 import { selectedBike } from './catalog.js';
 import { weather } from './weather.js';
 import { startGame } from './ui/run.js';
@@ -28,11 +28,9 @@ import { syncControlUi } from './controls/ui.js';
 import { resetTrafficVehicle } from './traffic/spawn.js';
 import { chooseGraphics, setGraphicsLoad } from './graphics.js';
 import { repairLeftM, spawnRepair } from './repair/index.js';
-import { restoreStats } from './economy/index.js';
 import { exitPool } from './economy/stops/index.js';
 import { frameProfile, renderFrame } from './render/frame.js';
 import { syncVehicleAndCameraVisibility, toggleCameraMode } from './camera/follow.js';
-import { START_LANE } from './roads/drive.js';
 import { biomeDominant, biomeTransition } from './biomeState.js';
 import { tilt } from './controls/state.js';
 import { world } from './roads/world.js';
@@ -68,10 +66,8 @@ function vec(v: Vec3Like | null | undefined): { x: number; y: number; z: number 
   return { x: round(v.x), y: round(v.y), z: round(v.z) };
 }
 
-/** Снимок сцены на window.__bajaj — только в разработке и по `?debug`. */
-export function initDebug(): void {
-  if (!devToolsEnabled()) return;
-
+/** window.__bajaj: снимок сцены и действия игры для проверок. Имена сверяет scripts/check-api.mjs. */
+function debugApi() {
   const errors: string[] = [];
   const pushError = (text: unknown): void => {
     errors.push(String(text));
@@ -181,53 +177,10 @@ export function initDebug(): void {
     }
   }
 
-  function sample() {
-    return {
-      t: Math.round(performance.now()),
-      s: round(G.playerS, 1),
-      speed: round(G.speed, 1),
-      lane: round(G.laneOffset, 2),
-    };
-  }
-
-  function ride(ms = 1200) {
-    if (!G.started && startGame) startGame();
-    setKeys({ gas: true, brake: false, left: false, right: false });
-    const trace: Array<ReturnType<typeof sample>> = [];
-    const startedAt = performance.now();
-    return new Promise((resolve) => {
-      const timer = setInterval(() => {
-        trace.push(sample());
-        if (performance.now() - startedAt < ms) return;
-        clearInterval(timer);
-        setKeys({ gas: false });
-        resolve({ snapshot: snapshot(), trace });
-      }, 100);
-    });
-  }
-
   /** Снимок текущего состояния. Сначала рисует кадр: после перемотки (fastForward) холст ещё старый. */
   function frame(): string {
     renderFrame(1 / 60);
     return G.renderer.domElement.toDataURL('image/jpeg', 0.6);
-  }
-
-  function feed(text: string, tone?: string, level?: number) {
-    pushFeed(text, tone, level);
-    const root = document.getElementById('event-feed');
-    return {
-      count: root ? root.children.length : 0,
-      texts: root ? [...root.children].map((node) => node.textContent) : [],
-    };
-  }
-
-  function replayAfterMenu() {
-    setKeys({ gas: false, brake: false, left: false, right: false });
-    G.playerS = 2500;
-    G.laneOffset = START_LANE;
-    syncStopTrack();
-    startGame();
-    return { playerS: G.playerS, lane: G.laneOffset, modal: !!G.uiModal };
   }
 
   function placeAtExit(inside: 'before' | boolean, speed?: number) {
@@ -235,20 +188,6 @@ export function initDebug(): void {
     const placed = placeAtStop(inside, closeOverlayToGame);
     if (speed != null && Number.isFinite(Number(speed))) G.speed = Number(speed);
     return placed;
-  }
-
-  function exitHint() {
-    const el = document.getElementById('exit-hint');
-    const feedEl = document.getElementById('event-feed');
-    return {
-      shown: !!(el && el.classList.contains('show')),
-      text: document.getElementById('exit-hint-text')?.textContent || '',
-      how: document.getElementById('exit-hint-how')?.textContent || '',
-      slow: !!(el && el.classList.contains('slow')),
-      fast: !!(el && el.classList.contains('fast')),
-      modal: !!G.uiModal,
-      feed: feedEl ? [...feedEl.children].map((node) => node.textContent) : [],
-    };
   }
 
   /** Развязка впереди как данные: дороги — по id, а не живыми объектами (они ссылаются друг на друга через узлы). */
@@ -296,48 +235,6 @@ export function initDebug(): void {
     };
   }
 
-  /** Покадровый след камеры и байка: по нему видно дрожь, которой нет в снимке. */
-  function probe(ms = 1500) {
-    const probeFrames: Array<Record<string, unknown>> = [];
-    const startedAt = performance.now();
-    return new Promise((resolve) => {
-      const tick = (): void => {
-        const cam = G.camera.position;
-        const bike = G.bikeRoot.position;
-        probeFrames.push({
-          t: Math.round(performance.now() - startedAt),
-          s: round(G.playerS, 2),
-          speed: round(G.speed, 1),
-          lane: round(G.laneOffset, 3),
-          cam: [round(cam.x, 3), round(cam.y, 3), round(cam.z, 3)],
-          bike: [round(bike.x, 3), round(bike.y, 3), round(bike.z, 3)],
-          camRot: [round(G.camera.rotation.x, 4), round(G.camera.rotation.y, 4), round(G.camera.rotation.z, 4)],
-          road: G.roads.ride ? G.roads.ride.roadId : null,
-          roadS: G.roads.ride ? round(G.roads.ride.s, 2) : null,
-          heading: round(G.roads.embed(G.playerS, 0).heading, 4),
-          edges: (() => {
-            const sec = G.roads.section(G.playerS);
-            return [round(sec.left, 2), round(sec.right, 2)];
-          })(),
-        });
-        if (performance.now() - startedAt < ms) requestAnimationFrame(tick);
-        else resolve(probeFrames);
-      };
-      requestAnimationFrame(tick);
-    });
-  }
-
-  /** Начать заезд заново: новая сеть дорог в текущем биоме. */
-  function startAt(_meters?: number, viewMode?: string) {
-    if (viewMode) view(viewMode);
-    startGame();
-    return {
-      playerS: round(G.playerS, 1),
-      road: roadState(),
-      interchange: interchangeState(),
-    };
-  }
-
   /** Принудительный дождь для проверки мокрого асфальта. */
   function forceWeather(on = true) {
     weather.raining = !!on;
@@ -373,24 +270,7 @@ export function initDebug(): void {
     return { spawned: spawnRepair(s ?? G.playerS + 200), ...repairSnapshot() };
   }
 
-  /** Ставит байка перед ямой, чтобы проверить объезд, ДТП или перелёт. */
-  function repairApproach(offset = -20, lane?: number) {
-    const { site } = repair;
-    if (site?.s == null) return null;
-    G.playerS = Math.max(0, site.s + offset);
-    G.laneOffset = lane ?? site.anchor.lat;
-    G.lateralVelocity = 0;
-    G.slipDriftVel = 0;
-    G.accidentCooldown = 0;
-    syncStopTrack();
-    return {
-      playerS: round(G.playerS, 1),
-      lane: round(G.laneOffset, 2),
-      repair: repairSnapshot(),
-    };
-  }
-
-  (window as Window & { __bajaj?: unknown }).__bajaj = {
+  return {
     /** Перемотка без рисования: секунды игрового времени за доли секунды. */
     fastForward: (seconds: number, step?: number) => fastForward(Number(seconds) || 0, step),
     /** Игровое время, мс: идёт и в перемотке. */
@@ -401,21 +281,14 @@ export function initDebug(): void {
       return Math.max(0, sec.left - G.laneOffset, G.laneOffset - sec.right);
     },
     snapshot,
-    ride,
     setKeys,
     frame,
     errors,
-    feed,
     placeAtExit,
-    exitHint,
-    replayAfterMenu,
     teleport,
-    probe,
     forceWeather,
     view,
-    startAt,
     forceRepair,
-    repairApproach,
     repairSnapshot,
     // Скорая: активность, фаза, одометр и полоса — для проверок.
     ambulance: () => ambulanceSnapshot(),
@@ -426,7 +299,6 @@ export function initDebug(): void {
     resetAmbulance: () => resetAmbulance(),
     /** Дороги: где байк, маршрут, развязка и вся сеть. console.log(__bajaj.roads().text) */
     roads: () => G.roads.snapshot(),
-    restoreStats,
     /** Остановки на трассе: тип и место. */
     exitPool,
     // Действия игры для сценариев проверок и снимков интерфейса.
@@ -470,8 +342,13 @@ export function initDebug(): void {
     createOrder: (name = 'Проверка') => createOrder(name),
     /** Меню остановки по типу (fuel, sto, tuning, rest_N). */
     openStop: (type: string) => openStopMenu({ type }),
-    // Только в режиме `?debug`: живое состояние. В обычном собранном файле
-    // объекта нет, поэтому на игру это не влияет.
     G,
   };
+}
+
+export type DebugApi = ReturnType<typeof debugApi>;
+
+/** Только в разработке и по `?debug`: в обычной игре объекта нет. */
+export function initDebug(): void {
+  if (devToolsEnabled()) window.__bajaj = debugApi();
 }

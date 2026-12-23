@@ -27,7 +27,7 @@ import {
   type StickerPlacement,
   type UnlockRule,
 } from './catalog.js';
-import { getPlayerStats } from '../playerStats.js';
+import { levelOf } from '../playerStats.js';
 import { pay } from '../wallet.js';
 import { saveGarage } from '../catalog.js';
 import { seasonPassUnlockedCosmetics } from '../seasonCosmetics.js';
@@ -157,10 +157,6 @@ function normalizeBikeCustomization(raw: unknown, bikeId: string = G.selectedBik
   return d;
 }
 
-function getAchievementLevel(id: string): number {
-  return getPlayerStats().achievements.find((a) => a.id === id)?.level ?? 0;
-}
-
 /** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
 function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
   const id = typeof option === 'string' ? option : option?.id;
@@ -174,7 +170,7 @@ export function isCustomizationUnlocked(
   if (!unlock) return true;
   if (unlock.reward) return isSeasonRewardUnlocked(option);
   if (unlock.seasonPass) return SEASON_PASS_ACTIVE;
-  if (unlock.achievement) return getAchievementLevel(unlock.achievement) >= (Number(unlock.level) || 1);
+  if (unlock.achievement) return levelOf(unlock.achievement) >= (unlock.level ?? 1);
   return true;
 }
 
@@ -184,7 +180,6 @@ export function unlockLabel(option: { unlock?: UnlockRule | null } | null | unde
   if (unlock.reward) return 'Награда сезонного пропуска';
   if (unlock.seasonPass) return 'Сезонный пропуск';
   if (unlock.label) return `Открывается: ${unlock.label}`;
-  if (unlock.achievement) return `Открывается за достижение (${unlock.achievement})`;
   return 'Недоступно';
 }
 

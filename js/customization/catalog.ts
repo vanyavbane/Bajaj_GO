@@ -3,6 +3,7 @@
  * -------------------------------------------------------------------------
  * Цвета, наклейки, выхлоп, фары, шины, цвет дыма и базовые хелперы поиска.
  * ========================================================================= */
+import type { AchievementId } from '../engine/progress/achievements.js';
 import { SEASON_STICKERS, type SeasonSticker } from '../seasonCosmetics.js';
 
 export const SEASON_PASS_ACTIVE = true;
@@ -10,7 +11,7 @@ export const STICKER_PRICE = 100;
 export const STICKER_LIMIT = 30;
 
 export interface UnlockRule {
-  achievement?: string;
+  achievement?: AchievementId;
   level?: number;
   seasonPass?: boolean;
   reward?: boolean;

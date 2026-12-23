@@ -11,7 +11,7 @@ import { canCustomizeBike } from '../customization/index.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
 import { showPage } from './screen.js';
-import { type PlayerStatsSnapshot, getPlayerStats, trackBikeBought } from '../playerStats.js';
+import { levelOf, playerStats, track } from '../playerStats.js';
 import { getBikeMileage } from '../mileage.js';
 import { getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
@@ -45,12 +45,12 @@ function shopOrder(): ShopBike[] {
 }
 
 /** Чего не хватает, чтобы мотоцикл открылся; пустая строка — открыт. */
-function lockReason(bike: ShopBike, player: PlayerStatsSnapshot): string {
-  if (bike.id === 'dominar1000' && player.maxSpeedKmh < 175) return 'Достигните 175 км/ч для разблокировки';
-  if (bike.id === 'qute_yura' && (player.achievements.find((a) => a.id === 'courier')?.level ?? 0) < 4) {
+function lockReason(bike: ShopBike): string {
+  if (bike.id === 'dominar1000' && playerStats.maxSpeedKmh < 175) return 'Достигните 175 км/ч для разблокировки';
+  if (bike.id === 'qute_yura' && levelOf('courier') < 4) {
     return 'Достигните 4 уровня «Успешный курьер»';
   }
-  if (bike.id === WALKER_ID && player.fuelTowRefusals < 1) return 'Откажитесь от эвакуатора хотя бы один раз';
+  if (bike.id === WALKER_ID && playerStats.fuelTowRefusals < 1) return 'Откажитесь от эвакуатора хотя бы один раз';
   return '';
 }
 
@@ -70,7 +70,7 @@ function buyBike(bike: ShopBike): void {
   if (ownedBikes.includes(bike.id) || !pay(bike.price)) return;
   ownedBikes.push(bike.id);
   playSfx('purchase');
-  trackBikeBought();
+  track('bikesBought');
   selectBike(bike.id);
 }
 
@@ -80,9 +80,9 @@ function repaintBike(id: string, hex: number): void {
   syncVehicleAndCameraVisibility(true);
 }
 
-function bikeRow(bike: ShopBike, on: boolean, player: PlayerStatsSnapshot, onClick: () => void): Html {
+function bikeRow(bike: ShopBike, on: boolean, onClick: () => void): Html {
   const owned = ownedBikes.includes(bike.id);
-  const locked = lockReason(bike, player) !== '';
+  const locked = lockReason(bike) !== '';
   let side: Html;
   if (G.selectedBikeId === bike.id) side = tag('Выбран', 'good');
   else if (owned) side = tag('В гараже', 'good');
@@ -166,17 +166,16 @@ function paintRow(bike: ShopBike, redraw: () => void): Html {
 export function renderShop(onBack: () => void): void {
   const redraw = () => renderShop(onBack);
   const bikes = shopOrder();
-  const player = getPlayerStats();
   // На витрине — последний просмотренный мотоцикл, при первом входе — выбранный для заезда.
   const bike = bikes.find((b) => b.id === previewBikeId) ?? bikes.find((b) => b.id === G.selectedBikeId) ?? bikes[0];
   setPreviewBike(bike.id);
 
   const owned = ownedBikes.includes(bike.id);
-  const reason = lockReason(bike, player);
+  const reason = lockReason(bike);
   const { action, status } = bikeAction(bike, reason, redraw);
   // Клик по строке меняет только витрину, выбранный для заезда мотоцикл прежний.
   const rows = bikes.map((b) =>
-    bikeRow(b, b.id === bike.id, player, () => {
+    bikeRow(b, b.id === bike.id, () => {
       setPreviewBike(b.id);
       redraw();
     })

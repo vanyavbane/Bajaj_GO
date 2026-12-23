@@ -22,7 +22,7 @@ import { G } from '../state.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
-import { trackFlightDistance, trackMaxSpeed, trackStoppieDistance, trackWheelieDistance } from '../playerStats.js';
+import { track, trackMax } from '../playerStats.js';
 import { medianBlocksBike } from '../roadSurface/barrier.js';
 import { tickOrder } from '../economy/orders.js';
 import { weather } from '../weather.js';
@@ -225,10 +225,10 @@ function travel(dt: number): number {
   const meters = worldMeters(G.speed, dt);
   G.playerS += meters;
   G.distance += (G.speed * dt) / 3600;
-  if (G.jumpState.airborne) trackFlightDistance(meters);
-  else if (G.stunt.mode === 'wheelie') trackWheelieDistance(meters);
-  else if (G.stunt.mode === 'stoppie') trackStoppieDistance(meters);
-  trackMaxSpeed(G.speed);
+  if (G.jumpState.airborne) track('flightDistanceM', meters);
+  else if (G.stunt.mode === 'wheelie') track('wheelieDistanceM', meters);
+  else if (G.stunt.mode === 'stoppie') track('stoppieDistanceM', meters);
+  trackMax('maxSpeedKmh', G.speed);
   return meters;
 }
 

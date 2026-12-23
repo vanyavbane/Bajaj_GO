@@ -1,7 +1,7 @@
 // Скрипты проверок (scripts/**/*.mjs) зовут игру строками, которые выполняются в
 // странице: TypeScript их не видит. Здесь каждое `G.x` сверяется с полями
 // GameState (js/game-state.d.ts), а каждое `B.x` — с полями window.__bajaj
-// (js/dom.d.ts). Переименовали функцию или убрали поле — проверка покажет,
+// (debugApi в js/debug.ts). Переименовали функцию или убрали поле — проверка покажет,
 // какой скрипт сломался, до того как его запустят.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,18 +9,18 @@ import path from 'node:path';
 const root = path.join(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-/** Имена полей верхнего уровня интерфейса: строки вида `  name: …` / `  name?: …`. */
+/** Имена полей верхнего уровня: `  name: …`, `  name?: …`, а в объекте ещё и `  name,`. */
 function fieldsOf(source, header, indent) {
   const start = source.indexOf(header);
   if (start < 0) throw new Error(`нет «${header}»`);
   const end = source.indexOf(`\n${indent.slice(2)}}`, start);
   const body = source.slice(start, end);
-  return new Set([...body.matchAll(new RegExp(`\\n${indent}(\\w+)\\??: `, 'g'))].map((m) => m[1]));
+  return new Set([...body.matchAll(new RegExp(`\\n${indent}(\\w+)(?:,|\\??:) ?`, 'g'))].map((m) => m[1]));
 }
 
 const gameState = fieldsOf(read('js/game-state.d.ts'), 'export interface GameState {', '  ');
 gameState.add('$');
-const bajaj = fieldsOf(read('js/dom.d.ts'), '__bajaj?: {', '    ');
+const bajaj = fieldsOf(read('js/debug.ts'), '\n  return {\n    /** Перемотка', '    ');
 
 function scripts(dir) {
   return fs

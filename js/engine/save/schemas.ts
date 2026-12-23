@@ -71,6 +71,80 @@ export const Order = v.nullable(
   })
 ) as v.GenericSchema<unknown, OrderData | null>;
 
+/** Счётчик: битое значение — ноль, остальные поля при этом целы. */
+const counter = v.fallback(v.optional(meters, 0), 0);
+
+/** Счётчики игрока за всё время: из них считаются достижения. */
+export interface PlayerStats {
+  flightDistanceM: number;
+  wheelieDistanceM: number;
+  stoppieDistanceM: number;
+  /** Метры в тоннелях. */
+  tunnelDistanceM: number;
+  maxCombo: number;
+  maxSpeedKmh: number;
+  stoRepairs: number;
+  fuelTowCalls: number;
+  fuelTowRefusals: number;
+  bikesBought: number;
+  successfulDeliveries: number;
+  /** Съезды на развязке. */
+  rampChoices: number;
+  /** Чирки о борта машин и кромку дороги. */
+  chirks: number;
+  /** Метры и посещения по id биома. */
+  biomeDistanceM: Record<string, number>;
+  biomesVisited: Record<string, boolean>;
+}
+
+export const PlayerStatsSave = v.object({
+  flightDistanceM: counter,
+  wheelieDistanceM: counter,
+  stoppieDistanceM: counter,
+  tunnelDistanceM: counter,
+  maxCombo: counter,
+  maxSpeedKmh: counter,
+  stoRepairs: counter,
+  fuelTowCalls: counter,
+  fuelTowRefusals: counter,
+  bikesBought: counter,
+  successfulDeliveries: counter,
+  rampChoices: counter,
+  chirks: counter,
+  biomeDistanceM: v.fallback(
+    v.optional(v.record(v.string(), counter), () => ({})),
+    () => ({})
+  ),
+  biomesVisited: v.fallback(
+    v.optional(v.record(v.string(), v.fallback(v.boolean(), false)), () => ({})),
+    () => ({})
+  ),
+}) as v.GenericSchema<unknown, PlayerStats>;
+
+export const emptyStats = (): PlayerStats => v.parse(PlayerStatsSave, {});
+
+const DEFAULT_OUTFIT_HEX = '#111111';
+const outfitHex = v.fallback(
+  v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/i), v.toLowerCase()), DEFAULT_OUTFIT_HEX),
+  DEFAULT_OUTFIT_HEX
+);
+
+/** Цвета экипировки. */
+export interface OutfitColors {
+  helmet: string;
+  jacket: string;
+  pants: string;
+  boots: string;
+}
+export const Outfit = v.object({
+  helmet: outfitHex,
+  jacket: outfitHex,
+  pants: outfitHex,
+  boots: outfitHex,
+}) as v.GenericSchema<unknown, OutfitColors>;
+
+export const defaultOutfit = (): OutfitColors => v.parse(Outfit, {});
+
 /** Результат проверки: данные по схеме или причина, почему не подошли. */
 export type Checked<T> = { ok: true; value: T; reason?: undefined } | { ok: false; value?: undefined; reason: string };
 

@@ -54,12 +54,26 @@ function moveColors(store: SaveStore): void {
 }
 
 /**
+ * Статистика до графа дорог: съезды назывались левыми поворотами, а покупок не
+ * считали — их видно по гаражу. Чтобы достижения не потеряли прогресс.
+ */
+function fillOldStats(store: SaveStore): void {
+  if (store.read('bajajGO_playerStats') == null) return;
+  const { forkLeftChoices, ...stats } = readDict(store, 'bajajGO_playerStats');
+  const owned = Object.keys(readDict(store, 'bajajGO_owned')).length;
+  stats.rampChoices ??= forkLeftChoices;
+  stats.bikesBought ??= Math.max(0, owned - 1);
+  store.write('bajajGO_playerStats', JSON.stringify(stats));
+}
+
+/**
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: N, what, run }.
  */
 const MIGRATIONS: Migration[] = [
   { to: 1, what: 'точка отсчёта: версия сохранения появилась', run: () => {} },
   { to: 2, what: 'цвет мотоцикла — только в кастомизации', run: moveColors },
+  { to: 3, what: 'статистика: съезды и покупки из старых полей', run: fillOldStats },
 ];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

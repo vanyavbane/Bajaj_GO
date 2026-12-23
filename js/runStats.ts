@@ -16,7 +16,7 @@ import {
   type RunHistory,
 } from './engine/ride/runHistory.js';
 import { COMBO_WINDOW } from './engine/ride/rules.js';
-import { trackChirk, trackMaxCombo, trackTunnelDistance } from './playerStats.js';
+import { track, trackMax } from './playerStats.js';
 import { G } from './state.js';
 
 /** Столько секунд без касания кромки — и следующее касание уже новый чирк. */
@@ -54,7 +54,7 @@ export function extendCombo(): number {
   combos += 1;
   comboCount += 1;
   comboTimer = COMBO_WINDOW;
-  trackMaxCombo(comboCount);
+  trackMax('maxCombo', comboCount);
   return comboCount;
 }
 
@@ -67,7 +67,7 @@ export function tickCombo(dt: number): void {
 
 export function noteChirk(): void {
   chirks += 1;
-  trackChirk();
+  track('chirks');
 }
 
 /** Каждый шаг руля: трётся ли байк о кромку. */
@@ -78,7 +78,7 @@ export function noteEdge(scraping: boolean, dt: number): void {
 
 /** Шаг заезда. На паузе не вызывается, поэтому время графика — время езды. */
 export function tickRunStats(dt: number, inTunnel: boolean): void {
-  if (inTunnel) trackTunnelDistance((G.speed * dt) / 3.6);
+  if (inTunnel) track('tunnelDistanceM', (G.speed * dt) / 3.6);
   recordHistory(history, dt, runCounters());
 }
 
