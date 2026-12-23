@@ -2,20 +2,17 @@ import { assert, log } from '../check.ts';
 /** Проверки правил мотоциклов в потоке: скорость, палитры, обгон, ДТП и разделение чирк/авария. */
 import {
   MOTO_MAX_LEAN_RAD,
-  MOTO_ONCOMING_ABORT_M,
-  MOTO_ONCOMING_OVERTAKE_CLEAR_M,
   MOTO_RIDER_COLORS,
   TRAFFIC_MOTO_COLORS,
   TRAFFIC_MOTO_SHARE,
   TRAFFIC_MOTO_SPEED_BONUS,
-  canMotoOvertakeOncoming,
   classifyFallenMotoHit,
   isTrafficMoto,
+  motoLaneIsFaster,
   pickMotoColor,
   pickRiderPalette,
   shouldMotoCrashIntoLeader,
   shouldMotoOvertake,
-  shouldMotoReturnToHomeLane,
   stepMotoLean,
   trafficMotoSpeed,
 } from './moto.ts';
@@ -38,6 +35,10 @@ for (let i = 0; i < MOTO_RIDER_COLORS.length; i++) {
 assert(shouldMotoOvertake(22, 85, 70), 'догнал медленную машину — ищет обгон до торможения followSpeed');
 assert(!shouldMotoOvertake(40, 85, 70), 'слишком далеко для обгона');
 assert(!shouldMotoOvertake(10, 85, 85), 'равная скорость — обгон не нужен');
+
+assert(motoLaneIsFaster(85, null, 65), 'соседняя полоса свободна и быстрее — обгоняет');
+assert(!motoLaneIsFaster(85, 66, 65), 'в соседней полосе такая же медленная машина — остаётся');
+assert(!motoLaneIsFaster(70, null, 65), 'выигрыш мал — не дёргается');
 
 assert(shouldMotoCrashIntoLeader(0.3, 85, 50), 'упор на высокой относительной скорости — ДТП');
 assert(!shouldMotoCrashIntoLeader(0.3, 55, 50), 'плавное сближение не вызывает падения');
@@ -66,57 +67,6 @@ assert(
 assert(
   classifyFallenMotoHit({ ...baseHit, bikeDistM: 0.5, airborne: true, height: 1.2 }) === null,
   'высокий прыжок перелетает препятствие'
-);
-
-/* ---------- Горный обгон по встречной полосе ---------- */
-const mountainBase = {
-  biomeId: 'mountain',
-  sameDirLaneCount: 1,
-  hasOppositeLane: true,
-  oppositeLaneFree: true,
-  oncomingGapM: null as number | null,
-};
-assert(canMotoOvertakeOncoming(mountainBase), 'в «Горах» на 2-полоске при свободной встречке обгон разрешён');
-assert(
-  canMotoOvertakeOncoming({ ...mountainBase, oncomingGapM: MOTO_ONCOMING_OVERTAKE_CLEAR_M + 10 }),
-  'далёкая встречная машина не мешает обгону в «Горах»'
-);
-assert(
-  !canMotoOvertakeOncoming({ ...mountainBase, oncomingGapM: MOTO_ONCOMING_OVERTAKE_CLEAR_M - 15 }),
-  'близкая встречная блокирует выход на обгон'
-);
-assert(
-  !canMotoOvertakeOncoming({ ...mountainBase, oppositeLaneFree: false }),
-  'занятое место рядом на встречке блокирует обгон'
-);
-assert(!canMotoOvertakeOncoming({ ...mountainBase, biomeId: 'city' }), 'в других биомах обгон по встречке запрещён');
-assert(
-  !canMotoOvertakeOncoming({ ...mountainBase, sameDirLaneCount: 2 }),
-  'при наличии второй попутной полосы обгон по встречке не используется'
-);
-
-const returnBase = {
-  homeLaneFree: true,
-  homeSlowCarAheadM: null as number | null,
-  oncomingThreatM: null as number | null,
-  inMountainBiome: true,
-};
-assert(shouldMotoReturnToHomeLane(returnBase), 'после обгона при свободной своей полосе возвращается');
-assert(
-  !shouldMotoReturnToHomeLane({ ...returnBase, homeLaneFree: false }),
-  'не возвращается, пока родная полоса занята сбоку'
-);
-assert(
-  !shouldMotoReturnToHomeLane({ ...returnBase, homeSlowCarAheadM: 8 }),
-  'не возвращается раньше времени, пока медленная машина впереди в своей полосе'
-);
-assert(
-  shouldMotoReturnToHomeLane({ ...returnBase, homeSlowCarAheadM: 8, oncomingThreatM: MOTO_ONCOMING_ABORT_M - 10 }),
-  'при приближении встречной срочно уходит обратно в свою полосу'
-);
-assert(
-  shouldMotoReturnToHomeLane({ ...returnBase, homeSlowCarAheadM: 8, inMountainBiome: false }),
-  'при выходе из «Гор» возвращается в свою полосу сразу, как только свободно'
 );
 
 /* ---------- Плавный наклон мотоцикла трафика в поворотах и при перестроениях ---------- */
