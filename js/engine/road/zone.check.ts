@@ -167,5 +167,35 @@ function checkZone(biome: number, number: number): void {
   checked++;
 }
 
+/* ---------- Черновик заранее ---------- */
+// Развязка, которую считали по шагам на подъезде, та же, что посчитанная сразу.
+{
+  const make = () =>
+    new RoadNetwork({ start: { x: 0, z: 0, heading: 0.3 }, biome: 0, visits: zeros(), zone: 0, firstDiverge: 1500 });
+  const eased = make();
+  const sudden = make();
+  const id = eased.firstRoad().id;
+  const [zone] = eased.zonesOf(id);
+  if (!zone) throw new Error('нет зоны');
+  // Ещё не кладём: до отхода больше 900 м.
+  let ride: Ride = { roadId: id, s: zone.divergeS - 990, lat: 0 };
+  while (ride.s < zone.divergeS - 910) ride = eased.travel(ride, 1).ride;
+  assert(eased.all().length === 1, 'подготовка развязки не меняет сеть');
+  assert(!zone.prepare(), 'к укладке развязка уже посчитана');
+  eased.layInterchange(id);
+  sudden.layInterchange(id);
+  assert(eased.all().length === sudden.all().length, 'дорог поровну');
+  for (const road of eased.all()) {
+    const twin = sudden.get(road.id);
+    assert(road.from === twin.from && road.to === twin.to, `${road.id}: та же длина`);
+    for (let s = road.from; s <= road.to; s += 10) {
+      const [p, q] = [road.pose(s), twin.pose(s)];
+      const [a, b] = [road.section(s), twin.section(s)];
+      assert(p.x === q.x && p.y === q.y && p.z === q.z, `${road.id}@${s}: та же точка`);
+      assert(a.left === b.left && a.right === b.right, `${road.id}@${s}: те же кромки`);
+    }
+  }
+}
+
 assert(checked >= 20, `проверено развязок: ${checked}`);
 log(`zone ok (${checked} развязок: биом × тип)`);
