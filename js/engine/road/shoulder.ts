@@ -40,6 +40,19 @@ export function slopeOf(half: number, city: number, quay = 0): Slope {
   ];
 }
 
+/** Ближе этого к узлу земля ровная: откос спускается к нулю, а место до соседней дороги меряется. */
+export const JUNCTION_FLAT_M = 200;
+
+/** В развязке трава всегда ниже асфальта (иначе лезет поверх съезда у клина) и не заходит на чужую дорогу. */
+export function levelled([lip, berm, far]: Slope, roadY: number, limit: number): Slope {
+  const under = -roadY - 0.04;
+  return [
+    { lat: Math.min(lip.lat, limit), y: Math.min(lip.y, under) },
+    { lat: Math.min(berm.lat, limit), y: Math.min(berm.y, under) },
+    { lat: Math.min(far.lat, limit), y: -roadY - 0.06 },
+  ];
+}
+
 /** Высота земли на удалении от оси: между точками отрезок, за крайними — их высота. */
 export function slopeHeight(absLat: number, slope: Slope): number {
   let prev = slope[0];

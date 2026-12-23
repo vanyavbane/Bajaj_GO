@@ -1,25 +1,18 @@
 import * as THREE from 'three';
-import { clamp } from './engine/math.js';
 import { runStream } from './engine/random.js';
-import { cityWeightOf, mixWeight } from './engine/road/dressing.js';
-import { biomeIndexOf } from './engine/world/biomes.js';
+import { overpassFrom, overpassKind, overpassS } from './engine/world/overpass.js';
 import type { RampItem, RoadAnchor } from './game-state.js';
 import { mergeStatic } from './mergeStatic.js';
 import { G } from './state.js';
 import { trackAnchor } from './roads/anchor.js';
+import { overpassAt } from './roads/overpass.js';
 import { createCanvasTexture } from './render/canvasTexture.js';
 
-const MKAD = biomeIndexOf('mkad');
 /** Случайность подсистемы «structures»: свой поток от зерна заезда. */
 const structuresRandom = runStream('structures');
 
 /** Трамплин вне маршрута: одометр далеко позади, игра его не видит. */
 const OFF_ROUTE_S = -1e9;
-/** Мосты и тоннели не ближе этого друг к другу, метры. */
-const MEGA_GAP_M = 120;
-/** Шаг между конструкциями и окно, в котором соседи задают следующее место. */
-const MEGA_STEP_M = 320;
-const MEGA_NEAR_M = 1280;
 
 interface DecoCar {
   mesh: THREE.Group;
@@ -29,7 +22,6 @@ interface MegaUserData {
   type: 'bridge' | 'tunnel';
   s: number;
   anchor: RoadAnchor | null;
-  baseWidth: number;
   decoCars?: DecoCar[];
   length?: number;
 }
@@ -85,7 +77,7 @@ function createOverpassStructure(): THREE.Group {
     g.add(dc);
     return { mesh: dc, dir: c === 0 ? 1 : -1 };
   });
-  g.userData = { type: 'bridge', s: NaN, anchor: null, baseWidth: 0, decoCars } satisfies MegaUserData;
+  g.userData = { type: 'bridge', s: NaN, anchor: null, decoCars } satisfies MegaUserData;
   // Опоры, настил, балка и съезды неподвижны; машинки на настиле остаются отдельными.
   mergeStatic(g, { keep: decoCars.map((c) => c.mesh) });
   return g;
@@ -101,7 +93,7 @@ function createShortTunnelStructure(): THREE.Group {
   for (let z = -len / 2 + 4; z <= len / 2 - 4; z += 7) {
     for (const lx of [-4.5, 4.5]) addBox(g, bulbMat, 0.9, 0.18, 1.8, lx, 8.05, z);
   }
-  g.userData = { type: 'tunnel', s: NaN, anchor: null, baseWidth: 0, length: len } satisfies MegaUserData;
+  g.userData = { type: 'tunnel', s: NaN, anchor: null, length: len } satisfies MegaUserData;
   mergeStatic(g);
   return g;
 }
@@ -211,97 +203,78 @@ export function recycleRamps(): void {
   }
 }
 
-/** Мосты и тоннели не встают в развязку, на съезд и на вантовый мост. */
-function clearOfJunction(ms: THREE.Object3D, s0: number): number {
-  const crowded = (s: number) =>
-    megaStructures.some((other) => other !== ms && Math.abs(megaData(other).s - s) < MEGA_GAP_M);
-  let s = s0;
-  for (let k = 0; k < 20 && (G.roads.nearJunction(s, 60) || G.roads.onBridge(s) || crowded(s)); k++) s += 60;
-  return s;
-}
-
-let seated = false;
+/** Не ближе этого перед байком конструкция не появляется, метры. */
+const MEGA_AHEAD_M = 65;
+/** Дальше этого следующее место не ищем: дорога там ещё не выбрана. */
+const MEGA_LOOK_M = 2000;
 
 /**
- * Конструкция встаёт над дорогой маршрута в точке odo и дальше живёт на этой
- * дороге (якорь). За концом известной дороги не встаёт: ждёт роста сети (false).
+ * Ставит конструкцию на ближайшее свободное место её вида впереди. Места решает дорога
+ * (roads/overpass.ts), дома там уже оставили просвет. За концом известной дороги
+ * конструкция ждёт, пока сеть дорастёт.
  */
-function seatMega(ms: THREE.Object3D, odo: number): boolean {
+function seatMega(ms: THREE.Object3D): void {
   const d = megaData(ms);
-  const s = clearOfJunction(ms, odo);
-  const at = G.roads.locate(s);
-  if (at.s > at.road.to) {
-    d.anchor = null;
-    d.s = NaN;
-    ms.visible = false;
-    return false;
-  }
-  const sec = G.roads.section(s);
-  d.anchor = G.roads.anchorAt(s, (sec.left + sec.right) * 0.5);
-  d.s = s;
-  d.baseWidth = sec.right - sec.left;
-  G.roads.placeAtAnchor(ms, d.anchor, 0);
-  return true;
-}
-
-function nextMegaOdo(ms: THREE.Object3D): number {
-  let at = G.playerS + 65;
-  for (const other of megaStructures) {
-    const s = megaData(other).s;
-    if (other !== ms && s < G.playerS + MEGA_NEAR_M) at = Math.max(at, s + MEGA_STEP_M);
-  }
-  return at;
-}
-
-function seatMegaStructures(): void {
-  for (const ms of megaStructures) {
-    const d = megaData(ms);
-    d.anchor = null;
-    d.s = NaN;
-  }
-  megaStructures.forEach((ms, i) => seatMega(ms, 220 + i * MEGA_STEP_M));
-}
-
-/** Мосты и тоннели над маршрутом: якоря, масштаб по биому, машинки на настиле. */
-export function updateMegaStructures(dt: number): void {
-  if (!seated) {
-    seatMegaStructures();
-    seated = true;
-  }
-  for (const ms of megaStructures) {
-    const d = megaData(ms);
-    if (!d.anchor && !seatMega(ms, nextMegaOdo(ms))) continue;
-    if (!d.anchor) continue;
-    const { odo, stale } = trackAnchor(d.anchor, 65);
-    if (stale) {
-      if (!seatMega(ms, nextMegaOdo(ms))) continue;
-    } else {
-      d.s = odo == null ? NaN : odo;
+  let odo = G.playerS + MEGA_AHEAD_M;
+  const last = G.playerS + MEGA_LOOK_M;
+  while (odo < last) {
+    const at = G.roads.locate(odo);
+    const m = overpassFrom(at.s);
+    const next = odo + overpassS(m) - at.s;
+    const there = G.roads.locate(next);
+    if (there.s > there.road.to) return;
+    // Маршрут до этого места ушёл на другую дорогу: ищем заново уже по ней.
+    if (there.road !== at.road) {
+      odo += 20;
+      continue;
     }
-    // Мосты, эстакады и тоннели — только город и МКАД; масштаб плавно гаснет на стыке зон.
-    const road = G.roads.anchorRoad(d.anchor);
-    if (!road) continue;
-    const mix = road.biome(d.anchor.s);
-    const infra = Math.max(cityWeightOf(mix), mixWeight(mix, MKAD));
-    let fade = clamp((infra - 0.05) / 0.45, 0, 1);
-    fade = fade * fade * (3 - 2 * fade);
-    ms.visible = fade > 0.02;
-    if (!ms.visible) continue;
-    // По ширине конструкция не сжимается, чтобы опоры не уехали на асфальт.
-    ms.scale.set(Math.max(1, d.baseWidth / G.roads.nominalWidth), 0.05 + 0.95 * fade, 0.05 + 0.95 * fade);
-    if (d.decoCars) {
-      for (const dc of d.decoCars) {
-        dc.mesh.position.x += dc.dir * 14 * dt;
-        if (dc.mesh.position.x > 20) dc.mesh.position.x = -20;
-        if (dc.mesh.position.x < -20) dc.mesh.position.x = 20;
-      }
+    const spot = overpassKind(m) === d.type ? overpassAt(at.road, m) : null;
+    if (spot && !megaStructures.some((other) => holds(other, at.road.id, spot.s))) {
+      d.anchor = { roadId: at.road.id, s: spot.s, lat: spot.lat };
+      d.s = next;
+      ms.scale.x = spot.widen;
+      ms.visible = true;
+      G.roads.placeAtAnchor(ms, d.anchor, 0);
+      return;
+    }
+    odo = next + 1;
+  }
+}
+
+function holds(ms: THREE.Object3D, roadId: string, s: number): boolean {
+  const { anchor } = megaData(ms);
+  return anchor != null && anchor.roadId === roadId && anchor.s === s;
+}
+
+function unseatMega(ms: THREE.Object3D): void {
+  const d = megaData(ms);
+  d.anchor = null;
+  d.s = NaN;
+  ms.visible = false;
+}
+
+/** Мосты и тоннели над маршрутом: якоря и машинки на настиле. */
+export function updateMegaStructures(dt: number): void {
+  for (const ms of megaStructures) {
+    const d = megaData(ms);
+    if (d.anchor) {
+      const { odo, stale } = trackAnchor(d.anchor, MEGA_AHEAD_M);
+      if (stale) unseatMega(ms);
+      else d.s = odo ?? NaN;
+    }
+    if (!d.anchor) seatMega(ms);
+    if (!d.anchor || !d.decoCars) continue;
+    for (const dc of d.decoCars) {
+      dc.mesh.position.x += dc.dir * 14 * dt;
+      if (dc.mesh.position.x > 20) dc.mesh.position.x = -20;
+      if (dc.mesh.position.x < -20) dc.mesh.position.x = 20;
     }
   }
 }
 
 export function resetMegaStructures(): void {
-  seatMegaStructures();
-  seated = true;
+  megaStructures.forEach(unseatMega);
+  megaStructures.forEach(seatMega);
 }
 
 /* =========================================================================
