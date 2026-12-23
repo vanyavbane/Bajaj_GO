@@ -219,7 +219,8 @@ export type DecorSite =
 export interface RoadChunksApi {
   drawn: () => Array<{ roadId: string; from: number; to: number }>;
   group: THREE.Group;
-  stats: { built: number; pending: number; decorBuilt: number };
+  /** Сколько кусков и декора ещё ждут сборки. */
+  queue: { readonly pending: number };
   lampsNear: (x: number, z: number, r: number) => Array<{ x: number; y: number; z: number; d: number }>;
   sitesNear: (x: number, z: number, r: number) => Array<DecorSite & { d: number }>;
 }

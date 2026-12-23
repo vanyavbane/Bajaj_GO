@@ -5,15 +5,18 @@
  * разметка, бордюр, тротуар, отбойник, разделитель МКАД, штриховка клина,
  * откосы. Маршрут байка и выбор съезда на вид дорог не влияют.
  *
- *   chunks.ts    — какие куски каких дорог нужны, очередь сборки
- *   chunk.ts     — сборка одного куска
+ *   chunks.ts    — какие куски каких дорог нужны
+ *   buildQueue.ts — сборка по шагам в пределах времени кадра
+ *   chunk.ts     — сборка одного куска: асфальт, тротуар, откос
+ *   ribbon.ts    — ленты вдоль дороги
+ *   lines.ts     — разметка и штриховка клина
+ *   guard.ts     — отбойник: где стоит, балка, столбики
  *   barrier.ts   — разделитель МКАД: сетка проездов, столкновение байка
  *   crossings.ts — мост развязки и земля вокруг
  *   gore.ts      — указатель на носу клина, кусты, зебра через съезд
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
-import { initBarrier } from './barrier.js';
 import { chunkMats, wetAsphalt } from './materials.js';
 import { initChunks } from './chunks.js';
 import { initCrossings } from './crossings.js';
@@ -45,7 +48,6 @@ export function initRoadSurface(): void {
   chunkMats.guard = guardMat;
   wetAsphalt.push(G.M.road, rampMat);
 
-  initBarrier();
   updateChunks = initChunks();
   updateCrossings = initCrossings();
   updateGore = initGore();

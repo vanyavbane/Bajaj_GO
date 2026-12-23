@@ -12,7 +12,7 @@
 import type * as THREE from 'three';
 import { cityWeightOf, metroWeightOf, mixWeight } from '../engine/road/dressing.js';
 import type { Road } from '../engine/road/road.js';
-import { SHOULDER, shoulderHeight, shoulderLats } from '../engine/road/shoulder.js';
+import { LIP_Y_M, quayWeight, slopeHeight, slopeOf } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { decorBand, decorClearOfCity, decorClosed, decorFree, fitDecor } from '../engine/world/decor.js';
 import type { DecorBox, DecorSide } from '../engine/world/decor.js';
@@ -25,11 +25,6 @@ const EMBANKMENT = biomeIndexOf('embankment');
 
 /** Шаг проверки габарита вдоль дороги, метры. */
 const FOOTPRINT_STEP_M = 8;
-
-function smooth01(v: number): number {
-  const t = Math.max(0, Math.min(1, v));
-  return t * t * (3 - 2 * t);
-}
 
 /** Детерминированное число 0..1 из целых: одна и та же точка — одно и то же число. */
 export function hash01(a: number, b = 0, c = 0): number {
@@ -167,20 +162,10 @@ export function roadPlace(road: Road) {
      */
     ground(s: number, lat: number): number {
       if (road.bridgeWeight(s) > 0) return 0;
-      if (net.inJunction(road, s, 200)) return -road.pose(s).y + SHOULDER.lipY;
+      if (net.inJunction(road, s, 200)) return -road.pose(s).y + LIP_Y_M;
       const side = lat >= 0 ? 1 : -1;
-      const half = Math.abs(edge(s, side));
-      const lats = shoulderLats(half, SHOULDER.cityEdge * city(s), SHOULDER);
-      const embW = side > 0 ? smooth01((embankment(s) - 0.02) / 0.4) : 0;
-      if (embW > 0.01) {
-        const k = (a: number, b: number) => a + (b - a) * embW;
-        return shoulderHeight(
-          lat,
-          { lip: k(lats.lip, half), berm: k(lats.berm, 17), far: k(lats.far, 30) },
-          { ...SHOULDER, lipY: k(SHOULDER.lipY, 0.08), bermY: k(SHOULDER.bermY, 0.08), farY: k(SHOULDER.farY, -6) }
-        );
-      }
-      return shoulderHeight(lat, lats, SHOULDER);
+      const quay = side > 0 ? quayWeight(embankment(s)) : 0;
+      return slopeHeight(Math.abs(lat), slopeOf(Math.abs(edge(s, side)), city(s), quay));
     },
 
     /** Объект сбоку от дороги: нос вдоль курса, тангаж по уклону. */

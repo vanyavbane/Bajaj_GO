@@ -2,7 +2,7 @@ import { clamp } from '../engine/math.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { type CamProfileData, CamProfiles } from '../engine/save/schemas.js';
 import type { BikeStats } from '../game-state.d.ts';
-import { riderPivot } from '../models/cockpit.js';
+import { riderPivot } from '../models/cockpit/index.js';
 import { G } from '../state.js';
 import { readSave, writeJsonStorage } from '../storage.js';
 import {

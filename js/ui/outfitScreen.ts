@@ -5,7 +5,9 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { button, html, swatch } from '@bajajgo/design';
-import { buildDetailedRider, outfitParts } from '../outfitRig.js';
+import { createRiderMaterials, playerRiderMaterials } from '../rider/materials.js';
+import { RiderRig } from '../rider/rig.js';
+import { startShowcase } from '../rider/showcase.js';
 import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
 import { showPage } from './screen.js';
 import {
@@ -66,7 +68,10 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   platformTop.position.y = 0.001;
   root.add(platformTop);
 
-  const rider = buildDetailedRider();
+  // Свои материалы: предпросмотр рисует другой рендерер и уносит всё своё с собой.
+  const materials = createRiderMaterials();
+  const rider = new RiderRig(materials);
+  const animate = startShowcase(rider);
   const riderGroup = rider.group;
   const box = new THREE.Box3().setFromObject(riderGroup);
   const size = new THREE.Vector3();
@@ -131,7 +136,8 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
-    rider.update(dt);
+    for (const { id } of OUTFIT_PARTS) materials[id].color.copy(playerRiderMaterials[id].color);
+    animate(dt);
     if (!dragging) rotY += velY;
     velY *= dragging ? 0 : 0.985;
     if (!dragging && Math.abs(velY) < 0.0035) velY = 0.0035 * Math.sign(velY || 1);
@@ -143,12 +149,10 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   stopPreview = () => {
     cancelAnimationFrame(raf);
     observer.disconnect();
-    // Материалы экипировки общие с гонщиком в игре: их не трогаем.
-    const shared = new Set<THREE.Material>(Object.values(outfitParts));
     scene.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.geometry.dispose();
-      for (const m of [obj.material].flat()) if (!shared.has(m)) m.dispose();
+      for (const m of [obj.material].flat()) m.dispose();
     });
     renderer.dispose();
   };

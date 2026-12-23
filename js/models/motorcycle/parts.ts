@@ -9,7 +9,8 @@ import {
   barsZ,
   forkZ,
 } from '../../engine/ride/bikeFrame.js';
-import { SIDES, arcFender, beam, bx, cl, torus, tube } from './kit.js';
+import { SIDES } from '../shapes.js';
+import { arcFender, beam, bx, cl, torus, tube } from './kit.js';
 import { tankBox } from './specs.js';
 import { plateFor } from '../plate.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../playerMaterials.js';
@@ -30,10 +31,19 @@ export interface WheelStyleOpts {
   drum?: boolean;
 }
 
+/** Стили колёс: спицы у Boxer, литые у Pulsar и Dominar, круизерные у Avenger. */
+export const WHEEL_STYLES = {
+  spokedDrum: { spokes: 6, spokeW: 0.032, spokeD: 0.045, drum: true },
+  spokedDisc: { spokes: 6, spokeW: 0.032, spokeD: 0.045, disc: true, drum: true },
+  alloy5: { spokes: 5, spokeW: 0.055, spokeD: 0.12, disc: true },
+  alloyPerf: { spokes: 5, spokeW: 0.058, spokeD: 0.13, disc: true, perf: true },
+  cruiser5: { spokes: 5, spokeW: 0.075, spokeD: 0.15, disc: true, perf: true, whitewall: true },
+} satisfies Record<string, WheelStyleOpts>;
+
 export interface BikeSpec {
   id?: string;
   family: import('../../game-state.js').BikeVariant;
-  style: string;
+  style: keyof typeof WHEEL_STYLES;
   goldShocks?: boolean;
   forwardControls?: boolean;
   chainGuard?: boolean;

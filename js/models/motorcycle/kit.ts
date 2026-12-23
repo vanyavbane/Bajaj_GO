@@ -1,32 +1,8 @@
 import * as THREE from 'three';
 import { box, cylinder } from '../../geom.js';
+import { put } from '../shapes.js';
 
 /** Общие примитивы меша. Числа пропорций живут в specs.ts, оси и посадка — в engine/ride/bikeFrame.ts. */
-
-export const SIDES = [-1, 1] as const;
-
-function put(
-  parent: THREE.Object3D,
-  geo: THREE.BufferGeometry,
-  mat: THREE.Material,
-  x: number,
-  y: number,
-  z: number,
-  rx = 0,
-  ry = 0,
-  rz = 0,
-  shadow = false
-): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.rotation.set(rx, ry, rz);
-  if (shadow) {
-    m.castShadow = true;
-    m.receiveShadow = true;
-  }
-  parent.add(m);
-  return m;
-}
 
 export function bx(
   parent: THREE.Object3D,
@@ -83,12 +59,8 @@ export function torus(
   z: number,
   axis: 'x' | 'y' | 'z' = 'x'
 ): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 4, 18), mat);
-  m.position.set(x, y, z);
-  if (axis === 'x') m.rotation.y = Math.PI / 2;
-  if (axis === 'y') m.rotation.x = Math.PI / 2;
-  parent.add(m);
-  return m;
+  const [rx, ry] = axis === 'x' ? [0, Math.PI / 2] : axis === 'y' ? [Math.PI / 2, 0] : [0, 0];
+  return put(parent, new THREE.TorusGeometry(radius, tube, 4, 18), mat, x, y, z, rx, ry);
 }
 
 const UP = new THREE.Vector3(0, 1, 0);

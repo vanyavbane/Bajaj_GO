@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
 import { plateMaterial } from '../plate.js';
+import { put } from '../shapes.js';
 import { glowTex } from '../../scene.js';
 import { mergeStatic } from '../../mergeStatic.js';
 
@@ -184,25 +185,6 @@ function getHeadGlowMat(): THREE.SpriteMaterial {
 
 /* ---------- геометрия ---------- */
 
-function add(
-  parent: THREE.Object3D,
-  geo: THREE.BufferGeometry,
-  mat: THREE.Material,
-  x: number,
-  y: number,
-  z: number,
-  castShadow = false
-): THREE.Mesh {
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(x, y, z);
-  if (castShadow) {
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-  }
-  parent.add(mesh);
-  return mesh;
-}
-
 export function b(
   parent: THREE.Object3D,
   w: number,
@@ -214,7 +196,7 @@ export function b(
   z: number,
   castShadow = false
 ): THREE.Mesh {
-  return add(parent, box(w, h, d), mat, x, y, z, castShadow);
+  return put(parent, box(w, h, d), mat, x, y, z, 0, 0, 0, castShadow);
 }
 
 export function cylX(
@@ -227,11 +209,7 @@ export function cylX(
   z: number,
   seg = 12
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(cylinder(radius, radius, width, seg), mat);
-  mesh.rotation.z = Math.PI / 2;
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
+  return put(parent, cylinder(radius, radius, width, seg), mat, x, y, z, 0, 0, Math.PI / 2);
 }
 
 export function cylY(
@@ -244,10 +222,7 @@ export function cylY(
   z: number,
   seg = 10
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(cylinder(radius, radius, height, seg), mat);
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
+  return put(parent, cylinder(radius, radius, height, seg), mat, x, y, z);
 }
 
 /**
@@ -275,17 +250,11 @@ function buildWheelParts(
   sideSign: 1 | -1,
   opts: WheelOptions
 ): void {
-  const tire = new THREE.Mesh(cylinder(radius, radius, width, opts.heavy ? 14 : 12), G.M.rubber);
-  tire.rotation.z = Math.PI / 2;
-  tire.position.x = xOff;
-  spin.add(tire);
+  cylX(spin, radius, width, G.M.rubber, xOff, 0, 0, opts.heavy ? 14 : 12);
 
   // Боковины шины: два тёмных кольца по краям — визуальный протектор.
   for (const sx of [-1, 1]) {
-    const side = new THREE.Mesh(cylinder(radius * 0.93, radius * 0.93, 0.035, 14), rubberDark);
-    side.rotation.z = Math.PI / 2;
-    side.position.x = xOff + sx * (width / 2 - 0.005);
-    spin.add(side);
+    cylX(spin, radius * 0.93, 0.035, rubberDark, xOff + sx * (width / 2 - 0.005), 0, 0, 14);
   }
 
   cylX(spin, radius * 0.58, width + 0.02, opts.heavy ? G.M.metalDark : G.M.chrome, xOff, 0, 0, 10);

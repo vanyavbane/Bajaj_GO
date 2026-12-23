@@ -14,11 +14,11 @@ import {
   avengerCockpitGroup,
   bikeCockpitHandlebarGroup,
   boxerCockpitGroup,
-  buildCockpits,
   dominarCockpitGroup,
   pulsarCockpitGroup,
   roundDashBezelGroup,
-} from './models/cockpit.js';
+} from './models/cockpit/bikes.js';
+import { buildCockpits } from './models/cockpit/index.js';
 import { getBikeTuningRecord, selectedBike } from './catalog.js';
 import { initPlayerMaterials } from './models/playerMaterials.js';
 
@@ -65,7 +65,7 @@ export function dressPlayerVehicle(bike: BikeStats = selectedBike()): void {
   bikeChassisGroup.visible = !isWalker;
   if (isWalker) {
     bikeThirdPersonRider.position.set(0, 0, 0);
-    bikeThirdPersonRig.applyWalk(0);
+    bikeThirdPersonRig.walk(0);
     return;
   }
   showBikeVersion(bike.id);
@@ -94,11 +94,11 @@ function showTuning(bikeId: string): void {
 
   const hasWindshield = installed.has('windshield');
   const glass = hasWindshield ? G.M.smokedGlass : G.M.glassWindow;
-  pit.tuneBikeWindshieldCockpit.visible = hasWindshield;
-  qute.quteWindshieldExtMesh.material = glass;
-  pit.quteCockpitWindshieldMesh.material = glass;
-  qute.quteSmokedDeflectorExt.visible = hasWindshield;
-  pit.tuneBikeMasterCylCockpit.visible = installed.has('new_brakes');
+  pit.visor.visible = hasWindshield;
+  qute.windshield.material = glass;
+  pit.quteWindshield.material = glass;
+  qute.deflector.visible = hasWindshield;
+  pit.brakeCylinder.visible = installed.has('new_brakes');
 
   const wide = installed.has('wide_tires');
   const tire = wide ? 1.52 : 1;

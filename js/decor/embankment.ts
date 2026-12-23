@@ -11,9 +11,10 @@
 import * as THREE from 'three';
 import { fxRandom, makeRandom } from '../engine/random.js';
 import { smooth01 } from '../engine/road/profile.js';
+import { quayWeight } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { box, cylinder } from '../geom.js';
-import { type DecorBuilder, decorBuilders } from '../roadSurface/chunk.js';
+import { type DecorBuilder, decorBuilders } from './builders.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
@@ -63,7 +64,7 @@ function embK(rp: { mix: (s: number) => { from: number; to: number; t: number } 
   if (EMBANKMENT < 0) return 0;
   const mix = rp.mix(s);
   const w = (mix.from === EMBANKMENT ? 1 - mix.t : 0) + (mix.to === EMBANKMENT ? mix.t : 0);
-  return smooth01((w - 0.02) / 0.4);
+  return quayWeight(w);
 }
 
 function forEachWindow(
@@ -391,7 +392,7 @@ export function initEmbankmentDecor(): void {
 /** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
 export function updateEmbankment(dt: number): void {
   const w = EMBANKMENT >= 0 ? G.roads.weights(G.playerS)[EMBANKMENT] || 0 : 0;
-  const op = smooth01((w - 0.02) / 0.4);
+  const op = quayWeight(w);
   const visK = smooth01(w / 0.35);
   const nightGlow = playerInTunnel ? 1 : nightGlowLevel;
   const winGlow = nightGlow * visK * 1.15;

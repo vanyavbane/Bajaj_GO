@@ -133,9 +133,9 @@ export interface FallenMotoHitInput {
   cooldown: number;
   riderGrazed: boolean;
   playerHalfW: number;
-  /** Расстояние в плоскости XZ от центра игрока до центра упавшего мотоцикла, м. */
+  /** Ближайшее за кадр расстояние от байка до упавшего мотоцикла, м (SweptGap). */
   bikeDistM: number;
-  /** Расстояние в плоскости XZ от центра игрока до центра упавшего райдера, м. */
+  /** То же до упавшего райдера, м. */
   riderDistM: number;
 }
 

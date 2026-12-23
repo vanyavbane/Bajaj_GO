@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { BIOMES } from '../engine/world/biomes.js';
 import type { DecorBox } from '../engine/world/decor.js';
 import { box, cylinder } from '../geom.js';
-import { decorBuilders } from '../roadSurface/chunk.js';
+import { decorBuilders } from './builders.js';
 
 export let mkadLightMat: THREE.MeshStandardMaterial;
 

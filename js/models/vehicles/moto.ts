@@ -1,19 +1,22 @@
 /* =========================================================================
  * ТРАФИК: МОТОЦИКЛ С РАЙДЕРОМ
  * -------------------------------------------------------------------------
- * Переиспользует геометрию мотоциклов игрока (models/motorcycle/*) и риг
- * райдера (outfitRig.ts) с упрощением и склейкой в минимум draw calls.
+ * Переиспользует геометрию мотоциклов игрока (models/motorcycle/*) и
+ * гонщика (js/rider/) с упрощением и склейкой в минимум draw calls.
  * Цвета байка и экипировки райдера при респавне пишутся в вершины их зон.
  * ========================================================================= */
 import * as THREE from 'three';
-import { AXLE_Y, BIKE_FRAMES, FRONT_TIRE_R, REAR_TIRE_R, forkZ, gripOf } from '../../engine/ride/bikeFrame.js';
+import { AXLE_Y, BIKE_FRAMES, FRONT_TIRE_R, REAR_TIRE_R, forkZ } from '../../engine/ride/bikeFrame.js';
 import { MOTO_RIDER_COLORS, type MotoRiderPalette, TRAFFIC_MOTO_COLORS } from '../../engine/traffic/moto.js';
 import { mergeStatic } from '../../mergeStatic.js';
-import { HIPS_Y, type OutfitParts, type RideSeat, buildDetailedRider } from '../../outfitRig.js';
+import { BONES } from '../../rider/figure.js';
+import { playerRiderMaterials, type RiderMaterials } from '../../rider/materials.js';
+import { RiderRig } from '../../rider/rig.js';
 import { repaintZone } from '../../render/palette.js';
 import { G } from '../../state.js';
 import { cl } from '../motorcycle/kit.js';
 import {
+  WHEEL_STYLES,
   type WheelStyleOpts,
   buildBars,
   buildEngine,
@@ -25,6 +28,7 @@ import {
   buildTank,
   buildWheelStyle,
 } from '../motorcycle/parts.js';
+import { seatOnBike } from '../motorcycle/seat.js';
 import { BIKE_SPECS } from '../motorcycle/specs.js';
 import { accentMat, initPlayerMaterials, tailLightBrakeMat, tankMat } from '../playerMaterials.js';
 import {
@@ -42,14 +46,6 @@ import {
 
 const TRAFFIC_MOTO_SPECS = ['ns200', 'boxer150', 'dominar400', 'avenger220'] as const;
 
-const WHEEL_STYLE_DEFS: Record<string, WheelStyleOpts> = {
-  spokedDrum: { spokes: 6, spokeW: 0.032, spokeD: 0.045, drum: true },
-  spokedDisc: { spokes: 6, spokeW: 0.032, spokeD: 0.045, disc: true, drum: true },
-  alloy5: { spokes: 5, spokeW: 0.055, spokeD: 0.12, disc: true },
-  alloyPerf: { spokes: 5, spokeW: 0.058, spokeD: 0.13, disc: true, perf: true },
-  cruiser5: { spokes: 5, spokeW: 0.075, spokeD: 0.15, disc: true, perf: true, whitewall: true },
-};
-
 /* ---------- перекраска при спавне ---------- */
 
 const zone = (roughness: number, metalness: number) => new THREE.MeshStandardMaterial({ roughness, metalness });
@@ -65,27 +61,15 @@ const ZONES = {
 const ZONE_SET: ReadonlySet<THREE.Material> = new Set(Object.values(ZONES));
 const color = new THREE.Color();
 
-/** Общие неизменяемые материалы экипировки райдеров трафика. */
-let sharedRiderBase: Pick<OutfitParts, 'visorMat' | 'bootsMat' | 'gloveMat' | 'soleMat' | 'skinMat'> | null = null;
-function getSharedRiderBase() {
-  if (!sharedRiderBase) {
-    sharedRiderBase = {
-      visorMat: new THREE.MeshStandardMaterial({
-        color: 0x1a2230,
-        roughness: 0.05,
-        metalness: 0.25,
-        transparent: true,
-        opacity: 0.72,
-        envMapIntensity: 1.2,
-      }),
-      bootsMat: new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.62, metalness: 0.08 }),
-      gloveMat: new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.85, metalness: 0.04 }),
-      soleMat: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.95, metalness: 0.02 }),
-      skinMat: new THREE.MeshStandardMaterial({ color: 0xc49a7c, roughness: 0.8, metalness: 0.02 }),
-    };
-  }
-  return sharedRiderBase;
-}
+/** Перекрашиваются зоны, остальное — как у гонщика игрока; ботинки у него меняют цвет, здесь свои. */
+const RIDER_MATERIALS: RiderMaterials = {
+  ...playerRiderMaterials,
+  boots: new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.62, metalness: 0.08 }),
+  helmet: ZONES.helmet,
+  jacket: ZONES.jacket,
+  pants: ZONES.pants,
+  stripe: ZONES.stripe,
+};
 
 export interface MotoExtras {
   riderGroup: THREE.Group;
@@ -130,7 +114,7 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
   const specId = TRAFFIC_MOTO_SPECS[idx % TRAFFIC_MOTO_SPECS.length]!;
   const spec = { ...BIKE_SPECS[specId]!, id: specId };
   const frame = BIKE_FRAMES[spec.family];
-  const styleOpts = WHEEL_STYLE_DEFS[spec.style] ?? WHEEL_STYLE_DEFS.alloy5!;
+  const styleOpts = WHEEL_STYLES[spec.style];
 
   // Колёса: переднее в frontPivots (поворачивает при перестроении), заднее на оси.
   const frontPivot = new THREE.Group();
@@ -197,42 +181,12 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
     addBlinker(hiDetail, blinkers, s * 0.3, 0.94, frame.rearZ + 0.3, 0.06, 0.05);
   }
 
-  // Райдер: свой набор перекрашиваемых материалов, фиксированная посадка и склейка.
-  const baseMats = getSharedRiderBase();
-  const riderParts: OutfitParts = {
-    ...baseMats,
-    helmetMat: ZONES.helmet,
-    jacketMat: ZONES.jacket,
-    pantsMat: ZONES.pants,
-    stripeMat: ZONES.stripe,
-  };
-
-  const rig = buildDetailedRider(riderParts);
+  const rig = new RiderRig(RIDER_MATERIALS);
   const riderGroup = rig.group;
-  riderGroup.position.set(0, frame.hip.y - HIPS_Y, frame.hip.z);
+  riderGroup.position.set(0, frame.hip.y - BONES.hipsY, frame.hip.z);
   riderGroup.rotation.y = Math.PI;
   hiDetail.add(riderGroup);
-
-  const toRider = (p: THREE.Vector3) => {
-    p.sub(riderGroup.position);
-    p.set(-p.x, p.y, -p.z);
-  };
-  const grip = gripOf(frame, spec.bars);
-  const seat: RideSeat = {
-    hands: { L: new THREE.Vector3(), R: new THREE.Vector3() },
-    feet: { L: new THREE.Vector3(), R: new THREE.Vector3() },
-    lean: frame.lean,
-    roll: 0,
-    headRoll: 0,
-  };
-  for (const s of [-1, 1] as const) {
-    const k = s < 0 ? 'R' : 'L';
-    seat.hands[k].set(s * grip.x, grip.y, grip.z);
-    toRider(seat.hands[k]);
-    seat.feet[k].set(s * frame.peg.x, frame.peg.y + 0.02, frame.peg.z);
-    toRider(seat.feet[k]);
-  }
-  rig.applyRide(seat);
+  rig.ride(seatOnBike(frame, spec.bars, riderGroup.position));
 
   mergeStatic(riderGroup, merge);
 

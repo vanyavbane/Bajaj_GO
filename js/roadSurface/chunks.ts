@@ -11,18 +11,20 @@
  * рядом с ним (тротуар и откос обрываются у чужого асфальта). Пока новый кусок
  * не готов, старый остаётся на месте — дыр нет.
  *
- * Дальний кусок строится по шагам, по BUILD_MS_PER_FRAME мс за кадр: целиком он дороже
- * кадра телефона. Кусок у самого байка — сразу, сколько бы их ни было (старт заезда, телепорт).
+ * Дальний кусок строится по шагам (buildQueue.ts), по BUILD_MS_PER_FRAME мс за кадр:
+ * целиком он дороже кадра телефона. Кусок у самого байка — сразу, сколько бы их ни было (старт заезда, телепорт).
  * ========================================================================= */
 import * as THREE from 'three';
+import { type ChunkDecor, buildDecor } from '../decor/builders.js';
 import { refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
-import type { Road } from '../engine/road/road.js';
-import { type Steps, finish } from '../engine/steps.js';
-import type { DecorSite } from '../game-state.d.ts';
-import { type RoadBounds, boundsOf, slabAt, slabsNear } from '../roads/space.js';
+import type { Road, Span } from '../engine/road/road.js';
+import type { Steps } from '../engine/steps.js';
+import { boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
-import { type ChunkDecor, buildChunk, buildDecor } from './chunk.js';
+import { BuildQueue, type Buildable } from './buildQueue.js';
+import { buildChunk } from './chunk.js';
+import { disposeGroup } from './dispose.js';
 
 const CHUNK_M = 100;
 /** Куски дальше этого от байка не строятся и выбрасываются. */
@@ -44,251 +46,218 @@ const NEIGHBOR_M = 110;
  */
 const LEAD_IN_M = 150;
 
-interface ChunkEntry {
-  road: Road;
-  k: number;
-  from: number;
-  to: number;
-  sig: string;
-  built: string | null;
-  decorBuilt: string | null;
-  decor: ChunkDecor | null;
-  builtAt: number;
-  dist: number;
-  mesh: THREE.Group | null;
-  box: RoadBounds;
-}
+const group = new THREE.Group();
+group.name = 'roads';
+const queue = new BuildQueue();
+const chunks = new Map<string, Chunk>();
+let decorsBuilt = 0;
 
-interface BuildJob {
-  c: ChunkEntry;
-  decor: boolean;
-}
-
-/** Начатая сборка. `sig` — какой кусок строим: если он успел измениться, начинаем заново. */
-interface Build extends BuildJob {
-  sig: string;
-  steps: Steps<() => void>;
-}
-
-function disposeGroup(parent: THREE.Group, child: THREE.Group): void {
-  parent.remove(child);
-  child.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.geometry) o.geometry.dispose();
-  });
-}
-
-export function initChunks(): (playerS: number) => void {
-  const group = new THREE.Group();
-  group.name = 'roads';
-  G.scene.add(group);
-  const chunks = new Map<string, ChunkEntry>();
-
+class Chunk {
+  /** Метров от байка до края куска. */
+  dist = Infinity;
   /** От чего зависит кусок: узлы своей дороги рядом с ним и куски соседних дорог. */
-  function signature(road: Road, from: number, box: RoadBounds): string {
-    const parts: (string | number)[] = [slabAt(road, from)?.links ?? 0];
+  signature = '';
+  readonly asphalt = new Asphalt(this);
+  readonly decor = new Decor(this);
+  private readonly box;
+  private readonly center;
+
+  constructor(
+    readonly road: Road,
+    readonly from: number,
+    readonly to: number
+  ) {
+    this.box = boundsOf(road, from, to);
+    this.center = road.pose((from + to) / 2);
+  }
+
+  /** Кусок той же дороги на том же месте. Дорога с тем же id после нового заезда — другая. */
+  covers(road: Road, { from, to }: Span): boolean {
+    return this.road === road && this.from === from && this.to === to;
+  }
+
+  place(here: { x: number; z: number }): void {
+    this.dist = distanceTo(this.center, here);
+    this.decor.showNear();
+  }
+
+  sign(): void {
+    const parts: (string | number)[] = [slabAt(this.road, Math.max(this.from, this.road.from))?.links ?? 0];
     for (const other of G.roads.net.all()) {
-      if (other === road) continue;
-      const beside = slabsNear(other, box, NEIGHBOR_M);
+      if (other === this.road) continue;
+      const beside = slabsNear(other, this.box, NEIGHBOR_M);
       if (beside.length) parts.push(`${other.id}:${beside.reduce((sum, slab) => sum + slab.links, 0)}`);
     }
-    return parts.join(',');
+    this.signature = parts.join(',');
   }
 
-  function dropDecor(c: ChunkEntry): void {
-    if (c.decor && c.decor.group) disposeGroup(group, c.decor.group);
-    c.decor = null;
-    c.decorBuilt = null;
+  drop(): void {
+    this.asphalt.drop();
+    this.decor.drop();
   }
+}
 
-  function drop(key: string): void {
-    const c = chunks.get(key);
-    if (!c) return;
-    if (c.mesh) disposeGroup(group, c.mesh);
-    dropDecor(c);
-    chunks.delete(key);
-  }
+class Asphalt implements Buildable {
+  built: string | null = null;
+  mesh: THREE.Group | null = null;
 
-  const stats = { built: 0, pending: 0, decorBuilt: 0 };
+  constructor(private readonly chunk: Chunk) {}
 
-  /** Шаги сборки. Итог — как показать готовое: до этого на месте стоит прежний кусок. */
-  function* stepsOf({ c, decor }: BuildJob, sig: string): Steps<() => void> {
-    if (decor) {
-      const next = yield* buildDecor(c.road, c.from, c.to);
-      return () => {
-        stats.decorBuilt += 1;
-        dropDecor(c);
-        c.decor = next;
-        c.decorBuilt = sig;
-        c.builtAt = stats.decorBuilt;
-        if (!next.group) return;
-        next.group.visible = c.dist <= DECOR_VIEW_M;
-        group.add(next.group);
-      };
-    }
-    const mesh = yield* buildChunk(c.road, c.from, c.to);
+  wanted = () => this.chunk.signature;
+  ready = () => true;
+  /** Срочно только то, чего ещё нет: пересборка ждёт очереди, старый кусок стоит на месте. */
+  urgent = () => !this.mesh && this.chunk.dist <= URGENT_M;
+
+  *build(): Steps<() => void> {
+    const { road, from, to, signature } = this.chunk;
+    const mesh = yield* buildChunk(road, from, to);
     return () => {
-      stats.built += 1;
-      if (c.mesh) disposeGroup(group, c.mesh);
-      c.mesh = mesh;
-      c.built = sig;
+      this.drop();
+      this.mesh = mesh;
+      this.built = signature;
       group.add(mesh);
     };
   }
 
-  let current: Build | null = null;
+  drop(): void {
+    if (this.mesh) disposeGroup(this.mesh);
+    this.mesh = null;
+  }
+}
 
-  const sameJob = (a: BuildJob, b: BuildJob): boolean => a.c === b.c && a.decor === b.decor;
+class Decor implements Buildable {
+  built: string | null = null;
+  content: ChunkDecor | null = null;
+  /** Номер сборки: по нему пулы экземпляров видят, что набор сменился. */
+  serial = 0;
 
-  /** Декор — после асфальта своего куска: без асфальта он висел бы в воздухе над пустотой. */
-  const ready = (job: BuildJob): boolean => !job.decor || job.c.built === job.c.sig;
+  constructor(private readonly chunk: Chunk) {}
 
-  /** Срочно — только то, чего ещё нет: пересборка ждёт очереди, старый кусок стоит на месте. */
-  const urgent = ({ c, decor }: BuildJob): boolean =>
-    decor ? c.decor == null && c.dist <= DECOR_URGENT_M : c.mesh == null && c.dist <= URGENT_M;
+  wanted = () => this.chunk.signature;
+  /** После асфальта своего куска: без него декор висел бы над пустотой. */
+  ready = () => this.chunk.asphalt.built === this.chunk.signature;
+  urgent = () => !this.content && this.chunk.dist <= DECOR_URGENT_M;
 
-  /** Начатая сборка этого куска или новая. */
-  function begin(job: BuildJob): Build {
-    if (current && sameJob(current, job)) return current;
-    return { ...job, sig: job.c.sig, steps: stepsOf(job, job.c.sig) };
+  *build(): Steps<() => void> {
+    const { road, from, to, signature } = this.chunk;
+    const content = yield* buildDecor(road, from, to);
+    return () => {
+      this.drop();
+      this.content = content;
+      this.built = signature;
+      this.serial = ++decorsBuilt;
+      if (content.group) group.add(content.group);
+      this.showNear();
+    };
   }
 
-  function buildNow(job: BuildJob): void {
-    const build = begin(job);
-    if (build === current) current = null;
-    finish(build.steps)();
+  showNear(): void {
+    if (this.content?.group) this.content.group.visible = this.chunk.dist <= DECOR_VIEW_M;
   }
 
-  /** Очередь (ближние первыми) в пределах времени кадра. Возвращает, сколько осталось. */
-  function work(jobs: BuildJob[]): number {
-    const deadline = performance.now() + BUILD_MS_PER_FRAME;
-    const left = new Set(jobs);
-    do {
-      if (!current) {
-        const next = [...left].find(ready);
-        if (!next) break;
-        current = begin(next);
-      }
-      const step = current.steps.next();
-      if (!step.done) continue;
-      step.value();
-      for (const job of left) if (sameJob(job, current)) left.delete(job);
-      current = null;
-    } while (performance.now() < deadline);
-    return left.size;
+  drop(): void {
+    if (this.content?.group) disposeGroup(this.content.group);
+    this.content = null;
   }
+}
 
-  function update(playerS: number): void {
-    const here = G.roads.embed(playerS, G.laneOffset);
-    const wanted = new Set<string>();
-    const queue: BuildJob[] = [];
-    const decorQueue: BuildJob[] = [];
-    const firstRoad = G.roads.net.firstRoad();
-    for (const road of G.roads.net.all()) {
-      const span = { ...road.visualSpan() };
-      if (road === firstRoad && span.from <= 0) span.from = -LEAD_IN_M;
-      for (let k = Math.floor(span.from / CHUNK_M); k * CHUNK_M < span.to; k++) {
-        const from = Math.max(span.from, k * CHUNK_M);
-        const to = Math.min(span.to, (k + 1) * CHUNK_M);
-        if (to - from < 1) continue;
-        const p = road.pose((from + to) / 2);
-        const dist = Math.max(0, Math.hypot(p.x - here.x, p.z - here.z) - CHUNK_M / 2);
-        if (dist > VIEW_M) continue;
-        const key = `${road.id}|${k}`;
-        let c = chunks.get(key);
-        // Сеть пересобрали (новый заезд): дорога с тем же id — другая.
-        if (c && (c.road !== road || c.from !== from || c.to !== to)) {
-          drop(key);
-          c = undefined;
-        }
-        if (!c) {
-          c = {
-            road,
-            k,
-            from,
-            to,
-            sig: '',
-            built: null,
-            decorBuilt: null,
-            decor: null,
-            builtAt: 0,
-            dist,
-            mesh: null,
-            box: boundsOf(road, from, to),
-          };
-          chunks.set(key, c);
-        }
-        wanted.add(key);
-        c.dist = dist;
-        if (c.decor && c.decor.group) c.decor.group.visible = dist <= DECOR_VIEW_M;
-        c.sig = signature(road, Math.max(from, road.from), c.box);
-        if (c.built !== c.sig) queue.push({ c, decor: false });
-        // Декор строится на всю дальность кусков: дальние виды (река, берег) видны дальше домов.
-        if (c.decorBuilt !== c.sig) decorQueue.push({ c, decor: true });
-      }
+function distanceTo(center: { x: number; z: number }, here: { x: number; z: number }): number {
+  return Math.max(0, Math.hypot(center.x - here.x, center.z - here.z) - CHUNK_M / 2);
+}
+
+/** Отрезки длиной до CHUNK_M, из которых сложена дорога. Сетка — по s самой дороги. */
+function* piecesOf(road: Road): Generator<Span & { key: string }> {
+  const span = road.visualSpan();
+  const start = road === G.roads.net.firstRoad() && span.from <= 0 ? -LEAD_IN_M : span.from;
+  for (let k = Math.floor(start / CHUNK_M); k * CHUNK_M < span.to; k++) {
+    const from = Math.max(start, k * CHUNK_M);
+    const to = Math.min(span.to, (k + 1) * CHUNK_M);
+    if (to - from >= 1) yield { key: `${road.id}|${k}`, from, to };
+  }
+}
+
+/** Состояние сети, от которого зависят подписи кусков. */
+function networkState(): string {
+  return G.roads.net
+    .all()
+    .map((road) => `${road.id}:${road.from}:${road.to}:${road.junctions.length}`)
+    .join('|');
+}
+let signedFor = '';
+
+/** Держит в `chunks` ровно те куски, что ближе VIEW_M, с дальностью и подписью. */
+function gatherChunks(here: { x: number; z: number }): void {
+  const state = networkState();
+  const seen = new Set<string>();
+  for (const road of G.roads.net.all()) {
+    for (const piece of piecesOf(road)) {
+      const { key, from, to } = piece;
+      let chunk = chunks.get(key);
+      if (!chunk?.covers(road, piece)) {
+        if (distanceTo(road.pose((from + to) / 2), here) > VIEW_M) continue;
+        chunk?.drop();
+        chunk = new Chunk(road, from, to);
+        chunk.sign();
+        chunks.set(key, chunk);
+      } else if (state !== signedFor) chunk.sign();
+      chunk.place(here);
+      if (chunk.dist <= VIEW_M) seen.add(key);
     }
-    for (const key of [...chunks.keys()]) if (!wanted.has(key)) drop(key);
-    refreshDecorInstances();
-    // Начатый кусок выбросили или он изменился: доделывать нечего.
-    if (current && (chunks.get(`${current.c.road.id}|${current.c.k}`) !== current.c || current.sig !== current.c.sig)) {
-      current = null;
-    }
-    // Сначала асфальт, потом декор: ближние первыми.
-    queue.sort((a, b) => a.c.dist - b.c.dist);
-    decorQueue.sort((a, b) => a.c.dist - b.c.dist);
-    const later: BuildJob[] = [];
-    for (const job of [...queue, ...decorQueue]) {
-      if (urgent(job) && ready(job)) buildNow(job);
-      else later.push(job);
-    }
-    stats.pending = work(later);
   }
-
-  /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас виден. */
-  function refreshDecorInstances(): void {
-    const list: Array<{ id: string; instances: Map<string, number[]>; dist: number }> = [];
-    for (const [key, c] of chunks) {
-      const decor = c.decor;
-      if (!decor || !decor.instances.size) continue;
-      list.push({ id: key + '#' + c.builtAt, instances: decor.instances, dist: c.dist });
-    }
-    refreshInstances(list);
+  signedFor = state;
+  for (const [key, chunk] of chunks) {
+    if (seen.has(key)) continue;
+    chunk.drop();
+    chunks.delete(key);
   }
+}
 
-  /** Точки фонарей кусков ближе r к (x, z): туда ставится свет (roadside). */
-  function lampsNear(x: number, z: number, r: number): Array<{ x: number; y: number; z: number; d: number }> {
-    const out: Array<{ x: number; y: number; z: number; d: number }> = [];
-    for (const c of chunks.values()) {
-      const lamps = c.decor && c.decor.lamps;
-      if (!lamps || !lamps.length || c.dist > DECOR_VIEW_M) continue;
-      for (const p of lamps) {
-        const d = Math.hypot(p.x - x, p.z - z);
-        if (d <= r) out.push({ x: p.x, y: p.y, z: p.z, d });
-      }
-    }
-    return out;
+/** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас есть. */
+function refreshDecorInstances(): void {
+  const list = [];
+  for (const [key, { decor, dist }] of chunks) {
+    const instances = decor.content?.instances;
+    if (instances?.size) list.push({ id: `${key}#${decor.serial}`, instances, dist });
   }
+  refreshInstances(list);
+}
 
-  /** Точки живого декора (щиты, порталы) кусков. */
-  function sitesNear(x: number, z: number, r: number): Array<DecorSite & { d: number }> {
-    const out: Array<DecorSite & { d: number }> = [];
-    for (const c of chunks.values()) {
-      const sites = c.decor && c.decor.sites;
-      if (!sites || !sites.length) continue;
-      for (const site of sites) {
-        const d = Math.hypot(site.x - x, site.z - z);
-        if (d <= r) out.push({ ...site, d });
-      }
-    }
-    return out;
-  }
+function updateChunks(playerS: number): void {
+  gatherChunks(G.roads.embed(playerS, G.laneOffset));
+  refreshDecorInstances();
+  // Сначала асфальт, потом декор: ближние первыми. Декор — на всю дальность кусков:
+  // дальние виды (река, берег) видны дальше домов.
+  const near = [...chunks.values()].sort((a, b) => a.dist - b.dist);
+  const layers = [...near.map((c) => c.asphalt), ...near.map((c) => c.decor)];
+  queue.run(
+    layers.filter((layer) => layer.built !== layer.wanted()),
+    BUILD_MS_PER_FRAME
+  );
+}
 
-  /** Что нарисовано: куски дорог. Для smoke и отладки. */
-  function drawn(): Array<{ roadId: string; from: number; to: number }> {
-    const out: Array<{ roadId: string; from: number; to: number }> = [];
-    for (const c of chunks.values()) if (c.mesh) out.push({ roadId: c.road.id, from: c.from, to: c.to });
-    return out;
-  }
+/** Точки кусков ближе r к (x, z), с расстоянием. */
+function near<T extends { x: number; z: number }>(
+  points: T[],
+  x: number,
+  z: number,
+  r: number
+): Array<T & { d: number }> {
+  return points.flatMap((p) => {
+    const d = Math.hypot(p.x - x, p.z - z);
+    return d <= r ? [{ ...p, d }] : [];
+  });
+}
 
-  G.roadChunks = { drawn, group, stats, lampsNear, sitesNear };
-  return update;
+export function initChunks(): (playerS: number) => void {
+  G.scene.add(group);
+  G.roadChunks = {
+    group,
+    queue,
+    drawn: () =>
+      [...chunks.values()].filter((c) => c.asphalt.mesh).map(({ road, from, to }) => ({ roadId: road.id, from, to })),
+    lampsNear: (x, z, r) =>
+      [...chunks.values()].flatMap((c) => (c.dist <= DECOR_VIEW_M ? near(c.decor.content?.lamps ?? [], x, z, r) : [])),
+    sitesNear: (x, z, r) => [...chunks.values()].flatMap((c) => near(c.decor.content?.sites ?? [], x, z, r)),
+  };
+  return updateChunks;
 }

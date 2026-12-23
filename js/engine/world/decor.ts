@@ -4,7 +4,7 @@
  * не на мосту и не дальше свободного места до чужого асфальта.
  * Слоты поля дополнительно садятся на бровку и за городской ряд.
  */
-import { SHOULDER, shoulderLats } from '../road/shoulder.ts';
+import { CITY_EDGE_M, slopeOf } from '../road/shoulder.ts';
 
 /** Ближняя грань не ближе к асфальту, чем этот зазор, метры. */
 const MIN_GAP = 1.4;
@@ -49,7 +49,7 @@ export function decorClosed(side: Pick<DecorSide, 'side' | 'embankment' | 'block
 export function decorBand(side: DecorSide): { min: number; max: number } | null {
   if (decorClosed(side)) return null;
   const city = Math.min(1, Math.max(0, side.city || 0));
-  const min = Math.max(MIN_GAP, SHOULDER.cityEdge * city);
+  const min = Math.max(MIN_GAP, CITY_EDGE_M * city);
   if (!(side.free >= min)) return null;
   return { min, max: side.free };
 }
@@ -111,12 +111,12 @@ export function fitDecor(room: DecorRoom): number | null {
   if (!band) return null;
   const absEdge = Math.abs(room.edge);
   const city = Math.min(1, Math.max(0, room.city || 0));
-  const shelf = shoulderLats(absEdge, SHOULDER.cityEdge * city, SHOULDER);
+  const [, berm] = slopeOf(absEdge, city);
   const scale = room.scale > 0 ? room.scale : 1;
   const reach = decorReach(room.box, room.yaw || 0, sign);
   const span = (reach.near + reach.far) * scale;
   const near = reach.near * scale;
-  const preferred = Math.max(decorClearOfCity(city, band.min), shelf.berm - absEdge);
+  const preferred = Math.max(decorClearOfCity(city, band.min), berm.lat - absEdge);
   const extra = Math.max(room.extra, 0);
   let depth = preferred + extra;
   if (depth + span > band.max) depth = band.max - span;

@@ -8,17 +8,19 @@ import {
   REAR_TIRE_R,
   barsZ,
   forkZ,
-  gripOf,
 } from '../../engine/ride/bikeFrame.js';
 import { mergeStatic } from '../../mergeStatic.js';
-import { type RideSeat, type RiderRig, HIPS_Y, buildDetailedRider } from '../../outfitRig.js';
+import { BONES } from '../../rider/figure.js';
+import { playerRiderMaterials } from '../../rider/materials.js';
+import { RiderRig } from '../../rider/rig.js';
 import { G } from '../../state.js';
-import { SIDES, bx, cl } from './kit.js';
+import { SIDES } from '../shapes.js';
+import { bx, cl } from './kit.js';
 import {
   BARS_Z,
   ENGINE_SHIFT_Z,
+  WHEEL_STYLES,
   type BikeSpec,
-  type WheelStyleOpts,
   buildBars,
   buildEngine,
   buildFork,
@@ -30,6 +32,7 @@ import {
   buildWheelStyle,
 } from './parts.js';
 import { BIKE_SPECS } from './specs.js';
+import { seatOnBike } from './seat.js';
 import { playerTireMat, playerTreadMat } from '../playerMaterials.js';
 
 /**
@@ -89,14 +92,6 @@ interface WheelGeomOpts {
   lugs: number;
   lugW: number;
 }
-
-const WHEEL_DEFS: Record<string, WheelStyleOpts> = {
-  spokedDrum: { spokes: 6, spokeW: 0.032, spokeD: 0.045, drum: true },
-  spokedDisc: { spokes: 6, spokeW: 0.032, spokeD: 0.045, disc: true, drum: true },
-  alloy5: { spokes: 5, spokeW: 0.055, spokeD: 0.12, disc: true },
-  alloyPerf: { spokes: 5, spokeW: 0.058, spokeD: 0.13, disc: true, perf: true },
-  cruiser5: { spokes: 5, spokeW: 0.075, spokeD: 0.15, disc: true, perf: true, whitewall: true },
-};
 
 function ringX(parent: THREE.Object3D, mat: THREE.Material, r: number, tube: number, segs: number, x: number): void {
   const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, segs, 20), mat);
@@ -175,7 +170,7 @@ export function buildMotorcycle() {
 
   // Стили колёс: спицы у Boxer, литые у Pulsar/Dominar, круизерные у Avenger.
   wheelStyles = {};
-  for (const [key, opts] of Object.entries(WHEEL_DEFS)) {
+  for (const [key, opts] of Object.entries(WHEEL_STYLES)) {
     const front = buildWheelStyle(0.33, 0.16, opts);
     const rear = buildWheelStyle(0.34, 0.22, opts);
     frontWheelGroup.add(front);
@@ -205,7 +200,7 @@ export function buildMotorcycle() {
   }
 
   /* ---------- гонщик ---------- */
-  bikeThirdPersonRig = buildDetailedRider();
+  bikeThirdPersonRig = new RiderRig(playerRiderMaterials);
   bikeThirdPersonRider = bikeThirdPersonRig.group;
   // Модель гонщика смотрит в +z, байк едет в −z.
   bikeThirdPersonRider.rotation.y = Math.PI;
@@ -282,7 +277,7 @@ export function showBikeVersion(id: string): void {
     for (const g of groups) g.visible = style === shown.spec.style;
   const f = shown.frame;
   windshield.position.z = barsZ(f) - BARS_Z;
-  bikeThirdPersonRider.position.set(0, f.hip.y - HIPS_Y, f.hip.z);
+  bikeThirdPersonRider.position.set(0, f.hip.y - BONES.hipsY, f.hip.z);
   poseBike();
 }
 
@@ -307,19 +302,6 @@ const REST: BikePose = { steer: 0, frontTravel: 0, rearTravel: 0, tuck: 0, rider
 
 const _pivot = new THREE.Vector3();
 const _axis = new THREE.Vector3();
-const seat: RideSeat = {
-  hands: { L: new THREE.Vector3(), R: new THREE.Vector3() },
-  feet: { L: new THREE.Vector3(), R: new THREE.Vector3() },
-  lean: 0,
-  roll: 0,
-  headRoll: 0,
-};
-
-/** Из системы байка в систему гонщика: он сидит лицом в −z. */
-function toRider(p: THREE.Vector3): void {
-  p.sub(bikeThirdPersonRider.position);
-  p.set(-p.x, p.y, -p.z);
-}
 
 /** Руль, подвеска и посадка одного кадра. Поворот идёт вокруг наклонной оси колонки. */
 export function poseBike(pose: BikePose = REST): void {
@@ -331,20 +313,11 @@ export function poseBike(pose: BikePose = REST): void {
   frontAxle.position.set(0, AXLE_Y + pose.frontTravel, forkZ(f, AXLE_Y + pose.frontTravel));
   rearAxle.position.set(0, AXLE_Y + pose.rearTravel, f.rearZ);
 
-  const grip = gripOf(f, shown.spec.bars);
-  for (const s of SIDES) {
-    // Стороны модели гонщика зеркальны байку: он развёрнут к нему лицом в −z.
-    const k = s < 0 ? 'R' : 'L';
-    seat.hands[k].set(s * grip.x, grip.y, grip.z);
-    seat.hands[k].applyQuaternion(frontSteerGroup.quaternion).add(frontSteerGroup.position);
-    toRider(seat.hands[k]);
-    seat.feet[k].set(s * f.peg.x, f.peg.y + 0.02, f.peg.z);
-    toRider(seat.feet[k]);
-  }
-  seat.lean = f.lean + pose.tuck * 0.22;
+  const seat = seatOnBike(f, shown.spec.bars, bikeThirdPersonRider.position, frontSteerGroup);
+  seat.lean += pose.tuck * 0.22;
   seat.roll = pose.riderRoll;
   seat.headRoll = pose.headRoll;
-  bikeThirdPersonRig.applyRide(seat);
+  bikeThirdPersonRig.ride(seat);
 }
 
 /** Крутит колёса на пройденные метры, каждое по своему радиусу. */

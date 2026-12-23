@@ -7,7 +7,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { box } from '../geom.js';
-import { type DecorBuilder, decorBuilders } from '../roadSurface/chunk.js';
+import { type DecorBuilder, decorBuilders } from './builders.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import type { roadPlace } from './place.js';

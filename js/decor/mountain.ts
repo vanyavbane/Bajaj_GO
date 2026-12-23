@@ -11,7 +11,7 @@ import { smooth01 } from '../engine/road/profile.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import type { Steps } from '../engine/steps.js';
 import { box, cylinder } from '../geom.js';
-import { decorBuilders } from '../roadSurface/chunk.js';
+import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import { hash01, type roadPlace } from './place.js';
 import { makeRandom } from '../engine/random.js';
