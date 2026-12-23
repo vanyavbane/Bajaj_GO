@@ -9,8 +9,9 @@ import type { StickerPlacement } from '../engine/save/schemas.js';
 import { BIKE_SPECS, tankOf } from '../models/motorcycle/specs.js';
 import { stickerOnTank } from './placement.js';
 
-/** 2 — после исправления колёсной базы моделей (12.2026). */
-export const PLACE_VERSION = 2;
+/** 2 — после исправления колёсной базы моделей, 3 — после новых баков (12.2026). */
+export const PLACE_VERSION = 3;
+const WHEELBASE_VERSION = 2;
 
 /**
  * Старые наклейки стояли на растянутом байке. Переносит их вдоль байка по
@@ -29,6 +30,14 @@ function movedZ(z: number, bikeId: string): number {
   return now[i] + ((z - was[i]) / (was[i + 1] - was[i])) * (now[i + 1] - now[i]);
 }
 
+/** Наклейка с бока старого бака ложится на бок нового: он уже. */
+function snapToTank(p: StickerPlacement, bikeId: string): void {
+  if (!BIKE_SPECS[bikeId]) return;
+  const { w, h, len, y, z } = tankOf(bikeId);
+  if (Math.abs(p.nx) < 0.7 || Math.abs(p.y - y) > h / 2 || Math.abs(p.z - z) > len / 2) return;
+  Object.assign(p, { x: (Math.sign(p.nx) * w) / 2, nx: Math.sign(p.nx), ny: 0, nz: 0 });
+}
+
 interface OldSave {
   placeVersion?: number;
   bikeCustomization?: Record<string, { sticker?: string; stickers?: (StickerPlacement | null)[] } | null>;
@@ -42,7 +51,11 @@ export function upgradePlacement(raw: unknown): OldSave | null {
   for (const [bikeId, look] of Object.entries(save.bikeCustomization ?? {})) {
     if (!look) continue;
     if (Array.isArray(look.stickers)) {
-      for (const p of look.stickers) if (typeof p?.z === 'number') p.z = movedZ(p.z, bikeId);
+      for (const p of look.stickers) {
+        if (typeof p?.z !== 'number') continue;
+        if ((save.placeVersion ?? 0) < WHEELBASE_VERSION) p.z = movedZ(p.z, bikeId);
+        snapToTank(p, bikeId);
+      }
     } else if (look.sticker && look.sticker !== 'none') {
       // Первые дни наклейка была одна и без места.
       look.stickers = [stickerOnTank(bikeId, 0, look.sticker)];

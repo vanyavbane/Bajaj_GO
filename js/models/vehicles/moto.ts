@@ -25,9 +25,10 @@ import {
   buildFrontAxle,
   buildRearCaliper,
   buildSeatTail,
-  buildTank,
   buildWheelStyle,
+  rearBlinker,
 } from '../motorcycle/parts.js';
+import { buildTank } from '../motorcycle/body.js';
 import { seatOnBike } from '../motorcycle/seat.js';
 import { BIKE_SPECS } from '../motorcycle/specs.js';
 import { accentMat, initPlayerMaterials, tailLightBrakeMat, tankMat } from '../playerMaterials.js';
@@ -176,9 +177,10 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
   // Ореол фары для моргания встречки и ночи + поворотники.
   const headZ = forkZ(frame, 0.93) - 0.25;
   addHeadGlow(hiDetail, 0, 0.93, headZ, 0.82);
+  const rear = rearBlinker(spec, frame);
   for (const s of [-1, 1]) {
-    addBlinker(hiDetail, blinkers, s * 0.33, 0.91, headZ + 0.05, 0.06, 0.05);
-    addBlinker(hiDetail, blinkers, s * 0.3, 0.94, frame.rearZ + 0.3, 0.06, 0.05);
+    addBlinker(hiDetail, blinkers, s * 0.33, 0.91, forkZ(frame, 0.93) - 0.13, 0.06, 0.06);
+    addBlinker(hiDetail, blinkers, s * rear.x, rear.y, rear.z + 0.01, 0.06, 0.06);
   }
 
   const rig = new RiderRig(RIDER_MATERIALS);

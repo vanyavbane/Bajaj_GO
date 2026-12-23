@@ -58,9 +58,9 @@ function buildModel(): AmbulanceModel {
   // Красная полоса по бортам и красный крест — скорая, а не обычный фургон.
   const halfW = bounds.halfWidth;
   for (const side of [-1, 1]) {
-    b(hiDetail, 0.04, 0.22, 3.6, redMat, side * (halfW + 0.035), 1.15, 1.0);
-    b(hiDetail, 0.05, 0.62, 0.18, crossMat, side * (halfW + 0.045), 2.05, 0.55);
-    b(hiDetail, 0.05, 0.18, 0.62, crossMat, side * (halfW + 0.045), 2.05, 0.55);
+    b(hiDetail, 0.04, 0.2, 3.1, redMat, side * (halfW + 0.02), 1.12, 1.15);
+    b(hiDetail, 0.05, 0.62, 0.18, crossMat, side * (halfW + 0.02), 1.62, 1.21);
+    b(hiDetail, 0.05, 0.18, 0.62, crossMat, side * (halfW + 0.02), 1.62, 1.21);
   }
 
   const beaconGeo = new THREE.BoxGeometry(0.56, 0.2, 0.46);
@@ -68,7 +68,7 @@ function buildModel(): AmbulanceModel {
   for (const side of [-1, 1]) {
     const mat = beaconMaterial();
     const mesh = new THREE.Mesh(beaconGeo, mat);
-    mesh.position.set(side * 0.52, bounds.roofHeight + 0.12, -1.15);
+    mesh.position.set(side * 0.42, bounds.roofHeight + 0.09, -1.15);
     root.add(mesh);
     beacons.push({ mesh, mat, side });
   }

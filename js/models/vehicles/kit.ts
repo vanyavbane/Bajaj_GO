@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { G } from '../../state.js';
 import { box, cylinder } from '../../geom.js';
 import { plateMaterial } from '../plate.js';
-import { put } from '../shapes.js';
+import { type Yz, beam, profile, put } from '../shapes.js';
 import { glowTex } from '../../scene.js';
 import { mergeStatic } from '../../mergeStatic.js';
 
@@ -33,6 +33,8 @@ export interface DoorSpec {
   y: number;
   height: number;
   window: number;
+  /** Насколько передняя кромка окна сверху отступает назад вслед за стойкой. */
+  rake?: number;
 }
 
 /** Открытая дверь: пока закрыта, скрыта — её рисует сам кузов. */
@@ -66,8 +68,8 @@ interface WheelOptions {
 }
 
 interface DoorOptions {
-  verticalHandle?: boolean;
-  lock?: boolean;
+  /** Дверь кабины грузовика: во всю высоту, со своим окном. */
+  cab?: boolean;
   /** Где висит подножка: рядом с колесом, а не поверх него. */
   stepZ?: number;
 }
@@ -127,7 +129,7 @@ export const drlMat = new THREE.MeshStandardMaterial({
   emissiveIntensity: 1.5,
   roughness: 0.2,
 });
-export const redReflectorMat = new THREE.MeshStandardMaterial({
+const redReflectorMat = new THREE.MeshStandardMaterial({
   color: 0xb71c1c,
   emissive: 0x7f0000,
   emissiveIntensity: 0.45,
@@ -199,7 +201,7 @@ export function b(
   return put(parent, box(w, h, d), mat, x, y, z, 0, 0, 0, castShadow);
 }
 
-export function cylX(
+function cylX(
   parent: THREE.Object3D,
   radius: number,
   width: number,
@@ -257,7 +259,7 @@ function buildWheelParts(
     cylX(spin, radius * 0.93, 0.035, rubberDark, xOff + sx * (width / 2 - 0.005), 0, 0, 14);
   }
 
-  cylX(spin, radius * 0.58, width + 0.02, opts.heavy ? G.M.metalDark : G.M.chrome, xOff, 0, 0, 10);
+  cylX(spin, radius * 0.6, width + 0.02, G.M.metalDark, xOff, 0, 0, 10);
   const faceX = xOff + sideSign * (width / 2 + 0.025);
 
   const spokeCount = opts.heavy ? 6 : 5;
@@ -363,9 +365,8 @@ export function addWheelSet(
 interface BodyShape {
   w: number;
   bottom: number;
-  top: number;
-  front: number;
-  back: number;
+  /** Верхняя линия кузова спереди назад: капот, линия окон, багажник или скос кабины. */
+  top: readonly Yz[];
   /** Оси, которые проходят через этот кузов. */
   wheels: readonly number[];
   wheelR: number;
@@ -377,51 +378,49 @@ interface BodyShape {
 /** Зазор между шиной и кромкой арки. */
 export const ARCH_GAP = 0.07;
 
+/** Дуга арки от переднего нижнего угла к заднему, на расстоянии `reach` от оси колеса. */
+function archLine(axleZ: number, r: number, reach: number, bottom: number): Yz[] {
+  // Кузов может начинаться выше оси: тогда от круга остаётся только верх.
+  const low = Math.asin(Math.min(1, Math.max(0, bottom - r) / reach));
+  const steps = 8;
+  return Array.from({ length: steps + 1 }, (_, i): Yz => {
+    const a = Math.PI - low - ((Math.PI - 2 * low) * i) / steps;
+    return [r + Math.sin(a) * reach, axleZ + Math.cos(a) * reach];
+  });
+}
+
 /**
- * Кузов с настоящими колёсными нишами. Середина сплошная, по бортам кузов
- * прерывается над каждым колесом, поэтому колесо стоит внутри, а не снаружи.
+ * Кузов по профилю сбоку с настоящими колёсными нишами. Середина сплошная, борт —
+ * пластина с круглыми вырезами, поэтому колесо стоит внутри, а не снаружи. Арки
+ * должны целиком помещаться внутри профиля.
  */
 export function addBody(parent: THREE.Object3D, mat: THREE.Material, shape: BodyShape): void {
-  const { w, bottom, top, front, back, wheelR: r, wheelW, trim = mat } = shape;
-  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
-    if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return;
-    b(parent, x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, true);
-  };
+  const { w, bottom, top, wheelR: r, wheelW, trim = mat } = shape;
+  const front = top[0]![1];
+  const back = top[top.length - 1]![1];
   const half = w / 2;
   // Глубина ниши с запасом на поворот колеса.
   const core = half - wheelW - 0.12;
   const reach = r + ARCH_GAP;
-  const archTop = r + reach;
-  slab(-core, core, bottom, top, front, back);
+  const niche = r + reach - bottom;
+  const overTop = [...top].reverse();
+  profile(parent, mat, [[bottom, front], [bottom, back], ...overTop], -core, core);
+
+  const axles = [...shape.wheels].sort((p, q) => p - q);
+  const outline: Yz[] = [[bottom, front]];
+  for (const z of axles) {
+    const arch = archLine(z, r, reach, bottom);
+    outline.push(...(bottom < r ? [[bottom, z - reach] as const, ...arch, [bottom, z + reach] as const] : arch));
+  }
+  outline.push([bottom, back], ...overTop);
+
   for (const side of [-1, 1]) {
-    const slabSide = (y0: number, y1: number, z0: number, z1: number) =>
-      slab(side < 0 ? -half : core, side < 0 ? -core : half, y0, y1, z0, z1);
-    let from = front;
-    for (const z of [...shape.wheels].sort((p, q) => p - q)) {
-      const a = Math.max(front, z - reach);
-      const c = Math.min(back, z + reach);
-      slabSide(bottom, top, from, a);
-      slabSide(Math.max(bottom, archTop), top, a, c);
-      // Скруглённые верхние углы арки.
-      const step = r * 0.3;
-      if (archTop - step > bottom) {
-        if (z - reach >= front) slabSide(archTop - step, archTop, a, a + step);
-        if (z + reach <= back) slabSide(archTop - step, archTop, c - step, c);
-      }
-      b(
-        parent,
-        0.02,
-        Math.min(top, archTop) - bottom,
-        c - a,
-        G.M.mattePlastic,
-        side * core,
-        (bottom + Math.min(top, archTop)) / 2,
-        (a + c) / 2
-      );
-      if (archTop < top) b(parent, 0.05, 0.06, c - a - step * 2, trim, side * half, archTop + 0.03, (a + c) / 2);
-      from = c;
+    profile(parent, mat, outline, side < 0 ? -half : core, side < 0 ? -core : half);
+    for (const z of axles) {
+      b(parent, 0.02, niche, reach * 2, G.M.mattePlastic, side * core, bottom + niche / 2, z);
+      const lip = [...archLine(z, r, reach, bottom), ...archLine(z, r, reach + 0.05, bottom).reverse()];
+      profile(parent, trim, lip, side * half - 0.025, side * half + 0.025);
     }
-    slabSide(bottom, top, from, back);
   }
 }
 
@@ -445,42 +444,80 @@ export function addDoor(
   b(parent, 0.02, 0.03, len, dk, cx, y - height / 2, z);
   b(parent, 0.02, height, 0.03, dk, cx, y, z - len / 2);
   b(parent, 0.02, height, 0.03, dk, cx, y, z + len / 2);
-  // Ручка у задней кромки, линия остекления, молдинг, замок.
-  if (opts.verticalHandle) {
-    b(parent, 0.04, 0.18, 0.05, G.M.chrome, cx, y + height * 0.18, z + len * 0.32);
-  } else {
-    b(parent, 0.04, 0.035, 0.1, G.M.chrome, cx, y + height * 0.3, z + len * 0.3);
-  }
-  b(parent, 0.02, 0.025, len * 0.86, G.M.chrome, cx, y + height * 0.45, z);
+  // Линия остекления: у легковой — верх двери, у кабины — низ окна.
+  const belt = opts.cab ? y : y + height * 0.45;
+  if (opts.cab) b(parent, 0.02, height * 0.4, len * 0.84, carGlassMat, cx - side * 0.005, y + height * 0.24, z);
+  b(parent, 0.02, 0.025, len * 0.86, G.M.chrome, cx, belt, z);
+  // Ручка у задней кромки, молдинг, замок.
+  if (opts.cab) b(parent, 0.04, 0.18, 0.05, G.M.chrome, cx, y - height * 0.12, z + len * 0.4);
+  else b(parent, 0.04, 0.035, 0.1, G.M.chrome, cx, y + height * 0.3, z + len * 0.3);
   b(parent, 0.025, 0.04, len * 0.9, dk, cx, y - height * 0.34, z);
-  if (opts.lock !== false) b(parent, 0.02, 0.03, 0.03, G.M.chrome, cx, y + height * 0.15, z - len * 0.34);
-  if (opts.stepZ !== undefined) {
-    b(parent, 0.4, 0.07, 0.4, G.M.metalDark, side * (halfW - 0.18), y - height / 2 - 0.16, opts.stepZ);
-    b(parent, 0.06, 0.16, 0.4, G.M.metalDark, side * (halfW - 0.36), y - height / 2 - 0.05, opts.stepZ);
+  if (opts.stepZ !== undefined)
+    b(parent, 0.24, 0.06, 0.44, G.M.metalDark, side * halfW, y - height / 2 - 0.16, opts.stepZ);
+}
+
+/** Дверь кабины грузовика от `bottom` до `top`: верхняя часть — окно. */
+export function cabDoor(z: number, len: number, bottom: number, top: number): DoorSpec {
+  const window = (top - bottom) * 0.46;
+  const height = top - bottom - window;
+  return { z, len, y: bottom + height / 2, height, window };
+}
+
+/** Обе двери кабины с подножками у передней кромки. */
+export function addCabDoors(
+  parent: THREE.Object3D,
+  halfW: number,
+  { z, len, y, height, window }: DoorSpec,
+  bodyMat: THREE.Material,
+  stepZ?: number
+): void {
+  for (const side of [-1, 1]) {
+    addDoor(parent, side, halfW, z, len, height + window, y + window / 2, bodyMat, { cab: true, stepZ });
   }
 }
 
 /** Распахнутая дверь на петле и тёмный проём под ней. */
 export function buildDriverDoor(halfW: number, spec: DoorSpec, bodyMat: THREE.Material): DriverDoor {
-  const { z, len, y, height, window } = spec;
+  const { z, len, y, height, window, rake = 0 } = spec;
   const group = new THREE.Group();
   const hinge = new THREE.Group();
   const x = -(halfW + 0.075);
-  b(group, 0.03, height + window, len, G.M.mattePlastic, x, y + window / 2, z);
-  hinge.position.set(x - 0.03, y, z - len / 2);
+  const front = z - len / 2;
+  const belt = y + height / 2;
+  const top = belt + window;
+  const back = front + len;
+  const opening: Yz[] = [
+    [y - height / 2, front],
+    [y - height / 2, back],
+    [top, back],
+    [top, front + rake],
+    [belt, front],
+  ];
+  profile(group, G.M.mattePlastic, opening, x - 0.015, x + 0.015);
+  hinge.position.set(x - 0.03, y, front);
   b(hinge, 0.07, height, len, bodyMat, 0, 0, len / 2);
   b(hinge, 0.03, height * 0.8, len * 0.86, G.M.mattePlastic, 0.045, 0, len / 2);
   b(hinge, 0.06, 0.05, len * 0.4, G.M.chrome, 0.07, height * 0.12, len * 0.5);
-  if (window > 0) {
-    b(hinge, 0.04, window, len * 0.84, farGlassMat, 0, (height + window) / 2, len * 0.5);
-    b(hinge, 0.06, 0.05, len, bodyMat, 0, height / 2 + window, len / 2);
-  }
+  const sill = height / 2;
+  profile(
+    hinge,
+    farGlassMat,
+    [
+      [sill, 0.05],
+      [sill, len - 0.05],
+      [sill + window, len - 0.05],
+      [sill + window, rake + 0.05],
+    ],
+    -0.02,
+    0.02
+  );
+  b(hinge, 0.06, 0.05, len - rake, bodyMat, 0, sill + window, (len + rake) / 2);
   // Катафот изнутри смотрит назад, на байк: распахнутую дверь видно и ночью.
   b(hinge, 0.02, 0.1, len * 0.5, doorReflectorMat, 0.07, -height * 0.25, len * 0.62);
   mergeStatic(hinge, { palette: 'one' });
   group.add(hinge);
   group.visible = false;
-  return { group, hinge, len, z, top: y + height / 2 + window };
+  return { group, hinge, len, z, top };
 }
 
 /** Зеркало на борту `side`; `halfW` — расстояние от середины машины до крепления. */
@@ -576,19 +613,118 @@ export function addPlateLight(parent: THREE.Object3D, x: number, y: number, z: n
   b(parent, 0.05, 0.025, 0.02, reverseMat, x + 0.2, y, z);
 }
 
+/** Крыша от `bottom` до `top`: каждый слой меньше нижнего. */
 export function roundedRoof(
   parent: THREE.Object3D,
-  w: number,
-  roofY: number,
-  len: number,
-  z: number,
   mat: THREE.Material,
-  steps = 2
+  w: number,
+  len: number,
+  bottom: number,
+  top: number,
+  z: number,
+  layers = 2
 ): void {
-  for (let i = 0; i < steps; i += 1) {
-    const inset = (i + 1) * 0.06;
-    const ww = w - inset * 2;
-    if (ww <= 0) break;
-    b(parent, ww, 0.055, len - inset * 2, mat, 0, roofY + 0.035 - i * 0.045, z);
+  const h = (top - bottom) / layers;
+  for (let i = 0; i < layers; i += 1)
+    b(parent, w - i * 0.12, h, len - i * 0.12, mat, 0, bottom + h * (i + 0.5), z, true);
+}
+
+interface CabFace {
+  w: number;
+  /** Передняя стенка кабины. */
+  front: number;
+  /** Лобовое стекло: нижняя и верхняя кромки. */
+  glass: readonly [Yz, Yz];
+  /** Высоты: верх решётки, фары, бампер. */
+  grilleTop: number;
+  lampY: number;
+  bumperY: number;
+  yellowPlate?: boolean;
+}
+
+/** Лицо грузовика. Всё крепится к передней стенке, поэтому ничего не висит перед ней. */
+export function addCabFace({ hiDetail, blinkers, idx }: VehicleKit, face: CabFace): void {
+  const { w, front, bumperY, lampY } = face;
+  const dk = G.M.mattePlastic;
+  beam(hiDetail, carGlassMat, w * 0.88, 0.06, 0, ...face.glass);
+
+  const grilleBottom = bumperY + 0.17;
+  const grilleH = face.grilleTop - grilleBottom;
+  b(hiDetail, w * 0.44, grilleH, 0.06, dk, 0, grilleBottom + grilleH / 2, front - 0.01);
+  const slats = Math.floor(grilleH / 0.08);
+  for (let i = 0; i < slats; i += 1) {
+    b(hiDetail, w * 0.4, 0.035, 0.03, G.M.chrome, 0, grilleBottom + ((i + 0.5) / slats) * grilleH, front - 0.05);
+  }
+
+  // Бампер двух уровней, противотуманки и номер на нём.
+  b(hiDetail, w * 1.01, 0.3, 0.24, dk, 0, bumperY, front - 0.05, true);
+  b(hiDetail, w * 0.9, 0.14, 0.18, G.M.metalDark, 0, bumperY - 0.2, front - 0.04, true);
+  addPlate(hiDetail, idx, 0, bumperY, front - 0.18, face.yellowPlate);
+  for (const side of [-1, 1]) {
+    addHeadlight(hiDetail, side * w * 0.335, lampY, front - 0.03, w * 0.17, 0.22);
+    addBlinker(hiDetail, blinkers, side * w * 0.46, lampY, front - 0.03, w * 0.05, 0.2);
+    addHeadlight(hiDetail, side * w * 0.22, bumperY, front - 0.17, 0.16, 0.1);
+  }
+}
+
+/** Габаритные огни в ряд по верхней кромке. */
+export function addMarkers(parent: THREE.Object3D, w: number, y: number, z: number): void {
+  for (let i = -2; i <= 2; i += 1) b(parent, 0.11, 0.06, 0.07, amberMat, i * w * 0.15, y, z);
+}
+
+/** Задний брус грузовика с фонарями, поворотниками и номером: `z` — его задняя грань. */
+export function addRearBar(
+  { hiDetail, blinkers, idx }: VehicleKit,
+  w: number,
+  y: number,
+  z: number,
+  yellowPlate = false
+): void {
+  b(hiDetail, w * 0.97, 0.26, 0.12, G.M.mattePlastic, 0, y, z - 0.06, true);
+  for (const side of [-1, 1]) {
+    addTaillight(hiDetail, side * w * 0.36, y, z + 0.02, w * 0.12, 0.17);
+    addBlinker(hiDetail, blinkers, side * w * 0.455, y, z + 0.02, w * 0.05, 0.16);
+    b(hiDetail, 0.1, 0.07, 0.02, redReflectorMat, side * w * 0.22, y, z + 0.01);
+  }
+  addPlate(hiDetail, idx, 0, y, z + 0.015, yellowPlate);
+  addPlateLight(hiDetail, 0, y + 0.09, z + 0.015);
+}
+
+/** Буквы и цифры из кубиков: строки сверху вниз. */
+const GLYPHS: Readonly<Record<string, readonly string[]>> = {
+  А: ['010', '101', '111', '101', '101'],
+  З: ['110', '001', '010', '001', '110'],
+  И: ['1001', '1001', '1011', '1101', '1001'],
+  К: ['101', '101', '110', '101', '101'],
+  М: ['10001', '11011', '10101', '10001', '10001'],
+  С: ['011', '100', '100', '100', '011'],
+  Т: ['111', '010', '010', '010', '010'],
+  2: ['110', '001', '010', '100', '111'],
+  4: ['101', '101', '111', '001', '001'],
+};
+
+/** Надпись высотой `h` по центру; `facing` −1 — смотрит вперёд, 1 — назад. */
+export function addLetters(
+  parent: THREE.Object3D,
+  text: string,
+  mat: THREE.Material,
+  h: number,
+  y: number,
+  z: number,
+  facing: -1 | 1
+): void {
+  const cell = h / 5;
+  const glyphs = [...text].map((ch) => GLYPHS[ch]!);
+  const cols = glyphs.reduce((sum, g) => sum + g[0]!.length + 1, -1);
+  let col = 0;
+  for (const glyph of glyphs) {
+    for (const [row, line] of glyph.entries()) {
+      // Соседние кубики строки — один брусок.
+      for (const run of line.matchAll(/1+/g)) {
+        const middle = col + run.index + run[0].length / 2 - cols / 2;
+        b(parent, run[0].length * cell, cell, 0.02, mat, facing * middle * cell, y + (2 - row) * cell, z);
+      }
+    }
+    col += glyph[0]!.length + 1;
   }
 }

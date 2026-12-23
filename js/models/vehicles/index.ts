@@ -7,9 +7,9 @@
  * поэтому после recycling машина сохраняет окрас.
  *
  *   kit.ts       — материалы и общие детали
- *   passenger.ts — легковые
+ *   passenger.ts — легковые и Qute
  *   gazelle.ts   — «Газель»
- *   kamaz.ts, truck.ts, bus.ts, qute.ts — остальные типы
+ *   kamaz.ts, truck.ts, bus.ts — остальные типы
  *   index.ts     — цвет и сборка модели (createVehicleModel)
  * ========================================================================= */
 import * as THREE from 'three';
@@ -24,7 +24,6 @@ import { buildGazelle } from './gazelle.js';
 import { buildKamaz } from './kamaz.js';
 import { buildTruck } from './truck.js';
 import { buildBus } from './bus.js';
-import { buildQute } from './qute.js';
 import { buildMoto, type MotoExtras } from './moto.js';
 
 interface VehicleModel {
@@ -95,9 +94,9 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   switch (type) {
     case 'truck':
-      return [v(-(hw - 0.1), 3.25, -hl + 2.4), v(hw - 0.1, 3.25, -hl + 2.4)];
+      return [v(-(hw - 0.24), 3.25, -hl + 2.34), v(hw - 0.24, 3.25, -hl + 2.34)];
     case 'kamaz':
-      return [v(-hw + 0.3, 2.85, -hl + 2.6)];
+      return [v(-hw + 0.22, 2.65, -hl + 2.31)];
     case 'bus':
       return [v(-hw + 0.25, 0.35, hl + 0.08)];
     case 'gazelle_flatbed':
@@ -129,7 +128,7 @@ function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, moto?: MotoE
       return new THREE.Vector3(-hw * 0.42, rh * 0.52, -0.18);
     case 'gazelle_flatbed':
     case 'gazelle_van':
-      return new THREE.Vector3(-hw * 0.45, rh * 0.56, -hl + 1.05);
+      return new THREE.Vector3(-hw * 0.45, rh * 0.5, -hl + 1.7);
     case 'kamaz':
       return new THREE.Vector3(-hw * 0.48, rh * 0.56, -hl + 1.25);
     case 'truck':
@@ -143,8 +142,6 @@ function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, moto?: MotoE
 
 function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; moto?: MotoExtras } {
   switch (type) {
-    case 'qute_traffic':
-      return { bounds: buildQute(kit) };
     case 'gazelle_flatbed':
     case 'gazelle_van':
       return { bounds: buildGazelle(kit, type === 'gazelle_van') };
