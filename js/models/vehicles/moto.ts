@@ -32,6 +32,7 @@ import {
   type VehicleKit,
   addBlinker,
   addHeadGlow,
+  addWheelShadow,
   amberMat,
   b,
   drlMat,
@@ -101,8 +102,7 @@ export interface MotoBuildResult {
 
 function buildTrafficMotoWheel(radius: number, width: number, styleOpts: WheelStyleOpts): THREE.Group {
   const spin = new THREE.Group();
-  const tire = cl(spin, G.M.rubber, radius, radius, width, 0, 0, 0, 'x', 14);
-  tire.castShadow = true;
+  cl(spin, G.M.rubber, radius, radius, width, 0, 0, 0, 'x', 14);
   cl(spin, G.M.metalDark, radius * 0.58, radius * 0.58, width + 0.01, 0, 0, 0, 'x', 10);
   spin.add(buildWheelStyle(radius, width, styleOpts));
   return spin;
@@ -167,6 +167,8 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
     bikeBody.add(rearCal);
   }
 
+  addWheelShadow(bikeBody, 0, AXLE_Y, frame.frontZ, 0.33, 0.16);
+  addWheelShadow(bikeBody, 0, AXLE_Y, frame.rearZ, 0.34, 0.22);
   buildTank(bikeBody, spec, frame);
   buildSeatTail(bikeBody, spec, frame);
   buildBars(bikeBody, spec, frame);

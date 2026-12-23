@@ -16,6 +16,11 @@ const TEXTS = [
 ];
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
+/** Материал ли это номера. */
+export function isPlate(mat: THREE.Material | THREE.Material[]): boolean {
+  return !Array.isArray(mat) && mat.name === 'plate';
+}
+
 export function plateMaterial(index: number, yellow = false): THREE.MeshStandardMaterial {
   const text = TEXTS[index % TEXTS.length]!;
   const key = (yellow ? 'y' : 'w') + text;
@@ -34,6 +39,7 @@ export function plateMaterial(index: number, yellow = false): THREE.MeshStandard
       ctx.fillText(text, w / 2, h / 2 + 2);
     });
     mat = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.1 });
+    mat.name = 'plate';
     mats.set(key, mat);
   }
   return mat;
