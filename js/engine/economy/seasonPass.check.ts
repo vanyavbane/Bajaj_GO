@@ -1,16 +1,16 @@
 import { assert } from '../check.ts';
+import { emptySeason } from '../save/schemas.ts';
 import {
-  MONTHS_IN_YEAR,
-  SEASON_PASS_END_M,
-  SEASON_PASS_LEVELS,
-  SEASON_PASS_LEVEL_DISTANCES,
-  SEASON_PASS_START_M,
-  TOW_TOKEN_LEVEL,
   advanceSeasonMeters,
   buildSeasonPassRewards,
+  MONTHS_IN_YEAR,
   monthIndexFromKey,
-  normalizeSeasonPassState,
+  SEASON_PASS_END_M,
+  SEASON_PASS_LEVEL_DISTANCES,
+  SEASON_PASS_LEVELS,
+  SEASON_PASS_START_M,
   seasonPassSnapshot,
+  TOW_TOKEN_LEVEL,
 } from './seasonPass.ts';
 
 // 1. Пороги уровней: 21 уровень от 5 000 до 15 000 м с шагом 500 м.
@@ -47,22 +47,8 @@ for (let m = 0; m < MONTHS_IN_YEAR; m++) {
   }
 }
 
-// 3. Миграция v1 -> v2 и нормализация.
-const migrated = normalizeSeasonPassState(
-  { distanceM: 6100, claimed: ['0-1'], unlockedCosmetics: ['s1', 'unknown'] },
-  (id) => id === 's1',
-  '2026-12'
-);
-assert(migrated.version === 2, 'версия мигрирована на v2');
-assert(migrated.level === 3 && migrated.progressM === 0, 'v1 6100 м -> L3 с нулевым остатком');
-assert(migrated.claimed['0-1'] === true, 'массив claimed перенесён в словарь');
-assert(
-  migrated.unlockedCosmetics.length === 1 && migrated.unlockedCosmetics[0] === 's1',
-  'неизвестные наклейки отфильтрованы'
-);
-
-// 4. Начисление метров: перенос остатка между уровнями и потолок на L21.
-const fresh = normalizeSeasonPassState(null, () => true, '2026-12');
+// 3. Начисление метров: перенос остатка между уровнями и потолок на L21.
+const fresh = { ...emptySeason(), lastResetMonth: '2026-12' };
 const step1 = advanceSeasonMeters(fresh, 11000); // 5000 (L1) + 5500 (L2) + 500 остаток
 assert(step1.level === 2 && step1.progressM === 500 && step1.opened === 2, 'перенос остатка через 2 уровня');
 const capped = advanceSeasonMeters({ ...fresh, level: 20, progressM: 0 }, 999999);
@@ -73,8 +59,11 @@ assert(
 const noop = advanceSeasonMeters(fresh, -100);
 assert(noop.level === 0 && noop.progressM === 0 && noop.opened === 0, 'отрицательные метры игнорируются');
 
-// 5. Снимок и индекс месяца.
+// 4. Снимок и индекс месяца.
 assert(monthIndexFromKey('2026-01') === 0 && monthIndexFromKey('2026-12') === 11, 'индекс месяца 0..11');
 const snap = seasonPassSnapshot({ ...fresh, level: 2, progressM: 1500 }, table);
-assert(snap.level === 2 && snap.nextLevel === 3 && snap.claimableCount === 2, 'снимок считает claimableCount');
-assert(snap.toNextM === 4500, 'до L3 при 1500/6000 остаётся 4500 м');
+assert(
+  snap.level === 2 && snap.nextLevel === 3 && snap.rewards.filter((r) => r.claimable).length === 2,
+  'две награды ждут игрока'
+);
+assert(snap.levelNeedM === 6000 && snap.progressPct === 25, 'до L3 нужно 6000 м, 1500 — четверть');

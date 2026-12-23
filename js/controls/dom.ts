@@ -11,7 +11,7 @@ export interface ControlsDom {
   zoneBrake: HTMLElement;
   flashBtn: HTMLElement;
   controls: HTMLElement;
-  stick: HTMLElement | null;
+  stick: HTMLElement;
 }
 
 /** Элемент страницы по id; ищется при первом обращении и запоминается. */
@@ -31,6 +31,7 @@ const zoneGas = byId('tilt-zone-gas');
 const zoneBrake = byId('tilt-zone-brake');
 const flashBtn = byId('btn-flash-tilt');
 const controls = byId('controls');
+const stick = byId('stick');
 
 export const dom: ControlsDom = {
   get overlay() {
@@ -49,6 +50,6 @@ export const dom: ControlsDom = {
     return controls();
   },
   get stick() {
-    return document.getElementById('stick');
+    return stick();
   },
 };

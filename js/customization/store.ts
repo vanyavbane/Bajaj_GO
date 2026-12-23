@@ -1,286 +1,92 @@
 /* =========================================================================
- * КАСТОМИЗАЦИЯ: ХРАНЕНИЕ, НОРМАЛИЗАЦИЯ И РАЗБЛОКИРОВКИ
+ * КАСТОМИЗАЦИЯ: ХРАНЕНИЕ, ПОКУПКА НАКЛЕЕК, ЧТО ОТКРЫТО
  * -------------------------------------------------------------------------
- * Сохранение в localStorage, покупка наклеек, проверка достижений/пропуска
- * и чтение параметров шин.
+ * Данные приходят проверенными схемой (js/engine/save/schemas.ts), поэтому
+ * здесь и у читателей проверок формы нет.
  * ========================================================================= */
-import { isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
-import { isWalkerBike } from '../engine/ride/walker.js';
-import { BIKE_FRAMES } from '../engine/ride/bikeFrame.js';
-import { BIKE_SPECS, tankOf } from '../models/motorcycle/specs.js';
-import { G } from '../state.js';
-import { readJsonStorage, writeJsonStorage } from '../storage.js';
-import {
-  CUSTOM_COLORS,
-  EXHAUST_OPTIONS,
-  HEADLIGHT_OPTIONS,
-  SEASON_COLORS,
-  SEASON_PASS_ACTIVE,
-  SMOKE_COLORS,
-  STICKER_LIMIT,
-  STICKER_PRICE,
-  STICKERS,
-  TIRE_OPTIONS,
-  findById,
-  numberOr,
-  type BikeCustomization,
-  type StickerPlacement,
-  type UnlockRule,
-} from './catalog.js';
-import { levelOf } from '../playerStats.js';
-import { pay } from '../wallet.js';
-import { saveGarage } from '../catalog.js';
-import { seasonPassUnlockedCosmetics } from '../seasonCosmetics.js';
-import { customization } from './state.js';
 import { playSfx } from '../audio/sfx.js';
+import { isQuteBody } from '../engine/ride/vehicle.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
+import { type BikeCustomization, CustomizationSave, defaultLook } from '../engine/save/schemas.js';
+import type { BikeStats } from '../game-state.d.ts';
+import { levelOf } from '../playerStats.js';
+import { readJsonStorage, readSave, writeJsonStorage } from '../storage.js';
+import { pay } from '../wallet.js';
+import { STICKER_PRICE, STICKERS, type UnlockRule } from './catalog.js';
+import { PLACE_VERSION, upgradePlacement } from './oldSave.js';
+import { customization } from './state.js';
 
 const STORE_KEY = 'bajajGO_customization';
 
-let stickerUidSeq = 0;
-function nextStickerUid(): string {
-  stickerUidSeq += 1;
-  return `st${Date.now().toString(36)}${stickerUidSeq}`;
+/** Что проверяется на «открыто»: строка любого каталога кастомизации. */
+export interface Unlockable {
+  id: string;
+  unlock: UnlockRule | null;
 }
 
-/** Точка по умолчанию на боку бака: новая наклейка сразу видна и её можно тянуть. */
-export function defaultStickerPlacement(
-  bikeId: string,
-  index: number,
-  stickerId: string,
-  forcedUid?: string
-): StickerPlacement {
-  const { w, h, len, y, z } = tankOf(bikeId);
-  const side = index % 2 === 0 ? 1 : -1;
-  const spreadZ = ((index % 3) - 1) * Math.min(0.12, len * 0.18);
-  const spreadY = (Math.floor(index / 6) % 2) * Math.min(0.05, h * 0.16);
-  return {
-    uid: forcedUid || nextStickerUid(),
-    id: stickerId,
-    x: side * (w / 2),
-    y: y + spreadY,
-    z: z + spreadZ,
-    nx: side,
-    ny: 0,
-    nz: 0,
-  };
-}
+const ownedSticker = (id: string): boolean => customization.stickers.includes(id);
 
-/** Версия места наклеек: 2 — после исправления колёсной базы моделей (12.2026). */
-const PLACE_VERSION = 2;
-
-/**
- * Старые наклейки стояли на растянутом байке. Переносит их вдоль байка по
- * приметам: передняя ось, края бака, задняя ось. Высота и бок не изменились.
- */
-function moveOldSticker(p: StickerPlacement, bikeId: string): void {
-  const spec = BIKE_SPECS[bikeId];
-  if (!spec) return;
-  const { frontZ, rearZ } = BIKE_FRAMES[spec.family];
-  const tank = tankOf(bikeId);
-  const was = [spec.family === 'avenger' ? -1.78 : -1.42, -0.87, -0.17, 0.68];
-  const now = [frontZ, tank.z - tank.len / 2, tank.z + tank.len / 2, rearZ];
-  if (p.z <= was[0]) p.z += now[0] - was[0];
-  else if (p.z >= was[3]) p.z += now[3] - was[3];
-  else {
-    const i = p.z < was[1] ? 0 : p.z < was[2] ? 1 : 2;
-    p.z = now[i] + ((p.z - was[i]) / (was[i + 1] - was[i])) * (now[i + 1] - now[i]);
-  }
-}
-
-function normalizeStickerPlacement(raw: unknown, index: number): StickerPlacement | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const rec = raw as Record<string, unknown>;
-  const option = findById(STICKERS, rec.id ?? rec.sticker, 'none');
-  if (option.id === 'none') return null;
-  const pos = (rec.position && typeof rec.position === 'object' ? rec.position : rec) as Record<string, unknown>;
-  const uid = typeof rec.uid === 'string' && rec.uid ? rec.uid : `p${index}`;
-  return {
-    uid,
-    id: option.id,
-    x: numberOr(pos.x, 0),
-    y: numberOr(pos.y, 0),
-    z: numberOr(pos.z, 0),
-    nx: numberOr(rec.nx, 1),
-    ny: numberOr(rec.ny, 0),
-    nz: numberOr(rec.nz, 0),
-  };
-}
-
-function normalizeStickerList(raw: unknown, bikeId: string): StickerPlacement[] {
-  if (!raw) {
-    const legacy = findById(STICKERS, raw === undefined ? 'none' : raw, 'none');
-    return legacy.id === 'none' ? [] : [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
-  }
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((item, index) => normalizeStickerPlacement(item, index))
-    .filter((item): item is StickerPlacement => item !== null)
-    .slice(0, STICKER_LIMIT);
-}
-
-function defaultBikeCustomization(): BikeCustomization {
-  return {
-    color: null,
-    sticker: 'none',
-    stickers: [],
-    exhaust: 'stock',
-    headlight: 'halogen',
-    tires: 'road',
-    smokeColor: 'gray',
-  };
-}
-
-function normalizeBikeCustomization(raw: unknown, bikeId: string = G.selectedBikeId): BikeCustomization {
-  const d = defaultBikeCustomization();
-  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const color = src.color;
-  d.color = typeof color === 'number' && Number.isFinite(color) ? color & 0xffffff : null;
-  if (d.color !== null && !SEASON_PASS_ACTIVE && !CUSTOM_COLORS.some((c) => c.hex === d.color)) {
-    d.color = null;
-  }
-  d.stickers = normalizeStickerList(Array.isArray(src.stickers) ? src.stickers : undefined, bikeId);
-  if (!Array.isArray(src.stickers) && src.sticker && src.sticker !== 'none') {
-    const legacy = findById(STICKERS, src.sticker, 'none');
-    if (legacy.id !== 'none') {
-      d.stickers = [defaultStickerPlacement(bikeId, 0, legacy.id, `legacy-${legacy.id}`)];
-    }
-  }
-  d.sticker = d.stickers.length ? d.stickers[d.stickers.length - 1].id : 'none';
-  const exhaustRaw = src.exhaust as Record<string, unknown> | string | undefined;
-  const exhaustId = exhaustRaw && typeof exhaustRaw === 'object' ? exhaustRaw.type : exhaustRaw;
-  d.exhaust = findById(EXHAUST_OPTIONS, exhaustId, 'stock').id;
-  d.headlight = findById(HEADLIGHT_OPTIONS, src.headlight, 'halogen').id;
-  d.tires = findById(TIRE_OPTIONS, src.tires, 'road').id;
-  const smokeRaw = src.smokeColor ?? (exhaustRaw && typeof exhaustRaw === 'object' ? exhaustRaw.smokeColor : undefined);
-  d.smokeColor = findById(SMOKE_COLORS, smokeRaw, 'gray').id;
-  if (!SEASON_PASS_ACTIVE) d.smokeColor = 'gray';
-  return d;
-}
-
-/** Наклейка получена как награда сезонного пропуска и остаётся навсегда. */
-function isSeasonRewardUnlocked(option: { id?: string } | string | null | undefined): boolean {
-  const id = typeof option === 'string' ? option : option?.id;
-  return Boolean(id && seasonPassUnlockedCosmetics.includes(id));
-}
-
-export function isCustomizationUnlocked(
-  option: { id?: string; unlock?: UnlockRule | null } | null | undefined
-): boolean {
-  const unlock = option?.unlock;
-  if (!unlock) return true;
-  if (unlock.reward) return isSeasonRewardUnlocked(option);
-  if (unlock.seasonPass) return SEASON_PASS_ACTIVE;
-  if (unlock.achievement) return levelOf(unlock.achievement) >= (unlock.level ?? 1);
+export function isCustomizationUnlocked({ id, unlock }: Unlockable): boolean {
+  if (unlock?.reward) return ownedSticker(id);
+  if (unlock?.achievement) return levelOf(unlock.achievement) >= (unlock.level ?? 1);
   return true;
 }
 
-export function unlockLabel(option: { unlock?: UnlockRule | null } | null | undefined): string {
-  const unlock = option?.unlock;
+export function unlockLabel({ unlock }: Unlockable): string {
   if (!unlock) return '';
-  if (unlock.reward) return 'Награда сезонного пропуска';
-  if (unlock.seasonPass) return 'Сезонный пропуск';
-  if (unlock.label) return `Открывается: ${unlock.label}`;
-  return 'Недоступно';
+  return unlock.reward ? unlock.label : `Открывается: ${unlock.label}`;
 }
 
-export function isStickerOwned(stickerId: string): boolean {
-  const option = findById(STICKERS, stickerId, 'none');
-  if (option.id === 'none') return true;
-  if (customization.stickers.includes(option.id)) return true;
-  if (option.unlock) return isCustomizationUnlocked(option);
-  return false;
+/** Наклейку можно ставить: куплена, получена в награду или открыта достижением. */
+export function isStickerOwned(option: Unlockable): boolean {
+  return ownedSticker(option.id) || (option.unlock !== null && isCustomizationUnlocked(option));
 }
 
-export function purchaseSticker(stickerId: string): { ok: boolean; owned?: boolean; reason?: string } {
-  const option = findById(STICKERS, stickerId, 'none');
-  if (option.id === 'none') return { ok: false, reason: 'none' };
-  if (isStickerOwned(option.id)) return { ok: true, owned: true };
-  if (!isCustomizationUnlocked(option)) return { ok: false, reason: 'locked' };
-  if (!pay(STICKER_PRICE)) return { ok: false, reason: 'money' };
-  customization.stickers.push(option.id);
+/** Наклейка теперь у игрока. false — уже была. */
+export function ownSticker(id: string): boolean {
+  if (ownedSticker(id)) return false;
+  customization.stickers.push(id);
   saveBikeCustomization();
+  return true;
+}
+
+/** false — не хватило денег. */
+export function purchaseSticker(id: string): boolean {
+  if (!pay(STICKER_PRICE)) return false;
+  ownSticker(id);
   playSfx('purchase');
-  return { ok: true, owned: true };
+  return true;
 }
 
-export function getBikeCustomization(bikeId: string = G.selectedBikeId): BikeCustomization {
-  return normalizeBikeCustomization(customization.bikes[bikeId], bikeId);
+/** Мотоцикл, которого не касались, — в заводском виде. */
+export function getBikeCustomization(bikeId: string): Readonly<BikeCustomization> {
+  return customization.bikes[bikeId] ?? defaultLook();
 }
 
-function sanitizeColor(color: unknown): number | null {
-  if (color === null) return null;
-  if (typeof color !== 'number' || !Number.isFinite(color)) return null;
-  const hex = color & 0xffffff;
-  const option = [...CUSTOM_COLORS, ...SEASON_COLORS].find((c) => c.hex === hex);
-  if (option) return isCustomizationUnlocked(option) ? hex : null;
-  return SEASON_PASS_ACTIVE ? hex : null;
+export function setBikeCustomization(bikeId: string, patch: Partial<BikeCustomization>): void {
+  customization.bikes[bikeId] = { ...getBikeCustomization(bikeId), ...patch };
+  saveBikeCustomization();
 }
 
-export function setBikeCustomization(
-  bikeId: string,
-  patch: Partial<BikeCustomization> | null | undefined
-): BikeCustomization {
-  const current = getBikeCustomization(bikeId);
-  const next = normalizeBikeCustomization({ ...current, ...(patch || {}) }, bikeId);
-  if (patch && Object.hasOwn(patch, 'color')) {
-    next.color = sanitizeColor(patch.color);
-  }
-  if (!isCustomizationUnlocked(findById(EXHAUST_OPTIONS, next.exhaust, 'stock'))) next.exhaust = 'stock';
-  if (!isCustomizationUnlocked(findById(HEADLIGHT_OPTIONS, next.headlight, 'halogen'))) next.headlight = 'halogen';
-  if (!isCustomizationUnlocked(findById(TIRE_OPTIONS, next.tires, 'road'))) next.tires = 'road';
-  if (!isCustomizationUnlocked(findById(SMOKE_COLORS, next.smokeColor, 'gray'))) next.smokeColor = 'gray';
-  customization.bikes = { ...customization.bikes, [bikeId]: next };
-  return next;
-}
-
-export function saveBikeCustomization(): void {
+function saveBikeCustomization(): void {
   writeJsonStorage(STORE_KEY, {
     placeVersion: PLACE_VERSION,
     bikeCustomization: customization.bikes,
-    ownedStickers: customization.stickers.slice(),
+    ownedStickers: customization.stickers,
   });
-  saveGarage();
 }
 
-export function loadBikeCustomization(): Record<string, BikeCustomization> {
-  const parsed = readJsonStorage<{
-    bikeCustomization?: Record<string, unknown>;
-    ownedStickers?: unknown[];
-    placeVersion?: number;
-  } | null>(STORE_KEY, null);
-  const src =
-    parsed && typeof parsed === 'object' && parsed.bikeCustomization && typeof parsed.bikeCustomization === 'object'
-      ? parsed.bikeCustomization
-      : {};
-  const knownSticker = (id: unknown): id is string =>
-    typeof id === 'string' && STICKERS.some((s) => s.id === id && s.id !== 'none');
-  customization.stickers =
-    parsed && Array.isArray(parsed.ownedStickers) ? parsed.ownedStickers.filter(knownSticker) : [];
-  for (const raw of Object.values(src)) {
-    if (!raw || typeof raw !== 'object') continue;
-    const rec = raw as Record<string, unknown>;
-    if (Array.isArray(rec.stickers)) {
-      for (const item of rec.stickers) {
-        const it = item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
-        const id = it ? it.id || it.sticker : null;
-        if (knownSticker(id) && !customization.stickers.includes(id)) customization.stickers.push(id);
-      }
-    } else if (knownSticker(rec.sticker)) {
-      if (!customization.stickers.includes(rec.sticker)) customization.stickers.push(rec.sticker);
-    }
-  }
-  const out: Record<string, BikeCustomization> = {};
-  const moved = parsed?.placeVersion === PLACE_VERSION;
-  for (const [bikeId, raw] of Object.entries(src)) {
-    out[bikeId] = normalizeBikeCustomization(raw, bikeId);
-    if (!moved) for (const p of out[bikeId].stickers) moveOldSticker(p, bikeId);
-  }
-  customization.bikes = out;
-  return out;
+export function loadBikeCustomization(): void {
+  const raw = upgradePlacement(readJsonStorage<unknown>(STORE_KEY, null));
+  if (raw) writeJsonStorage(STORE_KEY, raw);
+  const saved = readSave(STORE_KEY, CustomizationSave, { bikeCustomization: {}, ownedStickers: [] });
+  const known = new Set(STICKERS.map((s) => s.id));
+  customization.bikes = saved.bikeCustomization;
+  customization.stickers = saved.ownedStickers.filter((id) => known.has(id));
+  for (const look of Object.values(customization.bikes)) look.stickers = look.stickers.filter((p) => known.has(p.id));
 }
 
-export function canCustomizeBike(bike: { id?: string; vType?: string } | null | undefined): boolean {
-  if (!bike) return false;
-  if (isWalkerBike(bike) || isQuteBody(bike.vType) || isYuraType(bike.vType)) return false;
-  return true;
+/** Наклейки, фары и шины есть только у мотоциклов: не у Qute и не у пешего. */
+export function canCustomizeBike(bike: Pick<BikeStats, 'id' | 'vType'>): boolean {
+  return !isWalkerBike(bike) && !isQuteBody(bike.vType);
 }

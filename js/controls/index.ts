@@ -17,24 +17,27 @@
  *   mode.ts  — смена режима, чувствительность, инверсия
  *   frame.ts — кадр
  * ========================================================================= */
+
+import { clamp } from '../engine/math.js';
+import { Calibration } from '../engine/save/schemas.js';
 import { G } from '../state.js';
+import { readSave } from '../storage.js';
 import {
   CALIBRATION_KEY,
   INVERT_KEY,
   MODE_KEY,
-  SENSITIVITY_KEY,
   readStorage,
+  SENSITIVITY_KEY,
   screenOrientationAngle,
   tiltAxisForAngle,
   writeStorage,
 } from './axis.js';
-import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
-import { syncControlUi } from './ui.js';
 import { bindKeyboard } from './keyboard.js';
-import { bindTouch } from './touch.js';
-import { bindZones } from './zones.js';
-import { clamp } from '../engine/math.js';
 import { tilt } from './state.js';
+import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
+import { bindTouch } from './touch.js';
+import { syncControlUi } from './ui.js';
+import { bindZones } from './zones.js';
 
 export function initControls(): void {
   /* ---------- Состояние и загрузка настроек ---------- */
@@ -66,25 +69,7 @@ export function initControls(): void {
   }
   tilt.invert = readStorage(INVERT_KEY) === '1';
 
-  const storedCalibration = readStorage(CALIBRATION_KEY);
-  if (storedCalibration) {
-    try {
-      const parsed = JSON.parse(storedCalibration) as Record<string, unknown> | null;
-      if (parsed && Number.isFinite(Number(parsed.gamma))) {
-        tilt.calibration = {
-          beta: Number(parsed.beta) || 0,
-          gamma: Number(parsed.gamma) || 0,
-          calibratedAt: Number(parsed.calibratedAt) || 0,
-          // У старых сохранений axis нет: такую калибровку пересчитаем
-          // автоматически при первом запуске наклона.
-          axis: parsed.axis === 'beta' || parsed.axis === 'gamma' ? parsed.axis : '',
-          angle: Number.isFinite(Number(parsed.angle)) ? Number(parsed.angle) : 0,
-        };
-      }
-    } catch {
-      tilt.calibration = { beta: 0, gamma: 0, calibratedAt: 0, axis: '', angle: 0 };
-    }
-  }
+  tilt.calibration = readSave(CALIBRATION_KEY, Calibration, null);
 
   bindKeyboard();
   bindTouch();

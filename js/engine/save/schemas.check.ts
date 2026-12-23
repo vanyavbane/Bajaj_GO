@@ -1,7 +1,7 @@
 /** Проверки схем сохранений и миграций — без браузера. */
 import { assert } from '../check.ts';
 import { CURRENT_SAVE_VERSION, type Migration, migrateSave, SAVE_VERSION_KEY, type SaveStore } from './migrations.ts';
-import { BikeTuning, checkSave, Order, OwnedBikes, Wear } from './schemas.ts';
+import { BikeTuning, CustomizationSave, checkSave, Order, OwnedBikes, Wear } from './schemas.ts';
 
 // Схемы: хорошие данные проходят, битые — нет, умолчания подставляются.
 assert(checkSave(OwnedBikes, ['boxer100es', 'ns125']).ok, 'список мотоциклов проходит');
@@ -91,3 +91,36 @@ migrateSave(veteran);
 const veteranStats = JSON.parse(veteran.data.bajajGO_playerStats);
 assert(veteranStats.rampChoices === 7 && veteranStats.bikesBought === 2, 'съезды и покупки восстановлены');
 assert(veteranStats.chirks === 3 && !('forkLeftChoices' in veteranStats), 'остальная статистика цела');
+
+// Наклейки: сезонные и уже наклеенные попадают в один список купленных, перенос места не отмечен сделанным.
+const stickers = memoryStore({
+  bajajGO_colors: '{}',
+  bajajGO_customization: JSON.stringify({
+    ownedStickers: ['heart'],
+    bikeCustomization: { ns125: { stickers: [{ id: 'city' }, null] }, ns200: { sticker: 'forest' }, qute: null },
+  }),
+  bajajGO_seasonPass: JSON.stringify({
+    distanceM: 6100,
+    claimed: ['0-1'],
+    unlockedCosmetics: ['sp_neon_star', 'heart'],
+  }),
+});
+migrateSave(stickers);
+const glued = JSON.parse(stickers.data.bajajGO_customization);
+assert(glued.ownedStickers.join() === 'heart,sp_neon_star,city,forest', 'купленные: свои, сезонные, наклеенные');
+assert(!('placeVersion' in glued), 'старые наклейки ещё ждут переноса');
+const season = JSON.parse(stickers.data.bajajGO_seasonPass);
+assert(season.level === 3 && season.claimed['0-1'] === true, 'первый сезон: 6100 м — третий уровень, награда забрана');
+assert(!('unlockedCosmetics' in season), 'второго списка наклеек больше нет');
+const current = memoryStore({ bajajGO_seasonPass: JSON.stringify({ version: 2, level: 4, progressM: 70 }) });
+migrateSave(current);
+assert(JSON.parse(current.data.bajajGO_seasonPass).progressM === 70, 'текущий сезон не сбрасывается');
+
+const look = checkSave(CustomizationSave, {
+  bikeCustomization: {
+    ns125: { color: -5, tires: 7, stickers: [{ id: 'city' }, { uid: 'a', id: 'city', x: 1, y: 1, z: 1 }] },
+  },
+});
+assert(look.ok && look.value.bikeCustomization.ns125.stickers.length === 1, 'битая наклейка выпадает одна');
+assert(look.ok && look.value.bikeCustomization.ns125.tires === 'road', 'битые шины — обычные');
+assert(look.ok && look.value.bikeCustomization.ns125.color === null, 'битый цвет — заводской');

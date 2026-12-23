@@ -6,11 +6,11 @@
  * и уход возвращают прежнюю расстановку.
  * ========================================================================= */
 import {
-  type ChoiceCard,
-  type Html,
   button,
+  type ChoiceCard,
   chip,
   choiceGrid,
+  type Html,
   html,
   icon,
   nothing,
@@ -18,41 +18,47 @@ import {
   tabs,
   tag,
 } from '@bajajgo/design';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { ownedBikes } from '../catalog.js';
+import { bikeCatalog } from '../catalogData.js';
+import { applyBikeCustomization } from '../customization/apply.js';
 import {
   CUSTOM_COLORS,
   EXHAUST_OPTIONS,
   HEADLIGHT_OPTIONS,
   SEASON_COLORS,
   SMOKE_COLORS,
-  STICKERS,
   STICKER_LIMIT,
   STICKER_PRICE,
+  STICKERS,
+  type StickerOption,
   TIRE_OPTIONS,
+} from '../customization/catalog.js';
+import {
   addBikeSticker,
-  applyBikeCustomization,
   beginStickerEdit,
   cancelStickerEdit,
-  getSelectedStickerUid,
-  getStickerPlacements,
-  isCustomizationUnlocked,
-  isStickerOwned,
-  purchaseSticker,
   removeBikeSticker,
   saveStickerEdit,
   selectBikeSticker,
-  stickerDataUrl,
+  selectedStickerUid,
+  stickerPlacements,
+} from '../customization/stickerEdit.js';
+import {
+  getBikeCustomization,
+  isCustomizationUnlocked,
+  isStickerOwned,
+  purchaseSticker,
+  setBikeCustomization,
+  type Unlockable,
   unlockLabel,
-} from '../customization/index.js';
+} from '../customization/store.js';
+import { stickerDataUrl } from '../customization/textures.js';
 import { rubles } from '../engine/economy/money.js';
-import type { BikeCustomization, StickerPlacement } from '../game-state.d.ts';
+import type { BikeCustomization, StickerPlacement } from '../engine/save/schemas.js';
+import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { G } from '../state.js';
 import { showPage } from './screen.js';
-import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
-import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
-import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
-import { ownedBikes } from '../catalog.js';
-import { bikeCatalog } from '../catalogData.js';
-import { SEASON_PASS_ACTIVE } from '../customization/catalog.js';
 
 type CustomTab = 'color' | 'sticker' | 'exhaust' | 'headlight' | 'tires';
 
@@ -64,7 +70,7 @@ const TAB_ITEMS: [CustomTab, string][] = [
   ['tires', 'Шины'],
 ];
 
-const STICKER_GROUPS: readonly [string, string][] = [
+const STICKER_GROUPS: readonly [string, StickerOption['group']][] = [
   ['Наклейки', 'basic'],
   ['Биомы', 'biome'],
   ['Слоганы', 'slogan'],
@@ -83,12 +89,10 @@ const parseHex = (value: string) => Number.parseInt(value.slice(1), 16) & 0xffff
 const glyphPreview = (glyph: string, tone: string | null, unlocked: boolean) =>
   html`<span class="customize-art"><span class="customize-glyph" style=${tone ? `color:${tone}` : nothing}>${icon(glyph)}</span>${lockBadge(unlocked)}</span>`;
 
-/** Сезонная палитра: свотчи и пипетка. Без пропуска всё показывается закрытым. */
+/** Расширенная палитра: свотчи и пипетка. */
 function seasonPalette(currentHex: number | null, onPick: (hex: number) => void): Html {
-  const unlocked = SEASON_PASS_ACTIVE;
-  const activeHex = currentHex === null ? null : currentHex & 0xffffff;
-  const known = [...CUSTOM_COLORS, ...SEASON_COLORS].some((c) => c.hex === activeHex);
-  const customHex = activeHex !== null && !known ? activeHex : null;
+  const known = [...CUSTOM_COLORS, ...SEASON_COLORS].some((c) => c.hex === currentHex);
+  const customHex = known ? null : currentHex;
   const pickerValue = customHex !== null ? colorCss(customHex) : '#7a5cff';
   const pick = (event: Event) => {
     if (event.currentTarget instanceof HTMLInputElement) onPick(parseHex(event.currentTarget.value));
@@ -96,27 +100,26 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
   return html`<fieldset class="ds-choices customize-palette">
     <legend class="ds-choice-title">Своя палитра</legend>
     <p class="customize-palette-status">${tag('Сезонный пропуск', 'warm')}
-      <span>${unlocked ? 'Любой оттенок и расширенный набор цветов.' : 'Палитра откроется вместе с пропуском.'}</span>
+      <span>Любой оттенок и расширенный набор цветов.</span>
     </p>
     <div class="ds-swatches" role="group" aria-label="Сезонная палитра">
       ${SEASON_COLORS.map((opt) =>
         swatch({
-          color: colorCss(opt.hex ?? 0),
-          title: `${opt.name}${unlocked ? '' : ' · Сезонный пропуск'}`,
-          on: activeHex === opt.hex,
-          locked: !unlocked,
-          onClick: () => onPick(opt.hex ?? 0),
+          color: colorCss(opt.hex),
+          title: opt.name,
+          on: currentHex === opt.hex,
+          onClick: () => onPick(opt.hex),
         })
       )}
     </div>
-    <label class="customize-picker ${unlocked ? '' : 'is-locked'}">
-      <input type="color" .value=${pickerValue} ?disabled=${!unlocked} aria-label="Выбрать любой цвет" @change=${pick} />
+    <label class="customize-picker">
+      <input type="color" .value=${pickerValue} aria-label="Выбрать любой цвет" @change=${pick} />
       <span class="customize-picker-label">${customHex !== null ? `Свой цвет: ${pickerValue}` : 'Выбрать любой цвет'}</span>
     </label>
   </fieldset>`;
 }
 
-function cards<T extends Parameters<typeof isCustomizationUnlocked>[0] & { id: string; name: string; desc?: string }>(
+function cards<T extends Unlockable & { name: string; desc?: string }>(
   list: readonly T[],
   activeId: string,
   preview: (opt: T, unlocked: boolean) => Html,
@@ -137,20 +140,17 @@ function cards<T extends Parameters<typeof isCustomizationUnlocked>[0] & { id: s
 
 function stickerGroup(
   title: string,
-  group: string,
-  placements: StickerPlacement[],
+  group: StickerOption['group'],
+  placements: readonly StickerPlacement[],
   selectedId: string,
-  onPick: (id: string) => void
+  onPick: (opt: StickerOption) => void
 ): Html {
-  const visible = STICKERS.filter(
-    (s) => s.id !== 'none' && (s.group || 'basic') === group && (isCustomizationUnlocked(s) || !s.unlock)
-  );
+  const visible = STICKERS.filter((s) => s.group === group && isCustomizationUnlocked(s));
   if (!visible.length) return '';
   return choiceGrid(
     title,
     visible.map((opt) => {
-      const unlocked = isCustomizationUnlocked(opt);
-      const owned = isStickerOwned(opt.id);
+      const owned = isStickerOwned(opt);
       const count = placements.filter((item) => item.id === opt.id).length;
       const src = stickerDataUrl(opt.id, 96);
       const art = src
@@ -158,24 +158,17 @@ function stickerGroup(
         : html`<span class="customize-glyph">${icon('x-lg')}</span>`;
       return {
         on: owned && opt.id === selectedId,
-        disabled: !unlocked,
         label: opt.name,
-        detail: !unlocked
-          ? unlockLabel(opt)
-          : !owned
-            ? `Купить за ${rubles(STICKER_PRICE)}`
-            : count
-              ? `На мотоцикле: ${count}`
-              : 'Куплено',
-        preview: html`<span class="customize-art">${art}${lockBadge(unlocked)}</span>`,
-        onClick: () => onPick(opt.id),
+        detail: !owned ? `Купить за ${rubles(STICKER_PRICE)}` : count ? `На мотоцикле: ${count}` : 'Есть',
+        preview: html`<span class="customize-art">${art}</span>`,
+        onClick: () => onPick(opt),
       };
     })
   );
 }
 
 function selectedStickerPanel(
-  placements: StickerPlacement[],
+  placements: readonly StickerPlacement[],
   selected: StickerPlacement | undefined,
   rerender: () => void
 ): Html {
@@ -203,23 +196,13 @@ function selectedStickerPanel(
 }
 
 /** Ставит наклейку, при необходимости покупая её. Возвращает, что пошло не так, или ''. */
-function addSticker(bikeId: string, stickerId: string): string {
-  const opt = STICKERS.find((item) => item.id === stickerId);
-  if (!opt || opt.id === 'none') return '';
-  if (!isCustomizationUnlocked(opt)) return unlockLabel(opt);
-  const limit = `Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`;
-  if (getStickerPlacements(bikeId).length >= STICKER_LIMIT) return limit;
-  if (!isStickerOwned(opt.id)) {
-    const res = purchaseSticker(opt.id);
-    if (!res.ok) {
-      return res.reason === 'money'
-        ? `Недостаточно средств. Нужно ${rubles(STICKER_PRICE)}.`
-        : 'Наклейка пока недоступна.';
-    }
+function addSticker(bikeId: string, opt: StickerOption): string {
+  if (stickerPlacements(bikeId).length >= STICKER_LIMIT) return `Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`;
+  if (!isStickerOwned(opt) && !purchaseSticker(opt.id)) {
+    return `Недостаточно средств. Нужно ${rubles(STICKER_PRICE)}.`;
   }
-  const added = addBikeSticker(opt.id);
-  if (added.ok) return '';
-  return added.reason === 'limit' ? limit : 'Не удалось добавить наклейку.';
+  addBikeSticker(opt.id);
+  return '';
 }
 
 export function renderBikeCustomization(
@@ -236,9 +219,9 @@ export function renderBikeCustomization(
   setPreviewBike(bike.id);
   beginStickerEdit(bike.id);
 
-  const current: BikeCustomization = getBikeCustomization(bike.id);
-  const placements = getStickerPlacements(bike.id);
-  const selectedUid = getSelectedStickerUid();
+  const current = getBikeCustomization(bike.id);
+  const placements = stickerPlacements(bike.id);
+  const selectedUid = selectedStickerUid();
   const selected = placements.find((item) => item.uid === selectedUid);
   const activeColorId =
     current.color === null ? 'default' : (CUSTOM_COLORS.find((c) => c.hex === current.color)?.id ?? '__custom__');
@@ -251,15 +234,14 @@ export function renderBikeCustomization(
   };
   const commit = (patch: Partial<BikeCustomization>) => {
     setBikeCustomization(bike.id, patch);
-    saveBikeCustomization();
     if (bike.id === G.selectedBikeId) {
-      applyBikeCustomization(bike.id);
+      applyBikeCustomization();
       syncVehicleAndCameraVisibility(true);
     }
     rerender();
   };
-  const pickSticker = (id: string) => {
-    message = addSticker(bike.id, id);
+  const pickSticker = (opt: StickerOption) => {
+    message = addSticker(bike.id, opt);
     rerender();
   };
 
@@ -301,8 +283,6 @@ export function renderBikeCustomization(
           (opt) => commit({ smokeColor: opt.id })
         )
       ),
-      html`<p class="customize-hint">${SEASON_PASS_ACTIVE ? 'Цветной дым активен: сезонный пропуск получен.' : 'Цвет дыма открывается с сезонным пропуском.'}</p>`,
-      SEASON_PASS_ACTIVE ? '' : tag('Сезонный пропуск', 'warm'),
     ],
     headlight: choiceGrid(
       'Фары',

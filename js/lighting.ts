@@ -1,18 +1,18 @@
 import * as THREE from 'three';
+import { bikeSpotLights } from './bike.js';
+import { stick } from './controls/state.js';
+import { type PlayerHeadlight, playerHeadlight } from './customization/apply.js';
+import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
+import { smoothstep } from './engine/math.js';
+import { highBeamOn } from './highbeam.js';
+import { tailLightBrakeMat } from './models/playerMaterials.js';
 import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from './models/vehicles/kit.js';
+import { shadowQuality } from './render/graphicsState.js';
+import { playerInTunnel } from './roads/roof.js';
+import { lampHeadMat, windowLitMat } from './roadside/models.js';
+import { moonBody, setNightGlowLevel, sunBody, sunLight } from './sky.js';
 import { G } from './state.js';
 import { weather } from './weather.js';
-import { smoothstep } from './engine/math.js';
-import { headlightBeam, headlightGlowScale, headlightVersion } from './customization/index.js';
-import { bikeSpotLights } from './bike.js';
-import { tailLightBrakeMat } from './models/playerMaterials.js';
-import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
-import { moonBody, setNightGlowLevel, sunBody, sunLight } from './sky.js';
-import { shadowQuality } from './render/graphicsState.js';
-import { stick } from './controls/state.js';
-import { lampHeadMat, windowLitMat } from './roadside/models.js';
-import { playerInTunnel } from './roads/roof.js';
-import { highBeamOn } from './highbeam.js';
 
 /* =========================================================================
  * СВЕТ КАДРА
@@ -45,7 +45,7 @@ function applyNightLights(glow: number): void {
   fadeEmissive(lampHeadMat, 0.05, 1.5, glow);
   fadeEmissive(mkadLightMat, 0.06, 1.8, glow);
   fadeEmissive(mkadGlassMat, 0.04, 0.9, glow);
-  const headScale = headlightGlowScale || 1;
+  const headScale = playerHeadlight.glow;
   fadeEmissive(G.M.headlightMat, 0.12 * headScale, 1.55 * headScale, glow);
   fadeEmissive(G.M.drlMat, 0.45, 1.6, glow);
   fadeEmissive(G.M.amberMat, 0.16, 1.15, glow);
@@ -65,37 +65,34 @@ let beamWet = Number.NaN;
 let beamNight = Number.NaN;
 let beamHigh = false;
 let beamTunnel = false;
-let beamVersion = -1;
+let beamLamp: PlayerHeadlight | null = null;
 
 function applyHeadlights(nightGlow: number): void {
   const wet = Math.min(1, Math.max(0, weather.wet));
   const highOn = highBeamOn();
   const inTunnel = playerInTunnel;
-  const version = headlightVersion || 0;
   if (
     wet === beamWet &&
     nightGlow === beamNight &&
     highOn === beamHigh &&
     inTunnel === beamTunnel &&
-    version === beamVersion
+    playerHeadlight === beamLamp
   )
     return;
   beamWet = wet;
   beamNight = nightGlow;
   beamHigh = highOn;
   beamTunnel = inTunnel;
-  beamVersion = version;
-  const spec = headlightBeam || {};
-  const intensityMult = Number(spec.intensityMult) || 1;
-  const distanceMult = Number(spec.distanceMult) || 1;
+  beamLamp = playerHeadlight;
+  const { intensity, reach, beamColor } = playerHeadlight;
   const beam = inTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * nightGlow;
   const wetBoost = 1 + 0.45 * wet * nightGlow;
   const high = highOn ? 3.8 : 1;
-  const distance = (highOn ? 135 : 92) * distanceMult;
+  const distance = (highOn ? 135 : 92) * reach;
   for (const sp of bikeSpotLights) {
-    sp.intensity = beam * wetBoost * high * BEAM_SCALE * intensityMult;
+    sp.intensity = beam * wetBoost * high * BEAM_SCALE * intensity;
     sp.distance = distance;
-    if (typeof spec.color === 'number') sp.color.setHex(spec.color);
+    sp.color.setHex(beamColor);
   }
 }
 
@@ -163,17 +160,16 @@ function aimSunAtPlayer(): void {
 
 let litGlow = -1;
 let litBrake = false;
-let litHeadVersion = -1;
+let litLamp: PlayerHeadlight | null = null;
 
 export function updateFrameLighting(): void {
   const nightGlow = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
   setNightGlowLevel(nightGlow);
   const braking = G.keys.brake || stick.brake;
-  const headVersion = headlightVersion || 0;
-  if (nightGlow !== litGlow || braking !== litBrake || headVersion !== litHeadVersion) {
+  if (nightGlow !== litGlow || braking !== litBrake || playerHeadlight !== litLamp) {
     litGlow = nightGlow;
     litBrake = braking;
-    litHeadVersion = headVersion;
+    litLamp = playerHeadlight;
     applyNightLights(nightGlow);
   }
   applyHeadlights(nightGlow);

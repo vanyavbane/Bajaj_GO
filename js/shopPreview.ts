@@ -1,30 +1,29 @@
 import * as THREE from 'three';
+import { dressPlayerVehicle } from './bike.js';
+import { syncVehicleAndCameraVisibility } from './camera/follow.js';
+import { selectedBike } from './catalog.js';
+import { bikeCatalog } from './catalogData.js';
+import { headlightOption, tireOption } from './customization/catalog.js';
 import {
   cancelStickerEdit,
-  getSelectedStickerUid,
-  getStickerPlacements,
-  getTreadTexture,
-  headlightOption,
   isStickerEditing,
   moveBikeSticker,
   selectBikeSticker,
+  selectedStickerUid,
   setPreviewStickerGroup,
-  syncStickerGroup,
-  tireOption,
-} from './customization/index.js';
+  showStickers,
+} from './customization/stickerEdit.js';
+import { canCustomizeBike, getBikeCustomization } from './customization/store.js';
+import { getTreadTexture } from './customization/textures.js';
 import { bikePaint, isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
-import type { BikeCustomization, BikeStats } from './game-state.d.ts';
-import { G } from './state.js';
-import { selectedBike } from './catalog.js';
-import { bikeCatalog } from './catalogData.js';
-import { getBikeCustomization } from './customization/store.js';
-import { dressPlayerVehicle } from './bike.js';
-import { repaint } from './render/livePaint.js';
-import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
+import type { BikeCustomization } from './engine/save/schemas.js';
+import type { BikeStats } from './game-state.d.ts';
 import { bikeChassisGroup, bikeThirdPersonRider, showThirdPersonBike } from './models/motorcycle/index.js';
-import { syncVehicleAndCameraVisibility } from './camera/follow.js';
+import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
 import { quteExteriorGroup, yuraTuningGroup } from './models/qute.js';
+import { repaint } from './render/livePaint.js';
+import { G } from './state.js';
 
 export let shopPreviewActive = false;
 
@@ -100,7 +99,7 @@ function isVisibleInPreview(obj: THREE.Object3D, root: THREE.Object3D): boolean 
 }
 
 function placeStickerAtHit(hit: THREE.Intersection<THREE.Mesh>, stickerGroup: THREE.Group): void {
-  const uid = getSelectedStickerUid();
+  const uid = selectedStickerUid();
   if (!uid || !hit.face || !stickerGroup.parent) return;
   const parent = stickerGroup.parent;
   parent.updateWorldMatrix(true, false);
@@ -113,7 +112,7 @@ function placeStickerAtHit(hit: THREE.Intersection<THREE.Mesh>, stickerGroup: TH
   const parentQuat = new THREE.Quaternion();
   parent.getWorldQuaternion(parentQuat);
   normal.applyQuaternion(parentQuat.invert()).normalize();
-  moveBikeSticker(uid, local.x, local.y, local.z, normal.x, normal.y, normal.z);
+  moveBikeSticker(uid, local, normal);
 }
 
 /* Витрина магазина: отдельная мини-сцена на своём WebGLRenderer, создаётся при первом открытии. */
@@ -136,12 +135,6 @@ let dragging = false;
 let dragPointerId: number | null = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-
-const syncPreviewStickers = () => {
-  if (!previewStickerGroup) return;
-  const bikeId = previewBikeId || G.selectedBikeId;
-  syncStickerGroup(previewStickerGroup, getStickerPlacements(bikeId), bikeId, getSelectedStickerUid());
-};
 
 function pointerNdc(event: PointerEvent): boolean {
   const rect = renderer?.domElement.getBoundingClientRect();
@@ -189,7 +182,7 @@ function onPointerDown(event: PointerEvent): void {
       return;
     }
   }
-  if (!getSelectedStickerUid()) return;
+  if (!selectedStickerUid()) return;
   const hit = pickBody();
   if (hit) {
     placeStickerAtHit(hit, previewStickerGroup);
@@ -235,11 +228,10 @@ function ensureRenderer(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
-function rebuild(bike: BikeStats, color: number, customization: BikeCustomization | null): void {
+function rebuild(bike: BikeStats, color: number, cfg: Readonly<BikeCustomization>): void {
   const view = (ps ??= createPreviewScene());
   const root = cloneVehicle(bike);
-  const cfg = customization || { sticker: 'none', headlight: 'halogen', tires: 'road' };
-  const customizable = !isWalkerBike(bike) && !isQuteBody(bike.vType);
+  const customizable = canCustomizeBike(bike);
 
   view.tank.color.setHex(color);
   view.accent.color.setHex(bike.accent);
@@ -272,8 +264,7 @@ function rebuild(bike: BikeStats, color: number, customization: BikeCustomizatio
 
   const stickers = customizable ? root.getObjectByName('bikeStickers') : null;
   previewStickerGroup = stickers instanceof THREE.Group ? stickers : null;
-  setPreviewStickerGroup(previewStickerGroup);
-  if (previewStickerGroup) syncPreviewStickers();
+  setPreviewStickerGroup(previewStickerGroup, bike.id);
 
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
@@ -295,21 +286,21 @@ export function openShopPreview(bikeId: string): void {
   const bike = bikeCatalog.find((b) => b.id === bikeId) || selectedBike();
   const customization = getBikeCustomization(bike.id);
   const color = bikePaint(bike, customization);
-  const key = `${bike.id}:${color}:${customization?.headlight ?? 'halogen'}:${customization?.tires ?? 'road'}`;
+  const key = `${bike.id}:${color}:${customization.headlight}:${customization.tires}`;
   shopPreviewActive = true;
   previewBikeId = bike.id;
   ps ??= createPreviewScene();
   if (key !== builtKey) {
     builtKey = key;
     rebuild(bike, color, customization);
-  } else syncPreviewStickers();
+  } else showStickers(bike.id);
 }
 
 export function closeShopPreview(): void {
   cancelStickerEdit();
   shopPreviewActive = false;
   previewBikeId = null;
-  setPreviewStickerGroup(null);
+  setPreviewStickerGroup(null, G.selectedBikeId);
   previewStickerGroup = null;
   previewRoot = null;
   dragging = false;

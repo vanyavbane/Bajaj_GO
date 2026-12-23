@@ -3,41 +3,30 @@
  * -------------------------------------------------------------------------
  * Покупка, выбор, тюнинг и покраска; предпросмотр мотоцикла на сцене.
  * ========================================================================= */
-import { type Html, button, chip, html, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
-import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
-import { bikePaint } from '../engine/ride/vehicle.js';
-import { WALKER_ID, isWalkerBike } from '../engine/ride/walker.js';
-import { canCustomizeBike } from '../customization/index.js';
-import { G } from '../state.js';
-import { renderBikeCustomization } from './customizeBike.js';
-import { showPage } from './screen.js';
-import { levelOf, playerStats, track } from '../playerStats.js';
-import { getBikeMileage } from '../mileage.js';
+import { button, chip, type Html, html, selectRow, stats, swatch, swatchRow, tag } from '@bajajgo/design';
+import { playSfx } from '../audio/sfx.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
-import { getBikeCustomization, saveBikeCustomization, setBikeCustomization } from '../customization/store.js';
-import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { canCustomizeBike, getBikeCustomization, setBikeCustomization } from '../customization/store.js';
+import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
+import { bikePaint } from '../engine/ride/vehicle.js';
+import { isWalkerBike, WALKER_ID } from '../engine/ride/walker.js';
+import { getBikeMileage } from '../mileage.js';
+import { levelOf, playerStats, track } from '../playerStats.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
+import type { BikeStats } from '../game-state.d.ts';
+import { G } from '../state.js';
 import { pay } from '../wallet.js';
-import { playSfx } from '../audio/sfx.js';
-
-interface ShopBike {
-  id: string;
-  name: string;
-  typeLabel: string;
-  maxSpeed: number;
-  price: number;
-  color: number;
-  shopAfter?: string;
-  swatches?: Array<{ hex: number; name: string }>;
-}
+import { renderBikeCustomization } from './customizeBike.js';
+import { showPage } from './screen.js';
 
 /**
  * От самой медленной машины к самой быстрой, при равной скорости — дешёвая
  * раньше, затем по названию. Модель с shopAfter стоит сразу под указанной.
  */
-function shopOrder(): ShopBike[] {
-  const catalog: readonly ShopBike[] = bikeCatalog;
+function shopOrder(): BikeStats[] {
+  const catalog: readonly BikeStats[] = bikeCatalog;
   const sorted = catalog
     .filter((b) => !b.shopAfter)
     .sort((a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru'));
@@ -45,7 +34,7 @@ function shopOrder(): ShopBike[] {
 }
 
 /** Чего не хватает, чтобы мотоцикл открылся; пустая строка — открыт. */
-function lockReason(bike: ShopBike): string {
+function lockReason(bike: BikeStats): string {
   if (bike.id === 'dominar1000' && playerStats.maxSpeedKmh < 175) return 'Достигните 175 км/ч для разблокировки';
   if (bike.id === 'qute_yura' && levelOf('courier') < 4) {
     return 'Достигните 4 уровня «Успешный курьер»';
@@ -54,7 +43,7 @@ function lockReason(bike: ShopBike): string {
   return '';
 }
 
-function priceTag(bike: ShopBike, locked: boolean, warm: boolean): Html {
+function priceTag(bike: BikeStats, locked: boolean, warm: boolean): Html {
   if (locked) return tag('Закрыт', 'warn');
   return tag(bike.price === 0 ? 'Бесплатно' : rubles(bike.price), warm ? 'warm' : 'plain');
 }
@@ -66,7 +55,7 @@ function selectBike(id: string): void {
   syncVehicleAndCameraVisibility(true);
 }
 
-function buyBike(bike: ShopBike): void {
+function buyBike(bike: BikeStats): void {
   if (ownedBikes.includes(bike.id) || !pay(bike.price)) return;
   ownedBikes.push(bike.id);
   playSfx('purchase');
@@ -76,11 +65,10 @@ function buyBike(bike: ShopBike): void {
 
 function repaintBike(id: string, hex: number): void {
   setBikeCustomization(id, { color: hex });
-  saveBikeCustomization();
   syncVehicleAndCameraVisibility(true);
 }
 
-function bikeRow(bike: ShopBike, on: boolean, onClick: () => void): Html {
+function bikeRow(bike: BikeStats, on: boolean, onClick: () => void): Html {
   const owned = ownedBikes.includes(bike.id);
   const locked = lockReason(bike) !== '';
   let side: Html;
@@ -98,7 +86,7 @@ function bikeRow(bike: ShopBike, on: boolean, onClick: () => void): Html {
 }
 
 /** Главная кнопка карточки и строка под ней. */
-function bikeAction(bike: ShopBike, reason: string, redraw: () => void): { action: Html; status: Html } {
+function bikeAction(bike: BikeStats, reason: string, redraw: () => void): { action: Html; status: Html } {
   const primary = (label: string, onClick?: () => void, silent = false) =>
     button({ variant: 'primary', label, silent, disabled: !onClick, onClick });
   const buy = () => {
@@ -128,7 +116,7 @@ function bikeAction(bike: ShopBike, reason: string, redraw: () => void): { actio
   };
 }
 
-function bikeStats(bike: ShopBike, owned: boolean): Html {
+function bikeStats(bike: BikeStats, owned: boolean): Html {
   const eff = getBikeEffectiveStats(bike.id);
   const mileage = owned ? getBikeMileage(bike.id) : 0;
   const bonus = eff.accelBonusPct > 0 ? ` (+${eff.accelBonusPct}%)` : '';
@@ -144,7 +132,7 @@ function bikeStats(bike: ShopBike, owned: boolean): Html {
   ]);
 }
 
-function paintRow(bike: ShopBike, redraw: () => void): Html {
+function paintRow(bike: BikeStats, redraw: () => void): Html {
   if (!bike.swatches?.length) return '';
   const current = bikePaint(bike, getBikeCustomization(bike.id));
   return swatchRow(

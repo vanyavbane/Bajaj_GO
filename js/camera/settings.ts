@@ -1,7 +1,12 @@
 import { button, html, slider } from '@bajajgo/design';
 import * as THREE from 'three';
+import { selectedBike } from '../catalog.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
+import { bikeCockpitGroup, quteCockpitGroup, riderPivot } from '../models/cockpit.js';
+import { bikeThirdPersonBody, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
+import { quteExteriorGroup } from '../models/qute.js';
+import { postFx } from '../postfx/index.js';
 import { G } from '../state.js';
 import { showPage } from '../ui/screen.js';
 import {
@@ -13,10 +18,6 @@ import {
   CAM_HEIGHT_MIN,
 } from './limits.js';
 import { applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles } from './profile.js';
-import { selectedBike } from '../catalog.js';
-import { bikeCockpitGroup, quteCockpitGroup, riderPivot } from '../models/cockpit.js';
-import { bikeThirdPersonBody, riderSeat, showThirdPersonBike } from '../models/motorcycle/index.js';
-import { quteExteriorGroup } from '../models/qute.js';
 
 export let camPreviewActive = false;
 
@@ -24,11 +25,10 @@ export let camPreviewActive = false;
  * Экран «Камера · первое лицо» и маленький живой предпросмотр.
  * Профиль читает и пишет переданный объект, камеру в заезде не ведёт.
  */
-let camPreviewRenderer: THREE.WebGLRenderer | null = null;
 let camPreviewReturn: (() => void) | null = null;
-let camPreviewLastFrame = 0;
-let camPreviewW = 0;
-let camPreviewH = 0;
+/** Что уже нарисовано: профиль и размер окошка. Мир на экране настроек стоит, перерисовывать его незачем. */
+let camPreviewDrawn = '';
+let camPreviewCanvas: HTMLCanvasElement | null = null;
 let draftCamFov = CAM_FOV_DEFAULT;
 let draftCamHeight = CAM_HEIGHT_DEFAULT;
 
@@ -36,39 +36,23 @@ const prevPos = new THREE.Vector3();
 const prevRot = new THREE.Euler();
 const prevPivot = new THREE.Vector3();
 
-function ensureCamPreviewRenderer(): THREE.WebGLRenderer | null {
-  if (camPreviewRenderer) return camPreviewRenderer;
-  try {
-    camPreviewRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-    camPreviewRenderer.setPixelRatio(1);
-    camPreviewRenderer.outputColorSpace = THREE.SRGBColorSpace;
-    camPreviewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    camPreviewRenderer.shadowMap.enabled = false;
-  } catch {
-    camPreviewRenderer = null;
-  }
-  return camPreviewRenderer;
-}
-
-// Лёгкий предпросмотр: та же сцена и модели, но рендер в маленький canvas
-// с ограничением ~30 fps. Камера временно ставится в кокпит выбранной техники.
-export function renderCameraPreview(now: number): void {
-  if (now - camPreviewLastFrame < 33) return;
+/**
+ * Кадр из кокпита с черновым профилем. Рисует его основной рендер, картинка
+ * копируется в окошко: второй WebGL держал бы в памяти копию всего мира.
+ * Вызывается до кадра игры — он закрашивает экран своим изображением.
+ */
+export function renderCameraPreview(): void {
   const container = document.getElementById('cam-preview');
   if (!container) return;
   const w = Math.floor(container.clientWidth);
   const h = Math.floor(container.clientHeight);
-  if (w < 8 || h < 8) return;
-  const pr = ensureCamPreviewRenderer();
-  if (!pr) return;
-
-  camPreviewLastFrame = now;
-  if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
-  if (camPreviewW !== w || camPreviewH !== h) {
-    camPreviewW = w;
-    camPreviewH = h;
-    pr.setSize(w, h, false);
-  }
+  const key = `${w}x${h}:${draftCamFov}:${draftCamHeight}`;
+  if (w < 8 || h < 8 || key === camPreviewDrawn) return;
+  camPreviewDrawn = key;
+  const canvas = (camPreviewCanvas ??= document.createElement('canvas'));
+  if (canvas.parentElement !== container) container.appendChild(canvas);
+  canvas.width = w * devicePixelRatio;
+  canvas.height = h * devicePixelRatio;
 
   const bike = selectedBike();
   const isQute = isQuteBody(bike.vType);
@@ -80,9 +64,6 @@ export function renderCameraPreview(now: number): void {
   const prevFov = G.camera.fov;
   const prevAspect = G.camera.aspect;
   prevPivot.copy(riderPivot.position);
-  const previewHadLayer1 = G.camera.layers.isEnabled(1);
-  // Кокпит живёт на слое 1 — для предпросмотра включаем его вручную.
-  G.camera.layers.enable(1);
 
   if (G.camera.parent !== riderPivot) riderPivot.add(G.camera);
   riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
@@ -104,7 +85,7 @@ export function renderCameraPreview(now: number): void {
   riderSeat.visible = false;
   quteExteriorGroup.visible = false;
 
-  pr.render(G.scene, G.camera);
+  postFx.snapshot(canvas);
 
   bikeCockpitGroup.visible = visBikeCockpit;
   quteCockpitGroup.visible = visQuteCockpit;
@@ -118,16 +99,13 @@ export function renderCameraPreview(now: number): void {
   G.camera.rotation.copy(prevRot);
   G.camera.fov = prevFov;
   G.camera.aspect = prevAspect;
-  if (!previewHadLayer1) G.camera.layers.disable(1);
   G.camera.updateProjectionMatrix();
   G.camera.updateMatrixWorld(true);
 }
 
 function leaveCameraSettings(): void {
   camPreviewActive = false;
-  if (camPreviewRenderer && camPreviewRenderer.domElement.parentElement) {
-    camPreviewRenderer.domElement.parentElement.removeChild(camPreviewRenderer.domElement);
-  }
+  camPreviewCanvas?.remove();
   const fn = camPreviewReturn;
   camPreviewReturn = null;
   if (fn) fn();
@@ -136,7 +114,7 @@ function leaveCameraSettings(): void {
 export function renderCameraSettings(returnFn: () => void): void {
   camPreviewReturn = returnFn;
   camPreviewActive = true;
-  camPreviewLastFrame = 0;
+  camPreviewDrawn = '';
   const profile = getCamProfile(selectedBike().id);
   draftCamFov = profile.fov;
   draftCamHeight = profile.height;

@@ -5,33 +5,34 @@
  * и настройки. Остальные экраны о меню не знают: «назад» им передают.
  * ========================================================================= */
 import { button, chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
-import { devToolsEnabled } from '../dev-flag.js';
-import { rubles, runDistance } from '../engine/economy/money.js';
+import { resetAmbulance } from '../ambulance/index.js';
+import { biomeRouteText } from '../biome.js';
 import { endCrashCamera } from '../camera/crash.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { renderCameraSettings } from '../camera/settings.js';
+import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
+import { tuningCatalog } from '../catalogData.js';
 import { resetCrash } from '../crash/index.js';
+import { devToolsEnabled } from '../dev-flag.js';
+import { restoreStats as restoreEconomy } from '../economy/index.js';
+import { rubles, runDistance } from '../engine/economy/money.js';
+import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
+import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
+import { getBikeMileage } from '../mileage.js';
+import { openAchievements } from '../playerStats.js';
+import { graphicsLabel } from '../render/graphicsState.js';
+import { getSeasonPass } from '../seasonPass.js';
+import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
+import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
-import { resetAmbulance } from '../ambulance/index.js';
-import { resetWeather } from '../weather.js';
 import { leaveRun } from './runEnd.js';
+import { showScreen } from './screen.js';
 import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
-import { showScreen } from './screen.js';
 import { renderShop } from './shop.js';
-import { SEASON_PASS_LEVELS, getSeasonPass } from '../seasonPass.js';
-import { biomeRouteText } from '../biome.js';
-import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
-import { openAchievements } from '../playerStats.js';
-import { getBikeMileage } from '../mileage.js';
-import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
-import { tuningCatalog } from '../catalogData.js';
-import { restoreStats as restoreEconomy } from '../economy/index.js';
-import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
-import { renderCameraSettings } from '../camera/settings.js';
-import { closeShopPreview } from '../shopPreview.js';
-import { graphicsLabel } from '../render/graphicsState.js';
 
 declare const __BUILD_TIME__: string | undefined;
 

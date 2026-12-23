@@ -220,10 +220,3 @@ const SEASON_STICKER_BY_ID = new Map<string, SeasonSticker>(SEASON_STICKERS.map(
 export function getSeasonSticker(id: string): SeasonSticker | null {
   return SEASON_STICKER_BY_ID.get(id) || null;
 }
-
-/** Открытые наклейки сезонного пропуска (обновляет seasonPass.ts). */
-export let seasonPassUnlockedCosmetics: string[] = [];
-
-export function setSeasonPassUnlockedCosmetics(ids: string[]): void {
-  seasonPassUnlockedCosmetics = ids;
-}

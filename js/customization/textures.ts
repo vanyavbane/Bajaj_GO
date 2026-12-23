@@ -4,9 +4,9 @@
  * Отрисовка наклеек и сезонных эмблем на Canvas, кэш текстур и data URL.
  * ========================================================================= */
 import type * as THREE from 'three';
-import { type SeasonSticker, getSeasonSticker } from '../seasonCosmetics.js';
-import type { TireOption } from './catalog.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { getSeasonSticker, type SeasonSticker } from '../seasonCosmetics.js';
+import type { TireOption } from './catalog.js';
 
 const stickerTextureCache = new Map<string, THREE.CanvasTexture>();
 const treadTextureCache = new Map<TireOption['tread'], THREE.CanvasTexture>();
@@ -513,7 +513,7 @@ function drawStickerArt(ctx: Ctx, w: number, h: number, stickerId: string): void
 
 /** Превью наклейки для плитки в интерфейсе: тот же рисунок, без текстурной обёртки. */
 export function stickerDataUrl(stickerId: string, size = 96): string {
-  const key = `${stickerId || 'none'}:${size}`;
+  const key = `${stickerId}:${size}`;
   const cached = stickerDataUrlCache.get(key);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
@@ -521,7 +521,7 @@ export function stickerDataUrl(stickerId: string, size = 96): string {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
-  drawStickerArt(ctx, size, size, stickerId || 'none');
+  drawStickerArt(ctx, size, size, stickerId);
   const url = canvas.toDataURL('image/png');
   stickerDataUrlCache.set(key, url);
   return url;
