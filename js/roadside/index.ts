@@ -41,25 +41,51 @@ type Near<T> = T & { d: number };
 type Billboard = NonNullable<RoadsideSlot['billboard']>;
 type Portal = NonNullable<RoadsideSlot['portal']>;
 
-/** Своя точка с тем же номером из 24, ближайшая впереди. Сзади — только если впереди нет. */
-function nearestSite<T extends BillboardSite | PortalSite>(
+/** Точка позади дальше этого уже не нужна: её модель можно переставить вперёд. */
+const PASSED_M = 40;
+
+const seatKey = (site: { x: number; z: number }): string => `${site.x.toFixed(1)},${site.z.toFixed(1)}`;
+/** Точка, на которой модель слота стоит сейчас: свои у щитов и у порталов. */
+const boardSeats = new Map<number, string>();
+const portalSeats = new Map<number, string>();
+
+/**
+ * Раздаёт точки моделям пула. Пока точка есть и не осталась позади, модель с неё не уходит,
+ * свободные модели берут ближайшие свободные точки: щит не возникает и не пропадает
+ * перед байком, даже когда рядом достроилась другая дорога.
+ */
+function assignSites<T extends BillboardSite | PortalSite>(
   sites: Near<T>[],
-  idx: number,
+  slots: RoadsideSlot[],
+  seats: Map<number, string>,
   fx: number,
   fz: number
-): Near<T> | null {
+): Map<number, Near<T>> {
   const bike = G.bikeRoot.position;
-  let best: Near<T> | null = null;
-  let bestScore = Infinity;
-  for (const site of sites) {
-    if (site.idx !== idx) continue;
-    const ahead = (site.x - bike.x) * fx + (site.z - bike.z) * fz;
-    const score = site.d + (ahead < -40 ? SITE_VIEW_M : 0);
-    if (score >= bestScore) continue;
-    bestScore = score;
-    best = site;
+  const free = new Map<string, Near<T>>();
+  for (const site of [...sites].sort((a, b) => a.d - b.d)) {
+    if ((site.x - bike.x) * fx + (site.z - bike.z) * fz > -PASSED_M) free.set(seatKey(site), site);
   }
-  return best;
+  const taken = new Map<number, Near<T>>();
+  for (const slot of slots) {
+    const key = seats.get(slot.idx);
+    const site = key == null ? undefined : free.get(key);
+    if (key == null || !site) continue;
+    taken.set(slot.idx, site);
+    free.delete(key);
+  }
+  const waiting = free.entries();
+  for (const slot of slots) {
+    if (taken.has(slot.idx)) continue;
+    const next = waiting.next();
+    if (next.done) seats.delete(slot.idx);
+    else {
+      const [key, site] = next.value;
+      seats.set(slot.idx, key);
+      taken.set(slot.idx, site);
+    }
+  }
+  return taken;
 }
 
 /**
@@ -92,7 +118,7 @@ function seatBillboard(slot: RoadsideSlot, bb: Billboard, site: BillboardSite | 
   bb.group.position.set(site.x, site.y, site.z);
   bb.group.quaternion.copy(site.quaternion);
   const list = art.billboardIndexByBiome[site.biome] || art.billboardIndexByBiome[0];
-  const rot = site.rot + (site.metro && bb.side > 0 ? 1 : 0);
+  const rot = site.rot + (site.metro && site.side > 0 ? 1 : 0);
   const texIndex = list[((rot % list.length) + list.length) % list.length];
   paintBoard(bb, bb.faceMat, site.biome, texIndex, art.billboardTextures[texIndex], () => ({
     kind: 'billboard',
@@ -110,7 +136,7 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
   po.group.quaternion.copy(site.quaternion);
   po.group.scale.set(site.scaleX, 1, 1);
   const list = art.biomeSignTextures[site.biome] || art.biomeSignTextures[0];
-  const texIndex = site.metro ? Math.floor(slot.idx / 6) % list.length : site.rot % list.length;
+  const texIndex = site.metro ? Math.floor(site.idx / 6) % list.length : site.rot % list.length;
   paintBoard(po, po.boardMat, site.biome, texIndex, list[texIndex], () => ({
     kind: 'overhead',
     id: 'overhead-' + slot.idx,
@@ -140,9 +166,13 @@ export function updateRoadside(): void {
   const portals = sites.filter((site): site is Near<PortalSite> => site.kind === 'portal');
   const { fx, fz } = G.roads.embed(G.playerS, 0);
 
+  const withBoard = roadsideSlots.filter((slot) => slot.billboard);
+  const withPortal = roadsideSlots.filter((slot) => slot.portal);
+  const boardAt = assignSites(boards, withBoard, boardSeats, fx, fz);
+  const portalAt = assignSites(portals, withPortal, portalSeats, fx, fz);
   for (const slot of roadsideSlots) {
-    const board = slot.billboard ? nearestSite(boards, slot.idx, fx, fz) : null;
-    const portal = slot.portal ? nearestSite(portals, slot.idx, fx, fz) : null;
+    const board = boardAt.get(slot.idx) ?? null;
+    const portal = portalAt.get(slot.idx) ?? null;
     // Для рекламы слот — это место на пути: видео играет, пока щит близко.
     slot.s = G.playerS + ((board || portal)?.d ?? SITE_VIEW_M * 2);
     if (slot.billboard) seatBillboard(slot, slot.billboard, board);

@@ -95,6 +95,7 @@ export function initForestDecor(): void {
       m.compose(pos, q, scl);
       put(kind, m);
     };
+    let rng: () => number = texRandom;
     /** Ставит дерево или куст: место по правилам полосы, земля по профилю. */
     const plant = (
       s: number,
@@ -107,7 +108,8 @@ export function initForestDecor(): void {
       tiltZ: number
     ): void => {
       const k = weightAt(s);
-      if (k < 0.02) return;
+      // Опушка редеет и мельчает, но карликов нет.
+      if (rng() > k) return;
       if (!rp.decorWild(s, side, depth)) return;
       const flank = rp.flank(s, side, depth);
       if (!flank) return;
@@ -120,7 +122,7 @@ export function initForestDecor(): void {
       qTilt.setFromEuler(eul);
       q.copy(dummy.quaternion).multiply(qYaw).multiply(qTilt);
       up.copy(UP).applyQuaternion(q);
-      const sc = scale * k;
+      const sc = scale * (0.55 + 0.45 * k);
       if (type === 'birch') {
         const H = 9.0 * sc;
         add('birchTrunk', bx, by + H * 0.5, bz, sc, H, sc);
@@ -178,7 +180,7 @@ export function initForestDecor(): void {
     for (const side of [-1, 1] as const) {
       // Зерно — место начала куска в мире и сторона.
       const start = rp.road.pose(from);
-      const rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), side) * 4294967296));
+      rng = makeRandom(Math.floor(hash01(Math.round(start.x), Math.round(start.z), side) * 4294967296));
       const len = to - from;
       const cellsS = Math.ceil(len / CFG.TREE_MIN_SPACING);
       const cellsD = Math.ceil(CFG.TREE_DEPTH / CFG.TREE_MIN_SPACING);

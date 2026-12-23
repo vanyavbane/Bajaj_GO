@@ -33,7 +33,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f343d, roughness: 0.85 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xa9b3c0, roughness: 0.75 });
 
-  function createBuildingGroup(seed: number): { group: THREE.Group; reach: number } {
+  function createBuildingGroup(seed: number): { group: THREE.Group; reach: number; along: number } {
     const g = new THREE.Group();
     const w = 8 + (seed % 5) * 1.4;
     const h = 12 + (seed % 7) * 3.2;
@@ -98,8 +98,8 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     g.add(canopy);
     // Дом неподвижен: ~70 коробок склеиваются в меш на материал.
     mergeStatic(g);
-    // Козырёк торчит за фасад: габарит к дороге — половина ширины плюс этот выступ.
-    return { group: g, reach: w / 2 + 1 };
+    // За фасад торчат козырёк и эркер, эркер дальше.
+    return { group: g, reach: w / 2 + bayW, along: d / 2 + 0.8 };
   }
 
   /**
@@ -112,8 +112,9 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   ): { group: THREE.Group; faceMat: THREE.MeshStandardMaterial } {
     const g = new THREE.Group();
     for (const px of [-2.7, 2.7]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 8.0, 8), G.M.metalDark);
-      post.position.set(px, 4.0, -0.55);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 9.0, 8), G.M.metalDark);
+      // Метр уходит в землю: щит стоит поперёк откоса, и одна опора иначе висела бы.
+      post.position.set(px, 3.5, -0.55);
       post.castShadow = true;
       g.add(post);
     }

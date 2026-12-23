@@ -4,16 +4,18 @@
  * Поле: стога, мельница, амбар, силос, забор. МКАД: панельная высотка, ЛЭП,
  * двойные мачты, офисная башня, шумозащитный экран. Ставятся кусками дороги
  * по сетке SLOT_M метров s самой дороги, на каждом шаге — модель своего биома
- * с каждой стороны, если вес биома в точке есть. Номер модели — тот же номер
+ * с каждой стороны; на стыке биомов слот достаётся одному из них, по весу. Номер модели — тот же номер
  * шага по кругу из 20, что у прежних слотов. Место — fitDecor: бровка, ряд
  * домов, вода и чужая дорога (js/engine/world/decor.ts). Лопасти мельниц
  * крутятся отдельно (decor/live.ts): здесь кусок кладёт их точку.
  * ========================================================================= */
 import * as THREE from 'three';
 import { BIOMES } from '../engine/world/biomes.js';
-import type { DecorBox } from '../engine/world/decor.js';
+import { type DecorBox, cellShift } from '../engine/world/decor.js';
+import { ROADSIDE_STEP_M } from '../engine/world/overpass.js';
 import { box, cylinder } from '../geom.js';
 import { decorBuilders } from './builders.js';
+import type { roadPlace } from './place.js';
 
 export let mkadLightMat: THREE.MeshStandardMaterial;
 
@@ -21,6 +23,16 @@ export let mkadGlassMat: THREE.MeshStandardMaterial;
 
 const SLOTS = 20;
 const SLOT_M = 28;
+/** Сколько моделей у слотов поля и МКАД. */
+const FIELD_VARIANTS = 5;
+const MKAD_VARIANTS = 4;
+/**
+ * Шумозащитный экран МКАД: метры от кромки (за фонарями, перед домами), полуразмеры секции,
+ * секций в участке и доля участков, где экран есть.
+ */
+const SCREEN = { gap: 2.6, along: 9.3, across: 0.3, run: 8, share: 0.4 } as const;
+
+type RoadPlace = ReturnType<typeof roadPlace>;
 
 interface SceneryMaterials {
   hay: THREE.MeshLambertMaterial;
@@ -209,7 +221,7 @@ function buildMkadVariant(variant: number): BuiltVariant {
       addBox(g, M.mkadMetal, 0.34, 3.4, 0.34, 7.2, y + 1.7, 0);
     }
     for (const x of [-7.2, -2.6, 2.6, 7.2]) {
-      addBox(g, M.wire, 0.07, 0.07, 34, x, 27.6, 0);
+      addBox(g, M.wire, 0.07, 0.07, 18.6, x, 27.6, 0);
     }
   } else if (variant === 2) {
     // Двойные мачты освещения.
@@ -224,7 +236,7 @@ function buildMkadVariant(variant: number): BuiltVariant {
       addBox(g, M.mkadLight, 0.9, 0.16, 0.34, x + (x < 0 ? 2.1 : -2.1), 13.48, 0);
     }
     addBox(g, M.mkadMetal, 7.2, 0.2, 0.2, 0, 12.9, 0);
-  } else if (variant === 3) {
+  } else {
     // Офисная башня с рекламной полосой.
     lat = 52;
     addBox(g, M.mkadPanelLight, 20, 34, 15, 0, 17, 0);
@@ -234,17 +246,38 @@ function buildMkadVariant(variant: number): BuiltVariant {
     for (let x = -7; x <= 7; x += 3.5) {
       addBox(g, M.mkadPanel, 0.35, 30, 0.35, x, 15, 7.7);
     }
-  } else {
-    // Шумозащитный экран вдоль МКАД.
-    lat = 32;
-    addBox(g, M.mkadConcrete, 0.4, 4.4, 30, 0, 2.2, 0);
-    for (let z = -12; z <= 12; z += 6) {
-      addBox(g, M.mkadMetal, 0.55, 4.8, 0.55, 0, 2.4, z);
-    }
-    addBox(g, M.mkadGlass, 0.2, 2.4, 29.4, 0.16, 2.6, 0);
   }
 
   return { group: g, lat, spin: null };
+}
+
+/** Секция шумозащитного экрана: шаг опор 4 м, между фонарями. */
+function buildScreen(): THREE.Group {
+  const M = getMats();
+  const g = new THREE.Group();
+  addBox(g, M.mkadConcrete, 0.4, 4.4, SCREEN.along * 2, 0, 2.2, 0);
+  for (let z = -8; z <= 8; z += 4) addBox(g, M.mkadMetal, 0.55, 4.8, 0.55, 0, 2.4, z);
+  addBox(g, M.mkadGlass, 0.2, 2.4, 18, 0.16, 2.6, 0);
+  return g;
+}
+
+/**
+ * Экраны МКАД стоят у кромки перед домами, участками по SCREEN.run секций. Только слева:
+ * справа обочину занимают остановки и съезды.
+ */
+function placeScreens(rp: RoadPlace, from: number, to: number, group: THREE.Group, screen: THREE.Group): void {
+  for (let k = Math.floor(from / ROADSIDE_STEP_M); k * ROADSIDE_STEP_M < to; k++) {
+    const s = (k + 0.5) * ROADSIDE_STEP_M;
+    if (s < from || s >= to || rp.mkad(s) < 0.9) continue;
+    const run = Math.floor(k / SCREEN.run) * SCREEN.run * ROADSIDE_STEP_M;
+    if (rp.rand(run, 23) > SCREEN.share) continue;
+    const lat = rp.decorLat(s, -1, SCREEN.gap, SCREEN.across);
+    if (lat == null || !rp.vacant({ s, lat, along: SCREEN.along, across: SCREEN.across })) continue;
+    rp.occupy({ s, lat, along: SCREEN.along, across: SCREEN.across });
+    const obj = screen.clone(true);
+    rp.place(obj, s, lat, rp.ground(s, lat));
+    group.add(obj);
+  }
 }
 
 /** Габарит группы в её локальных осях, без поворота, которым она смотрит на дорогу. */
@@ -291,6 +324,14 @@ function template(biome: number, variant: number): SceneryTemplate {
   return t;
 }
 
+/** Полуразмеры модели вдоль и поперёк дороги после поворота. */
+function halfSize({ box: b, yaw }: SceneryTemplate, scale: number): { along: number; across: number } {
+  const x = Math.max(-b.minX, b.maxX) * scale;
+  const z = Math.max(-b.minZ, b.maxZ) * scale;
+  const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+  return { along: x * n + z * c, across: x * c + z * n };
+}
+
 /** Ступица мельницы с лопастями — для живого декора (decor/live.ts). */
 export function windmillHubTemplate(): THREE.Object3D {
   for (const t of templates.values()) if (t.spinMesh) return t.spinMesh;
@@ -310,24 +351,29 @@ export function initSceneryDecor(): void {
   }
 
   const hubWorld = new THREE.Vector3();
+  const screen = buildScreen();
 
   decorBuilders.push(function* ({ rp, from, to, group, sites }) {
+    placeScreens(rp, from, to, group, screen);
     for (let k = Math.ceil(from / SLOT_M); k * SLOT_M < to; k++) {
       yield;
       const i = ((k % SLOTS) + SLOTS) % SLOTS;
       for (const side of [-1, 1] as const) {
-        for (const biome of slotBiomes) {
-          const ds = (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4;
-          const s = k * SLOT_M + ds;
-          const mix = rp.mix(s);
-          const bw = (mix.from === biome ? 1 - mix.t : 0) + (mix.to === biome ? mix.t : 0);
-          if (bw <= 0.02) continue;
-          const variant = (((i * 3 + (side > 0 ? 2 : 0) + biome) % 5) + 5) % 5;
+        const mix = rp.mix(k * SLOT_M);
+        const biome = rp.rand(k * SLOT_M, side * 17) < mix.t ? mix.to : mix.from;
+        if (slotBiomes.includes(biome)) {
+          const count = BIOMES[biome]?.id === 'mkad' ? MKAD_VARIANTS : FIELD_VARIANTS;
+          const variant = (i * 3 + (side > 0 ? 2 : 0) + biome) % count;
           const t = template(biome, variant);
           const scale = BIOMES[biome]?.sceneryScale || 1;
+          const size = halfSize(t, scale);
+          const want = (((i * 7 + biome * 5 + (side > 0 ? 3 : 0)) % 9) - 4) * 1.4;
+          const s = k * SLOT_M + cellShift(want, SLOT_M, size.along);
           const extra = ((i + biome) % 3) * 2.2;
           const lat = rp.fit(s, side, t.box, t.yaw, scale, extra);
-          if (lat == null) continue;
+          const spot = { s, lat: lat ?? 0, ...size };
+          if (lat == null || !rp.vacant(spot)) continue;
+          rp.occupy(spot);
           const obj = t.group.clone(true);
           obj.scale.setScalar(scale);
           rp.place(obj, s, lat, rp.ground(s, lat), t.yaw);

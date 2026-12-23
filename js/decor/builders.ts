@@ -12,6 +12,8 @@ import type { Steps } from '../engine/steps.js';
 import type { DecorSite } from '../game-state.d.ts';
 import { mergeSteps } from '../mergeStatic.js';
 import { instanceSink } from './instanced.js';
+import { overpassFrom, overpassS } from '../engine/world/overpass.js';
+import { overpassAt } from '../roads/overpass.js';
 import { roadPlace } from './place.js';
 
 interface DecorContext {
@@ -36,6 +38,17 @@ export interface ChunkDecor {
 
 export const decorBuilders: DecorBuilder[] = [];
 
+/** Дальше этого конструкция над дорогой до куска не достаёт, метры. */
+const OVERPASS_REACH_M = 40;
+
+/** Мосты и тоннели над дорогой занимают место первыми: дома оставляют им просвет. */
+function reserveOverpasses({ rp, from, to }: DecorContext): void {
+  for (let m = overpassFrom(from - OVERPASS_REACH_M); overpassS(m) < to + OVERPASS_REACH_M; m++) {
+    const spot = overpassAt(rp.road, m);
+    if (spot) rp.occupy(spot);
+  }
+}
+
 /** Декор куска [from, to) дороги: склеенная группа (или null), точки фонарей и живого декора, экземпляры по видам. */
 export function* buildDecor(road: Road, from: number, to: number): Steps<ChunkDecor> {
   const decor = new THREE.Group();
@@ -43,6 +56,7 @@ export function* buildDecor(road: Road, from: number, to: number): Steps<ChunkDe
   decor.userData = { roadId: road.id, from, to };
   const sink = instanceSink();
   const ctx: DecorContext = { rp: roadPlace(road), from, to, group: decor, lamps: [], sites: [], put: sink.put };
+  reserveOverpasses(ctx);
   for (const build of decorBuilders) {
     const steps = build(ctx);
     if (steps) yield* steps;

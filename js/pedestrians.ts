@@ -12,7 +12,6 @@ export interface Pedestrian {
   group: THREE.Group;
   legL: THREE.Mesh;
   legR: THREE.Mesh;
-  baseScaleY: number;
   roadId: string | null;
   roadS: number;
   side: -1 | 1;
@@ -62,7 +61,6 @@ export function initPedestrians(): void {
       group: pg,
       legL,
       legR,
-      baseScaleY: scaleH,
       roadId: null,
       roadS: 0,
       side: i % 2 === 0 ? -1 : 1,
@@ -80,6 +78,8 @@ export function initPedestrians(): void {
  * видимости: ближе он возникал бы на глазах.
  */
 const PED_VIEW_M = 420;
+/** Пока тротуар уже половины, пешеходов на нём нет. */
+const PED_MIN_CITY = 0.5;
 const PED_SPAWN_M = 320;
 const PED_SPAWN_SPREAD_M = 80;
 function respawn(ped: Pedestrian): void {
@@ -119,12 +119,12 @@ export function updatePedestrians(dt: number, now: number): void {
     const cw = cityWeightOf(mix);
     // У съезда тротуара нет: справа в развязке пешеходы не ходят.
     const offWalk = road.kind === 'ramp' || (ped.side > 0 && net.inJunction(road, ped.roadS));
-    const visible = cw > 0.05 && !offWalk;
+    // На въезде в город людей меньше, а не они меньше: у каждого свой порог веса города.
+    const visible = cw > PED_MIN_CITY + (1 - PED_MIN_CITY) * ((i * 0.618) % 1) * 0.9 && !offWalk;
     ped.group.visible = visible;
     if (!visible) continue;
 
-    // Пешеходы существуют только в городе: вместе с тротуаром они
-    // подтягиваются к кромке дороги и уменьшаются при переходе.
+    // Вместе с тротуаром пешеходы подтягиваются к кромке дороги.
     const { side } = ped;
     const gap = 1.15 + ped.jitter * cw;
     const sec = road.section(ped.roadS);
@@ -137,7 +137,6 @@ export function updatePedestrians(dt: number, now: number): void {
       continue;
     }
     placeOnNetwork(ped.group, road, ped.roadS, lat, 0.11, ped.walkSpeed >= 0 ? 0 : Math.PI);
-    ped.group.scale.set(cw, ped.baseScaleY * cw, cw);
     if (ped.walkSpeed !== 0) {
       const swing = Math.sin(now * 0.008 + ped.phase) * 0.45;
       ped.legL.rotation.x = swing;

@@ -22,10 +22,11 @@ import {
   sidewalkSpan,
   walkWeight,
 } from '../engine/road/dressing.js';
+import { foldOf, foldSlope } from '../engine/road/fold.js';
 import { SPAN_MARGIN_M } from '../engine/road/junction.js';
 import type { BiomeMix, Road } from '../engine/road/road.js';
 import { chunkSamples } from '../engine/road/samples.js';
-import { quayWeight, type Slope, slopeOf } from '../engine/road/shoulder.js';
+import { JUNCTION_FLAT_M, levelled, quayWeight, slopeOf } from '../engine/road/shoulder.js';
 import type { Steps } from '../engine/steps.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 import { mergeSteps } from '../mergeStatic.js';
@@ -39,8 +40,6 @@ import { above, Strips } from './ribbon.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
-/** Ближе этого к узлу земля ровная: откос спускается к нулю, а место до соседней дороги меряется. */
-const JUNCTION_FLAT_M = 200;
 
 const EMBANKMENT = biomeIndexOf('embankment');
 
@@ -76,23 +75,15 @@ function sidewalk(strips: Strips, { road, s, side, edge, mix, free }: Verge): vo
   lay('walk', G.M.sidewalk, walk, SIDEWALK_Y_M);
 }
 
-/** В развязке трава всегда ниже асфальта (иначе лезет поверх съезда у клина) и не заходит на чужую дорогу. */
-function levelled([lip, berm, far]: Slope, roadY: number, limit: number): Slope {
-  const under = -roadY - 0.04;
-  return [
-    { lat: Math.min(lip.lat, limit), y: Math.min(lip.y, under) },
-    { lat: Math.min(berm.lat, limit), y: Math.min(berm.y, under) },
-    { lat: Math.min(far.lat, limit), y: -roadY - 0.06 },
-  ];
-}
-
 /** Откос: тот же профиль, что читает декор. */
 function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge): void {
   if (flat && free < 0.8) return;
   const half = Math.abs(edge);
   const quay = side > 0 ? quayWeight(mixWeight(mix, EMBANKMENT)) : 0;
   const natural = slopeOf(half, cityWeightOf(mix), quay);
-  const slope = flat ? levelled(natural, road.pose(s).y, half + free) : natural;
+  const slope = flat
+    ? levelled(natural, road.pose(s).y, half + free)
+    : foldSlope(natural, foldOf(road, s, side, natural));
   const [lip, berm, far] = slope.map(({ lat, y }) => above(road, s, side * lat, y));
   const lay = (key: string, inner: typeof lip, outer: typeof lip) =>
     side < 0
