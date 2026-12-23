@@ -3,10 +3,11 @@
  * -------------------------------------------------------------------------
  * Одно действие могут держать сразу несколько источников: W и ↑, клавиша и
  * экранная кнопка, два пальца в одной зоне. G.keys гаснет, только когда
- * отпустил последний. Источники — 'key:KeyW', 'btn:3', 'zone:5', 'swipe'.
+ * отпустил последний. Источники — 'key:KeyW', 'btn:3', 'zone:5', 'swipe', 'stick'.
  * ========================================================================= */
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
+import { placeStickKnob, stick } from './state.js';
 
 const held = new Map<string, DriveKey>();
 
@@ -31,8 +32,18 @@ export function releaseKind(prefix: string): void {
   for (const source of [...held.keys()]) if (source.startsWith(prefix)) release(source);
 }
 
+/** Отпустить джойстик: руль в центр, газ и тормоз сняты. */
+export function releaseStick(): void {
+  stick.pointerId = null;
+  stick.steer = 0;
+  stick.held = false;
+  release('stick');
+  placeStickKnob(0, 0);
+}
+
 /** Пауза, новый заезд, окно без фокуса: не держит никто. */
 export function releaseAll(): void {
+  releaseStick();
   held.clear();
   Object.assign(G.keys, { left: false, right: false, gas: false, brake: false });
 }

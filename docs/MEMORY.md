@@ -973,7 +973,7 @@
 - Выхлоп трафика: дымят 30% грузовиков и 10% легковых. Флаг `smokes`
   бросается при каждом рождении машины из пула (`parkedTraffic`,
   `resetTrafficVehicle`) и не меняется в течение жизни; перед переездом
-  (`hide`, `resetTrafficVehicle`, `seedOffRoute`) частицы машины отпускаются.
+  (`hide`, `resetTrafficVehicle`, `respawnAhead`) частицы машины отпускаются.
   - Правила и все параметры — `js/engine/traffic/exhaust.ts`: доли 0.30/0.10,
     к грузовикам отнесены `kamaz`, `truck`, `bus`, `gazelle_flatbed`,
     `gazelle_van`; пул 220 частиц, жизнь 0.85–1.55 с, интервал 0.11–0.20 с,

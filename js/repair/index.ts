@@ -13,7 +13,7 @@ import { exitPool } from '../economy/stops/models.js';
 import { G } from '../state.js';
 import { type RepairModel, buildRepairModel } from './site.js';
 import { runStream } from '../engine/random.js';
-import { pushEvent } from '../effects.js';
+import { pushEvent } from '../effects/feed.js';
 import { selectedBike } from '../catalog.js';
 import { handleAccident } from '../economy/accident.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';

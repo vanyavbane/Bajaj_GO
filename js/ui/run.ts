@@ -17,7 +17,7 @@ import { hideScreen } from './screen.js';
 import { freshSeed, seedRun } from '../engine/random.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
 import { resetProgress, saveProgress } from '../progress.js';
-import { clearFeed } from '../effects.js';
+import { clearFeed } from '../effects/feed.js';
 import { selectedBike } from '../catalog.js';
 import { startTiltSession } from '../controls/mode.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';

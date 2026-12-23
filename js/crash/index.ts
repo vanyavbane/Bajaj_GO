@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { bikeSpotLights } from '../bike.js';
 import { selectedBike } from '../catalog.js';
-import { spawnImpactParticles } from '../effects.js';
+import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';

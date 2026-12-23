@@ -29,7 +29,7 @@ import { weather } from '../weather.js';
 import { tickEconomy } from '../economy/index.js';
 import { LIMP_MAX_SPEED } from '../economy/catalog.js';
 import { clamp, lerp } from '../engine/math.js';
-import { ROAD_EDGE, roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
+import { roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
 import { biomeTransition } from '../biomeState.js';
 import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
@@ -76,15 +76,14 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
 
   const { profile } = stats;
   const isWalker = profile.kind === 'walker';
-  const stickDrive = G.controlMode === 'stick';
   const step: RideStep = {
     dt,
     bike,
     stats,
     profile,
     isWalker,
-    gas: G.keys.gas || (stickDrive && stick.gas),
-    brake: G.keys.brake || (stickDrive && stick.brake),
+    gas: G.keys.gas,
+    brake: G.keys.brake,
   };
 
   const prevSpeed = G.speed;
@@ -97,7 +96,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   advanceStunt(step, 0);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
-  steer(dt, stats, profile, stepped.accelDelta);
+  steer(step, contact, stepped.accelDelta);
   G.suspension = isWalker
     ? initialSuspensionState()
     : stepSuspension(G.suspension, dt, {
@@ -240,33 +239,31 @@ function walk(meters: number): void {
   bikeThirdPersonRig.applyWalk(walkerPoseTime(next.phase));
 }
 
-/** Руль: клавиши, наклон или стик; физика шасси — 2-колёсная (мото) или 4-колёсная (авто). */
-function steer(dt: number, effStats: EffectiveStats, profile: Readonly<VehicleHandlingProfile>, longAccel = 0): void {
+/** Куда просит игрок: −1…1 от наклона, стика или клавиш. */
+function steerWish(): number {
+  if (G.controlMode === 'tilt' && !stick.swipeActive) return tilt.smoothed;
+  if (stick.held) return stick.steer;
+  return (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
+}
+
+/** В трюке руль чувствует слабее или сильнее обычного. */
+function stuntSteerScale(): number {
+  if (G.stunt.mode === 'wheelie') return STUNT.WHEELIE_STEER_SENSITIVITY;
+  return G.stunt.mode === 'drift' ? STUNT.DRIFT_STEER_SENSITIVITY : 1;
+}
+
+/** Боковой снос в дрифте при полном угле, м/с². */
+const DRIFT_PUSH = 252;
+
+/** Руль: физика шасси — 2-колёсная (мото) или 4-колёсная (авто), в пределах кромок. */
+function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, longAccel: number): void {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
 
-  let steerInput =
-    G.controlMode === 'tilt' && !stick.swipeActive
-      ? tilt.smoothed
-      : G.controlMode === 'stick' && stick.held
-        ? stick.steer
-        : undefined;
-  const stuntSteerMult =
-    G.stunt.mode === 'wheelie'
-      ? STUNT.WHEELIE_STEER_SENSITIVITY
-      : G.stunt.mode === 'drift'
-        ? STUNT.DRIFT_STEER_SENSITIVITY
-        : 1;
-  if (typeof steerInput === 'number') steerInput *= stuntSteerMult;
-  else if (stuntSteerMult !== 1) {
-    const dir = (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
-    steerInput = dir * stuntSteerMult;
-  }
-
-  const steered = stepSteer(
+  const { wobbleTimer, scraped, sliding, laneOffset, lateralVelocity, steerVisual, slipDriftVel, ...body } = stepSteer(
     {
       laneOffset: G.laneOffset,
       lateralVelocity: G.lateralVelocity,
@@ -281,42 +278,32 @@ function steer(dt: number, effStats: EffectiveStats, profile: Readonly<VehicleHa
     dt,
     runMs,
     {
-      left: G.keys.left,
-      right: G.keys.right,
-      steer: steerInput,
-      gas: G.keys.gas,
-      brake: G.keys.brake,
+      steer: steerWish() * stuntSteerScale(),
+      brake,
       speed: G.speed,
       airborne: G.jumpState.airborne,
       curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
       profile,
-      wideTires: effStats.wideTires,
-      upgradedBrakes: effStats.upgradedBrakes,
-      tireGrip: (effStats.tireGripMult || 1) * (motion.worldContact ? motion.worldContact.gripMul : 1),
-      wet: motion.worldContact ? motion.worldContact.wet : weather.wet,
+      wideTires: stats.wideTires,
+      upgradedBrakes: stats.upgradedBrakes,
+      tireGrip: stats.tireGripMult * contact.gripMul,
+      wet: contact.wet,
       longAccel,
-      crosswindMs: motion.worldContact ? motion.worldContact.crosswindMs : 0,
-      roadEdge: ROAD_EDGE,
-      roadEdgeMin: roadEdgeMin,
-      roadEdgeMax: roadEdgeMax,
+      crosswindMs: contact.crosswindMs,
+      roadEdgeMin,
+      roadEdgeMax,
     }
   );
-  G.laneOffset = steered.laneOffset;
-  G.lateralVelocity = steered.lateralVelocity;
-  G.steerVisual = steered.steerVisual;
-  G.slipDriftVel = steered.slipDriftVel;
-  motion.leanAngle = steered.leanAngle;
-  motion.latAccel = steered.latAccel;
-  motion.tireSlip = steered.tireSlip;
-  motion.rearSlipAngle = steered.rearSlipAngle;
-  motion.slideTimer = steered.slideTimer;
-  motion.swayEnergy = steered.swayEnergy;
-  motion.tractionRatio = steered.tractionRatio;
-  if (steered.sliding) G.speed = Math.max(0, G.speed - (18 + steered.tireSlip * 16) * dt);
-  if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (G.steerVisual || 0.15) * 4.2;
-  G.jumpState.wobbleTimer = steered.wobbleTimer;
-  if (steered.scraped) G.speed = scrapeSpeed(G.speed, dt);
-  noteEdge(steered.scraped, dt);
+  Object.assign(motion, body);
+  G.laneOffset = laneOffset;
+  G.lateralVelocity = lateralVelocity;
+  G.steerVisual = steerVisual;
+  G.slipDriftVel = slipDriftVel;
+  G.jumpState.wobbleTimer = wobbleTimer;
+  if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (steerVisual || 0.15) * DRIFT_PUSH * dt;
+  if (sliding) G.speed = Math.max(0, G.speed - (18 + body.tireSlip * 16) * dt);
+  if (scraped) G.speed = scrapeSpeed(G.speed, dt);
+  noteEdge(scraped, dt);
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */
@@ -337,7 +324,7 @@ function score(dt: number): void {
 function stopAtMedian(prevS: number, halfPlayer: number): void {
   if (G.jumpState.airborne || medianCooldown > 0) return;
   // Пока дорога перестраивается под новый биом, медиана не роняет байк в ноль.
-  if (biomeTransition && biomeTransition.active) return;
+  if (biomeTransition?.active) return;
   let hit: { lat: number; clear: number } | null = null;
   for (let i = 0; i <= 4; i++) {
     const s = prevS + (G.playerS - prevS) * (i / 4);

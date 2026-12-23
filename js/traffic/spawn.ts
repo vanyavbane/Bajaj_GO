@@ -24,13 +24,10 @@ export const QUTE_TRAFFIC_SPEED = 50;
 const EXIT_SHARE = 0.18;
 /** Дальше этого от байка машина вне маршрута пропадает и рождается впереди. */
 export const OFF_ROUTE_KEEP_M = 420;
-/** Доля новых машин на видимом шоссе вне маршрута: шоссе B под мостом не пустое. */
-const OFF_ROUTE_SHARE = 0.25;
 /** Машину вне маршрута ставят не дальше этого от байка. */
 const OFF_ROUTE_SPAWN_M = 420;
-/** Сколько машин держать на видимых шоссе вне маршрута. */
+/** Сколько машин держать на видимых шоссе вне маршрута: шоссе B под мостом не пустое. */
 const OFF_ROUTE_CARS = 6;
-let offRouteTimer = 0;
 /** Ближе этого к другой машине своей полосы новая не рождается, метры. */
 const SPAWN_GAP_M = 14;
 /**
@@ -46,14 +43,13 @@ type TrafficCarModel = TrafficCar['model'];
 
 function carsOn(roadId: string, model: TrafficCarModel): number {
   let n = 0;
-  if (!G.trafficPool) return 0;
   for (const other of G.trafficPool) if (other.active && other.model !== model && other.roadId === roadId) n++;
   return n;
 }
 
 /** В этой полосе дороги рядом с roadS уже есть другая машина. */
 function occupied(model: TrafficCarModel, roadId: string, roadS: number, lane: RoadLane | undefined): boolean {
-  if (!lane || !G.trafficPool) return false;
+  if (!lane) return false;
   for (const other of G.trafficPool) {
     if (!other.active || other.model === model || other.roadId !== roadId) continue;
     if (Math.abs(other.lateralOffset - lane.offset) > 1.6) continue;
@@ -151,7 +147,6 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
  * Null, если такого шоссе сейчас нет.
  */
 function offRouteSpot(): { road: Road; s: number } | null {
-  if (!G.roads || !G.roads.net) return null;
   const here = G.roads.embed(G.playerS, G.laneOffset);
   const spots: Array<{ road: Road; s: number }> = [];
   for (const piece of G.roads.offRoute()) {
@@ -185,65 +180,41 @@ function parkedOnRoad(model: TrafficCarModel, road: Road, roadS0: number): Traff
   return makeTrafficCar(model, road.id, roadS, null, idx, lanes[idx]);
 }
 
-/**
- * Раз в секунду: если на видимых шоссе вне маршрута машин меньше OFF_ROUTE_CARS,
- * самая дальняя машина маршрута переезжает туда. Так шоссе B заселено к подъезду к мосту.
- */
-export function seedOffRoute(dt: number): void {
-  offRouteTimer += dt;
-  if (offRouteTimer < 1 || !G.started || G.ended) return;
-  offRouteTimer = 0;
-  const off = G.trafficPool.filter((car) => car.active && car.s == null).length;
-  if (off >= OFF_ROUTE_CARS) return;
-  let far: TrafficCar | null = null;
-  let farDist = 200;
-  for (const car of G.trafficPool) {
-    if (!car.active || car.s == null || car.motoCrash) continue;
-    const d = Math.abs(car.s - G.playerS);
-    if (d > farDist) {
-      far = car;
-      farDist = d;
-    }
-  }
-  const spot = far ? offRouteSpot() : null;
-  if (!far || !spot) return;
-  resetMotoCrash(far);
-  releaseTrafficExhaust(far);
-  Object.assign(far, parkedOnRoad(far.model, spot.road, spot.s));
-  far.model.alertSprite.visible = false;
-  far.model.root.visible = true;
+/** Машина рождается заново: от прошлой не остаётся ни падения, ни дыма, ни мигалок. */
+function rebirth(car: TrafficCar, fresh: TrafficCar): void {
+  hide(car);
+  Object.assign(car, fresh);
+  car.model.root.visible = true;
 }
 
 /**
  * Машина заново рождается на маршруте в точке одометра `newS`.
- * `lat` — встать в полосу с этим смещением (пробка у ремонта); без него полоса случайная,
- * а часть машин уходит на видимое шоссе вне маршрута.
+ * `lat` — встать в полосу с этим смещением (пробка у ремонта); без него полоса случайная.
  */
 export function resetTrafficVehicle(car: TrafficCar, newS: number, lat: number | null = null): void {
-  resetMotoCrash(car);
-  releaseTrafficExhaust(car);
-  const spot = lat == null && G.started && trafficRandom() < OFF_ROUTE_SHARE ? offRouteSpot() : null;
-  Object.assign(car, spot ? parkedOnRoad(car.model, spot.road, spot.s) : parkedTraffic(car.model, newS));
-  if (lat != null && Number.isFinite(lat)) {
-    const lanes = G.roads.net.get(car.roadId).section(car.roadS).lanes;
-    let best: RoadLane | null = null;
-    for (const lane of lanes) {
-      if (lane.direction !== 'with' || lane.aux != null) continue;
-      if (!best || Math.abs(lane.offset - lat) < Math.abs(best.offset - lat)) best = lane;
-    }
-    if (best) {
-      car.laneIdx = best.index;
-      car.targetLaneIdx = best.index;
-      car.lateralOffset = best.offset;
-      car.heading = 0;
-    }
+  rebirth(car, parkedTraffic(car.model, newS));
+  if (lat == null) return;
+  let best: RoadLane | null = null;
+  for (const lane of lanesOf(car)) {
+    if (lane.direction !== 'with' || lane.aux != null) continue;
+    if (!best || Math.abs(lane.offset - lat) < Math.abs(best.offset - lat)) best = lane;
   }
-  car.model.alertSprite.visible = false;
-  car.ambulanceYield = false;
-  clearOncomingBlinker(car);
-  resetOncomingState(car.oncoming);
-  clearHeadGlow(car);
-  car.model.root.visible = true;
+  if (!best) return;
+  car.laneIdx = best.index;
+  car.targetLaneIdx = best.index;
+  car.lateralOffset = best.offset;
+  car.heading = 0;
+}
+
+/**
+ * Машина уехала из вида и нужна снова: пополняет видимое шоссе вне маршрута, а если
+ * там хватает машин или шоссе не видно — встаёт на маршрут впереди байка.
+ */
+export function respawnAhead(car: TrafficCar, newS: number): void {
+  const off = G.trafficPool.filter((other) => other !== car && other.active && other.s == null).length;
+  const spot = G.started && off < OFF_ROUTE_CARS ? offRouteSpot() : null;
+  if (spot) rebirth(car, parkedOnRoad(car.model, spot.road, spot.s));
+  else resetTrafficVehicle(car, newS);
 }
 
 export function hide(car: TrafficCar): void {
@@ -251,6 +222,8 @@ export function hide(car: TrafficCar): void {
   releaseTrafficExhaust(car);
   car.active = false;
   car.retiring = false;
+  car.ambulanceYield = false;
+  car.model.alertSprite.visible = false;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);
   clearHeadGlow(car);

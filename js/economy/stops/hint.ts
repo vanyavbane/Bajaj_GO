@@ -8,7 +8,7 @@ import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/
 import { G } from '../../state.js';
 import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
 import { type ExitStop, exitPool } from './models.js';
-import { playExitChime } from '../../effects.js';
+import { playTone } from '../../audio/sfx.js';
 import { lerp, smoothstep } from '../../engine/math.js';
 import { todCycleTime } from '../../atmosphere.js';
 
@@ -80,6 +80,13 @@ export function refreshExitHint(): void {
   $('exit-hint-text').textContent = title;
   $('exit-hint-how').textContent = how;
   $('exit-hint').className = `show${isRestaurantExit(exit.type) ? '' : ' service'}${slow ? ' slow' : ' fast'}`;
+}
+
+/** Короткий двухнотный отклик при въезде в зону остановки. */
+function playExitChime(isFood: boolean): void {
+  const base = isFood ? 660 : 520;
+  playTone({ freq: base, dur: 0.18, type: 'sine', level: 0.07 });
+  playTone({ freq: base * 1.5, dur: 0.18, type: 'sine', level: 0.07, delay: 0.075 });
 }
 
 export function openExitFromBox(exit: ExitStop): void {

@@ -12,7 +12,7 @@ import { G } from './state.js';
 import { getSeasonPass } from './seasonPass.js';
 import { environmentStats } from './render/environment.js';
 import { fastForward, gameClock } from './loop/index.js';
-import { pushEvent } from './effects.js';
+import { pushEvent } from './effects/feed.js';
 import { selectedBike } from './catalog.js';
 import { weather } from './weather.js';
 import { startGame } from './ui/run.js';

@@ -8,7 +8,6 @@ export interface TrafficMotion {
   laneIdx: number;
   targetLaneIdx: number;
   lateralOffset: number;
-  s: number;
   speedKmh: number;
   changingLane: boolean;
   flashReactTimer: number;
@@ -16,7 +15,8 @@ export interface TrafficMotion {
 }
 
 export interface TrafficStep {
-  s: number;
+  /** Сдвиг вдоль дороги, метры: у встречной отрицательный. */
+  ds: number;
   lateralOffset: number;
   steerAngle: number;
   laneIdx: number;
@@ -26,6 +26,9 @@ export interface TrafficStep {
   oncoming: boolean;
 }
 
+/** Как быстро руль машины возвращается в ноль, 1/с. */
+const STEER_RETURN = 9.75;
+
 /** Шаг чужой машины: ход, перестроение, затухание реакции на свет.
  *  flow задаёт направление явно. Без него его берёт полоса, на которой машина стоит. */
 export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly Lane[], flow?: 1 | -1): TrafficStep {
@@ -33,7 +36,8 @@ export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly L
   const oncoming = flow == null ? here?.direction === 'against' : flow < 0;
   const move = worldMeters(car.speedKmh, dt);
   let lateralOffset = car.lateralOffset;
-  let steerAngle = car.steerAngle;
+  // Руль сам возвращается в ноль, пока машина не перестраивается.
+  let steerAngle = car.steerAngle * Math.exp(-dt * STEER_RETURN);
   let laneIdx = car.laneIdx;
   let changingLane = car.changingLane;
   const flashReactTimer = car.flashReactTimer > 0 ? car.flashReactTimer - dt : car.flashReactTimer;
@@ -42,7 +46,6 @@ export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly L
     const targetLane = lanes.find((lane) => lane.index === car.targetLaneIdx);
     if (!targetLane) {
       changingLane = false;
-      steerAngle *= 0.85;
     } else {
       const target = targetLane.offset;
       const diff = target - lateralOffset;
@@ -55,12 +58,10 @@ export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly L
         steerAngle = 0;
       }
     }
-  } else {
-    steerAngle *= 0.85;
   }
 
   return {
-    s: car.s + (oncoming ? -move : move),
+    ds: oncoming ? -move : move,
     lateralOffset,
     steerAngle,
     laneIdx,
@@ -135,17 +136,16 @@ export function highbeamYieldLane(
   car: YieldCar,
   playerS: number,
   playerLane: number,
-  lanes: readonly Lane[],
-  laneWidth: number
+  lanes: readonly Lane[]
 ): number | null {
-  if (!Number.isFinite(laneWidth) || laneWidth <= 0) {
-    throw new Error(`laneWidth должен прийти из биома машины, получено ${laneWidth}`);
-  }
   const here = lanes.find((lane) => lane.index === car.laneIdx);
   if (!here || here.direction !== 'with' || car.changingLane) return null;
   const distAhead = car.s - playerS;
   if (distAhead < 6 || distAhead > 60) return null;
-  const limit = laneWidth * 0.5 + 0.15;
+  const beside = besideWithLane(lanes, here.index);
+  if (!beside) return null;
+  // Байк в полосе машины: ближе половины ширины полосы.
+  const limit = Math.abs(beside.offset - here.offset) * 0.5 + 0.15;
   if (Math.abs(car.lateralOffset - playerLane) >= limit) return null;
-  return besideWithLane(lanes, here.index)?.index ?? null;
+  return beside.index;
 }
