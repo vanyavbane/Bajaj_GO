@@ -10,6 +10,7 @@ import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { stepDraft } from '../engine/ride/draft.js';
 import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
+import { overdriveResourceRates } from '../engine/ride/overdrive.js';
 import { STUNT, blankStuntState } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
 import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
@@ -23,6 +24,7 @@ import { updateDriftSmoke } from './driftSmoke.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
 import { spinOwnWheels } from './pose.js';
 import { hintTrick } from './hints.js';
+import { advanceOverdrive, resetOverdrive } from './overdrive.js';
 import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
 import { track, trackMax } from '../playerStats.js';
 import { medianBlocksBike } from '../roadSurface/barrier.js';
@@ -36,7 +38,7 @@ import { biomeTransition } from '../biomeState.js';
 import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
-import { stick, tilt } from '../controls/state.js';
+import { assist, stick, tilt } from '../controls/state.js';
 import { motion, resetMotion, riderDirection } from './state.js';
 import { playFootstep } from '../audio/sfx.js';
 
@@ -51,6 +53,7 @@ export function resetRide(isWalker: boolean): void {
   runMs = 0;
   medianCooldown = 0;
   resetSlide();
+  resetOverdrive();
   resetMotion();
   G.suspension = initialSuspensionState();
   walker = initialWalkerState();
@@ -79,25 +82,50 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
 
   const { profile } = stats;
   const isWalker = profile.kind === 'walker';
+  const brake = G.keys.brake;
+  const driveGas = G.keys.gas || (assist.autoGas && !brake);
   const step: RideStep = {
     dt,
     bike,
     stats,
     profile,
     isWalker,
-    gas: G.keys.gas,
-    brake: G.keys.brake,
+    gas: driveGas,
+    brake,
   };
 
   const prevSpeed = G.speed;
   const roof = G.roads.roof(G.playerS);
+  const limping = !isWalker && G.limpMode && G.fuelM <= 0;
   // Трюк до скорости: стоппи меняет тормоз уже в кадре, где начался. У пешего мотоцикла нет.
+  // В режиме автогаза ручной газ (вверх/кнопка) отвечает за баланс вилли и сальто, не мешая разгону.
   if (isWalker) G.stunt = blankStuntState();
-  else advanceStunt(dt, { gas: step.gas, brake: step.brake, maxSpeed: stats.maxSpeed, profile });
+  else
+    advanceStunt(dt, {
+      gas: G.keys.gas,
+      brake,
+      maxSpeed: stats.maxSpeed,
+      profile,
+      autoGas: assist.autoGas,
+    });
   // Переворот — авария: дальше заезд ведёт js/crash/.
   if (G.ended) return;
+
+  const od = advanceOverdrive({
+    dt,
+    speed: G.speed,
+    maxSpeed: stats.maxSpeed,
+    steer: steerWish(),
+    manualGas: G.keys.gas,
+    driveGas,
+    brake,
+    airborne: G.jumpState.airborne,
+    enabled: !isWalker && !limping,
+  });
+  const odRates = overdriveResourceRates(od, brake && G.speed > stats.maxSpeed + 1);
+
   const contact = touchWorld(roof);
-  const stepped = drive(step, contact);
+  const stepped = drive(step, contact, od.boost);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
   steer(step, contact, stepped.accelDelta);
@@ -117,8 +145,8 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   const meters = travel(dt);
   if (isWalker) walk(meters);
 
-  // Экономика сама пропускает расход и износ для пешего варианта.
-  tickEconomy(meters);
+  // Экономика: перекрут выше лимита ускоряет расход топлива, масла и свечей.
+  tickEconomy(meters, odRates);
   tickOrder(dt);
   tickProgress(dt);
 
@@ -132,9 +160,10 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     stepAirOrGround(dt, rampHeight);
   }
 
-  score(dt);
+  score(dt, odRates.scoreMult);
   if (profile.canWheelie && runMs > 9000 && G.speed > 30 && G.speed < 100) hintTrick('wheelieDistanceM');
   if (profile.canStoppie && runMs > 45000 && G.speed > 80) hintTrick('stoppieDistanceM');
+  if (!isWalker && !limping && runMs > 12000 && G.speed >= stats.maxSpeed * 0.93) hintTrick('overdrive');
   tickRunStats(dt, roof > 0.5);
   if (!isWalker) spinOwnWheels(meters);
 }
@@ -160,8 +189,8 @@ function touchWorld(roof: number): WorldContact {
   return contact;
 }
 
-/** Скорость: газ, тормоз, передача, слипстрим, уклон и обочина. */
-function drive(step: RideStep, contact: WorldContact): ReturnType<typeof stepSpeed> {
+/** Скорость: газ, тормоз, передача, слипстрим, перекрут, уклон и обочина. */
+function drive(step: RideStep, contact: WorldContact, overdrive: number): ReturnType<typeof stepSpeed> {
   const { dt, stats, profile, isWalker, gas, brake } = step;
   let brakeDecel = stats.brakeDecel * (1 - 0.15 * contact.wet);
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
@@ -180,6 +209,7 @@ function drive(step: RideStep, contact: WorldContact): ReturnType<typeof stepSpe
     torqueMult: isWalker ? 1 : gearTorqueMultiplier(G.gearbox, profile),
     engineBrake: isWalker || gas ? 0 : engineBrakeDecel(G.gearbox, G.speed, profile),
     draft: motion.draft,
+    overdrive: limping ? 0 : overdrive,
     rollMul: contact.rollMul,
   });
 
@@ -309,11 +339,11 @@ function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, l
 }
 
 /** Очки за дистанцию и встречную полосу, таймер комбо, значок «встречка». */
-function score(dt: number): void {
+function score(dt: number, overdriveMult = 1): void {
   tickCombo(dt);
   const rideDirection = riderDirection();
   const oncomingMult = oncomingMultiplier(rideDirection);
-  G.score += distancePoints(G.speed, dt, rideDirection, comboCount);
+  G.score += distancePoints(G.speed, dt, rideDirection, comboCount) * overdriveMult;
 
   const oncomingOn = oncomingMult !== 1;
   if (oncomingOn !== oncomingShown) {

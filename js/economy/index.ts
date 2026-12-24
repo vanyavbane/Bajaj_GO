@@ -14,7 +14,17 @@ import {
   spawnEmergencyFuelStop,
   syncStopTrack,
 } from './stops/index.js';
-import { eco, fuelPercent, loadEco, restoreAll, saveEco, spendDistance, wearLeftPct } from './store.js';
+import {
+  type ResourceMultipliers,
+  damageEngineParts,
+  eco,
+  fuelPercent,
+  loadEco,
+  restoreAll,
+  saveEco,
+  spendDistance,
+  wearLeftPct,
+} from './store.js';
 import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
 import { selectedBike } from '../catalog.js';
 import { resetRunEarnings } from '../wallet.js';
@@ -45,15 +55,17 @@ export function prepareRunEconomy(): void {
 }
 
 /** Метры заезда тратят топливо и детали. Пустой бак без «своего хода» — окно эвакуатора. */
-export function tickEconomy(traveled: number): void {
+export function tickEconomy(traveled: number, mult?: ResourceMultipliers): void {
   // Пеший вариант не расходует топливо и не изнашивает детали. Без этой
   // проверки пустой бак после отказа от эвакуатора сразу открывал бы окно.
   const isWalker = isWalkerBike(selectedBike());
-  if (!isWalker) spendDistance(traveled);
+  if (!isWalker) spendDistance(traveled, mult);
   if (!isWalker && G.fuelM <= 0 && !G.limpMode && !G.uiModal) {
     openFuelEmpty();
   }
 }
+
+export { damageEngineParts };
 
 export function updateEcoHud(now: number): void {
   if (now - lastEcoHudDraw < 100) return;
@@ -68,8 +80,10 @@ export function updateEcoHud(now: number): void {
   const fuelMeter = fuelBar.parentElement;
   if (fuelMeter) fuelMeter.setAttribute('aria-valuenow', String(Math.round(fuelPct)));
 
+  let wearWarn = false;
   for (const p of WEAR_PARTS) {
     const left = wearLeftPct(p);
+    if (left < 45) wearWarn = true;
     const val = $(`wear-${p}-val`);
     const bar = $(`wear-${p}-bar`);
     if (val) val.textContent = `${Math.round(left)}%`;
@@ -80,6 +94,7 @@ export function updateEcoHud(now: number): void {
       if (meter) meter.setAttribute('aria-valuenow', String(Math.round(left)));
     }
   }
+  $('eco-hud').classList.toggle('wear-warn', wearWarn);
 
   const orderHud = $('order-hud');
   const order = eco.order;

@@ -23,6 +23,7 @@ import { Calibration } from '../engine/save/schemas.js';
 import { G } from '../state.js';
 import { readSave } from '../storage.js';
 import {
+  AUTO_GAS_KEY,
   CALIBRATION_KEY,
   INVERT_KEY,
   MODE_KEY,
@@ -33,7 +34,7 @@ import {
   writeStorage,
 } from './axis.js';
 import { bindKeyboard } from './keyboard.js';
-import { tilt } from './state.js';
+import { assist, tilt } from './state.js';
 import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
 import { bindTouch } from './touch.js';
 import { syncControlUi } from './ui.js';
@@ -62,6 +63,9 @@ export function initControls(): void {
   } else if (!storedMode && touchCapable) {
     G.controlMode = 'stick';
   }
+
+  const storedAutoGas = readStorage(AUTO_GAS_KEY);
+  assist.autoGas = storedAutoGas === null ? touchCapable : storedAutoGas === '1';
 
   const storedSensitivity = Number(readStorage(SENSITIVITY_KEY));
   if (Number.isFinite(storedSensitivity) && storedSensitivity > 0) {

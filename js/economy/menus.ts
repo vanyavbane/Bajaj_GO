@@ -12,8 +12,6 @@ import { G } from '../state.js';
 import {
   FUEL_RANGE_M,
   LIMP_MAX_SPEED,
-  ORDER_MAX_M,
-  ORDER_MIN_M,
   REFUEL_PRICE,
   RESTAURANTS,
   TOW_PRICE,
@@ -21,6 +19,7 @@ import {
   WEAR_LABELS,
   WEAR_PARTS,
   formatClock,
+  orderDistanceRange,
   restaurantIndex,
 } from './catalog.js';
 import { createOrder } from './orders.js';
@@ -65,6 +64,7 @@ function renderRestaurantMenu(index: number): void {
   const order = eco.order;
   const busy = !!order;
   const same = busy && order.restaurant === r.name;
+  const { min: orderMinM, max: orderMaxM } = orderDistanceRange(getBikeEffectiveStats(selectedBike().id).maxSpeed);
   const takeOrder = () => {
     if (eco.order) return;
     const next = createOrder(r.name);
@@ -87,10 +87,10 @@ function renderRestaurantMenu(index: number): void {
           : callout(`Сначала доставь «${order.restaurant}»`, 'err')
         : [
             stats([
-              { label: 'Награда', value: 'до 1 000 ₽', tone: 'gold' },
-              { label: 'Ехать', value: `${ORDER_MIN_M}–${ORDER_MAX_M} м` },
+              { label: 'Награда', value: 'до 1 200 ₽', tone: 'gold' },
+              { label: 'Ехать', value: `${orderMinM}–${orderMaxM} м` },
             ]),
-            note('Быстрее довёз — больше заплатят'),
+            note('Таймер впритык — распердол даёт запас времени и полную награду'),
           ],
       actions: [
         button({

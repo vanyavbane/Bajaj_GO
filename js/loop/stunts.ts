@@ -32,6 +32,7 @@ interface StuntControls {
   brake: boolean;
   maxSpeed: number;
   profile: Readonly<VehicleHandlingProfile>;
+  autoGas?: boolean;
 }
 
 export function advanceStunt(dt: number, controls: StuntControls): void {

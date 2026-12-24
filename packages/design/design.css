@@ -825,6 +825,7 @@ wa-button.ds-choice::part(label) {
 .ds-hub-go span {
   font-size: var(--t-small);
   color: var(--wa-color-brand-90, #d4eef9);
+  text-wrap: balance;
 }
 .ds-hub-item {
   display: grid;
@@ -1094,6 +1095,7 @@ wa-button.ds-choice::part(label) {
 }
 .ds-page-body {
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -1455,12 +1457,38 @@ wa-button.ds-choice::part(label) {
   .ds-hub-bike {
     grid-area: 5 / 1;
   }
+  .ds-hub-bike-name {
+    align-items: center;
+  }
+  .ds-hub-bike-name .ds-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--bf-accent-line);
+    border-radius: var(--ds-radius);
+    background: var(--bf-accent-dim);
+  }
   .ds-hub-foot {
     grid-area: 1 / 1;
     align-self: start;
   }
+  .ds-hub-foot .ds-icon-button {
+    width: 44px;
+    height: 44px;
+  }
   .ds-hub-foot small {
     display: none;
+  }
+
+  .ds-page-body > wa-tab-group.ds-tabs::part(nav) {
+    padding: 0 var(--sp-2);
+  }
+  .ds-page-body > wa-tab-group.ds-tabs wa-tab::part(tab) {
+    padding: 12px 0 10px;
+    margin-right: var(--sp-3);
+    font-size: var(--t-caption);
+    letter-spacing: var(--track-caps);
   }
 
   .ds-topbar {

@@ -7,7 +7,7 @@
  * ========================================================================= */
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
-import { placeStickKnob, stick } from './state.js';
+import { placeStickBase, placeStickKnob, setStickVisual, stick } from './state.js';
 
 const held = new Map<string, DriveKey>();
 
@@ -39,6 +39,8 @@ export function releaseStick(): void {
   stick.held = false;
   release('stick');
   placeStickKnob(0, 0);
+  placeStickBase(0, 0);
+  setStickVisual(false, 'idle');
 }
 
 /** Пауза, новый заезд, окно без фокуса: не держит никто. */

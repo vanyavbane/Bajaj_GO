@@ -5,7 +5,7 @@
  * разрешением; если датчики молчат — возврат на кнопки с сообщением.
  * ========================================================================= */
 import { G } from '../state.js';
-import { type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage } from './axis.js';
+import { AUTO_GAS_KEY, type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage } from './axis.js';
 import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
 import { resetTiltHints, syncControlUi } from './ui.js';
 import { clearTiltKeys } from './zones.js';
@@ -13,7 +13,7 @@ import { refreshScreen } from '../ui/screen.js';
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
 import { releaseStick } from './held.js';
-import { tilt, setControlNotice } from './state.js';
+import { assist, setControlNotice, tilt } from './state.js';
 
 export interface ControlModeResult {
   ok: boolean;
@@ -94,4 +94,10 @@ export function setTiltSensitivity(value: number | string): void {
 export function setTiltInvert(value: boolean): void {
   tilt.invert = !!value;
   writeStorage(INVERT_KEY, tilt.invert ? '1' : '0');
+}
+
+export function setAutoGas(value: boolean): void {
+  assist.autoGas = !!value;
+  writeStorage(AUTO_GAS_KEY, assist.autoGas ? '1' : '0');
+  syncControlUi();
 }

@@ -20,6 +20,7 @@ import { createCanvasTexture } from '../../render/canvasTexture.js';
 export interface StopTextureSet {
   signs: Record<string, THREE.CanvasTexture>;
   zone: THREE.CanvasTexture;
+  foodZone: THREE.CanvasTexture;
   icons: Record<string, THREE.CanvasTexture>;
   labels: Record<string, THREE.CanvasTexture>;
 }
@@ -161,6 +162,61 @@ function buildExitZoneTexture(): THREE.CanvasTexture {
   });
 }
 
+/** Особая зона ресторанов: скоростной коридор «хватай на ходу» со стрелками и точкой захвата. */
+function buildFoodZoneTexture(): THREE.CanvasTexture {
+  return createCanvasTexture(256, 288, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+
+    // Мягкий коридор-градиент без жёсткого «стоп-прямоугольника».
+    const lane = ctx.createLinearGradient(0, 0, w, 0);
+    lane.addColorStop(0, 'rgba(255,255,255,0)');
+    lane.addColorStop(0.16, 'rgba(255,255,255,0.22)');
+    lane.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+    lane.addColorStop(0.84, 'rgba(255,255,255,0.22)');
+    lane.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lane;
+    ctx.fillRect(0, 10, w, h - 20);
+
+    // Боковые скоростные штрихи (коридор выдачи на ходу).
+    ctx.shadowColor = 'rgba(255,255,255,0.95)';
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 10;
+    ctx.setLineDash([28, 16]);
+    for (const x of [24, w - 24]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 14);
+      ctx.lineTo(x, h - 14);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Кольцо точки захвата в центре зоны + скоростные двойные шевроны спереди и сзади.
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 54, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const cy of [h * 0.19, h * 0.81]) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.3, cy + 16);
+      ctx.lineTo(w * 0.5, cy - 16);
+      ctx.lineTo(w * 0.7, cy + 16);
+      ctx.stroke();
+    }
+    paintIcon(ctx, 'basket', w / 2, h / 2, 46, 'rgba(255,255,255,0.95)');
+  });
+}
+
 function exitAccent(type: ExitType): string {
   const meta = EXIT_META[type];
   if (isRestaurantExit(type)) return meta.color || '#3ce07d';
@@ -209,7 +265,7 @@ function buildExitLabelTexture(type: ExitType): THREE.CanvasTexture {
     ctx.fillText(title, w / 2, h / 2 - 16);
     ctx.fillStyle = color;
     ctx.font = canvasFont(800, 26);
-    ctx.fillText('ДО 50 КМ/Ч', w / 2, h / 2 + 28);
+    ctx.fillText(isRestaurantExit(type) ? 'ХВАТАЙ НА ХОДУ!' : 'ДО 50 КМ/Ч', w / 2, h / 2 + 28);
   });
 }
 
@@ -223,6 +279,6 @@ export function buildStopTextures(): StopTextureSet {
     icons[t] = buildExitIconTexture(t);
     labels[t] = buildExitLabelTexture(t);
   }
-  textures = { signs, zone: buildExitZoneTexture(), icons, labels };
+  textures = { signs, zone: buildExitZoneTexture(), foodZone: buildFoodZoneTexture(), icons, labels };
   return textures;
 }

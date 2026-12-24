@@ -2,6 +2,7 @@
 
 import { clamp, lerp } from '../math.ts';
 import type { VehicleHandlingProfile } from './chassis.ts';
+import { OVERDRIVE } from './overdrive.ts';
 
 /** Мировой метр чуть длиннее реального: и меню, и байк, и трафик едут одним масштабом. */
 const WORLD_SPEED_SCALE = 1.45;
@@ -44,6 +45,8 @@ export interface SpeedSpec {
   engineBrake?: number;
   /** Слипстрим в воздушном мешке за трафиком, 0…1 (снижает сопротивление и даёт прибавку к скорости). */
   draft?: number;
+  /** Распердоливание (перекрут выше лимита), 0…1 (до +25% максималки за счёт ресурса). */
+  overdrive?: number;
   /** Множитель сопротивления качению покрытия из WorldContact (1 — сухой асфальт). */
   rollMul?: number;
 }
@@ -65,13 +68,19 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
     typeof spec.engineBrake === 'number' && Number.isFinite(spec.engineBrake) ? spec.engineBrake : 0
   );
   const draft = clamp(typeof spec.draft === 'number' && Number.isFinite(spec.draft) ? spec.draft : 0, 0, 1);
+  const overdrive = clamp(
+    typeof spec.overdrive === 'number' && Number.isFinite(spec.overdrive) ? spec.overdrive : 0,
+    0,
+    1
+  );
   const rollMul = clamp(typeof spec.rollMul === 'number' && Number.isFinite(spec.rollMul) ? spec.rollMul : 1, 0.5, 4);
-  // В воздушном мешке эффективная максималка чуть выше (+8%) и разгон бодрее (+18%).
-  const effMax = maxSpeed * (1 + 0.08 * draft);
+  // В воздушном мешке (+8%) и на распердоле (до +25%) байк пробивает штатный лимит.
+  const effMax = maxSpeed * (1 + 0.08 * draft + OVERDRIVE.MAX_BONUS_FRAC * overdrive);
   let next = speed;
   if (gas && !brake) {
     const speedRatio = speed / Math.max(1, effMax);
-    const accelCurve = accel * torqueMult * (1 + 0.18 * draft) * (1.05 - 0.65 * speedRatio * speedRatio);
+    const accelCurve =
+      accel * torqueMult * (1 + 0.18 * draft + 0.35 * overdrive) * (1.05 - 0.65 * speedRatio * speedRatio);
     next = Math.min(effMax, speed + accelCurve * dt);
   } else {
     // Физическое сопротивление: качение покрытия + квадратичная аэродинамика (v²), снижаемая в слипстриме.

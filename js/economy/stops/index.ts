@@ -12,6 +12,7 @@
  *   placement.ts — тип и место, сброс, аварийная АЗС
  *   hint.ts      — подсказка и въезд в зону
  * ========================================================================= */
+import * as THREE from 'three';
 import {
   EXIT_ENTER_SPEED,
   EXIT_ZONE_LENGTH,
@@ -21,13 +22,16 @@ import {
 } from '../../engine/ride/rules.js';
 import { G } from '../../state.js';
 import { trackAnchor } from '../../roads/anchor.js';
-import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
-import { getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
-import { type ExitStop, exitPool, updateExitSign } from './models.js';
+import { EXIT_MAX_GAP, EXIT_MIN_GAP, isRestaurantExit } from '../catalog.js';
+import { eco } from '../store.js';
+import { getExitGlowLevel, grabRestaurantOrder, openExitFromBox, refreshExitHint } from './hint.js';
+import { type ExitStop, clearWorkerSpeech, exitPool, showWorkerSpeech, updateExitSign } from './models.js';
 import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane, stopPlace } from './placement.js';
 import { runStream } from '../../engine/random.js';
 import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { clamp } from '../../engine/math.js';
+
+const _speechWorld = new THREE.Vector3();
 
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');
@@ -97,16 +101,44 @@ export function updateStops(dt = 0): void {
     }
     if (e.zoneFlash > 0) e.zoneFlash = Math.max(0, e.zoneFlash - dt * 1.7);
 
+    // Работник ресторана: машет пакетом, кричит случайную реплику на подъезде, держит пузырь речи.
+    const isFood = isRestaurantExit(e.type);
+    if (isFood && e.restaurantScene.visible) {
+      const waveAmp = e.used ? 0.35 : 0.22;
+      const waveRate = e.used ? 10 : 6.5;
+      e.workerArm.rotation.x = -0.35 + Math.sin(exitPulseT * waveRate + e.pulsePhase) * waveAmp;
+      e.workerArm.rotation.z = Math.cos(exitPulseT * (waveRate * 0.6) + e.pulsePhase) * 0.14;
+
+      if (G.started && !G.ended && !e.used && !e.spoke && !eco.order && dist > 6 && dist < 95) {
+        showWorkerSpeech(e, 'call');
+      }
+      if (e.speechLife > 0) {
+        e.speechLife -= dt;
+        if (e.speechLife <= 0) {
+          clearWorkerSpeech(e);
+        } else {
+          e.speechSprite.getWorldPosition(_speechWorld);
+          const camDist = _speechWorld.distanceTo(G.camera.position);
+          e.speechSprite.visible = camDist < 120;
+          const h = Math.max(0.65, camDist * 0.068);
+          e.speechSprite.scale.set(h * e.speechAspect, h, 1);
+          e.speechMat.opacity = Math.min(1, e.speechLife / 0.35);
+        }
+      }
+    }
+
+    const canEnter = isFood ? !eco.order : G.speed < EXIT_ENTER_SPEED;
     if (
       G.started &&
       !G.ended &&
       !G.uiModal &&
       !G.paused &&
       !e.used &&
-      G.speed < EXIT_ENTER_SPEED &&
+      canEnter &&
       crossedExitBox(fromS, G.playerS, G.roads.carry(G.laneOffset, zoneS), e.s, markerLat)
     ) {
-      openExitFromBox(e);
+      if (isFood) grabRestaurantOrder(e);
+      else openExitFromBox(e);
       break;
     }
   }

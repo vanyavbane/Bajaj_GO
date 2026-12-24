@@ -8,7 +8,7 @@ import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
 import { dom } from './dom.js';
 import { releaseStick } from './held.js';
-import { stick } from './state.js';
+import { assist, stick } from './state.js';
 
 let hintTimer = 0;
 let lastOverlayVisible: boolean | null = null;
@@ -43,7 +43,9 @@ export function syncControlUi(): void {
   const stickVisible = G.controlMode === 'stick' && inRun;
   if (dom.overlay.hidden !== !tiltVisible) dom.overlay.hidden = !tiltVisible;
   if (dom.stick.hidden === stickVisible) dom.stick.hidden = !stickVisible;
+  dom.stick.classList.toggle('auto-gas', assist.autoGas);
   dom.controls.classList.toggle('stick-mode', G.controlMode === 'stick');
+  dom.controls.classList.toggle('auto-gas', assist.autoGas);
   if (!stickVisible && stick.held) releaseStick();
   if (G.controlMode === 'tilt') {
     if (!dom.controls.hidden) dom.controls.hidden = true;

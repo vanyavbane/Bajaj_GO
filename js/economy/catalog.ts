@@ -5,6 +5,8 @@
  * Только данные и чистые функции: ни сцены, ни DOM, ни состояния.
  * ========================================================================= */
 
+import { worldMeters } from '../engine/ride/bike.js';
+
 export type WearPart = 'pads' | 'oil' | 'plugs';
 export type ServiceExitType = 'fuel' | 'sto' | 'tuning';
 export type HospitalExitType = 'hospital';
@@ -43,10 +45,46 @@ export const MEDKIT_PRICE = 120;
 /** Скорость «своим ходом» с пустым баком, км/ч. */
 export const LIMP_MAX_SPEED = 5;
 
-export const ORDER_MIN_M = 150;
-export const ORDER_MAX_M = 760;
-export const ORDER_MIN_TIME = 30;
-export const ORDER_MAX_TIME = 120;
+/** Базовая длительность спринта доставки на штатной максималке, с. */
+const ORDER_MIN_CRUISE_S = 16;
+const ORDER_MAX_CRUISE_S = 30;
+/** Запас времени поверх идеального проезда на штатной максималке (впритык без распердола). */
+const ORDER_STOCK_MARGIN = 1.035;
+const ORDER_WALKER_MARGIN = 1.12;
+const ORDER_PICKUP_SPEED_KMH = 35;
+
+/** Диапазон дистанции заказа под максимальную скорость выбранного байка, м. */
+export function orderDistanceRange(maxSpeedKmh: number): { min: number; max: number } {
+  const vMax = Math.max(4, worldMeters(Math.max(12, maxSpeedKmh), 1));
+  const min = Math.max(120, Math.round((vMax * ORDER_MIN_CRUISE_S) / 10) * 10);
+  const max = Math.max(min + 120, Math.round((vMax * ORDER_MAX_CRUISE_S) / 10) * 10);
+  return { min, max };
+}
+
+/**
+ * Лимит времени доставки, рассчитанный под штатную максималку:
+ * без распердола игрок едва укладывается при чистой езде (запас ~1–2 с),
+ * а с распердолом привозит заранее и получает повышенную выплату.
+ */
+export function orderTimeLimit(
+  distM: number,
+  maxSpeedKmh: number,
+  accelKmhS: number,
+  isWalker: boolean,
+  pickupSpeedKmh: number = ORDER_PICKUP_SPEED_KMH
+): number {
+  const topSpeed = Math.max(12, maxSpeedKmh);
+  const startSpeed = Math.min(topSpeed, Math.max(25, pickupSpeedKmh));
+  const vMax = worldMeters(topSpeed, 1);
+  // Разгон после взятия заказа (средняя тяга ~78% от accel с учётом кривой).
+  const effAccel = Math.max(6, accelKmhS * 0.78);
+  const rampS = Math.max(0, (topSpeed - startSpeed) / effAccel);
+  const rampM = worldMeters((startSpeed + topSpeed) * 0.5, rampS);
+  const cruiseS = Math.max(0, distM - rampM) / Math.max(1, vMax);
+  const stockTime = rampS + cruiseS;
+  const margin = isWalker ? ORDER_WALKER_MARGIN : ORDER_STOCK_MARGIN;
+  return Math.max(12, Math.ceil(stockTime * margin + 0.6));
+}
 
 /** Расстояние между остановками на трассе, метры. */
 export const EXIT_MIN_GAP = 200;
@@ -88,7 +126,7 @@ for (let i = 0; i < RESTAURANTS.length; i++) {
   const r = RESTAURANTS[i];
   EXIT_META[`rest_${i}`] = {
     title: r.name.toUpperCase(),
-    sub: 'ДОСТАВКА ЕДЫ',
+    sub: 'ХВАТАЙ НА ХОДУ!',
     badge: r.badge,
     color: r.color,
   };
@@ -126,10 +164,14 @@ export function restaurantIndex(type: unknown): number {
   return Number.isInteger(i) && i >= 0 && i < RESTAURANTS.length ? i : -1;
 }
 
-/** Награда за заказ: база × (0.30 + 0.45 × доля оставшегося времени). */
+/**
+ * Награда за заказ: впритык (0% запаса) — 50% базы,
+ * с запасом >= 25% времени (благодаря распердолу) — до 100% базы.
+ */
 export function orderPayout(order: Pick<DeliveryOrder, 'timeLeft' | 'timeLimit' | 'baseReward'>): number {
-  const frac = Math.max(0, Math.min(1, order.timeLeft / order.timeLimit));
-  return Math.round(order.baseReward * (0.3 + 0.45 * frac));
+  const frac = Math.max(0, Math.min(1, order.timeLeft / Math.max(1, order.timeLimit)));
+  const speedBonus = Math.min(1, frac / 0.25);
+  return Math.round(order.baseReward * (0.5 + 0.5 * speedBonus));
 }
 
 export function formatClock(sec: number): string {

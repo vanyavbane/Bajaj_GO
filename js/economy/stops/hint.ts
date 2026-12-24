@@ -5,10 +5,22 @@
  * медленнее 50 км/ч через неё — меню остановки (onStopEntered).
  * ========================================================================= */
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/ride/rules.js';
+import { meters } from '../../engine/economy/money.js';
 import { G } from '../../state.js';
-import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
-import { type ExitStop, exitPool } from './models.js';
+import {
+  EXIT_HINT_ICONS,
+  EXIT_HINT_LABELS,
+  RESTAURANTS,
+  formatClock,
+  isRestaurantExit,
+  restaurantIndex,
+} from '../catalog.js';
+import { createOrder } from '../orders.js';
+import { showEcoToast } from '../overlay.js';
+import { eco } from '../store.js';
+import { type ExitStop, exitPool, showWorkerSpeech } from './models.js';
 import { playTone } from '../../audio/sfx.js';
+import { spawnOverflyParticles } from '../../effects/particles.js';
 import { lerp, smoothstep } from '../../engine/math.js';
 import { todCycleTime } from '../../atmosphere.js';
 
@@ -41,6 +53,8 @@ function nearestExitAhead(): { exit: ExitStop; dist: number } | null {
   let bestDist = Infinity;
   for (const e of exitPool) {
     if (e.used) continue;
+    // Если заказ уже везём, ресторан не отвлекает подсказкой.
+    if (isRestaurantExit(e.type) && eco.order) continue;
     const dist = exitBoxCenter(e.s) - G.playerS;
     if (dist < -EXIT_ZONE_LENGTH * 0.5 || dist > EXIT_HINT_RANGE) continue;
     if (dist < bestDist) {
@@ -68,18 +82,19 @@ export function refreshExitHint(): void {
     return;
   }
   const exit = ahead.exit;
+  const isFood = isRestaurantExit(exit.type);
   // Глазом: что, где и сколько; ниже — одно действие. Скорость — на спидометре.
   const dist = Math.max(0, Math.round(ahead.dist / 10) * 10);
   const title = `${EXIT_HINT_LABELS[exit.type]} → ${dist} м`;
-  const slow = G.speed < EXIT_ENTER_SPEED;
-  const how = slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
+  const slow = isFood || G.speed < EXIT_ENTER_SPEED;
+  const how = isFood ? 'хватай на ходу!' : slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
   const key = `${exit.type}|${title}|${slow ? 1 : 0}`;
   if (key === exitHintKey) return;
   exitHintKey = key;
   $('exit-hint-ico').setAttribute('name', EXIT_HINT_ICONS[exit.type]);
   $('exit-hint-text').textContent = title;
   $('exit-hint-how').textContent = how;
-  $('exit-hint').className = `show${isRestaurantExit(exit.type) ? '' : ' service'}${slow ? ' slow' : ' fast'}`;
+  $('exit-hint').className = `show${isFood ? '' : ' service'}${slow ? ' slow' : ' fast'}`;
 }
 
 /** Короткий двухнотный отклик при въезде в зону остановки. */
@@ -87,6 +102,28 @@ function playExitChime(isFood: boolean): void {
   const base = isFood ? 660 : 520;
   playTone({ freq: base, dur: 0.18, type: 'sine', level: 0.07 });
   playTone({ freq: base * 1.5, dur: 0.18, type: 'sine', level: 0.07, delay: 0.075 });
+}
+
+/** Захват заказа из ресторана прямо на ходу — без торможения и всплывающего меню. */
+export function grabRestaurantOrder(exit: ExitStop): void {
+  if (eco.order) return;
+  const idx = restaurantIndex(exit.type);
+  if (idx < 0) return;
+  const r = RESTAURANTS[idx]!;
+  exit.used = true;
+  exit.zoneFlash = 1;
+  exit.workerBag.visible = false;
+  showWorkerSpeech(exit, 'grab');
+  hideExitHint();
+  playExitChime(true);
+  spawnOverflyParticles(G.bikeRoot.position);
+  try {
+    navigator.vibrate?.(18);
+  } catch {
+    /* браузер без виброотклика */
+  }
+  const next = createOrder(r.name);
+  showEcoToast(formatClock(next.timeLimit), false, `${r.name} · ${meters(next.remainingM)}`);
 }
 
 export function openExitFromBox(exit: ExitStop): void {

@@ -106,13 +106,28 @@ export function servicePrice(part: WearPart): number {
   return Math.round((SERVICE_BASE_PRICE[part] * factor) / 50) * 50;
 }
 
-/** Проехали `traveled` метров: тратится топливо, изнашиваются детали. */
-export function spendDistance(traveled: number): void {
+export interface ResourceMultipliers {
+  fuel?: number;
+  pads?: number;
+  oil?: number;
+  plugs?: number;
+}
+
+/** Проехали `traveled` метров: тратится топливо, изнашиваются детали (с учётом перекрута). */
+export function spendDistance(traveled: number, mult?: ResourceMultipliers): void {
   if (!(traveled > 0)) return;
-  if (G.fuelM > 0) G.fuelM = Math.max(0, G.fuelM - traveled);
+  const fuelMul = mult?.fuel ?? 1;
+  if (G.fuelM > 0) G.fuelM = Math.max(0, G.fuelM - traveled * fuelMul);
   for (const part of WEAR_PARTS) {
-    eco.wear[part] = Math.min(WEAR_LIMITS[part] * WEAR_CAP, eco.wear[part] + traveled);
+    const partMul = mult?.[part] ?? 1;
+    eco.wear[part] = Math.min(WEAR_LIMITS[part] * WEAR_CAP, eco.wear[part] + traveled * partMul);
   }
+}
+
+/** Мгновенный удар по ресурсу двигателя (перегрев / отсечка). */
+export function damageEngineParts(oilM: number, plugsM: number): void {
+  if (oilM > 0) eco.wear.oil = Math.min(WEAR_LIMITS.oil * WEAR_CAP, eco.wear.oil + oilM);
+  if (plugsM > 0) eco.wear.plugs = Math.min(WEAR_LIMITS.plugs * WEAR_CAP, eco.wear.plugs + plugsM);
 }
 
 /** Полный бак и новые детали. */

@@ -22,7 +22,10 @@
 <div id="hud-frame">
 <div id="hud" hidden>
   <header id="hud-top">
-    <button type="button" id="btn-pause" class="ds-icon-button" title="Пауза (Esc / P)" aria-label="Пауза"><wa-icon name="pause-fill"></wa-icon></button>
+    <div id="hud-top-actions">
+      <button type="button" id="btn-camera" class="ds-icon-button" title="Камера (T / C / V)" aria-label="Камера"><wa-icon name="camera-video"></wa-icon></button>
+      <button type="button" id="btn-pause" class="ds-icon-button" title="Пауза (Esc / P)" aria-label="Пауза"><wa-icon name="pause-fill"></wa-icon></button>
+    </div>
 
     <section id="order-hud" aria-label="Активный заказ" hidden>
       <div class="order-title"><wa-icon name="basket"></wa-icon><span id="order-title">ЗАКАЗ</span></div>
@@ -63,6 +66,15 @@
     <div id="stunt-live" hidden>
       <div class="stunt-bar"><i></i></div>
       <div class="jl-stats" id="stunt-live-text"></div>
+    </div>
+
+    <!-- РАСПЕРДОЛИВАНИЕ: ПЕРЕКРУТ ВЫШЕ ЛИМИТА И НАГРЕВ МОТОРА -->
+    <div id="overdrive-live" hidden>
+      <div class="od-head"><span id="overdrive-live-text">РАСПЕРДОЛ</span><b id="overdrive-live-heat">0%</b></div>
+      <div class="od-bars">
+        <div class="od-bar od-boost"><i></i></div>
+        <div class="od-bar od-heat"><i></i></div>
+      </div>
     </div>
 
     <!-- УВЕДОМЛЕНИЯ: ЛЕВЫЙ ВЕРХНИЙ УГОЛ, СТЕК С ОГРАНИЧЕНИЕМ ВЫСОТЫ -->
@@ -126,17 +138,24 @@
 <!-- МОБИЛЬНЫЕ И ЭКРАННЫЕ КНОПКИ -->
 <div id="stick" hidden>
   <div id="stick-base" aria-label="Джойстик">
+    <span class="stick-cue stick-up" aria-hidden="true"><wa-icon name="chevron-up"></wa-icon><em class="cue-gas">ГАЗ</em><em class="cue-wheelie">ВИЛЛИ</em></span>
+    <span class="stick-cue stick-down" aria-hidden="true"><em>ТОРМОЗ</em><wa-icon name="chevron-down"></wa-icon></span>
+    <span class="stick-cue stick-left" aria-hidden="true"><wa-icon name="chevron-left"></wa-icon></span>
+    <span class="stick-cue stick-right" aria-hidden="true"><wa-icon name="chevron-right"></wa-icon></span>
     <div id="stick-knob"></div>
   </div>
 </div>
 
 <nav id="controls" aria-label="Управление" hidden>
-  <button type="button" class="ctrl ds-icon-button" data-key="left" title="Влево" aria-label="Влево"><wa-icon name="arrow-left"></wa-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="brake" title="Тормоз" aria-label="Тормоз"><wa-icon name="arrow-down"></wa-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="gas" title="Газ" aria-label="Газ"><wa-icon name="arrow-up"></wa-icon></button>
-  <button type="button" class="ctrl ds-icon-button" data-key="right" title="Вправо" aria-label="Вправо"><wa-icon name="arrow-right"></wa-icon></button>
-  <button type="button" class="ctrl ds-icon-button" id="btn-flash" title="Дальний свет (F)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon></button>
-  <button type="button" class="ctrl ds-icon-button" id="btn-camera" title="Камера (T / C / V)" aria-label="Камера"><wa-icon name="camera-video"></wa-icon></button>
+  <div class="ctrl-group ctrl-steer">
+    <button type="button" class="ctrl ds-icon-button" data-key="left" title="Влево" aria-label="Влево"><wa-icon name="arrow-left"></wa-icon></button>
+    <button type="button" class="ctrl ds-icon-button" data-key="right" title="Вправо" aria-label="Вправо"><wa-icon name="arrow-right"></wa-icon></button>
+  </div>
+  <button type="button" class="ctrl ctrl-flash ds-icon-button" id="btn-flash" title="Дальний свет (F)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon><span class="ctrl-tag">СВЕТ</span></button>
+  <div class="ctrl-group ctrl-pedals">
+    <button type="button" class="ctrl ctrl-brake ds-icon-button" data-key="brake" title="Тормоз" aria-label="Тормоз"><wa-icon name="arrow-down"></wa-icon><span class="ctrl-tag">ТОРМОЗ</span></button>
+    <button type="button" class="ctrl ctrl-gas ds-icon-button" data-key="gas" title="Газ" aria-label="Газ"><wa-icon name="arrow-up"></wa-icon><span class="ctrl-tag tag-gas">ГАЗ</span><span class="ctrl-tag tag-wheelie">ВИЛЛИ</span></button>
+  </div>
 </nav>
 </div>
 

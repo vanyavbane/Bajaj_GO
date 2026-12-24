@@ -74,7 +74,25 @@ export const stick: StickState = {
   pointerId: null,
 };
 
+/** Помощники управления: автогаз (по умолчанию включён на таче). */
+export const assist = {
+  autoGas: false,
+};
+
 export function placeStickKnob(x: number, y: number): void {
   const knob = document.getElementById('stick-knob');
   if (knob) knob.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+export function placeStickBase(dx: number, dy: number): void {
+  const base = document.getElementById('stick-base');
+  if (base) base.style.transform = dx === 0 && dy === 0 ? '' : `translate(${dx}px, ${dy}px)`;
+}
+
+export function setStickVisual(active: boolean, drive: 'idle' | 'gas' | 'brake'): void {
+  const base = document.getElementById('stick-base');
+  if (!base) return;
+  base.classList.toggle('active', active);
+  base.classList.toggle('is-gas', drive === 'gas');
+  base.classList.toggle('is-brake', drive === 'brake');
 }

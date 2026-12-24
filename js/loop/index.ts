@@ -35,6 +35,7 @@ import { tickJumpParticles } from '../effects/particles.js';
 import { slowMoFactor, updateSlowMo } from '../effects/slowMo.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { updateTilt } from '../controls/frame.js';
+import { assist } from '../controls/state.js';
 import { updateStops } from '../economy/stops/index.js';
 import { updateDeliveryMarker } from '../economy/orders.js';
 import { updateWeather } from '../weather.js';
@@ -158,7 +159,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setRideSound(G.started && !G.ended);
   updateRunSound({
     speed: G.speed,
-    gas: G.keys.gas,
+    gas: G.keys.gas || (assist.autoGas && !G.keys.brake && G.started && !G.ended),
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,
     gear: G.gearbox.gear,

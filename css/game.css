@@ -797,7 +797,7 @@ button {
 @media (max-width: 680px) {
   .mm-season {
     gap: 6px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 6px 10px;
   }
   .mm-season-tag {

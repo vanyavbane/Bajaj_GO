@@ -3,8 +3,8 @@ import { button, callout, choiceGrid, field, type Html, html, icon, inline, note
 import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 import { toggleCameraMode } from '../../camera/follow.js';
 import { renderCameraSettings } from '../../camera/settings.js';
-import { setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
-import { controlNotice, setControlNotice, tilt } from '../../controls/state.js';
+import { setAutoGas, setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
+import { assist, controlNotice, setControlNotice, tilt } from '../../controls/state.js';
 import { calibrateTilt, probeTiltSensors, stopTilt } from '../../controls/tilt.js';
 import type { BodycamSettings } from '../../engine/graphics/bodycam.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
@@ -524,13 +524,13 @@ export function controlsTab({ redraw }: TabActions): Html {
       card(
         'stick',
         'Джойстик',
-        'Стик справа: руль, газ, тормоз',
+        'Плавающий стик: веди пальцем внизу экрана',
         html`<span class="ds-choice-hero">${icon('joystick')}</span>`
       ),
       card(
         'buttons',
         'Кнопки',
-        'Газ, тормоз и руль кнопками',
+        'Две руки: руль слева · газ и тормоз справа',
         html`<div class="ds-choice-keys">
           ${['left', 'down', 'up', 'right'].map((side) => html`<span>${icon(`arrow-${side}`)}</span>`)}
         </div>`
@@ -548,6 +548,13 @@ export function controlsTab({ redraw }: TabActions): Html {
         !available
       ),
     ]),
+    onOff('Автогаз', assist.autoGas, () => {
+      setAutoGas(!assist.autoGas);
+      redraw();
+    }),
+    note(
+      'С автогазом байк разгоняется сам — достаточно рулить и притормаживать. Вверх на стике — вилли и сальто в полёте.'
+    ),
     note(
       'Трюки: быстро нажмите газ дважды и держите — вилли, тормоз дважды — стоппи. Отпускайте и снова нажимайте, чтобы удержать баланс. В полёте отпустите и снова нажмите газ — сальто назад, тормоз — вперёд. Занос ловят рулём в его сторону.'
     ),
