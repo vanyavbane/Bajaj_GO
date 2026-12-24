@@ -24,6 +24,7 @@ import { graphicsLabel } from '../render/graphicsState.js';
 import { getSeasonPass } from '../seasonPass.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
+import { setAppLocale, getLocale, localeInfo } from '../i18n/index.js';
 import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
@@ -123,7 +124,12 @@ export function renderMainMenu(): void {
       footer: builtAt,
       tools: [
         iconButton({
-          id: 'mm-cam-settings',
+          id: 'mm-language',
+          icon: 'globe-alt',
+          title: t('language'),
+          onClick: () => renderLanguage(),
+        }),
+        iconButton({
           icon: 'camera-video',
           title: 'Настройки камеры от первого лица (FOV, высота)',
           onClick: () => renderCameraSettings(renderMainMenu),
@@ -134,6 +140,35 @@ export function renderMainMenu(): void {
   );
 
   syncVehicleAndCameraVisibility(true);
+}
+
+/** Отрисовка попапа выбора языка */
+function renderLanguage(): void {
+  const locale = getLocale();
+  showScreen(
+    'language-picker',
+    'pause',
+    hubScreen({
+      start: hubStart({
+        id: 'lang-start',
+        label: t('selectLanguage'),
+        onClick: () => {},
+      }),
+      items: [
+        ...LOCALES.map((info) => {
+          const active = info.code === locale;
+          return hubItem({
+            id: `lang-${info.code}`,
+            index: LOCALES.indexOf(info),
+            label: `${info.flag} ${info.endonym}`,
+            meta: active ? t('selected') : '',
+            onClick: () => setAppLocale(info.code as any),
+          });
+        }),
+      ],
+      status: [],
+    })
+  );
 }
 
 function toggleFullscreen(): void {

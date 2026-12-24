@@ -14,8 +14,9 @@ import { visual } from '../../postfx/visual.js';
 import { bodycamSettings } from '../../render/graphicsState.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
+import { LOCALES, getLocale, localeInfo, t } from '../../i18n/index.js';
 
-export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
+export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound' | 'lang';
 
 type GfxControl =
   | { kind: 'choice'; key: keyof GraphicsSettings; label: string; options: [string | number | boolean, string][] }
@@ -613,5 +614,23 @@ export function soundTab({ redraw }: TabActions): Html {
       label: 'СБРОС К ЗНАЧЕНИЯМ ПО УМОЛЧАНИЮ',
       onClick: act(() => resetSound()),
     }),
+  ];
+}
+
+/** Вкладка выбора языка */
+export function languageTab(): Html {
+  const current = getLocale();
+  return [
+    note(t('languageTitle')),
+    choiceGrid(t('active'), [
+      ...LOCALES.map((info) => ({
+        on: info.code === current,
+        disabled: false,
+        label: `${info.flag} ${info.endonym}`,
+        onClick: () => {
+          setAppLocale(info.code as any);
+        },
+      })),
+    ]),
   ];
 }
