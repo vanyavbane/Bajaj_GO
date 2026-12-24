@@ -16,7 +16,6 @@ import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import {
   type BodySpec,
-  type CarBox,
   type GroundContact,
   type RagdollBody,
   type Vec3,
@@ -35,6 +34,7 @@ import { bikeThirdPersonRider, bikeThirdPersonRig } from '../models/motorcycle/i
 import { BARRIER_BLOCK, medianBlocksBike } from '../roadSurface/barrier.js';
 import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
+import { carBox } from '../traffic/carBox.js';
 import { crash } from './state.js';
 import { playSfx } from '../audio/sfx.js';
 
@@ -118,7 +118,6 @@ function returnLamp(): void {
 }
 
 const _offset = new THREE.Vector3();
-const _forward = new THREE.Vector3();
 
 function makeActor(object: THREE.Object3D, center: THREE.Vector3, spec: BodySpec, vel: Vec3, spin: Vec3): Actor {
   const pos = center.clone().applyQuaternion(object.quaternion).add(object.position);
@@ -209,17 +208,6 @@ export function resetCrash(): void {
   if (isWalkerBike(selectedBike())) bikeThirdPersonRig.walk(0);
   else bikeThirdPersonRig.ride();
   seat = null;
-}
-
-function carBox(car: TrafficCar): CarBox {
-  const { root, halfLength, halfWidth, roofHeight } = car.model;
-  _forward.set(0, 0, -1).applyQuaternion(root.quaternion);
-  const flat = Math.hypot(_forward.x, _forward.z) || 1;
-  const fx = _forward.x / flat;
-  const fz = _forward.z / flat;
-  const v = worldMeters(car.speedKmh, 1);
-  const { x, y, z } = root.position;
-  return { x, y, z, fx, fz, halfLength, halfWidth, roofHeight, vx: fx * v, vz: fz * v };
 }
 
 function carsNear(actor: Actor): TrafficCar[] {

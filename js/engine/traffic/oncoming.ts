@@ -238,7 +238,7 @@ export function stepOncomingTumble(state: OncomingState, dt: number): void {
   state.pitch = Math.PI * 2 * ease;
   state.roll = Math.PI * 0.5 * state.tumbleDir * ease;
   state.height = Math.sin(Math.PI * ease) * (state.knocked ? 2.2 : 1.5);
-  state.lateral = Math.sin(Math.PI * ease) * state.tumbleLateral * state.tumbleDir;
+  state.lateral = ease * state.tumbleLateral * state.tumbleDir;
   if (state.tumbleTimer <= 0) {
     state.phase = 'down';
     state.downTimer = state.knocked ? ONCOMING_PARAMS.knockedDownS : ONCOMING_PARAMS.downS;

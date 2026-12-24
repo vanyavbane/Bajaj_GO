@@ -8,12 +8,17 @@ import * as THREE from 'three';
 import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
 import { spawnImpactParticles } from '../effects/particles.js';
+import { clamp } from '../engine/math.js';
 import { SweptGap } from '../engine/traffic/contact.js';
-import { stepThrown, type Thrown, type ThrownKind, throwItem, thrownHit } from '../engine/traffic/thrown.js';
+import { driverRandom } from '../engine/traffic/driver.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
+import { stepThrown, type Thrown, type ThrownKind, throwItem, thrownHit, leadThrow } from '../engine/traffic/thrown.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { THROWN_MODELS } from '../models/thrown.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
+import { carBox } from './carBox.js';
+import { hitTraffic } from './thrownHits.js';
 import { clearVisor, splatVisor } from './visor.js';
 
 interface Slot {
@@ -22,6 +27,11 @@ interface Slot {
   variant: number;
   item: Thrown | null;
   gap: SweptGap;
+  /** Машины, которые этот предмет уже ударил. */
+  felt: Set<TrafficCar>;
+  /** Дорога под предметом: по ней он знает высоту земли. */
+  roadId: string;
+  roadS: number;
 }
 
 /** Место в пуле берётся по кругу: занятое — самое старое. */
@@ -38,7 +48,7 @@ function makePool(kind: ThrownKind, size: number): Pool {
     const mesh = models[variant]!.clone();
     mesh.visible = false;
     G.scene.add(mesh);
-    return { mesh, variant, item: null, gap: new SweptGap() };
+    return { mesh, variant, item: null, gap: new SweptGap(), felt: new Set<TrafficCar>(), roadId: '', roadS: 0 };
   });
   return { slots, next: 0 };
 }
@@ -55,9 +65,36 @@ function aim(kind: ThrownKind, oncoming: boolean): { side: number; along: number
   return { side: 0.92, along: oncoming ? -0.35 : 0.35, carry: oncoming ? -0.35 : 0.35 };
 }
 
-const _window = new THREE.Vector3();
+/** Доля бросков не в игрока, а в соседнюю машину, если до неё можно добросить. */
+const AT_TRAFFIC = 0.5;
+/** Дальше этого от водителя соседа не замечают, м. */
+const MARK_REACH_M = 60;
 
-/** Водитель бросает предмет из окна в сторону байка. */
+/** Скорость броска в ближайшую машину, до которой можно добросить. Позади байка не бросают: игрок не увидит. */
+function aimAtTraffic(thrower: TrafficCar, kind: ThrownKind, from: THREE.Vector3): Thrown['vel'] | null {
+  if (driverRandom() >= AT_TRAFFIC) return null;
+  const own = carBox(thrower);
+  let best: Thrown['vel'] | null = null;
+  let nearest = MARK_REACH_M;
+  for (const car of G.trafficPool) {
+    if (car === thrower || !car.active || car.s == null || car.s < G.playerS) continue;
+    if (car.motoCrash || isKnockedOver(car.oncoming)) continue;
+    const at = car.model.root.position;
+    const dist = Math.hypot(at.x - from.x, at.z - from.z);
+    if (dist >= nearest) continue;
+    const mark = carBox(car);
+    const vel = leadThrow(kind, from, own, { ...mark, y: mark.y + mark.roofHeight * 0.65 });
+    if (!vel) continue;
+    nearest = dist;
+    best = vel;
+  }
+  return best;
+}
+
+const _window = new THREE.Vector3();
+const _from = new THREE.Vector3();
+
+/** Водитель бросает предмет из окна: в байк или в соседнюю машину. */
 export function throwFromCar(car: TrafficCar, odo: number, kind: ThrownKind, oncoming: boolean): void {
   const { root, driverSeat } = car.model;
   root.updateMatrixWorld();
@@ -75,8 +112,13 @@ export function throwFromCar(car: TrafficCar, odo: number, kind: ThrownKind, onc
   const slot = pool.slots[pool.next]!;
   pool.next = (pool.next + 1) % pool.slots.length;
   slot.gap = new SweptGap();
+  slot.felt.clear();
+  slot.roadId = car.roadId;
+  slot.roadS = car.roadS;
+  const aimed = aimAtTraffic(car, kind, _window);
   slot.item = throwItem({
     kind,
+    aimed,
     from: _window,
     groundY,
     dirX: at.rx * toBike * side + at.fx * along,
@@ -85,7 +127,7 @@ export function throwFromCar(car: TrafficCar, odo: number, kind: ThrownKind, onc
     carryZ: at.fz * carrySpeed,
   });
   slot.mesh.visible = true;
-  if (kind === 'kettlebell') announceKettlebell('летит со встречки!');
+  if (kind === 'kettlebell') announceKettlebell(aimed ? 'летит в соседа!' : 'летит со встречки!');
 }
 
 function announceKettlebell(label: string): void {
@@ -110,16 +152,30 @@ function hitByTrash(item: Thrown, variant: number): void {
 
 function hide(slot: Slot): void {
   slot.item = null;
+  slot.felt.clear();
   slot.mesh.visible = false;
+}
+
+/** Земля под предметом: от машины он отлетает далеко, а дорога идёт в гору. */
+function settleGround(slot: Slot, item: Thrown): void {
+  if (!G.roads.net.has(slot.roadId)) return;
+  const road = G.roads.net.get(slot.roadId);
+  const at = road.pose(slot.roadS);
+  const along = (item.pos.x - at.x) * at.fx + (item.pos.z - at.z) * at.fz;
+  slot.roadS = clamp(slot.roadS + along, road.from + 1, road.to - 1);
+  item.groundY = road.pose(slot.roadS).y;
 }
 
 function stepSlot(slot: Slot, dt: number, playerHalfW: number): void {
   const { item, mesh } = slot;
   if (!item) return;
+  settleGround(slot, item);
+  _from.copy(item.pos);
   if (!stepThrown(item, dt)) {
     hide(slot);
     return;
   }
+  hitTraffic(item, _from, slot.felt, dt);
   mesh.position.copy(item.pos);
   mesh.rotation.set(item.rot.x, item.rot.y, item.rot.z);
 

@@ -15,6 +15,8 @@
  *   look.ts    — мигалка, LOD, колёса
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
+import { clamp } from '../engine/math.js';
+import { worldMeters } from '../engine/ride/bike.js';
 import { draftFromCar } from '../engine/ride/draft.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import {
@@ -37,6 +39,7 @@ import {
   stepOncomingManeuver,
   stepOncomingTumble,
 } from '../engine/traffic/oncoming.js';
+import { hazardLights, startledSpeed, stepStartle } from '../engine/traffic/startle.js';
 import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
 import type { RoadLane } from '../engine/road/road.js';
 import type { TrafficCar } from '../game-state.d.ts';
@@ -69,6 +72,9 @@ const trafficRandom = runStream('traffic');
 /** Вернувшаяся машина встаёт впереди байка, вне видимости: от AHEAD_M и ещё до AHEAD_SPREAD_M. */
 const AHEAD_M = 230;
 const AHEAD_SPREAD_M = 130;
+/** Трение кузова о дорогу при кувырке: доля скорости за секунду и км/ч за секунду. */
+const TUMBLE_DRAG = 1;
+const TUMBLE_BRAKE_KMH = 14;
 
 type Leader = NonNullable<ReturnType<typeof leaderOf>>;
 
@@ -161,9 +167,17 @@ function reactToWrongWay(car: TrafficCar, lanes: readonly RoadLane[], ahead: num
  * Кувырок и лежание: обычное движение выключено, но машина остаётся активной
  * и твёрдой для столкновения с байком. false — машину убрали.
  */
-function stepKnockedOver(car: TrafficCar, dt: number): boolean {
-  car.speedKmh = 0;
+function stepKnockedOver(car: TrafficCar, flow: 1 | -1, dt: number): boolean {
   const wasTumbling = car.oncoming.phase === 'tumble';
+  // Кувыркаясь, машина скользит дальше по ходу и гасит скорость, а не встаёт на месте.
+  if (wasTumbling && car.speedKmh > 0) {
+    const road = G.roads.net.get(car.roadId);
+    car.speedKmh = Math.max(0, car.speedKmh * Math.exp(-dt * TUMBLE_DRAG) - TUMBLE_BRAKE_KMH * dt);
+    car.roadS = clamp(car.roadS + flow * worldMeters(car.speedKmh, dt), road.from + 1, road.to - 1);
+    car.s = G.roads.odoOf(car.roadId, car.roadS);
+  } else {
+    car.speedKmh = 0;
+  }
   stepOncomingTumble(car.oncoming, dt);
   if (wasTumbling && car.oncoming.phase === 'down' && car.oncoming.knocked) {
     // Приземлилась на обочине: переносим смещение в саму машину, чтобы
@@ -198,14 +212,17 @@ function crashIntoLeader(car: TrafficCar, ahead: Leader, flow: 1 | -1, frame: Tr
   return true;
 }
 
-/** Скорость: своя полоса, машина впереди, тесная разгонная полоса, скорая сзади. */
+/** Скорость: своя полоса, машина впереди, тесная разгонная полоса, скорая сзади, удар по машине. */
 function adjustSpeed(car: TrafficCar, laneSpeed: number, ahead: Leader | null, squeezed: boolean, dt: number): void {
   let target = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
   // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
   if (squeezed) target = Math.min(target, laneSpeed * 0.6);
   // Скорая просит полосу, а соседняя занята: притормозить и пропустить.
   if (car.ambulanceYield && !car.changingLane) target = Math.min(target, Math.max(0, car.speedKmh - 8));
-  car.speedKmh += (target - car.speedKmh) * Math.min(1, dt * 1.6);
+  // Удар по машине: водитель давит на тормоз резче обычного.
+  const startled = car.startle.left > 0;
+  if (startled) target = Math.min(target, startledSpeed(car.startle, laneSpeed));
+  car.speedKmh += (target - car.speedKmh) * Math.min(1, dt * (startled && target < car.speedKmh ? 3.5 : 1.6));
   if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, target);
 }
 
@@ -233,6 +250,7 @@ function cruise(
     if (ahead && crashIntoLeader(car, ahead, flow, frame)) return null;
   }
   adjustSpeed(car, laneSpeed, ahead, squeezed, dt);
+  stepStartle(car.startle, dt);
 
   const wasFlashing = car.flashReactTimer > 0;
   const step = stepTrafficCar(car, dt, lanes, flow);
@@ -279,15 +297,19 @@ function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
   } else {
     car.motoLean = 0;
   }
+  // Виляние после удара: нос смотрит вдоль пути, кузов кренится наружу, мотоцикл — внутрь.
+  const { lateral, drift } = car.startle;
+  const swayYaw = drift === 0 ? 0 : -flow * Math.atan2(drift, Math.max(6, worldMeters(car.speedKmh, 1)));
+  const swayRoll = flow * lateral * (leans ? 0.5 : -0.12);
   placeOnNetwork(
     car.model.root,
     road,
     car.roadS,
-    car.lateralOffset + car.oncoming.lateral,
+    car.lateralOffset + car.oncoming.lateral + lateral,
     car.oncoming.height,
-    car.heading + car.laneYaw - steer * 0.45,
+    car.heading + car.laneYaw - steer * 0.45 + swayYaw,
     car.oncoming.pitch,
-    car.oncoming.roll + (leans ? car.motoLean : 0)
+    car.oncoming.roll + (leans ? car.motoLean : 0) + swayRoll
   );
   car.model.root.visible = true;
 }
@@ -327,7 +349,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
       car.targetLaneIdx = car.laneIdx;
     }
   }
-  const blinkerWasOn = car.oncoming.phase === 'maneuver';
+  const signals = () => car.oncoming.phase === 'maneuver' || hazardLights(car.startle);
+  const blinkerWasOn = signals();
   const lanes = lanesOf(car);
   let squeezed = false;
   if (!frozen) {
@@ -347,10 +370,10 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   let went: Cruise | null = { move: 0, maneuverEnded: false, lanes };
   if (!frozen) went = cruise(car, lanes, flow, squeezed, frame);
-  else if (!stepKnockedOver(car, dt)) went = null;
+  else if (!stepKnockedOver(car, flow, dt)) went = null;
   if (!went) return 0;
 
-  if (car.oncoming.phase === 'maneuver') setOncomingBlinker(car, true, now);
+  if (signals()) setOncomingBlinker(car, true, now);
   else if ((went.maneuverEnded || blinkerWasOn) && car.flashReactTimer <= 0) clearOncomingBlinker(car);
 
   const tumbling = isKnockedOver(car.oncoming);
@@ -358,7 +381,10 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   // Lat машины в кадре дороги байка: только так их можно сравнить.
   const odo = car.s;
-  const lat = odo == null ? Number.NaN : G.roads.carry(car.lateralOffset + car.oncoming.lateral, G.playerS, odo);
+  const lat =
+    odo == null
+      ? Number.NaN
+      : G.roads.carry(car.lateralOffset + car.oncoming.lateral + car.startle.lateral, G.playerS, odo);
   if (odo != null && !tumbling) {
     const nudge = menuTrafficNudge(odo, lat, G.playerS, G.laneOffset, menuDemo);
     if (nudge != null) {
