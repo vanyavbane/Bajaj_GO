@@ -96,6 +96,39 @@ export const STUNT = {
   DRIFT_FALL_TIME: 0.4,
 } as const;
 
+/** Каким жестом просят трюк. С автогазом педаль газа свободна, поэтому жест проще, а вилли доступно на любой скорости. */
+interface StuntGesture {
+  /** Короткое нажатие и пауза после него, секунды. */
+  tapS: number;
+  gapS: number;
+  /** Хватает одного нажатия газа, второго не ждём. */
+  oneTap: boolean;
+  canWheelie(speed: number, maxSpeed: number): boolean;
+  driftBelow(maxSpeed: number): number;
+  /** Больше этой доли максималки тяга на вилли уже не падает. */
+  fadeCap: number;
+}
+
+const MANUAL: StuntGesture = {
+  tapS: STUNT.TAP_S,
+  gapS: STUNT.GAP_S,
+  oneTap: false,
+  canWheelie: (speed, maxSpeed) => speed < maxSpeed * STUNT.WHEELIE_START_FRAC,
+  driftBelow: () => STUNT.DRIFT_START_SPEED,
+  fadeCap: 1,
+};
+
+const AUTO_GAS: StuntGesture = {
+  tapS: 0.38,
+  gapS: 0.4,
+  oneTap: true,
+  canWheelie: (speed) => speed >= 8,
+  driftBelow: (maxSpeed) => maxSpeed * 0.95,
+  fadeCap: 0.5,
+};
+
+const gestureOf = ({ autoGas }: StuntInput): StuntGesture => (autoGas ? AUTO_GAS : MANUAL);
+
 type StuntMode = 'none' | 'stoppie' | 'wheelie' | 'drift';
 
 /** Педаль: сколько держат, сколько прошло с отпускания, было ли последнее нажатие коротким. */
@@ -168,7 +201,7 @@ export interface StuntInput {
   /** Максималка с тюнингом: от неё зависит, на какой скорости хватает тяги на вилли. */
   maxSpeed: number;
   profile: Readonly<VehicleHandlingProfile>;
-  /** В режиме автогаза: нажатие вверх/газ сразу поднимает вилли, в полёте — сальто в один клик. */
+  /** Едет автогаз: жесты трюков берутся из AUTO_GAS. */
   autoGas?: boolean;
 }
 
@@ -181,8 +214,7 @@ function stepPedal(
   prev: PedalTap,
   down: boolean,
   dt: number,
-  tapS: number = STUNT.TAP_S,
-  gapS: number = STUNT.GAP_S
+  { tapS, gapS }: StuntGesture
 ): { tap: PedalTap; double: boolean } {
   if (down && !prev.down) {
     return { tap: { down, heldS: 0, sinceS: 0, short: false }, double: prev.short && prev.sinceS <= gapS };
@@ -196,21 +228,24 @@ function stepPedal(
  * Сальто просят тем же жестом, но первое нажатие может быть долгим: на трамплин
  * въезжают с зажатым газом. Просто зажатая или впервые нажатая педаль не крутит.
  */
-function flipAsked(prev: StuntState, { gas, brake, airborne, profile, autoGas }: StuntInput): -1 | 0 | 1 {
+function flipAsked(prev: StuntState, input: StuntInput): -1 | 0 | 1 {
+  const { gas, brake, airborne, profile } = input;
+  const { oneTap } = gestureOf(input);
   if (!airborne || !profile.canWheelie) return 0;
-  const again = (tap: PedalTap, down: boolean) => down && !tap.down && (!!autoGas || tap.sinceS <= STUNT.GAP_S);
+  const again = (tap: PedalTap, down: boolean) => down && !tap.down && (oneTap || tap.sinceS <= STUNT.GAP_S);
   if (again(prev.gasTap, gas)) return 1;
   return again(prev.brakeTap, brake) ? -1 : 0;
 }
 
-/** Какой трюк начинает жест игрока (двойное нажатие или нажатие вверх в режиме автогаза). */
+/** Какой трюк начинает жест игрока. */
 function stuntToStart(gasTrigger: boolean, brakeTwice: boolean, input: StuntInput): StuntMode {
-  const { speed, maxSpeed, airborne, profile, autoGas } = input;
+  const { speed, maxSpeed, airborne, profile } = input;
+  const gesture = gestureOf(input);
   if (airborne) return 'none';
-  if (gasTrigger && profile.canDriftLaunch && speed < (autoGas ? maxSpeed * 0.95 : STUNT.DRIFT_START_SPEED)) {
+  if (gasTrigger && profile.canDriftLaunch && speed < gesture.driftBelow(maxSpeed)) {
     return 'drift';
   }
-  if (gasTrigger && profile.canWheelie && (autoGas ? speed >= 8 : speed < maxSpeed * STUNT.WHEELIE_START_FRAC)) {
+  if (gasTrigger && profile.canWheelie && gesture.canWheelie(speed, maxSpeed)) {
     return 'wheelie';
   }
   if (brakeTwice && profile.canStoppie && speed >= STUNT.STOPPIE_MIN_SPEED) return 'stoppie';
@@ -219,13 +254,11 @@ function stuntToStart(gasTrigger: boolean, brakeTwice: boolean, input: StuntInpu
 
 /** Чем кончается шаг маятника: null — трюк продолжается. */
 function stepBalance(s: StuntState, input: StuntInput, tune: Readonly<BalanceTuning>): StuntEnd['how'] | null {
-  const { dt, speed, gas, brake, maxSpeed, autoGas } = input;
+  const { dt, speed, gas, brake, maxSpeed } = input;
   const wheelie = s.mode === 'wheelie';
   const pedal = wheelie ? gas && !brake : brake && speed > STUNT.STOPPIE_END_SPEED;
   const drop = wheelie ? brake : gas && !brake;
-  // В режиме автогаза байк сам едет близко к максималке — ограничиваем просадку тяги,
-  // чтобы вилли уверенно поднималось и балансировалось на любой крейсерской скорости.
-  const speedFrac = clamp(speed / Math.max(1, maxSpeed), 0, autoGas ? 0.5 : 1);
+  const speedFrac = clamp(speed / Math.max(1, maxSpeed), 0, gestureOf(input).fadeCap);
   const lift = wheelie ? tune.lift * (1 - STUNT.WHEELIE_SPEED_FADE * speedFrac * speedFrac) : tune.lift;
 
   const up = Math.abs(s.pitch);
@@ -273,11 +306,10 @@ function stepDrift(s: StuntState, { dt, speed, gas, brake, airborne }: StuntInpu
 }
 
 export function stepStunt(state: StuntState, input: StuntInput): StuntState {
-  const { dt, gas, brake, airborne, autoGas } = input;
-  const tapS = autoGas ? 0.38 : STUNT.TAP_S;
-  const gapS = autoGas ? 0.4 : STUNT.GAP_S;
-  const gasStep = stepPedal(state.gasTap, gas, dt, tapS, gapS);
-  const brakeStep = stepPedal(state.brakeTap, brake, dt, tapS, gapS);
+  const { dt, gas, brake, airborne } = input;
+  const gesture = gestureOf(input);
+  const gasStep = stepPedal(state.gasTap, gas, dt, gesture);
+  const brakeStep = stepPedal(state.brakeTap, brake, dt, gesture);
   const s: StuntState = { ...state, gasTap: gasStep.tap, brakeTap: brakeStep.tap, end: null };
   s.flip = flipAsked(state, input);
   s.shakenS = Math.max(0, s.shakenS - dt);
@@ -285,7 +317,7 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
   if (s.mode === 'none') {
     // После прыжка или переворота наклон возвращается плавно.
     s.pitch = approach(s.pitch, 0, dt * 3.5);
-    const gasTrigger = autoGas ? gas && !state.gasTap.down : gasStep.double;
+    const gasTrigger = gesture.oneTap ? gas && !state.gasTap.down : gasStep.double;
     s.mode = stuntToStart(gasTrigger, brakeStep.double, input);
     if (s.mode === 'none') return s;
     s.timeS = 0;

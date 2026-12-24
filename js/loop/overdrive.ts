@@ -1,11 +1,11 @@
 /* =========================================================================
  * ЦИКЛ: РАСПЕРДОЛИВАНИЕ (ПЕРЕКРУТ ВЫШЕ ЛИМИТА)
  * -------------------------------------------------------------------------
- * Физика и баланс — engine/ride/overdrive.ts. Здесь — живой индикатор,
- * виброотклик, дым при перегреве, отсечка с ударом по ресурсу масла/свечей.
+ * Физика и баланс — engine/ride/overdrive.ts. Здесь — отклик:
+ * вибрация, дым, отсечка с ударом по маслу и свечам. Полоски — overdriveHud.ts.
  * ========================================================================= */
 import { playSfx } from '../audio/sfx.js';
-import { damageEngineParts } from '../economy/index.js';
+import { damageEngineParts } from '../economy/store.js';
 import { pushEvent } from '../effects/feed.js';
 import {
   OVERDRIVE,
@@ -14,34 +14,20 @@ import {
   blankOverdriveState,
   stepOverdrive,
 } from '../engine/ride/overdrive.js';
+import { buzz } from '../haptics.js';
 import { G } from '../state.js';
 import { puffSmoke } from './driftSmoke.js';
-
-const $ = G.$;
+import { hideOverdriveHud, showOverdriveHud } from './overdriveHud.js';
 
 let state: OverdriveState = blankOverdriveState();
 let inDanger = false;
 let smokeCooldown = 0;
 
-function buzz(pattern: number | number[]): void {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    /* браузер без виброотклика */
-  }
-}
-
 export function resetOverdrive(): void {
   state = blankOverdriveState();
   inDanger = false;
   smokeCooldown = 0;
-  const box = document.getElementById('overdrive-live');
-  if (box) {
-    box.hidden = true;
-    box.classList.remove('danger', 'cool');
-  }
-  const speedEl = document.getElementById('tp-speed');
-  if (speedEl) speedEl.classList.remove('overdrive');
+  hideOverdriveHud();
 }
 
 export function advanceOverdrive(input: OverdriveInput): OverdriveState {
@@ -77,38 +63,6 @@ export function advanceOverdrive(input: OverdriveInput): OverdriveState {
     });
   }
 
-  renderOverdriveHud(input.speed, input.maxSpeed);
+  showOverdriveHud(state, input.speed, input.maxSpeed);
   return state;
-}
-
-function renderOverdriveHud(speed: number, maxSpeed: number): void {
-  const speedEl = $('tp-speed');
-  const overLimit = speed > maxSpeed + 1.5;
-  if (speedEl) speedEl.classList.toggle('overdrive', overLimit);
-
-  const box = $('overdrive-live');
-  if (!box) return;
-  const visible = state.boost >= 0.03 || state.heat >= 0.14 || state.cooldownS > 0;
-  if (box.hidden !== !visible) box.hidden = !visible;
-  if (!visible) return;
-
-  const cooling = state.cooldownS > 0;
-  const danger = cooling || state.heat >= OVERDRIVE.HEAT_DANGER;
-  box.classList.toggle('danger', danger);
-  box.classList.toggle('cool', cooling);
-  box.style.setProperty('--boost', `${(state.boost * 100).toFixed(1)}%`);
-  box.style.setProperty('--heat', `${(state.heat * 100).toFixed(1)}%`);
-
-  const extraKmh = Math.max(0, Math.round(speed - maxSpeed));
-  const mult = (1 + 0.5 * state.boost).toFixed(2);
-  const title = cooling
-    ? 'ПЕРЕГРЕВ · ОСТЫВАНИЕ'
-    : extraKmh > 0
-      ? `РАСПЕРДОЛ +${extraKmh} КМ/Ч · ×${mult}`
-      : 'РАСПЕРДОЛ';
-  const textEl = $('overdrive-live-text');
-  if (textEl && textEl.textContent !== title) textEl.textContent = title;
-  const heatEl = $('overdrive-live-heat');
-  const heatStr = `${Math.round(state.heat * 100)}%`;
-  if (heatEl && heatEl.textContent !== heatStr) heatEl.textContent = heatStr;
 }

@@ -60,7 +60,7 @@ function announceBiome(biome: BiomeDef): void {
   pushEvent({
     kind: biome.difficulty >= 80 ? 'hard' : 'land',
     key: 'biome',
-    value: biomeTitle(biome.short || biome.name),
+    value: biomeTitle(biome),
     label: `${biome.difficulty}% · ${tier} · ×${mult.toFixed(2)}`,
     long: true,
     silent: true,
@@ -107,9 +107,9 @@ function updateSplitBanner(info: SplitInfo | null): void {
   const straight = BIOMES[info.straight];
   const exit = BIOMES[info.exit];
   const splitLabel = (biome: BiomeDef): string =>
-    `${biomeTitle(biome.short)} · ${biome.difficulty}% · ${difficultyTier(biome.difficulty)}`;
+    `${biomeTitle(biome)} · ${biome.difficulty}% · ${difficultyTier(biome.difficulty)}`;
   const splitTitle = (biome: BiomeDef): string =>
-    `${biomeTitle(biome.short)}: ${biome.difficulty}% (${difficultyTier(biome.difficulty)}), ×${biomeRewardMultiplier(biome.difficulty).toFixed(2)}`;
+    `${biomeTitle(biome)}: ${biome.difficulty}% (${difficultyTier(biome.difficulty)}), ×${biomeRewardMultiplier(biome.difficulty).toFixed(2)}`;
   if (els.leftIco) els.leftIco.setAttribute('name', straight.icon);
   if (els.leftName) els.leftName.textContent = splitLabel(straight);
   if (els.rightIco) els.rightIco.setAttribute('name', exit.icon);
@@ -207,12 +207,12 @@ export function biomeRouteText(): string {
   const info = biomeDisplayInfo();
   const { biome } = info;
   const here = t('routeDifficulty', {
-    short: biomeTitle(biome.short),
+    short: biomeTitle(biome),
     difficulty: biome.difficulty,
     tier: difficultyTier(biome.difficulty),
   });
   const next = info.choices
-    .map((b) => t('routeChoice', { short: biomeTitle(BIOMES[b].short), difficulty: BIOMES[b].difficulty }))
+    .map((b) => t('routeChoice', { short: biomeTitle(BIOMES[b]), difficulty: BIOMES[b].difficulty }))
     .join(` ${t('routeOr')} `);
   return next ? t('routeTemplate', { here, next, dist: (info.leftM / 1000).toFixed(1) }) : here;
 }

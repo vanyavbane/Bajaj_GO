@@ -1,11 +1,13 @@
+import { orderPayout } from '../engine/economy/orders.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { G } from '../state.js';
 import { clearAccident } from './accident.js';
-import { WEAR_PARTS, formatClock, isHospitalExit, orderPayout } from './catalog.js';
+import { WEAR_PARTS, formatClock, isHospitalExit, isRestaurantExit } from './catalog.js';
 import { openFuelEmpty, openStopMenu } from './menus.js';
 import { buildDeliveryMarker, placeOrderForRun } from './orders.js';
 import { closeOverlayToGame, hideEcoToast, showEcoToast } from './overlay.js';
+import { pickUpOrder } from './pickup.js';
 import {
   buildStopTextures,
   ensureStopPool,
@@ -16,7 +18,6 @@ import {
 } from './stops/index.js';
 import {
   type ResourceMultipliers,
-  damageEngineParts,
   eco,
   fuelPercent,
   loadEco,
@@ -64,8 +65,6 @@ export function tickEconomy(traveled: number, mult?: ResourceMultipliers): void 
     openFuelEmpty();
   }
 }
-
-export { damageEngineParts };
 
 export function updateEcoHud(now: number): void {
   if (now - lastEcoHudDraw < 100) return;
@@ -138,10 +137,8 @@ export function initEconomy(): void {
   ensureStopPool();
   buildDeliveryMarker();
   onStopEntered((exit) => {
-    if (isHospitalExit(exit?.type)) {
-      startAmbulance();
-      return;
-    }
-    openStopMenu(exit);
+    if (isHospitalExit(exit.type)) startAmbulance();
+    else if (isRestaurantExit(exit.type)) pickUpOrder(exit);
+    else openStopMenu(exit);
   });
 }

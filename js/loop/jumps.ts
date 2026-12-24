@@ -123,7 +123,7 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
         G.jumpState.pitch = 0.2;
         G.jumpState.spin = 0;
         G.jumpState.flipping = false;
-        hintTrick('flips');
+        hintTrick('flip');
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;

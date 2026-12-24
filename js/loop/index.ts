@@ -35,7 +35,7 @@ import { tickJumpParticles } from '../effects/particles.js';
 import { slowMoFactor, updateSlowMo } from '../effects/slowMo.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { updateTilt } from '../controls/frame.js';
-import { assist } from '../controls/state.js';
+import { driveWish } from '../controls/wish.js';
 import { updateStops } from '../economy/stops/index.js';
 import { updateDeliveryMarker } from '../economy/orders.js';
 import { updateWeather } from '../weather.js';
@@ -156,10 +156,11 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // и падают при переключении. Пеший вариант её вообще не использует.
   G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
 
-  setRideSound(G.started && !G.ended);
+  const riding = G.started && !G.ended;
+  setRideSound(riding);
   updateRunSound({
     speed: G.speed,
-    gas: G.keys.gas || (assist.autoGas && !G.keys.brake && G.started && !G.ended),
+    gas: riding && driveWish().gas,
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,
     gear: G.gearbox.gear,

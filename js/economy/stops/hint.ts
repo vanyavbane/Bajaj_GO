@@ -1,37 +1,32 @@
 /* =========================================================================
  * ОСТАНОВКИ: ПОДСКАЗКА И ВЪЕЗД
  * -------------------------------------------------------------------------
- * Подсказка о ближайшей остановке впереди (быстро/медленно) и въезд в зону:
- * медленнее 50 км/ч через неё — меню остановки (onStopEntered).
+ * Подсказка о ближайшей остановке впереди и въезд в её зону. Что будет дальше
+ * (меню, заказ, скорая), решает подписчик onStopEntered.
  * ========================================================================= */
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/ride/rules.js';
-import { meters } from '../../engine/economy/money.js';
+import { isRiding } from '../../riding.js';
 import { G } from '../../state.js';
-import {
-  EXIT_HINT_ICONS,
-  EXIT_HINT_LABELS,
-  RESTAURANTS,
-  formatClock,
-  isRestaurantExit,
-  restaurantIndex,
-} from '../catalog.js';
-import { createOrder } from '../orders.js';
-import { showEcoToast } from '../overlay.js';
+import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
 import { eco } from '../store.js';
-import { type ExitStop, exitPool, showWorkerSpeech } from './models.js';
+import { type ExitStop, exitPool } from './models.js';
 import { playTone } from '../../audio/sfx.js';
-import { spawnOverflyParticles } from '../../effects/particles.js';
 import { lerp, smoothstep } from '../../engine/math.js';
 import { todCycleTime } from '../../atmosphere.js';
 
 const $ = G.$;
+
+/** Рестораны отдают заказ на ходу и только свободному курьеру, остальные ждут медленных. */
+export function canEnterStop(type: ExitStop['type']): boolean {
+  return isRestaurantExit(type) ? !eco.order : G.speed < EXIT_ENTER_SPEED;
+}
 
 /** Подсказка о ближайшей остановке видна за столько метров. */
 const EXIT_HINT_RANGE = 160;
 
 let exitHintKey = '';
 
-/** Что делать, когда байк медленно проехал зону остановки. Подключает index.ts. */
+/** Что делать, когда байк въехал в зону остановки. Подключает index.ts. */
 let enterStop: (exit: ExitStop) => void = () => {};
 
 export function onStopEntered(fn: (exit: ExitStop) => void): void {
@@ -72,7 +67,7 @@ function hideExitHint(): void {
 }
 
 export function refreshExitHint(): void {
-  if (!G.started || G.ended || G.uiModal || G.paused) {
+  if (!isRiding()) {
     hideExitHint();
     return;
   }
@@ -86,7 +81,7 @@ export function refreshExitHint(): void {
   // Глазом: что, где и сколько; ниже — одно действие. Скорость — на спидометре.
   const dist = Math.max(0, Math.round(ahead.dist / 10) * 10);
   const title = `${EXIT_HINT_LABELS[exit.type]} → ${dist} м`;
-  const slow = isFood || G.speed < EXIT_ENTER_SPEED;
+  const slow = canEnterStop(exit.type);
   const how = isFood ? 'хватай на ходу!' : slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
   const key = `${exit.type}|${title}|${slow ? 1 : 0}`;
   if (key === exitHintKey) return;
@@ -104,28 +99,7 @@ function playExitChime(isFood: boolean): void {
   playTone({ freq: base * 1.5, dur: 0.18, type: 'sine', level: 0.07, delay: 0.075 });
 }
 
-/** Захват заказа из ресторана прямо на ходу — без торможения и всплывающего меню. */
-export function grabRestaurantOrder(exit: ExitStop): void {
-  if (eco.order) return;
-  const idx = restaurantIndex(exit.type);
-  if (idx < 0) return;
-  const r = RESTAURANTS[idx]!;
-  exit.used = true;
-  exit.zoneFlash = 1;
-  exit.workerBag.visible = false;
-  showWorkerSpeech(exit, 'grab');
-  hideExitHint();
-  playExitChime(true);
-  spawnOverflyParticles(G.bikeRoot.position);
-  try {
-    navigator.vibrate?.(18);
-  } catch {
-    /* браузер без виброотклика */
-  }
-  const next = createOrder(r.name);
-  showEcoToast(formatClock(next.timeLimit), false, `${r.name} · ${meters(next.remainingM)}`);
-}
-
+/** Байк проехал зону: вспышка, звук и дальше решает onStopEntered. */
 export function openExitFromBox(exit: ExitStop): void {
   exit.used = true;
   exit.zoneFlash = 1;
