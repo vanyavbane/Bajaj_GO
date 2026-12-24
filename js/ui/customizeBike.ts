@@ -33,6 +33,7 @@ import {
   STICKER_PRICE,
   STICKERS,
   type StickerOption,
+  stickerName,
   TIRE_OPTIONS,
 } from '../customization/catalog.js';
 import {
@@ -57,8 +58,9 @@ import {
 import { stickerDataUrl } from '../customization/textures.js';
 import { rubles } from '../engine/economy/money.js';
 import type { BikeCustomization, StickerPlacement } from '../engine/save/schemas.js';
-import { t } from '../i18n/index.js';
+import { type Key, t } from '../i18n/index.js';
 import { rich } from '../i18n/rich.js';
+import { bikeName } from '../i18n/world.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { G } from '../state.js';
 import { showPage } from './screen.js';
@@ -109,7 +111,7 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
       ${SEASON_COLORS.map((opt) =>
         swatch({
           color: colorCss(opt.hex),
-          title: opt.name,
+          title: t(opt.name),
           on: currentHex === opt.hex,
           onClick: () => onPick(opt.hex),
         })
@@ -122,7 +124,7 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
   </fieldset>`;
 }
 
-function cards<T extends Unlockable & { name: string; desc?: string }>(
+function cards<T extends Unlockable & { name: Key; desc?: Key }>(
   list: readonly T[],
   activeId: string,
   preview: (opt: T, unlocked: boolean) => Html,
@@ -133,8 +135,8 @@ function cards<T extends Unlockable & { name: string; desc?: string }>(
     return {
       on: opt.id === activeId,
       disabled: !unlocked,
-      label: opt.name,
-      detail: unlocked ? opt.desc || '' : unlockLabel(opt),
+      label: t(opt.name),
+      detail: !unlocked ? unlockLabel(opt) : opt.desc ? t(opt.desc) : '',
       preview: preview(opt, unlocked),
       onClick: () => onPick(opt),
     };
@@ -161,7 +163,7 @@ function stickerGroup(
         : html`<span class="customize-glyph">${icon('x-lg')}</span>`;
       return {
         on: owned && opt.id === selectedId,
-        label: opt.name,
+        label: stickerName(opt),
         detail: !owned
           ? t('customBuySticker', { price: rubles(STICKER_PRICE) })
           : count
@@ -179,7 +181,7 @@ function selectedStickerPanel(
   selected: StickerPlacement | undefined,
   rerender: () => void
 ): Html {
-  const name = selected ? STICKERS.find((item) => item.id === selected.id)?.name || selected.id : '';
+  const name = selected ? stickerName(STICKERS.find(({ id }) => id === selected.id)!) : '';
   const act = (change: () => void) => () => {
     change();
     rerender();
@@ -320,8 +322,8 @@ export function renderBikeCustomization(
     aside: chip({ label: t('balance'), value: rubles(G.bankPoints) }),
     body: html`<div class="customize-grid">
       <div class="customize-stage">
-        <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bike.name })}></div>
-        <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ` · ${t('customNotOwned')}`}</p>
+        <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bikeName(bike) })}></div>
+        <p class="customize-stage-note">${bikeName(bike)}${ownedBikes.includes(bike.id) ? '' : ` · ${t('customNotOwned')}`}</p>
       </div>
       <div class="customize-panel">${tabs(tabItems(), activeTab, bodies, (id) => {
         activeTab = id;

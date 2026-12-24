@@ -20,7 +20,7 @@ assert(SEASON_PASS_LEVEL_DISTANCES[SEASON_PASS_LEVELS - 1] === SEASON_PASS_END_M
 
 // 2. Таблица наград 12×21: L10 содержит жетон эвакуатора, L21 — джекпот, наклейки не повторяются за год.
 const pool = Array.from({ length: 300 }, (_, i) => `s${i + 1}`);
-const table = buildSeasonPassRewards(pool, (id) => `Sticker ${id}`);
+const table = buildSeasonPassRewards(pool);
 assert(table.length === MONTHS_IN_YEAR, '12 месяцев в таблице наград');
 const seenStickers = new Set<string>();
 for (let m = 0; m < MONTHS_IN_YEAR; m++) {

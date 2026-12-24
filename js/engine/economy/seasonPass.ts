@@ -22,7 +22,7 @@ export const SEASON_PASS_LEVEL_DISTANCES: readonly number[] = Array.from(
 );
 
 export type SeasonRewardItem =
-  | { kind: 'sticker'; id: string; name: string }
+  | { kind: 'sticker'; id: string }
   | { kind: 'money'; amount: number }
   | { kind: 'tuning'; count: number }
   | { kind: 'tow'; count: number };
@@ -88,10 +88,7 @@ function jackpotMoney(month: number): number {
  * за год ни одна наклейка не повторяется, а деньги, тюнинг и жетоны
  * эвакуатора дополняют награды.
  */
-export function buildSeasonPassRewards(
-  stickerIds: readonly string[],
-  resolveName: (id: string) => string
-): SeasonReward[][] {
+export function buildSeasonPassRewards(stickerIds: readonly string[]): SeasonReward[][] {
   const table: SeasonReward[][] = [];
   let stickerCursor = 0;
 
@@ -108,7 +105,7 @@ export function buildSeasonPassRewards(
         if (!stickerIds.length) return;
         const id = stickerIds[stickerCursor % stickerIds.length];
         stickerCursor += 1;
-        items.push({ kind: 'sticker', id, name: resolveName(id) || id });
+        items.push({ kind: 'sticker', id });
       };
 
       if (level === TOW_TOKEN_LEVEL) {

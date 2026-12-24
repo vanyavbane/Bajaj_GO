@@ -66,6 +66,8 @@ function pictureOf(text: string, { fill, ink, border }: BubbleLook): Picture {
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
+  // Холст вне страницы не знает её направления: на иврите знаки в конце фразы стоят слева.
+  ctx.direction = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, mid, BODY_PX / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);

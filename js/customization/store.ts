@@ -10,6 +10,7 @@ import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { type BikeCustomization, CustomizationSave, defaultLook } from '../engine/save/schemas.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
 import { t } from '../i18n/index.js';
 import { levelOf } from '../playerStats.js';
 import { readJsonStorage, readSave, writeJsonStorage } from '../storage.js';
@@ -29,14 +30,15 @@ export interface Unlockable {
 const ownedSticker = (id: string): boolean => customization.stickers.includes(id);
 
 export function isCustomizationUnlocked({ id, unlock }: Unlockable): boolean {
-  if (unlock?.reward) return ownedSticker(id);
-  if (unlock?.achievement) return levelOf(unlock.achievement) >= (unlock.level ?? 1);
-  return true;
+  if (!unlock) return true;
+  return unlock.reward ? ownedSticker(id) : levelOf(unlock.achievement) >= unlock.level;
 }
 
 export function unlockLabel({ unlock }: Unlockable): string {
   if (!unlock) return '';
-  return unlock.reward ? unlock.label : t('customUnlockedBy', { how: unlock.label });
+  if (unlock.reward) return t('customSeasonReward');
+  const title = t(ACHIEVEMENT_KEYS[unlock.achievement].title);
+  return t('customUnlockedBy', { how: t('outfitLevelHint', { level: unlock.level, title }) });
 }
 
 /** Наклейку можно ставить: куплена, получена в награду или открыта достижением. */

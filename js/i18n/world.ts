@@ -3,7 +3,9 @@
  * -------------------------------------------------------------------------
  * Подписи локаций и уровней сложности для HUD и меню.
  * ========================================================================= */
+
 import { type BiomeDef, type BiomeId, type DifficultyTier, difficultyTierOf } from '../engine/world/biomes.js';
+import type { BikeStats } from '../game-state.d.ts';
 import { type Key, t } from './core.js';
 
 const BIOME_KEYS: Record<BiomeId, Key> = {
@@ -31,3 +33,5 @@ export function biomeTitle(biome: Pick<BiomeDef, 'id'>): string {
 export function difficultyTier(difficulty: number): string {
   return t(TIER_KEYS[difficultyTierOf(difficulty)]);
 }
+
+export const bikeName = ({ name, nameKey }: BikeStats): string => (nameKey ? t(nameKey) : name);
