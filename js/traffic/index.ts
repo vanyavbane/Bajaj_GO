@@ -12,19 +12,16 @@
  *   spawn.ts   — где появляется машина: маршрут, шоссе вне маршрута, ремонт
  *   drive.ts   — полоса, съезд, очередь у ремонта, разворот, сдвиг по сети
  *   contact.ts — встреча с байком: перелёт, ДТП, near miss
+ *   cruise.ts  — обычная езда: скорость, обгон, стыки дорог
+ *   knock.ts   — кувырок на обочину и лежание
+ *   recycle.ts — возврат уехавших машин и состав по биому
+ *   place.ts   — поза модели на дороге
  *   look.ts    — мигалка, LOD, колёса
  * ========================================================================= */
-import { runStream } from '../engine/random.js';
 import { draftFromCar } from '../engine/ride/draft.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
-import {
-  isTrafficMoto,
-  shouldMotoCrashIntoLeader,
-  shouldMotoOvertake,
-  stepMotoLean,
-  trafficMotoSpeed,
-} from '../engine/traffic/moto.js';
+import { isTrafficMoto } from '../engine/traffic/moto.js';
 import {
   beginOncomingManeuver,
   chooseOncomingLane,
@@ -33,66 +30,26 @@ import {
   isKnockedOver,
   ONCOMING_PARAMS,
   rollOncoming,
-  stepOncomingDown,
   stepOncomingFlash,
-  stepOncomingManeuver,
-  stepOncomingTumble,
 } from '../engine/traffic/oncoming.js';
-import { followSpeed, MIN_GAP_M, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
+import { hazardLights } from '../engine/traffic/startle.js';
+import { menuTrafficNudge } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
-import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
 import { meetBike, meetFallenMoto } from './contact.js';
-import {
-  considerExit,
-  considerMerge,
-  faceTraffic,
-  holdForRepair,
-  laneFree,
-  leaderOf,
-  moveAlongNetwork,
-  settleCarLane,
-  tryMotoOvertake,
-} from './drive.js';
+import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
+import { considerExit, considerMerge, holdForRepair, laneFree, settleCarLane } from './drive.js';
 import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
-import { blinkAlert, clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
-import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
-import { hide, lanesOf, OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, respawnAhead } from './spawn.js';
+import { stepKnockedOver } from './knock.js';
+import { clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
+import { stepMotoCrash } from './motoCrash.js';
+import { placeCar } from './place.js';
+import { keepForBiome } from './recycle.js';
+import { hide, lanesOf } from './spawn.js';
 
 export let draftTarget = 0;
-
-/** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
-const trafficRandom = runStream('traffic');
-
-/** Вернувшаяся машина встаёт впереди байка, вне видимости: от AHEAD_M и ещё до AHEAD_SPREAD_M. */
-const AHEAD_M = 230;
-const AHEAD_SPREAD_M = 130;
-
-type Leader = NonNullable<ReturnType<typeof leaderOf>>;
-
-/** Общее для всех машин в этом кадре. */
-interface TrafficFrame {
-  dt: number;
-  now: number;
-  playerHalfW: number;
-  /** Место байка в мире. */
-  bikeX: number;
-  bikeZ: number;
-  /** За главным меню: байк едет сам, столкновений нет. */
-  menuDemo: boolean;
-  /** Байк на встречке, игра не на паузе: встречные моргают и уходят в сторону. */
-  playerOnOncoming: boolean;
-  flashers: ReadonlySet<TrafficCar>;
-}
-
-/** Что машина сделала за шаг. */
-interface Cruise {
-  move: number;
-  maneuverEnded: boolean;
-  lanes: readonly RoadLane[];
-}
 
 /** Ближайшие встречные, которым включено моргание в этом кадре. */
 function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
@@ -112,37 +69,6 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   return chosen;
 }
 
-function distToBike(car: TrafficCar, frame: TrafficFrame): number {
-  const at = G.roads.net.get(car.roadId).pose(car.roadS);
-  return Math.hypot(at.x - frame.bikeX, at.z - frame.bikeZ);
-}
-
-/** Машина уехала из вида: возвращается впереди байка, а лишняя в этом биоме прячется. */
-function recycle(car: TrafficCar, base: number, spread: number): void {
-  if (car.retiring) hide(car);
-  else respawnAhead(car, base + trafficRandom() * spread);
-}
-
-/** Машина с номером i в пуле нужна не всякому биому. false — в этом кадре её нет. */
-function keepForBiome(car: TrafficCar, i: number, mask: Uint8Array): boolean {
-  const net = G.roads.net;
-  if (car.active && !net.has(car.roadId)) hide(car);
-  const mix = car.active ? net.get(car.roadId).biome(car.roadS) : null;
-  const wanted = ((mix && activeMask[mix.t < 0.5 ? mix.from : mix.to]) || mask)[i] === 1;
-  // Машины пробки у ремонта держатся, даже если биом их больше не просит.
-  if (wanted || car.repairQueued) {
-    car.retiring = false;
-    if (car.active) return true;
-    // Машина возвращается в биом далеко впереди, вне видимости игрока.
-    respawnAhead(car, G.playerS + AHEAD_M + trafficRandom() * AHEAD_SPREAD_M);
-    return true;
-  }
-  if (!car.active) return false;
-  // Лишняя доезжает и прячется, когда уйдёт из окна вокруг байка (recycle), а не на глазах.
-  car.retiring = true;
-  return true;
-}
-
 /** Один бросок 2% за жизнь машины, в момент входа в зону реакции: уйти от байка в сторону. */
 function reactToWrongWay(car: TrafficCar, lanes: readonly RoadLane[], ahead: number): void {
   if (car.changingLane || car.oncoming.phase !== 'idle' || car.oncoming.rolled || !inReactionRange(ahead)) {
@@ -155,141 +81,6 @@ function reactToWrongWay(car: TrafficCar, lanes: readonly RoadLane[], ahead: num
   if (alt == null) return;
   car.targetLaneIdx = alt;
   car.changingLane = true;
-}
-
-/**
- * Кувырок и лежание: обычное движение выключено, но машина остаётся активной
- * и твёрдой для столкновения с байком. false — машину убрали.
- */
-function stepKnockedOver(car: TrafficCar, dt: number): boolean {
-  car.speedKmh = 0;
-  const wasTumbling = car.oncoming.phase === 'tumble';
-  stepOncomingTumble(car.oncoming, dt);
-  if (wasTumbling && car.oncoming.phase === 'down' && car.oncoming.knocked) {
-    // Приземлилась на обочине: переносим смещение в саму машину, чтобы
-    // обычный трафик больше не считал её блокером полосы.
-    car.lateralOffset += car.oncoming.lateral;
-    car.oncoming.lateral = 0;
-    car.changingLane = false;
-    car.targetLaneIdx = car.laneIdx;
-  }
-  const over = car.oncoming.phase === 'down' && stepOncomingDown(car.oncoming, dt);
-  // Сбитая скорой лежит, пока игрок не проедет мимо.
-  const behind = car.oncoming.knocked && car.s != null && car.s < G.playerS - 220;
-  if (over || behind) hide(car);
-  return !over && !behind;
-}
-
-function laneSpeedOf(car: TrafficCar, lanes: readonly RoadLane[]): number {
-  if (car.model.type === 'qute_traffic') return QUTE_TRAFFIC_SPEED;
-  const lane = lanes[car.laneIdx];
-  const speed = lane ? lane.speed : car.speedKmh;
-  return isTrafficMoto(car.model.type) ? trafficMotoSpeed(speed) : speed;
-}
-
-/** Мотоцикл трафика въехал в машину впереди: байк и райдер падают. true — упал. */
-function crashIntoLeader(car: TrafficCar, ahead: Leader, flow: 1 | -1, frame: TrafficFrame): boolean {
-  if (frame.menuDemo || car.repairQueued || car.oncoming.phase !== 'idle') return false;
-  if (!shouldMotoCrashIntoLeader(ahead.gap, car.speedKmh, ahead.car.speedKmh)) return false;
-  if (distToBike(car, frame) >= 220) return false;
-  const road = G.roads.net.get(car.roadId);
-  placeOnNetwork(car.model.root, road, car.roadS, car.lateralOffset, 0, car.heading, 0, car.motoLean ?? 0);
-  triggerMotoCrash(car, road, flow);
-  return true;
-}
-
-/** Скорость: своя полоса, машина впереди, тесная разгонная полоса, скорая сзади. */
-function adjustSpeed(car: TrafficCar, laneSpeed: number, ahead: Leader | null, squeezed: boolean, dt: number): void {
-  let target = ahead ? followSpeed(laneSpeed, ahead.gap, ahead.car.speedKmh) : laneSpeed;
-  // Разгонная полоса кончается, а справа занято: сбросить скорость и встать за соседом.
-  if (squeezed) target = Math.min(target, laneSpeed * 0.6);
-  // Скорая просит полосу, а соседняя занята: притормозить и пропустить.
-  if (car.ambulanceYield && !car.changingLane) target = Math.min(target, Math.max(0, car.speedKmh - 8));
-  car.speedKmh += (target - car.speedKmh) * Math.min(1, dt * 1.6);
-  if (ahead && ahead.gap < MIN_GAP_M) car.speedKmh = Math.min(car.speedKmh, target);
-}
-
-/** Обычная езда: скорость, перестроение, стыки дорог. null — машины в этом кадре больше нет. */
-function cruise(
-  car: TrafficCar,
-  lanes: readonly RoadLane[],
-  flow: 1 | -1,
-  squeezed: boolean,
-  frame: TrafficFrame
-): Cruise | null {
-  const { dt, now } = frame;
-  const laneSpeed = laneSpeedOf(car, lanes);
-  // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
-  const upright = (other: TrafficCar) => !isKnockedOver(other.oncoming) && !other.motoCrash;
-  const ahead = leaderOf(car, flow, undefined, upright);
-
-  if (isTrafficMoto(car.model.type)) {
-    car.motoLaneHold = Math.max(0, car.motoLaneHold - dt);
-    // Мотоцикл обгоняет медленную машину по соседней полосе, иначе тормозит.
-    const free = !car.changingLane && !car.repairQueued && !car.ambulanceYield && car.motoLaneHold === 0;
-    if (ahead && free && shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)) {
-      tryMotoOvertake(car, flow, lanes, ahead.car.speedKmh, upright);
-    }
-    if (ahead && crashIntoLeader(car, ahead, flow, frame)) return null;
-  }
-  adjustSpeed(car, laneSpeed, ahead, squeezed, dt);
-
-  const wasFlashing = car.flashReactTimer > 0;
-  const step = stepTrafficCar(car, dt, lanes, flow);
-  faceTraffic(car, flow, dt);
-  car.lateralOffset = step.lateralOffset;
-  car.steerAngle = step.steerAngle;
-  car.laneIdx = step.laneIdx;
-  car.changingLane = step.changingLane;
-  car.flashReactTimer = step.flashReactTimer;
-  if (!moveAlongNetwork(car, step.ds)) {
-    hide(car);
-    return null;
-  }
-  const lanesNow = lanesOf(car);
-  if (car.laneIdx < 0) settleCarLane(car, lanesNow);
-  car.s = G.roads.odoOf(car.roadId, car.roadS);
-  if (wasFlashing) blinkAlert(car, now);
-
-  // На маршруте — привычное окно вокруг байка. Вне маршрута — пока машину видно.
-  if (car.s != null) {
-    const away = trafficRecycle(car.s, G.playerS);
-    if (away) {
-      recycle(car, away.base, away.spread);
-      return null;
-    }
-  } else if (distToBike(car, frame) > OFF_ROUTE_KEEP_M) {
-    recycle(car, G.playerS + AHEAD_M, AHEAD_SPREAD_M);
-    return null;
-  }
-
-  const end = stepOncomingManeuver(car.oncoming, dt, car.changingLane, frame.playerOnOncoming);
-  if (end === 'tumble') car.speedKmh = Math.min(car.speedKmh, 24);
-  return { move: step.move, maneuverEnded: end !== 'none', lanes: lanesNow };
-}
-
-/** Ставит модель на дорогу по состоянию машины. */
-function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
-  const road = G.roads.net.get(car.roadId);
-  const steer = flow * car.steerAngle;
-  const leans = isTrafficMoto(car.model.type) && !isKnockedOver(car.oncoming);
-  if (leans) {
-    const curvature = road.pose(car.roadS).curvature;
-    car.motoLean = stepMotoLean(car.motoLean ?? 0, car.steerAngle, curvature, car.speedKmh, flow, dt);
-  } else {
-    car.motoLean = 0;
-  }
-  placeOnNetwork(
-    car.model.root,
-    road,
-    car.roadS,
-    car.lateralOffset + car.oncoming.lateral,
-    car.oncoming.height,
-    car.heading + car.laneYaw - steer * 0.45,
-    car.oncoming.pitch,
-    car.oncoming.roll + (leans ? car.motoLean : 0)
-  );
-  car.model.root.visible = true;
 }
 
 /** Слипстрим за попутной машиной на маршруте. */
@@ -327,7 +118,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
       car.targetLaneIdx = car.laneIdx;
     }
   }
-  const blinkerWasOn = car.oncoming.phase === 'maneuver';
+  const signals = () => car.oncoming.phase === 'maneuver' || hazardLights(car.startle);
+  const blinkerWasOn = signals();
   const lanes = lanesOf(car);
   let squeezed = false;
   if (!frozen) {
@@ -347,10 +139,10 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   let went: Cruise | null = { move: 0, maneuverEnded: false, lanes };
   if (!frozen) went = cruise(car, lanes, flow, squeezed, frame);
-  else if (!stepKnockedOver(car, dt)) went = null;
+  else if (!stepKnockedOver(car, flow, dt)) went = null;
   if (!went) return 0;
 
-  if (car.oncoming.phase === 'maneuver') setOncomingBlinker(car, true, now);
+  if (signals()) setOncomingBlinker(car, true, now);
   else if ((went.maneuverEnded || blinkerWasOn) && car.flashReactTimer <= 0) clearOncomingBlinker(car);
 
   const tumbling = isKnockedOver(car.oncoming);
@@ -358,7 +150,10 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   // Lat машины в кадре дороги байка: только так их можно сравнить.
   const odo = car.s;
-  const lat = odo == null ? Number.NaN : G.roads.carry(car.lateralOffset + car.oncoming.lateral, G.playerS, odo);
+  const lat =
+    odo == null
+      ? Number.NaN
+      : G.roads.carry(car.lateralOffset + car.oncoming.lateral + car.startle.lateral, G.playerS, odo);
   if (odo != null && !tumbling) {
     const nudge = menuTrafficNudge(odo, lat, G.playerS, G.laneOffset, menuDemo);
     if (nudge != null) {

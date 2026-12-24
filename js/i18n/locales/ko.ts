@@ -539,4 +539,5 @@ export const ko: Dict = {
   typeMoto: '오토바이',
   typeQuad: '사륜차',
   typeQuadTuned: '사륜차 (튜닝)',
+  feedKettleAside: '옆 차로 날아간다!',
 };

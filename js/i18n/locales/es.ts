@@ -539,4 +539,5 @@ export const es: Dict = {
   typeMoto: 'Motocicleta',
   typeQuad: 'Cuadriciclo',
   typeQuadTuned: 'Cuadriciclo (preparado)',
+  feedKettleAside: '¡va contra el de al lado!',
 };

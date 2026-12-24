@@ -1,8 +1,8 @@
 /** Реакция встречных машин на игрока, выехавшего на встречную полосу.
  *  Только правила и таймеры: Three.js, дороги и пул остаются в js/traffic/. */
 
-import type { Lane } from '../road/lanes.ts';
 import { runStream } from '../random.ts';
+import type { Lane } from '../road/lanes.ts';
 
 /** Случайность подсистемы «oncoming»: свой поток от зерна заезда. */
 const oncomingRandom = runStream('oncoming');
@@ -183,8 +183,22 @@ export function beginOncomingManeuver(
   state.knocked = false;
 }
 
+/** Сбитую машину уносит вбок не меньше и не больше этого, м. */
+export const KNOCK_MIN_M = 2.4;
+export const KNOCK_MAX_M = 8;
+
 /**
- * Сбитая скорой машина: сразу кувырок, без манёвра и поворотника.
+ * Куда и насколько унести сбитую машину: знак — сторона обочины,
+ * расстояние ограничено, чтобы кузов не улетел через всю карту.
+ */
+export function knockOffset(fromLat: number, toLat: number): { dir: 1 | -1; distanceM: number } {
+  const delta = (Number.isFinite(toLat) ? toLat : 0) - (Number.isFinite(fromLat) ? fromLat : 0);
+  const distanceM = Math.max(KNOCK_MIN_M, Math.min(KNOCK_MAX_M, Math.abs(delta)));
+  return { dir: delta < 0 ? -1 : 1, distanceM };
+}
+
+/**
+ * Сбитая скорой или гирей машина: сразу кувырок, без манёвра и поворотника.
  * `lateralM` — на сколько метров её уносит вбок (к обочине).
  */
 export function beginKnockedTumble(state: OncomingState, dir: 1 | -1, lateralM: number): void {
@@ -238,7 +252,7 @@ export function stepOncomingTumble(state: OncomingState, dt: number): void {
   state.pitch = Math.PI * 2 * ease;
   state.roll = Math.PI * 0.5 * state.tumbleDir * ease;
   state.height = Math.sin(Math.PI * ease) * (state.knocked ? 2.2 : 1.5);
-  state.lateral = Math.sin(Math.PI * ease) * state.tumbleLateral * state.tumbleDir;
+  state.lateral = ease * state.tumbleLateral * state.tumbleDir;
   if (state.tumbleTimer <= 0) {
     state.phase = 'down';
     state.downTimer = state.knocked ? ONCOMING_PARAMS.knockedDownS : ONCOMING_PARAMS.downS;

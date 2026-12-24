@@ -533,4 +533,5 @@ export const zhCN: Dict = {
   typeMoto: '摩托车',
   typeQuad: '四轮车',
   typeQuadTuned: '四轮车(改装)',
+  feedKettleAside: '飞向旁边的车!',
 };

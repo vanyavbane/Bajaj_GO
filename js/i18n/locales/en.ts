@@ -537,4 +537,5 @@ export const en: Dict = {
   typeMoto: 'Motorcycle',
   typeQuad: 'Quadricycle',
   typeQuadTuned: 'Quadricycle (tuned)',
+  feedKettleAside: 'headed for the next car!',
 };

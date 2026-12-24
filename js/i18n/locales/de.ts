@@ -538,4 +538,5 @@ export const de: Dict = {
   typeMoto: 'Motorrad',
   typeQuad: 'Leichtfahrzeug',
   typeQuadTuned: 'Leichtfahrzeug (getunt)',
+  feedKettleAside: 'fliegt aufs Nachbarauto!',
 };

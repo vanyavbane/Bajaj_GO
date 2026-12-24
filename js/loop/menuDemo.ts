@@ -7,7 +7,8 @@
 
 import { selectedBike } from '../catalog.js';
 import { lerp } from '../engine/math.js';
-import { jumpLaunchVy, rampUnderBike, stepJump, worldMeters } from '../engine/ride/bike.js';
+import { worldMeters } from '../engine/ride/bike.js';
+import { jumpLaunchVy, rampUnderBike, stepJump } from '../engine/ride/jump.js';
 import { defaultRunOffset } from '../engine/road/lanes.js';
 import { G } from '../state.js';
 import { rampsPool } from '../structures.js';

@@ -540,4 +540,5 @@ export const ru = {
   typeMoto: 'Мотоцикл',
   typeQuad: 'Квадрицикл',
   typeQuadTuned: 'Квадрицикл (заряженный)',
+  feedKettleAside: 'летит в соседа!',
 } as const;

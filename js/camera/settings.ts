@@ -1,10 +1,10 @@
-import { rich } from '../i18n/rich.js';
-import { t } from '../i18n/index.js';
 import { button, html, slider } from '@bajajgo/design';
 import * as THREE from 'three';
 import { selectedBike } from '../catalog.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
+import { t } from '../i18n/index.js';
+import { rich } from '../i18n/rich.js';
 import { bikeCockpitGroup } from '../models/cockpit/bikes.js';
 import { riderPivot } from '../models/cockpit/index.js';
 import { quteCockpitGroup } from '../models/cockpit/qute.js';

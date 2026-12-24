@@ -534,4 +534,5 @@ export const hi: Dict = {
   typeMoto: 'मोटरसाइकिल',
   typeQuad: 'क्वाड्रिसाइकिल',
   typeQuadTuned: 'क्वाड्रिसाइकिल (ट्यून्ड)',
+  feedKettleAside: 'बगल की गाड़ी की ओर!',
 };

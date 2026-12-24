@@ -170,6 +170,8 @@ export interface TrafficCar {
   oncoming: OncomingState;
   /** Базовое состояние водителя: наличие, локальный якорь и вероятностные события. */
   driver: DriverState;
+  /** Удар брошенным предметом: водитель тормозит и виляет. */
+  startle: import('./engine/traffic/startle.js').StartleState;
   active: boolean;
   retiring: boolean;
   /** Машина дымит из выхлопа; бросок делается при каждом рождении из пула. */

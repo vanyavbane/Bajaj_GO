@@ -534,4 +534,5 @@ export const he: Dict = {
   typeMoto: 'אופנוע',
   typeQuad: 'קוואדריציקל',
   typeQuadTuned: 'קוואדריציקל (משופר)',
+  feedKettleAside: 'עף לרכב השכן!',
 };

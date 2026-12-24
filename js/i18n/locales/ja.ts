@@ -540,4 +540,5 @@ export const ja: Dict = {
   typeMoto: 'バイク',
   typeQuad: '四輪バイク',
   typeQuadTuned: '四輪バイク(改造)',
+  feedKettleAside: '隣の車へ飛ぶ!',
 };
