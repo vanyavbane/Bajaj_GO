@@ -1,4 +1,6 @@
 import { assert, log } from '../check.ts';
+import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
+import type { CarContact } from '../traffic/contact.ts';
 /**
  * Физика байка и правила очков: то, что игрок чувствует руками.
  * Проверяются договорённости, а не формулы: руль не выводит за кромку,
@@ -6,13 +8,12 @@ import { assert, log } from '../check.ts';
  * встречка удваивает очки, мягкая посадка выгоднее жёсткой.
  */
 import { classifyCarContact } from '../traffic/contact.ts';
-import { stepSpeed, stepSteer, velocityYaw, worldMeters } from './bike.ts';
+import { stepSpeed, velocityYaw, worldMeters } from './bike.ts';
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
-import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
-import type { CarContact } from '../traffic/contact.ts';
-import type { SteerBody, SteerSpec } from './bike.ts';
-import { creditRun, latePenalty, shortfall } from '../economy/money.ts';
 import { distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
+import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
+import type { SteerBody, SteerSpec } from './steer.ts';
+import { stepSteer } from './steer.ts';
 
 const DT = 1 / 60;
 

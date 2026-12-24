@@ -6,42 +6,29 @@
  * Упавший мотоцикл остаётся смертельным препятствием для игрока, а попадание
  * по телу упавшего райдера засчитывается как чирк (без смерти).
  * ========================================================================= */
-import * as THREE from 'three';
+
+import { playSfx } from '../audio/sfx.js';
+import { dropBody, type FallenBody, stepFallen } from '../crash/fallenBody.js';
 import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
-import {
-  type BodySpec,
-  type GroundContact,
-  type RagdollBody,
-  type Vec3,
-  createBody,
-  hitWall,
-  stepBody,
-} from '../engine/ride/ragdoll.js';
+import { type GroundContact, hitWall } from '../engine/ride/ragdoll.js';
 import type { Road } from '../engine/road/road.js';
 import { SweptGap } from '../engine/traffic/contact.js';
 import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
 import { G } from '../state.js';
-import { playSfx } from '../audio/sfx.js';
-import { carBox } from './carBox.js';
 
 const CAR_NEAR_M = 14;
-const MAX_CAR_HITS = 3;
 const SHOULDER_LIMIT_M = 2.6;
 const EXPIRE_BEHIND_M = 160;
 const EXPIRE_DIST_M = 440;
 
-interface FallenActor {
-  body: RagdollBody;
-  object: THREE.Object3D;
-  center: THREE.Vector3;
+interface FallenActor extends FallenBody {
   roadS: number;
   lat: number;
-  hits: Map<TrafficCar, number>;
   nextPuff: number;
   /** Расстояние до байка игрока. */
   gap: SweptGap;
@@ -53,50 +40,6 @@ export interface MotoCrashState {
   bike: FallenActor;
   rider: FallenActor;
   riderGrazed: boolean;
-}
-
-const _offset = new THREE.Vector3();
-
-function makeFallenActor(
-  object: THREE.Object3D,
-  center: THREE.Vector3,
-  spec: BodySpec,
-  roadS: number,
-  lat: number,
-  vel: Vec3,
-  spin: Vec3
-): FallenActor {
-  const pos = center.clone().applyQuaternion(object.quaternion).add(object.position);
-  const q = object.quaternion;
-  return {
-    body: createBody(spec, pos, vel, spin, { x: q.x, y: q.y, z: q.z, w: q.w }),
-    object,
-    center,
-    roadS,
-    lat,
-    hits: new Map(),
-    nextPuff: 0,
-    gap: new SweptGap(),
-  };
-}
-
-function nearbyCars(self: TrafficCar, actor: FallenActor): TrafficCar[] {
-  const { pos } = actor.body;
-  const near: TrafficCar[] = [];
-  for (const other of G.trafficPool) {
-    if (
-      other === self ||
-      !other.active ||
-      !other.model.root.visible ||
-      other.motoCrash ||
-      (actor.hits.get(other) ?? 0) >= MAX_CAR_HITS
-    ) {
-      continue;
-    }
-    const p = other.model.root.position;
-    if (Math.abs(p.x - pos.x) < CAR_NEAR_M && Math.abs(p.z - pos.z) < CAR_NEAR_M) near.push(other);
-  }
-  return near;
 }
 
 /** Запустить падение мотоцикла трафика с отделением райдера в ragdoll. */
@@ -117,33 +60,40 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
   const speed = Math.max(7, worldMeters(Math.max(car.speedKmh, 30), 1));
   const side = fxRandom() < 0.5 ? -1 : 1;
   const jitter = () => fxRandom() - 0.5;
+  const actorOf = (fallen: FallenBody): FallenActor => ({
+    ...fallen,
+    roadS: car.roadS,
+    lat: car.lateralOffset,
+    nextPuff: 0,
+    gap: new SweptGap(),
+  });
 
-  const bikeActor = makeFallenActor(
-    car.model.root,
-    new THREE.Vector3(0, 0.52, 0),
-    MOTO_BIKE_SPEC,
-    car.roadS,
-    car.lateralOffset,
-    {
-      x: dfx * speed * 0.52 - pose.rx * side * 2.2,
-      y: 1.4,
-      z: dfz * speed * 0.52 - pose.rz * side * 2.2,
-    },
-    { x: dfx * side * 3.4, y: jitter() * 6, z: dfz * side * 3.4 }
+  const bikeActor = actorOf(
+    dropBody(
+      car.model.root,
+      0.52,
+      MOTO_BIKE_SPEC,
+      {
+        x: dfx * speed * 0.52 - pose.rx * side * 2.2,
+        y: 1.4,
+        z: dfz * speed * 0.52 - pose.rz * side * 2.2,
+      },
+      { x: dfx * side * 3.4, y: jitter() * 6, z: dfz * side * 3.4 }
+    )
   );
 
-  const riderActor = makeFallenActor(
-    riderGroup,
-    new THREE.Vector3(0, 0.92, 0),
-    MOTO_RIDER_SPEC,
-    car.roadS,
-    car.lateralOffset,
-    {
-      x: dfx * speed * 0.88 + pose.rx * side * (1.8 + fxRandom() * 1.6),
-      y: 2.3 + Math.min(2.6, speed * 0.06),
-      z: dfz * speed * 0.88 + pose.rz * side * (1.8 + fxRandom() * 1.6),
-    },
-    { x: dfz * speed * 0.16, y: jitter() * 5.5, z: -dfx * speed * 0.16 }
+  const riderActor = actorOf(
+    dropBody(
+      riderGroup,
+      0.92,
+      MOTO_RIDER_SPEC,
+      {
+        x: dfx * speed * 0.88 + pose.rx * side * (1.8 + fxRandom() * 1.6),
+        y: 2.3 + Math.min(2.6, speed * 0.06),
+        z: dfz * speed * 0.88 + pose.rz * side * (1.8 + fxRandom() * 1.6),
+      },
+      { x: dfz * speed * 0.16, y: jitter() * 5.5, z: -dfx * speed * 0.16 }
+    )
   );
 
   car.motoCrash = {
@@ -192,7 +142,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
   const bp = G.bikeRoot.position;
 
   for (const actor of [state.bike, state.rider]) {
-    const { body, object } = actor;
+    const { body } = actor;
     const from = road.pose(actor.roadS);
     actor.roadS = clamp(
       actor.roadS + (body.pos.x - from.x) * from.fx + (body.pos.z - from.z) * from.fz,
@@ -218,16 +168,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
       soft: clamp(over / 0.8, 0, 1),
     };
 
-    const near = nearbyCars(car, actor);
-    stepBody(body, dt, ground, near.map(carBox));
-    if (body.hitBy >= 0) {
-      const hitter = near[body.hitBy]!;
-      actor.hits.set(hitter, (actor.hits.get(hitter) ?? 0) + 1);
-    }
-
-    object.quaternion.set(body.quat.x, body.quat.y, body.quat.z, body.quat.w);
-    _offset.copy(actor.center).applyQuaternion(object.quaternion);
-    object.position.set(body.pos.x - _offset.x, body.pos.y - _offset.y, body.pos.z - _offset.z);
+    stepFallen(actor, dt, ground, CAR_NEAR_M, (other) => other === car || !!other.motoCrash);
 
     const slideSpeed = Math.hypot(body.vel.x, body.vel.z);
     if (

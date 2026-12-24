@@ -55,3 +55,11 @@ export function applyCamProfileToCamera(bike: BikeStats): void {
   G.camera.aspect = innerWidth / innerHeight;
   G.camera.updateProjectionMatrix();
 }
+
+/** Угол обзора: проекция пересчитывается, только когда он правда сменился. */
+export function setFov(fov: number): void {
+  if (Math.abs(G.camera.fov - fov) <= 0.01) return;
+  G.camera.fov = fov;
+  G.camera.aspect = innerWidth / innerHeight;
+  G.camera.updateProjectionMatrix();
+}

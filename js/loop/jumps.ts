@@ -5,20 +5,21 @@
  * мягкая даёт полный бонус, жёсткая режет скорость и раскачивает байк.
  * Сальто крутит игрок (engine/ride/flight.ts); посадка на голову — авария.
  * ========================================================================= */
+
+import { playSfx } from '../audio/sfx.js';
+import { pushEvent } from '../effects/feed.js';
+import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { meters, rubles } from '../engine/economy/money.js';
-import { jumpLaunchVy, rampUnderBike, stepGroundedPose } from '../engine/ride/bike.js';
 import { flipBonus, flipsOf, judgeLanding, offWheels, stepFlight } from '../engine/ride/flight.js';
+import { jumpLaunchVy, rampUnderBike, stepGroundedPose } from '../engine/ride/jump.js';
 import { HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
 import { STUNT } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { track } from '../playerStats.js';
 import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
-import { pushEvent } from '../effects/feed.js';
-import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { rampsPool } from '../structures.js';
-import { playSfx } from '../audio/sfx.js';
-import { track } from '../playerStats.js';
 import { crashGame } from '../ui/runEnd.js';
 import { hintTrick } from './hints.js';
 

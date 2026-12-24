@@ -1,7 +1,7 @@
 /** Полёт с трамплина: сальто и посадка. Без Three.js и DOM. */
 
 import { clamp } from '../math.ts';
-import { type JumpMotion, stepJump } from './bike.ts';
+import { type JumpMotion, stepJump } from './jump.ts';
 import { HARD_LANDING_PITCH } from './rules.ts';
 
 const FLIP = {

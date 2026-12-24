@@ -1,18 +1,18 @@
 import { assert } from '../check.ts';
-import { type SteerBody, type SteerSpec, stepSteer } from './bike.ts';
 import {
+  ackermannAngles,
   FOUR_WHEEL_PROFILE,
   FOUR_WHEEL_SPORT_PROFILE,
+  resolveVehicleProfile,
   TWO_WHEEL_COMMUTER_PROFILE,
   TWO_WHEEL_CRUISER_PROFILE,
   TWO_WHEEL_PROFILE,
-  WALKER_PROFILE,
-  ackermannAngles,
-  resolveVehicleProfile,
   vehicleKindOf,
+  WALKER_PROFILE,
 } from './chassis.ts';
+import { engineBrakeDecel, gearTorqueMultiplier, SHIFT_COOLDOWN } from './gearbox.ts';
 import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
-import { SHIFT_COOLDOWN, engineBrakeDecel, gearTorqueMultiplier } from './gearbox.ts';
+import { type SteerBody, type SteerSpec, stepSteer } from './steer.ts';
 import { blankStuntState, stepStunt } from './stunts.ts';
 import { initialSuspensionState, stepSuspension } from './suspension.ts';
 import { WALKER_ID } from './walker.ts';

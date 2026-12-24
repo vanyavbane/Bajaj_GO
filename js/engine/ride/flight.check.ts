@@ -1,11 +1,12 @@
 import { assert, log } from '../check.ts';
-/** Проверки полёта и заноса: сальто только по просьбе, посадка на колёса, срыв и контрруль. */
-import { type SteerBody, type SteerSpec, jumpLaunchVy, stepSteer } from './bike.ts';
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
 import { type FlightMotion, flipBonus, judgeLanding, stepFlight } from './flight.ts';
+/** Проверки полёта и заноса: сальто только по просьбе, посадка на колёса, срыв и контрруль. */
+import { jumpLaunchVy } from './jump.ts';
 import { noSlide, stepSlide } from './slide.ts';
 import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
-import { STUNT, blankStuntState, stepStunt } from './stunts.ts';
+import { type SteerBody, type SteerSpec, stepSteer } from './steer.ts';
+import { blankStuntState, STUNT, stepStunt } from './stunts.ts';
 
 const DT = 1 / 60;
 

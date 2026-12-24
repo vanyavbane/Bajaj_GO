@@ -2,14 +2,11 @@ import { assert } from '../check.ts';
 /** Проверки скорой: скорость, дистанции, фазы, мигалки и уступка. */
 import {
   AMBULANCE_BEACON_HZ,
-  AMBULANCE_KNOCK_MAX_M,
-  AMBULANCE_KNOCK_MIN_M,
   AMBULANCE_LINGER_S,
   AMBULANCE_RAM_GAP_M,
   AMBULANCE_RUN_M,
   ambulanceBeacon,
   ambulanceContact,
-  ambulanceKnockOffset,
   ambulanceLeadCorridor,
   ambulanceShouldKnock,
   ambulanceShouldYield,
@@ -84,13 +81,6 @@ assert(ambulanceShouldKnock(1.0, false) && !ambulanceShouldKnock(1.4, false), '�
 assert(!ambulanceShouldKnock(1.0, true), 'есть свободная полоса — не бьёт');
 assert(!ambulanceShouldKnock(1.0, false, true), 'уже кувыркается — повторно не бьёт');
 assert(!ambulanceShouldKnock(Number.NaN, false), 'нечисловой зазор не бьёт');
-
-const knockRight = ambulanceKnockOffset(2, 6.5);
-assert(knockRight.dir === 1 && knockRight.distanceM === 4.5, 'уносит вправо на обочину');
-const knockLeft = ambulanceKnockOffset(2, -8);
-assert(knockLeft.dir === -1 && knockLeft.distanceM === AMBULANCE_KNOCK_MAX_M, 'влево и не дальше предела');
-const knockNear = ambulanceKnockOffset(4, 4.5);
-assert(knockNear.distanceM === AMBULANCE_KNOCK_MIN_M, 'минимальный разлёт у самой обочины');
 
 /* ---------- Байк задел скорую — смерть ---------- */
 const contact = {
