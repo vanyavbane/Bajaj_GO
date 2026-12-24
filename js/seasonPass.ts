@@ -4,6 +4,7 @@
  * Правила уровней и таблица наград — js/engine/economy/seasonPass.ts.
  * Наклейки из наград лежат там же, где купленные: js/customization/store.ts.
  * ========================================================================= */
+
 import { ownSticker } from './customization/store.js';
 import {
   advanceSeasonMeters,
@@ -15,13 +16,13 @@ import {
   seasonPassSnapshot,
 } from './engine/economy/seasonPass.js';
 import { emptySeason, SeasonPassSave } from './engine/save/schemas.js';
+import { t } from './i18n/index.js';
 import { getSeasonSticker, SEASON_STICKER_IDS } from './seasonCosmetics.js';
 import { readSave, writeJsonStorage } from './storage.js';
 import { showToast } from './ui/toast.js';
 import { earn } from './wallet.js';
 
 const STORE_KEY = 'bajajGO_seasonPass';
-const KICKER = 'Сезонный пропуск';
 /** Наклейка из награды уже есть (год прошёл, таблица повторилась): взамен деньги. */
 const REPEAT_STICKER_PAY = 100;
 
@@ -54,7 +55,7 @@ export function claimSeasonReward(level: number): boolean {
   if (!reward || !claimable(reward)) return false;
   claim(reward);
   saveSeasonPass();
-  showToast({ kicker: KICKER, title: `Уровень ${reward.level} · награда получена` });
+  showToast({ kicker: t('seasonPass'), title: t('seasonLevelGot', { n: reward.level }) });
   return true;
 }
 
@@ -65,8 +66,8 @@ function startNewMonth(): void {
   if (state.lastResetMonth) {
     const pending = monthRewards().filter(claimable);
     pending.forEach(claim);
-    if (pending.length) showToast({ kicker: KICKER, title: `Награды прошлого сезона: ${pending.length} · выданы` });
-    else if (state.level > 0 || state.progressM > 0) showToast({ kicker: KICKER, title: 'Начался новый сезон' });
+    if (pending.length) showToast({ kicker: t('seasonPass'), title: t('seasonOldRewards', { n: pending.length }) });
+    else if (state.level > 0 || state.progressM > 0) showToast({ kicker: t('seasonPass'), title: t('seasonNew') });
   }
   Object.assign(state, { level: 0, progressM: 0, claimed: {}, lastResetMonth: now });
   saveSeasonPass();
@@ -78,7 +79,7 @@ export function addSeasonMeters(meters: number): void {
   const next = advanceSeasonMeters(state, meters);
   state.level = next.level;
   state.progressM = next.progressM;
-  if (next.opened > 0) showToast({ kicker: KICKER, title: `Уровень ${state.level} открыт` });
+  if (next.opened > 0) showToast({ kicker: t('seasonPass'), title: t('seasonLevelOpened', { n: state.level }) });
 }
 
 export function getSeasonPass(): SeasonPassSnapshot {

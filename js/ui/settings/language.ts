@@ -4,8 +4,8 @@
  * Девять локалей: флаг + название на самом языке + отметка активного.
  * Выбор применяется сразу (подписка на смену языка перерисовывает экран).
  * ========================================================================= */
-import { html, type Html, selectRow } from '@bajajgo/design';
-import { LOCALES, getLocale, setAppLocale, t } from '../../i18n/index.js';
+import { type Html, html, selectRow } from '@bajajgo/design';
+import { getLocale, LOCALES, setAppLocale, t } from '../../i18n/index.js';
 
 export function languageTab(): Html {
   const current = getLocale();

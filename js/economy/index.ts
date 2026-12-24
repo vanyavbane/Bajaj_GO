@@ -1,9 +1,13 @@
-import { orderPayout } from '../engine/economy/orders.js';
+import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
+import { selectedBike } from '../catalog.js';
 import { meters, rubles } from '../engine/economy/money.js';
+import { orderPayout } from '../engine/economy/orders.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
+import { t } from '../i18n/index.js';
 import { G } from '../state.js';
+import { resetRunEarnings } from '../wallet.js';
 import { clearAccident } from './accident.js';
-import { WEAR_PARTS, formatClock, isHospitalExit, isRestaurantExit } from './catalog.js';
+import { formatClock, isHospitalExit, isRestaurantExit, WEAR_PARTS } from './catalog.js';
 import { openFuelEmpty, openStopMenu } from './menus.js';
 import { buildDeliveryMarker, placeOrderForRun } from './orders.js';
 import { closeOverlayToGame, hideEcoToast, showEcoToast } from './overlay.js';
@@ -17,18 +21,15 @@ import {
   syncStopTrack,
 } from './stops/index.js';
 import {
-  type ResourceMultipliers,
   eco,
   fuelPercent,
   loadEco,
+  type ResourceMultipliers,
   restoreAll,
   saveEco,
   spendDistance,
   wearLeftPct,
 } from './store.js';
-import { resetAmbulance, startAmbulance } from '../ambulance/index.js';
-import { selectedBike } from '../catalog.js';
-import { resetRunEarnings } from '../wallet.js';
 
 const $ = G.$;
 
@@ -100,7 +101,7 @@ export function updateEcoHud(now: number): void {
   if (order) {
     orderHud.hidden = false;
     orderHud.classList.toggle('late', order.timeLeft <= 0);
-    $('order-title').textContent = `ЗАКАЗ · ${order.restaurant}`;
+    $('order-title').textContent = t('orderTitle', { restaurant: order.restaurant });
     $('order-time').textContent =
       order.timeLeft >= 0 ? formatClock(order.timeLeft) : `−${formatClock(-order.timeLeft)}`;
     $('order-dist').textContent = meters(Math.max(0, order.remainingM));
@@ -116,7 +117,7 @@ export function restoreStats(): { fuel: number; pads: number; oil: number; plugs
   lastEcoHudDraw = 0;
   updateEcoHud(performance.now());
   if (G.uiModal) closeOverlayToGame();
-  showEcoToast('Как новый', false, 'бак и детали');
+  showEcoToast(t('restored'), false, t('restoredLabel'));
   return {
     fuel: Math.round(fuelPercent()),
     pads: Math.round(wearLeftPct('pads')),

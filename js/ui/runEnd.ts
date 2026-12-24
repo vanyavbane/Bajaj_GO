@@ -5,6 +5,9 @@
  * HUD и эффекты заезда гаснут. Окно аварии — crashScreen.ts: заезд кончают
  * столкновения, и об экранах они не знают.
  * ========================================================================= */
+
+import { stopRunSound } from '../audio/index.js';
+import { playSfx } from '../audio/sfx.js';
 import { beginCrashCamera } from '../camera/crash.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { stopTilt } from '../controls/tilt.js';
@@ -12,12 +15,12 @@ import { startCrash } from '../crash/index.js';
 import { clearFeed } from '../effects/feed.js';
 import { resetSlowMo } from '../effects/slowMo.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
-import { saveProgress } from '../progress.js';
 import { buzz } from '../haptics.js';
+import { saveProgress } from '../progress.js';
+import { cancelResume } from '../resume.js';
 import { G } from '../state.js';
+import { letSleep } from '../wakeLock.js';
 import { bankRun } from '../wallet.js';
-import { playSfx } from '../audio/sfx.js';
-import { stopRunSound } from '../audio/index.js';
 
 const RUN_HUD = ['hud', 'tp-hud', 'controls'];
 const RUN_BADGES = ['jump-live', 'stunt-live', 'overdrive-live', 'badge-beam', 'badge-oncoming'];
@@ -25,6 +28,7 @@ const RUN_BADGES = ['jump-live', 'stunt-live', 'overdrive-live', 'badge-beam', '
 /** Замедление и плашки прошлого заезда. Погода и скорая остаются: после удара сцена ещё живёт. */
 export function clearRunEffects(): void {
   resetSlowMo();
+  cancelResume();
   for (const id of RUN_BADGES) G.$(id).hidden = true;
   clearFeed();
 }
@@ -33,6 +37,7 @@ export function leaveRun(): void {
   saveProgress();
   stopRunSound();
   stopTilt();
+  letSleep();
   clearRunEffects();
   for (const id of RUN_HUD) G.$(id).hidden = true;
 }

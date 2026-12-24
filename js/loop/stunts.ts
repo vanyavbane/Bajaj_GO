@@ -4,19 +4,21 @@
  * Правила и баланс — engine/ride/stunts.ts. Здесь их видно и слышно: шкала
  * баланса, раскачка у предела, очки за чистый трюк, удар колеса и переворот.
  * ========================================================================= */
+
 import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
-import { type StuntAsk, type StuntEnd, balanceGauge, stepStunt } from '../engine/ride/stunts.js';
-import { type SlideState, noSlide, stepSlide } from '../engine/ride/slide.js';
+import { noSlide, type SlideState, stepSlide } from '../engine/ride/slide.js';
+import { balanceGauge, type StuntAsk, type StuntEnd, stepStunt } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import { buzz } from '../haptics.js';
+import { type Key, t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
 
 const $ = G.$;
-const NAMES = { wheelie: 'Вилли', stoppie: 'Стоппи' } as const;
+const NAMES = { wheelie: 'feedWheelie', stoppie: 'feedStoppie' } as const satisfies Record<string, Key>;
 /** Удар колеса о дорогу: столько скорости остаётся и столько секунд байк раскачивает. */
 const SLAM_KEEP = 0.8;
 const SLAM_WOBBLE_S = 0.5;
@@ -54,7 +56,7 @@ function cheer(before: number): void {
   if (mode !== 'wheelie' && mode !== 'stoppie') return;
   if (!MILESTONES_M.some((m) => before < m && now >= m)) return;
   buzz(15);
-  pushEvent({ kind: 'land', value: meters(now), label: NAMES[mode].toLowerCase(), key: 'stunt-meters' });
+  pushEvent({ kind: 'land', value: meters(now), label: t(NAMES[mode]).toLowerCase(), key: 'stunt-meters' });
 }
 
 /** Шкала баланса. За опасной чертой байк ещё и водит из стороны в сторону. */
@@ -73,7 +75,7 @@ function showBalance(): void {
   box.style.setProperty('--zone-to', `${(gauge.zoneTo * 100).toFixed(1)}%`);
   box.classList.toggle('in-zone', gauge.at >= gauge.zoneFrom && gauge.at <= gauge.zoneTo);
   box.style.setProperty('--danger', `${(gauge.danger * 100).toFixed(1)}%`);
-  const name = G.stunt.mode === 'stoppie' ? NAMES.stoppie : NAMES.wheelie;
+  const name = t(G.stunt.mode === 'stoppie' ? NAMES.stoppie : NAMES.wheelie);
   const text = `${name} · ${meters(G.stunt.meters)} · ×${G.stunt.flow.toFixed(1)} · +${rubles(Math.round(G.stunt.points))}`;
   const label = $('stunt-live-text');
   if (label.textContent !== text) label.textContent = text;
@@ -97,7 +99,7 @@ export function trackSlide(now: Parameters<typeof stepSlide>[1]): void {
   pushEvent({
     kind: end.how === 'snap' ? 'hard' : 'land',
     value: `+${rubles(end.points)}`,
-    label: `${end.how === 'caught' ? 'занос пойман' : 'занос'} · ${meters(end.meters)}`,
+    label: `${t(end.how === 'caught' ? 'feedSlideCaught' : 'feedSlide')} · ${meters(end.meters)}`,
     key: 'slide',
   });
 }
@@ -115,13 +117,13 @@ function land(end: StuntEnd): void {
     playSfx('jump_land');
   }
   if (!G.jumpState.airborne) G.suspension = impulseLanding(G.suspension, slam ? -8 : -3, slam);
-  if (saved) pushEvent({ kind: 'hard', value: 'Еле удержал', label: 'отпускай раньше' });
+  if (saved) pushEvent({ kind: 'hard', value: t('feedBarely'), label: t('feedBarelyStunt') });
   if (end.points < MIN_POINTS) return;
   G.score += end.points;
   pushEvent({
     kind: slam ? 'hard' : 'land',
     value: `+${rubles(end.points)}`,
-    label: `${slam ? 'удар колеса' : NAMES[end.mode].toLowerCase()}${end.how === 'soft' ? ', мягко' : ''} · ${meters(end.meters)}`,
+    label: `${slam ? t('feedWheelHit') : t(NAMES[end.mode]).toLowerCase()}${end.how === 'soft' ? `, ${t('feedSoft')}` : ''} · ${meters(end.meters)}`,
     long: end.points >= 100,
   });
 }

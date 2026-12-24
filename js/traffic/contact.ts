@@ -4,20 +4,22 @@
  * Только машины на маршруте байка: под мостом и на соседнем шоссе их нет.
  * Перелёт — в счёт прыжка, авария — окно ДТП, near miss — комбо и очки.
  * ========================================================================= */
-import { nearMissPoints } from '../engine/ride/rules.js';
+
+import { playSfx } from '../audio/sfx.js';
+import { handleAccident } from '../economy/accident.js';
+import { pushEvent } from '../effects/feed.js';
+import { spawnOverflyParticles } from '../effects/particles.js';
+import { triggerSlowMo } from '../effects/slowMo.js';
 import { worldMeters } from '../engine/ride/bike.js';
+import { nearMissPoints } from '../engine/ride/rules.js';
+import { sfxRate } from '../engine/sound/audio.js';
 import { classifyCarContact, hitsOpenDoor } from '../engine/traffic/contact.js';
 import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { classifyFallenMotoHit, isTrafficMoto } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
 import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
-import { pushEvent } from '../effects/feed.js';
-import { spawnOverflyParticles } from '../effects/particles.js';
-import { triggerSlowMo } from '../effects/slowMo.js';
-import { sfxRate } from '../engine/sound/audio.js';
-import { handleAccident } from '../economy/accident.js';
-import { playSfx } from '../audio/sfx.js';
 import { triggerMotoCrash } from './motoCrash.js';
 import { say } from './speech.js';
 
@@ -56,7 +58,7 @@ export function meetBike(
   dt: number
 ): void {
   if (hitDoor(car, odo, carLat, oncoming ? -1 : 1, playerHalfW, dt)) {
-    pushEvent({ kind: 'bad', key: 'door', value: 'ДВЕРЬ!', label: 'водитель открыл настежь', level: 3 });
+    pushEvent({ kind: 'bad', key: 'door', value: t('feedDoor'), label: t('feedDoorLabel'), level: 3 });
     say(car, 'doorHit');
     handleAccident(car);
     return;
@@ -102,7 +104,7 @@ export function meetBike(
     playSfx('scrape');
     noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
-    pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'скользящее касание', level: 1 });
+    pushEvent({ kind: 'hard', key: 'graze', value: t('feedChirk'), label: t('feedChirkLabel'), level: 1 });
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
     say(car, 'close');
@@ -115,7 +117,7 @@ export function meetBike(
       kind: 'combo',
       key: 'combo',
       value: `×${combo}`,
-      label: `комбо +${pts} ₽`,
+      label: t('feedComboPay', { n: pts }),
       level: combo,
     });
   }
@@ -161,6 +163,6 @@ export function meetFallenMoto(car: TrafficCar, playerHalfW: number): void {
     playSfx('scrape');
     noteChirk();
     spawnOverflyParticles(G.bikeRoot.position);
-    pushEvent({ kind: 'hard', key: 'graze', value: 'ЧИРК!', label: 'упавший байкер', level: 1 });
+    pushEvent({ kind: 'hard', key: 'graze', value: t('feedChirk'), label: t('feedFallenRider'), level: 1 });
   }
 }

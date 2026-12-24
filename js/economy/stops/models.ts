@@ -5,13 +5,13 @@
  * Здание и работник ресторана — restaurant.ts.
  * ========================================================================= */
 import * as THREE from 'three';
-import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
 import { fxRandom } from '../../engine/random.js';
+import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
 import type { RoadAnchor } from '../../game-state.d.ts';
 import { mergeStatic } from '../../mergeStatic.js';
 import { G } from '../../state.js';
 import { EXIT_COUNT, EXIT_META, type ExitType, isHospitalExit, isRestaurantExit } from '../catalog.js';
-import { type Restaurant, buildRestaurant, dressRestaurant } from './restaurant.js';
+import { buildRestaurant, dressRestaurant, type Restaurant } from './restaurant.js';
 import { stopTextures } from './textures.js';
 
 export interface ExitStop {

@@ -5,6 +5,7 @@
  * шины. Наклейки живут в pending-состоянии: «Сохранить» фиксирует, «Отмена»
  * и уход возвращают прежнюю расстановку.
  * ========================================================================= */
+
 import {
   button,
   type ChoiceCard,
@@ -56,25 +57,27 @@ import {
 import { stickerDataUrl } from '../customization/textures.js';
 import { rubles } from '../engine/economy/money.js';
 import type { BikeCustomization, StickerPlacement } from '../engine/save/schemas.js';
+import { t } from '../i18n/index.js';
+import { rich } from '../i18n/rich.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { G } from '../state.js';
 import { showPage } from './screen.js';
 
 type CustomTab = 'color' | 'sticker' | 'exhaust' | 'headlight' | 'tires';
 
-const TAB_ITEMS: [CustomTab, string][] = [
-  ['color', 'Цвет'],
-  ['sticker', 'Наклейки'],
-  ['exhaust', 'Выхлоп'],
-  ['headlight', 'Фары'],
-  ['tires', 'Шины'],
+const tabItems = (): [CustomTab, string][] => [
+  ['color', t('customTabColor')],
+  ['sticker', t('customTabSticker')],
+  ['exhaust', t('customTabExhaust')],
+  ['headlight', t('customTabHeadlight')],
+  ['tires', t('customTabTires')],
 ];
 
-const STICKER_GROUPS: readonly [string, StickerOption['group']][] = [
-  ['Наклейки', 'basic'],
-  ['Биомы', 'biome'],
-  ['Слоганы', 'slogan'],
-  ['Сезонные', 'season'],
+const stickerGroups = (): [string, StickerOption['group']][] => [
+  [t('customTabSticker'), 'basic'],
+  [t('customGroupBiome'), 'biome'],
+  [t('customGroupSlogan'), 'slogan'],
+  [t('customGroupSeason'), 'season'],
 ];
 
 let activeTab: CustomTab = 'color';
@@ -98,11 +101,11 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
     if (event.currentTarget instanceof HTMLInputElement) onPick(parseHex(event.currentTarget.value));
   };
   return html`<fieldset class="ds-choices customize-palette">
-    <legend class="ds-choice-title">Своя палитра</legend>
-    <p class="customize-palette-status">${tag('Сезонный пропуск', 'warm')}
-      <span>Любой оттенок и расширенный набор цветов.</span>
+    <legend class="ds-choice-title">${t('customOwnPalette')}</legend>
+    <p class="customize-palette-status">${tag(t('customSeasonPassTag'), 'warm')}
+      <span>${t('customPaletteHint')}</span>
     </p>
-    <div class="ds-swatches" role="group" aria-label="Сезонная палитра">
+    <div class="ds-swatches" role="group" aria-label=${t('customPaletteAria')}>
       ${SEASON_COLORS.map((opt) =>
         swatch({
           color: colorCss(opt.hex),
@@ -113,8 +116,8 @@ function seasonPalette(currentHex: number | null, onPick: (hex: number) => void)
       )}
     </div>
     <label class="customize-picker">
-      <input type="color" .value=${pickerValue} aria-label="Выбрать любой цвет" @change=${pick} />
-      <span class="customize-picker-label">${customHex !== null ? `Свой цвет: ${pickerValue}` : 'Выбрать любой цвет'}</span>
+      <input type="color" .value=${pickerValue} aria-label=${t('customPickAnyColor')} @change=${pick} />
+      <span class="customize-picker-label">${customHex !== null ? t('customOwnColor', { hex: pickerValue }) : t('customPickAnyColor')}</span>
     </label>
   </fieldset>`;
 }
@@ -159,7 +162,11 @@ function stickerGroup(
       return {
         on: owned && opt.id === selectedId,
         label: opt.name,
-        detail: !owned ? `Купить за ${rubles(STICKER_PRICE)}` : count ? `На мотоцикле: ${count}` : 'Есть',
+        detail: !owned
+          ? t('customBuySticker', { price: rubles(STICKER_PRICE) })
+          : count
+            ? t('customOnBike', { count })
+            : t('customHave'),
         preview: html`<span class="customize-art">${art}</span>`,
         onClick: () => onPick(opt),
       };
@@ -179,15 +186,15 @@ function selectedStickerPanel(
   };
   return html`<div class="customize-sticker-panel">
     <div class="customize-sticker-head">
-      <span>Наклеек: <b>${placements.length}</b> / ${STICKER_LIMIT}</span>
-      <span>${selected ? html`Выбрана: <b>${name}</b>` : 'Нажмите на наклейку на мотоцикле'}</span>
+      <span>${rich('customStickerCount', { count: placements.length, limit: STICKER_LIMIT })}</span>
+      <span>${selected ? rich('customStickerSelected', { name }) : t('customStickerSelectHint')}</span>
     </div>
-    <p class="customize-hint">Выберите наклейку — она появится на мотоцикле. Затем перетащите её мышью или пальцем.</p>
+    <p class="customize-hint">${t('customStickerPanelHint')}</p>
     ${
       selected
         ? html`<div class="customize-sticker-actions">
-            ${button({ variant: 'danger', icon: 'x-lg', label: 'Удалить', onClick: act(() => removeBikeSticker(selected.uid)) })}
-            ${button({ label: 'Снять выделение', onClick: act(() => selectBikeSticker(null)) })}
+            ${button({ variant: 'danger', icon: 'x-lg', label: t('customRemove'), onClick: act(() => removeBikeSticker(selected.uid)) })}
+            ${button({ label: t('customDeselect'), onClick: act(() => selectBikeSticker(null)) })}
           </div>`
         : ''
     }
@@ -197,9 +204,9 @@ function selectedStickerPanel(
 
 /** Ставит наклейку, при необходимости покупая её. Возвращает, что пошло не так, или ''. */
 function addSticker(bikeId: string, opt: StickerOption): string {
-  if (stickerPlacements(bikeId).length >= STICKER_LIMIT) return `Лимит: ${STICKER_LIMIT} наклеек на мотоцикл.`;
+  if (stickerPlacements(bikeId).length >= STICKER_LIMIT) return t('customStickerLimit', { limit: STICKER_LIMIT });
   if (!isStickerOwned(opt) && !purchaseSticker(opt.id)) {
-    return `Недостаточно средств. Нужно ${rubles(STICKER_PRICE)}.`;
+    return t('customNoMoney', { price: rubles(STICKER_PRICE) });
   }
   addBikeSticker(opt.id);
   return '';
@@ -248,7 +255,7 @@ export function renderBikeCustomization(
   const bodies: Record<CustomTab, Html> = {
     color: [
       choiceGrid(
-        'Цвет кузова',
+        t('customBodyColor'),
         cards(
           CUSTOM_COLORS,
           activeColorId,
@@ -261,11 +268,11 @@ export function renderBikeCustomization(
     ],
     sticker: [
       selectedStickerPanel(placements, selected, rerender),
-      STICKER_GROUPS.map(([title, grp]) => stickerGroup(title, grp, placements, selected?.id ?? '', pickSticker)),
+      stickerGroups().map(([title, grp]) => stickerGroup(title, grp, placements, selected?.id ?? '', pickSticker)),
     ],
     exhaust: [
       choiceGrid(
-        'Выхлоп',
+        t('customTabExhaust'),
         cards(
           EXHAUST_OPTIONS,
           current.exhaust,
@@ -274,7 +281,7 @@ export function renderBikeCustomization(
         )
       ),
       choiceGrid(
-        'Цвет дыма',
+        t('customSmokeColor'),
         cards(
           SMOKE_COLORS,
           current.smokeColor,
@@ -285,7 +292,7 @@ export function renderBikeCustomization(
       ),
     ],
     headlight: choiceGrid(
-      'Фары',
+      t('customTabHeadlight'),
       cards(
         HEADLIGHT_OPTIONS,
         current.headlight,
@@ -294,7 +301,7 @@ export function renderBikeCustomization(
       )
     ),
     tires: choiceGrid(
-      'Шины',
+      t('customTabTires'),
       cards(
         TIRE_OPTIONS,
         current.tires,
@@ -305,24 +312,24 @@ export function renderBikeCustomization(
   };
 
   showPage('customize', {
-    title: 'Кастомизация',
-    crumb: 'Гараж',
+    title: t('customTitle'),
+    crumb: t('shopTitle'),
     onBack: () => finish(false),
     pad: false,
     className: 'customize-page',
-    aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+    aside: chip({ label: t('balance'), value: rubles(G.bankPoints) }),
     body: html`<div class="customize-grid">
       <div class="customize-stage">
-        <div id="shop-preview" role="img" aria-label="3D-модель ${bike.name}"></div>
-        <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ' · не куплен'}</p>
+        <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bike.name })}></div>
+        <p class="customize-stage-note">${bike.name}${ownedBikes.includes(bike.id) ? '' : ` · ${t('customNotOwned')}`}</p>
       </div>
-      <div class="customize-panel">${tabs(TAB_ITEMS, activeTab, bodies, (id) => {
+      <div class="customize-panel">${tabs(tabItems(), activeTab, bodies, (id) => {
         activeTab = id;
       })}</div>
     </div>`,
     actions: [
-      button({ label: 'Отмена', onClick: () => finish(false) }),
-      button({ variant: 'primary', icon: 'check-lg', label: 'Сохранить', onClick: () => finish(true) }),
+      button({ label: t('cancel'), onClick: () => finish(false) }),
+      button({ variant: 'primary', icon: 'check-lg', label: t('save'), onClick: () => finish(true) }),
     ],
   });
 

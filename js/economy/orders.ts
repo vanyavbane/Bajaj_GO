@@ -5,24 +5,26 @@
  * Награда зачисляется сразу при доставке. Просрочка — штраф 35% базы
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
+
 import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
-import { type DeliveryOrder, offerOrder, orderPayout } from '../engine/economy/orders.js';
+import { playSfx } from '../audio/sfx.js';
+import { biomeDominant } from '../biomeState.js';
+import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { latePenalty, rubles } from '../engine/economy/money.js';
+import { type DeliveryOrder, offerOrder, orderPayout } from '../engine/economy/orders.js';
+import { runStream } from '../engine/random.js';
 import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
 import { placeIfMoved } from '../engine/world/stream.js';
-import { biomeDominant } from '../biomeState.js';
+import { t } from '../i18n/index.js';
+import { track } from '../playerStats.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
+import { placeOnRoad } from '../road.js';
 import { G } from '../state.js';
-import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
+import { earn, pay } from '../wallet.js';
 import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/placement.js';
 import { eco, saveEco } from './store.js';
-import { runStream } from '../engine/random.js';
-import { track } from '../playerStats.js';
-import { earn, pay } from '../wallet.js';
-import { placeOnRoad } from '../road.js';
-import { createCanvasTexture } from '../render/canvasTexture.js';
-import { playSfx } from '../audio/sfx.js';
 
 /** Случайность подсистемы «orders»: свой поток от зерна заезда. */
 const ordersRandom = runStream('orders');
@@ -121,7 +123,7 @@ export function tickOrder(dt: number): void {
     order.penaltyApplied = true;
     playSfx('order_fail');
     saveEco();
-    showEcoToast(`−${rubles(penalty)}`, true, 'просрочка · всё равно доставь');
+    showEcoToast(`−${rubles(penalty)}`, true, t('orderLate'));
   }
 
   order.remainingM = Math.max(0, order.targetS - G.playerS);
@@ -139,7 +141,7 @@ function deliverOrder(): void {
   deliveryMarker.visible = false;
   playSfx('order_deliver');
   saveEco();
-  showEcoToast(`+${rubles(reward)}`, false, 'заказ доставлен');
+  showEcoToast(`+${rubles(reward)}`, false, t('orderDone'));
 }
 
 /** Новый заезд: точка заказа встаёт впереди на оставшееся расстояние. */

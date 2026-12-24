@@ -11,8 +11,8 @@
  * Проверка: npm run frames — «шейдеров скомпилировано в езде» ≤ 2.
  * ========================================================================= */
 import type * as THREE from 'three';
-import { G } from '../state.js';
 import { postFx } from '../postfx/index.js';
+import { G } from '../state.js';
 
 function revealHidden(scene: THREE.Scene): () => void {
   const shown: THREE.Object3D[] = [];

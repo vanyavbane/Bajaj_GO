@@ -23,8 +23,7 @@ export interface SpeechBubble {
 const FADE_S = 0.3;
 /** Дальше этого не прочитать, метры. */
 const VIEW_M = 110;
-/** Высота: не меньше метров и не меньше доли расстояния, иначе вдали не прочитать. */
-const MIN_HEIGHT_M = 0.55;
+/** Высота — доля расстояния: на экране пузырь одного размера и вдали, и вплотную. */
 const HEIGHT_PER_M = 0.07;
 
 const FONT = '700 44px "Fira Sans Condensed", "Arial Narrow", Arial, sans-serif';
@@ -110,7 +109,7 @@ export function stepBubble(bubble: SpeechBubble, dt: number, eye: THREE.Vector3)
     return;
   }
   const dist = bubble.sprite.getWorldPosition(at).distanceTo(eye);
-  const height = Math.max(MIN_HEIGHT_M, dist * HEIGHT_PER_M);
+  const height = dist * HEIGHT_PER_M;
   bubble.sprite.visible = dist < VIEW_M;
   bubble.sprite.scale.set(height * bubble.aspect, height, 1);
   bubble.material.opacity = Math.min(1, bubble.life / FADE_S);

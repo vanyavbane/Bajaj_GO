@@ -1,8 +1,9 @@
 /** Экипировка гонщика: цвета, что открыто достижениями и что надето. */
 import type { AchievementId } from './engine/progress/achievements.js';
-import { Outfit, type OutfitColors, defaultOutfit } from './engine/save/schemas.js';
-import { playerRiderMaterials } from './rider/materials.js';
+import { defaultOutfit, Outfit, type OutfitColors } from './engine/save/schemas.js';
+import type { Key } from './i18n/index.js';
 import { levelOf } from './playerStats.js';
+import { playerRiderMaterials } from './rider/materials.js';
 import { readSave, writeJsonStorage } from './storage.js';
 
 export type OutfitPart = keyof OutfitColors;
@@ -11,19 +12,19 @@ const KEY = 'bajajgo.outfit';
 
 /** Цвет с номером i открывается на уровне i достижения своей части; чёрный — всегда. */
 export const OUTFIT_COLORS = [
-  { name: 'Чёрный', hex: '#111111' },
-  { name: 'Белый', hex: '#e8eaee' },
-  { name: 'Красный', hex: '#c62828' },
-  { name: 'Синий', hex: '#1565c0' },
-  { name: 'Фиолетовый', hex: '#6a1b9a' },
-  { name: 'Зелёный', hex: '#2e7d32' },
+  { name: 'outfitBlack', hex: '#111111' },
+  { name: 'outfitWhite', hex: '#e8eaee' },
+  { name: 'outfitRed', hex: '#c62828' },
+  { name: 'outfitBlue', hex: '#1565c0' },
+  { name: 'outfitPurple', hex: '#6a1b9a' },
+  { name: 'outfitGreen', hex: '#2e7d32' },
 ] as const;
 
-export const OUTFIT_PARTS: readonly { id: OutfitPart; label: string; achievement: AchievementId }[] = [
-  { id: 'helmet', label: 'Шлем', achievement: 'mountaineer' },
-  { id: 'jacket', label: 'Куртка', achievement: 'forester' },
-  { id: 'pants', label: 'Штаны', achievement: 'petersburger' },
-  { id: 'boots', label: 'Ботинки', achievement: 'mkadWarrior' },
+export const OUTFIT_PARTS: readonly { id: OutfitPart; label: Key; achievement: AchievementId }[] = [
+  { id: 'helmet', label: 'outfitHelmet', achievement: 'mountaineer' },
+  { id: 'jacket', label: 'outfitJacket', achievement: 'forester' },
+  { id: 'pants', label: 'outfitPants', achievement: 'petersburger' },
+  { id: 'boots', label: 'outfitBoots', achievement: 'mkadWarrior' },
 ];
 
 /** Что сейчас надето на гонщике. */

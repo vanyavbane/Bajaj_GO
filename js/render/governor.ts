@@ -5,10 +5,10 @@
  * шаг (1 → 0.5 → 0); когда запас вернулся — поднимает обратно. Логика и
  * пороги — engine/graphics/quality.ts (stepGovernor), там же проверки.
  * ========================================================================= */
-import { createGovernor, resetGovernorWindow, stepGovernor, type LoadLevel } from '../engine/graphics/quality.js';
-import { G } from '../state.js';
+import { createGovernor, type LoadLevel, resetGovernorWindow, stepGovernor } from '../engine/graphics/quality.js';
 import { setGraphicsLoad } from '../graphics.js';
 import { postFx } from '../postfx/index.js';
+import { G } from '../state.js';
 
 let gov = createGovernor(1);
 

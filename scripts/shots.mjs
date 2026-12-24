@@ -2,6 +2,7 @@
 // достижения, HUD заезда (кокпит, третье лицо, джойстик), пауза, меню остановки, пустой бак, авария.
 // На компьютере (1280×800) и на телефоне: портрет 390×844 и ландшафт 844×390. Для сравнения
 // «до и после» правок интерфейса: глазами, файлы — в папке из аргумента.
+// BAJAJ_LOCALE=de снимает на другом языке и пишет, какие надписи остались русскими.
 //
 // Запуск: npm run shots -- <папка> [экраны через пробел, по умолчанию все]   (сам собирает игру; BAJAJ_BUILT=1 — без сборки)
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -50,7 +51,6 @@ const SCREENS = [
   ],
   ['sto', `G.fuelM = 25000; B.startGame(); B.fastForward(0.5); B.openStop('sto');`],
   ['tuning', `G.fuelM = 25000; B.startGame(); B.fastForward(0.5); B.openStop('tuning');`],
-  ['restaurant', `G.fuelM = 25000; B.startGame(); B.fastForward(0.5); B.openStop('rest_0');`],
   ['dtp', `G.fuelM = 25000; B.startGame(); B.fastForward(0.5); B.createOrder('Боло'); B.handleAccident(null);`],
   [
     'controls',
@@ -67,6 +67,11 @@ const SCREENS = [
   ['camera', `document.getElementById('mm-cam-settings').click();`],
   ['accident', `G.fuelM = 25000; B.startGame(); B.fastForward(1); B.handleAccident(null);`],
 ];
+
+/** Видимые надписи кириллицей: на чужом языке это непереведённый текст. */
+const RUSSIAN_LEFT = `[...new Set([...document.querySelectorAll('body *')]
+  .filter((el) => el.checkVisibility() && [...el.childNodes].some((n) => n.nodeType === 3 && /[а-яё]/i.test(n.data)))
+  .map((el) => el.textContent.trim().replace(/\\s+/g, ' ').slice(0, 60)))].join(' | ')`;
 
 /** Экран готов к снимку: шрифты загружены, компоненты отрисованы, конечные анимации доиграли. */
 const SETTLED = `(async () => {
@@ -93,13 +98,14 @@ const setViewport = (cdp, vp) =>
 // Экран открывается один раз и снимается во всех размерах. Несколько игр одновременно
 // выходят медленнее: они делят одну видеокарту.
 const only = process.argv.slice(3);
+const locale = process.env.BAJAJ_LOCALE || 'ru';
 const { cdp, stop } = await openGame();
 try {
   for (const [name, open] of SCREENS) {
     if (only.length && !only.includes(name)) continue;
     await setViewport(cdp, VIEWPORTS[0]);
     // Чистое главное меню: перезагрузка, чтобы окна прошлого экрана не остались.
-    await cdp.evaluate('window.__shotsOld = true');
+    await cdp.evaluate(`window.__shotsOld = true; localStorage.setItem('bajajGO_locale', '${locale}')`);
     await cdp.send('Page.reload');
     for (let i = 0; i < 400; i++) {
       await sleep(25);
@@ -119,7 +125,8 @@ try {
       const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
       await writeFile(join(out, `${vp.name}-${name}.png`), Buffer.from(shot.data, 'base64'));
     }
-    console.log(`${name}${note ? ' · ' + note : ''}`);
+    const left = locale === 'ru' ? '' : await cdp.evaluate(RUSSIAN_LEFT);
+    console.log(`${name}${note ? ' · ' + note : ''}${left ? ' · по-русски: ' + left : ''}`);
   }
 } finally {
   cdp.ws.close();

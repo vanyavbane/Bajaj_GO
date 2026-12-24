@@ -109,6 +109,7 @@ button {
 .customize-grid {
   display: grid;
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 .outfit-left,
@@ -129,7 +130,7 @@ button {
 .shop-side {
   padding: var(--sp-5) var(--ds-pad);
 }
-@media (max-width: 860px) {
+@media (max-width: 860px) and (orientation: portrait) {
   .outfit-body,
   .shop-grid,
   .customize-grid {
@@ -260,6 +261,7 @@ button {
 .outfit-right {
   display: flex;
   min-width: 0;
+  min-height: 0;
 }
 .outfit-cat {
   margin: 0 0 18px;
@@ -763,12 +765,14 @@ button {
  * РАЗМЕРЫ ЭКРАНА
  * ========================================================================= */
 @media (max-width: 860px) {
-  .outfit-right {
-    height: max(240px, 40vh);
-  }
   .ach-grid,
   .sp-grid {
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .outfit-right {
+    height: max(240px, 40vh);
   }
   .shop-side {
     gap: var(--sp-3);
@@ -799,6 +803,14 @@ button {
   }
 }
 @media (max-width: 680px) {
+  .shop-actions {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: var(--sp-2);
+  }
+  .shop-actions wa-button::part(button) {
+    padding-inline: var(--sp-2);
+  }
   .mm-season {
     gap: 6px;
     min-height: 44px;
@@ -837,9 +849,33 @@ button {
     top: 34%;
   }
 }
+/* Телефон боком: список и витрина рядом, как на компьютере, но плотнее. */
 @media (orientation: landscape) and (max-height: 480px) {
-  .shop-preview-wrap,
-  .customize-stage {
-    height: 150px;
+  .outfit-body,
+  .shop-grid,
+  .customize-grid {
+    grid-template-columns: minmax(250px, 0.7fr) minmax(0, 1fr);
+  }
+  .outfit-left,
+  .outfit-right,
+  .shop-side {
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .shop-side {
+    gap: var(--sp-2);
+  }
+  .shop-preview-wrap {
+    flex: none;
+    min-height: 0;
+    height: 130px;
+  }
+  .shop-model h3 {
+    font-size: var(--t-heading);
+  }
+  .shop-side .ds-stats > div {
+    padding: 6px 10px;
+  }
+  .shop-side .ds-stats dd {
+    font-size: var(--t-value);
   }
 }

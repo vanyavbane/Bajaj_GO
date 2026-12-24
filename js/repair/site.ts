@@ -7,8 +7,8 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { box, cylinder } from '../geom.js';
-import { G } from '../state.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { G } from '../state.js';
 
 interface RepairWorker {
   head: THREE.Object3D;

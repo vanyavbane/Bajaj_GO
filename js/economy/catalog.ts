@@ -4,6 +4,7 @@
  * Цены, запас топлива, ресурс деталей, рестораны и типы остановок.
  * Только данные и чистые функции: ни сцены, ни DOM, ни состояния.
  * ========================================================================= */
+import type { Key } from '../i18n/index.js';
 
 export type WearPart = 'pads' | 'oil' | 'plugs';
 export type ServiceExitType = 'fuel' | 'sto' | 'tuning';
@@ -42,7 +43,7 @@ export const EXIT_COUNT = 5;
 export const WEAR_PARTS: readonly WearPart[] = ['pads', 'oil', 'plugs'];
 export const WEAR_LIMITS: Record<WearPart, number> = { pads: 60000, oil: 40000, plugs: 100000 };
 export const WEAR_CAP = 3;
-export const WEAR_LABELS: Record<WearPart, string> = { pads: 'Колодки', oil: 'Масло', plugs: 'Свечи' };
+export const WEAR_LABELS: Record<WearPart, Key> = { pads: 'wearPads', oil: 'wearOil', plugs: 'wearPlugs' };
 export const WEAR_ICONS: Record<WearPart, string> = { pads: 'stop-circle', oil: 'droplet', plugs: 'lightning-charge' };
 export const SERVICE_BASE_PRICE: Record<WearPart, number> = { pads: 200, oil: 300, plugs: 250 };
 

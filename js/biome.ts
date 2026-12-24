@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { BIOMES, biomeRewardMultiplier, type BiomeDef } from './engine/world/biomes.js';
-import { t } from './i18n/index.js';
-import { biomeTitle, difficultyTier } from './i18n/world.js';
-import { G } from './state.js';
-import { trackBiomeVisit } from './playerStats.js';
-import { pushEvent } from './effects/feed.js';
-import { updateLiveDecor } from './decor/live.js';
-import { resetMegaStructures } from './structures.js';
+import { setBiomeState } from './biomeState.js';
 import { resetCableBridge, updateCableBridge } from './decor/cableBridge.js';
 import { updateEmbankment } from './decor/embankment.js';
-import { setBiomeState } from './biomeState.js';
+import { updateLiveDecor } from './decor/live.js';
+import { pushEvent } from './effects/feed.js';
+import { BIOMES, type BiomeDef, biomeRewardMultiplier } from './engine/world/biomes.js';
+import { t } from './i18n/index.js';
+import { biomeTitle, difficultyTier } from './i18n/world.js';
+import { trackBiomeVisit } from './playerStats.js';
+import { G } from './state.js';
+import { resetMegaStructures } from './structures.js';
 
 /* =========================================================================
  * БИОМЫ: ДЕКОР, НЕБО, БАННЕРЫ
@@ -124,7 +124,7 @@ function updateSplitBanner(info: SplitInfo | null): void {
     els.right.style.setProperty('--opt-accent', hexColor(exit.accent));
     els.right.classList.toggle('active', info.exiting);
   }
-  if (els.head) els.head.textContent = info.decided ? 'Путь выбран' : 'Развилка';
+  if (els.head) els.head.textContent = info.decided ? t('splitChosen') : t('splitFork');
   els.root.hidden = false;
   els.root.classList.toggle('decided', info.decided);
 }

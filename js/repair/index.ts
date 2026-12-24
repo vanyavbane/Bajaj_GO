@@ -1,5 +1,11 @@
+import { selectedBike } from '../catalog.js';
+import { handleAccident } from '../economy/accident.js';
+import { exitPool } from '../economy/stops/models.js';
+import { pushEvent } from '../effects/feed.js';
+import { runStream } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
+import { BIOMES } from '../engine/world/biomes.js';
 import {
   repairAllowed,
   repairCollision,
@@ -9,18 +15,13 @@ import {
   repairStopS,
 } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.js';
-import { exitPool } from '../economy/stops/models.js';
-import { G } from '../state.js';
-import { type RepairModel, buildRepairModel } from './site.js';
-import { runStream } from '../engine/random.js';
-import { pushEvent } from '../effects/feed.js';
-import { selectedBike } from '../catalog.js';
-import { handleAccident } from '../economy/accident.js';
-import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { t } from '../i18n/index.js';
 import { trackAnchor } from '../roads/anchor.js';
-import { BIOMES } from '../engine/world/biomes.js';
-import { repair } from './state.js';
+import { G } from '../state.js';
 import { megaStructures, rampsPool } from '../structures.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { buildRepairModel, type RepairModel } from './site.js';
+import { repair } from './state.js';
 
 /** Случайность подсистемы «repair»: свой поток от зерна заезда. */
 const repairRandom = runStream('repair');
@@ -98,7 +99,7 @@ export function spawnRepair(forcedS?: number): boolean {
   model.group.scale.z = length / 8;
   model.group.visible = true;
   seedQueue(s, length, lat);
-  pushEvent({ kind: 'bad', value: 'Ремонт', label: 'впереди · сужение', long: true });
+  pushEvent({ kind: 'bad', value: t('feedRepairValue'), label: t('feedRepairLabel'), long: true });
   return true;
 }
 

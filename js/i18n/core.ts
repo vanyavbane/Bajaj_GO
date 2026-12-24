@@ -16,8 +16,8 @@ import { zhCN } from './locales/zhCN.js';
 import { ru } from './ru.js';
 import type { Dict, Key, LocaleCode } from './types.js';
 
-export { LOCALES, localeInfo } from './types.js';
 export type { Key, LocaleCode } from './types.js';
+export { LOCALES, localeInfo } from './types.js';
 
 export const DICTS: Record<LocaleCode, Dict> = { ru, he, hi, en, 'zh-CN': zhCN, de, es, ko, ja };
 

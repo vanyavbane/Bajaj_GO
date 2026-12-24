@@ -1,10 +1,12 @@
 /** Окно аварии: итоги заезда с графиками, «Играть снова» и выход в меню. */
+
 import { button, sheet, stats, trends } from '@bajajgo/design';
 import { biomeDominant } from '../biomeState.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
-import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
-import { biomeTitle, difficultyTier } from '../i18n/world.js';
 import type { RunCounters } from '../engine/ride/runHistory.js';
+import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
+import { type Key, t } from '../i18n/index.js';
+import { biomeTitle, difficultyTier } from '../i18n/world.js';
 import { runTimeline } from '../runStats.js';
 import { G } from '../state.js';
 import { renderMainMenu } from './mainMenu.js';
@@ -21,11 +23,11 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const TRENDS: { id: keyof RunCounters; icon: string; label: string; text: (value: number) => string }[] = [
-  { id: 'distanceKm', icon: 'signpost-2', label: 'Дистанция', text: runDistance },
-  { id: 'jumps', icon: 'rocket-takeoff', label: 'Прыжки', text: String },
-  { id: 'combos', icon: 'lightning-charge', label: 'Комбо', text: String },
-  { id: 'chirks', icon: 'arrow-left-right', label: 'Чирки', text: String },
+const TRENDS: { id: keyof RunCounters; icon: string; label: Key; text: (value: number) => string }[] = [
+  { id: 'distanceKm', icon: 'signpost-2', label: 'crashDistance', text: runDistance },
+  { id: 'jumps', icon: 'rocket-takeoff', label: 'crashJumps', text: String },
+  { id: 'combos', icon: 'lightning-charge', label: 'crashCombos', text: String },
+  { id: 'chirks', icon: 'arrow-left-right', label: 'crashChirks', text: String },
 ];
 
 /** Итоги заезда. `scrub` — момент под пальцем на графике (0…1): все четыре показывают его. */
@@ -40,17 +42,17 @@ function showResults(earned: number, scrub: number | null = null): void {
     'crash',
     'sheet',
     sheet({
-      title: 'Авария',
+      title: t('crashTitle'),
       kicker: `${biomeTitle(biome)} · ${biome.difficulty}% ${difficultyTier(biome.difficulty)} · ×${mult.toFixed(2)}`,
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
       body: [
         trends({
-          items: TRENDS.map((t) => ({
-            icon: t.icon,
-            label: t.label,
-            value: t.text(points[index][t.id]),
-            points: points.map((p) => p[t.id]),
+          items: TRENDS.map(({ id, icon, label, text }) => ({
+            icon,
+            label: t(label),
+            value: text(points[index][id]),
+            points: points.map((p) => p[id]),
           })),
           from: '0:00',
           to: clock(scrub === null ? seconds : at * seconds),
@@ -58,8 +60,8 @@ function showResults(earned: number, scrub: number | null = null): void {
           onScrub: (next) => showResults(earned, next),
         }),
         stats([
-          { label: 'Заработано', value: `+${rubles(earned)}`, tone: 'gold' },
-          { label: 'Баланс', value: rubles(G.bankPoints) },
+          { label: t('crashEarned'), value: `+${rubles(earned)}`, tone: 'gold' },
+          { label: t('balance'), value: rubles(G.bankPoints) },
         ]),
       ],
       actions: [
@@ -67,10 +69,10 @@ function showResults(earned: number, scrub: number | null = null): void {
           id: 'crash-restart',
           variant: 'primary',
           icon: 'play-fill',
-          label: 'Играть снова',
+          label: t('playAgain'),
           onClick: startGame,
         }),
-        button({ label: 'В главное меню', onClick: renderMainMenu }),
+        button({ label: t('mainMenu'), onClick: renderMainMenu }),
       ],
     }),
     { tone: 'danger', live: true, onBack: renderMainMenu }

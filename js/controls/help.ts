@@ -4,44 +4,44 @@
  * Подсказки под выбранный способ управления и автогаз. Новый способ
  * управления или трюк — новая строка в таблице.
  * ========================================================================= */
+import { type Key, t } from '../i18n/index.js';
 import { G } from '../state.js';
 import type { ControlMode } from './axis.js';
 import { assist } from './state.js';
 
+/** На сенсорном экране клавиш нет. */
+const touch = matchMedia('(pointer: coarse)').matches;
+
 /** Подсказка: без автогаза и с ним. */
-type Pair = readonly [manual: string, autoGas: string];
+type Pair = readonly [manual: Key, autoGas: Key];
 export type TrickName = 'wheelie' | 'stoppie' | 'flip' | 'overdrive';
 
 const START: Record<ControlMode, Pair> = {
-  stick: ['Вверх — газ · вниз — тормоз · влево/вправо — руль', 'Автогаз вкл · веди палец для руля · вниз — тормоз'],
-  tilt: ['Наклон — руль · справа газ · слева тормоз', 'Автогаз вкл · наклон — руль · левая сторона — тормоз'],
-  buttons: ['T — сменить вид', 'Автогаз вкл · слева руль · справа тормоз'],
+  stick: ['helpStick', 'helpStickAuto'],
+  tilt: ['helpTilt', 'helpTiltAuto'],
+  buttons: [touch ? 'helpButtons' : 'hudHintSub', 'helpButtonsAuto'],
 };
 
-const TRICKS: Record<TrickName, { title: string; stick: Pair; pedals: Pair }> = {
+const TRICKS: Record<TrickName, { title: Key; stick: Pair; pedals: Pair }> = {
   wheelie: {
-    title: 'Вилли',
-    stick: ['дважды вверх до упора и держи', 'дважды вверх до упора и держи'],
-    pedals: ['газ дважды и держи', 'жми ВИЛЛИ и держи баланс'],
+    title: 'feedWheelie',
+    stick: ['helpWheelieStick', 'helpWheelieStick'],
+    pedals: ['feedWheelieHint', 'helpWheelieAuto'],
   },
   stoppie: {
-    title: 'Стоппи',
-    stick: ['дважды вниз до упора и держи', 'дважды вниз до упора и держи'],
-    pedals: ['тормоз дважды и держи', 'тормоз дважды и держи'],
+    title: 'feedStoppie',
+    stick: ['helpStoppieStick', 'helpStoppieStick'],
+    pedals: ['feedStoppieHint', 'feedStoppieHint'],
   },
   flip: {
-    title: 'Сальто',
-    stick: ['отпусти и снова вверх до упора', 'вверх или вниз до упора в полёте'],
-    pedals: ['отпусти и снова газ', 'ВИЛЛИ или ТОРМОЗ в полёте'],
+    title: 'feedFlip',
+    stick: ['helpFlipStick', 'helpFlipStickAuto'],
+    pedals: ['feedFlipHint', 'helpFlipAuto'],
   },
-  overdrive: {
-    title: 'Распердол',
-    stick: ['качай рулём в ритм у лимита', 'качай рулём в ритм у лимита'],
-    pedals: ['качай рулём в ритм у лимита', 'качай рулём в ритм у лимита'],
-  },
+  overdrive: { title: 'odName', stick: ['odHint', 'odHint'], pedals: ['odHint', 'odHint'] },
 };
 
-const pick = (pair: Pair): string => pair[assist.autoGas ? 1 : 0];
+const pick = (pair: Pair): string => t(pair[assist.autoGas ? 1 : 0]);
 
 /** Строка под спидометром в первых заездах. */
 export function startHelp(): string {
@@ -50,5 +50,5 @@ export function startHelp(): string {
 
 export function trickHelp(trick: TrickName): { value: string; label: string } {
   const { title, stick, pedals } = TRICKS[trick];
-  return { value: title, label: pick(G.controlMode === 'stick' ? stick : pedals) };
+  return { value: t(title), label: pick(G.controlMode === 'stick' ? stick : pedals) };
 }

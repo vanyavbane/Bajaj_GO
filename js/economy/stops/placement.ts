@@ -4,23 +4,24 @@
  * Что за остановка (АЗС, СТО, тюнинг, ресторан) и где встаёт; сброс
  * на новый заезд и аварийная АЗС при пустом баке.
  * ========================================================================= */
+
+import { runStream } from '../../engine/random.js';
 import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
-import { signShift } from '../../engine/world/overpass.js';
 import { outerLane } from '../../engine/road/lanes.js';
+import { signShift } from '../../engine/world/overpass.js';
 import { G } from '../../state.js';
 import {
   EXIT_MAX_GAP,
   EXIT_MIN_GAP,
   type ExitType,
   HOSPITAL_EXIT_TYPE,
+  isRestaurantExit,
   RESTAURANT_EXIT_TYPES,
   type RestaurantExitType,
   SERVICE_EXIT_TYPES,
-  isRestaurantExit,
 } from '../catalog.js';
 import { eco } from '../store.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
-import { runStream } from '../../engine/random.js';
 
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');

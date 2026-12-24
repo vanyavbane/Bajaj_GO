@@ -3,24 +3,26 @@
  * -------------------------------------------------------------------------
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
-import * as THREE from 'three';
+
 import { button, html, swatch } from '@bajajgo/design';
-import { createRiderMaterials, playerRiderMaterials } from '../rider/materials.js';
-import { RiderRig } from '../rider/rig.js';
-import { startShowcase } from '../rider/showcase.js';
-import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
-import { showPage } from './screen.js';
+import * as THREE from 'three';
+import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
+import { t } from '../i18n/index.js';
 import {
+  isColorUnlocked,
   OUTFIT_COLORS,
   OUTFIT_PARTS,
   type OutfitPart,
-  isColorUnlocked,
   resetOutfit,
   wearOutfit,
   wornOutfit,
 } from '../outfit.js';
-import { achievementRoman } from './achievementsScreen.js';
 import { levelOf } from '../playerStats.js';
+import { createRiderMaterials, playerRiderMaterials } from '../rider/materials.js';
+import { RiderRig } from '../rider/rig.js';
+import { startShowcase } from '../rider/showcase.js';
+import { achievementRoman } from './achievementsScreen.js';
+import { showPage } from './screen.js';
 
 /** Останавливает предпросмотр и отдаёт его память. null — экран закрыт. */
 let stopPreview: (() => void) | null = null;
@@ -174,15 +176,16 @@ function drawOutfit(onBack: () => void): void {
   };
   const parts = OUTFIT_PARTS.map((part) => ({
     ...part,
-    title: ACHIEVEMENTS.find((a) => a.id === part.achievement)!.title,
+    label: t(part.label),
+    title: t(ACHIEVEMENT_KEYS[part.achievement].title),
   }));
 
   showPage('outfit', {
-    title: 'Экипировка',
+    title: t('outfit'),
     onBack,
     pad: false,
-    note: `Цвета открываются уровнями достижений: ${parts.map((p) => `${p.title} — ${p.label.toLowerCase()}`).join(', ')}.`,
-    actions: button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: reset }),
+    note: t('achKicker', { list: parts.map((p) => `${p.title} — ${p.label}`).join(', ') }),
+    actions: button({ icon: 'arrow-counterclockwise', label: t('outfitReset'), onClick: reset }),
     body: html`
       <div class="outfit-body">
         <div class="outfit-left">
@@ -195,7 +198,7 @@ function drawOutfit(onBack: () => void): void {
                   const locked = !isColorUnlocked(id, c.hex);
                   return swatch({
                     color: c.hex,
-                    title: locked ? `${c.name} (ур. ${i} «${title}»)` : c.name,
+                    title: locked ? `${t(c.name)} (${t('outfitLevelHint', { level: i, title })})` : t(c.name),
                     on: wornOutfit[id] === c.hex,
                     locked,
                     onClick: () => pick(id, c.hex),

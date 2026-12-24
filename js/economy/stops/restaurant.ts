@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { fxRandom } from '../../engine/random.js';
 import { mergeStatic } from '../../mergeStatic.js';
-import { type SpeechBubble, createSpeechBubble, hush, speak, stepBubble } from '../../render/speechBubble.js';
+import { createSpeechBubble, hush, type SpeechBubble, speak, stepBubble } from '../../render/speechBubble.js';
 
 export interface Restaurant {
   root: THREE.Group;

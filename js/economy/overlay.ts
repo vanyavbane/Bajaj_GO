@@ -4,9 +4,11 @@
  * Модальное окно поверх заезда (меню остановки, авария, пустой бак)
  * и всплывающее сообщение в HUD. Пауза рисует своё окно сама.
  * ========================================================================= */
-import { type Html, button, html, render } from '@bajajgo/design';
-import { G } from '../state.js';
+
+import { button, type Html, html, render } from '@bajajgo/design';
 import { syncControlUi } from '../controls/ui.js';
+import { t } from '../i18n/index.js';
+import { G } from '../state.js';
 import { hideScreen, showScreen } from '../ui/screen.js';
 
 const $ = G.$;
@@ -33,7 +35,7 @@ export function closeOverlayToGame(): void {
 
 /** Кнопка «Продолжить путь» в меню остановки. */
 export function exitButton(onClick: () => void = closeOverlayToGame): Html {
-  return button({ icon: 'arrow-left', label: 'Продолжить путь', onClick: () => onClick() });
+  return button({ icon: 'arrow-left', label: t('continueRoute'), onClick: () => onClick() });
 }
 
 /**

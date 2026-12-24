@@ -16,6 +16,7 @@ import { HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride
 import { STUNT } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
 import { track } from '../playerStats.js';
 import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
@@ -30,10 +31,10 @@ const SAVED_LANDING_KEEP = 0.7;
 let jumpLineShown = '';
 
 function landingName({ how, flips }: ReturnType<typeof judgeLanding>): string {
-  if (how === 'hard' || how === 'crash') return 'жёсткая посадка ·';
-  if (flips === 0) return 'прыжок';
-  const name = flips === 1 ? 'сальто' : `сальто ×${flips}`;
-  return how === 'perfect' ? `${name}, ровно ·` : `${name} ·`;
+  if (how === 'hard' || how === 'crash') return `${t('feedHardLanding')} ·`;
+  if (flips === 0) return t('feedJump');
+  const name = `${t('feedFlip').toLowerCase()}${flips > 1 ? ` ×${flips}` : ''}`;
+  return how === 'perfect' ? `${name}, ${t('feedClean')} ·` : `${name} ·`;
 }
 
 function finishJumpLanding(impactVy = -4): void {
@@ -51,7 +52,7 @@ function finishJumpLanding(impactVy = -4): void {
   if (headFirst) {
     G.stunt.shakenS = STUNT.SHAKEN_S;
     G.speed *= SAVED_LANDING_KEEP;
-    pushEvent({ kind: 'hard', value: 'Еле удержал', label: 'крути меньше' });
+    pushEvent({ kind: 'hard', value: t('feedBarely'), label: t('feedBarelyFlip') });
   }
   const hardPitch = landing.how === 'hard' || headFirst;
   const flips = headFirst ? 0 : landing.flips;
@@ -158,7 +159,7 @@ export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
       const count = G.jumpState.carsJumped;
       G.jumpState.liveBonus = jumpBonus(count, jumpDistNow, false);
       const flips = flipsOf(air.pitch);
-      const jumpLine = `+${rubles(G.jumpState.liveBonus)}${count > 0 ? ` · ×${count}` : ''}${flips > 0 ? ` · сальто ×${flips}` : ''}`;
+      const jumpLine = `+${rubles(G.jumpState.liveBonus)}${count > 0 ? ` · ×${count}` : ''}${flips > 0 ? ` · ${t('feedFlip').toLowerCase()} ×${flips}` : ''}`;
       if (jumpLine !== jumpLineShown) {
         jumpLineShown = jumpLine;
         $('jump-live-text').textContent = jumpLine;

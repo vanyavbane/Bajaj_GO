@@ -5,10 +5,10 @@
  * Материалы маячков создаются один раз и только меняют прозрачность.
  * ========================================================================= */
 import * as THREE from 'three';
+import type { AmbulanceBeacon } from '../engine/traffic/ambulance.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { buildGazelle } from '../models/vehicles/gazelle.js';
 import { b, paint } from '../models/vehicles/kit.js';
-import type { AmbulanceBeacon } from '../engine/traffic/ambulance.js';
 import { G } from '../state.js';
 
 const BEACON_BLUE = 0x1565ff;

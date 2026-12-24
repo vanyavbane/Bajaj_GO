@@ -11,13 +11,13 @@ import { G } from '../../state.js';
 import { registerScreenRedraw, showPage } from '../screen.js';
 import { languageTab } from './language.js';
 import {
-  type SettingsTab,
-  type TabActions,
   cameraTab,
   controlsTab,
   graphicsTab,
   lightingTab,
+  type SettingsTab,
   soundTab,
+  type TabActions,
 } from './tabs.js';
 
 let openTab: SettingsTab = 'graphics';

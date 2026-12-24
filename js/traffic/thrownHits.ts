@@ -7,11 +7,11 @@
  * ========================================================================= */
 import { playSfx } from '../audio/sfx.js';
 import { spawnImpactParticles } from '../effects/particles.js';
-import { startle } from '../engine/traffic/startle.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
+import { startle } from '../engine/traffic/startle.js';
 import type { Thrown } from '../engine/traffic/thrown.js';
-import { type CarHit, bounceOffCar, hitOutcome } from '../engine/traffic/thrownCar.js';
+import { bounceOffCar, type CarHit, hitOutcome } from '../engine/traffic/thrownCar.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { carBox } from './carBox.js';

@@ -9,6 +9,7 @@ import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
 import { dom } from './dom.js';
 import { releaseStick } from './held.js';
+import { startHelp } from './help.js';
 import { assist, stick } from './state.js';
 
 let hintTimer = 0;
@@ -38,23 +39,23 @@ export function hideTiltHints(): void {
   }
 }
 
+/** Подсказка старта под нынешний способ управления. */
+export function showStartHelp(): void {
+  G.$('hint-sub').textContent = startHelp();
+}
+
 export function syncControlUi(): void {
   const inRun = isRiding();
   const tiltVisible = G.controlMode === 'tilt' && inRun;
   const stickVisible = G.controlMode === 'stick' && inRun;
   if (dom.overlay.hidden !== !tiltVisible) dom.overlay.hidden = !tiltVisible;
   if (dom.stick.hidden === stickVisible) dom.stick.hidden = !stickVisible;
-  dom.stick.classList.toggle('auto-gas', assist.autoGas);
+  for (const el of [dom.stick, dom.controls, dom.overlay]) el.classList.toggle('auto-gas', assist.autoGas);
   dom.controls.classList.toggle('stick-mode', G.controlMode === 'stick');
-  dom.controls.classList.toggle('auto-gas', assist.autoGas);
   if (!stickVisible && stick.held) releaseStick();
-  if (G.controlMode === 'tilt') {
-    if (!dom.controls.hidden) dom.controls.hidden = true;
-    dom.flashBtn.hidden = !tiltVisible;
-  } else {
-    dom.flashBtn.hidden = true;
-    if (inRun) dom.controls.hidden = false;
-  }
+  const controlsVisible = inRun && !tiltVisible;
+  if (dom.controls.hidden === controlsVisible) dom.controls.hidden = !controlsVisible;
+  dom.flashBtn.hidden = !tiltVisible;
   if (tiltVisible) {
     if (lastOverlayVisible !== true) resetTiltHints();
     lastOverlayVisible = true;

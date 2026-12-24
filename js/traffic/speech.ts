@@ -7,7 +7,7 @@
  * ========================================================================= */
 import { fxRandom } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { type SpeechBubble, createSpeechBubble, hush, speak, stepBubble } from '../render/speechBubble.js';
+import { createSpeechBubble, hush, type SpeechBubble, speak, stepBubble } from '../render/speechBubble.js';
 import { G } from '../state.js';
 
 const LINES = {

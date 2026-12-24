@@ -45,7 +45,8 @@ export interface SeasonPassSnapshot {
   progressM: number;
   levelNeedM: number;
   progressPct: number;
-  resetLabel: string;
+  /** Когда уровни начнутся с нуля. */
+  resetAt: Date | null;
   freeTuningTokens: number;
   towTokens: number;
   rewards: SeasonRewardView[];
@@ -144,13 +145,10 @@ export function monthIndexFromKey(key: string): number {
   return (Number(match[1]) * 12 + (Number(match[2]) - 1)) % MONTHS_IN_YEAR;
 }
 
-function nextResetLabel(monthKey: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
-  if (!match) return 'в конце месяца';
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const next = new Date(year, month, 1);
-  return next.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+/** Первый день следующего месяца; null — месяц ещё не записан. */
+function nextReset(monthKey: string): Date | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  return match ? new Date(Number(match[1]), Number(match[2]), 1) : null;
 }
 
 function levelNeedM(level: number): number {
@@ -208,7 +206,7 @@ export function seasonPassSnapshot(
     progressM,
     levelNeedM: need,
     progressPct: (progressM / need) * 100,
-    resetLabel: nextResetLabel(state.lastResetMonth),
+    resetAt: nextReset(state.lastResetMonth),
     freeTuningTokens: state.freeTuningTokens,
     towTokens: state.towTokens,
     rewards: rewardsTable[monthIndexFromKey(state.lastResetMonth)].map((reward) => ({

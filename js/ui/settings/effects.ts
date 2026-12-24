@@ -1,6 +1,8 @@
 /** Подэкраны Motion Blur и лучей от солнца. */
-import { type Html, button, check, html, inline, slider } from '@bajajgo/design';
+
+import { button, check, type Html, html, inline, slider } from '@bajajgo/design';
 import type { VisualSettings } from '../../game-state.d.ts';
+import { t } from '../../i18n/index.js';
 import { saveVisualSettings, visual } from '../../postfx/visual.js';
 import { showPage } from '../screen.js';
 
@@ -27,19 +29,19 @@ function renderEffectPage(spec: EffectPage, back: () => void, resume?: () => voi
 
   showPage('effect', {
     title: spec.title,
-    crumb: 'Настройки',
+    crumb: t('settings'),
     onBack: back,
     note: spec.note,
     actions: [
-      button({ icon: 'arrow-counterclockwise', label: 'Сбросить', onClick: () => set(spec.defaults()) }),
-      resume ? button({ variant: 'primary', icon: 'play-fill', label: 'Продолжить', onClick: resume }) : '',
+      button({ icon: 'arrow-counterclockwise', label: t('reset'), onClick: () => set(spec.defaults()) }),
+      resume ? button({ variant: 'primary', icon: 'play-fill', label: t('continue'), onClick: resume }) : '',
     ],
     body: html`<div class="ds-narrow">
         ${inline(
-          'Включить эффект',
+          t('extEnable'),
           button({
             variant: 'compact',
-            label: on ? 'Вкл' : 'Выкл',
+            label: on ? t('on') : t('off'),
             pressed: on,
             onClick: () => set({ [spec.toggle]: !on }),
           })
@@ -64,17 +66,17 @@ export function renderMotionBlurSettings(back: () => void, resume?: () => void):
   renderEffectPage(
     {
       title: 'Motion blur',
-      note: 'Кинематографичное размытие на скорости',
+      note: t('effectMotionBlurNote'),
       toggle: 'motionBlur',
       defaults: () => ({
         motionBlur: true,
         motionBlurIntensity: visual.weakDevice ? 36 : 60,
         motionBlurComfort: false,
       }),
-      sliders: [{ key: 'motionBlurIntensity', label: 'Интенсивность', hint: 'с ~80 км/ч' }],
+      sliders: [{ key: 'motionBlurIntensity', label: t('extIntensity'), hint: t('extFromSpeed') }],
       extra: (set) =>
         check({
-          label: 'Уменьшить укачивание',
+          label: t('extReduceMotion'),
           checked: visual.motionBlurComfort,
           onChange: (motionBlurComfort) => set({ motionBlurComfort }),
         }),
@@ -87,13 +89,13 @@ export function renderMotionBlurSettings(back: () => void, resume?: () => void):
 export function renderGodRaysSettings(back: () => void, resume?: () => void): void {
   renderEffectPage(
     {
-      title: 'Лучи от солнца',
-      note: 'God rays · световые лучи сквозь облака',
+      title: t('extGodRays'),
+      note: t('effectGodRaysNote'),
       toggle: 'godRays',
       defaults: () => ({ godRays: true, godRaysIntensity: 55, godRaysLength: 50 }),
       sliders: [
-        { key: 'godRaysIntensity', label: 'Интенсивность' },
-        { key: 'godRaysLength', label: 'Длина лучей' },
+        { key: 'godRaysIntensity', label: t('extIntensity') },
+        { key: 'godRaysLength', label: t('extRayLength') },
       ],
     },
     back,

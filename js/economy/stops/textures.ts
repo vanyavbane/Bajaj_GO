@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { canvasFont, iconPaths } from '@bajajgo/design';
 import type * as THREE from 'three';
+import { createCanvasTexture } from '../../render/canvasTexture.js';
 import {
   EXIT_HINT_ICONS,
   EXIT_HINT_LABELS,
@@ -15,7 +16,6 @@ import {
   isHospitalExit,
   isRestaurantExit,
 } from '../catalog.js';
-import { createCanvasTexture } from '../../render/canvasTexture.js';
 
 export interface StopTextureSet {
   signs: Record<string, THREE.CanvasTexture>;

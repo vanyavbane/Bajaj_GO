@@ -21,8 +21,7 @@ import { live } from 'lit/directives/live.js';
 import { icon, iconPaths } from './icons.js';
 
 export { html, nothing, render } from 'lit';
-export { live };
-export { icon, iconPaths };
+export { icon, iconPaths, live };
 
 /** Всё, что можно вложить в шаблон. Пустая строка и undefined ничего не рисуют. */
 export type Html = TemplateResult | DirectiveResult | string | typeof nothing | undefined | readonly Html[];
@@ -81,6 +80,14 @@ export function field(label: string, body: Html): TemplateResult {
   </div>`;
 }
 
+/** Свёрнутый блок: редкие настройки не мешают частым. */
+export function more(label: string, body: Html): TemplateResult {
+  return html`<details class="ds-more">
+    <summary>${label}${icon('chevron-down')}</summary>
+    ${body}
+  </details>`;
+}
+
 /** Вкладки: `bodies` — тело каждой по id, `onShow` — игрок открыл другую. */
 export function tabs<Id extends string>(
   items: readonly (readonly [Id, string])[],
@@ -92,7 +99,7 @@ export function tabs<Id extends string>(
     const item = items.find(([id]) => id === event.detail.name);
     if (item) onShow(item[0]);
   };
-  return html`<wa-tab-group class="ds-tabs" active=${active} @wa-tab-show=${shown}>
+  return html`<wa-tab-group class="ds-tabs" .withoutScrollControls=${true} active=${active} @wa-tab-show=${shown}>
     ${items.map(([id, label]) => html`<wa-tab slot="nav" class="ds-tab" panel=${id} data-tab=${id}>${label}</wa-tab>`)}
     ${items.map(([id]) => html`<wa-tab-panel name=${id}><div class="ds-tab-body">${bodies[id]}</div></wa-tab-panel>`)}
   </wa-tab-group>`;
@@ -318,12 +325,12 @@ export function hubScreen(o: {
       <div class="ds-hub-brand">
         <div class="ds-logo-wrap">
           <div class="ds-speed" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div class="ds-logo"><span class="ds-logo-left">bajaj</span><span class="ds-logo-right">GO</span></div>
+          <div class="ds-logo" dir="ltr"><span class="ds-logo-left">bajaj</span><span class="ds-logo-right">GO</span></div>
         </div>
       </div>
       <div class="ds-hub-status">${o.status}</div>
-      <nav class="ds-hub-nav" aria-label="Главное меню">${o.start}${o.items}</nav>
-      <section class="ds-hub-bike" aria-label="Выбранный мотоцикл">${o.bike}</section>
+      <nav class="ds-hub-nav">${o.start}${o.items}</nav>
+      <section class="ds-hub-bike">${o.bike}</section>
       <div class="ds-hub-foot"><small>${o.footer}</small>${o.tools}</div>
     </div>`
   );
@@ -352,14 +359,16 @@ export function hubItem(o: {
 
 /** Карточка выбранного мотоцикла в хабе. */
 export function hubBike(o: {
+  title: string;
   name: string;
+  change: string;
   linkId: string;
   facts: [string, string][];
   onChange: Click;
 }): TemplateResult {
-  return html`<p class="ds-kicker">Выбранный мотоцикл</p>
+  return html`<p class="ds-kicker">${o.title}</p>
     <div class="ds-hub-bike-name">
-      <b>${o.name}</b><button type="button" class="ds-link" id=${o.linkId} @click=${o.onChange}>Сменить ›</button>
+      <b>${o.name}</b><button type="button" class="ds-link" id=${o.linkId} @click=${o.onChange}>${o.change}</button>
     </div>
     <div class="ds-hub-facts">${o.facts.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>`;
 }
@@ -377,7 +386,9 @@ export function chip(o: { label: string; value: string }): TemplateResult {
  */
 export interface PageOptions {
   title: string;
-  crumb?: string;
+  /** Раздел, куда ведёт кнопка назад, и подпись самой кнопки. */
+  crumb: string;
+  back: string;
   onBack: () => void;
   aside?: Html;
   body: Html;
@@ -393,10 +404,10 @@ export function page(o: PageOptions): Html {
     o.title,
     html`<section class="ds-page ${o.className ?? ''}" aria-label=${o.title}>
       <header class="ds-topbar">
-        <button type="button" class="ds-back" title="Назад (Esc)" @click=${() => o.onBack()}>
-          ${icon('arrow-left')}<span>Назад</span>
+        <button type="button" class="ds-back" title="${o.back} (Esc)" @click=${() => o.onBack()}>
+          ${icon('arrow-left')}<span>${o.back}</span>
         </button>
-        <div class="ds-crumbs"><span class="up">${o.crumb ?? 'Меню'} /</span><h2 class="here">${o.title}</h2></div>
+        <div class="ds-crumbs"><span class="up">${o.crumb} /</span><h2 class="here">${o.title}</h2></div>
         <span class="ds-grow"></span>
         ${o.aside ? html`<div class="ds-topbar-aside">${o.aside}</div>` : nothing}
       </header>

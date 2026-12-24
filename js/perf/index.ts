@@ -14,7 +14,8 @@
 import { button, html, note, page, render, stats } from '@bajajgo/design';
 import { togglePause } from '../economy/pause.js';
 import { average, type BenchResult, diagnose, summarize } from '../engine/graphics/perfReport.js';
-import { graphicsLabel, loadLevel } from '../render/graphicsState.js';
+import { graphicsLabel } from '../render/graphicsLabel.js';
+import { loadLevel } from '../render/graphicsState.js';
 import { G } from '../state.js';
 import { BENCH_SECONDS, type FrameSample, feedBench, PARTS, runBench } from './bench.js';
 import { listenFrames } from './meter.js';
@@ -58,7 +59,7 @@ function gpuName(): string {
 function deviceRows(): Array<[string, string]> {
   const { domElement } = G.renderer;
   return [
-    ['Графика', graphicsLabel],
+    ['Графика', graphicsLabel()],
     ['Автокачество', `${loadLevel} из 1`],
     ['Картинка', `${domElement.width}×${domElement.height}`],
     ['Экран', `${innerWidth}×${innerHeight}, плотность ${devicePixelRatio}`],
@@ -180,6 +181,8 @@ function show(): void {
   render(
     page({
       title: 'Замер скорости',
+      crumb: 'Меню',
+      back: 'Назад',
       onBack: close,
       body: html`<div class="perf-body">
         ${message ? note(message) : ''}

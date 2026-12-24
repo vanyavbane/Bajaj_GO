@@ -4,18 +4,20 @@
  * Без заказа ДТП заканчивает заезд. С заказом — выбор: скорая и лекарства
  * за 120 ₽ (заезд и заказ продолжаются) или конец заезда.
  * ========================================================================= */
+
 import { button, callout, chip, note, sheet } from '@bajajgo/design';
+import { endSlowMo } from '../effects/slowMo.js';
 import { rubles, shortfall } from '../engine/economy/money.js';
+import { runStream } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
 import { G } from '../state.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { crashGame } from '../ui/runEnd.js';
+import { pay } from '../wallet.js';
 import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
-import { runStream } from '../engine/random.js';
-import { endSlowMo } from '../effects/slowMo.js';
-import { pay } from '../wallet.js';
-import { crashGame } from '../ui/runEnd.js';
-import { resetTrafficVehicle } from '../traffic/spawn.js';
 
 /** Случайность подсистемы «accident»: свой поток от зерна заезда. */
 const accidentRandom = runStream('accident');
@@ -55,25 +57,25 @@ export function handleAccident(car?: TrafficCar | null): void {
 
   openModal(
     sheet({
-      title: 'ДТП',
-      kicker: `Заказ «${order.restaurant}» в пути`,
+      title: t('accTitle'),
+      kicker: t('accKicker', { name: order.restaurant }),
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
-      aside: chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+      aside: chip({ label: t('balance'), value: rubles(G.bankPoints) }),
       body: [
-        note('Скорая — и едешь дальше, заказ сохранится.'),
-        canPay ? '' : callout(`Не хватает ${rubles(shortfall(MEDKIT_PRICE, G.bankPoints))}`, 'err'),
+        note(t('accNote')),
+        canPay ? '' : callout(t('notEnough', { amount: rubles(shortfall(MEDKIT_PRICE, G.bankPoints)) }), 'err'),
       ],
       actions: [
         button({
           id: 'acc-med',
           variant: 'primary',
           icon: 'hospital',
-          label: `Скорая + лекарства — ${MEDKIT_PRICE} ₽`,
+          label: t('accAmbulance', { price: MEDKIT_PRICE }),
           disabled: !canPay,
           onClick: payMedics,
         }),
-        button({ label: 'Закончить заезд', onClick: () => endRun(impactSpeed) }),
+        button({ label: t('accEnd'), onClick: () => endRun(impactSpeed) }),
       ],
     }),
     { tone: 'danger' }
@@ -89,7 +91,7 @@ function payMedics(): void {
   G.speed = 0;
   saveEco();
   closeOverlayToGame();
-  showEcoToast(`−${rubles(MEDKIT_PRICE)}`, false, 'лекарства · заказ цел');
+  showEcoToast(`−${rubles(MEDKIT_PRICE)}`, false, t('accPaid'));
 }
 
 function endRun(impactSpeed: number): void {

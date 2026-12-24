@@ -4,8 +4,10 @@
  * Компактная плашка сверху по центру: достижение (с фанфарой) или уровень
  * сезонного пропуска. Дорогу не закрывает, плашки ждут друг друга.
  * ========================================================================= */
+
 import { html, icon, render } from '@bajajgo/design';
 import { playTone } from '../audio/sfx.js';
+import { t } from '../i18n/index.js';
 
 interface Toast {
   kicker: string;
@@ -73,5 +75,5 @@ export function showToast(item: Toast): void {
 }
 
 export function onAchievementUnlock(item: { title: string; icon?: string }): void {
-  showToast({ kicker: 'Достижение', fanfare: true, ...item });
+  showToast({ kicker: t('achUnlockToast'), fanfare: true, ...item });
 }

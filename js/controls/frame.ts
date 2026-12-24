@@ -7,6 +7,7 @@
  * ========================================================================= */
 
 import { clamp, lerp } from '../engine/math.js';
+import { t } from '../i18n/index.js';
 import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { normalizeTiltDelta, SENSOR_TIMEOUT, TILT_FULL_ANGLE, tiltAxisSign } from './axis.js';
@@ -47,7 +48,7 @@ export function updateTilt(now: number): void {
 
   if (!tilt.gotEvent) {
     if (now - tilt.startedAt > SENSOR_TIMEOUT) {
-      fallbackToButtons('Датчики не отвечают. Переключено на кнопки.');
+      fallbackToButtons(t('ctrlNoSensors'));
     }
     return;
   }

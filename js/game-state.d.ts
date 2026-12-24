@@ -4,14 +4,15 @@ import type { VehicleHandlingProfile } from './engine/ride/chassis.ts';
 import type { GearboxState } from './engine/ride/gearbox.ts';
 import type { StuntState } from './engine/ride/stunts.ts';
 import type { SuspensionState } from './engine/ride/suspension.ts';
-import type { TrafficModel } from './engine/world/biomes.js';
 import type { LaneDirection } from './engine/road/lanes.js';
-import type { DriverState } from './engine/traffic/driver.js';
-import type { OncomingState } from './engine/traffic/oncoming.js';
 import type { Ride, RoadNetwork } from './engine/road/network.js';
 import type { BiomeMix, Road, RoadLane, Section } from './engine/road/road.js';
 import type { RouteView } from './engine/road/route.js';
 import type { Trip } from './engine/road/trip.js';
+import type { DriverState } from './engine/traffic/driver.js';
+import type { OncomingState } from './engine/traffic/oncoming.js';
+import type { TrafficModel } from './engine/world/biomes.js';
+import type { Key } from './i18n/types.js';
 
 export interface ColorSwatch {
   name: string;
@@ -30,7 +31,7 @@ export interface BikeStats {
   id: string;
   name: string;
   vType: VehicleKind;
-  typeLabel: string;
+  typeLabel: Key;
   maxSpeed: number;
   price: number;
   color: number;

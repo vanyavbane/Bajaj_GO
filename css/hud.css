@@ -222,7 +222,15 @@
   letter-spacing: var(--track-caps);
   line-height: 1.4;
   text-transform: none;
-  color: var(--bf-text-dim);
+  text-wrap: balance;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-glass);
+  color: var(--bf-text);
+}
+/* Подсказка и сообщение стоят на одном месте: сообщение важнее. */
+#hud-feedzone:has(#eco-toast.show) #hint {
+  visibility: hidden;
 }
 #bottom {
   padding: 7px 12px;
@@ -241,6 +249,20 @@
 #btn-camera {
   width: 40px;
   height: 40px;
+}
+
+/* ---------- Отсчёт после паузы ---------- */
+#resume-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 800 96px / 1 var(--ds-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--bf-text);
+}
+#resume-count[hidden] {
+  display: none;
 }
 
 /* ---------- Развилка: куда ведут «прямо» и «съезд» ---------- */
@@ -772,8 +794,9 @@
   border-color: var(--bf-danger);
   background: var(--bf-surface-danger);
 }
-#controls.auto-gas .ctrl-gas .tag-gas,
-#controls:not(.auto-gas) .ctrl-gas .tag-wheelie {
+/* С автогазом «газ» поднимает переднее колесо — и подписан так же. */
+.auto-gas .when-manual,
+:is(#stick, #controls, #tilt-overlay):not(.auto-gas) .when-auto {
   display: none;
 }
 :is(.ctrl, #btn-pause, #btn-camera) wa-icon {
@@ -857,15 +880,12 @@
   top: 50%;
   transform: translateY(-50%);
 }
-.stick-up .cue-wheelie {
-  display: none;
-}
-#stick.auto-gas .stick-up .cue-gas {
-  display: none;
-}
-#stick.auto-gas .stick-up .cue-wheelie {
-  display: inline;
+.stick-up .when-auto {
   opacity: 0.72;
+}
+/* Пока палец не на стике, сквозь него видно приборы. */
+#stick-base:not(.active) #stick-knob {
+  opacity: 0.55;
 }
 #stick-base.active .stick-cue {
   opacity: 0.32;
@@ -1079,7 +1099,7 @@
   }
   #hint small {
     margin-top: 0;
-    font-size: var(--t-micro);
+    font-size: var(--t-small);
   }
   #order-hud {
     padding: 5px 8px;
@@ -1088,7 +1108,6 @@
   .order-row {
     justify-content: space-between;
     gap: 6px;
-    font-size: var(--t-micro);
     white-space: nowrap;
     overflow: hidden;
   }
@@ -1261,6 +1280,11 @@
     grid-area: 7 / 1 / 8 / 3;
   }
 
+  /* Наклон: кнопок нет, но внизу подписи зон и кнопка света. */
+  #hud-frame:has(#controls[hidden]) :is(#hint, #eco-toast) {
+    margin-bottom: 76px;
+  }
+
   /* Двуручная раскладка кнопок: руль слева крупно, газ/тормоз справа крупно. */
   #controls {
     grid-area: 8 / 1 / 9 / 3;
@@ -1394,8 +1418,10 @@
   #eco-hud:not(.wear-warn) .eco-wear {
     display: none;
   }
+  /* До кнопок у нижнего края: в ленте помещаются все три события. */
   #notice-stack {
-    grid-area: 3 / 1;
+    grid-area: 3 / 1 / 6 / 2;
+    max-height: calc(100% - 62px);
   }
   #order-hud {
     grid-area: 1 / 2;
@@ -1403,9 +1429,18 @@
   #split-banner {
     grid-area: 2 / 2;
   }
+  /* Над приборами при любой высоте кнопок: дорога остаётся видна. */
   #hint,
   #eco-toast {
-    grid-area: 4 / 2;
+    grid-area: 4 / 2 / 6 / 3;
+    margin-bottom: 68px;
+  }
+  /* Строка шире средней колонки: лучше выйти за неё, чем закрыть дорогу двумя рядами. */
+  #hint {
+    max-width: none;
+  }
+  #hint small {
+    text-wrap: nowrap;
   }
   #hud-top-actions {
     grid-area: 1 / 3;

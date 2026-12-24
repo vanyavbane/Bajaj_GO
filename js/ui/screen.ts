@@ -9,9 +9,9 @@
  * Имя открытого экрана (G.currentScreen) меняется только здесь. Вместе с ним
  * экран говорит, куда ведёт «Назад»: туда же ведёт Escape (js/controls/keyboard.ts).
  * ========================================================================= */
-import { type Html, type PageOptions, nothing, page, render } from '@bajajgo/design';
+import { type Html, nothing, type PageOptions, page, render } from '@bajajgo/design';
 import type { ScreenId } from '../game-state.d.ts';
-import { onLocaleChange } from '../i18n/index.js';
+import { onLocaleChange, t } from '../i18n/index.js';
 import { G } from '../state.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
@@ -63,8 +63,14 @@ export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: Sho
   render(view, overlay);
 }
 
-export function showPage(id: ScreenId, { onRefresh, ...options }: PageOptions & { onRefresh?: () => void }): void {
-  showScreen(id, 'page', page(options), { onBack: options.onBack });
+/** Страница раздела. Без `crumb` она ведёт в главное меню. */
+interface ScreenPage extends Omit<PageOptions, 'crumb' | 'back'> {
+  crumb?: string;
+  onRefresh?: () => void;
+}
+
+export function showPage(id: ScreenId, { onRefresh, crumb = t('menu'), ...options }: ScreenPage): void {
+  showScreen(id, 'page', page({ ...options, crumb, back: t('back') }), { onBack: options.onBack });
   refresh = onRefresh;
 }
 

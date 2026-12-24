@@ -9,10 +9,10 @@
  * мотоциклы гарантированно есть в каждом биоме.
  * ========================================================================= */
 import type { TrafficModel } from '../engine/world/biomes.js';
+import { BIOMES } from '../engine/world/biomes.js';
 import { createVehicleModel } from '../models/vehicles/index.js';
 import { G } from '../state.js';
 import { parkedTraffic } from './spawn.js';
-import { BIOMES } from '../engine/world/biomes.js';
 
 export const activeMask: Uint8Array[] = [];
 

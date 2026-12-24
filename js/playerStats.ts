@@ -1,13 +1,16 @@
 /**
  * Счётчики игрока за всё время и уровни достижений по ним.
  */
-import { readSave, writeJsonStorage } from './storage.js';
-import { type PlayerStats, PlayerStatsSave, emptyStats } from './engine/save/schemas.js';
-import { ACHIEVEMENTS, type AchievementId, achievementLevel } from './engine/progress/achievements.js';
-import { BIOMES } from './engine/world/biomes.js';
-import { onAchievementUnlock } from './ui/toast.js';
+
 import { biomeDominant } from './biomeState.js';
+import { ACHIEVEMENTS, type AchievementId, achievementLevel } from './engine/progress/achievements.js';
+import { emptyStats, type PlayerStats, PlayerStatsSave } from './engine/save/schemas.js';
+import { BIOMES } from './engine/world/biomes.js';
+import { ACHIEVEMENT_KEYS } from './i18n/achievementKeys.js';
+import { t } from './i18n/index.js';
 import { world } from './roads/world.js';
+import { readSave, writeJsonStorage } from './storage.js';
+import { onAchievementUnlock } from './ui/toast.js';
 
 const STATS_KEY = 'bajajGO_playerStats';
 
@@ -23,11 +26,11 @@ export const levelOf = (id: AchievementId): number => levels.get(id) ?? 0;
 export const openAchievements = (): number => ACHIEVEMENTS.filter(({ id }) => levelOf(id) > 0).length;
 
 function updateLevels(announce: boolean): void {
-  for (const { id, title, icon, value, levels: steps } of ACHIEVEMENTS) {
+  for (const { id, icon, value, levels: steps } of ACHIEVEMENTS) {
     const level = achievementLevel(value(playerStats), steps);
     if (level === levelOf(id)) continue;
     levels.set(id, level);
-    if (announce) onAchievementUnlock({ title, icon });
+    if (announce) onAchievementUnlock({ title: t(ACHIEVEMENT_KEYS[id].title), icon });
   }
 }
 

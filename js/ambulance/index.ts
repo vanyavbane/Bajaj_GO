@@ -6,6 +6,8 @@
  * обочины и через 3–5 с исчезает. При съезде игрока на другой сегмент
  * завершается досрочно. Модель, материалы и звук переиспользуются.
  * ========================================================================= */
+
+import { selectedBike } from '../catalog.js';
 import { clamp } from '../engine/math.js';
 import { runStream } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
@@ -28,13 +30,12 @@ import {
 } from '../engine/traffic/ambulance.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.js';
+import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
+import { leaderOf, SAME_LANE_M } from '../traffic/drive.js';
+import { knockAside } from '../traffic/knock.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
 import { setSirenActive, startSiren, stopSiren } from './siren.js';
-import { selectedBike } from '../catalog.js';
-import { placeOnNetwork } from '../road.js';
-import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
-import { knockAside } from '../traffic/knock.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
