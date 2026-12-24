@@ -6,17 +6,10 @@
  * Топливо и limpMode лежат на G: их читает цикл заезда.
  * ========================================================================= */
 import type { EffectiveStats } from '../game-state.d.ts';
+import type { DeliveryOrder } from '../engine/economy/orders.js';
 import { G } from '../state.js';
 import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
-import {
-  type DeliveryOrder,
-  FUEL_RANGE_M,
-  SERVICE_BASE_PRICE,
-  WEAR_CAP,
-  WEAR_LIMITS,
-  WEAR_PARTS,
-  type WearPart,
-} from './catalog.js';
+import { FUEL_RANGE_M, SERVICE_BASE_PRICE, WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart } from './catalog.js';
 import { Order, Wear } from '../engine/save/schemas.js';
 import { selectedBike } from '../catalog.js';
 import { clamp } from '../engine/math.js';

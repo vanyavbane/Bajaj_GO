@@ -3,30 +3,31 @@
  * -------------------------------------------------------------------------
  * Подписи локаций и уровней сложности для HUD и меню.
  * ========================================================================= */
+import { type BiomeDef, type BiomeId, type DifficultyTier, difficultyTierOf } from '../engine/world/biomes.js';
 import { type Key, t } from './core.js';
 
-/** Короткие русские имена из каталога локаций → ключи словаря. */
-const BIOME_KEYS: Record<string, Key> = {
-  Город: 'biomeCity',
-  Поля: 'biomeFields',
-  Лес: 'biomeForest',
-  Горы: 'biomeMountain',
-  МКАД: 'biomeMkad',
-  Набережная: 'biomeEmbankment',
-  Мост: 'biomeBridge',
-  Тоннель: 'biomeTunnel',
+const BIOME_KEYS: Record<BiomeId, Key> = {
+  city: 'biomeCity',
+  field: 'biomeFields',
+  forest: 'biomeForest',
+  mountain: 'biomeMountain',
+  mkad: 'biomeMkad',
+  embankment: 'biomeEmbankment',
+  cable_bridge: 'biomeBridge',
+  tunnel: 'biomeTunnel',
 };
 
-/** Название локации по её короткому имени; неизвестные строки остаются как есть. */
-export function biomeTitle(short: string): string {
-  return Object.hasOwn(BIOME_KEYS, short) ? t(BIOME_KEYS[short]) : short;
+const TIER_KEYS: Record<DifficultyTier, Key> = {
+  easy: 'tierEasy',
+  medium: 'tierMedium',
+  hard: 'tierHard',
+  insane: 'tierInsane',
+};
+
+export function biomeTitle(biome: Pick<BiomeDef, 'id'>): string {
+  return t(BIOME_KEYS[biome.id]);
 }
 
-/** Локализованный уровень сложности; пороги совпадают с biomeDifficultyLabel. */
 export function difficultyTier(difficulty: number): string {
-  const clamped = Number.isFinite(difficulty) ? Math.max(0, Math.min(100, difficulty)) : 0;
-  if (clamped < 35) return t('tierEasy');
-  if (clamped < 60) return t('tierMedium');
-  if (clamped < 80) return t('tierHard');
-  return t('tierInsane');
+  return t(TIER_KEYS[difficultyTierOf(difficulty)]);
 }

@@ -2,7 +2,8 @@
 import { button, sheet, stats, trends } from '@bajajgo/design';
 import { biomeDominant } from '../biomeState.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
-import { BIOMES, biomeDifficultyLabel, biomeRewardMultiplier } from '../engine/world/biomes.js';
+import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
+import { biomeTitle, difficultyTier } from '../i18n/world.js';
 import type { RunCounters } from '../engine/ride/runHistory.js';
 import { runTimeline } from '../runStats.js';
 import { G } from '../state.js';
@@ -40,7 +41,7 @@ function showResults(earned: number, scrub: number | null = null): void {
     'sheet',
     sheet({
       title: 'Авария',
-      kicker: `${biome.short} · ${biome.difficulty}% ${biomeDifficultyLabel(biome.difficulty)} · ×${mult.toFixed(2)}`,
+      kicker: `${biomeTitle(biome)} · ${biome.difficulty}% ${difficultyTier(biome.difficulty)} · ×${mult.toFixed(2)}`,
       icon: 'exclamation-triangle-fill',
       tone: 'danger',
       body: [

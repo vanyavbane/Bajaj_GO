@@ -20,7 +20,7 @@ import { resetProgress, saveProgress } from '../progress.js';
 import { clearFeed } from '../effects/feed.js';
 import { selectedBike } from '../catalog.js';
 import { startTiltSession } from '../controls/mode.js';
-import { assist } from '../controls/state.js';
+import { startHelp } from '../controls/help.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { syncControlUi } from '../controls/ui.js';
 import { resetDriverEvents } from '../traffic/driverEvents.js';
@@ -135,19 +135,7 @@ export function startGame(): void {
   const hint = $('hint');
   const hintSub = $('hint-sub');
   const bottom = $('bottom');
-  if (hintSub) {
-    if (G.controlMode === 'stick') {
-      hintSub.textContent = assist.autoGas
-        ? 'Автогаз вкл · веди палец для руля · вниз — тормоз'
-        : 'Вверх — газ · вниз — тормоз · влево/вправо — руль';
-    } else if (G.controlMode === 'tilt') {
-      hintSub.textContent = assist.autoGas
-        ? 'Автогаз вкл · наклон — руль · левая сторона — тормоз'
-        : 'Наклон — руль · справа газ · слева тормоз';
-    } else {
-      hintSub.textContent = assist.autoGas ? 'Автогаз вкл · слева руль · справа тормоз' : 'T — сменить вид';
-    }
-  }
+  if (hintSub) hintSub.textContent = startHelp();
   const shownRuns = readHintRuns();
   const teach = shownRuns < HINT_RUNS;
   if (teach) writeHintRuns(shownRuns + 1);

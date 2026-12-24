@@ -2,7 +2,7 @@ import { assert, log } from '../check.ts';
 import {
   BIOME_NEXT,
   BIOMES,
-  biomeDifficultyLabel,
+  difficultyTierOf,
   biomeRewardMultiplier,
   laneLayoutOf,
   storedBiomeIndex,
@@ -227,27 +227,23 @@ for (let i = 1; i < samples.length; i++) {
   );
 }
 assert(
-  biomeDifficultyLabel(0) === 'ЛЕГКО' && biomeDifficultyLabel(20) === 'ЛЕГКО' && biomeDifficultyLabel(34) === 'ЛЕГКО',
-  'до 35% — ЛЕГКО'
+  difficultyTierOf(0) === 'easy' && difficultyTierOf(20) === 'easy' && difficultyTierOf(34) === 'easy',
+  'до 35% — easy'
 );
 assert(
-  biomeDifficultyLabel(35) === 'СРЕДНЕ' &&
-    biomeDifficultyLabel(45) === 'СРЕДНЕ' &&
-    biomeDifficultyLabel(59) === 'СРЕДНЕ',
-  '35–59% — СРЕДНЕ'
+  difficultyTierOf(35) === 'medium' && difficultyTierOf(45) === 'medium' && difficultyTierOf(59) === 'medium',
+  '35–59% — medium'
 );
 assert(
-  biomeDifficultyLabel(60) === 'СЛОЖНО' &&
-    biomeDifficultyLabel(78) === 'СЛОЖНО' &&
-    biomeDifficultyLabel(79) === 'СЛОЖНО',
-  '60–79% — СЛОЖНО'
+  difficultyTierOf(60) === 'hard' && difficultyTierOf(78) === 'hard' && difficultyTierOf(79) === 'hard',
+  '60–79% — hard'
 );
 assert(
-  biomeDifficultyLabel(80) === 'БЕЗУМИЕ' &&
-    biomeDifficultyLabel(mountainBiome.difficulty) === 'БЕЗУМИЕ' &&
-    biomeDifficultyLabel(100) === 'БЕЗУМИЕ',
-  'от 80% и выше — БЕЗУМИЕ'
+  difficultyTierOf(80) === 'insane' &&
+    difficultyTierOf(mountainBiome.difficulty) === 'insane' &&
+    difficultyTierOf(100) === 'insane',
+  'от 80% и выше — insane'
 );
-assert(biomeDifficultyLabel(Number.NaN) === 'ЛЕГКО', 'NaN в подписи сложности не падает');
+assert(difficultyTierOf(Number.NaN) === 'easy', 'NaN в подписи сложности не падает');
 
 log('biome catalog ok');

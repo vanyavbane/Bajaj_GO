@@ -36,6 +36,10 @@ button {
   position: fixed;
   inset: 0;
 }
+/* По дороге рулят пальцем: без этого браузер считает жест прокруткой и обрывает его. */
+#view {
+  touch-action: none;
+}
 #overlay {
   z-index: var(--z-overlay);
   transition:

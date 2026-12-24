@@ -502,12 +502,14 @@ export function biomeRewardMultiplier(difficulty: number): number {
 }
 
 /** Краткий уровень сложности локации для HUD и меню. */
-export function biomeDifficultyLabel(difficulty: number): string {
+export type DifficultyTier = 'easy' | 'medium' | 'hard' | 'insane';
+
+export function difficultyTierOf(difficulty: number): DifficultyTier {
   const clamped = Number.isFinite(difficulty) ? Math.max(0, Math.min(100, difficulty)) : 0;
-  if (clamped < 35) return 'ЛЕГКО';
-  if (clamped < 60) return 'СРЕДНЕ';
-  if (clamped < 80) return 'СЛОЖНО';
-  return 'БЕЗУМИЕ';
+  if (clamped < 35) return 'easy';
+  if (clamped < 60) return 'medium';
+  if (clamped < 80) return 'hard';
+  return 'insane';
 }
 
 function clampVisit(value: unknown): number {

@@ -1,18 +1,18 @@
 /* =========================================================================
  * ЭКОНОМИКА: ЗАКАЗЫ НА ДОСТАВКУ
  * -------------------------------------------------------------------------
- * Заказ берут в ресторане: 150–760 м, 30–120 с, база 200–650 ₽.
+ * Условия и выплату считает engine/economy/orders.ts, берут заказ в pickup.ts.
  * Награда зачисляется сразу при доставке. Просрочка — штраф 35% базы
  * (мин. 100 ₽), заказ остаётся. Маркер доставки стоит в правой попутной.
  * ========================================================================= */
 import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
+import { type DeliveryOrder, offerOrder, orderPayout } from '../engine/economy/orders.js';
 import { latePenalty, rubles } from '../engine/economy/money.js';
 import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
 import { placeIfMoved } from '../engine/world/stream.js';
 import { biomeDominant } from '../biomeState.js';
 import { G } from '../state.js';
-import { type DeliveryOrder, orderDistanceRange, orderPayout, orderTimeLimit } from './catalog.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { showEcoToast } from './overlay.js';
 import { stopLane } from './stops/placement.js';
@@ -89,17 +89,14 @@ export function updateDeliveryMarker(): void {
 }
 
 export function createOrder(restaurantName: string): DeliveryOrder {
-  const stats = getBikeEffectiveStats(selectedBike().id);
-  const { min, max } = orderDistanceRange(stats.maxSpeed);
-  const dist = Math.round(min + ordersRandom() * (max - min));
-  const ratio = (dist - min) / Math.max(1, max - min);
-  const timeLimit = orderTimeLimit(dist, stats.maxSpeed, stats.accel, stats.isWalker, G.speed);
-  const biome = BIOMES[biomeDominant] ?? BIOMES[0];
-  const baseReward = Math.round((320 + ratio * 580) * biomeRewardMultiplier(biome.difficulty));
+  const { maxSpeed, accel, isWalker } = getBikeEffectiveStats(selectedBike().id);
+  const { difficulty } = BIOMES[biomeDominant] ?? BIOMES[0];
+  const courier = { maxSpeed, accel, isWalker, speed: G.speed };
+  const { distM, timeLimit, baseReward } = offerOrder(ordersRandom(), courier, biomeRewardMultiplier(difficulty));
   const order: DeliveryOrder = {
     restaurant: restaurantName,
-    targetS: G.playerS + dist,
-    remainingM: dist,
+    targetS: G.playerS + distM,
+    remainingM: distM,
     timeLimit,
     timeLeft: timeLimit,
     baseReward,

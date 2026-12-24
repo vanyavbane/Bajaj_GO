@@ -4,6 +4,7 @@
  * Что видно на экране в каком режиме: оверлей наклона, кнопки, стик,
  * кнопка сигнала. Подсказки на тач-зонах гаснут через HINT_TIMEOUT.
  * ========================================================================= */
+import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
 import { dom } from './dom.js';
@@ -38,7 +39,7 @@ export function hideTiltHints(): void {
 }
 
 export function syncControlUi(): void {
-  const inRun = !!(G.started && !G.ended && !G.paused && !G.uiModal);
+  const inRun = isRiding();
   const tiltVisible = G.controlMode === 'tilt' && inRun;
   const stickVisible = G.controlMode === 'stick' && inRun;
   if (dom.overlay.hidden !== !tiltVisible) dom.overlay.hidden = !tiltVisible;
