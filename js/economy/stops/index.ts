@@ -13,19 +13,20 @@
  *   placement.ts — тип и место, сброс, аварийная АЗС
  *   hint.ts      — подсказка и въезд в зону
  * ========================================================================= */
-import { EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, crossedExitBox, exitBoxCenter } from '../../engine/ride/rules.js';
+
+import { clamp } from '../../engine/math.js';
+import { runStream } from '../../engine/random.js';
+import { crossedExitBox, EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, exitBoxCenter } from '../../engine/ride/rules.js';
 import { isRiding } from '../../riding.js';
-import { G } from '../../state.js';
 import { trackAnchor } from '../../roads/anchor.js';
+import { G } from '../../state.js';
+import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { eco } from '../store.js';
 import { canEnterStop, getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
 import { type ExitStop, exitPool, updateExitSign } from './models.js';
+import { chooseExitType, clearStopS, OFF_ROUTE_S, seatStop, stopLane, stopPlace } from './placement.js';
 import { stepRestaurant } from './restaurant.js';
-import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane, stopPlace } from './placement.js';
-import { runStream } from '../../engine/random.js';
-import { resetTrafficVehicle } from '../../traffic/spawn.js';
-import { clamp } from '../../engine/math.js';
 
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');

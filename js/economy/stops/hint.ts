@@ -4,15 +4,18 @@
  * Подсказка о ближайшей остановке впереди и въезд в её зону. Что будет дальше
  * (меню, заказ, скорая), решает подписчик onStopEntered.
  * ========================================================================= */
+
+import { todCycleTime } from '../../atmosphere.js';
+import { playTone } from '../../audio/sfx.js';
+import { meters } from '../../engine/economy/money.js';
+import { lerp, smoothstep } from '../../engine/math.js';
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/ride/rules.js';
+import { type Key, t } from '../../i18n/index.js';
 import { isRiding } from '../../riding.js';
 import { G } from '../../state.js';
-import { EXIT_HINT_ICONS, EXIT_HINT_LABELS, isRestaurantExit } from '../catalog.js';
+import { EXIT_HINT_ICONS, isRestaurantExit, RESTAURANTS, restaurantIndex } from '../catalog.js';
 import { eco } from '../store.js';
 import { type ExitStop, exitPool } from './models.js';
-import { playTone } from '../../audio/sfx.js';
-import { lerp, smoothstep } from '../../engine/math.js';
-import { todCycleTime } from '../../atmosphere.js';
 
 const $ = G.$;
 
@@ -60,6 +63,19 @@ function nearestExitAhead(): { exit: ExitStop; dist: number } | null {
   return best ? { exit: best, dist: bestDist } : null;
 }
 
+const SERVICE_NAMES: Record<string, Key> = {
+  fuel: 'stopExitLabelFuel',
+  sto: 'stopExitLabelSto',
+  tuning: 'stopExitLabelTuning',
+  hospital: 'stopExitLabelHospital',
+};
+
+/** Название ресторана — бренд, не переводится. */
+function stopName(type: ExitStop['type']): string {
+  const key = SERVICE_NAMES[type];
+  return key ? t(key) : (RESTAURANTS[restaurantIndex(type)]?.name ?? '');
+}
+
 function hideExitHint(): void {
   if (!exitHintKey) return;
   $('exit-hint').className = '';
@@ -80,9 +96,9 @@ export function refreshExitHint(): void {
   const isFood = isRestaurantExit(exit.type);
   // Глазом: что, где и сколько; ниже — одно действие. Скорость — на спидометре.
   const dist = Math.max(0, Math.round(ahead.dist / 10) * 10);
-  const title = `${EXIT_HINT_LABELS[exit.type]} → ${dist} м`;
+  const title = `${stopName(exit.type)} → ${meters(dist)}`;
   const slow = canEnterStop(exit.type);
-  const how = isFood ? 'хватай на ходу!' : slow ? 'съезжай' : `тормози до ${EXIT_ENTER_SPEED}`;
+  const how = isFood ? t('exitGrab') : slow ? t('exitSlow') : t('exitBrake', { speed: EXIT_ENTER_SPEED });
   const key = `${exit.type}|${title}|${slow ? 1 : 0}`;
   if (key === exitHintKey) return;
   exitHintKey = key;

@@ -10,6 +10,7 @@ import { type ChaseLat, chasePoint, stepChaseLat } from '../engine/ride/chaseLat
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { bikePaint, isQuteBody, isYuraType } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
+import { t } from '../i18n/index.js';
 import { motion } from '../loop/state.js';
 import { bikeCockpitGroup } from '../models/cockpit/bikes.js';
 import { riderPivot } from '../models/cockpit/index.js';
@@ -68,7 +69,6 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
 
   const tpHud = $('tp-hud');
   const badgeCam = $('badge-cam');
-  const hintSub = $('hint-sub');
   // Класс на HUD переставляет блок состояния: в третьем лице он над
   // спидометром, в кокпите — в левом нижнем углу.
   $('hud').classList.toggle('third-person', effectiveThirdPerson);
@@ -77,15 +77,14 @@ export function syncVehicleAndCameraVisibility(forceMenuThirdPerson = false): vo
     if (badgeCam) {
       const camLabel = badgeCam.querySelector('span');
       if (camLabel) {
-        camLabel.textContent = isWalker ? 'Бег' : bodycam ? 'Bodycam' : effectiveThirdPerson ? '3-е лицо' : 'Кокпит';
+        camLabel.textContent = isWalker
+          ? t('hudRun')
+          : bodycam
+            ? 'Bodycam'
+            : effectiveThirdPerson
+              ? t('cameraThird')
+              : t('cameraCockpit');
       }
-    }
-    if (hintSub) {
-      hintSub.textContent = isWalker
-        ? 'Пешком · вид от третьего лица'
-        : bodycam
-          ? 'Bodycam · вид от первого лица'
-          : 'T — сменить вид';
     }
   } else {
     tpHud.hidden = true;

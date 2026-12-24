@@ -4,19 +4,21 @@
  * Правила и баланс — engine/ride/stunts.ts. Здесь их видно и слышно: шкала
  * баланса, раскачка у предела, очки за чистый трюк, удар колеса и переворот.
  * ========================================================================= */
+
 import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
-import { type StuntEnd, balanceGauge, stepStunt } from '../engine/ride/stunts.js';
-import { type SlideState, noSlide, stepSlide } from '../engine/ride/slide.js';
+import { noSlide, type SlideState, stepSlide } from '../engine/ride/slide.js';
+import { balanceGauge, type StuntEnd, stepStunt } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import { buzz } from '../haptics.js';
+import { type Key, t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
 
 const $ = G.$;
-const NAMES = { wheelie: 'Вилли', stoppie: 'Стоппи' } as const;
+const NAMES = { wheelie: 'feedWheelie', stoppie: 'feedStoppie' } as const satisfies Record<string, Key>;
 /** Удар колеса о дорогу: столько скорости остаётся и столько секунд байк раскачивает. */
 const SLAM_KEEP = 0.8;
 const SLAM_WOBBLE_S = 0.5;
@@ -80,7 +82,7 @@ export function trackSlide(now: Parameters<typeof stepSlide>[1]): void {
   pushEvent({
     kind: end.how === 'snap' ? 'hard' : 'land',
     value: `+${rubles(end.points)}`,
-    label: `${end.how === 'caught' ? 'занос пойман' : 'занос'} · ${meters(end.meters)}`,
+    label: `${t(end.how === 'caught' ? 'feedSlideCaught' : 'feedSlide')} · ${meters(end.meters)}`,
     key: 'slide',
   });
 }
@@ -98,13 +100,13 @@ function land(end: StuntEnd): void {
     playSfx('jump_land');
   }
   if (!G.jumpState.airborne) G.suspension = impulseLanding(G.suspension, slam ? -8 : -3, slam);
-  if (saved) pushEvent({ kind: 'hard', value: 'Еле удержал', label: 'отпускай раньше' });
+  if (saved) pushEvent({ kind: 'hard', value: t('feedBarely'), label: t('feedBarelyStunt') });
   if (end.points < MIN_POINTS) return;
   G.score += end.points;
   pushEvent({
     kind: slam ? 'hard' : 'land',
     value: `+${rubles(end.points)}`,
-    label: `${slam ? 'удар колеса' : NAMES[end.mode].toLowerCase()} · ${meters(end.meters)}`,
+    label: `${slam ? t('feedWheelHit') : t(NAMES[end.mode]).toLowerCase()} · ${meters(end.meters)}`,
     long: end.points >= 100,
   });
 }

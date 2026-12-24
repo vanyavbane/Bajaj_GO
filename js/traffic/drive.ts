@@ -12,8 +12,8 @@ import { MOTO_LANE_HOLD_S, motoLaneIsFaster, trafficMotoSpeed } from '../engine/
 import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { G } from '../state.js';
 import { repair } from '../repair/state.js';
+import { G } from '../state.js';
 
 /**
  * Полоса машины в этой точке дороги — ближайшая по смещению: набор полос

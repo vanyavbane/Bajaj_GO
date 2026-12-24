@@ -4,11 +4,13 @@
  * Данные приходят проверенными схемой (js/engine/save/schemas.ts), поэтому
  * здесь и у читателей проверок формы нет.
  * ========================================================================= */
+
 import { playSfx } from '../audio/sfx.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { type BikeCustomization, CustomizationSave, defaultLook } from '../engine/save/schemas.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
 import { levelOf } from '../playerStats.js';
 import { readJsonStorage, readSave, writeJsonStorage } from '../storage.js';
 import { pay } from '../wallet.js';
@@ -34,7 +36,7 @@ export function isCustomizationUnlocked({ id, unlock }: Unlockable): boolean {
 
 export function unlockLabel({ unlock }: Unlockable): string {
   if (!unlock) return '';
-  return unlock.reward ? unlock.label : `Открывается: ${unlock.label}`;
+  return unlock.reward ? unlock.label : t('customUnlockedBy', { how: unlock.label });
 }
 
 /** Наклейку можно ставить: куплена, получена в награду или открыта достижением. */

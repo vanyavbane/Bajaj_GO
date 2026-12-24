@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich.js';
+import { t } from '../i18n/index.js';
 import { button, html, slider } from '@bajajgo/design';
 import * as THREE from 'three';
 import { selectedBike } from '../catalog.js';
@@ -129,7 +131,7 @@ function drawCameraSettings(status = ''): void {
     camProfiles[b.id] = { fov: draftCamFov, height: draftCamHeight };
     saveCamProfiles();
     applyCamProfileToCamera(b);
-    drawCameraSettings(`Сохранено для ${b.name}`);
+    drawCameraSettings(t('camSaved', { name: b.name }));
   };
   const reset = () => {
     delete camProfiles[b.id];
@@ -138,40 +140,40 @@ function drawCameraSettings(status = ''): void {
     draftCamHeight = defaults.height;
     saveCamProfiles();
     applyCamProfileToCamera(b);
-    drawCameraSettings('Сброшено по умолчанию');
+    drawCameraSettings(t('camResetDone'));
   };
 
   showPage('camsettings', {
-    title: 'Камера · первое лицо',
+    title: t('camTitle'),
     onBack: leaveCameraSettings,
-    note: html`Профиль: <b>${b.name}</b> · только для кокпита`,
+    note: rich('camProfile', { name: b.name }),
     actions: [
-      button({ icon: 'arrow-counterclockwise', label: 'По умолчанию', onClick: reset }),
-      button({ variant: 'primary', icon: 'check-lg', label: 'Применить', onClick: apply }),
+      button({ icon: 'arrow-counterclockwise', label: t('camDefault'), onClick: reset }),
+      button({ variant: 'primary', icon: 'check-lg', label: t('camApply'), onClick: apply }),
     ],
     body: html`<div class="cam-settings-body">
         <div class="cam-settings-col">
           ${slider({
-            label: 'Угол обзора (FOV)',
+            label: t('camAngle'),
             min: CAM_FOV_MIN,
             max: CAM_FOV_MAX,
             value: draftCamFov,
             suffix: '°',
-            hint: `${CAM_FOV_MIN}° — узкий кадр · ${CAM_FOV_MAX}° — широкий обзор`,
+            hint: t('camAngleHint', { min: CAM_FOV_MIN, max: CAM_FOV_MAX }),
             onInput: (value) => {
               draftCamFov = value;
               drawCameraSettings();
             },
           })}
           ${slider({
-            label: 'Высота камеры',
+            label: t('camHeight'),
             min: CAM_HEIGHT_MIN,
             max: CAM_HEIGHT_MAX,
             step: 0.05,
             value: draftCamHeight,
             format: (value) => value.toFixed(2),
-            suffix: ' м',
-            hint: `${CAM_HEIGHT_MIN.toFixed(2)} м — ниже · +${CAM_HEIGHT_MAX.toFixed(2)} м — выше`,
+            suffix: ` ${t('unitM')}`,
+            hint: t('camHeightHint', { min: CAM_HEIGHT_MIN.toFixed(2), max: CAM_HEIGHT_MAX.toFixed(2) }),
             onInput: (value) => {
               draftCamHeight = value;
               drawCameraSettings();
@@ -181,7 +183,7 @@ function drawCameraSettings(status = ''): void {
         </div>
         <div class="cam-settings-col cam-preview-col">
           <div class="cam-preview-wrap">
-            <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · КОКПИТ</wa-badge>
+            <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · ${t('hudCam')}</wa-badge>
             <div id="cam-preview"></div>
           </div>
         </div>

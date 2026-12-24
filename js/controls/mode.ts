@@ -4,16 +4,18 @@
  * Кнопки, стик или наклон. Наклон включается только с датчиками и
  * разрешением; если датчики молчат — возврат на кнопки с сообщением.
  * ========================================================================= */
-import { G } from '../state.js';
-import { AUTO_GAS_KEY, type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage } from './axis.js';
-import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
-import { resetTiltHints, syncControlUi } from './ui.js';
-import { clearTiltKeys } from './zones.js';
-import { refreshScreen } from '../ui/screen.js';
+
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
+import { t } from '../i18n/index.js';
+import { G } from '../state.js';
+import { refreshScreen } from '../ui/screen.js';
+import { AUTO_GAS_KEY, type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage } from './axis.js';
 import { releaseStick } from './held.js';
 import { assist, setControlNotice, tilt } from './state.js';
+import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
+import { resetTiltHints, showStartHelp, syncControlUi } from './ui.js';
+import { clearTiltKeys } from './zones.js';
 
 export interface ControlModeResult {
   ok: boolean;
@@ -32,6 +34,7 @@ export function fallbackToButtons(message: string): void {
   setControlNotice(message);
   showEcoToast(message, true);
   syncControlUi();
+  showStartHelp();
   refreshScreen();
 }
 
@@ -51,12 +54,12 @@ export async function setControlMode(mode: string): Promise<ControlModeResult> {
   if (mode !== 'tilt') return leaveTilt('buttons');
 
   if (!tilt.available) {
-    return { ok: false, message: 'Акселерометр недоступен на этом устройстве. Используйте кнопки.' };
+    return { ok: false, message: t('ctrlTiltUnavailable') };
   }
 
   const granted = await requestTiltPermission();
   if (!granted) {
-    return { ok: false, message: 'Доступ к датчикам отклонён. Остаёмся на кнопках.' };
+    return { ok: false, message: t('ctrlTiltDenied') };
   }
 
   releaseStick();
@@ -77,7 +80,7 @@ export function startTiltSession(): void {
   }
   requestTiltPermission().then((granted) => {
     if (!granted) {
-      fallbackToButtons('Доступ к датчикам отклонён. Остаёмся на кнопках.');
+      fallbackToButtons(t('ctrlTiltDenied'));
       return;
     }
     if (G.controlMode !== 'tilt') return;

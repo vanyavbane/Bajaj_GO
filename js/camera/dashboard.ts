@@ -1,12 +1,13 @@
 import { canvasFont, html, render } from '@bajajgo/design';
-import { grouped, rubles, runDistance } from '../engine/economy/money.js';
-import { WALKER_NO_GEAR_TEXT, isWalkerBike } from '../engine/ride/walker.js';
-import { G } from '../state.js';
-import { applyWearToStats } from '../economy/store.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
+import { applyWearToStats } from '../economy/store.js';
+import { grouped, rubles, runDistance } from '../engine/economy/money.js';
 import { clamp } from '../engine/math.js';
+import { isWalkerBike, WALKER_NO_GEAR_TEXT } from '../engine/ride/walker.js';
+import { t } from '../i18n/index.js';
 import { frameStats } from '../loop/state.js';
 import { accentMat, dashCtx, dashTex } from '../models/playerMaterials.js';
+import { G } from '../state.js';
 
 const TACH_BARS = 22;
 const rad = (deg: number): number => (deg * Math.PI) / 180;
@@ -209,7 +210,7 @@ function drawRoundDashboard(
   drawCircle(ctx, cx, cy, 3, '#333333');
 
   drawText(ctx, String(Math.round(speedVal)), cx, cy + 32, canvasFont(900, 40), '#ffffff');
-  drawText(ctx, 'км/ч', cx, cy + 56, canvasFont(700, 12), '#bdbdbd');
+  drawText(ctx, t('unitKmh'), cx, cy + 56, canvasFont(700, 12), '#bdbdbd');
   if (highBeamActive) drawCircle(ctx, cx, cy - 58, 6, '#2196f3', '#90caf9', 1.2);
 
   /* --- Круглый одометр --- */
@@ -235,7 +236,7 @@ function drawRoundDashboard(
   }
 
   drawText(ctx, (distVal || 0).toFixed(2).padStart(6, '0'), ox, oy - 4, '900 26px Consolas,monospace', '#f2f2f2');
-  drawText(ctx, 'ОБЩИЙ ПРОБЕГ', ox, oy + 30, canvasFont(700, 10), '#9e9e9e');
+  drawText(ctx, t('hudOdometer'), ox, oy + 30, canvasFont(700, 10), '#9e9e9e');
 
   /* --- Баланс и множитель встречки --- */
   const scoreText = `${grouped(scoreVal)} ₽`;
@@ -279,12 +280,20 @@ function drawDigitalDashboard(
   drawCircle(ctx, 470, 46, 16, highBeamActive ? '#00b0ff' : '#132a3a');
   drawText(ctx, 'HI', 470, 51, canvasFont(900, 15), highBeamActive ? '#ffffff' : '#375368');
   drawText(ctx, String(Math.round(speedVal)), 248, 142, canvasFont(900, 96), '#ffffff', 'right');
-  drawText(ctx, 'КМ/Ч', 264, 86, canvasFont(900, 20), '#4fc3f7', 'left');
+  drawText(ctx, t('hudSpeedUnit'), 264, 86, canvasFont(900, 20), '#4fc3f7', 'left');
   drawText(ctx, `MAX ${Math.round(maxSpd)}`, 264, 112, canvasFont(900, 20), '#4fc3f7', 'left');
   drawText(ctx, `GEAR ${gearText}`, 264, 148, canvasFont(900, 28), '#ffd54f', 'left');
-  drawText(ctx, 'ДИСТАНЦИЯ', 24, 178, canvasFont(800, 16), '#90caf9', 'left');
+  drawText(ctx, t('hudDistance'), 24, 178, canvasFont(800, 16), '#90caf9', 'left');
   drawText(ctx, distText, 24, 208, canvasFont(900, 26), '#ffffff', 'left');
-  drawText(ctx, `РУБЛИ${multVal > 1 ? ` ×${multVal}` : ''}`, 264, 178, canvasFont(800, 16), '#ffcc80', 'left');
+  drawText(
+    ctx,
+    `${t('hudRubles')}${multVal > 1 ? ` ×${multVal}` : ''}`,
+    264,
+    178,
+    canvasFont(800, 16),
+    '#ffcc80',
+    'left'
+  );
   drawText(ctx, grouped(scoreVal), 264, 208, canvasFont(900, 26), '#ffb64e', 'left');
 }
 
@@ -321,9 +330,9 @@ export function updateCockpitDashboard(
     }
     render(
       [
-        multVal > 1 ? html`<span class="tp-pill x2">ВСТРЕЧКА ×${multVal}</span>` : '',
+        multVal > 1 ? html`<span class="tp-pill x2">${t('hudOncoming').replace('1.3', String(multVal))}</span>` : '',
         G.jumpState.airborne
-          ? html`<span class="tp-pill jump">ПЕРЕЛЁТ: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`
+          ? html`<span class="tp-pill jump">${t('hudOverfly')}: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`
           : '',
       ],
       $('tp-extra')

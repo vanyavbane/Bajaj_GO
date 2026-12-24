@@ -22,7 +22,7 @@ import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
 import { formatBuildDate, getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
 import { getBikeMileage } from '../mileage.js';
 import { openAchievements } from '../playerStats.js';
-import { graphicsLabel } from '../render/graphicsState.js';
+import { graphicsLabel } from '../render/graphicsLabel.js';
 import { getSeasonPass } from '../seasonPass.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
@@ -118,7 +118,7 @@ export function renderMainMenu(): void {
           id: 'mm-settings',
           index: 3,
           label: t('settings'),
-          meta: t('graphicsMeta', { label: String(graphicsLabel || '').toLowerCase() }),
+          meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
         }),
       ],
@@ -141,6 +141,8 @@ export function renderMainMenu(): void {
         </div>`,
       ],
       bike: hubBike({
+        title: t('chosenBike'),
+        change: t('changeBike'),
         name: b.name,
         linkId: 'mm-change-bike',
         onChange: () => renderShop(renderMainMenu),

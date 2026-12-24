@@ -13,9 +13,11 @@
  *   screen.ts             — показ экрана и «Назад»
  *   settings/             — вкладки, подэкраны эффектов и возврат назад
  * ========================================================================= */
+
+import { initPause } from '../economy/pause.js';
 import { resetRun } from '../engine/ride/rules.js';
-import { G } from '../state.js';
 import { START_LANE } from '../roads/drive.js';
+import { G } from '../state.js';
 import { initCrashScreen } from './crashScreen.js';
 
 export function initUi(): void {
@@ -24,4 +26,5 @@ export function initUi(): void {
   G.ended = false;
   resetRun(G, START_LANE);
   initCrashScreen();
+  initPause();
 }

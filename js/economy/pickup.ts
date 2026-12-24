@@ -7,7 +7,7 @@ import { spawnOverflyParticles } from '../effects/particles.js';
 import { meters } from '../engine/economy/money.js';
 import { buzz } from '../haptics.js';
 import { G } from '../state.js';
-import { RESTAURANTS, formatClock, restaurantIndex } from './catalog.js';
+import { formatClock, RESTAURANTS, restaurantIndex } from './catalog.js';
 import { createOrder } from './orders.js';
 import { showEcoToast } from './overlay.js';
 import type { ExitStop } from './stops/models.js';

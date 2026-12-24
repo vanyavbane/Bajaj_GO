@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Сетка достижений с уровнями I–V и прогрессом до следующего.
  * ========================================================================= */
-import { type Html, chip, html } from '@bajajgo/design';
+import { chip, type Html, html } from '@bajajgo/design';
 import { runDistance } from '../engine/economy/money.js';
 import { ACHIEVEMENTS, type Achievement } from '../engine/progress/achievements.js';
 import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';

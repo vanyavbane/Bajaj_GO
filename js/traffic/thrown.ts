@@ -4,6 +4,7 @@
  * Модели создаются один раз и ходят по кругу. Полёт и попадание —
  * engine/traffic/thrown.ts, здесь бросок из окна, меши и последствия.
  * ========================================================================= */
+
 import * as THREE from 'three';
 import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
@@ -11,6 +12,7 @@ import { spawnImpactParticles } from '../effects/particles.js';
 import { SweptGap } from '../engine/traffic/contact.js';
 import { stepThrown, type Thrown, type ThrownKind, throwItem, thrownHit } from '../engine/traffic/thrown.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
 import { THROWN_MODELS } from '../models/thrown.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
@@ -85,17 +87,17 @@ export function throwFromCar(car: TrafficCar, odo: number, kind: ThrownKind, onc
     carryZ: at.fz * carrySpeed,
   });
   slot.mesh.visible = true;
-  if (kind === 'kettlebell') announceKettlebell('летит со встречки!');
+  if (kind === 'kettlebell') announceKettlebell(t('feedKettleFly'));
 }
 
 function announceKettlebell(label: string): void {
-  pushEvent({ kind: 'bad', key: 'kettlebell', value: 'ГИРЯ 15 КГ!', label, level: 3, long: true });
+  pushEvent({ kind: 'bad', key: 'kettlebell', value: t('feedKettlebell'), label, level: 3, long: true });
 }
 
 function hitByKettlebell(): void {
   clearVisor();
   spawnImpactParticles(G.bikeRoot.position);
-  announceKettlebell('прямое попадание');
+  announceKettlebell(t('feedKettleHit'));
   crashGame(G.speed);
 }
 
@@ -105,7 +107,7 @@ function hitByTrash(item: Thrown, variant: number): void {
   G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.35);
   splatVisor(variant);
   playSfx('scrape');
-  pushEvent({ kind: 'info', key: 'driver_trash', value: 'МУСОР ИЗ ОКНА!', label: 'залепило визор!', level: 1 });
+  pushEvent({ kind: 'info', key: 'driver_trash', value: t('feedTrash'), label: t('feedTrashLabel'), level: 1 });
 }
 
 function hide(slot: Slot): void {

@@ -5,14 +5,15 @@
  * и активный заказ. Всё, что переживает перезагрузку, пишет saveEco().
  * Топливо и limpMode лежат на G: их читает цикл заезда.
  * ========================================================================= */
-import type { EffectiveStats } from '../game-state.d.ts';
+
+import { selectedBike } from '../catalog.js';
 import type { DeliveryOrder } from '../engine/economy/orders.js';
+import { clamp } from '../engine/math.js';
+import { Order, Wear } from '../engine/save/schemas.js';
+import type { EffectiveStats } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
 import { FUEL_RANGE_M, SERVICE_BASE_PRICE, WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart } from './catalog.js';
-import { Order, Wear } from '../engine/save/schemas.js';
-import { selectedBike } from '../catalog.js';
-import { clamp } from '../engine/math.js';
 
 function readStoredNumber(key: string, fallback: number): number {
   const raw = readStorage(key);

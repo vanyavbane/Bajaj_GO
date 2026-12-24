@@ -1,5 +1,7 @@
 /** Полоски перекрута и нагрева в HUD заезда. Числа — engine/ride/overdrive.ts. */
+
 import { OVERDRIVE, type OverdriveState, overdriveResourceRates } from '../engine/ride/overdrive.js';
+import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 
 const $ = G.$;
@@ -34,7 +36,8 @@ export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed:
 
   const extra = Math.max(0, Math.round(speed - maxSpeed));
   const { scoreMult } = overdriveResourceRates(state, false);
-  const running = extra > 0 ? `РАСПЕРДОЛ +${extra} КМ/Ч · ×${scoreMult.toFixed(2)}` : 'РАСПЕРДОЛ';
-  setText('overdrive-live-text', cooling ? 'ПЕРЕГРЕВ · ОСТЫВАНИЕ' : running);
+  const name = t('odName').toUpperCase();
+  const running = extra > 0 ? `${name} +${extra} ${t('hudSpeedUnit')} · ×${scoreMult.toFixed(2)}` : name;
+  setText('overdrive-live-text', cooling ? t('odCooling') : running);
   setText('overdrive-live-heat', `${Math.round(state.heat * 100)}%`);
 }

@@ -7,6 +7,7 @@
  * по телу упавшего райдера засчитывается как чирк (без смерти).
  * ========================================================================= */
 import * as THREE from 'three';
+import { playSfx } from '../audio/sfx.js';
 import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
@@ -14,12 +15,12 @@ import { worldMeters } from '../engine/ride/bike.js';
 import {
   type BodySpec,
   type CarBox,
-  type GroundContact,
-  type RagdollBody,
-  type Vec3,
   createBody,
+  type GroundContact,
   hitWall,
+  type RagdollBody,
   stepBody,
+  type Vec3,
 } from '../engine/ride/ragdoll.js';
 import type { Road } from '../engine/road/road.js';
 import { SweptGap } from '../engine/traffic/contact.js';
@@ -27,7 +28,6 @@ import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/tr
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
 import { G } from '../state.js';
-import { playSfx } from '../audio/sfx.js';
 
 const CAR_NEAR_M = 14;
 const MAX_CAR_HITS = 3;

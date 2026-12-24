@@ -1,17 +1,17 @@
 import { assert } from '../check.ts';
 /** Проверки пресетов графики: миграция, авто, адаптивное качество. */
 import {
-  DRAW_DISTANCES,
-  SHADOW_SIZES,
   applyGraphicsValue,
   copyPreset,
+  createGovernor,
+  DRAW_DISTANCES,
   detectAutoPreset,
   detectPreset,
-  createGovernor,
-  materialTier,
   effectiveGraphics,
-  stepGovernor,
+  materialTier,
+  SHADOW_SIZES,
   sanitizeGraphics,
+  stepGovernor,
 } from './quality.ts';
 
 const low = copyPreset('low');

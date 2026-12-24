@@ -10,53 +10,55 @@
  *   pose.ts       — посадка байка на дорогу и вращение колёс
  *   driftSmoke.ts — дым дрифта
  * ========================================================================= */
+
+import { AdManager } from '../ads/index.js';
 import { pauseAmbulance, updateAmbulance } from '../ambulance/index.js';
-import { crashGame } from '../ui/runEnd.js';
+import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
+import { setRideSound, updateRunSound } from '../audio/index.js';
+import { setRain } from '../audio/weather.js';
 import { updateBiome } from '../biome.js';
+import { updateCockpitDashboard } from '../camera/dashboard.js';
+import { updateFollowCamera } from '../camera/follow.js';
+import { camPreviewActive, renderCameraPreview } from '../camera/settings.js';
+import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
+import { updateTilt } from '../controls/frame.js';
+import { driveWish } from '../controls/wish.js';
+import { stepCrash } from '../crash/index.js';
+import { crash } from '../crash/state.js';
+import { updateEcoHud } from '../economy/index.js';
+import { updateDeliveryMarker } from '../economy/orders.js';
+import { updateStops } from '../economy/stops/index.js';
+import { applyWearToStats } from '../economy/store.js';
+import { tickFeed } from '../effects/feed.js';
+import { tickJumpParticles } from '../effects/particles.js';
+import { slowMoFactor, updateSlowMo } from '../effects/slowMo.js';
 import { initialGearboxState, stepGearbox } from '../engine/ride/gearbox.js';
 import { oncomingMultiplier } from '../engine/ride/rules.js';
 import { blankStuntState } from '../engine/ride/stunts.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
+import { highBeamOn, tickHighBeam } from '../highbeam.js';
+import { updateFrameLighting } from '../lighting.js';
+import { updatePedestrians } from '../pedestrians.js';
+import { reportFrame } from '../perf/meter.js';
+import { postFx } from '../postfx/index.js';
+import { renderFrame } from '../render/frame.js';
+import { updateRepair } from '../repair/index.js';
+import { holdForResume } from '../resume.js';
+import { updateRoadSurface } from '../roadSurface/index.js';
+import { updateRoadside } from '../roadside/index.js';
+import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
 import { G } from '../state.js';
-import { setRain } from '../audio/weather.js';
+import { recycleRamps, updateMegaStructures } from '../structures.js';
+import { updateDriverEvents } from '../traffic/driverEvents.js';
 import { updateTrafficExhaust } from '../traffic/exhaust.js';
+import { updateTraffic } from '../traffic/index.js';
+import { updateSpeech } from '../traffic/speech.js';
+import { crashGame } from '../ui/runEnd.js';
+import { updateWeather } from '../weather.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
-import { stepCrash } from '../crash/index.js';
-import { crash } from '../crash/state.js';
 import { simulateRun } from './ride.js';
 import { riderDirection, setFrameStats } from './state.js';
-import { applyWearToStats } from '../economy/store.js';
-import { updateDriverEvents } from '../traffic/driverEvents.js';
-import { updateSpeech } from '../traffic/speech.js';
-import { updateTraffic } from '../traffic/index.js';
-import { tickFeed } from '../effects/feed.js';
-import { tickJumpParticles } from '../effects/particles.js';
-import { slowMoFactor, updateSlowMo } from '../effects/slowMo.js';
-import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
-import { updateTilt } from '../controls/frame.js';
-import { driveWish } from '../controls/wish.js';
-import { updateStops } from '../economy/stops/index.js';
-import { updateDeliveryMarker } from '../economy/orders.js';
-import { updateWeather } from '../weather.js';
-import { updateRepair } from '../repair/index.js';
-import { updateEcoHud } from '../economy/index.js';
-import { renderFrame } from '../render/frame.js';
-import { updateFollowCamera } from '../camera/follow.js';
-import { camPreviewActive, renderCameraPreview } from '../camera/settings.js';
-import { updateCockpitDashboard } from '../camera/dashboard.js';
-import { updateRoadSurface } from '../roadSurface/index.js';
-import { updatePedestrians } from '../pedestrians.js';
-import { recycleRamps, updateMegaStructures } from '../structures.js';
-import { updateRoadside } from '../roadside/index.js';
-import { updateFrameLighting } from '../lighting.js';
-import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
-import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
-import { postFx } from '../postfx/index.js';
-import { AdManager } from '../ads/index.js';
-import { highBeamOn, tickHighBeam } from '../highbeam.js';
-import { reportFrame } from '../perf/meter.js';
-import { setRideSound, updateRunSound } from '../audio/index.js';
 
 function updateHud(now: number): void {
   const activeMult = oncomingMultiplier(riderDirection());
@@ -132,8 +134,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // чтобы оверлей успевал скрыться вместе с открытием меню.
   updateTilt(now);
 
-  // Пауза и открытые модальные окна останавливают симуляцию целиком.
-  if (G.paused || G.uiModal) {
+  // Пауза, отсчёт после неё и открытые окна останавливают симуляцию целиком.
+  if (G.paused || G.uiModal || holdForResume(realDt)) {
     setRideSound(false);
     setRain(0);
     pauseAmbulance();

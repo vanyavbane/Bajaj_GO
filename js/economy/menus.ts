@@ -5,10 +5,28 @@
  * остановке. Пустой бак: эвакуатор до АЗС за 400 ₽, жетон эвакуатора или
  * «своим ходом» 5 км/ч.
  * ========================================================================= */
+
 import { actionRow, button, callout, chip, html, meterRow, note, sheet, stats, tag } from '@bajajgo/design';
+import { playSfx } from '../audio/sfx.js';
+import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import {
+  getBikeEffectiveStats,
+  getUpgradePrice,
+  hasUpgradeInstalled,
+  hasUpgradeOwned,
+  purchaseUpgrade,
+  selectedBike,
+  toggleUpgrade,
+} from '../catalog.js';
+import { tuningCatalog } from '../catalogData.js';
+import { releaseAll } from '../controls/held.js';
 import { meters, rubles, shortfall } from '../engine/economy/money.js';
 import type { BikeStats, TuningUpgrade } from '../game-state.d.ts';
+import { t } from '../i18n/index.js';
+import { track } from '../playerStats.js';
+import { consumeFreeTuningToken, consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
 import { G } from '../state.js';
+import { pay } from '../wallet.js';
 import {
   FUEL_RANGE_M,
   LIMP_MAX_SPEED,
@@ -21,25 +39,9 @@ import {
 import { closeOverlayToGame, exitButton, openModal, showEcoToast } from './overlay.js';
 import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
-import { track } from '../playerStats.js';
-import { consumeFreeTuningToken, consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
-import {
-  getBikeEffectiveStats,
-  getUpgradePrice,
-  hasUpgradeInstalled,
-  hasUpgradeOwned,
-  purchaseUpgrade,
-  selectedBike,
-  toggleUpgrade,
-} from '../catalog.js';
-import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
-import { releaseAll } from '../controls/held.js';
-import { pay } from '../wallet.js';
-import { tuningCatalog } from '../catalogData.js';
-import { playSfx } from '../audio/sfx.js';
 
 /** Баланс в шапке шторки — у всех окон остановок одинаково. */
-const bank = () => chip({ label: 'Баланс', value: rubles(G.bankPoints) });
+const bank = () => chip({ label: t('balance'), value: rubles(G.bankPoints) });
 
 /** Байк медленно проехал зону остановки: меню по её типу. */
 export function openStopMenu(exit: { type: string }): void {
@@ -56,7 +58,7 @@ function goLimp(message: string): void {
   saveEco();
   spawnEmergencyFuelStop();
   closeOverlayToGame();
-  showEcoToast(`${LIMP_MAX_SPEED} км/ч`, true, `своим ходом · ${message}`);
+  showEcoToast(`${LIMP_MAX_SPEED} ${t('unitKmh')}`, true, t('stopLimpToast', { msg: message }));
 }
 
 interface FuelMenuOptions {
@@ -66,40 +68,43 @@ interface FuelMenuOptions {
 
 function renderFuelMenu(opts: FuelMenuOptions = {}): void {
   const pct = Math.round(fuelPercent());
-  const full = G.fuelM >= FUEL_RANGE_M - 1;
+  // Игрок видит «100%»: платить за последние метры не предлагаем.
+  const full = pct >= 100;
   const canPay = G.bankPoints >= REFUEL_PRICE;
   const refuel = () => {
-    if (G.fuelM >= FUEL_RANGE_M - 1 || !pay(REFUEL_PRICE)) return;
+    if (full || !pay(REFUEL_PRICE)) return;
     G.fuelM = FUEL_RANGE_M;
     G.limpMode = false;
     playSfx('refuel');
     saveEco();
-    renderFuelMenu({ message: 'Бак заправлен полностью. Можно ехать дальше!' });
+    renderFuelMenu({ message: t('stopFilled') });
   };
   const leave = () => {
     if (G.fuelM > 0) closeOverlayToGame();
-    else goLimp(opts.viaTow ? 'АЗС впереди' : 'до АЗС');
+    else goLimp(opts.viaTow ? t('stopLimpTow') : t('stopLimpTo'));
   };
 
   openModal(
     sheet({
-      title: 'АЗС',
-      kicker: opts.viaTow ? 'Эвакуатор довёз' : 'Съезд · заправка',
+      title: t('stopFuel'),
+      kicker: opts.viaTow ? t('stopFuelTow') : t('stopFuelExit'),
       icon: 'fuel-pump',
       aside: bank(),
       body: [
         opts.message ? callout(opts.message, 'ok') : '',
         stats([
-          { label: 'Бак', value: `${pct}%`, tone: pct < 20 ? 'bad' : 'text' },
-          { label: 'Хватит на', value: meters(G.fuelM) },
+          { label: t('stopTank'), value: `${pct}%`, tone: pct < 20 ? 'bad' : 'text' },
+          { label: t('stopRange'), value: meters(G.fuelM) },
         ]),
-        !canPay && !full ? callout(`Не хватает ${rubles(shortfall(REFUEL_PRICE, G.bankPoints))}`, 'err') : '',
+        !canPay && !full
+          ? callout(t('notEnough', { amount: rubles(shortfall(REFUEL_PRICE, G.bankPoints)) }), 'err')
+          : '',
       ],
       actions: [
         button({
           silent: true,
           variant: 'primary',
-          label: full ? 'Бак полон' : `Залить полный бак — ${REFUEL_PRICE} ₽`,
+          label: full ? t('stopTankFull') : t('stopFillFull', { price: REFUEL_PRICE }),
           disabled: !canPay || full,
           onClick: refuel,
         }),
@@ -135,21 +140,21 @@ export function openFuelEmpty(): void {
 
   openModal(
     sheet({
-      title: 'Бензин закончился',
-      kicker: 'Мотоцикл заглох',
+      title: t('stopEmptyTitle'),
+      kicker: t('stopEmptyKicker'),
       icon: 'fuel-pump',
       aside: bank(),
       body: [
-        note(`Заправка на АЗС — ещё ${REFUEL_PRICE} ₽`),
-        towTokens > 0 ? callout(`Жетон эвакуатора: ${towTokens} · вызов бесплатно`, 'ok') : '',
-        canPay ? '' : callout(`На эвакуатор не хватает ${rubles(shortfall(TOW_PRICE, G.bankPoints))}`, 'err'),
+        note(t('stopRefuelCost', { price: REFUEL_PRICE })),
+        towTokens > 0 ? callout(t('stopTowTokenCount', { count: towTokens }), 'ok') : '',
+        canPay ? '' : callout(t('stopTowShort', { amount: rubles(shortfall(TOW_PRICE, G.bankPoints)) }), 'err'),
       ],
       actions: [
         button({
           id: 'fuel-tow',
           variant: 'primary',
           icon: 'truck-front',
-          label: `Эвакуатор до АЗС — ${TOW_PRICE} ₽`,
+          label: t('stopTowToFuel', { price: TOW_PRICE }),
           disabled: !canPay,
           onClick: () => {
             if (pay(TOW_PRICE)) towToFuelStop();
@@ -158,17 +163,17 @@ export function openFuelEmpty(): void {
         towTokens > 0
           ? button({
               icon: 'truck-front',
-              label: 'Жетон эвакуатора · бесплатно',
+              label: t('stopTowTokenFree'),
               onClick: () => {
                 if (consumeTowToken()) towToFuelStop();
               },
             })
           : '',
         button({
-          label: `Отказаться · своим ходом (${LIMP_MAX_SPEED} км/ч)`,
+          label: t('stopRefuseTow', { speed: LIMP_MAX_SPEED }),
           onClick: () => {
             track('fuelTowRefusals');
-            goLimp('до АЗС');
+            goLimp(t('stopLimpTo'));
           },
         }),
       ],
@@ -186,24 +191,24 @@ function renderServiceMenu(message = ''): void {
     const canPay = G.bankPoints >= price;
     return meterRow({
       icon: WEAR_ICONS[part],
-      label: WEAR_LABELS[part],
+      label: t(WEAR_LABELS[part]),
       pct: wearLeftPct(part),
       action: needed
         ? button({
             variant: 'compact',
-            label: `Заменить · ${rubles(price)}`,
+            label: t('stopReplace', { price: rubles(price) }),
             disabled: !canPay,
             silent: true,
             onClick: () => replacePart(part),
           })
-        : 'в норме',
+        : t('stopNormal'),
     });
   });
 
   openModal(
     sheet({
-      title: 'СТО',
-      kicker: `Съезд · ${bike.name}`,
+      title: t('stopSto'),
+      kicker: t('stopStoExit', { bike: bike.name }),
       icon: 'wrench',
       aside: bank(),
       body: [message ? callout(message, 'ok') : '', html`<ul class="ds-meters">${list}</ul>`],
@@ -220,7 +225,7 @@ function replacePart(part: (typeof WEAR_PARTS)[number]): void {
   playSfx('repair');
   saveEco();
   track('stoRepairs');
-  renderServiceMenu(`${WEAR_LABELS[part]} — как новые`);
+  renderServiceMenu(t('stopPartLikeNew', { part: t(WEAR_LABELS[part]) }));
 }
 
 /* ---------- Тюнинг на остановке ---------- */
@@ -239,12 +244,15 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
     const buy = () => buyUpgrade(bike, upg);
     const toggle = () => switchUpgrade(bike, upg);
     const [side, action] = installed
-      ? [tag('Стоит', 'good'), act('Снять', toggle)]
+      ? [tag(t('stopInstalled'), 'good'), act(t('stopRemovePart'), toggle)]
       : owned
-        ? [tag('Куплено'), act('Поставить', toggle)]
+        ? [tag(t('stopOwned')), act(t('stopInstall'), toggle)]
         : freeTokens > 0
-          ? [tag('Токен', 'good'), act('Бесплатно', buy)]
-          : [tag(rubles(price), G.bankPoints >= price ? 'warm' : 'plain'), act('Купить', buy, G.bankPoints < price)];
+          ? [tag(t('stopToken'), 'good'), act(t('stopFree'), buy)]
+          : [
+              tag(rubles(price), G.bankPoints >= price ? 'warm' : 'plain'),
+              act(t('stopBuyShort'), buy, G.bankPoints < price),
+            ];
     return actionRow({
       on: installed,
       icon: upg.icon,
@@ -258,18 +266,13 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
 
   openModal(
     sheet({
-      title: 'Тюнинг',
-      kicker: `Съезд · ${bike.name} · ${eff.maxSpeed} км/ч`,
+      title: t('stopTuningTitle'),
+      kicker: t('stopTuningExit', { bike: bike.name, speed: eff.maxSpeed }),
       icon: 'tools',
       aside: bank(),
       body: [
         message ? callout(message, tone) : '',
-        freeTokens > 0
-          ? callout(
-              `Бесплатный тюнинг из сезонного пропуска: ${freeTokens}. Следующая установка спишется токеном, а не деньгами.`,
-              'ok'
-            )
-          : '',
+        freeTokens > 0 ? callout(t('stopFreeTuningNote', { count: freeTokens }), 'ok') : '',
         html`<ul class="ds-acts">${rows}</ul>`,
       ],
       actions: exitButton(),
@@ -281,14 +284,15 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
 function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   const bought = purchaseUpgrade(bike, upg, () => getFreeTuningTokens() > 0 && consumeFreeTuningToken());
   if (!bought.ok) {
-    renderStopTuning(`Не хватает ${rubles('missing' in bought ? bought.missing : 0)} на «${upg.shortName}»`, 'err');
+    renderStopTuning(
+      t('stopNotEnoughFor', { amount: rubles('missing' in bought ? bought.missing : 0), name: upg.shortName }),
+      'err'
+    );
     return;
   }
   playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
-  renderStopTuning(
-    bought.free ? `«${upg.shortName}» установлено бесплатно по пропуску!` : `«${upg.shortName}» куплено и установлено!`
-  );
+  renderStopTuning(t(bought.free ? 'stopInstalledFree' : 'stopBoughtAndInstalled', { name: upg.shortName }));
 }
 
 function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
@@ -296,7 +300,5 @@ function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   if (!toggled.ok) return;
   playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
-  renderStopTuning(
-    toggled.installed ? `Деталь «${upg.shortName}» установлена` : `Деталь «${upg.shortName}» снята (остаётся в гараже)`
-  );
+  renderStopTuning(t(toggled.installed ? 'stopPartInstalled' : 'stopPartRemoved', { name: upg.shortName }));
 }

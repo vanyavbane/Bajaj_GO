@@ -5,12 +5,13 @@
  * запуске; setAppLocale применяет язык без перезапуска, а экраны
  * перерисовываются через подписку в js/ui/screen.ts.
  * ========================================================================= */
+import { setUnits } from '../engine/economy/money.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { DICTS, getLocale, localeInfo, setLocale, t } from './core.js';
 import type { Key, LocaleCode } from './types.js';
 
-export { LOCALES, getLocale, onLocaleChange, t } from './core.js';
-export type { LocaleCode } from './types.js';
+export { getLocale, LOCALES, localeInfo, onLocaleChange, t } from './core.js';
+export type { Key, LocaleCode } from './types.js';
 
 const STORAGE_KEY = 'bajajGO_locale';
 
@@ -33,6 +34,7 @@ function applyDocument(): void {
   const info = localeInfo(getLocale());
   document.documentElement.lang = info.intl;
   document.documentElement.dir = info.dir;
+  setUnits({ intl: info.intl, m: t('unitM'), km: t('unitKm') });
   applyStaticText();
 }
 

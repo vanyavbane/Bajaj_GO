@@ -23,15 +23,15 @@
 <div id="hud" hidden>
   <header id="hud-top">
     <div id="hud-top-actions">
-      <button type="button" id="btn-camera" class="ds-icon-button" title="Камера (T / C / V)" aria-label="Камера"><wa-icon name="camera-video"></wa-icon></button>
-      <button type="button" id="btn-pause" class="ds-icon-button" title="Пауза (Esc / P)" aria-label="Пауза"><wa-icon name="pause-fill"></wa-icon></button>
+      <button type="button" id="btn-camera" class="ds-icon-button" data-i18n-title="hudCameraTitle" data-i18n-aria="hudCameraAria"><wa-icon name="camera-video"></wa-icon></button>
+      <button type="button" id="btn-pause" class="ds-icon-button" data-i18n-title="hudPauseTitle" data-i18n-aria="hudPauseAria"><wa-icon name="pause-fill"></wa-icon></button>
     </div>
 
-    <section id="order-hud" aria-label="Активный заказ" hidden>
-      <div class="order-title"><wa-icon name="basket"></wa-icon><span id="order-title">ЗАКАЗ</span></div>
+    <section id="order-hud" data-i18n-aria="hudOrderAria" hidden>
+      <div class="order-title"><wa-icon name="basket"></wa-icon><span id="order-title"></span></div>
       <p class="order-row">
         <span class="t" id="order-time">2:00</span>
-        <span id="order-dist">— м</span>
+        <span id="order-dist"></span>
         <span id="order-reward">~0 ₽</span>
       </p>
     </section>
@@ -40,24 +40,24 @@
   <!-- Лента сообщений и статусные плашки -->
   <div id="hud-feedzone">
     <div id="status-badges">
-      <div class="badge cam" id="badge-cam" hidden><wa-icon name="camera-video"></wa-icon><span>КОКПИТ</span></div>
-      <div class="badge x2" id="badge-oncoming" hidden><wa-icon name="exclamation-triangle-fill"></wa-icon>ВСТРЕЧКА ×1.3</div>
-      <div class="badge beam" id="badge-beam" hidden><wa-icon name="lightbulb-fill"></wa-icon>ДАЛЬНИЙ СВЕТ</div>
+      <div class="badge cam" id="badge-cam" hidden><wa-icon name="camera-video"></wa-icon><span></span></div>
+      <div class="badge x2" id="badge-oncoming" hidden><wa-icon name="exclamation-triangle-fill"></wa-icon><span data-i18n="hudOncoming"></span></div>
+      <div class="badge beam" id="badge-beam" hidden><wa-icon name="lightbulb-fill"></wa-icon><span data-i18n="hudBeam"></span></div>
     </div>
 
     <!-- ВЫБОР ПУТИ НА РАЗВИЛКЕ -->
     <div id="split-banner" hidden aria-live="polite">
-      <div class="split-head">РАЗВИЛКА</div>
+      <div class="split-head"></div>
       <div class="split-row">
         <div class="split-opt left">
-          <span class="split-key">↑ ПРЯМО</span>
+          <span class="split-key" data-i18n="hudStraight"></span>
           <wa-icon class="split-ico" name="tree"></wa-icon>
-          <span class="split-name">Лес</span>
+          <span class="split-name"></span>
         </div>
         <div class="split-opt right">
-          <span class="split-key">↗ СЪЕЗД</span>
+          <span class="split-key" data-i18n="hudExit"></span>
           <wa-icon class="split-ico" name="geo-alt"></wa-icon>
-          <span class="split-name">Горы</span>
+          <span class="split-name"></span>
         </div>
       </div>
     </div>
@@ -70,7 +70,7 @@
 
     <!-- РАСПЕРДОЛИВАНИЕ: ПЕРЕКРУТ ВЫШЕ ЛИМИТА И НАГРЕВ МОТОРА -->
     <div id="overdrive-live" hidden>
-      <div class="od-head"><span id="overdrive-live-text">РАСПЕРДОЛ</span><b id="overdrive-live-heat">0%</b></div>
+      <div class="od-head"><span id="overdrive-live-text"></span><b id="overdrive-live-heat">0%</b></div>
       <div class="od-bars">
         <div class="od-bar od-boost"><i></i></div>
         <div class="od-bar od-heat"><i></i></div>
@@ -82,51 +82,52 @@
       <div id="exit-hint">
         <wa-icon id="exit-hint-ico" name="basket"></wa-icon>
         <span class="exit-copy">
-          <b id="exit-hint-text">РЕСТОРАН</b>
-          <small id="exit-hint-how">тормози до 50</small>
+          <b id="exit-hint-text"></b>
+          <small id="exit-hint-how"></small>
         </span>
       </div>
       <!-- ИНДИКАТОРЫ ПРЫЖКА С ТРАМПЛИНА -->
       <div id="jump-live" hidden>
-        <div class="jl-title"><wa-icon name="rocket-takeoff"></wa-icon> ПОЛЁТ</div>
+        <div class="jl-title"><wa-icon name="rocket-takeoff"></wa-icon> <span data-i18n="hudFlight"></span></div>
         <div class="jl-stats" id="jump-live-text">+0 ₽</div>
         <div id="slowmo-badge" hidden><wa-icon name="hourglass-split"></wa-icon> SLOW-MO</div>
       </div>
       <div id="event-feed"></div>
     </div>
 
-    <p id="hint"><small id="hint-sub">T — сменить вид</small></p>
+    <p id="hint"><small id="hint-sub"></small></p>
     <div id="eco-toast" role="status"></div>
+    <div id="resume-count" aria-live="assertive" hidden></div>
   </div>
 
   <p id="bottom">
-    <b>W / ↑ / ПРОБЕЛ</b> — ГАЗ &nbsp;·&nbsp; <b>S / ↓</b> — ТОРМОЗ &nbsp;·&nbsp; <b>A / D / ← / →</b> — ПОВОРОТ<br>
-    <b>F</b> — ДАЛЬНИЙ СВЕТ &nbsp;·&nbsp; <b>T / C / V</b> — КАМЕРА
+    <b data-i18n="hudBottomKeys"></b> — <span data-i18n="hudGas"></span> &nbsp;·&nbsp; <b>S / ↓</b> — <span data-i18n="hudBrake"></span> &nbsp;·&nbsp; <b>A / D / ← / →</b> — <span data-i18n="hudSteer"></span><br>
+    <b>F</b> — <span data-i18n="hudBeam"></span> &nbsp;·&nbsp; <b>T / C / V</b> — <span data-i18n="hudCamera"></span>
   </p>
 
-  <aside id="eco-hud" aria-label="Состояние мотоцикла">
-    <div class="eco-row"><span><wa-icon name="fuel-pump"></wa-icon> ТОПЛИВО</span><b id="eco-fuel-val">100%</b></div>
-    <div class="eco-bar" role="meter" aria-label="Топливо" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
+  <aside id="eco-hud" data-i18n-aria="hudEcoAria">
+    <div class="eco-row"><span><wa-icon name="fuel-pump"></wa-icon> <span data-i18n="hudFuel"></span></span><b id="eco-fuel-val">100%</b></div>
+    <div class="eco-bar" role="meter" data-i18n-aria="hudFuelAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
     <div class="eco-wear">
-      <div><span><wa-icon name="stop-circle"></wa-icon> <span id="wear-pads-val">100%</span></span><div class="wbar" role="meter" aria-label="Колодки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
-      <div><span><wa-icon name="droplet"></wa-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" aria-label="Масло" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
-      <div><span><wa-icon name="lightning-charge"></wa-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" aria-label="Свечи" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
+      <div><span><wa-icon name="stop-circle"></wa-icon> <span id="wear-pads-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudPadsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
+      <div><span><wa-icon name="droplet"></wa-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudOilAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
+      <div><span><wa-icon name="lightning-charge"></wa-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudPlugsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
     </div>
   </aside>
 </div>
 
-<aside id="tp-hud" aria-label="Спидометр" hidden>
+<aside id="tp-hud" data-i18n-aria="hudSpeedoAria" hidden>
   <div class="tp-speed-row">
-    <div><span class="tp-speed-val" id="tp-speed">0</span><span class="tp-speed-unit">КМ/Ч</span></div>
+    <div><span class="tp-speed-val" id="tp-speed">0</span><span class="tp-speed-unit" data-i18n="hudSpeedUnit"></span></div>
     <span class="tp-gear" id="tp-gear">N</span>
   </div>
   <div class="tp-stats-grid">
     <div class="tp-stat-box">
-      <span>ДИСТАНЦИЯ</span>
-      <strong id="tp-dist">0.00 КМ</strong>
+      <span data-i18n="hudDistance"></span>
+      <strong id="tp-dist"></strong>
     </div>
     <div class="tp-stat-box rub">
-      <span>РУБЛИ</span>
+      <span data-i18n="hudRubles"></span>
       <strong id="tp-rub">0 ₽</strong>
     </div>
   </div>
@@ -136,48 +137,48 @@
 
 
 <!-- МОБИЛЬНЫЕ И ЭКРАННЫЕ КНОПКИ -->
-<div id="stick" hidden>
-  <div id="stick-base" aria-label="Джойстик">
-    <span class="stick-cue stick-up" aria-hidden="true"><wa-icon name="chevron-up"></wa-icon><em class="cue-gas">ГАЗ</em><em class="cue-wheelie">ВИЛЛИ</em></span>
-    <span class="stick-cue stick-down" aria-hidden="true"><em>ТОРМОЗ</em><wa-icon name="chevron-down"></wa-icon></span>
+<div id="stick" dir="ltr" hidden>
+  <div id="stick-base" data-i18n-aria="hudJoystickAria">
+    <span class="stick-cue stick-up" aria-hidden="true"><wa-icon name="chevron-up"></wa-icon><em class="when-manual" data-i18n="hudGas"></em><em class="when-auto" data-i18n="hudWheelie"></em></span>
+    <span class="stick-cue stick-down" aria-hidden="true"><em data-i18n="hudBrake"></em><wa-icon name="chevron-down"></wa-icon></span>
     <span class="stick-cue stick-left" aria-hidden="true"><wa-icon name="chevron-left"></wa-icon></span>
     <span class="stick-cue stick-right" aria-hidden="true"><wa-icon name="chevron-right"></wa-icon></span>
     <div id="stick-knob"></div>
   </div>
 </div>
 
-<nav id="controls" aria-label="Управление" hidden>
+<nav id="controls" dir="ltr" data-i18n-aria="hudControlsAria" hidden>
   <div class="ctrl-group ctrl-steer">
-    <button type="button" class="ctrl ds-icon-button" data-key="left" title="Влево" aria-label="Влево"><wa-icon name="arrow-left"></wa-icon></button>
-    <button type="button" class="ctrl ds-icon-button" data-key="right" title="Вправо" aria-label="Вправо"><wa-icon name="arrow-right"></wa-icon></button>
+    <button type="button" class="ctrl ds-icon-button" data-key="left" data-i18n-title="hudLeft" data-i18n-aria="hudLeft"><wa-icon name="arrow-left"></wa-icon></button>
+    <button type="button" class="ctrl ds-icon-button" data-key="right" data-i18n-title="hudRight" data-i18n-aria="hudRight"><wa-icon name="arrow-right"></wa-icon></button>
   </div>
-  <button type="button" class="ctrl ctrl-flash ds-icon-button" id="btn-flash" title="Дальний свет (F)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon><span class="ctrl-tag">СВЕТ</span></button>
+  <button type="button" class="ctrl ctrl-flash ds-icon-button" id="btn-flash" data-i18n-title="hudFlashBeamTitle" data-i18n-aria="hudFlashAria"><wa-icon name="lightbulb-fill"></wa-icon><span class="ctrl-tag" data-i18n="hudFlashTag"></span></button>
   <div class="ctrl-group ctrl-pedals">
-    <button type="button" class="ctrl ctrl-brake ds-icon-button" data-key="brake" title="Тормоз" aria-label="Тормоз"><wa-icon name="arrow-down"></wa-icon><span class="ctrl-tag">ТОРМОЗ</span></button>
-    <button type="button" class="ctrl ctrl-gas ds-icon-button" data-key="gas" title="Газ" aria-label="Газ"><wa-icon name="arrow-up"></wa-icon><span class="ctrl-tag tag-gas">ГАЗ</span><span class="ctrl-tag tag-wheelie">ВИЛЛИ</span></button>
+    <button type="button" class="ctrl ctrl-brake ds-icon-button" data-key="brake" data-i18n-title="hudBrakeAria" data-i18n-aria="hudBrakeAria"><wa-icon name="arrow-down"></wa-icon><span class="ctrl-tag" data-i18n="hudBrake"></span></button>
+    <button type="button" class="ctrl ctrl-gas ds-icon-button" data-key="gas" data-i18n-title="hudGasAria" data-i18n-aria="hudGasAria"><wa-icon name="arrow-up"></wa-icon><span class="ctrl-tag when-manual" data-i18n="hudGas"></span><span class="ctrl-tag when-auto" data-i18n="hudWheelie"></span></button>
   </div>
 </nav>
 </div>
 
 
 <!-- УПРАВЛЕНИЕ НАКЛОНОМ: ПРОЗРАЧНЫЕ ЗОНЫ ГАЗА/ТОРМОЗА И СИГНАЛ -->
-<div id="tilt-overlay" hidden>
+<div id="tilt-overlay" dir="ltr" hidden>
   <div class="tilt-zone tilt-zone-gas" id="tilt-zone-gas">
-    <span class="tilt-zone-hint"><wa-icon name="arrow-up"></wa-icon> ГАЗ</span>
+    <span class="tilt-zone-hint"><wa-icon name="arrow-up"></wa-icon> <span class="when-manual" data-i18n="hudGas"></span><span class="when-auto" data-i18n="hudWheelie"></span></span>
   </div>
   <div class="tilt-zone" id="tilt-zone-brake">
-    <span class="tilt-zone-hint"><wa-icon name="arrow-down"></wa-icon> ТОРМОЗ</span>
+    <span class="tilt-zone-hint"><wa-icon name="arrow-down"></wa-icon> <span data-i18n="hudBrake"></span></span>
   </div>
-  <button type="button" id="btn-flash-tilt" class="ctrl ds-icon-button" title="Дальний свет (сигнал)" aria-label="Дальний свет"><wa-icon name="lightbulb-fill"></wa-icon></button>
-  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button" title="Камера (1-е лицо ↔ 3-е лицо)" aria-label="Переключить камеру"><wa-icon name="camera-video"></wa-icon></button>
+  <button type="button" id="btn-flash-tilt" class="ctrl ds-icon-button" data-i18n-title="hudTiltFlashTitle" data-i18n-aria="hudFlashAria"><wa-icon name="lightbulb-fill"></wa-icon></button>
+  <button type="button" id="btn-camera-tilt" class="ctrl ds-icon-button" data-i18n-title="hudTiltCamTitle" data-i18n-aria="hudTiltCamAria"><wa-icon name="camera-video"></wa-icon></button>
 </div>
 
 <main id="overlay" class="mode-main"></main>
 <div id="run-veil"></div>
 
 <section id="fatal" role="alert">
-  <h2>Не удалось инициализировать WebGL</h2>
-  <p>Откройте страницу в современном браузере с поддержкой аппаратного ускорения.</p>
+  <h2 data-i18n="fatalTitle">Не удалось инициализировать WebGL</h2>
+  <p data-i18n="fatalText">Откройте страницу в современном браузере с поддержкой аппаратного ускорения.</p>
 </section>
 
 <script src="./AdManager/manifest.js"></script>

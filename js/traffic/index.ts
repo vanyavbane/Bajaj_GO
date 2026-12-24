@@ -16,6 +16,7 @@
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
 import { draftFromCar } from '../engine/ride/draft.js';
+import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import {
   isTrafficMoto,
@@ -25,22 +26,22 @@ import {
   trafficMotoSpeed,
 } from '../engine/traffic/moto.js';
 import {
-  ONCOMING_PARAMS,
   beginOncomingManeuver,
   chooseOncomingLane,
   inFlashRange,
   inReactionRange,
   isKnockedOver,
+  ONCOMING_PARAMS,
   rollOncoming,
   stepOncomingDown,
   stepOncomingFlash,
   stepOncomingManeuver,
   stepOncomingTumble,
 } from '../engine/traffic/oncoming.js';
-import { MIN_GAP_M, followSpeed, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
-import type { RoadLane } from '../engine/road/road.js';
+import { followSpeed, MIN_GAP_M, menuTrafficNudge, stepTrafficCar, trafficRecycle } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
+import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import {
@@ -58,8 +59,7 @@ import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { blinkAlert, clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
 import { stepMotoCrash, triggerMotoCrash } from './motoCrash.js';
-import { OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, hide, lanesOf, respawnAhead } from './spawn.js';
-import { placeOnNetwork } from '../road.js';
+import { hide, lanesOf, OFF_ROUTE_KEEP_M, QUTE_TRAFFIC_SPEED, respawnAhead } from './spawn.js';
 
 export let draftTarget = 0;
 

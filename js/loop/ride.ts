@@ -4,44 +4,45 @@
  * Газ и тормоз, трюки (вилли, стоппи, дрифт), руль в пределах кромок,
  * продвижение по маршруту, экономика, трамплины, медиана и очки.
  * ========================================================================= */
+
+import { playFootstep } from '../audio/sfx.js';
+import { biomeTransition } from '../biomeState.js';
+import { assist } from '../controls/state.js';
+import { driveWish } from '../controls/wish.js';
+import { LIMP_MAX_SPEED } from '../economy/catalog.js';
+import { tickEconomy } from '../economy/index.js';
+import { tickOrder } from '../economy/orders.js';
+import { clamp, lerp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
 import { stepSpeed, stepSteer, worldMeters } from '../engine/ride/bike.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { stepDraft } from '../engine/ride/draft.js';
 import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
-import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
 import { overdriveResourceRates } from '../engine/ride/overdrive.js';
-import { STUNT, blankStuntState } from '../engine/ride/stunts.js';
+import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
+import { blankStuntState, STUNT } from '../engine/ride/stunts.js';
 import { initialSuspensionState, stepSuspension } from '../engine/ride/suspension.js';
 import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
-import { tickProgress } from '../progress.js';
-import { comboCount, noteEdge, tickCombo, tickRunStats } from '../runStats.js';
-import { G } from '../state.js';
-import { updateDriftSmoke } from './driftSmoke.js';
-import { rideRamps, stepAirOrGround } from './jumps.js';
-import { spinOwnWheels } from './pose.js';
-import { hintTrick } from './hints.js';
-import { advanceOverdrive, resetOverdrive } from './overdrive.js';
-import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
-import { track, trackMax } from '../playerStats.js';
-import { medianBlocksBike } from '../roadSurface/barrier.js';
-import { tickOrder } from '../economy/orders.js';
-import { weather } from '../weather.js';
-import { tickEconomy } from '../economy/index.js';
-import { LIMP_MAX_SPEED } from '../economy/catalog.js';
-import { clamp, lerp } from '../engine/math.js';
-import { roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
-import { biomeTransition } from '../biomeState.js';
-import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
-import { assist } from '../controls/state.js';
-import { driveWish } from '../controls/wish.js';
+import { track, trackMax } from '../playerStats.js';
+import { tickProgress } from '../progress.js';
+import { medianBlocksBike } from '../roadSurface/barrier.js';
+import { roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
+import { comboCount, noteEdge, tickCombo, tickRunStats } from '../runStats.js';
+import { G } from '../state.js';
+import { draftTarget } from '../traffic/index.js';
+import { weather } from '../weather.js';
+import { updateDriftSmoke } from './driftSmoke.js';
+import { hintTrick } from './hints.js';
+import { rideRamps, stepAirOrGround } from './jumps.js';
+import { advanceOverdrive, resetOverdrive } from './overdrive.js';
+import { spinOwnWheels } from './pose.js';
 import { motion, resetMotion, riderDirection } from './state.js';
-import { playFootstep } from '../audio/sfx.js';
+import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
 
 /** Фаза походки и число касаний дороги для пешего варианта. */
 let walker = initialWalkerState();

@@ -1,9 +1,16 @@
-/** Деньги на экране. Баланс, цена и «не хватает» больше не форматируются каждый по-своему. */
+/** Деньги и метры на экране: один вид для всех окон. */
+
+/** Язык чисел и подписи единиц. Меняет только локализация (js/i18n/index.ts). */
+let units = { intl: 'ru-RU', m: 'м', km: 'км' };
+
+export function setUnits(next: typeof units): void {
+  units = next;
+}
 
 export function grouped(amount: number): string {
   const n = Number(amount);
   const whole = Number.isFinite(n) ? Math.floor(n) : 0;
-  return whole.toLocaleString('ru-RU');
+  return whole.toLocaleString(units.intl);
 }
 
 export function rubles(amount: number): string {
@@ -13,7 +20,7 @@ export function rubles(amount: number): string {
 export function meters(amount: number): string {
   const n = Number(amount);
   const whole = Number.isFinite(n) ? Math.round(n) : 0;
-  return `${whole.toLocaleString('ru-RU')} м`;
+  return `${whole.toLocaleString(units.intl)} ${units.m}`;
 }
 
 /** Пробег заезда: до километра в метрах, дальше с сотыми километра. */
@@ -21,8 +28,8 @@ export function runDistance(km: number): string {
   const n = Number(km);
   const safe = Number.isFinite(n) ? Math.max(0, n) : 0;
   const wholeMeters = safe * 1000;
-  if (wholeMeters < 1000) return `${Math.round(wholeMeters)} м`;
-  return `${safe.toFixed(2)} км`;
+  if (wholeMeters < 1000) return `${Math.round(wholeMeters)} ${units.m}`;
+  return `${safe.toFixed(2)} ${units.km}`;
 }
 
 /** Рубли за очки заезда: 1 ₽ за 2,5 очка. */

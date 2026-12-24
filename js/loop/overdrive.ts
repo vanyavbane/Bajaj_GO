@@ -4,17 +4,19 @@
  * Физика и баланс — engine/ride/overdrive.ts. Здесь — отклик:
  * вибрация, дым, отсечка с ударом по маслу и свечам. Полоски — overdriveHud.ts.
  * ========================================================================= */
+
 import { playSfx } from '../audio/sfx.js';
 import { damageEngineParts } from '../economy/store.js';
 import { pushEvent } from '../effects/feed.js';
 import {
+  blankOverdriveState,
   OVERDRIVE,
   type OverdriveInput,
   type OverdriveState,
-  blankOverdriveState,
   stepOverdrive,
 } from '../engine/ride/overdrive.js';
 import { buzz } from '../haptics.js';
+import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { puffSmoke } from './driftSmoke.js';
 import { hideOverdriveHud, showOverdriveHud } from './overdriveHud.js';
@@ -57,8 +59,8 @@ export function advanceOverdrive(input: OverdriveInput): OverdriveState {
     pushEvent({
       kind: 'hard',
       key: 'overdrive',
-      value: 'ОТСЕЧКА!',
-      label: 'перегрев · износ масла и свечей',
+      value: t('odCut'),
+      label: t('odCutLabel'),
       long: true,
     });
   }

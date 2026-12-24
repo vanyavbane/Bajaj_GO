@@ -7,8 +7,8 @@
 import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { G } from '../state.js';
 import { drawDistanceMeters, trafficLodDistance } from '../render/graphicsState.js';
+import { G } from '../state.js';
 
 /** Дальше номер машины не прочитать: он пара точек на экране. */
 const PLATE_VIEW_M = 50;

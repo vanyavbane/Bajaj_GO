@@ -180,14 +180,6 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
   },
 };
 
-export const GRAPHICS_LABELS: Record<GraphicsPreset, string> = {
-  low: 'Низкое',
-  medium: 'Среднее',
-  high: 'Высокое',
-  ultra: 'Ультра',
-  custom: 'Свой',
-};
-
 export const SHADOW_SIZES = [512, 1024, 2048, 4096] as const;
 export const DRAW_DISTANCES = [300, 600, 1000, 1500] as const;
 

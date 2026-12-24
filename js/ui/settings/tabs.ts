@@ -1,16 +1,20 @@
 /** Вкладки настроек: описание ручек, разметка и действия. Каркас экрана — index.ts. */
-import { button, callout, choiceGrid, field, type Html, html, icon, inline, note, slider } from '@bajajgo/design';
+
+import { button, callout, choiceGrid, field, type Html, html, icon, inline, more, note, slider } from '@bajajgo/design';
 import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 import { toggleCameraMode } from '../../camera/follow.js';
 import { renderCameraSettings } from '../../camera/settings.js';
 import { setAutoGas, setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
 import { assist, controlNotice, setControlNotice, tilt } from '../../controls/state.js';
 import { calibrateTilt, probeTiltSensors, stopTilt } from '../../controls/tilt.js';
+import { meters } from '../../engine/economy/money.js';
 import type { BodycamSettings } from '../../engine/graphics/bodycam.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { type AudioBus, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { chooseGraphics, setBodycamValue, setGraphicsValue } from '../../graphics.js';
+import { getLocale, localeInfo, t } from '../../i18n/index.js';
 import { visual } from '../../postfx/visual.js';
+import { presetName } from '../../render/graphicsLabel.js';
 import { bodycamSettings } from '../../render/graphicsState.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
@@ -39,34 +43,61 @@ type GfxControl =
     }
   | { kind: 'note'; text: string };
 
-const GRAPHICS_CONTROLS: readonly GfxControl[] = [
+/** Видно сразу. */
+const graphicsMain = (): GfxControl[] => [
   {
     kind: 'choice',
     key: 'preset',
-    label: 'Качество',
+    label: t('gQuality'),
     options: [
-      ['auto', 'Авто'],
-      ['low', 'Низкое'],
-      ['medium', 'Среднее'],
-      ['high', 'Высокое'],
-      ['ultra', 'Ультра'],
+      ['auto', t('gQualityAuto')],
+      ['low', t('gQualityLow')],
+      ['medium', t('gQualityMedium')],
+      ['high', t('gQualityHigh')],
+      ['ultra', t('gQualityUltra')],
     ],
   },
   {
     kind: 'choice',
-    key: 'shadows',
-    label: 'Тени',
+    key: 'drawDistance',
+    label: t('gDrawDistance'),
     options: [
-      ['off', 'Нет'],
-      ['low', 'Низ'],
-      ['high', 'Выс'],
-      ['ultra', 'Ультра'],
+      [300, meters(300)],
+      [600, meters(600)],
+      [1000, meters(1000)],
+      [1500, meters(1500)],
+    ],
+  },
+  {
+    kind: 'range',
+    key: 'brightness',
+    label: t('gBrightness'),
+    min: -100,
+    max: 100,
+    step: 1,
+    reset: 0,
+    fallback: 0,
+    hint: t('gBrightnessHint'),
+  },
+];
+
+/** Остальное — за «Тонкой настройкой»: большинству хватает качества. */
+const graphicsFine = (): GfxControl[] => [
+  {
+    kind: 'choice',
+    key: 'shadows',
+    label: t('gShadows'),
+    options: [
+      ['off', t('gShadowsOff')],
+      ['low', t('gShadowsLow')],
+      ['high', t('gShadowsHigh')],
+      ['ultra', t('gQualityUltra')],
     ],
   },
   {
     kind: 'choice',
     key: 'shadowSize',
-    label: 'Размер теней',
+    label: t('gShadowSize'),
     options: [
       [512, '512'],
       [1024, '1024'],
@@ -77,33 +108,22 @@ const GRAPHICS_CONTROLS: readonly GfxControl[] = [
   {
     kind: 'choice',
     key: 'shadowDistance',
-    label: 'Дальность теней',
+    label: t('gShadowDistance'),
     options: [
-      [60, '60 м'],
-      [90, '90 м'],
-      [140, '140 м'],
-      [200, '200 м'],
+      [60, meters(60)],
+      [90, meters(90)],
+      [140, meters(140)],
+      [200, meters(200)],
     ],
   },
   {
     kind: 'choice',
     key: 'reflectionMode',
-    label: 'Отражения',
+    label: t('gReflections'),
     options: [
-      ['off', 'Выкл'],
-      ['static', 'Статич.'],
+      ['off', t('gReflectionsOff')],
+      ['static', t('gReflectionsStatic')],
       ['pmrem', 'PMREM'],
-    ],
-  },
-  {
-    kind: 'choice',
-    key: 'drawDistance',
-    label: 'Дальность прорисовки',
-    options: [
-      [300, '300 м'],
-      [600, '600 м'],
-      [1000, '1000 м'],
-      [1500, '1500 м'],
     ],
   },
   {
@@ -111,38 +131,38 @@ const GRAPHICS_CONTROLS: readonly GfxControl[] = [
     key: 'lod',
     label: 'LOD',
     options: [
-      [true, 'Вкл'],
-      [false, 'Выкл'],
+      [true, t('on')],
+      [false, t('gReflectionsOff')],
     ],
   },
   {
     kind: 'choice',
     key: 'lodDistance',
-    label: 'Дистанция LOD',
+    label: t('gLodDistance'),
     options: [
-      [110, '110 м'],
-      [145, '145 м'],
-      [200, '200 м'],
-      [260, '260 м'],
+      [110, meters(110)],
+      [145, meters(145)],
+      [200, meters(200)],
+      [260, meters(260)],
     ],
   },
   {
     kind: 'choice',
     key: 'trafficExhaust',
-    label: 'Выхлоп трафика',
+    label: t('gTrafficExhaust'),
     options: [
-      [true, 'Вкл'],
-      [false, 'Выкл'],
+      [true, t('on')],
+      [false, t('gReflectionsOff')],
     ],
   },
   {
     kind: 'choice',
     key: 'density',
-    label: 'Плотность декора',
+    label: t('gDensity'),
     options: [
-      ['low', 'Низк.'],
-      ['medium', 'Средняя'],
-      ['high', 'Высокая'],
+      ['low', t('gDensityLow')],
+      ['medium', t('gDensityMedium')],
+      ['high', t('gDensityHigh')],
     ],
   },
   {
@@ -158,46 +178,46 @@ const GRAPHICS_CONTROLS: readonly GfxControl[] = [
   {
     kind: 'toggle',
     key: 'roadReflections',
-    label: 'Отражения на дороге',
+    label: t('gRoadReflections'),
     disabled: (g) => g.reflectionMode !== 'pmrem',
   },
   {
     kind: 'range',
     key: 'reflectionStrength',
-    label: 'Сила отражения',
+    label: t('gReflectionStrength'),
     min: 0,
     max: 100,
     step: 5,
     reset: 60,
     fallback: 0,
-    hint: '0 — выкл · 60 — мокрый асфальт · 75 — ультра',
+    hint: t('gReflectionStrengthHint'),
   },
   {
     kind: 'range',
     key: 'puddleRipple',
-    label: 'Рябь на лужах',
+    label: t('gPuddleRipple'),
     min: 0,
     max: 100,
     step: 5,
     reset: 50,
     fallback: 0,
-    hint: '0 — гладко · 50 — высокое · 60 — ультра',
+    hint: t('gPuddleRippleHint'),
   },
   {
     kind: 'choice',
     key: 'reflectionEvery',
-    label: 'Частота отражения',
+    label: t('gReflectionEvery'),
     options: [
-      [1, 'Каждый кадр'],
-      [2, 'Каждый 2-й'],
-      [3, 'Каждый 3-й'],
+      [1, t('gEveryFrame')],
+      [2, t('gEverySecond')],
+      [3, t('gEveryThird')],
     ],
   },
-  { kind: 'note', text: 'Planar-отражения доступны только на High/Ultra (режим отражений PMREM).' },
+  { kind: 'note', text: t('planarNote') },
   {
     kind: 'choice',
     key: 'lamps',
-    label: 'Фонари',
+    label: t('gLamps'),
     options: [
       [0, '0'],
       [2, '2'],
@@ -208,95 +228,84 @@ const GRAPHICS_CONTROLS: readonly GfxControl[] = [
   {
     kind: 'choice',
     key: 'toneMapping',
-    label: 'Тонмаппинг',
+    label: t('gToneMapping'),
     options: [
       ['aces', 'ACES'],
       ['linear', 'Linear'],
-      ['off', 'Выкл'],
+      ['off', t('gReflectionsOff')],
     ],
   },
   {
     kind: 'range',
     key: 'envIntensity',
-    label: 'Интенсивность окружения',
+    label: t('gEnvIntensity'),
     min: 0,
     max: 200,
     step: 5,
     reset: 100,
     fallback: 100,
-    hint: 'IBL/отражения окружения · 100 — как в пресете',
+    hint: t('gEnvIntensityHint'),
   },
-  { kind: 'toggle', key: 'fog', label: 'Туман', defaultOn: true },
+  { kind: 'toggle', key: 'fog', label: t('gFog'), defaultOn: true },
   {
     kind: 'range',
     key: 'fogDensity',
-    label: 'Плотность тумана',
+    label: t('gFogDensity'),
     min: 50,
     max: 200,
     step: 5,
     reset: 100,
     fallback: 100,
-    hint: '100 — базовая · больше = гуще',
+    hint: t('gFogDensityHint'),
   },
   {
     kind: 'range',
     key: 'sharpness',
-    label: 'Резкость',
+    label: t('gSharpness'),
     min: -100,
     max: 100,
     step: 1,
     reset: 0,
     fallback: 0,
-    hint: '< 0 мягче · > 0 чётче · двойной тап — 0',
-  },
-  {
-    kind: 'range',
-    key: 'brightness',
-    label: 'Яркость',
-    min: -100,
-    max: 100,
-    step: 1,
-    reset: 0,
-    fallback: 0,
-    hint: '0 — как сейчас · мягкая регулировка · двойной тап — 0',
+    hint: t('gSharpnessHint'),
   },
   {
     kind: 'note',
-    text: 'HDR+, постобработка и эффекты — во вкладке «Освещение». При просадке FPS игра сама снижает тяжёлые фичи.',
+    text: t('hdrPlusPostfxNote'),
   },
 ];
 
-const LIGHTING_CONTROLS: readonly GfxControl[] = [
+const lightingControls = (): GfxControl[] => [
   { kind: 'toggle', key: 'hdrPlus', label: 'HDR+' },
-  { kind: 'toggle', key: 'postfx', label: 'Постобработка', defaultOn: true },
-  { kind: 'toggle', key: 'reflections', label: 'Отражения дороги' },
+  { kind: 'toggle', key: 'postfx', label: t('gPostfx'), defaultOn: true },
+  { kind: 'toggle', key: 'reflections', label: t('gReflectionsRoad') },
   { kind: 'toggle', key: 'fxaa', label: 'FXAA' },
   { kind: 'toggle', key: 'bloom', label: 'Bloom' },
   {
     kind: 'range',
     key: 'vignette',
-    label: 'Виньетка',
+    label: t('gVignette'),
     min: 0,
     max: 100,
     step: 1,
     reset: 0,
     fallback: 0,
-    hint: '0 — выкл · сильнее затемняет края · двойной тап — 0',
+    hint: t('gVignetteHint'),
   },
   {
     kind: 'range',
     key: 'colorGrade',
-    label: 'Цветокоррекция',
+    label: t('gColorGrade'),
     min: 0,
     max: 100,
     step: 1,
     reset: 0,
     fallback: 0,
-    hint: 'Тёплый/контрастный оттенок кадра · двойной тап — 0',
+    hint: t('gColorGradeHint'),
   },
 ];
 
-const BODYCAM_SLIDERS: readonly {
+const bodycamSliders = (): {
   key: Exclude<keyof BodycamSettings, 'firstPerson' | 'enabled'>;
   label: string;
   min: number;
@@ -304,70 +313,70 @@ const BODYCAM_SLIDERS: readonly {
   reset: number;
   fallback: number;
   hint: string;
-}[] = [
+}[] => [
   {
     key: 'fov',
-    label: 'FOV бодикам',
+    label: t('camFov'),
     min: 60,
     max: 160,
     reset: 85,
     fallback: 85,
-    hint: 'Широкий угол как у экшн-камеры. Двойной тап — 85.',
+    hint: t('camFovHint'),
   },
   {
     key: 'shake',
-    label: 'Тряска',
+    label: t('camShake'),
     min: 0,
     max: 100,
     reset: 28,
     fallback: 0,
-    hint: 'Лёгкое дрожание камеры. Двойной тап — 28.',
+    hint: t('camShakeHint'),
   },
   {
     key: 'grain',
-    label: 'Зерно',
+    label: t('camGrain'),
     min: 0,
     max: 100,
     reset: 16,
     fallback: 0,
-    hint: 'Плёночное зерно. Двойной тап — 16.',
+    hint: t('camGrainHint'),
   },
   {
     key: 'vignette',
-    label: 'Виньетка бодикам',
+    label: t('camVignette'),
     min: 0,
     max: 100,
     reset: 30,
     fallback: 0,
-    hint: 'Затемнение краёв. Двойной тап — 30.',
+    hint: t('camVignetteHint'),
   },
   {
     key: 'distortion',
-    label: 'Дисторсия',
+    label: t('camDistortion'),
     min: 0,
     max: 100,
     reset: 18,
     fallback: 0,
-    hint: 'Лёгкая бочкообразная линза. Двойной тап — 18.',
+    hint: t('camDistortionHint'),
   },
   {
     key: 'color',
-    label: 'Цвет бодикам',
+    label: t('camColor'),
     min: 0,
     max: 100,
     reset: 35,
     fallback: 0,
-    hint: 'Холодный контрастный оттенок. Двойной тап — 35.',
+    hint: t('camColorHint'),
   },
 ];
 
-const SOUND_SLIDERS: readonly [AudioBus, string, string][] = [
-  ['engine', 'Громкость мотора мотоцикла', 'Двигатель выбранного байка.'],
-  ['ambient', 'Громкость окружения (город + ветер)', 'Город днём и ночью, ветер на скорости.'],
-  ['sfx', 'Громкость эффектов (SFX)', 'Прыжки, аварии, заказы, покупки.'],
-  ['weather', 'Громкость погоды (дождь, гром)', 'Дождь звучит только в активном заезде.'],
-  ['ui', 'Громкость интерфейса (клики)', 'Кнопки меню, магазина и паузы.'],
-  ['master', 'Общая громкость', 'Обнуляет весь звук, не сбрасывая ползунки.'],
+const soundSliders = (): [AudioBus, string, string][] => [
+  ['engine', t('sndEngine'), t('sndEngineHint')],
+  ['ambient', t('sndAmbient'), t('sndAmbientHint')],
+  ['sfx', t('sndSfx'), t('sndSfxHint')],
+  ['weather', t('sndWeather'), t('sndWeatherHint')],
+  ['ui', t('sndUi'), t('sndUiHint')],
+  ['master', t('sndMaster'), t('sndMasterHint')],
 ];
 
 /** Что нужно вкладке от экрана: перерисовать его или вернуться на неё с подэкрана. */
@@ -380,7 +389,10 @@ export interface TabActions {
 
 /** Кнопка «Вкл / Выкл». */
 const onOff = (label: string, on: boolean, onClick: () => void, disabled = false): Html =>
-  inline(label, button({ variant: 'compact', label: on ? 'Вкл' : 'Выкл', pressed: on, disabled, onClick }));
+  inline(
+    label,
+    button({ variant: 'compact', label: on ? t('on') : t('gReflectionsOff'), pressed: on, disabled, onClick })
+  );
 
 function graphicsControls(list: readonly GfxControl[], redraw: () => void): Html {
   const g = G.graphics;
@@ -416,9 +428,9 @@ function graphicsControls(list: readonly GfxControl[], redraw: () => void): Html
 export function graphicsTab({ redraw }: TabActions): Html {
   const g = G.graphics;
   return [
-    g.preset === 'custom' ? note('Свой набор настроек') : '',
-    g.auto ? note(`Авто-качество: ${g.preset === 'custom' ? 'свой набор' : g.preset}. Можно выбрать вручную.`) : '',
-    graphicsControls(GRAPHICS_CONTROLS, redraw),
+    note(t(g.auto ? 'presetNowAuto' : 'presetNow', { preset: presetName() })),
+    graphicsControls(graphicsMain(), redraw),
+    more(t('fineTuning'), graphicsControls(graphicsFine(), redraw)),
   ];
 }
 
@@ -428,17 +440,17 @@ export function lightingTab({ redraw, reopen, resume }: TabActions): Html {
       label,
       button({
         variant: 'compact',
-        label: `${on ? 'Вкл' : 'Выкл'} ›`,
+        label: `${on ? t('on') : t('gReflectionsOff')} ›`,
         pressed: on,
-        title: 'Настроить',
+        title: t('configure'),
         onClick: () => open(reopen, resume),
       })
     );
   return [
-    graphicsControls(LIGHTING_CONTROLS, redraw),
+    graphicsControls(lightingControls(), redraw),
     openEffect('Motion blur', visual.motionBlur, renderMotionBlurSettings),
-    openEffect('Лучи от солнца', visual.godRays, renderGodRaysSettings),
-    note('Эффекты применяются мгновенно и сохраняются в браузере. Bloom работает на ярких источниках.'),
+    openEffect(t('extGodRays'), visual.godRays, renderGodRaysSettings),
+    note(t('effectsNote')),
   ];
 }
 
@@ -454,20 +466,29 @@ export function cameraTab({ redraw, reopen }: TabActions): Html {
   };
   return [
     inline(
-      'Вид камеры',
-      button({ variant: 'compact', label: G.cameraMode === 'cockpit' ? 'Кокпит' : '3-е лицо', onClick: switchCamera })
+      t('cameraView'),
+      button({
+        variant: 'compact',
+        label: G.cameraMode === 'cockpit' ? t('cameraCockpit') : t('cameraThird'),
+        onClick: switchCamera,
+      })
     ),
     inline(
-      'Кокпит: FOV / высота',
-      button({ variant: 'compact', icon: 'sliders', label: 'Настроить', onClick: () => renderCameraSettings(reopen) })
+      t('cameraCockpitFov'),
+      button({
+        variant: 'compact',
+        icon: 'sliders',
+        label: t('configure'),
+        onClick: () => renderCameraSettings(reopen),
+      })
     ),
-    onOff('Первое лицо (bodycam)', !!bc.firstPerson, flip('firstPerson')),
-    onOff('Эффект бодикам', !!bc.enabled, flip('enabled')),
-    BODYCAM_SLIDERS.map((s) =>
+    onOff(t('cameraFirstPerson'), !!bc.firstPerson, flip('firstPerson')),
+    onOff(t('cameraBodycamFx'), !!bc.enabled, flip('enabled')),
+    bodycamSliders().map((s) =>
       slider({ ...s, value: bc[s.key] ?? s.fallback, onInput: (value) => setBodycamValue(s.key, value) })
     ),
-    note('Профиль кокпита — свой у каждого мотоцикла'),
-    note('Bodycam включается в кокпите/первом лице. На пешем варианте не применяется.'),
+    note(t('camProfileNote')),
+    note(t('camBodycamNote')),
   ];
 }
 
@@ -478,12 +499,12 @@ async function chooseControlMode(mode: 'stick' | 'buttons' | 'tilt', redraw: () 
   if (mode === G.controlMode) return;
   calibrationInfo = '';
   const result = await setControlMode(mode);
-  if (!result.ok) setControlNotice(result.message || 'Не удалось включить акселерометр.');
+  if (!result.ok) setControlNotice(result.message || t('ctrlTiltFail'));
   redraw();
   if (mode !== 'tilt' || !result.ok) return;
   if (!(await probeTiltSensors(2200))) {
     await setControlMode('buttons');
-    setControlNotice('Датчики не отвечают. Переключено на кнопки.');
+    setControlNotice(t('ctrlNoSensors'));
   } else if (!(G.started && !G.ended)) stopTilt();
   redraw();
 }
@@ -491,21 +512,20 @@ async function chooseControlMode(mode: 'stick' | 'buttons' | 'tilt', redraw: () 
 function startCalibration(redraw: () => void): void {
   const calibration = calibrateTilt();
   if (!calibration) return;
-  calibrationInfo = 'Идёт калибровка — держите устройство ровно.';
+  calibrationInfo = t('ctrlCalibrating');
   redraw();
   void calibration.then((ok) => {
-    calibrationInfo = ok
-      ? 'Калибровка сохранена. Наклон снова считается от текущего положения.'
-      : 'Датчики не прислали показания. Попробуйте ещё раз на телефоне.';
+    calibrationInfo = ok ? t('ctrlCalibrated') : t('ctrlNoReadings');
     redraw();
   });
 }
 
 function calibrationText(): string {
   const cal = tilt.calibration;
-  if (!cal) return 'Калибруется сама в начале заезда';
+  if (!cal) return t('ctrlAutoCal');
   const angle = cal.axis === 'beta' ? `β=${cal.beta.toFixed(1)}` : `γ=${cal.gamma.toFixed(1)}`;
-  return `Калибровка: ${angle}° · ${new Date(cal.calibratedAt).toLocaleDateString('ru-RU')}`;
+  const date = new Date(cal.calibratedAt).toLocaleDateString(localeInfo(getLocale()).intl);
+  return t('ctrlCalibration', { angle, date });
 }
 
 export function controlsTab({ redraw }: TabActions): Html {
@@ -520,26 +540,26 @@ export function controlsTab({ redraw }: TabActions): Html {
     onClick: () => void chooseControlMode(id, redraw),
   });
   return [
-    choiceGrid('Способ управления', [
+    choiceGrid(t('ctrlMethod'), [
       card(
         'stick',
-        'Джойстик',
-        'Плавающий стик: веди пальцем внизу экрана',
+        t('ctrlStick'),
+        t('ctrlStickDetail'),
         html`<span class="ds-choice-hero">${icon('joystick')}</span>`
       ),
       card(
         'buttons',
-        'Кнопки',
-        'Две руки: руль слева · газ и тормоз справа',
-        html`<div class="ds-choice-keys">
+        t('ctrlButtons'),
+        t('ctrlButtonsDetail'),
+        html`<div class="ds-choice-keys" dir="ltr">
           ${['left', 'down', 'up', 'right'].map((side) => html`<span>${icon(`arrow-${side}`)}</span>`)}
         </div>`
       ),
       card(
         'tilt',
-        'Акселерометр',
-        available ? 'Наклон — руль · экран — газ и тормоз' : 'Нет датчика на этом устройстве',
-        html`<div class="ds-choice-phone">
+        t('ctrlTilt'),
+        available ? t('ctrlTiltDetail') : t('ctrlNoSensor'),
+        html`<div class="ds-choice-phone" dir="ltr">
           <span class="ds-choice-signal">${icon('lightbulb')}</span>
           <span class="ds-choice-steer">${icon('arrow-left')}${icon('arrow-right')}</span>
           <span class="ds-choice-pedals">${icon('arrow-up')}<br />${icon('arrow-down')}</span>
@@ -548,43 +568,39 @@ export function controlsTab({ redraw }: TabActions): Html {
         !available
       ),
     ]),
-    onOff('Автогаз', assist.autoGas, () => {
+    onOff(t('autoGas'), assist.autoGas, () => {
       setAutoGas(!assist.autoGas);
       redraw();
     }),
-    note(
-      'С автогазом байк разгоняется сам — достаточно рулить и притормаживать. Вверх на стике — вилли и сальто в полёте.'
-    ),
-    note(
-      'Трюки: быстро нажмите газ дважды и держите — вилли, тормоз дважды — стоппи. Отпускайте и снова нажимайте, чтобы удержать баланс. В полёте отпустите и снова нажмите газ — сальто назад, тормоз — вперёд. Занос ловят рулём в его сторону.'
-    ),
+    note(t('autoGasNote')),
+    note(t('ctrlTricksNote')),
     controlNotice ? callout(controlNotice, 'err') : '',
     calibrationInfo ? note(calibrationInfo) : '',
     mode === 'tilt' && available
       ? [
           slider({
-            label: 'Чувствительность акселерометра',
+            label: t('ctrlSensitivity'),
             min: 50,
             max: 200,
             step: 5,
             reset: 100,
             value: tilt.sensitivity * 100,
             suffix: '%',
-            hint: '50% — плавно · 200% — резко',
+            hint: t('ctrlSensitivityHint'),
             onInput: (value) => setTiltSensitivity(value / 100),
           }),
-          onOff('Инверсия наклона', tilt.invert, () => {
+          onOff(t('ctrlInvert'), tilt.invert, () => {
             setTiltInvert(!tilt.invert);
             redraw();
           }),
           button({
             variant: 'primary',
             icon: 'bullseye',
-            label: 'Калибровать',
+            label: t('ctrlCalibrate'),
             onClick: () => startCalibration(redraw),
           }),
           note(calibrationText()),
-          note('Держите телефон перед собой · наклон — руль'),
+          note(t('ctrlHoldPhone')),
         ]
       : '',
   ];
@@ -598,11 +614,11 @@ export function soundTab({ redraw }: TabActions): Html {
   };
   return [
     onOff(
-      'Весь звук',
+      t('sndAll'),
       settings.soundOn,
       act(() => toggleSound())
     ),
-    SOUND_SLIDERS.map(([bus, label, hint]) =>
+    soundSliders().map(([bus, label, hint]) =>
       slider({
         label,
         hint,
@@ -617,7 +633,7 @@ export function soundTab({ redraw }: TabActions): Html {
     button({
       variant: 'compact',
       icon: 'arrow-counterclockwise',
-      label: 'СБРОС К ЗНАЧЕНИЯМ ПО УМОЛЧАНИЮ',
+      label: t('sndReset'),
       onClick: act(() => resetSound()),
     }),
   ];

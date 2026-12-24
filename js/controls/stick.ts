@@ -5,7 +5,7 @@
  * Здесь только палец и касания. Кривая руля и пороги педалей —
  * engine/ride/stick.ts, рисунок — stickView.ts.
  * ========================================================================= */
-import { type StickPedal, readStick } from '../engine/ride/stick.js';
+import { readStick, type StickPedal } from '../engine/ride/stick.js';
 import { buzz } from '../haptics.js';
 import { isRiding } from '../riding.js';
 import { G } from '../state.js';

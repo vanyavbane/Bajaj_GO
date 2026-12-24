@@ -4,12 +4,13 @@
  * В режиме наклона правая половина экрана — газ, левая — тормоз.
  * Несколько пальцев: зона отпускается, когда её не держит ни один.
  * ========================================================================= */
+
+import { triggerHighBeam } from '../highbeam.js';
 import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { dom } from './dom.js';
 import { hold, release, releaseAll } from './held.js';
 import { hideTiltHints } from './ui.js';
-import { triggerHighBeam } from '../highbeam.js';
 
 /** Наклон выключен: отпустить всё и погасить подсветку зон. */
 export function clearTiltKeys(): void {

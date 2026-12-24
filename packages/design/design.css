@@ -329,6 +329,10 @@ wa-button.ds-button-choice,
   width: auto;
   margin: 0;
 }
+/* Пять и больше вариантов: по три в ряд, чтобы последний не оставался один. */
+.ds-seg:has(> :nth-child(5)) wa-button.ds-button {
+  flex-basis: 96px;
+}
 .ds-seg wa-button.ds-button::part(button) {
   width: 100%;
 }
@@ -438,6 +442,28 @@ wa-callout.ds-callout {
   gap: 4px;
 }
 
+.ds-more {
+  margin-top: var(--sp-4);
+  border-top: 1px solid var(--bf-line);
+}
+.ds-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-bottom: var(--sp-2);
+  font-size: var(--t-body);
+  font-weight: var(--w-semi);
+  cursor: pointer;
+  list-style: none;
+}
+.ds-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ds-more[open] > summary wa-icon {
+  rotate: 180deg;
+}
+
 .ds-inline {
   display: flex;
   align-items: center;
@@ -512,6 +538,10 @@ wa-callout.ds-callout {
 
 /* ---------- Главное меню ---------- */
 
+/* «Назад» смотрит туда, откуда читают. Кнопки руля (dir="ltr") не зеркалятся. */
+[dir="rtl"] wa-icon[name="arrow-left"]:not([dir="ltr"] *) {
+  scale: -1 1;
+}
 .ds-logo-wrap {
   display: flex;
   align-items: center;
@@ -627,12 +657,13 @@ wa-button.ds-choice {
 wa-button.ds-choice::part(button) {
   width: 100%;
   height: auto;
+  padding-block: var(--sp-2);
   justify-content: flex-start;
 }
 wa-button.ds-choice::part(label) {
   display: flex;
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
   gap: 12px;
   width: 100%;

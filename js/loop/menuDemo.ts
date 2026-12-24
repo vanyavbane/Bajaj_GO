@@ -4,13 +4,14 @@
  * Байк сам едет по своей полосе и прыгает с трамплинов. Прыжок только
  * визуальный: бонусы, перелёты и HUD заезда не трогаются.
  * ========================================================================= */
+
+import { selectedBike } from '../catalog.js';
+import { lerp } from '../engine/math.js';
 import { jumpLaunchVy, rampUnderBike, stepJump, worldMeters } from '../engine/ride/bike.js';
 import { defaultRunOffset } from '../engine/road/lanes.js';
 import { G } from '../state.js';
-import { spinOwnWheels } from './pose.js';
-import { selectedBike } from '../catalog.js';
-import { lerp } from '../engine/math.js';
 import { rampsPool } from '../structures.js';
+import { spinOwnWheels } from './pose.js';
 
 // Меню едет медленнее всех попутных полос (минимум 50–55 км/ч в биомах),
 // поэтому байк не догоняет машины в своём ряду и не накладывается на них.

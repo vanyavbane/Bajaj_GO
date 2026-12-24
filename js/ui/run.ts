@@ -3,44 +3,45 @@
  * -------------------------------------------------------------------------
  * startGame сбрасывает заезд и показывает HUD. Конец заезда — runEnd.ts.
  * ========================================================================= */
-import { isNightish } from '../engine/sound/audio.js';
-import { initialGearboxState } from '../engine/ride/gearbox.js';
-import { isWalkerBike } from '../engine/ride/walker.js';
-import { resetRun } from '../engine/ride/rules.js';
-import { endCrashCamera } from '../camera/crash.js';
-import { resetCrash } from '../crash/index.js';
-import { resetRunStats } from '../runStats.js';
-import { readStorage, writeStorage } from '../storage.js';
-import { G } from '../state.js';
-import { clearRunEffects } from './runEnd.js';
-import { hideScreen } from './screen.js';
-import { freshSeed, seedRun } from '../engine/random.js';
-import { resetBiomeRun, updateBiome } from '../biome.js';
-import { resetProgress, saveProgress } from '../progress.js';
-import { clearFeed } from '../effects/feed.js';
-import { selectedBike } from '../catalog.js';
-import { startTiltSession } from '../controls/mode.js';
-import { startHelp } from '../controls/help.js';
-import { resetDriftSmoke } from '../loop/driftSmoke.js';
-import { syncControlUi } from '../controls/ui.js';
-import { resetDriverEvents } from '../traffic/driverEvents.js';
-import { resetSpeech } from '../traffic/speech.js';
-import { resetTrafficVehicle } from '../traffic/spawn.js';
+
 import { resetAmbulance } from '../ambulance/index.js';
-import { resetWeather } from '../weather.js';
-import { resetRepair } from '../repair/index.js';
+import { todCycleTime } from '../atmosphere.js';
+import { startRunSound } from '../audio/index.js';
+import { resetBiomeRun, updateBiome } from '../biome.js';
+import { endCrashCamera } from '../camera/crash.js';
+import { startRunIntro, syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { selectedBike } from '../catalog.js';
+import { releaseAll } from '../controls/held.js';
+import { startTiltSession } from '../controls/mode.js';
+import { showStartHelp, syncControlUi } from '../controls/ui.js';
+import { resetCrash } from '../crash/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
-import { syncVehicleAndCameraVisibility, startRunIntro } from '../camera/follow.js';
-import { resetMegaStructures, resetRamps } from '../structures.js';
-import { closeShopPreview } from '../shopPreview.js';
+import { clearFeed } from '../effects/feed.js';
+import { freshSeed, seedRun } from '../engine/random.js';
+import { initialGearboxState } from '../engine/ride/gearbox.js';
+import { resetRun } from '../engine/ride/rules.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
+import { isNightish } from '../engine/sound/audio.js';
+import { resetHighBeam } from '../highbeam.js';
+import { resetDriftSmoke } from '../loop/driftSmoke.js';
+import { resetRide } from '../loop/ride.js';
+import { resetPedestrians } from '../pedestrians.js';
+import { resetProgress, saveProgress } from '../progress.js';
+import { resetRepair } from '../repair/index.js';
 import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
-import { todCycleTime } from '../atmosphere.js';
-import { resetPedestrians } from '../pedestrians.js';
-import { releaseAll } from '../controls/held.js';
-import { resetRide } from '../loop/ride.js';
-import { resetHighBeam } from '../highbeam.js';
-import { startRunSound } from '../audio/index.js';
+import { resetRunStats } from '../runStats.js';
+import { closeShopPreview } from '../shopPreview.js';
+import { G } from '../state.js';
+import { readStorage, writeStorage } from '../storage.js';
+import { resetMegaStructures, resetRamps } from '../structures.js';
+import { resetDriverEvents } from '../traffic/driverEvents.js';
+import { resetTrafficVehicle } from '../traffic/spawn.js';
+import { resetSpeech } from '../traffic/speech.js';
+import { keepAwake } from '../wakeLock.js';
+import { resetWeather } from '../weather.js';
+import { clearRunEffects } from './runEnd.js';
+import { hideScreen } from './screen.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -126,16 +127,15 @@ export function startGame(): void {
   }
   hideScreen();
   $('hud').hidden = false;
-  $('controls').hidden = G.controlMode === 'tilt';
   startTiltSession();
+  void keepAwake();
   syncControlUi();
   syncVehicleAndCameraVisibility(false);
 
   // Подсказки управления — только первые заезды: дальше игрок их знает.
   const hint = $('hint');
-  const hintSub = $('hint-sub');
   const bottom = $('bottom');
-  if (hintSub) hintSub.textContent = startHelp();
+  showStartHelp();
   const shownRuns = readHintRuns();
   const teach = shownRuns < HINT_RUNS;
   if (teach) writeHintRuns(shownRuns + 1);

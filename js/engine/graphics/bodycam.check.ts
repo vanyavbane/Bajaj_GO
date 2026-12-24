@@ -1,6 +1,6 @@
 import { assert } from '../check.ts';
 /** Проверки настроек бодикама: границы и дефолты. */
-import { BODYCAM_DEFAULTS, applyBodycamValue, bodycamShake, sanitizeBodycam } from './bodycam.ts';
+import { applyBodycamValue, BODYCAM_DEFAULTS, bodycamShake, sanitizeBodycam } from './bodycam.ts';
 
 const defaults = sanitizeBodycam(null);
 assert(defaults.firstPerson === false && defaults.enabled === false, 'бодикам выключен по умолчанию');
