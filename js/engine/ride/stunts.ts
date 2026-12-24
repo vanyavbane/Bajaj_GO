@@ -3,8 +3,9 @@
  *
  * Трюк начинает сам игрок: короткое нажатие и сразу второе с удержанием. Газ — вилли
  * (у Qute Юры — дрифт), тормоз — стоппи. Дальше байк — перевёрнутый маятник: педаль
- * поднимает колесо, без неё оно опускается. Держать надо у точки баланса. Первый перебор
- * байк вытягивает сам, второй вскоре после него — переворот.
+ * поднимает колесо, без неё оно опускается. Пока байк в зоне баланса, растёт множитель
+ * очков, а мягко опущенное колесо даёт прибавку. Первый перебор байк вытягивает сам,
+ * второй вскоре после него — переворот.
  */
 
 import { clamp } from '../math.ts';
@@ -15,6 +16,8 @@ import type { VehicleHandlingProfile } from './chassis.ts';
 export interface BalanceTuning {
   /** Угол, на котором колесо висит само. */
   balance: number;
+  /** Полуширина зоны вокруг баланса, где растёт множитель. */
+  zone: number;
   /** Дальше этого угла байк заметно раскачивает: пора отпускать педаль. */
   danger: number;
   /** Дальше этого — перебор: байк вытягивает сам или переворачивается. */
@@ -35,6 +38,7 @@ export interface BalanceTuning {
 
 export const WHEELIE: Readonly<BalanceTuning> = {
   balance: 0.62,
+  zone: 0.14,
   danger: 0.84,
   limit: 1.1,
   kick: 1,
@@ -47,6 +51,7 @@ export const WHEELIE: Readonly<BalanceTuning> = {
 
 export const STOPPIE: Readonly<BalanceTuning> = {
   balance: 0.52,
+  zone: 0.12,
   danger: 0.7,
   limit: 0.95,
   kick: 1,
@@ -84,9 +89,19 @@ export const STUNT = {
   /** Каждую секунду трюка байк резче на эту долю, но не больше NERVE_MAX. */
   NERVE_PER_S: 0.18,
   NERVE_MAX: 2.4,
-  /** И каждый метр дороже: за столько секунд цена удваивается, но не больше GREED_MAX раз. */
-  GREED_S: 8,
-  GREED_MAX: 3,
+  /** Множитель очков: столько прибавляет секунда в зоне баланса и снимает секунда вне её. */
+  FLOW_GAIN: 0.4,
+  FLOW_LOSS: 1,
+  FLOW_MAX: 4,
+  /** Колесо коснулось дороги медленнее этого, рад/с: очков больше в SOFT_BONUS раз. */
+  SOFT: 0.4,
+  SOFT_BONUS: 1.25,
+
+  /** Подъём и порыв ветра поднимают колесо, спуск опускает: рад/с² на единицу уклона и на м/с ветра. */
+  ROAD_GRADE: 3,
+  ROAD_WIND: 0.05,
+  /** Сильнее дорога не толкает: педалью байк всегда можно поймать. */
+  ROAD_MAX: 0.6,
 
   DRIFT_START_SPEED: 90,
   DRIFT_END_SPEED: 130,
@@ -101,7 +116,7 @@ interface StuntGesture {
   /** Короткое нажатие и пауза после него, секунды. */
   tapS: number;
   gapS: number;
-  /** Хватает одного нажатия газа, второго не ждём. */
+  /** Хватает одного нажатия газа, второго не ждём. Вилли и дрифт со стика это не касается. */
   oneTap: boolean;
   canWheelie(speed: number, maxSpeed: number): boolean;
   driftBelow(maxSpeed: number): number;
@@ -139,10 +154,10 @@ interface PedalTap {
   short: boolean;
 }
 
-/** Чем кончился трюк: чисто, с ударом колеса о дорогу, еле спасся или перевернулся. */
+/** Чем кончился трюк: мягко, чисто, с ударом колеса о дорогу, еле спасся или перевернулся. */
 export interface StuntEnd {
   mode: 'wheelie' | 'stoppie';
-  how: 'clean' | 'slam' | 'saved' | 'flip';
+  how: 'soft' | 'clean' | 'slam' | 'saved' | 'flip';
   meters: number;
   points: number;
 }
@@ -157,14 +172,17 @@ export interface StuntState {
   timeS: number;
   meters: number;
   points: number;
+  /** Множитель очков, 1…FLOW_MAX. */
+  flow: number;
   /** Сколько секунд ещё помнится прошлый перебор. */
   shakenS: number;
   /** Занос дрифта и его дым, 0…1. */
   slip: number;
   smoke: number;
   driftEnding: boolean;
-  gasTap: PedalTap;
-  brakeTap: PedalTap;
+  /** Жесты «вверх» и «вниз»: газ и тормоз, а на стике — рывки до упора. */
+  upTap: PedalTap;
+  downTap: PedalTap;
   /** Только в шаге, где игрок попросил сальто: 1 — назад, −1 — вперёд. */
   flip: -1 | 0 | 1;
   /** Только в шаге, на котором трюк закончился. */
@@ -181,15 +199,26 @@ export function blankStuntState(): StuntState {
     timeS: 0,
     meters: 0,
     points: 0,
+    flow: 1,
     shakenS: 0,
     slip: 0,
     smoke: 0,
     driftEnding: false,
-    gasTap: restingPedal(),
-    brakeTap: restingPedal(),
+    upTap: restingPedal(),
+    downTap: restingPedal(),
     flip: 0,
     end: null,
   };
+}
+
+/** Жест трюка в этом шаге. */
+export interface StuntAsk {
+  up: boolean;
+  down: boolean;
+  /** Просят стиком: одного рывка для вилли мало даже с автогазом. */
+  fromStick: boolean;
+  /** Палец ушёл в руль: прошлые нажатия в двойное не складываются. */
+  cancel: boolean;
 }
 
 export interface StuntInput {
@@ -203,6 +232,16 @@ export interface StuntInput {
   profile: Readonly<VehicleHandlingProfile>;
   /** Едет автогаз: жесты трюков берутся из AUTO_GAS. */
   autoGas?: boolean;
+  /** Жест трюка. Не задан — жест это сами педали. Со стика вилли всегда просят дважды. */
+  trick?: StuntAsk;
+  /** Уклон дороги и боковой ветер, м/с: сбивают баланс вилли. */
+  grade?: number;
+  wind?: number;
+}
+
+/** Чего просит игрок в этом шаге. */
+function askOf({ gas, brake, trick }: StuntInput): StuntAsk {
+  return trick ?? { up: gas, down: brake, fromStick: false, cancel: false };
 }
 
 function approach(cur: number, target: number, rate: number): number {
@@ -229,12 +268,13 @@ function stepPedal(
  * въезжают с зажатым газом. Просто зажатая или впервые нажатая педаль не крутит.
  */
 function flipAsked(prev: StuntState, input: StuntInput): -1 | 0 | 1 {
-  const { gas, brake, airborne, profile } = input;
+  const { airborne, profile } = input;
+  const { up, down: dive } = askOf(input);
   const { oneTap } = gestureOf(input);
   if (!airborne || !profile.canWheelie) return 0;
   const again = (tap: PedalTap, down: boolean) => down && !tap.down && (oneTap || tap.sinceS <= STUNT.GAP_S);
-  if (again(prev.gasTap, gas)) return 1;
-  return again(prev.brakeTap, brake) ? -1 : 0;
+  if (again(prev.upTap, up)) return 1;
+  return again(prev.downTap, dive) ? -1 : 0;
 }
 
 /** Какой трюк начинает жест игрока. */
@@ -252,6 +292,11 @@ function stuntToStart(gasTrigger: boolean, brakeTwice: boolean, input: StuntInpu
   return 'none';
 }
 
+/** Как дорога толкает поднятое колесо, рад/с². */
+function roadPush({ grade = 0, wind = 0 }: StuntInput): number {
+  return clamp(grade * STUNT.ROAD_GRADE + wind * STUNT.ROAD_WIND, -STUNT.ROAD_MAX, STUNT.ROAD_MAX);
+}
+
 /** Чем кончается шаг маятника: null — трюк продолжается. */
 function stepBalance(s: StuntState, input: StuntInput, tune: Readonly<BalanceTuning>): StuntEnd['how'] | null {
   const { dt, speed, gas, brake, maxSpeed } = input;
@@ -263,7 +308,7 @@ function stepBalance(s: StuntState, input: StuntInput, tune: Readonly<BalanceTun
 
   const up = Math.abs(s.pitch);
   const weight = tune.weight * Math.max(0, 1 - up / tune.balance);
-  const push = drop ? -STUNT.DROP : pedal ? lift : -tune.settle;
+  const push = (drop ? -STUNT.DROP : pedal ? lift : -tune.settle) + (wheelie ? roadPush(input) : 0);
   s.timeS += dt;
   // Долгий трюк — нервный: те же силы, но резче.
   const nerve = Math.min(STUNT.NERVE_MAX, 1 + s.timeS * STUNT.NERVE_PER_S);
@@ -271,19 +316,24 @@ function stepBalance(s: StuntState, input: StuntInput, tune: Readonly<BalanceTun
   const next = up + s.rise * dt;
   s.pitch = (wheelie ? 1 : -1) * Math.max(0, next);
 
-  const greed = Math.min(STUNT.GREED_MAX, 1 + s.timeS / STUNT.GREED_S);
+  const inZone = Math.abs(up - tune.balance) <= tune.zone;
+  s.flow = clamp(s.flow + (inZone ? STUNT.FLOW_GAIN : -STUNT.FLOW_LOSS) * dt, 1, STUNT.FLOW_MAX);
   const moved = worldMeters(speed, dt);
   s.meters += moved;
-  s.points += moved * tune.pointsPerM * greed * clamp(up / tune.balance, 0, 1);
+  s.points += moved * tune.pointsPerM * s.flow * clamp(up / tune.balance, 0, 1);
 
   if (next >= tune.limit) return s.shakenS > 0 ? 'flip' : 'saved';
   if (next > 0) return null;
-  return s.rise < -STUNT.SLAM ? 'slam' : 'clean';
+  if (s.rise < -STUNT.SLAM) return 'slam';
+  return s.rise > -STUNT.SOFT ? 'soft' : 'clean';
 }
+
+/** Какая часть очков достаётся игроку. */
+const SHARE: Record<StuntEnd['how'], number> = { soft: STUNT.SOFT_BONUS, clean: 1, slam: 0.5, saved: 0, flip: 0 };
 
 function finish(s: StuntState, how: StuntEnd['how']): void {
   if (s.mode !== 'wheelie' && s.mode !== 'stoppie') return;
-  const share = how === 'clean' ? 1 : how === 'slam' ? 0.5 : 0;
+  const share = SHARE[how];
   s.end = { mode: s.mode, how, meters: s.meters, points: Math.round(s.points * share) };
   if (how === 'saved') s.shakenS = STUNT.SHAKEN_S;
   s.mode = 'none';
@@ -306,23 +356,29 @@ function stepDrift(s: StuntState, { dt, speed, gas, brake, airborne }: StuntInpu
 }
 
 export function stepStunt(state: StuntState, input: StuntInput): StuntState {
-  const { dt, gas, brake, airborne } = input;
+  const { dt, airborne } = input;
   const gesture = gestureOf(input);
-  const gasStep = stepPedal(state.gasTap, gas, dt, gesture);
-  const brakeStep = stepPedal(state.brakeTap, brake, dt, gesture);
-  const s: StuntState = { ...state, gasTap: gasStep.tap, brakeTap: brakeStep.tap, end: null };
+  const ask = askOf(input);
+  const upStep = stepPedal(state.upTap, ask.up, dt, gesture);
+  const downStep = stepPedal(state.downTap, ask.down, dt, gesture);
+  const s: StuntState = { ...state, upTap: upStep.tap, downTap: downStep.tap, end: null };
+  if (ask.cancel) {
+    s.upTap = { ...s.upTap, short: false };
+    s.downTap = { ...s.downTap, short: false };
+  }
   s.flip = flipAsked(state, input);
   s.shakenS = Math.max(0, s.shakenS - dt);
 
   if (s.mode === 'none') {
     // После прыжка или переворота наклон возвращается плавно.
     s.pitch = approach(s.pitch, 0, dt * 3.5);
-    const gasTrigger = gesture.oneTap ? gas && !state.gasTap.down : gasStep.double;
-    s.mode = stuntToStart(gasTrigger, brakeStep.double, input);
+    const gasTrigger = gesture.oneTap && !ask.fromStick ? ask.up && !state.upTap.down : upStep.double;
+    s.mode = stuntToStart(gasTrigger, downStep.double, input);
     if (s.mode === 'none') return s;
     s.timeS = 0;
     s.meters = 0;
     s.points = 0;
+    s.flow = 1;
     s.driftEnding = false;
     s.rise = s.mode === 'wheelie' ? WHEELIE.kick : s.mode === 'stoppie' ? STOPPIE.kick : 0;
     return s;
@@ -341,12 +397,13 @@ export function stepStunt(state: StuntState, input: StuntInput): StuntState {
 }
 
 /** Где байк на шкале баланса: 0 — колесо на дороге, 1 — переворот. Null — трюка нет. */
-export function balanceGauge(s: StuntState): { at: number; sweet: number; danger: number } | null {
+export function balanceGauge(s: StuntState): { at: number; zoneFrom: number; zoneTo: number; danger: number } | null {
   if (s.mode !== 'wheelie' && s.mode !== 'stoppie') return null;
   const tune = s.mode === 'wheelie' ? WHEELIE : STOPPIE;
   return {
     at: clamp(Math.abs(s.pitch) / tune.limit, 0, 1),
-    sweet: tune.balance / tune.limit,
+    zoneFrom: (tune.balance - tune.zone) / tune.limit,
+    zoneTo: (tune.balance + tune.zone) / tune.limit,
     danger: tune.danger / tune.limit,
   };
 }
