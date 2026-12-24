@@ -1,13 +1,16 @@
 import { assert, log } from '../check.ts';
 /** Проверки реакции встречки: дистанции, один бросок 2%, таймеры и кувырок. */
 import {
-  ONCOMING_PARAMS,
   beginKnockedTumble,
   beginOncomingManeuver,
   chooseOncomingLane,
   createOncomingState,
   inFlashRange,
   inReactionRange,
+  KNOCK_MAX_M,
+  KNOCK_MIN_M,
+  knockOffset,
+  ONCOMING_PARAMS,
   resetOncomingState,
   rollOncoming,
   stepOncomingDown,
@@ -128,5 +131,12 @@ assert(
   'сброс чистит позу и шанс'
 );
 assert(!reused.knocked && reused.tumbleLateral === ONCOMING_PARAMS.tumbleLateral, 'сброс чистит следы удара скорой');
+
+const knockRight = knockOffset(2, 6.5);
+assert(knockRight.dir === 1 && knockRight.distanceM === 4.5, 'уносит вправо на обочину');
+const knockLeft = knockOffset(2, -8);
+assert(knockLeft.dir === -1 && knockLeft.distanceM === KNOCK_MAX_M, 'влево и не дальше предела');
+const knockNear = knockOffset(4, 4.5);
+assert(knockNear.distanceM === KNOCK_MIN_M, 'минимальный разлёт у самой обочины');
 
 log('oncoming ok');

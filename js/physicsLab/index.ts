@@ -5,14 +5,15 @@
  * погода и движок (bike.ts, suspension.ts, surface.ts). В прод-сборку не
  * попадает (динамический импорт под import.meta.env.DEV в js/main.ts).
  * ========================================================================= */
-import { DEFAULT_STEER_TUNING, STEER_TUNING } from '../engine/ride/bike.js';
-import type { SteerTuning } from '../engine/ride/bike.js';
+
+import { html, live, render } from '@bajajgo/design';
+import type { SteerTuning } from '../engine/ride/steer.js';
+import { DEFAULT_STEER_TUNING, STEER_TUNING } from '../engine/ride/steer.js';
+import { motion } from '../loop/state.js';
 import { G } from '../state.js';
-import { weather } from '../weather.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { startGame } from '../ui/run.js';
-import { motion } from '../loop/state.js';
-import { html, live, render } from '@bajajgo/design';
+import { weather } from '../weather.js';
 
 interface SliderDef {
   key: keyof SteerTuning;

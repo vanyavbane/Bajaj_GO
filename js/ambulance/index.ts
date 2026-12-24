@@ -44,6 +44,8 @@ const LANE_CHANGE_SPEED = 3.4;
 const PULL_OVER_SPEED = 1.8;
 const SHOULDER_OFFSET_M = 1.1;
 const PLAYER_CORRIDOR_M = 80;
+/** Дальше этого от байка скорую вне маршрута уже не видно, м. */
+const OUT_OF_SIGHT_M = 360;
 const LIGHTS_OFF = { left: 0, right: 0 };
 
 interface Ambulance {
@@ -261,6 +263,57 @@ function targetAmbulanceSpeed(a: Ambulance, lanes: RoadLane[], dt: number): numb
   return target;
 }
 
+/** Сдвиг по сети дорог. Возвращает пройденные метры. */
+function moveAmbulance(a: Ambulance, dt: number): number {
+  const move = worldMeters(a.speedKmh, dt);
+  if (move <= 0.001) return move;
+  const moved = G.roads.net.advance({ roadId: a.roadId, s: a.roadS, lat: a.lateralOffset }, move);
+  a.roadId = moved.ride.roadId;
+  a.roadS = moved.ride.s;
+  a.lateralOffset = moved.ride.lat;
+  // Другая дорога — другой счёт полос.
+  if (moved.events.length) takeNearestLane(a, coreLanes(G.roads.net.get(a.roadId), a.roadS));
+  a.s = G.roads.odoOf(a.roadId, a.roadS);
+  for (const wheel of a.model.wheels) wheel.rotation.x -= move / a.model.wheelRadius;
+  return move;
+}
+
+/** Байк задел скорую. */
+function touchesBike(a: Ambulance): boolean {
+  if (!G.started || a.s == null) return false;
+  const lat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
+  return ambulanceContact({
+    dS: Math.abs(a.s - G.playerS),
+    dLat: Math.abs(lat - G.laneOffset),
+    airborne: G.jumpState.airborne,
+    height: G.jumpState.height,
+    halfLength: a.model.halfLength,
+    halfWidth: a.model.halfWidth,
+    roofHeight: a.model.roofHeight,
+    playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
+  });
+}
+
+/** Мягкий коридор: пока игрок позади скорой, lane-assist держит его в её полосе. */
+function guidePlayer(a: Ambulance, lightsOn: boolean): void {
+  const { s } = a;
+  const behind = s != null && G.playerS < s && s - G.playerS < PLAYER_CORRIDOR_M;
+  if (!G.started || !lightsOn || !behind || !ambulanceLeadCorridor(G.playerS, s)) {
+    resetLaneAssist(a);
+    return;
+  }
+  a.assist = G.roads.carry(a.lateralOffset, G.playerS, s);
+  G.laneAssistTarget = a.assist;
+}
+
+/** Ушла на дорогу вне маршрута и скрылась из виду. */
+function outOfSight(a: Ambulance): boolean {
+  if (a.s != null) return false;
+  const here = G.roads.embed(G.playerS, G.laneOffset);
+  const p = a.model.root.position;
+  return Math.hypot(p.x - here.x, p.z - here.z) > OUT_OF_SIGHT_M;
+}
+
 /** Кадр скорой. true — байк в неё въехал: заезд кончает цикл. */
 export function updateAmbulance(dt: number): boolean {
   const a = amb;
@@ -285,63 +338,18 @@ export function updateAmbulance(dt: number): boolean {
   const blend = a.state.phase === 'stopping' ? 1 : Math.min(1, dt * 2.1);
   a.speedKmh += (targetSpeed - a.speedKmh) * blend;
   if (a.speedKmh < 0.25) a.speedKmh = 0;
-
-  const move = worldMeters(a.speedKmh, dt);
-  if (move > 0.001) {
-    const moved = G.roads.net.advance({ roadId: a.roadId, s: a.roadS, lat: a.lateralOffset }, move);
-    a.roadId = moved.ride.roadId;
-    a.roadS = moved.ride.s;
-    a.lateralOffset = moved.ride.lat;
-    // Другая дорога — другой счёт полос.
-    if (moved.events.length) takeNearestLane(a, coreLanes(G.roads.net.get(a.roadId), a.roadS));
-    a.s = G.roads.odoOf(a.roadId, a.roadS);
-    for (const wheel of a.model.wheels) wheel.rotation.x -= move / a.model.wheelRadius;
-  }
-
   // Одометр скорой считает только фактически пройденный путь.
-  a.state = stepAmbulance(a.state, dt, move, a.speedKmh);
+  a.state = stepAmbulance(a.state, dt, moveAmbulance(a, dt), a.speedKmh);
 
   // Байк задел скорую — смерть сразу, без окна лекарств и продолжения заезда.
-  let hit = false;
-  if (G.started && a.s != null) {
-    const hitLat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
-    if (
-      ambulanceContact({
-        dS: Math.abs(a.s - G.playerS),
-        dLat: Math.abs(hitLat - G.laneOffset),
-        airborne: G.jumpState.airborne,
-        height: G.jumpState.height,
-        halfLength: a.model.halfLength,
-        halfWidth: a.model.halfWidth,
-        roofHeight: a.model.roofHeight,
-        playerHalfW: resolveVehicleProfile(selectedBike()).hitHalfWidthM,
-      })
-    ) {
-      hit = true;
-      a.state = { ...a.state, phase: 'stopping' };
-    }
-  }
+  const hit = touchesBike(a);
+  if (hit) a.state = { ...a.state, phase: 'stopping' };
 
   // На остановке мигалки и сирена гаснут, объект ещё стоит 3–5 с.
   const lightsOn = a.state.phase === 'approach' || a.state.phase === 'stopping';
   syncSiren(a, lightsOn && G.started && !hit);
   setBeaconGlow(a.model, lightsOn ? ambulanceBeacon(a.state.beaconT) : LIGHTS_OFF);
-
-  // Мягкий коридор: пока игрок позади скорой, lane-assist держит его в её полосе.
-  if (
-    G.started &&
-    lightsOn &&
-    a.s != null &&
-    G.playerS < a.s &&
-    a.s - G.playerS < PLAYER_CORRIDOR_M &&
-    ambulanceLeadCorridor(G.playerS, a.s)
-  ) {
-    const lat = G.roads.carry(a.lateralOffset, G.playerS, a.s);
-    a.assist = lat;
-    G.laneAssistTarget = lat;
-  } else {
-    resetLaneAssist(a);
-  }
+  guidePlayer(a, lightsOn);
 
   const nowRoad = a.state.phase === 'done' ? null : roadOf(a.roadId);
   if (!nowRoad) {
@@ -349,13 +357,7 @@ export function updateAmbulance(dt: number): boolean {
     return false;
   }
   placeOnNetwork(a.model.root, nowRoad, a.roadS, a.lateralOffset, 0.02, a.steerAngle * 0.25, 0, -a.steerAngle * 0.08);
-
-  // Ушла на дорогу вне маршрута и скрылась из виду — только тогда заканчиваем.
-  if (a.s == null) {
-    const here = G.roads.embed(G.playerS, G.laneOffset);
-    const p = a.model.root.position;
-    if (Math.hypot(p.x - here.x, p.z - here.z) > 360) resetAmbulance();
-  }
+  if (outOfSight(a)) resetAmbulance();
   return hit;
 }
 

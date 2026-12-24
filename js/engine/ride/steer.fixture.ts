@@ -1,6 +1,7 @@
 /** Байк в покое и ровная сухая дорога: от них отталкиваются проверки руля. */
-import type { SteerBody, SteerSpec } from './bike.ts';
+
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
+import type { SteerBody, SteerSpec } from './steer.ts';
 
 export const STILL: Readonly<SteerBody> = {
   laneOffset: 0,

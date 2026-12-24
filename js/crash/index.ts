@@ -8,6 +8,7 @@
  * тела на машины не влияют.
  * ========================================================================= */
 import * as THREE from 'three';
+import { playSfx } from '../audio/sfx.js';
 import { bikeSpotLights } from '../bike.js';
 import { selectedBike } from '../catalog.js';
 import { spawnImpactParticles } from '../effects/particles.js';
@@ -16,27 +17,23 @@ import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import {
   type BodySpec,
+  bodyClearance,
   type GroundContact,
+  hitWall,
   type RagdollBody,
   type Vec3,
-  bodyClearance,
-  createBody,
-  hitWall,
-  stepBody,
 } from '../engine/ride/ragdoll.js';
-import { guardHeights } from '../engine/road/dressing.js';
-import { BIOMES } from '../engine/world/biomes.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import type { TrafficCar } from '../game-state.d.ts';
-import { resetDriftSmoke, puffSmoke, updateDriftSmoke } from '../loop/driftSmoke.js';
+import { guardHeights } from '../engine/road/dressing.js';
+import { BIOMES } from '../engine/world/biomes.js';
+import { puffSmoke, resetDriftSmoke, updateDriftSmoke } from '../loop/driftSmoke.js';
 import { bikeThirdPersonRider, bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { BARRIER_BLOCK, medianBlocksBike } from '../roadSurface/barrier.js';
 import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
-import { carBox } from '../traffic/carBox.js';
+import { dropBody, type FallenBody, stepFallen } from './fallenBody.js';
 import { crash } from './state.js';
-import { playSfx } from '../audio/sfx.js';
 
 /** Столько секунд падение видно без окна итогов. */
 const SHEET_DELAY_S = 1.1;
@@ -47,8 +44,6 @@ const SHOULDER_M = 3;
 const WALL_M = 0.4;
 /** Ближе этого к балке отбойника центр тела не подходит. */
 const GUARD_GAP_M = 0.4;
-/** После стольких ударов машина проезжает над телом, а не толкает его перед собой до горизонта. */
-const MAX_CAR_HITS = 3;
 /** Даже на месте гонщик падает, а не застывает: наименьшая скорость вылета, м/с. */
 const MIN_THROW = 5;
 
@@ -75,15 +70,9 @@ const QUTE_SPEC: BodySpec = {
 };
 
 /** Тело, его модель в сцене и место на дороге: одометр и lat уточняются каждый кадр. */
-interface Actor {
-  body: RagdollBody;
-  object: THREE.Object3D;
-  /** Центр тела в координатах модели. */
-  center: THREE.Vector3;
+interface Actor extends FallenBody {
   s: number;
   lat: number;
-  /** Сколько раз каждая машина ударила тело. */
-  hits: Map<TrafficCar, number>;
   nextPuff: number;
   nextThud: number;
 }
@@ -117,23 +106,6 @@ function returnLamp(): void {
   lamp.target.position.copy(LAMP_TARGET_LOCAL);
 }
 
-const _offset = new THREE.Vector3();
-
-function makeActor(object: THREE.Object3D, center: THREE.Vector3, spec: BodySpec, vel: Vec3, spin: Vec3): Actor {
-  const pos = center.clone().applyQuaternion(object.quaternion).add(object.position);
-  const q = object.quaternion;
-  return {
-    body: createBody(spec, pos, vel, spin, { x: q.x, y: q.y, z: q.z, w: q.w }),
-    object,
-    center,
-    s: G.playerS,
-    lat: G.laneOffset,
-    hits: new Map(),
-    nextPuff: 0,
-    nextThud: 0,
-  };
-}
-
 /** Удар: гонщик слетает с байка. `onSheet` открывает окно итогов, когда падение уже видно. */
 export function startCrash(speedKmh: number, onSheet: () => void): void {
   resetCrash();
@@ -146,6 +118,13 @@ export function startCrash(speedKmh: number, onSheet: () => void): void {
   const vz = at.fz * speed + at.rz * side;
   const airVy = G.jumpState.airborne ? G.jumpState.vy : 0;
   const swing = () => fxRandom() - 0.5;
+  const actorOf = (fallen: FallenBody): Actor => ({
+    ...fallen,
+    s: G.playerS,
+    lat: G.laneOffset,
+    nextPuff: 0,
+    nextThud: 0,
+  });
 
   const rider = bikeThirdPersonRider;
   G.bikeRoot.updateMatrixWorld(true);
@@ -153,17 +132,19 @@ export function startCrash(speedKmh: number, onSheet: () => void): void {
     seat = { parent: rider.parent, position: rider.position.clone(), quaternion: rider.quaternion.clone() };
   }
   G.scene.attach(rider);
-  const riderActor = makeActor(
-    rider,
-    new THREE.Vector3(0, 0.95, 0),
-    RIDER_SPEC,
-    {
-      x: vx * 0.9 + at.rx * swing() * 3,
-      y: airVy + 2.5 + Math.min(3, speed * 0.07),
-      z: vz * 0.9 + at.rz * swing() * 3,
-    },
-    // Через руль: голова вперёд, плюс случайный разворот.
-    { x: at.fz * speed * 0.16, y: swing() * 5, z: -at.fx * speed * 0.16 }
+  const riderActor = actorOf(
+    dropBody(
+      rider,
+      0.95,
+      RIDER_SPEC,
+      {
+        x: vx * 0.9 + at.rx * swing() * 3,
+        y: airVy + 2.5 + Math.min(3, speed * 0.07),
+        z: vz * 0.9 + at.rz * swing() * 3,
+      },
+      // Через руль: голова вперёд, плюс случайный разворот.
+      { x: at.fz * speed * 0.16, y: swing() * 5, z: -at.fx * speed * 0.16 }
+    )
   );
   actors = [riderActor];
 
@@ -171,12 +152,14 @@ export function startCrash(speedKmh: number, onSheet: () => void): void {
   if (!walker) {
     const qute = isQuteBody(bike.vType);
     const fall = fxRandom() < 0.5 ? -1 : 1;
-    const bikeActor = makeActor(
-      G.bikeRoot,
-      new THREE.Vector3(0, qute ? 0.8 : 0.55, 0),
-      qute ? QUTE_SPEC : BIKE_SPEC,
-      { x: vx * 0.62 - at.rx * fall * 2, y: airVy + 1.5, z: vz * 0.62 - at.rz * fall * 2 },
-      { x: at.fx * fall * 3, y: swing() * 6, z: at.fz * fall * 3 }
+    const bikeActor = actorOf(
+      dropBody(
+        G.bikeRoot,
+        qute ? 0.8 : 0.55,
+        qute ? QUTE_SPEC : BIKE_SPEC,
+        { x: vx * 0.62 - at.rx * fall * 2, y: airVy + 1.5, z: vz * 0.62 - at.rz * fall * 2 },
+        { x: at.fx * fall * 3, y: swing() * 6, z: at.fz * fall * 3 }
+      )
     );
     actors.push(bikeActor);
     bikeBody = bikeActor.body;
@@ -208,17 +191,6 @@ export function resetCrash(): void {
   if (isWalkerBike(selectedBike())) bikeThirdPersonRig.walk(0);
   else bikeThirdPersonRig.ride();
   seat = null;
-}
-
-function carsNear(actor: Actor): TrafficCar[] {
-  const { pos } = actor.body;
-  const near: TrafficCar[] = [];
-  for (const car of G.trafficPool) {
-    if (!car.active || !car.model.root.visible || (actor.hits.get(car) ?? 0) >= MAX_CAR_HITS) continue;
-    const p = car.model.root.position;
-    if (Math.abs(p.x - pos.x) < CAR_NEAR_M && Math.abs(p.z - pos.z) < CAR_NEAR_M) near.push(car);
-  }
-  return near;
 }
 
 /** Биомы, где сразу за кромкой перила. Стены тоннеля — отдельно, по своду. */
@@ -287,18 +259,12 @@ function showContact(actor: Actor, soft: number): void {
 export function stepCrash(dt: number): void {
   crash.time += dt;
   for (const actor of actors) {
-    const { body, object } = actor;
     const at = trackRoad(actor);
     meetBarriers(actor, at);
     const ground = groundUnder(actor, at);
     const { soft } = ground;
-    const cars = carsNear(actor);
-    stepBody(body, dt, ground, cars.map(carBox));
-    if (body.hitBy >= 0) actor.hits.set(cars[body.hitBy], (actor.hits.get(cars[body.hitBy]) ?? 0) + 1);
+    stepFallen(actor, dt, ground, CAR_NEAR_M);
     showContact(actor, soft);
-    object.quaternion.set(body.quat.x, body.quat.y, body.quat.z, body.quat.w);
-    _offset.copy(actor.center).applyQuaternion(object.quaternion);
-    object.position.set(body.pos.x - _offset.x, body.pos.y - _offset.y, body.pos.z - _offset.z);
   }
   updateDriftSmoke(dt, false);
   if (crash.rider) aimLamp(crash.rider.pos);
