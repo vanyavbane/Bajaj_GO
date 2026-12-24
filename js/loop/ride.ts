@@ -43,6 +43,7 @@ import { rideRamps, stepAirOrGround } from './jumps.js';
 import { advanceOverdrive, resetOverdrive } from './overdrive.js';
 import { spinOwnWheels } from './pose.js';
 import { motion, resetMotion, riderDirection } from './state.js';
+import { resetStickFeel, showStickFeel } from './stickFeel.js';
 import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
 
 /** Фаза походки и число касаний дороги для пешего варианта. */
@@ -58,6 +59,7 @@ export function resetRide(isWalker: boolean): void {
   resetSlide();
   resetOverdrive();
   resetMotion();
+  resetStickFeel();
   G.suspension = initialSuspensionState();
   walker = initialWalkerState();
   if (isWalker) bikeThirdPersonRig.walk(0);
@@ -334,6 +336,7 @@ function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: 
   if (sliding) G.speed = Math.max(0, G.speed - (18 + body.tireSlip * 16) * dt);
   if (scraped) G.speed = scrapeSpeed(G.speed, dt);
   noteEdge(scraped, dt);
+  if (profile.kind !== 'walker') showStickFeel(dt, { wish: wanted, accelKmhS: longAccel, sliding, counterSteer });
   if (profile.kind === 'two_wheel') {
     trackSlide({ meters: worldMeters(G.speed, dt), sliding, angle: body.rearSlipAngle, counterSteer, scraped });
   }

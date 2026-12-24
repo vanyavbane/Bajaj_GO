@@ -803,9 +803,12 @@
   font-size: 1.25em;
   pointer-events: none;
 }
+/* Над кругом — место под веер стрелок. */
 #stick {
-  width: 152px;
-  height: 152px;
+  --stick: 204px;
+  width: var(--stick);
+  height: var(--stick);
+  margin-top: calc(var(--stick) * 0.4);
   touch-action: none;
 }
 #stick-base {
@@ -900,10 +903,7 @@
 }
 #stick-knob {
   position: absolute;
-  left: 44px;
-  top: 44px;
-  width: 64px;
-  height: 64px;
+  inset: 30%;
   border: 1px solid var(--fx-stick-border);
   border-radius: var(--ds-radius-round);
   background: var(--fx-stick-knob);
@@ -912,6 +912,69 @@
 }
 #stick-base.is-brake #stick-knob {
   background: var(--bf-danger);
+}
+/* Ответ байка: веер стрелок над стиком и дуга запаса сцепления вокруг него. */
+#stick-base {
+  --mood: var(--bf-accent);
+}
+#stick-base[data-mood="ok"] {
+  --mood: var(--bf-ok);
+}
+#stick-base[data-mood="edge"] {
+  --mood: var(--bf-signal);
+}
+#stick-base[data-mood="slide"] {
+  --mood: var(--bf-danger);
+}
+.stick-feel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.stick-feel path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stick-feel .feel-track {
+  stroke: var(--bf-line-strong);
+  stroke-width: 5;
+}
+/* Дуга растёт от верха в обе стороны. */
+.stick-feel .feel-load {
+  stroke: var(--mood);
+  stroke-width: 7;
+  stroke-dasharray: var(--load, 0) 200;
+  stroke-dashoffset: calc(var(--load, 0) / 2 - 50);
+}
+.stick-feel .feel-fan {
+  fill: var(--bf-surface-glass);
+  stroke: var(--bf-line-strong);
+}
+.feel-wish,
+.feel-going {
+  transform-origin: 100px -12px;
+}
+.stick-feel .feel-wish {
+  stroke: var(--bf-text);
+  stroke-width: 6;
+  transform: rotate(var(--wish, 0deg));
+}
+.stick-feel .feel-going {
+  fill: var(--mood);
+  transform: rotate(var(--going, 0deg)) scaleY(var(--thrust, 1));
+}
+.stick-feel .feel-catch {
+  stroke: var(--bf-danger);
+  stroke-width: 6;
+  opacity: 0;
+}
+#stick-base[data-catch="left"] .feel-catch-left,
+#stick-base[data-catch="right"] .feel-catch-right {
+  opacity: 1;
 }
 #tilt-overlay {
   position: fixed;
@@ -1486,13 +1549,10 @@
     height: 52px;
   }
   #stick {
+    --stick: min(176px, 50vh);
     grid-area: 5 / 3;
-    width: 140px;
-    height: 140px;
-  }
-  #stick-knob {
-    left: 38px;
-    top: 38px;
+    /* Справа над стиком пусто: веер не раздвигает сетку на низком экране. */
+    margin-top: 0;
   }
   #jump-live {
     display: none;
