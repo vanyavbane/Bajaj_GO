@@ -13,6 +13,7 @@ import { clearFeed } from '../effects/feed.js';
 import { resetSlowMo } from '../effects/slowMo.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { saveProgress } from '../progress.js';
+import { buzz } from '../haptics.js';
 import { G } from '../state.js';
 import { bankRun } from '../wallet.js';
 import { playSfx } from '../audio/sfx.js';
@@ -59,7 +60,7 @@ export function crashGame(impactSpeedKmh: number): void {
   crashScreen.enter();
   playSfx('crash');
   leaveRun();
-  if (navigator.vibrate) navigator.vibrate(40);
+  buzz(40);
   const earned = bankRun();
 
   beginCrashCamera();

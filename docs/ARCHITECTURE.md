@@ -65,10 +65,10 @@
 |   | `js/weather.ts` | расписание дождя, `InstancedMesh` капель, грозовые тучи, мокрый асфальт, молнии; `updateWeather` / `resetWeather`, состояние `weather` (`js/weather.ts`); звук через `setRain` / `playThunder` |
 | 13 | `js/highbeam.ts` | `triggerHighBeam` (клавиша F), реакция трафика |
 | 14 | `js/ui/` | `index.ts` (`initUi`), `mainMenu.ts` (`renderMainMenu`: полоска биома, кнопка звука), `run.ts` (`startGame`), `runEnd.ts` (`leaveRun`, `crashGame`), `crashScreen.ts` (окно аварии), `shop.ts` (`renderShop`), `outfitScreen.ts`, `achievementsScreen.ts`, `toast.ts` (плашка достижения и уровня пропуска), `settings/` (`index.ts` собирает вкладки, `tabs.ts` — вкладки и их действия, `effects.ts` — Motion Blur и God Rays), `screen.ts` (`showScreen`, `showPage`: единственное место, где меняется `G.currentScreen`; `onBack` экрана — это и «Назад», и Escape), `runEnd.ts` (`leaveRun`: общий конец заезда для аварии и меню). Тюнинг только на съезде |
-| 15 | `js/controls/held.ts`, `keyboard.ts`, `touch.ts` | `held.ts` помнит, кто держит газ, тормоз и руль: `G.keys` гаснет, когда отпустил последний источник. Клавиатура — `keyboard.ts`; экранные кнопки, джойстик и свайп-руление (`stick.swipeActive` перебивает наклон) — `touch.ts`. Таблица клавиш заезда — `js/shortcuts.ts` |
-| 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `releaseStick`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
-| 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (меню ресторана, АЗС, сервиса; пустой бак), `orders.ts` (заказы, маркер заказчика), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
-| 17 | `js/loop/` | `index.ts` (`animate(now)`: `realDt`, slow-mo `dt = realDt × slowMoFactor()`, `updateBiome`, трафик, HUD, `renderFrame`), `state.ts` (`motion`, `frameStats`, `riderDirection`), `ride.ts` (`simulateRun`: скорость, трюки, руль, медиана, очки), `stunts.ts` (`advanceStunt`: шкала баланса, очки и ошибки вилли и стоппи), `hints.ts` (подсказки о трюках), `jumps.ts` (трамплины, сальто, полёт, `finishJumpLanding`), `menuDemo.ts`, `pose.ts` (`placePlayer`), `driftSmoke.ts` |
+| 15 | `js/controls/held.ts`, `keyboard.ts`, `touch.ts`, `stick.ts` | `held.ts` помнит, кто держит газ, тормоз и руль: `G.keys` гаснет, когда отпустил последний источник. Клавиатура — `keyboard.ts`; экранные кнопки и свайп-руление (`stick.swipeActive` перебивает наклон) — `touch.ts`; джойстик — `stick.ts`, его кривая руля и пороги педалей — `js/engine/ride/stick.ts`. Что в итоге хочет игрок (руль, газ, автогаз, тормоз) — только `wish.ts`; слова подсказок под способ управления — `help.ts`. Таблица клавиш заезда — `js/shortcuts.ts` |
+| 15b | `js/controls/` | `index.ts` (загрузка настроек, подключение), `state.ts` (`tilt`, `stick`, `assist`), `axis.ts` (ось наклона, константы), `ui.ts` (видимость, подсказки), `zones.ts` (тач-зоны, сигнал), `tilt.ts` (датчик, калибровка), `mode.ts` (смена режима), `frame.ts` (кадр). режим управления: `controlMode` (`buttons` / `stick` / `tilt`). Стик справа вместо стрелок, газа и тормоза; клавиатура работает, пока палец не на стике. Наклон: разрешение iOS, ось по ориентации экрана, `tilt.smoothed` в `stepSteer` |
+| 16 | `js/economy/` | `index.ts` (`initEconomy`, `prepareRunEconomy`, `tickEconomy`, `updateEcoHud`), `catalog.ts` (цены, рестораны, типы остановок), `store.ts` (топливо, износ, заказ и их сохранение), `stops/` (`textures`, `models` с `exitPool`, `restaurant` — здание и работник, `placement`, `hint` с `onStopEntered`, кадр в `index`), `menus.ts` (АЗС, сервис, тюнинг; пустой бак), `pickup.ts` (заказ на ходу), `orders.ts` (заказ и его маркер; условия и выплата — `js/engine/economy/orders.ts`), `accident.ts` (`handleAccident`), `pause.ts` (`togglePause`, `renderPauseMenu`: строка «Локация», «Настройки» открывают общий экран), `overlay.ts` (модалка и сообщения HUD) |
+| 17 | `js/loop/` | `index.ts` (`animate(now)`: `realDt`, slow-mo `dt = realDt × slowMoFactor()`, `updateBiome`, трафик, HUD, `renderFrame`), `state.ts` (`motion`, `frameStats`, `riderDirection`), `ride.ts` (`simulateRun`: скорость, трюки, руль, медиана, очки), `stunts.ts` (`advanceStunt`: шкала баланса, очки и ошибки вилли и стоппи), `overdrive.ts` и `overdriveHud.ts` (перекрут: отклик и полоски), `hints.ts` (подсказки о трюках), `jumps.ts` (трамплины, сальто, полёт, `finishJumpLanding`), `menuDemo.ts`, `pose.ts` (`placePlayer`), `driftSmoke.ts` |
 | 18 | `js/postfx/` | `index.ts` собирает эффекты: яркость → HDR+ → свечение → резкость → God Rays → Motion Blur → бодикам → FXAA. Проходы — отдельные файлы, `chain.ts` гоняет их без лишних копий экрана. `sceneBuffers.ts` — буфер сцены и маска байка, `sunRays.ts` — когда видны лучи. `visual.ts` хранит `visual`. Авто-качество по FPS и `renderFrame` остаются в `index.ts` |
 | 18a | `js/perf/` | Экран замера по адресу `?perf`: `meter.ts` (крючок кадра), `bench.ts` (замер), `rideLog.ts` (кадры заезда), `index.ts` (значок, экран, отчёт). Без `?perf` не делает ничего |
 |   | `js/debug.ts` | снимок сцены `window.__bajaj` в разработке и по `?debug`. На экран не выводится |
@@ -510,11 +510,9 @@ overheads показывают постер. Загрузка асинхронн
   При старте заезда ставится три сервиса и два разных ресторана; дальше
   `chooseExitType` сохраняет приоритет «АЗС → ресторан (если нет заказа) →
   СТО → тюнинг» и подбирает ресторан, которого ещё нет впереди.
-- Меню `rest_N` (`renderRestaurantMenu`) показывает карточку только этого
-  ресторана. Кнопка «Взять заказ на доставку» вызывает `createOrder(name)`;
-  если заказ уже активен, кнопка заблокирована, а для того же ресторана
-  выводится «Заказ этого ресторана уже активен».
-- Съезд без кнопки. Меню открывается в коробке, только если скорость ниже
+- Ресторан отдаёт заказ на ходу, без меню и на любой скорости: `pickUpOrder`
+  в `js/economy/pickup.ts`. С активным заказом рестораны не реагируют.
+- Остальные съезды без кнопки. Меню открывается в коробке, только если скорость ниже
   `EXIT_ENTER_SPEED` (50 км/ч). Быстрее — коробку можно проехать. Пока коробка
   впереди, карточка зелёная ниже 50 и красная от 50, чтобы скорость было видно
   заранее. `crossedExitBox` проверяет отрезок кадра, поэтому коробку не
@@ -524,9 +522,10 @@ overheads показывают постер. Загрузка асинхронн
   либо отказ → `limpMode`, максимум 5 км/ч, аварийная АЗС ставится в 70 м.
 - Износ: колодки 60 000 м (−35% торможения), масло 40 000 м (−30% динамики),
   свечи 100 000 м (−18% максималки). Замена — на СТО.
-- Заказ: 150–760 м, 30–120 с, база 300–1000 ₽. Награда = база × (0.45 + 0.55 ×
-  доля оставшегося времени). Просрочка — штраф 25% базы (мин. 100 ₽), заказ
-  остаётся. Награда сразу зачисляется на баланс.
+- Заказ считает `offerOrder`: 16–30 секунд пути на максималке байка, таймер
+  впритык, база 320–900 ₽ × множитель локации. Награда — от 50% базы впритык до
+  100% с запасом в четверть времени. Просрочка — штраф 35% базы (мин. 100 ₽),
+  заказ остаётся. Награда сразу зачисляется на баланс.
 - ДТП с активным заказом: скорая 250 ₽ (заказ сохраняется) или конец заезда.
   Без заказа — прежний `crashGame()`.
 - Пауза (Esc / P / кнопка ⏸): замораживает `animate`, включая таймер заказа.
@@ -875,7 +874,7 @@ overheads показывают постер. Загрузка асинхронн
 | Экономика (цены, награды) | `bikeCatalog`, `tuningCatalog` в `js/catalogData.ts`, `crashGame` в `js/ui/runEnd.ts`, доставка в `js/economy/orders.ts` |
 | Съезды и точки интереса | `EXIT_TYPES`, `EXIT_META`, `RESTAURANT_EXIT_TYPES` в `js/economy/catalog.ts`; `chooseExitType`, `resetStops` в `js/economy/stops/placement.ts`; `openStopMenu` в `js/economy/menus.ts` |
 | Маркерные зоны съездов | `crossedExitBox` в `js/engine/ride/rules.ts`; рисунок — `js/economy/stops/textures.ts`, `refreshExitHint` — `js/economy/stops/hint.ts` |
-| Заказы и доставка | `RESTAURANTS` в `js/economy/catalog.ts`; `createOrder`, `tickOrder`, `deliverOrder` в `js/economy/orders.ts` |
+| Заказы и доставка | `RESTAURANTS` в `js/economy/catalog.ts`; условия и награда — `js/engine/economy/orders.ts`; `createOrder`, `tickOrder`, `deliverOrder` в `js/economy/orders.ts` |
 | Топливо и износ | `FUEL_RANGE_M`, `WEAR_LIMITS` в `js/economy/catalog.ts`; `applyWearToStats`, `spendDistance` в `js/economy/store.ts`; `tickEconomy` в `js/economy/index.ts` |
 | Критические ситуации | `openFuelEmpty` в `js/economy/menus.ts`, `handleAccident` в `js/economy/accident.ts` |
 | Пауза | `togglePause`, `renderPauseMenu`, `resumeGame` в `js/economy/pause.ts` |

@@ -38,7 +38,8 @@ import { biomeTransition } from '../biomeState.js';
 import { draftTarget } from '../traffic/index.js';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
-import { assist, stick, tilt } from '../controls/state.js';
+import { assist } from '../controls/state.js';
+import { driveWish } from '../controls/wish.js';
 import { motion, resetMotion, riderDirection } from './state.js';
 import { playFootstep } from '../audio/sfx.js';
 
@@ -71,6 +72,7 @@ interface RideStep {
   stats: EffectiveStats;
   profile: Readonly<VehicleHandlingProfile>;
   isWalker: boolean;
+  steer: number;
   gas: boolean;
   brake: boolean;
 }
@@ -82,15 +84,16 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
 
   const { profile } = stats;
   const isWalker = profile.kind === 'walker';
-  const brake = G.keys.brake;
-  const driveGas = G.keys.gas || (assist.autoGas && !brake);
+  const wish = driveWish();
+  const { brake } = wish;
   const step: RideStep = {
     dt,
     bike,
     stats,
     profile,
     isWalker,
-    gas: driveGas,
+    steer: wish.steer,
+    gas: wish.gas,
     brake,
   };
 
@@ -98,11 +101,11 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   const roof = G.roads.roof(G.playerS);
   const limping = !isWalker && G.limpMode && G.fuelM <= 0;
   // Трюк до скорости: стоппи меняет тормоз уже в кадре, где начался. У пешего мотоцикла нет.
-  // В режиме автогаза ручной газ (вверх/кнопка) отвечает за баланс вилли и сальто, не мешая разгону.
+  // Трюк просят ручным газом: автогаз только везёт.
   if (isWalker) G.stunt = blankStuntState();
   else
     advanceStunt(dt, {
-      gas: G.keys.gas,
+      gas: wish.manualGas,
       brake,
       maxSpeed: stats.maxSpeed,
       profile,
@@ -115,9 +118,9 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     dt,
     speed: G.speed,
     maxSpeed: stats.maxSpeed,
-    steer: steerWish(),
-    manualGas: G.keys.gas,
-    driveGas,
+    steer: wish.steer,
+    manualGas: wish.manualGas,
+    driveGas: wish.gas,
     brake,
     airborne: G.jumpState.airborne,
     enabled: !isWalker && !limping,
@@ -161,8 +164,8 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   }
 
   score(dt, odRates.scoreMult);
-  if (profile.canWheelie && runMs > 9000 && G.speed > 30 && G.speed < 100) hintTrick('wheelieDistanceM');
-  if (profile.canStoppie && runMs > 45000 && G.speed > 80) hintTrick('stoppieDistanceM');
+  if (profile.canWheelie && runMs > 9000 && G.speed > 30 && G.speed < 100) hintTrick('wheelie');
+  if (profile.canStoppie && runMs > 45000 && G.speed > 80) hintTrick('stoppie');
   if (!isWalker && !limping && runMs > 12000 && G.speed >= stats.maxSpeed * 0.93) hintTrick('overdrive');
   tickRunStats(dt, roof > 0.5);
   if (!isWalker) spinOwnWheels(meters);
@@ -258,13 +261,6 @@ function walk(meters: number): void {
   bikeThirdPersonRig.walk(walkerPoseTime(next.phase));
 }
 
-/** Куда просит игрок: −1…1 от наклона, стика или клавиш. */
-function steerWish(): number {
-  if (G.controlMode === 'tilt' && !stick.swipeActive) return tilt.smoothed;
-  if (stick.held) return stick.steer;
-  return (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
-}
-
 /** В трюке руль чувствует слабее или сильнее обычного. */
 function stuntSteerScale(): number {
   if (G.stunt.mode === 'wheelie') return STUNT.WHEELIE_STEER_SENSITIVITY;
@@ -275,7 +271,7 @@ function stuntSteerScale(): number {
 const DRIFT_PUSH = 252;
 
 /** Руль: физика шасси — 2-колёсная (мото) или 4-колёсная (авто), в пределах кромок. */
-function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, longAccel: number): void {
+function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: WorldContact, longAccel: number): void {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
@@ -307,7 +303,7 @@ function steer({ dt, stats, profile, brake }: RideStep, contact: WorldContact, l
     dt,
     runMs,
     {
-      steer: steerWish() * stuntSteerScale(),
+      steer: wanted * stuntSteerScale(),
       brake,
       speed: G.speed,
       airborne: G.jumpState.airborne,

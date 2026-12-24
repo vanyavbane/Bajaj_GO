@@ -1,7 +1,7 @@
 /* =========================================================================
  * ЭКОНОМИКА: МЕНЮ ОСТАНОВОК И ПУСТОЙ БАК
  * -------------------------------------------------------------------------
- * Ресторан (заказ на доставку), АЗС, СТО (замена деталей), тюнинг на
+ * АЗС, СТО (замена деталей), тюнинг на
  * остановке. Пустой бак: эвакуатор до АЗС за 400 ₽, жетон эвакуатора или
  * «своим ходом» 5 км/ч.
  * ========================================================================= */
@@ -13,16 +13,11 @@ import {
   FUEL_RANGE_M,
   LIMP_MAX_SPEED,
   REFUEL_PRICE,
-  RESTAURANTS,
   TOW_PRICE,
   WEAR_ICONS,
   WEAR_LABELS,
   WEAR_PARTS,
-  formatClock,
-  orderDistanceRange,
-  restaurantIndex,
 } from './catalog.js';
-import { createOrder } from './orders.js';
 import { closeOverlayToGame, exitButton, openModal, showEcoToast } from './overlay.js';
 import { spawnEmergencyFuelStop, stopLane, syncStopTrack } from './stops/index.js';
 import { eco, fuelPercent, saveEco, servicePrice, wearLeftPct } from './store.js';
@@ -48,62 +43,9 @@ const bank = () => chip({ label: 'Баланс', value: rubles(G.bankPoints) });
 
 /** Байк медленно проехал зону остановки: меню по её типу. */
 export function openStopMenu(exit: { type: string }): void {
-  const restIndex = restaurantIndex(exit.type);
-  if (restIndex >= 0) renderRestaurantMenu(restIndex);
-  else if (exit.type === 'fuel') renderFuelMenu();
+  if (exit.type === 'fuel') renderFuelMenu();
   else if (exit.type === 'sto') renderServiceMenu();
   else renderStopTuning();
-}
-
-/* ---------- Ресторан ---------- */
-
-/** Каждая остановка rest_N открывает карточку только своего ресторана. */
-function renderRestaurantMenu(index: number): void {
-  const r = RESTAURANTS[index];
-  if (!r) return;
-  const order = eco.order;
-  const busy = !!order;
-  const same = busy && order.restaurant === r.name;
-  const { min: orderMinM, max: orderMaxM } = orderDistanceRange(getBikeEffectiveStats(selectedBike().id).maxSpeed);
-  const takeOrder = () => {
-    if (eco.order) return;
-    const next = createOrder(r.name);
-    closeOverlayToGame();
-    showEcoToast(formatClock(next.timeLimit), false, `заказ · ${meters(next.remainingM)}`);
-  };
-
-  openModal(
-    sheet({
-      title: r.name,
-      kicker: 'Съезд · доставка',
-      icon: r.icon,
-      aside: bank(),
-      body: busy
-        ? same
-          ? stats([
-              { label: 'Осталось', value: formatClock(order.timeLeft), tone: 'signal' },
-              { label: 'До клиента', value: meters(Math.max(0, order.remainingM)) },
-            ])
-          : callout(`Сначала доставь «${order.restaurant}»`, 'err')
-        : [
-            stats([
-              { label: 'Награда', value: 'до 1 200 ₽', tone: 'gold' },
-              { label: 'Ехать', value: `${orderMinM}–${orderMaxM} м` },
-            ]),
-            note('Таймер впритык — распердол даёт запас времени и полную награду'),
-          ],
-      actions: [
-        button({
-          variant: 'primary',
-          label: busy ? 'Заказ уже в пути' : 'Взять заказ',
-          disabled: busy,
-          onClick: takeOrder,
-        }),
-        exitButton(),
-      ],
-    }),
-    { onBack: closeOverlayToGame }
-  );
 }
 
 /* ---------- АЗС ---------- */

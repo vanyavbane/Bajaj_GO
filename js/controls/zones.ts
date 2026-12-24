@@ -4,6 +4,7 @@
  * В режиме наклона правая половина экрана — газ, левая — тормоз.
  * Несколько пальцев: зона отпускается, когда её не держит ни один.
  * ========================================================================= */
+import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { dom } from './dom.js';
 import { hold, release, releaseAll } from './held.js';
@@ -18,7 +19,7 @@ export function clearTiltKeys(): void {
 }
 
 function canTiltDrive(): boolean {
-  return G.controlMode === 'tilt' && G.started && !G.ended && !G.paused && !G.uiModal;
+  return G.controlMode === 'tilt' && isRiding();
 }
 
 function interactiveTarget(target: EventTarget | null): boolean {

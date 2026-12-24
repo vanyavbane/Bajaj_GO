@@ -4,34 +4,28 @@
  * Пять остановок (АЗС, СТО, тюнинг, рестораны) переиспользуются: ушедшая
  * назад переносится вперёд на 200–300 м. Остановка стоит на дороге (якорь),
  * а не на маршруте: ушёл байк на съезд — она остаётся на прямом шоссе. У каждой щит у обочины и светящаяся
- * зона в крайней попутной полосе. Медленнее 50 км/ч через зону — открывается
- * меню остановки (onStopEntered). В развязку остановка не встаёт.
+ * зона в крайней попутной полосе. Ресторан отдаёт заказ на ходу, остальные
+ * открывают меню медленнее 50 км/ч (onStopEntered). В развязку остановка не встаёт.
  *
  *   textures.ts  — щиты и маркеры на canvas
  *   models.ts    — 3D-объекты и пул
+ *   restaurant.ts — здание ресторана и работник
  *   placement.ts — тип и место, сброс, аварийная АЗС
  *   hint.ts      — подсказка и въезд в зону
  * ========================================================================= */
-import * as THREE from 'three';
-import {
-  EXIT_ENTER_SPEED,
-  EXIT_ZONE_LENGTH,
-  EXIT_ZONE_OFFSET,
-  crossedExitBox,
-  exitBoxCenter,
-} from '../../engine/ride/rules.js';
+import { EXIT_ZONE_LENGTH, EXIT_ZONE_OFFSET, crossedExitBox, exitBoxCenter } from '../../engine/ride/rules.js';
+import { isRiding } from '../../riding.js';
 import { G } from '../../state.js';
 import { trackAnchor } from '../../roads/anchor.js';
-import { EXIT_MAX_GAP, EXIT_MIN_GAP, isRestaurantExit } from '../catalog.js';
+import { EXIT_MAX_GAP, EXIT_MIN_GAP } from '../catalog.js';
 import { eco } from '../store.js';
-import { getExitGlowLevel, grabRestaurantOrder, openExitFromBox, refreshExitHint } from './hint.js';
-import { type ExitStop, clearWorkerSpeech, exitPool, showWorkerSpeech, updateExitSign } from './models.js';
+import { canEnterStop, getExitGlowLevel, openExitFromBox, refreshExitHint } from './hint.js';
+import { type ExitStop, exitPool, updateExitSign } from './models.js';
+import { stepRestaurant } from './restaurant.js';
 import { OFF_ROUTE_S, chooseExitType, clearStopS, seatStop, stopLane, stopPlace } from './placement.js';
 import { runStream } from '../../engine/random.js';
 import { resetTrafficVehicle } from '../../traffic/spawn.js';
 import { clamp } from '../../engine/math.js';
-
-const _speechWorld = new THREE.Vector3();
 
 /** Случайность подсистемы «stops»: свой поток от зерна заезда. */
 const stopsRandom = runStream('stops');
@@ -44,8 +38,31 @@ export function syncStopTrack(): void {
   exitPrevS = G.playerS;
 }
 
+/** С такого расстояния работник ресторана начинает звать, метры. */
+const WORKER_CALL_M = 95;
 /** Дальше этого впереди остановка ещё может переехать из развязки, метры. */
 const STOP_MOVE_AHEAD_M = 150;
+
+/** Маркерная зона в полосе остановки: пульсирует, к ночи светится ярче. */
+function glowMarker(e: ExitStop, dist: number, glow: number, dt: number): void {
+  e.marker.visible = dist > -35 && dist < 270;
+
+  if (e.marker.visible) {
+    const pulse = 0.5 + 0.5 * Math.sin(exitPulseT * 3.2 + e.pulsePhase);
+    e.zoneMat.opacity = Math.min(0.95, (0.24 + 0.22 * glow) * (0.85 + 0.3 * pulse) + e.zoneFlash * 0.45);
+    const iconScale = 2.1 * (1 + pulse * 0.05 + e.zoneFlash * 0.28);
+    e.iconSprite.scale.set(iconScale, iconScale, 1);
+    e.iconSprite.material.opacity = Math.min(1, 0.82 + 0.18 * glow);
+
+    e.labelSprite.visible = dist > -8 && dist < 105;
+    if (e.labelSprite.visible) {
+      e.labelSprite.material.opacity = clamp((105 - dist) / 38, 0, 1) * (0.78 + 0.22 * glow);
+    }
+  } else {
+    e.labelSprite.visible = false;
+  }
+  if (e.zoneFlash > 0) e.zoneFlash = Math.max(0, e.zoneFlash - dt * 1.7);
+}
 
 export function updateStops(dt = 0): void {
   exitPulseT += dt;
@@ -81,64 +98,18 @@ export function updateStops(dt = 0): void {
     const zoneS = e.s - EXIT_ZONE_OFFSET;
     const markerLat = e.markerLat;
 
-    // Маркерная зона в полосе остановки: пульсирует, к ночи светится ярче
     const dist = zoneS - G.playerS;
-    e.marker.visible = dist > -35 && dist < 270;
+    glowMarker(e, dist, glow, dt);
+    const calling = isRiding() && !e.used && !eco.order && dist > 6 && dist < WORKER_CALL_M;
+    stepRestaurant(e.restaurant, { dt, timeS: exitPulseT, phase: e.pulsePhase, calling, eye: G.camera.position });
 
-    if (e.marker.visible) {
-      const pulse = 0.5 + 0.5 * Math.sin(exitPulseT * 3.2 + e.pulsePhase);
-      e.zoneMat.opacity = Math.min(0.95, (0.24 + 0.22 * glow) * (0.85 + 0.3 * pulse) + e.zoneFlash * 0.45);
-      const iconScale = 2.1 * (1 + pulse * 0.05 + e.zoneFlash * 0.28);
-      e.iconSprite.scale.set(iconScale, iconScale, 1);
-      e.iconSprite.material.opacity = Math.min(1, 0.82 + 0.18 * glow);
-
-      e.labelSprite.visible = dist > -8 && dist < 105;
-      if (e.labelSprite.visible) {
-        e.labelSprite.material.opacity = clamp((105 - dist) / 38, 0, 1) * (0.78 + 0.22 * glow);
-      }
-    } else {
-      e.labelSprite.visible = false;
-    }
-    if (e.zoneFlash > 0) e.zoneFlash = Math.max(0, e.zoneFlash - dt * 1.7);
-
-    // Работник ресторана: машет пакетом, кричит случайную реплику на подъезде, держит пузырь речи.
-    const isFood = isRestaurantExit(e.type);
-    if (isFood && e.restaurantScene.visible) {
-      const waveAmp = e.used ? 0.35 : 0.22;
-      const waveRate = e.used ? 10 : 6.5;
-      e.workerArm.rotation.x = -0.35 + Math.sin(exitPulseT * waveRate + e.pulsePhase) * waveAmp;
-      e.workerArm.rotation.z = Math.cos(exitPulseT * (waveRate * 0.6) + e.pulsePhase) * 0.14;
-
-      if (G.started && !G.ended && !e.used && !e.spoke && !eco.order && dist > 6 && dist < 95) {
-        showWorkerSpeech(e, 'call');
-      }
-      if (e.speechLife > 0) {
-        e.speechLife -= dt;
-        if (e.speechLife <= 0) {
-          clearWorkerSpeech(e);
-        } else {
-          e.speechSprite.getWorldPosition(_speechWorld);
-          const camDist = _speechWorld.distanceTo(G.camera.position);
-          e.speechSprite.visible = camDist < 120;
-          const h = Math.max(0.65, camDist * 0.068);
-          e.speechSprite.scale.set(h * e.speechAspect, h, 1);
-          e.speechMat.opacity = Math.min(1, e.speechLife / 0.35);
-        }
-      }
-    }
-
-    const canEnter = isFood ? !eco.order : G.speed < EXIT_ENTER_SPEED;
     if (
-      G.started &&
-      !G.ended &&
-      !G.uiModal &&
-      !G.paused &&
+      isRiding() &&
       !e.used &&
-      canEnter &&
+      canEnterStop(e.type) &&
       crossedExitBox(fromS, G.playerS, G.roads.carry(G.laneOffset, zoneS), e.s, markerLat)
     ) {
-      if (isFood) grabRestaurantOrder(e);
-      else openExitFromBox(e);
+      openExitFromBox(e);
       break;
     }
   }

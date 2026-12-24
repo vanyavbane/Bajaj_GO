@@ -7,6 +7,7 @@
  * ========================================================================= */
 
 import { clamp, lerp } from '../engine/math.js';
+import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { normalizeTiltDelta, SENSOR_TIMEOUT, TILT_FULL_ANGLE, tiltAxisSign } from './axis.js';
 import { dom } from './dom.js';
@@ -37,8 +38,7 @@ export function updateTilt(now: number): void {
   const dt = clamp(rawDt, 0, 0.05);
   const smooth = 1 - Math.exp(-dt * 12);
 
-  const running = !!(G.started && !G.ended && !G.paused && !G.uiModal);
-  if (!running) {
+  if (!isRiding()) {
     tilt.smoothed = lerp(tilt.smoothed, 0, smooth);
     return;
   }

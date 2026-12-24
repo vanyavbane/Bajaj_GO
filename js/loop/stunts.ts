@@ -11,6 +11,7 @@ import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { type StuntEnd, balanceGauge, stepStunt } from '../engine/ride/stunts.js';
 import { type SlideState, noSlide, stepSlide } from '../engine/ride/slide.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
+import { buzz } from '../haptics.js';
 import { G } from '../state.js';
 import { crashGame } from '../ui/runEnd.js';
 
@@ -47,7 +48,7 @@ function showBalance(): void {
   const box = $('stunt-live');
   if (box.hidden !== !gauge) box.hidden = !gauge;
   const danger = !!gauge && gauge.at > gauge.danger;
-  if (danger && !inDanger && navigator.vibrate) navigator.vibrate(25);
+  if (danger && !inDanger) buzz(25);
   if (danger !== inDanger) box.classList.toggle('danger', danger);
   inDanger = danger;
   if (!gauge) return;
