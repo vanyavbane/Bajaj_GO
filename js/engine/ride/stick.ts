@@ -7,6 +7,9 @@ import { clamp } from '../math.ts';
 
 export type StickPedal = 'idle' | 'gas' | 'brake';
 
+/** Рывок стика до упора: им просят трюк. `aside` — палец ушёл вбок: это руль, начатый жест отменяется. */
+export type StickPush = 'none' | 'up' | 'down' | 'aside';
+
 export interface StickReading {
   /** Куда нарисовать ручку, пиксели от центра. */
   knobX: number;
@@ -14,6 +17,7 @@ export interface StickReading {
   /** −1…1. */
   steer: number;
   pedal: StickPedal;
+  push: StickPush;
 }
 
 const RADIUS_PX = 50;
@@ -24,9 +28,20 @@ const STEER_DEAD = 0.06;
 const PEDALS = {
   /** Широкий сектор газа, чтобы руление не обрывало разгон. */
   manual: { gas: 0.18, brake: 0.34 },
-  /** Байк едет сам: вверх — это уже вилли, случайно не задеть. */
+  /** Байк едет сам: вверх только держит вилли и подгазовывает. */
   autoGas: { gas: 0.4, brake: 0.28 },
 } as const;
+
+/** Рывок: почти до упора и почти отвесно. Кончается, когда палец вернулся к центру. */
+const PUSH = { from: 0.75, until: 0.45, maxSideShare: 0.5, aside: 0.5 } as const;
+
+function readPush(x: number, down: number, prev: StickPush): StickPush {
+  const reach = Math.abs(down);
+  const side = down < 0 ? 'up' : 'down';
+  if (prev === side && reach > PUSH.until) return side;
+  if (reach >= PUSH.from && Math.abs(x) <= reach * PUSH.maxSideShare) return side;
+  return Math.abs(x) > PUSH.aside ? 'aside' : 'none';
+}
 
 /** Мягко в центре, резко у края. */
 function shapeSteer(raw: number): number {
@@ -36,13 +51,14 @@ function shapeSteer(raw: number): number {
   return Math.sign(raw) * (0.45 * t + 0.55 * t * t);
 }
 
-/** `dx`, `dy` — сдвиг пальца от центра стика, пиксели; вниз — плюс. */
-export function readStick(dx: number, dy: number, autoGas: boolean): StickReading {
+/** `dx`, `dy` — сдвиг пальца от центра стика, пиксели; вниз — плюс. `prevPush` — рывок прошлого чтения. */
+export function readStick(dx: number, dy: number, autoGas: boolean, prevPush: StickPush = 'none'): StickReading {
   const scale = Math.min(1, RADIUS_PX / (Math.hypot(dx, dy) || 1));
   const knobX = dx * scale;
   const knobY = dy * scale;
   const from = autoGas ? PEDALS.autoGas : PEDALS.manual;
   const down = knobY / RADIUS_PX;
   const pedal = down > from.brake ? 'brake' : down < -from.gas ? 'gas' : 'idle';
-  return { knobX, knobY, steer: shapeSteer(knobX / RADIUS_PX), pedal };
+  const push = readPush(knobX / RADIUS_PX, down, prevPush);
+  return { knobX, knobY, steer: shapeSteer(knobX / RADIUS_PX), pedal, push };
 }

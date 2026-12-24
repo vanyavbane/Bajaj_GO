@@ -10,7 +10,7 @@ import { pushEvent } from '../effects/feed.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { noSlide, type SlideState, stepSlide } from '../engine/ride/slide.js';
-import { balanceGauge, type StuntEnd, stepStunt } from '../engine/ride/stunts.js';
+import { balanceGauge, type StuntAsk, type StuntEnd, stepStunt } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import { buzz } from '../haptics.js';
 import { type Key, t } from '../i18n/index.js';
@@ -27,6 +27,8 @@ const SAVE_KEEP = 0.6;
 const SAVE_WOBBLE_S = 1.1;
 /** Трюк дешевле этого — просто подскок: без плашки и очков. */
 const MIN_POINTS = 5;
+/** На этих метрах трюка игрока хвалят, не дожидаясь конца. */
+const MILESTONES_M = [100, 250, 500, 1000];
 
 let inDanger = false;
 
@@ -35,13 +37,26 @@ interface StuntControls {
   brake: boolean;
   maxSpeed: number;
   profile: Readonly<VehicleHandlingProfile>;
-  autoGas?: boolean;
+  autoGas: boolean;
+  trick: StuntAsk;
+  grade: number;
+  wind: number;
 }
 
 export function advanceStunt(dt: number, controls: StuntControls): void {
+  const before = G.stunt.mode === 'none' ? 0 : G.stunt.meters;
   G.stunt = stepStunt(G.stunt, { dt, speed: G.speed, airborne: G.jumpState.airborne, ...controls });
   showBalance();
   if (G.stunt.end) land(G.stunt.end);
+  else cheer(before);
+}
+
+function cheer(before: number): void {
+  const { mode, meters: now } = G.stunt;
+  if (mode !== 'wheelie' && mode !== 'stoppie') return;
+  if (!MILESTONES_M.some((m) => before < m && now >= m)) return;
+  buzz(15);
+  pushEvent({ kind: 'land', value: meters(now), label: t(NAMES[mode]).toLowerCase(), key: 'stunt-meters' });
 }
 
 /** Шкала баланса. За опасной чертой байк ещё и водит из стороны в сторону. */
@@ -56,10 +71,12 @@ function showBalance(): void {
   if (!gauge) return;
   if (danger) G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, 0.12);
   box.style.setProperty('--at', `${(gauge.at * 100).toFixed(1)}%`);
-  box.style.setProperty('--sweet', `${(gauge.sweet * 100).toFixed(1)}%`);
+  box.style.setProperty('--zone-from', `${(gauge.zoneFrom * 100).toFixed(1)}%`);
+  box.style.setProperty('--zone-to', `${(gauge.zoneTo * 100).toFixed(1)}%`);
+  box.classList.toggle('in-zone', gauge.at >= gauge.zoneFrom && gauge.at <= gauge.zoneTo);
   box.style.setProperty('--danger', `${(gauge.danger * 100).toFixed(1)}%`);
-  const name = G.stunt.mode === 'stoppie' ? NAMES.stoppie : NAMES.wheelie;
-  const text = `${name} · ${meters(G.stunt.meters)} · +${rubles(Math.round(G.stunt.points))}`;
+  const name = t(G.stunt.mode === 'stoppie' ? NAMES.stoppie : NAMES.wheelie);
+  const text = `${name} · ${meters(G.stunt.meters)} · ×${G.stunt.flow.toFixed(1)} · +${rubles(Math.round(G.stunt.points))}`;
   const label = $('stunt-live-text');
   if (label.textContent !== text) label.textContent = text;
 }
@@ -106,7 +123,7 @@ function land(end: StuntEnd): void {
   pushEvent({
     kind: slam ? 'hard' : 'land',
     value: `+${rubles(end.points)}`,
-    label: `${slam ? t('feedWheelHit') : t(NAMES[end.mode]).toLowerCase()} · ${meters(end.meters)}`,
+    label: `${slam ? t('feedWheelHit') : t(NAMES[end.mode]).toLowerCase()}${end.how === 'soft' ? `, ${t('feedSoft')}` : ''} · ${meters(end.meters)}`,
     long: end.points >= 100,
   });
 }

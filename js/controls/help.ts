@@ -25,7 +25,7 @@ const START: Record<ControlMode, Pair> = {
 const TRICKS: Record<TrickName, { title: Key; stick: Pair; pedals: Pair }> = {
   wheelie: {
     title: 'feedWheelie',
-    stick: ['helpWheelieStick', 'helpWheelieStickAuto'],
+    stick: ['helpWheelieStick', 'helpWheelieStick'],
     pedals: ['feedWheelieHint', 'helpWheelieAuto'],
   },
   stoppie: {

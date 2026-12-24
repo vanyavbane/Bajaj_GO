@@ -40,11 +40,19 @@ function grab(target: Element, e: PointerEvent, floating: boolean): void {
 }
 
 function move(e: PointerEvent): void {
-  const { knobX, knobY, steer, pedal } = readStick(e.clientX - centerX, e.clientY - centerY, assist.autoGas);
+  const { knobX, knobY, steer, pedal, push } = readStick(
+    e.clientX - centerX,
+    e.clientY - centerY,
+    assist.autoGas,
+    stick.push
+  );
+  // Щелчок в пальце: рывок засчитан, второй такой же начнёт трюк.
+  if (push === 'up' && stick.push !== 'up') buzz(10);
   stick.steer = steer;
+  stick.push = push;
   if (pedal === 'idle') release('stick');
   else hold('stick', pedal);
-  if (pedal !== lastPedal && (pedal === 'brake' || (pedal === 'gas' && assist.autoGas))) buzz(10);
+  if (pedal !== lastPedal && pedal === 'brake') buzz(10);
   lastPedal = pedal;
   drawStickKnob(knobX, knobY, pedal);
 }
