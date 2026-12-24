@@ -4,6 +4,7 @@
  * Единственное место, где клавиши, стик, наклон и автогаз сходятся в одно
  * желание. Заезд и звук читают его и не знают, чем управляют.
  * ========================================================================= */
+import type { StuntAsk } from '../engine/ride/stunts.js';
 import { G } from '../state.js';
 import { assist, stick, tilt } from './state.js';
 
@@ -12,9 +13,11 @@ export interface DriveWish {
   steer: number;
   /** Мотор тянет: игрок жмёт газ или едет автогаз. */
   gas: boolean;
-  /** Игрок сам жмёт газ: этим жестом просят вилли, сальто и подгазовку. */
+  /** Игрок сам жмёт газ: держит баланс вилли и подгазовывает. */
   manualGas: boolean;
   brake: boolean;
+  /** Жест трюка. У стика это рывок до упора, у клавиш и кнопок — сама педаль. */
+  trick: StuntAsk;
 }
 
 function steerWish(): number {
@@ -25,5 +28,8 @@ function steerWish(): number {
 
 export function driveWish(): DriveWish {
   const { gas: manualGas, brake } = G.keys;
-  return { steer: steerWish(), gas: manualGas || (assist.autoGas && !brake), manualGas, brake };
+  const trick = stick.held
+    ? { up: stick.push === 'up', down: stick.push === 'down', fromStick: true, cancel: stick.push === 'aside' }
+    : { up: manualGas, down: brake, fromStick: false, cancel: false };
+  return { steer: steerWish(), gas: manualGas || (assist.autoGas && !brake), manualGas, brake, trick };
 }

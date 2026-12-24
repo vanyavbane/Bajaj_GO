@@ -548,14 +548,14 @@
   position: fixed;
   bottom: 56%;
   left: 50%;
-  width: 210px;
+  width: 256px;
   transform: translateX(-50%);
   padding: 6px 10px;
   border-color: var(--bf-accent);
   background: var(--bf-surface-glass-strong);
   text-align: center;
 }
-/* Шкала: слева колесо на дороге, справа переворот. Светлая черта — точка баланса. */
+/* Шкала: слева колесо на дороге, справа переворот. Светлая полоса — зона баланса: в ней растёт множитель. */
 .stunt-bar {
   position: relative;
   height: 10px;
@@ -568,15 +568,20 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 2px;
-  left: var(--sweet, 56%);
+  left: var(--zone-from, 44%);
+  width: calc(var(--zone-to, 69%) - var(--zone-from, 44%));
   background: var(--bf-signal);
+  opacity: 0.45;
+}
+#stunt-live.in-zone .stunt-bar::before {
+  opacity: 0.9;
 }
 .stunt-bar i {
   width: 6px;
   margin-left: -3px;
   left: var(--at, 0%);
   background: var(--bf-accent);
+  opacity: 1;
 }
 #stunt-live .jl-stats {
   font-size: 13px;

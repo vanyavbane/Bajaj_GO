@@ -103,7 +103,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   const roof = G.roads.roof(G.playerS);
   const limping = !isWalker && G.limpMode && G.fuelM <= 0;
   // Трюк до скорости: стоппи меняет тормоз уже в кадре, где начался. У пешего мотоцикла нет.
-  // Трюк просят ручным газом: автогаз только везёт.
+  // Просят его жестом (controls/wish.ts), баланс держат ручным газом: автогаз только везёт.
   if (isWalker) G.stunt = blankStuntState();
   else
     advanceStunt(dt, {
@@ -112,6 +112,9 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
       maxSpeed: stats.maxSpeed,
       profile,
       autoGas: assist.autoGas,
+      trick: wish.trick,
+      grade: motion.worldContact?.grade ?? 0,
+      wind: motion.worldContact?.crosswindMs ?? 0,
     });
   // Переворот — авария: дальше заезд ведёт js/crash/.
   if (G.ended) return;

@@ -4,6 +4,7 @@
  * Датчик наклона и экранный стик. Пишет controls/, читает кадр.
  * Модуль без импортов кода: его можно подключать откуда угодно без циклов.
  * ========================================================================= */
+import type { StickPush } from '../engine/ride/stick.js';
 import type { TiltCalibration } from '../engine/save/schemas.js';
 
 /** Датчик наклона: доступность, настройки, калибровка, сглаженное значение. */
@@ -59,6 +60,8 @@ export function setControlNotice(text: string): void {
 export interface StickState {
   /** −1…1, горизонталь джойстика. */
   steer: number;
+  /** Рывок до упора: просьба о трюке. */
+  push: StickPush;
   /** Палец на стике. Пока его нет, рулят клавиши. */
   held: boolean;
   /** Идёт ли свайп-руление на #view (перебивает наклон). */
@@ -69,6 +72,7 @@ export interface StickState {
 
 export const stick: StickState = {
   steer: 0,
+  push: 'none',
   held: false,
   swipeActive: false,
   pointerId: null,
