@@ -1,0 +1,669 @@
+[
+  {
+    "d": -1000,
+    "s": 110,
+    "block": null,
+    "edges": {
+      "leftOuter": -9.5,
+      "leftInner": 9.5,
+      "rightInner": 9.5,
+      "rightOuter": 9.5
+    },
+    "exitWidth": 0,
+    "lateralGap": 0,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      }
+    ],
+    "laneCount": 2,
+    "way": "two-way",
+    "axis": 0,
+    "half": 9.5,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 110,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": false,
+      "zone": 0,
+      "s": 1110,
+      "d": -1000,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 0,
+    "s": 1110,
+    "block": "split",
+    "edges": {
+      "leftOuter": -9.5,
+      "leftInner": 9.5,
+      "rightInner": 9.42,
+      "rightOuter": 18.42
+    },
+    "exitWidth": 9.000000000000002,
+    "lateralGap": -0.08000000000000007,
+    "worldGap": 13.920000000000007,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 13.92,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 9.5,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.338,
+      0,
+      0,
+      0.331,
+      0.331,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1110,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": true,
+      "zone": 0,
+      "s": 1110,
+      "d": 0,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 25,
+    "s": 1135,
+    "block": "split",
+    "edges": {
+      "leftOuter": -9.5,
+      "leftInner": 9.5,
+      "rightInner": 20.380000000000003,
+      "rightOuter": 29.380000000000003
+    },
+    "exitWidth": 9,
+    "lateralGap": 10.880000000000003,
+    "worldGap": 12.440000000000008,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 24.88,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 9.5,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.302,
+      0,
+      0,
+      0.349,
+      0.349,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1135,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": true,
+      "zone": 0,
+      "s": 1110,
+      "d": 25,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 120,
+    "s": 1230,
+    "block": "fork",
+    "edges": {
+      "leftOuter": -9.5,
+      "leftInner": 9.5,
+      "rightInner": 31.340000000000003,
+      "rightOuter": 40.34
+    },
+    "exitWidth": 9,
+    "lateralGap": 21.840000000000003,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 35.84,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 9.5,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.179,
+      0,
+      0,
+      0.41,
+      0.41,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1230,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": true,
+      "zone": 0,
+      "s": 1110,
+      "d": 120,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 190,
+    "s": 1300,
+    "block": "seal",
+    "edges": {
+      "leftOuter": -9.5,
+      "leftInner": 9.5,
+      "rightInner": 31.340000000000003,
+      "rightOuter": 40.34
+    },
+    "exitWidth": 9,
+    "lateralGap": 21.840000000000003,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 35.84,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 9.5,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.104,
+      0,
+      0,
+      0.448,
+      0.448,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1300,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": true,
+      "zone": 0,
+      "s": 1110,
+      "d": 190,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 250,
+    "s": 1360,
+    "block": "seal",
+    "edges": {
+      "leftOuter": -7.05,
+      "leftInner": 7.05,
+      "rightInner": 41.34,
+      "rightOuter": 50.34
+    },
+    "exitWidth": 9,
+    "lateralGap": 34.290000000000006,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 45.84,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 7.05,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.053,
+      0,
+      0,
+      0.814,
+      0.133,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1360,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": true,
+      "zone": 0,
+      "s": 1110,
+      "d": 250,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 350,
+    "s": 1460,
+    "block": "road",
+    "edges": {
+      "leftOuter": -4.6,
+      "leftInner": 4.6,
+      "rightInner": 57.34,
+      "rightOuter": 66.34
+    },
+    "exitWidth": 9,
+    "lateralGap": 52.74,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -2.3,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.3,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 61.84,
+        "direction": "with",
+        "exit": true
+      }
+    ],
+    "laneCount": 3,
+    "way": "two-way",
+    "axis": 0,
+    "half": 4.6,
+    "marks": [],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0.005,
+      0,
+      0,
+      0.856,
+      0.139,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 1460,
+      "zone": 0,
+      "current": 0,
+      "next": 0,
+      "t": 1,
+      "dominant": 0,
+      "weights": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 1,
+      "mkadWeight": 0,
+      "id": "city"
+    },
+    "splitState": {
+      "active": false,
+      "zone": 0,
+      "s": 1110,
+      "d": 350,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        3,
+        4
+      ]
+    },
+    "onExit": false
+  },
+  {
+    "d": 900,
+    "s": 2010,
+    "block": null,
+    "edges": {
+      "leftOuter": -4.6,
+      "leftInner": 4.6,
+      "rightInner": 82.94,
+      "rightOuter": 82.94
+    },
+    "exitWidth": 0,
+    "lateralGap": 78.34,
+    "worldGap": 0,
+    "lanes": [
+      {
+        "offset": -7.13,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": -2.38,
+        "direction": "against",
+        "exit": false
+      },
+      {
+        "offset": 2.38,
+        "direction": "with",
+        "exit": false
+      },
+      {
+        "offset": 7.13,
+        "direction": "with",
+        "exit": false
+      }
+    ],
+    "laneCount": 4,
+    "way": "two-way",
+    "axis": 0,
+    "half": 4.6,
+    "marks": [
+      -2.3,
+      2.3
+    ],
+    "solid": [
+      -0.22,
+      0.22
+    ],
+    "weights": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    "biomeState": {
+      "meters": 2010,
+      "zone": 1,
+      "current": 0,
+      "next": 3,
+      "t": 1,
+      "dominant": 3,
+      "weights": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "cityWeight": 0,
+      "mkadWeight": 0,
+      "id": "mountain"
+    },
+    "splitState": {
+      "active": false,
+      "zone": 1,
+      "s": 2610,
+      "d": -600,
+      "side": 0,
+      "chosen": true,
+      "chosenSide": 0,
+      "choices": [
+        5,
+        2
+      ]
+    },
+    "onExit": false
+  }
+]

@@ -17,7 +17,6 @@ import {
   soundTab,
 } from './tabs.js';
 import { setControlNotice } from '../../controls/state.js';
-import { LOCALES, getLocale, setAppLocale } from '../../i18n/index.js';
 
 const TAB_ITEMS: [SettingsTab, string][] = [
   ['graphics', 'Графика'],
@@ -25,7 +24,6 @@ const TAB_ITEMS: [SettingsTab, string][] = [
   ['camera', 'Вид камеры'],
   ['controls', 'Управление'],
   ['sound', 'Звук'],
-  ['lang', 'Язык'],
 ];
 
 let openTab: SettingsTab = 'graphics';
@@ -60,7 +58,6 @@ export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graph
           camera: cameraTab(actions),
           controls: controlsTab(actions),
           sound: soundTab(actions),
-          lang: languageTab(), // выбор языка с эмодзи-флагами
         },
         (id) => {
           openTab = id;

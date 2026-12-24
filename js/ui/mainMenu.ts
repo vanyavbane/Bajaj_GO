@@ -2,9 +2,10 @@
  * UI: ГЛАВНОЕ МЕНЮ
  * -------------------------------------------------------------------------
  * Центр всех экранов: отсюда заезд, магазин, экипировка, достижения
- * и настройки. Остальные экраны о меню не знают: «назад» им передают.
+ * и настройки. Внизу справа — кнопка с флагом текущего языка (быстрый выбор),
+ * камера и полноэкранный режим. Остальные экраны о меню не знают.
  * ========================================================================= */
-import { button, chip, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
+import { button, chip, type Html, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { resetAmbulance } from '../ambulance/index.js';
 import { biomeRouteText } from '../biome.js';
 import { endCrashCamera } from '../camera/crash.js';
@@ -18,43 +19,70 @@ import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
+import { formatBuildDate, getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
 import { getBikeMileage } from '../mileage.js';
 import { openAchievements } from '../playerStats.js';
 import { graphicsLabel } from '../render/graphicsState.js';
 import { getSeasonPass } from '../seasonPass.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
-import { setAppLocale, getLocale, localeInfo } from '../i18n/index.js';
 import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
 import { leaveRun } from './runEnd.js';
-import { showScreen } from './screen.js';
+import { registerScreenRedraw, showScreen } from './screen.js';
 import { renderSeasonPass } from './seasonPassScreen.js';
 import { renderSettings } from './settings/index.js';
 import { renderShop } from './shop.js';
 
 declare const __BUILD_TIME__: string | undefined;
 
-/** Подпись сборки: время сборки Vite или «сборка dev». */
-const builtAt = buildStamp();
-
 function buildStamp(): string {
   const iso = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
-  if (!iso) return 'сборка dev';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'сборка dev';
-  const text = date.toLocaleString('ru', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `сборка ${text}`;
+  return iso ? formatBuildDate(iso) : t('buildDev');
+}
+
+let langPickerOpen = false;
+
+function languageTools(): Html {
+  const current = LOCALES.find((l) => l.code === getLocale()) ?? LOCALES[0];
+  const picker = langPickerOpen
+    ? html`<div class="mm-lang-pop" role="dialog" aria-label=${t('selectLanguage')}>
+        ${LOCALES.map(
+          (l) => html`<button
+            type="button"
+            class="mm-lang-opt ${l.code === current.code ? 'on' : ''}"
+            aria-current=${l.code === current.code ? 'true' : undefined}
+            @click=${() => {
+              langPickerOpen = false;
+              setAppLocale(l.code);
+            }}
+          ><span class="mm-lang-flag">${l.flag}</span><span>${l.endonym}</span>${l.code === current.code ? '✓' : ''}</button>`
+        )}
+      </div>`
+    : '';
+  return html`<div class="mm-lang-wrap">
+    ${picker}
+    <wa-button
+      variant="neutral"
+      appearance="filled-outlined"
+      size="m"
+      class="ds-icon-button"
+      id="mm-language"
+      title=${t('languageTitle')}
+      aria-label=${t('languageTitle')}
+      @click=${() => {
+        langPickerOpen = !langPickerOpen;
+        renderMainMenu();
+      }}
+      ><span class="mm-lang-flag">${current.flag}</span></wa-button
+    >
+  </div>`;
 }
 
 export function renderMainMenu(): void {
+  registerScreenRedraw(renderMainMenu);
   leaveRun();
   resetWeather();
   resetAmbulance();
@@ -70,42 +98,43 @@ export function renderMainMenu(): void {
   const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
   const mileage = getBikeMileage(b.id);
   const season = getSeasonPass();
+  const builtAt = buildStamp();
 
   showScreen(
     'main',
     'main',
     hubScreen({
-      start: hubStart({ id: 'mm-start', label: 'Начать заезд', sub: biomeRouteText(), onClick: startGame }),
+      start: hubStart({ id: 'mm-start', label: t('startRun'), sub: biomeRouteText(), onClick: startGame }),
       items: [
-        hubItem({ id: 'mm-outfit', index: 1, label: 'Экипировка', onClick: () => renderOutfit(renderMainMenu) }),
+        hubItem({ id: 'mm-outfit', index: 1, label: t('outfit'), onClick: () => renderOutfit(renderMainMenu) }),
         hubItem({
           id: 'mm-achievements',
           index: 2,
-          label: 'Достижения',
+          label: t('achievements'),
           meta: `${openAchievements()} / ${ACHIEVEMENTS.length}`,
           onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({
           id: 'mm-settings',
           index: 3,
-          label: 'Настройки',
-          meta: `графика: ${String(graphicsLabel || '').toLowerCase()}`,
-          onClick: () => renderSettings({ crumb: 'Меню', back: renderMainMenu }),
+          label: t('settings'),
+          meta: t('graphicsMeta', { label: String(graphicsLabel || '').toLowerCase() }),
+          onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
         }),
       ],
       status: [
-        chip({ label: 'Баланс', value: rubles(G.bankPoints) }),
+        chip({ label: t('balance'), value: rubles(G.bankPoints) }),
         html`<div class="mm-side">
-          <button type="button" class="mm-season" title="Сезонный пропуск: 21 уровень за пробег" @click=${() => renderSeasonPass(renderMainMenu)}>
-            <span class="mm-season-tag">Сезон</span>
-            <span class="mm-season-label">Сезонный пропуск</span>
+          <button type="button" class="mm-season" title=${t('seasonTooltip')} @click=${() => renderSeasonPass(renderMainMenu)}>
+            <span class="mm-season-tag">${t('season')}</span>
+            <span class="mm-season-label">${t('seasonPass')}</span>
             <b class="mm-season-level">${season.level}/${SEASON_PASS_LEVELS}</b>
           </button>
           ${
             devToolsEnabled()
               ? html`<div class="mm-debug" id="debug-dock">
-                  <div class="debug-dock-title">ОТЛАДКА</div>
-                  ${button({ variant: 'compact', label: 'Восстановить статы', onClick: () => restoreEconomy() })}
+                  <div class="debug-dock-title">${t('debugTitle')}</div>
+                  ${button({ variant: 'compact', label: t('restoreStats'), onClick: () => restoreEconomy() })}
                 </div>`
               : ''
           }
@@ -116,59 +145,26 @@ export function renderMainMenu(): void {
         linkId: 'mm-change-bike',
         onChange: () => renderShop(renderMainMenu),
         facts: [
-          ['Скорость', `${eff.maxSpeed} км/ч${deltaSign}`],
-          ['Тюнинг', `${eff.installedCount} / ${tuningCatalog.length}`],
-          ['Пробег', mileage > 0 ? runDistance(mileage / 1000) : '—'],
+          [t('speed'), `${eff.maxSpeed} ${t('hudSpeedUnit')}${deltaSign}`],
+          [t('tuning'), `${eff.installedCount} / ${tuningCatalog.length}`],
+          [t('mileage'), mileage > 0 ? runDistance(mileage / 1000) : '—'],
         ],
       }),
       footer: builtAt,
       tools: [
+        languageTools(),
         iconButton({
-          id: 'mm-language',
-          icon: 'globe-alt',
-          title: t('language'),
-          onClick: () => renderLanguage(),
-        }),
-        iconButton({
+          id: 'mm-cam-settings',
           icon: 'camera-video',
-          title: 'Настройки камеры от первого лица (FOV, высота)',
+          title: t('camSettingsTitle'),
           onClick: () => renderCameraSettings(renderMainMenu),
         }),
-        iconButton({ icon: 'arrows-fullscreen', title: 'Полный экран', onClick: toggleFullscreen }),
+        iconButton({ icon: 'arrows-fullscreen', title: t('fullscreen'), onClick: toggleFullscreen }),
       ],
     })
   );
 
   syncVehicleAndCameraVisibility(true);
-}
-
-/** Отрисовка попапа выбора языка */
-function renderLanguage(): void {
-  const locale = getLocale();
-  showScreen(
-    'language-picker',
-    'pause',
-    hubScreen({
-      start: hubStart({
-        id: 'lang-start',
-        label: t('selectLanguage'),
-        onClick: () => {},
-      }),
-      items: [
-        ...LOCALES.map((info) => {
-          const active = info.code === locale;
-          return hubItem({
-            id: `lang-${info.code}`,
-            index: LOCALES.indexOf(info),
-            label: `${info.flag} ${info.endonym}`,
-            meta: active ? t('selected') : '',
-            onClick: () => setAppLocale(info.code as any),
-          });
-        }),
-      ],
-      status: [],
-    })
-  );
 }
 
 function toggleFullscreen(): void {

@@ -28,9 +28,9 @@ import {
   buildFrontAxle,
   buildRearCaliper,
   buildSeatTail,
-  buildTank,
   buildWheelStyle,
 } from './parts.js';
+import { buildSideFairing, buildTank } from './body.js';
 import { BIKE_SPECS } from './specs.js';
 import { seatOnBike } from './seat.js';
 import { playerTireMat, playerTreadMat } from '../playerMaterials.js';
@@ -194,6 +194,7 @@ export function buildMotorcycle() {
     buildFrontAxle(fender, spec);
     if (!spec.style.startsWith('spoked')) buildRearCaliper(caliper);
     buildTank(body, spec, frame);
+    if (spec.headlight === 'twin') buildSideFairing(body);
     buildSeatTail(body, spec, frame);
     buildBars(handlebar, spec, frame);
     versions[id] = { spec, frame, fender, groups: [chassis, fork, fender, caliper, body, handlebar] };
@@ -210,12 +211,12 @@ export function buildMotorcycle() {
   const frontDiscs = child(frontWheelGroup);
   const frontCalipers = child(frontAxle);
   for (const s of SIDES) {
-    cl(frontDiscs, G.M.chrome, 0.245, 0.245, 0.026, s * 0.105, 0, 0, 'x', 14);
-    cl(frontDiscs, G.M.goldMetal, 0.16, 0.16, 0.03, s * 0.105, 0, 0, 'x', 10);
+    cl(frontDiscs, G.M.chrome, 0.2, 0.2, 0.026, s * 0.105, 0, 0, 'x', 14);
+    cl(frontDiscs, G.M.goldMetal, 0.12, 0.12, 0.03, s * 0.105, 0, 0, 'x', 10);
     bx(frontCalipers, G.M.goldMetal, 0.07, 0.15, 0.12, s * 0.135, 0.1, 0.17, 0.5);
   }
   const rearDisc = child(rearWheelGroup);
-  cl(rearDisc, G.M.chrome, 0.21, 0.21, 0.025, 0.135, 0, 0, 'x', 12);
+  cl(rearDisc, G.M.chrome, 0.19, 0.19, 0.025, 0.135, 0, 0, 'x', 12);
   const rearCaliper = child(rearAxle);
   bx(rearCaliper, G.M.goldMetal, 0.075, 0.12, 0.12, 0.16, 0.08, -0.15);
 

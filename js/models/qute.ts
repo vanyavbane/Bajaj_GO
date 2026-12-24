@@ -1,4 +1,4 @@
-/** Bajaj Qute игрока снаружи и обвес Юры. Салон — cockpit/qute.ts, Qute в потоке — vehicles/qute.ts. */
+/** Bajaj Qute игрока снаружи и обвес Юры. Салон — cockpit/qute.ts, Qute в потоке — vehicles/passenger.ts. */
 import * as THREE from 'three';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
@@ -32,9 +32,10 @@ function buildShell(car: THREE.Group): void {
   addBody(car, tankMat, {
     w: 1.44,
     bottom: 0.26,
-    top: 0.98,
-    front: -1.77,
-    back: 1.07,
+    top: [
+      [0.98, -1.77],
+      [0.98, 1.07],
+    ],
     wheels: [FRONT_Z, REAR_Z],
     wheelR: QUTE_WHEEL_R,
     wheelW: 0.2,
@@ -42,10 +43,9 @@ function buildShell(car: THREE.Group): void {
   });
   addBox(car, 1.36, 0.1, 1.98, tankMat, 0, 1.66, -0.18).castShadow = true;
   addBoxes(car, [
-    // Капот и скругления крыши.
-    [1.38, 0.2, 0.65, tankMat, 0, 0.88, -1.52, 0.18],
-    [1.24, 0.05, 0.18, tankMat, 0, 1.68, -1.14, -0.12],
-    [1.24, 0.05, 0.18, tankMat, 0, 1.68, 0.78, 0.12],
+    // Капот и верхний слой крыши.
+    [1.34, 0.07, 0.62, tankMat, 0, 1.0, -1.44],
+    [1.24, 0.03, 1.86, tankMat, 0, 1.72, -0.18],
   ]);
   for (const x of [-0.42, 0, 0.42]) addBox(car, 0.08, 0.04, 1.82, accentMat, x, 1.72, -0.18);
   addCyl(car, 0.01, 0.01, 0.34, M.metalDark, 0.56, 1.82, 0.62, 0, 0, 6);
@@ -59,7 +59,7 @@ function buildSide(car: THREE.Group, s: -1 | 1): void {
   const frame = s * 0.685;
   addBoxes(car, [
     // Стойки, стекло и его рамка.
-    [0.09, 0.72, 0.1, tankMat, s * 0.65, 1.3, -1.08, -0.14],
+    [0.09, 0.72, 0.1, tankMat, s * 0.65, 1.3, -1.08, 0.14],
     [0.09, 0.7, 0.12, M.mattePlastic, s * 0.66, 1.3, -0.15],
     [0.1, 0.7, 0.18, tankMat, s * 0.65, 1.3, 0.72],
     [0.04, 0.56, 1.62, M.glassWindow, s * 0.67, 1.3, -0.16],
@@ -102,11 +102,11 @@ function buildFront(car: THREE.Group): void {
   const M = G.M;
   addBoxes(car, [
     // Тонировка, дворники и омыватели.
-    [1.18, 0.1, 0.02, M.smokedGlass, 0, 1.58, -1.16, -0.14],
-    [0.5, 0.014, 0.025, M.mattePlastic, -0.2, 0.99, -1.16, -0.14],
-    [0.44, 0.014, 0.025, M.mattePlastic, 0.24, 0.99, -1.16, -0.14],
-    [0.04, 0.02, 0.03, M.mattePlastic, -0.5, 0.99, -1.17],
-    [0.04, 0.02, 0.03, M.mattePlastic, 0.5, 0.99, -1.17],
+    [1.18, 0.1, 0.02, M.smokedGlass, 0, 1.57, -1.11, 0.14],
+    [0.5, 0.014, 0.025, M.mattePlastic, -0.2, 1.045, -1.2],
+    [0.44, 0.014, 0.025, M.mattePlastic, 0.24, 1.045, -1.2],
+    [0.04, 0.02, 0.03, M.mattePlastic, -0.5, 1.045, -1.22],
+    [0.04, 0.02, 0.03, M.mattePlastic, 0.5, 1.045, -1.22],
     // Бампер, решётка, эмблема, воздухозаборник, сплиттер.
     [1.48, 0.26, 0.22, M.mattePlastic, 0, 0.42, -1.78],
     [0.86, 0.22, 0.06, M.metalDark, 0, 0.66, -1.79],
@@ -149,10 +149,9 @@ function buildRear(car: THREE.Group): void {
   for (const i of [-2, -1, 0, 1, 2]) addBox(car, 0.04, 0.02, 0.16, M.metalDark, i * 0.22, 0.24, 1.16);
   for (const s of SIDES) {
     addBoxes(car, [
-      // Фонарь: корпус, стекло, стоп-сигнал.
-      [0.36, 0.26, 0.05, M.mattePlastic, s * 0.5, 0.82, 1.1],
-      [0.3, 0.18, 0.015, M.glass, s * 0.5, 0.82, 1.13],
-      [0.26, 0.28, 0.08, tailLightBrakeMat, s * 0.5, 0.82, 1.08],
+      // Фонарь: корпус и стоп-сигнал.
+      [0.34, 0.24, 0.05, M.mattePlastic, s * 0.5, 0.8, 1.08],
+      [0.28, 0.18, 0.04, tailLightBrakeMat, s * 0.5, 0.8, 1.1],
       // Поворотник на ножке, катафот, клык бампера, подсветка номера.
       [0.02, 0.02, 0.08, M.chrome, s * 0.68, 0.72, 1.08],
       [0.03, 0.05, 0.06, M.amberMat, s * 0.71, 0.72, 1.04],
@@ -228,7 +227,7 @@ export function buildQuteExterior(): { windshield: THREE.Mesh; deflector: THREE.
   for (const z of [FRONT_Z, REAR_Z]) for (const s of SIDES) buildWheel(car, s, z);
   buildYuraTuning(yuraTuningGroup);
 
-  const windshield = addBox(car, 1.26, 0.64, 0.05, G.M.glassWindow, 0, 1.3, -1.12, -0.14);
+  const windshield = addBox(car, 1.26, 0.64, 0.05, G.M.glassWindow, 0, 1.3, -1.12, 0.14);
   const deflector = new THREE.Group();
   addBox(deflector, 1.34, 0.22, 0.14, G.M.smokedGlass, 0, 1.56, -1.16, -0.28);
   car.add(deflector, yuraTuningGroup);

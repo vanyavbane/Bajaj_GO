@@ -1,5 +1,4 @@
 import { fontsReady } from '@bajajgo/design';
-import { initI18n, setAppLocale } from './i18n/index.js';
 import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
@@ -51,7 +50,6 @@ function boot(): void {
   runSaveMigrations();
   // AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
   initAudio();
-  initI18n();  // Инициализация локализации (язык из localStorage или дефолт)
   initGraphics();
   initCatalog();
   initMileage();

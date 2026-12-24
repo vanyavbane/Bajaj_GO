@@ -78,12 +78,14 @@ export function refreshInstances(chunks: ChunkInstances[]): void {
   const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
   if (next === key) return;
   key = next;
+  // Мест в пуле на слабых настройках меньше: не хватить должно дальним кускам, а не тем, что у дороги.
+  const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
   for (const [name, kind] of kinds) {
     const arr = kind.mesh.instanceMatrix.array;
     const max = Math.max(1, Math.floor(kind.max * density));
     const view = Math.min(kind.view, far);
     let n = 0;
-    for (const c of chunks) {
+    for (const c of nearest) {
       if (c.dist > view) continue;
       const list = c.instances && c.instances.get(name);
       if (!list) continue;
