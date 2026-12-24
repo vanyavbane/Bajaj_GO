@@ -13,7 +13,6 @@ import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import {
   type BodySpec,
-  type CarBox,
   type GroundContact,
   type RagdollBody,
   type Vec3,
@@ -28,6 +27,7 @@ import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
 import { G } from '../state.js';
 import { playSfx } from '../audio/sfx.js';
+import { carBox } from './carBox.js';
 
 const CAR_NEAR_M = 14;
 const MAX_CAR_HITS = 3;
@@ -56,7 +56,6 @@ export interface MotoCrashState {
 }
 
 const _offset = new THREE.Vector3();
-const _forward = new THREE.Vector3();
 
 function makeFallenActor(
   object: THREE.Object3D,
@@ -79,17 +78,6 @@ function makeFallenActor(
     nextPuff: 0,
     gap: new SweptGap(),
   };
-}
-
-function toCarBox(other: TrafficCar): CarBox {
-  const { root, halfLength, halfWidth, roofHeight } = other.model;
-  _forward.set(0, 0, -1).applyQuaternion(root.quaternion);
-  const flat = Math.hypot(_forward.x, _forward.z) || 1;
-  const fx = _forward.x / flat;
-  const fz = _forward.z / flat;
-  const v = worldMeters(other.speedKmh, 1);
-  const { x, y, z } = root.position;
-  return { x, y, z, fx, fz, halfLength, halfWidth, roofHeight, vx: fx * v, vz: fz * v };
 }
 
 function nearbyCars(self: TrafficCar, actor: FallenActor): TrafficCar[] {
@@ -231,7 +219,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
     };
 
     const near = nearbyCars(car, actor);
-    stepBody(body, dt, ground, near.map(toCarBox));
+    stepBody(body, dt, ground, near.map(carBox));
     if (body.hitBy >= 0) {
       const hitter = near[body.hitBy]!;
       actor.hits.set(hitter, (actor.hits.get(hitter) ?? 0) + 1);

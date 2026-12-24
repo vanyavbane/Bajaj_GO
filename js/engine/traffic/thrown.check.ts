@@ -1,6 +1,6 @@
 import { assert, log } from '../check.ts';
 /** Проверки брошенных предметов: полёт, отскок, попадание. */
-import { THROWN_SPECS, THROWN_TTL_S, type ThrownKind, stepThrown, throwItem, thrownHit } from './thrown.ts';
+import { THROWN_SPECS, THROWN_TTL_S, type ThrownKind, leadThrow, stepThrown, throwItem, thrownHit } from './thrown.ts';
 
 const toss = (kind: ThrownKind) =>
   throwItem({ kind, from: { x: 0, y: 1.2, z: 0 }, groundY: 0, dirX: 1, dirZ: 0, carryX: 0, carryZ: 0 }, () => 0.5);
@@ -45,5 +45,23 @@ assert(thrownHit(trash, bike) === 'graze', 'мусор только залепл
 assert(thrownHit(trash, { ...bike, height: 0.65 }) === null, 'мусор можно перепрыгнуть');
 trash.spent = true;
 assert(thrownHit(trash, bike) === null, 'один мусор попадает один раз');
+
+// Прицельный бросок: предмет и встречная машина приходят в одну точку.
+for (const kind of ['kettlebell', 'trash'] as const) {
+  const from = { x: 0, y: 1.1, z: 0 };
+  const thrower = { vx: 0, vz: 20 };
+  const mark = { x: 3.5, y: 1, z: 30, vx: 0, vz: -20 };
+  const aimed = leadThrow(kind, from, thrower, mark);
+  assert(aimed !== null, `${kind}: до встречной добросить можно`);
+  const item = throwItem({ kind, from, groundY: 0, dirX: 1, dirZ: 0, carryX: 0, carryZ: 0, aimed }, () => 0.5);
+  let closest = Infinity;
+  for (let i = 1; i < 90; i++) {
+    stepThrown(item, 1 / 60);
+    const dz = item.pos.z - (mark.z + (mark.vz * i) / 60);
+    closest = Math.min(closest, Math.hypot(item.pos.x - mark.x, item.pos.y - mark.y, dz));
+  }
+  assert(closest < 0.6, `${kind}: попадает в едущую цель, промах ${closest}`);
+  assert(leadThrow(kind, from, thrower, { ...mark, x: 90 }) === null, `${kind}: через поле не добросить`);
+}
 
 log('thrown ok');

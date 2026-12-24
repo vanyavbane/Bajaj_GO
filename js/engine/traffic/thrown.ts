@@ -85,6 +85,41 @@ export interface ThrowInit {
   /** Скорость, доставшаяся от машины, м/с. */
   carryX: number;
   carryZ: number;
+  /** Готовая скорость прицельного броска (leadThrow) вместо направления и случая. */
+  aimed?: Readonly<Triple> | null;
+}
+
+/** Сильнее этого рукой из окна не бросить, м/с: сверх скорости самой машины. */
+const ARM_MS = 13;
+/** За сколько предмет долетает до соседней машины, с: от и до. */
+const LEAD_FROM_S = 0.35;
+const LEAD_TO_S = 1.2;
+
+interface Moving extends Triple {
+  vx: number;
+  vz: number;
+}
+
+/**
+ * Бросок с упреждением: скорость, с которой предмет встретит едущую цель.
+ * `thrower` — скорость бросающей машины: предмет вылетает вместе с ней. Null — не добросить.
+ */
+export function leadThrow(
+  kind: ThrownKind,
+  from: Readonly<Triple>,
+  thrower: { vx: number; vz: number },
+  target: Readonly<Moving>
+): Triple | null {
+  const { airDrag } = THROWN_SPECS[kind];
+  for (let t = LEAD_FROM_S; t <= LEAD_TO_S; t += 0.05) {
+    // Воздух тормозит предмет в полёте: бросать надо чуть сильнее.
+    const push = airDrag / (1 - Math.exp(-airDrag * t));
+    const x = (target.x + target.vx * t - from.x) * push;
+    const z = (target.z + target.vz * t - from.z) * push;
+    const y = (target.y - from.y) / t - (GRAVITY * t) / 2;
+    if (Math.hypot(x - thrower.vx, y, z - thrower.vz) <= ARM_MS) return { x, y, z };
+  }
+  return null;
 }
 
 export function throwItem(init: ThrowInit, rng: () => number = driverRandom): Thrown {
@@ -96,11 +131,13 @@ export function throwItem(init: ThrowInit, rng: () => number = driverRandom): Th
   return {
     kind: init.kind,
     pos: { x: init.from.x, y: init.from.y, z: init.from.z },
-    vel: {
-      x: (init.dirX / len) * speed + init.carryX,
-      y: up,
-      z: (init.dirZ / len) * speed + init.carryZ,
-    },
+    vel: init.aimed
+      ? { ...init.aimed }
+      : {
+          x: (init.dirX / len) * speed + init.carryX,
+          y: up,
+          z: (init.dirZ / len) * speed + init.carryZ,
+        },
     rot: triple(() => rng() * Math.PI * 2),
     spin: triple(() => (rng() - 0.5) * spec.spin),
     groundY: init.groundY,

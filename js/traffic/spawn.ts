@@ -10,6 +10,7 @@ import { createDriverState } from '../engine/traffic/driver.js';
 import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
 import { isTrafficMoto, pickMotoColor, pickRiderPalette, trafficMotoSpeed } from '../engine/traffic/moto.js';
 import { createOncomingState, resetOncomingState } from '../engine/traffic/oncoming.js';
+import { createStartle } from '../engine/traffic/startle.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { applyMotoColors } from '../models/vehicles/moto.js';
 import { G } from '../state.js';
@@ -64,6 +65,13 @@ export function lanesOf(car: TrafficCar): RoadLane[] {
   return G.roads.net.get(car.roadId).section(car.roadS).lanes;
 }
 
+/** Машина едет навстречу дороге. */
+export function isCarOncoming(car: TrafficCar): boolean {
+  const lanes = lanesOf(car);
+  const facing = (car.changingLane && lanes[car.targetLaneIdx]) || lanes[car.laneIdx];
+  return facing ? facing.direction === 'against' : car.heading > Math.PI / 2;
+}
+
 function quteLane(lanes: readonly RoadLane[]): number {
   const forward = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
   const pick = forward.length >= 2 ? forward[forward.length - 2] : forward[0];
@@ -110,6 +118,7 @@ function makeTrafficCar(
     jumpedInCurrentJump: false,
     oncoming: createOncomingState(),
     driver: createDriverState(model.driverSeat.x),
+    startle: createStartle(),
     smokes: rollTrafficSmoke(model.type, trafficRandom()),
     smokeTimer: 0,
     active: true,
@@ -233,6 +242,7 @@ export function hide(car: TrafficCar): void {
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);
   car.driver = createDriverState(car.model.driverSeat.x);
+  car.startle = createStartle();
   clearHeadGlow(car);
   car.model.root.visible = false;
 }

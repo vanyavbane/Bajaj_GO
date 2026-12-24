@@ -18,7 +18,6 @@ import {
   type AmbulanceState,
   ambulanceBeacon,
   ambulanceContact,
-  ambulanceKnockOffset,
   ambulanceLeadCorridor,
   ambulanceShouldKnock,
   ambulanceShouldYield,
@@ -27,7 +26,7 @@ import {
   createAmbulanceState,
   stepAmbulance,
 } from '../engine/traffic/ambulance.js';
-import { beginKnockedTumble, isKnockedOver } from '../engine/traffic/oncoming.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.js';
 import { G } from '../state.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
@@ -35,6 +34,7 @@ import { setSirenActive, startSiren, stopSiren } from './siren.js';
 import { selectedBike } from '../catalog.js';
 import { placeOnNetwork } from '../road.js';
 import { SAME_LANE_M, leaderOf } from '../traffic/drive.js';
+import { knockAside } from '../traffic/knock.js';
 
 /** Случайность подсистемы «ambulance»: свой поток от зерна заезда. */
 const ambulanceRandom = runStream('ambulance');
@@ -128,15 +128,8 @@ const blockerAhead = (a: Ambulance) => leaderOf(a, 1, BLOCK_LOOK_M, ({ oncoming 
 function knockBlocker(car: TrafficCar): void {
   const road = roadOf(car.roadId);
   if (!road) return;
-  const shoulderLat = road.section(car.roadS).right + SHOULDER_OFFSET_M + 0.3;
-  const { dir, distanceM } = ambulanceKnockOffset(car.lateralOffset, shoulderLat);
-  beginKnockedTumble(car.oncoming, dir, distanceM);
+  knockAside(car, road.section(car.roadS).right + SHOULDER_OFFSET_M + 0.3);
   car.speedKmh = 0;
-  car.changingLane = false;
-  car.targetLaneIdx = car.laneIdx;
-  car.ambulanceYield = false;
-  car.model.alertSprite.visible = false;
-  for (const blinker of car.model.blinkers ?? []) blinker.visible = false;
 }
 
 /** Трафик впереди на полосе скорой просит соседнюю попутную полосу. */

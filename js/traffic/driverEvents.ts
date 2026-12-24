@@ -9,16 +9,10 @@ import { decideDriverAction } from '../engine/traffic/driver.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { G } from '../state.js';
-import { lanesOf } from './spawn.js';
+import { isCarOncoming } from './spawn.js';
 import { say } from './speech.js';
 import { resetThrown, throwFromCar, updateThrown } from './thrown.js';
 import { clearVisor, updateVisor } from './visor.js';
-
-function isCarOncoming(car: TrafficCar): boolean {
-  const lanes = lanesOf(car);
-  const facing = (car.changingLane && lanes[car.targetLaneIdx]) || lanes[car.laneIdx];
-  return facing ? facing.direction === 'against' : car.heading > Math.PI / 2;
-}
 
 function act(car: TrafficCar): void {
   if (!car.active || car.s == null || car.motoCrash || isKnockedOver(car.oncoming)) return;
