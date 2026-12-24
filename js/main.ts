@@ -1,9 +1,6 @@
 import { fontsReady } from '@bajajgo/design';
 import { initI18n, setAppLocale } from './i18n/index.js';
 import { runSaveMigrations } from './storage.js';
-
-// Инициализация локализации (пЕРВЫМ ДЕЛОМ!)
-initI18n();
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
 import { initBike } from './bike.js';
