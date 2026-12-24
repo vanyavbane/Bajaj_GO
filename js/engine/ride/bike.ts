@@ -31,6 +31,14 @@ export function velocityYaw(
   return clamp(-Math.atan2(dLat, dFwd), -maxAngle, maxAngle);
 }
 
+/** На земле под газом ветер скорость не отнимает, и полный его вес в полёте превратил бы прыжок в наказание. */
+const FLIGHT_DRAG = 0.35;
+
+/** Встречный ветер отнимает от максималки эту долю своей скорости, попутный столько же даёт. */
+const WIND_TO_MAX = 0.45;
+/** Но не больше этой доли максималки. */
+const WIND_MAX_FRAC = 0.1;
+
 export interface SpeedSpec {
   gas: boolean;
   brake: boolean;
@@ -49,6 +57,10 @@ export interface SpeedSpec {
   overdrive?: number;
   /** Множитель сопротивления качению покрытия из WorldContact (1 — сухой асфальт). */
   rollMul?: number;
+  /** Встречный ветер, м/с: плюс — в лицо, минус — в спину. */
+  headwindMs?: number;
+  /** Колёса в воздухе: ни тяги, ни тормоза, ни качения — только встречный ветер. */
+  airborne?: boolean;
 }
 
 export interface SpeedStep {
@@ -75,7 +87,15 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
   );
   const rollMul = clamp(typeof spec.rollMul === 'number' && Number.isFinite(spec.rollMul) ? spec.rollMul : 1, 0.5, 4);
   // В воздушном мешке (+8%) и на распердоле (до +25%) байк пробивает штатный лимит.
-  const effMax = maxSpeed * (1 + 0.08 * draft + OVERDRIVE.MAX_BONUS_FRAC * overdrive);
+  // Встречный ветер тот же лимит опускает; за фурой его почти не слышно.
+  const windKmh = (spec.headwindMs ?? 0) * 3.6 * (1 - 0.6 * draft);
+  const windFrac = clamp((windKmh * WIND_TO_MAX) / Math.max(1, maxSpeed), -WIND_MAX_FRAC, WIND_MAX_FRAC);
+  const effMax = maxSpeed * (1 - windFrac + 0.08 * draft + OVERDRIVE.MAX_BONUS_FRAC * overdrive);
+  const airKmh = Math.max(0, speed + windKmh);
+  if (spec.airborne) {
+    const next = Math.max(0, speed - profile.aeroDrag * FLIGHT_DRAG * airKmh * airKmh * dt);
+    return { speed: next, accelDelta: (next - speed) / Math.max(dt, 0.001) };
+  }
   let next = speed;
   if (gas && !brake) {
     const speedRatio = speed / Math.max(1, effMax);
@@ -84,7 +104,7 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
     next = Math.min(effMax, speed + accelCurve * dt);
   } else {
     // Физическое сопротивление: качение покрытия + квадратичная аэродинамика (v²), снижаемая в слипстриме.
-    const aeroDrag = profile.aeroDrag * speed * speed * (1 - 0.38 * draft);
+    const aeroDrag = profile.aeroDrag * airKmh * airKmh * (1 - 0.38 * draft);
     const rolling = profile.rollingDrag * rollMul;
     const dragDecel = rolling + aeroDrag + engineBrake;
     next = Math.max(0, speed - dragDecel * dt);

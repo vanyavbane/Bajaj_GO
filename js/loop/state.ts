@@ -25,6 +25,12 @@ export interface MotionState {
   tireSlip: number;
   tractionRatio: number;
   isBraking: boolean;
+  /** Вес на колёсах: 1 — обычный, меньше — на гребне (engine/ride/load.ts). */
+  load: number;
+  /** Сколько секунд шины ещё ловят дорогу после посадки. */
+  settleS: number;
+  /** Куда дует ветер в этом заезде, рад (engine/world/wind.ts). */
+  windBase: number;
   /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
   worldContact?: WorldContact;
 }
@@ -39,13 +45,16 @@ const REST: Readonly<MotionState> = {
   tireSlip: 0,
   tractionRatio: 1,
   isBraking: false,
+  load: 1,
+  settleS: 0,
+  windBase: 0,
 };
 
 export const motion: MotionState = { ...REST };
 
 /** Новый заезд: крен, занос и воздушный мешок прошлого не переносятся. */
 export function resetMotion(): void {
-  Object.assign(motion, REST);
+  Object.assign(motion, REST, { worldContact: undefined });
 }
 
 export let frameStats: EffectiveStats | null = null;

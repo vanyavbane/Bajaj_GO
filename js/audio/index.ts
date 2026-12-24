@@ -8,14 +8,14 @@
 import { isWalkerBike } from '../engine/ride/walker.js';
 import {
   AUDIO_FILES,
-  DEFAULT_AUDIO_SETTINGS,
+  type AudioBus,
+  type AudioSettings,
   clampPercent,
+  DEFAULT_AUDIO_SETTINGS,
   engineGain,
   engineRate,
   readAudioSettings,
   windGain,
-  type AudioBus,
-  type AudioSettings,
 } from '../engine/sound/audio.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { readStorage } from '../storage.js';
@@ -67,7 +67,8 @@ export function stopRunSound(): void {
 
 /** Кадр заезда: что слышно сейчас. */
 export function updateRunSound(ride: {
-  speed: number;
+  /** Скорость набегающего воздуха, км/ч: по ней шумит ветер. */
+  airKmh: number;
   gas: boolean;
   night: boolean;
   rpmFrac: number;
@@ -76,14 +77,14 @@ export function updateRunSound(ride: {
   const nowMs = performance.now();
   if (!st.ctx || nowMs - st.lastModAt < MODULATE_EVERY_MS) return;
   st.lastModAt = nowMs;
-  st.lastSpeed = ride.speed;
+  st.lastSpeed = ride.airKmh;
   st.lastRpmFrac = ride.rpmFrac;
   st.lastGear = ride.gear;
   if (ride.gas && !st.lastGas) st.boostUntil = nowMs + 100;
   st.lastGas = ride.gas;
   const boost = ride.gas || nowMs < st.boostUntil ? 1.08 : 1;
   if (st.engineId) modulateEngine(engineRate(ride.rpmFrac) * boost, engineGain(ride.rpmFrac), ride.gas);
-  if (st.windLoop) st.windLoop.gain.gain.setTargetAtTime(windGain(ride.speed), st.ctx.currentTime, 0.12);
+  if (st.windLoop) st.windLoop.gain.gain.setTargetAtTime(windGain(ride.airKmh), st.ctx.currentTime, 0.12);
   if (ride.night !== st.night) {
     st.night = ride.night;
     refreshAmbient();

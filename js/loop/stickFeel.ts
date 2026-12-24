@@ -5,8 +5,9 @@
  * Что означает физика — engine/ride/feel.ts, рисунок — controls/stickView.ts.
  * ========================================================================= */
 import { stick } from '../controls/state.js';
-import { drawStickFeel } from '../controls/stickView.js';
+import { drawStickFeel, drawStickWind } from '../controls/stickView.js';
 import { noPulse, PULSE, type PulseState, readFeel, stepPulse } from '../engine/ride/feel.js';
+import { judgeLanding } from '../engine/ride/flight.js';
 import { balanceGauge } from '../engine/ride/stunts.js';
 import { buzz } from '../haptics.js';
 import { G } from '../state.js';
@@ -29,6 +30,8 @@ export interface SteerFeel {
 export function showStickFeel(dt: number, { wish, accelKmhS, sliding, counterSteer }: SteerFeel): void {
   if (G.controlMode !== 'stick') return;
   const balance = balanceGauge(G.stunt);
+  const { airborne, pitch, flipping, vy } = G.jumpState;
+  const landing = airborne ? judgeLanding(pitch, flipping, Math.max(0, -vy)).how : null;
   const feel = readFeel({
     lateralMs: G.lateralVelocity + G.slipDriftVel,
     accelKmhS,
@@ -37,10 +40,12 @@ export function showStickFeel(dt: number, { wish, accelKmhS, sliding, counterSte
     slipAngle: motion.rearSlipAngle,
     counterSteer,
     balance,
+    landing,
   });
   drawStickFeel(wish, feel);
+  drawStickWind(motion.worldContact?.headwindMs ?? 0, motion.worldContact?.crosswindMs ?? 0);
 
-  const next = stepPulse(pulse, dt, { mood: feel.mood, counterSteer, stunt: balance !== null });
+  const next = stepPulse(pulse, dt, { mood: feel.mood, counterSteer, stunt: balance !== null || airborne });
   pulse = next.state;
   if (next.pulse && stick.held) {
     const pattern = PULSE[next.pulse];

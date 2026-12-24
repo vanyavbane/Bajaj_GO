@@ -10,6 +10,7 @@ const calm: FeelInput = {
   slipAngle: 0,
   counterSteer: false,
   balance: null,
+  landing: null,
 };
 const feel = (change: Partial<FeelInput>) => readFeel({ ...calm, ...change });
 
@@ -27,6 +28,11 @@ assert(feel({ ...slide, counterSteer: true }).catchTo === 0, 'уже ловит 
 const balance = { at: 0.55, zoneFrom: 0.45, zoneTo: 0.68, danger: 0.76 };
 assert(feel({ balance }).mood === 'ok', 'в трюке дуга показывает баланс');
 assert(feel({ balance: { ...balance, at: 0.8 } }).mood === 'edge', 'перебор в трюке виден');
+
+assert(
+  feel({ landing: 'perfect' }).mood === 'ok' && feel({ landing: 'hard' }).mood === 'edge',
+  'в полёте дуга судит посадку'
+);
 
 /** Толчки за полсекунды одного настроения после другого. */
 function pulses(moods: FeelMood[], counterSteer = false): string[] {

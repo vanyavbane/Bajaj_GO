@@ -44,18 +44,15 @@ function overflyMultiplier(count: number): number {
   return 1;
 }
 
-export const HARD_LANDING_PITCH = 0.34;
-export const HARD_LANDING_WOBBLE = 0.55;
+/** Прыжок с ровной посадкой дороже во столько раз. */
+const CLEAN_JUMP = 1.25;
 
-export function hardLandingSpeed(speed: number): number {
-  return speed * 0.72;
-}
-
-export function jumpBonus(count: number, jumpDist: number, softLanding: boolean): number {
+export function jumpBonus(count: number, jumpDist: number, softLanding: boolean, clean = false): number {
   const base = count * 25 * overflyMultiplier(count);
   const distBonus = Math.max(0, Math.floor((jumpDist - 12) / 10) * 10);
   let total = base + distBonus;
-  if (softLanding && count > 0) total = Math.round(total * 1.05);
+  if (clean) total = Math.round(total * CLEAN_JUMP);
+  else if (softLanding && count > 0) total = Math.round(total * 1.05);
   return total;
 }
 

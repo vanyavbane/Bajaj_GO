@@ -8,7 +8,7 @@
 import { selectedBike } from '../catalog.js';
 import { lerp } from '../engine/math.js';
 import { worldMeters } from '../engine/ride/bike.js';
-import { jumpLaunchVy, rampUnderBike, stepJump } from '../engine/ride/jump.js';
+import { jumpLaunchVy, rampPitch, rampUnderBike, stepJump } from '../engine/ride/jump.js';
 import { defaultRunOffset } from '../engine/road/lanes.js';
 import { G } from '../state.js';
 import { rampsPool } from '../structures.js';
@@ -36,6 +36,7 @@ export function advanceMenuDemo(dt: number, now: number): void {
     G.jumpState.vy = air.vy;
     G.jumpState.height = air.height;
     G.jumpState.pitch = air.pitch;
+    G.jumpState.spin = air.spin;
     if (air.landed) {
       G.jumpState.airborne = false;
       G.jumpState.height = 0;
@@ -46,6 +47,7 @@ export function advanceMenuDemo(dt: number, now: number): void {
   }
 
   let deckHeight = 0;
+  let deckPitch = 0;
   for (const ramp of rampsPool) {
     // Флаг мог остаться с прошлого заезда: пока трамплин впереди, сбрасываем.
     if (G.playerS < ramp.s - ramp.length * 0.5) ramp.triggeredThisPass = false;
@@ -60,12 +62,14 @@ export function advanceMenuDemo(dt: number, now: number): void {
     });
     if (!contact) continue;
     deckHeight = contact.height;
+    deckPitch = rampPitch(ramp);
     if (contact.launch && !ramp.triggeredThisPass) {
       ramp.triggeredThisPass = true;
       G.jumpState.airborne = true;
       G.jumpState.height = contact.height + 0.08;
-      G.jumpState.vy = jumpLaunchVy(MENU_DEMO_SPEED, selectedBike().massFactor);
-      G.jumpState.pitch = 0.2;
+      G.jumpState.vy = jumpLaunchVy(MENU_DEMO_SPEED, rampPitch(ramp), selectedBike().massFactor);
+      G.jumpState.pitch = rampPitch(ramp);
+      G.jumpState.spin = 0;
       G.jumpState.startS = G.playerS;
       G.jumpState.carsJumped = 0;
       G.jumpState.liveBonus = 0;
@@ -73,5 +77,5 @@ export function advanceMenuDemo(dt: number, now: number): void {
     }
   }
   G.jumpState.height = deckHeight;
-  G.jumpState.pitch = deckHeight > 0.05 ? 0.15 : 0;
+  G.jumpState.pitch = deckHeight > 0.05 ? deckPitch : 0;
 }

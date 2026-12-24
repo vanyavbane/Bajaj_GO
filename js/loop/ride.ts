@@ -13,11 +13,12 @@ import { LIMP_MAX_SPEED } from '../economy/catalog.js';
 import { tickEconomy } from '../economy/index.js';
 import { tickOrder } from '../economy/orders.js';
 import { clamp, lerp } from '../engine/math.js';
-import { fxRandom } from '../engine/random.js';
+import { fxRandom, runStream } from '../engine/random.js';
 import { stepSpeed, worldMeters } from '../engine/ride/bike.js';
 import type { VehicleHandlingProfile } from '../engine/ride/chassis.js';
 import { stepDraft } from '../engine/ride/draft.js';
 import { engineBrakeDecel, gearTorqueMultiplier } from '../engine/ride/gearbox.js';
+import { loadGrip, roadAccel, stepLoad } from '../engine/ride/load.js';
 import { overdriveResourceRates } from '../engine/ride/overdrive.js';
 import { distancePoints, oncomingMultiplier, scrapeSpeed } from '../engine/ride/rules.js';
 import { stepSteer } from '../engine/ride/steer.js';
@@ -26,6 +27,7 @@ import { initialSuspensionState, stepSuspension } from '../engine/ride/suspensio
 import { footfallSide, initialWalkerState, stepWalker, walkerPoseTime } from '../engine/ride/walker.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { type WorldContact, worldContactAt } from '../engine/world/surface.js';
+import { windCourse } from '../engine/world/wind.js';
 import type { BikeStats, EffectiveStats } from '../game-state.d.ts';
 import { bikeThirdPersonRig } from '../models/motorcycle/index.js';
 import { yuraFlames } from '../models/qute.js';
@@ -49,6 +51,8 @@ import { advanceStunt, resetSlide, trackSlide } from './stunts.js';
 /** Фаза походки и число касаний дороги для пешего варианта. */
 let walker = initialWalkerState();
 
+const windRandom = runStream('wind');
+
 /** Время заезда, мс. Покачивание и рябь асфальта идут по нему: с часами страницы один `?seed=` давал чуть разные заезды. */
 let runMs = 0;
 
@@ -59,6 +63,7 @@ export function resetRide(isWalker: boolean): void {
   resetSlide();
   resetOverdrive();
   resetMotion();
+  motion.windBase = windRandom() * Math.PI * 2;
   resetStickFeel();
   G.suspension = initialSuspensionState();
   walker = initialWalkerState();
@@ -116,7 +121,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
       autoGas: assist.autoGas,
       trick: wish.trick,
       grade: motion.worldContact?.grade ?? 0,
-      wind: motion.worldContact?.crosswindMs ?? 0,
+      wind: motion.worldContact?.headwindMs ?? 0,
     });
   // Переворот — авария: дальше заезд ведёт js/crash/.
   if (G.ended) return;
@@ -130,11 +135,14 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     driveGas: wish.gas,
     brake,
     airborne: G.jumpState.airborne,
+    headwindMs: motion.worldContact?.headwindMs ?? 0,
+    draft: motion.draft,
     enabled: !isWalker && !limping,
   });
   const odRates = overdriveResourceRates(od, brake && G.speed > stats.maxSpeed + 1);
 
   const contact = touchWorld(roof);
+  const roadUp = weighWheels(dt);
   const stepped = drive(step, contact, od.boost);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
@@ -149,6 +157,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
         frontBumpM: contact.frontBumpM,
         rearBumpM: contact.rearBumpM,
         latAccel: motion.latAccel,
+        load: motion.load,
       });
 
   const prevS = G.playerS;
@@ -167,7 +176,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     G.jumpState.height = 0;
     G.jumpState.pitch = 0;
   } else {
-    stepAirOrGround(dt, rampHeight);
+    stepAirOrGround(dt, rampHeight, roadUp);
   }
 
   score(dt, odRates.scoreMult);
@@ -183,6 +192,7 @@ function touchWorld(roof: number): WorldContact {
   const loc = G.roads.locate(G.playerS);
   const mix = loc.road.biome(loc.s);
   const edgeOver = Math.max(0, roadEdgeMin + 0.5 - G.laneOffset, G.laneOffset - (roadEdgeMax - 0.5));
+  const at = G.roads.embed(G.playerS, G.laneOffset);
   const contact = worldContactAt({
     biomeFrom: BIOMES[mix.from].id,
     biomeTo: BIOMES[mix.to].id,
@@ -190,7 +200,9 @@ function touchWorld(roof: number): WorldContact {
     weatherWet: weather.wet,
     roof,
     grade: clamp(G.roads.slope(G.playerS), -0.3, 0.3),
-    curvature: G.roads.embed(G.playerS, G.laneOffset).curvature,
+    curvature: at.curvature,
+    heading: at.heading,
+    windCourse: windCourse(motion.windBase, runMs / 1000),
     s: G.playerS,
     time: runMs / 1000,
     shoulderFrac: clamp(edgeOver / 0.8, 0, 1),
@@ -199,10 +211,23 @@ function touchWorld(roof: number): WorldContact {
   return contact;
 }
 
+/** На этом плече до и после байка сравнивают уклоны, м. */
+const BEND_ARM_M = 6;
+
+/** Вес на колёсах: гребень облегчает байк, ложбина вдавливает. Возвращает ускорение дороги вверх, м/с². */
+function weighWheels(dt: number): number {
+  const bend = (G.roads.slope(G.playerS + BEND_ARM_M) - G.roads.slope(G.playerS - BEND_ARM_M)) / (2 * BEND_ARM_M);
+  const up = roadAccel(G.speed, bend);
+  motion.load = G.jumpState.airborne ? 1 : stepLoad(motion.load, dt, up);
+  motion.settleS = Math.max(0, motion.settleS - dt);
+  return up;
+}
+
 /** Скорость: газ, тормоз, передача, слипстрим, перекрут, уклон и обочина. */
 function drive(step: RideStep, contact: WorldContact, overdrive: number): ReturnType<typeof stepSpeed> {
   const { dt, stats, profile, isWalker, gas, brake } = step;
   let brakeDecel = stats.brakeDecel * (1 - 0.15 * contact.wet);
+  brakeDecel *= Math.min(1, loadGrip(motion.load, motion.settleS));
   if (G.stunt.mode === 'stoppie') brakeDecel *= STUNT.STOPPIE_BRAKE_MULTIPLIER;
   motion.draft = isWalker ? 0 : stepDraft(motion.draft, draftTarget, dt);
 
@@ -221,6 +246,8 @@ function drive(step: RideStep, contact: WorldContact, overdrive: number): Return
     draft: motion.draft,
     overdrive: limping ? 0 : overdrive,
     rollMul: contact.rollMul,
+    headwindMs: contact.headwindMs,
+    airborne: G.jumpState.airborne,
   });
 
   // Уклон (горы, эстакады) и сопротивление обочины действуют только на колёса на земле.
@@ -318,10 +345,10 @@ function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: 
       profile,
       wideTires: stats.wideTires,
       upgradedBrakes: stats.upgradedBrakes,
-      tireGrip: stats.tireGripMult * contact.gripMul,
+      tireGrip: stats.tireGripMult * contact.gripMul * loadGrip(motion.load, motion.settleS),
       wet: contact.wet,
       longAccel,
-      crosswindMs: contact.crosswindMs,
+      crosswindMs: contact.crosswindMs * (1 - 0.7 * motion.draft),
       roadEdgeMin,
       roadEdgeMax,
     }

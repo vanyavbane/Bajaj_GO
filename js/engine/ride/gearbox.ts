@@ -64,7 +64,9 @@ export function stepGearbox(
   prev: GearboxState | null | undefined,
   speed: number,
   maxSpeed: number,
-  dt: number
+  dt: number,
+  /** Колесо в воздухе: мотор крутится вхолостую — под газом взвывает, без газа стихает. */
+  freeRev?: 'gas' | 'idle'
 ): GearboxState {
   const safeSpeed = Math.max(0, finite(speed, 0));
   const limit = Math.max(1, finite(maxSpeed, 1));
@@ -74,6 +76,10 @@ export function stepGearbox(
 
   let gear = finite(prev && prev.gear, 0);
   gear = clamp(Math.round(gear), 0, GEAR_COUNT);
+  if (freeRev && prev && gear > 0) {
+    const target = freeRev === 'gas' ? RPM_REDLINE : RPM_LOW;
+    return { gear, cooldown, rpmFrac: prev.rpmFrac + (target - prev.rpmFrac) * Math.min(1, step * 7) };
+  }
   if (safeSpeed < NEUTRAL_SPEED) {
     // Нейтраль доступна всегда, даже во время задержки переключения.
     gear = 0;

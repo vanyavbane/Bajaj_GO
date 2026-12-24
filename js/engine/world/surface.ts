@@ -5,6 +5,7 @@
  */
 import { clamp, lerp } from '../math.ts';
 import type { BiomeId } from './biomeTypes.ts';
+import { windGust, windOnRoad, windSwirl } from './wind.ts';
 
 type SurfaceKind = 'asphalt' | 'highway' | 'bridge' | 'tunnel' | 'shoulder';
 
@@ -13,8 +14,12 @@ export interface BiomeSurfaceSpec {
   gripMul: number;
   /** Множитель сопротивления качению. */
   rollMul: number;
-  /** Базовая сила бокового ветра на открытом участке, м/с. */
-  crosswindMs: number;
+  /** Сила ветра в порыве, м/с. */
+  windMs: number;
+  /** Порывистость: 0 — дует ровно, 1 — стихает до штиля. */
+  gusty: number;
+  /** На сколько радиан ветер крутит из стороны в сторону. */
+  swirl: number;
   /** Амплитуда неровностей/стыков покрытия, м. */
   bumpAmpM: number;
   /** Пространственная частота неровностей, рад/м. */
@@ -23,76 +28,105 @@ export interface BiomeSurfaceSpec {
 }
 
 export const BIOME_SURFACES: Record<BiomeId, BiomeSurfaceSpec> = {
+  /** Из просветов между домами: то тихо, то толчок. */
   city: {
     gripMul: 1.0,
     rollMul: 1.0,
-    crosswindMs: 1.5,
+    windMs: 4.5,
+    gusty: 0.85,
+    swirl: 0.3,
     bumpAmpM: 0.006,
     bumpFreqRadM: 0.8,
     kind: 'asphalt',
   },
+  /** Давит ровно и долго. */
   field: {
     gripMul: 0.96,
     rollMul: 1.04,
-    crosswindMs: 6.5,
+    windMs: 5.5,
+    gusty: 0.25,
+    swirl: 0.1,
     bumpAmpM: 0.009,
     bumpFreqRadM: 0.9,
     kind: 'asphalt',
   },
+  /** Тихо, зато скользко и неровно. */
   forest: {
-    gripMul: 0.92,
+    gripMul: 0.89,
     rollMul: 1.08,
-    crosswindMs: 1.0,
+    windMs: 1.8,
+    gusty: 0.4,
+    swirl: 0.2,
     bumpAmpM: 0.011,
     bumpFreqRadM: 1.1,
     kind: 'asphalt',
   },
+  /** Крутит: за скалой меняет сторону. */
   mountain: {
     gripMul: 0.98,
     rollMul: 1.06,
-    crosswindMs: 5.0,
+    windMs: 7,
+    gusty: 0.7,
+    swirl: 0.9,
     bumpAmpM: 0.01,
     bumpFreqRadM: 1.2,
     kind: 'asphalt',
   },
+  /** Ровная быстрая дорога, ветер отнимает скорость. */
   mkad: {
     gripMul: 1.04,
     rollMul: 0.94,
-    crosswindMs: 3.0,
+    windMs: 4,
+    gusty: 0.4,
+    swirl: 0.15,
     bumpAmpM: 0.004,
     bumpFreqRadM: 0.5,
     kind: 'highway',
   },
+  /** С воды, волнами. */
   embankment: {
     gripMul: 0.97,
     rollMul: 1.02,
-    crosswindMs: 5.5,
+    windMs: 6,
+    gusty: 0.5,
+    swirl: 0.1,
     bumpAmpM: 0.008,
     bumpFreqRadM: 0.9,
     kind: 'asphalt',
   },
+  /** Сильные порывы над водой и стыки. */
   cable_bridge: {
     gripMul: 0.95,
     rollMul: 1.0,
-    crosswindMs: 10.5,
+    windMs: 11.5,
+    gusty: 0.65,
+    swirl: 0.2,
     bumpAmpM: 0.018,
     bumpFreqRadM: 0.42,
     kind: 'bridge',
   },
+  /** Ветра нет, темно и тесно. */
   tunnel: {
     gripMul: 1.02,
     rollMul: 0.96,
-    crosswindMs: 0.0,
+    windMs: 0,
+    gusty: 0,
+    swirl: 0,
     bumpAmpM: 0.003,
     bumpFreqRadM: 0.4,
     kind: 'tunnel',
   },
 };
 
+/** На столько ветер сильнее в ливень. */
+const RAIN_WIND = 0.35;
+
 const SHOULDER_SURFACE: BiomeSurfaceSpec = {
   gripMul: 0.62,
   rollMul: 3.4,
-  crosswindMs: 0,
+  windMs: 0,
+  gusty: 0,
+  swirl: 0,
   bumpAmpM: 0.032,
   bumpFreqRadM: 2.2,
   kind: 'shoulder',
@@ -115,6 +149,9 @@ export interface WorldContactQuery {
   s: number;
   /** Время симуляции, с (для плавных порывов ветра). */
   time?: number;
+  /** Курс дороги и куда дует ветер, рад (engine/world/wind.ts). По умолчанию дует поперёк, вправо. */
+  heading?: number;
+  windCourse?: number;
   /** Насколько колесо вышло на обочину, 0 (на асфальте) … 1 (полностью на обочине). */
   shoulderFrac?: number;
 }
@@ -125,7 +162,10 @@ export interface WorldContact {
   rollMul: number;
   grade: number;
   curvature: number;
+  /** Боковой ветер: плюс — толкает вправо, м/с. */
   crosswindMs: number;
+  /** Встречный ветер: плюс — в лицо, минус — в спину, м/с. */
+  headwindMs: number;
   bumpAmpM: number;
   bumpFreqRadM: number;
   /** Текущая высота неровности под передним колесом в точке s, м. */
@@ -146,10 +186,11 @@ export function worldContactAt(q: WorldContactQuery, wheelbaseM = 1.38): WorldCo
   let rollMul = lerp(a.rollMul, b.rollMul, t);
   let bumpAmpM = lerp(a.bumpAmpM, b.bumpAmpM, t);
   let bumpFreqRadM = lerp(a.bumpFreqRadM, b.bumpFreqRadM, t);
-  const baseWind = lerp(a.crosswindMs, b.crosswindMs, t);
+  const baseWind = lerp(a.windMs, b.windMs, t);
 
   // Свод защищает от дождя: влажность под колёсами плавно падает до 0 на въезде.
-  const wet = clamp(q.weatherWet, 0, 1) * (1 - clamp(q.roof ?? 0, 0, 1));
+  const open = 1 - clamp(q.roof ?? 0, 0, 1);
+  const wet = clamp(q.weatherWet, 0, 1) * open;
 
   // Обочина: гравий/грунт с резким падением сцепления, ростом сопротивления качению и тряской.
   const sh = clamp(q.shoulderFrac ?? 0, 0, 1);
@@ -160,10 +201,12 @@ export function worldContactAt(q: WorldContactQuery, wheelbaseM = 1.38): WorldCo
     bumpFreqRadM = lerp(bumpFreqRadM, SHOULDER_SURFACE.bumpFreqRadM, sh);
   }
 
-  // Плавные порывы бокового ветра (зависит от места и времени, без резких рывков).
+  // Под сводом ветра нет, в дождь он сильнее.
   const time = q.time ?? 0;
-  const gust = 0.55 + 0.45 * Math.sin(q.s * 0.017 + time * 0.45);
-  const crosswindMs = baseWind * gust;
+  const gust = windGust(lerp(a.gusty, b.gusty, t), q.s, time);
+  const windMs = baseWind * open * (1 + RAIN_WIND * wet) * gust;
+  const course = (q.windCourse ?? Math.PI / 2) + lerp(a.swirl, b.swirl, t) * windSwirl(q.s, time);
+  const wind = windOnRoad(windMs, course, q.heading ?? 0);
 
   // Детерминированные неровности / стыки моста по продольной координате s.
   const bumpAt = (pos: number) =>
@@ -176,7 +219,8 @@ export function worldContactAt(q: WorldContactQuery, wheelbaseM = 1.38): WorldCo
     rollMul,
     grade: clamp(Number.isFinite(q.grade) ? q.grade : 0, -0.35, 0.35),
     curvature: Number.isFinite(q.curvature) ? q.curvature : 0,
-    crosswindMs,
+    crosswindMs: wind.sideMs,
+    headwindMs: wind.headMs,
     bumpAmpM,
     bumpFreqRadM,
     frontBumpM: bumpAt(q.s),

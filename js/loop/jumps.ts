@@ -1,8 +1,8 @@
 /* =========================================================================
  * ЦИКЛ: ТРАМПЛИНЫ И ПРЫЖКИ В ЗАЕЗДЕ
  * -------------------------------------------------------------------------
- * Взлёт с трамплина (от 60 км/ч), живая строка бонуса в полёте и посадка:
- * мягкая даёт полный бонус, жёсткая режет скорость и раскачивает байк.
+ * Взлёт с трамплина, живая строка бонуса в полёте и посадка: ровная хранит
+ * скорость и платит больше, жёсткая режет скорость и раскачивает байк.
  * Сальто крутит игрок (engine/ride/flight.ts); посадка на голову — авария.
  * ========================================================================= */
 
@@ -10,12 +10,13 @@ import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
 import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { meters, rubles } from '../engine/economy/money.js';
-import { flipBonus, flipsOf, judgeLanding, offWheels, stepFlight } from '../engine/ride/flight.js';
-import { jumpLaunchVy, rampUnderBike, stepGroundedPose } from '../engine/ride/jump.js';
-import { HARD_LANDING_WOBBLE, hardLandingSpeed, jumpBonus } from '../engine/ride/rules.js';
+import { flipBonus, flipsOf, judgeLanding, offWheels, stepFlight, touchdownOf } from '../engine/ride/flight.js';
+import { jumpLaunchVy, LAUNCH_MIN_KMH, rampPitch, rampUnderBike, stepGroundedPose } from '../engine/ride/jump.js';
+import { jumpBonus } from '../engine/ride/rules.js';
 import { STUNT } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
+import { buzz } from '../haptics.js';
 import { t } from '../i18n/index.js';
 import { track } from '../playerStats.js';
 import { noteJump } from '../runStats.js';
@@ -23,25 +24,32 @@ import { G } from '../state.js';
 import { rampsPool } from '../structures.js';
 import { crashGame } from '../ui/runEnd.js';
 import { hintTrick } from './hints.js';
+import { motion } from './state.js';
 
 const $ = G.$;
+/** Короче этого прыжок не считается и не хвалится, м. */
+const MIN_JUMP_M = 16;
+/** Подсказка о сальто — когда на него хватит высоты, км/ч. */
+const FLIP_HINT_KMH = 100;
 /** Столько скорости остаётся после посадки на голову, поверх потери за жёсткую. */
 const SAVED_LANDING_KEEP = 0.7;
 /** Последний текст строки «Машин · Дист · бонус», чтобы не трогать DOM каждый кадр. */
 let jumpLineShown = '';
+/** Угол настила, на котором байк стоял последним. */
+let deckPitch = 0;
 
 function landingName({ how, flips }: ReturnType<typeof judgeLanding>): string {
   if (how === 'hard' || how === 'crash') return `${t('feedHardLanding')} ·`;
-  if (flips === 0) return t('feedJump');
+  if (flips === 0) return how === 'perfect' ? `${t('feedJump')}, ${t('feedClean')} ·` : t('feedJump');
   const name = `${t('feedFlip').toLowerCase()}${flips > 1 ? ` ×${flips}` : ''}`;
   return how === 'perfect' ? `${name}, ${t('feedClean')} ·` : `${name} ·`;
 }
 
-function finishJumpLanding(impactVy = -4): void {
+function finishJumpLanding(impact: number): void {
   endSlowMo();
   playSfx('jump_land');
   const jumpDist = Math.max(0, G.playerS - G.jumpState.startS);
-  const landing = judgeLanding(G.jumpState.pitch, G.jumpState.flipping);
+  const landing = judgeLanding(G.jumpState.pitch, G.jumpState.flipping, impact);
   const headFirst = landing.how === 'crash';
   if (headFirst && G.stunt.shakenS > 0) {
     $('jump-live').hidden = true;
@@ -56,19 +64,20 @@ function finishJumpLanding(impactVy = -4): void {
   }
   const hardPitch = landing.how === 'hard' || headFirst;
   const flips = headFirst ? 0 : landing.flips;
-  if (!hardPitch) noteJump();
-  G.suspension = impulseLanding(G.suspension, impactVy, hardPitch);
+  if (!hardPitch && jumpDist > MIN_JUMP_M) noteJump();
+  G.suspension = impulseLanding(G.suspension, impact, hardPitch, offWheels(G.jumpState.pitch));
+  const { keep, settleS, wobbleS } = touchdownOf(landing, impact, G.lateralVelocity);
+  G.speed *= keep;
+  motion.settleS = settleS;
+  G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, wobbleS);
+  if (hardPitch) buzz(45);
+  else buzz(landing.how === 'perfect' ? [10, 30, 10] : 14);
 
   track('flips', flips);
 
-  if (G.jumpState.carsJumped > 0 || jumpDist > 16 || flips > 0 || hardPitch) {
+  if (G.jumpState.carsJumped > 0 || jumpDist > MIN_JUMP_M || flips > 0 || hardPitch) {
     const count = G.jumpState.carsJumped;
-    const totalBonus = jumpBonus(count, jumpDist, !hardPitch) + flipBonus(landing);
-
-    if (hardPitch) {
-      G.speed = hardLandingSpeed(G.speed);
-      G.jumpState.wobbleTimer = HARD_LANDING_WOBBLE;
-    }
+    const totalBonus = jumpBonus(count, jumpDist, !hardPitch, landing.how === 'perfect') + flipBonus(landing);
 
     G.score += totalBonus;
 
@@ -97,8 +106,7 @@ function finishJumpLanding(impactVy = -4): void {
 }
 
 /**
- * Трамплины под байком за шаг prevS → playerS. На скорости выше 60 км/ч
- * въезд на кромку запускает прыжок. Возвращает высоту настила под колёсами.
+ * Трамплины под байком за шаг prevS → playerS. Въезд на кромку запускает прыжок. Возвращает высоту настила под колёсами.
  */
 export function rideRamps(prevS: number, bike: BikeStats): number {
   let surfaceRampHeight = 0;
@@ -116,16 +124,17 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
       });
     if (contact) {
       surfaceRampHeight = contact.height;
+      deckPitch = rampPitch(ramp);
 
-      if (contact.launch && !ramp.triggeredThisPass && G.speed > 60) {
+      if (contact.launch && !ramp.triggeredThisPass && G.speed > LAUNCH_MIN_KMH) {
         ramp.triggeredThisPass = true;
         G.jumpState.airborne = true;
         G.jumpState.height = surfaceRampHeight + 0.08;
-        G.jumpState.vy = jumpLaunchVy(G.speed, bike.massFactor);
-        G.jumpState.pitch = 0.2;
+        G.jumpState.vy = jumpLaunchVy(G.speed, rampPitch(ramp), bike.massFactor);
+        G.jumpState.pitch = rampPitch(ramp);
         G.jumpState.spin = 0;
         G.jumpState.flipping = false;
-        hintTrick('flip');
+        if (G.speed > FLIP_HINT_KMH) hintTrick('flip');
         G.jumpState.startS = G.playerS;
         G.jumpState.carsJumped = 0;
         G.jumpState.liveBonus = 0;
@@ -142,10 +151,10 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
 }
 
 /** Полёт (с бонусом в живой строке и посадкой) или посадка на дорогу/настил. */
-export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
+export function stepAirOrGround(dt: number, surfaceRampHeight: number, roadUp: number): void {
   if (G.jumpState.airborne) {
     const preVy = G.jumpState.vy;
-    const air = stepFlight(G.jumpState, dt, G.keys.gas, G.keys.brake, G.stunt.flip);
+    const air = stepFlight(G.jumpState, dt, G.keys.gas, G.keys.brake, G.stunt.flip, roadUp);
     G.jumpState.vy = air.vy;
     G.jumpState.height = air.height;
     G.jumpState.pitch = air.pitch;
@@ -153,7 +162,7 @@ export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
     G.jumpState.flipping = air.flipping;
 
     if (air.landed) {
-      finishJumpLanding(preVy);
+      finishJumpLanding(Math.max(0, -preVy));
     } else {
       const jumpDistNow = Math.max(0, G.playerS - G.jumpState.startS);
       const count = G.jumpState.carsJumped;
@@ -166,7 +175,7 @@ export function stepAirOrGround(dt: number, surfaceRampHeight: number): void {
       }
     }
   } else {
-    const pose = stepGroundedPose(G.jumpState, dt, surfaceRampHeight, G.accelPitchOffset);
+    const pose = stepGroundedPose(G.jumpState, dt, surfaceRampHeight, deckPitch, G.accelPitchOffset);
     G.jumpState.height = pose.height;
     G.jumpState.pitch = pose.pitch;
   }

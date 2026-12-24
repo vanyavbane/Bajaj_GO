@@ -11,7 +11,7 @@ import { playSfx } from '../audio/sfx.js';
 import { dropBody, type FallenBody, stepFallen } from '../crash/fallenBody.js';
 import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
-import { fxRandom } from '../engine/random.js';
+import { runStream } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import { type GroundContact, hitWall } from '../engine/ride/ragdoll.js';
 import type { Road } from '../engine/road/road.js';
@@ -20,6 +20,9 @@ import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/tr
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
 import { G } from '../state.js';
+
+/** Куда отлетит сбитый: он остаётся на дороге, поэтому бросок принадлежит заезду. */
+const motoCrashRandom = runStream('motoCrash');
 
 const CAR_NEAR_M = 14;
 const SHOULDER_LIMIT_M = 2.6;
@@ -58,8 +61,8 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
   const dfx = pose.fx * flow;
   const dfz = pose.fz * flow;
   const speed = Math.max(7, worldMeters(Math.max(car.speedKmh, 30), 1));
-  const side = fxRandom() < 0.5 ? -1 : 1;
-  const jitter = () => fxRandom() - 0.5;
+  const side = motoCrashRandom() < 0.5 ? -1 : 1;
+  const jitter = () => motoCrashRandom() - 0.5;
   const actorOf = (fallen: FallenBody): FallenActor => ({
     ...fallen,
     roadS: car.roadS,
@@ -88,9 +91,9 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
       0.92,
       MOTO_RIDER_SPEC,
       {
-        x: dfx * speed * 0.88 + pose.rx * side * (1.8 + fxRandom() * 1.6),
+        x: dfx * speed * 0.88 + pose.rx * side * (1.8 + motoCrashRandom() * 1.6),
         y: 2.3 + Math.min(2.6, speed * 0.06),
-        z: dfz * speed * 0.88 + pose.rz * side * (1.8 + fxRandom() * 1.6),
+        z: dfz * speed * 0.88 + pose.rz * side * (1.8 + motoCrashRandom() * 1.6),
       },
       { x: dfz * speed * 0.16, y: jitter() * 5.5, z: -dfx * speed * 0.16 }
     )

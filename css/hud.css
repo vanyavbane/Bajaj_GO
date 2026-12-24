@@ -967,6 +967,14 @@
   fill: var(--mood);
   transform: rotate(var(--going, 0deg)) scaleY(var(--thrust, 1));
 }
+/* Откуда дует ветер. */
+.stick-feel .feel-wind {
+  stroke: var(--bf-text);
+  stroke-width: 4;
+  opacity: var(--wind-force, 0);
+  transform: rotate(var(--wind, 0deg));
+  transform-origin: 100px 100px;
+}
 .stick-feel .feel-catch {
   stroke: var(--bf-danger);
   stroke-width: 6;

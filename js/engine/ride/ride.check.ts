@@ -10,7 +10,7 @@ import type { CarContact } from '../traffic/contact.ts';
 import { classifyCarContact } from '../traffic/contact.ts';
 import { stepSpeed, velocityYaw, worldMeters } from './bike.ts';
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
-import { distancePoints, hardLandingSpeed, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
+import { distancePoints, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
 import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
 import type { SteerBody, SteerSpec } from './steer.ts';
 import { stepSteer } from './steer.ts';
@@ -280,7 +280,7 @@ const DT = 1 / 60;
   assert(jumpBonus(2, 30, true) > jumpBonus(2, 30, false), 'мягкая посадка выгоднее жёсткой');
   assert(jumpBonus(0, 10, true) === 0, 'короткий прыжок без машин — без бонуса');
   assert(jumpBonus(3, 12, false) === 3 * 25 * 2, 'три машины — двойной множитель');
-  assert(hardLandingSpeed(100) < 100, 'жёсткая посадка режет скорость');
+  assert(jumpBonus(1, 40, true, true) > jumpBonus(1, 40, true), 'ровная посадка дороже мягкой');
   assert(creditRun(1234.9) === 493 && creditRun(0) === 0, 'в банк — 0.4 ₽ за очко, вниз до рубля');
   assert(
     latePenalty(50, 1000) === 50 && latePenalty(10000, 200) === 100,

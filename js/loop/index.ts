@@ -58,7 +58,7 @@ import { updateWeather } from '../weather.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
 import { simulateRun } from './ride.js';
-import { riderDirection, setFrameStats } from './state.js';
+import { motion, riderDirection, setFrameStats } from './state.js';
 
 function updateHud(now: number): void {
   const activeMult = oncomingMultiplier(riderDirection());
@@ -156,12 +156,13 @@ function frame(now: number, realDt: number, draw: boolean): void {
 
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
   // и падают при переключении. Пеший вариант её вообще не использует.
-  G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt);
+  const freeRev = G.jumpState.airborne ? (driveWish().gas ? 'gas' : 'idle') : undefined;
+  G.gearbox = isWalker ? initialGearboxState() : stepGearbox(G.gearbox, G.speed, effStats.maxSpeed, realDt, freeRev);
 
   const riding = G.started && !G.ended;
   setRideSound(riding);
   updateRunSound({
-    speed: G.speed,
+    airKmh: G.speed + (motion.worldContact?.headwindMs ?? 0) * 3.6,
     gas: riding && driveWish().gas,
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,
