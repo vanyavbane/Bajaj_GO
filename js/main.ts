@@ -1,4 +1,5 @@
 import { fontsReady } from '@bajajgo/design';
+import { initI18n } from './i18n/index.js';
 import { runSaveMigrations } from './storage.js';
 import { initAdManager } from './ads/index.js';
 import { initAudio } from './audio/index.js';
@@ -48,6 +49,7 @@ import { initRoadReflection } from './roadReflection.js';
 function boot(): void {
   // Сохранение приводится к текущей версии до того, как модули его прочтут.
   runSaveMigrations();
+  initI18n();
   // AudioManager ленив: слушатели жестов вешаются до инициализации остальных систем.
   initAudio();
   initGraphics();

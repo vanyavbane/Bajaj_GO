@@ -11,6 +11,7 @@
  * ========================================================================= */
 import { type Html, type PageOptions, nothing, page, render } from '@bajajgo/design';
 import type { ScreenId } from '../game-state.d.ts';
+import { onLocaleChange } from '../i18n/index.js';
 import { G } from '../state.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
@@ -25,6 +26,16 @@ interface ShowScreenOptions {
 
 let back: (() => void) | undefined;
 let refresh: (() => void) | undefined;
+let redraw: (() => void) | undefined;
+
+onLocaleChange(() => {
+  if (G.currentScreen !== 'playing') redraw?.();
+});
+
+/** Регистрирует перерисовку текущего экрана при смене языка. */
+export function registerScreenRedraw(fn: () => void): void {
+  redraw = fn;
+}
 
 export function enterScreen(id: ScreenId, onBack?: () => void): void {
   G.currentScreen = id;
@@ -59,6 +70,7 @@ export function showPage(id: ScreenId, { onRefresh, ...options }: PageOptions & 
 
 /** Убирает экран: дальше идёт заезд. */
 export function hideScreen(): void {
+  redraw = undefined;
   enterScreen('playing');
   const overlay = G.$('overlay');
   overlay.style.display = 'none';

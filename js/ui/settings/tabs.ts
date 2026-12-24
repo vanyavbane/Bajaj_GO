@@ -15,7 +15,7 @@ import { bodycamSettings } from '../../render/graphicsState.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 
-export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound';
+export type SettingsTab = 'graphics' | 'lighting' | 'camera' | 'controls' | 'sound' | 'language';
 
 type GfxControl =
   | { kind: 'choice'; key: keyof GraphicsSettings; label: string; options: [string | number | boolean, string][] }

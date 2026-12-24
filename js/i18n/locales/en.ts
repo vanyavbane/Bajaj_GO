@@ -358,7 +358,7 @@ export const en: Dict = {
   achMountaineerDesc: 'Distance ridden in the "Mountains" biome.',
   achMkadWarrior: 'MKAD Warrior',
   achMkadWarriorDesc: 'Distance ridden in the "MKAD" biome.',
-  achSpeedDemon: 'Damn, I\'m Second',
+  achSpeedDemon: "Damn, I'm Second",
   achSpeedDemonDesc: 'Top speed reached on any motorcycle.',
   achLeftTurner: 'Wayfinder',
   achLeftTurnerDesc: 'Took the exit onto another highway at an interchange.',

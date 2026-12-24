@@ -5,8 +5,11 @@
  * effects.ts.
  * ========================================================================= */
 import { tabs } from '@bajajgo/design';
+import { setControlNotice } from '../../controls/state.js';
+import { t } from '../../i18n/index.js';
 import { G } from '../../state.js';
-import { showPage } from '../screen.js';
+import { registerScreenRedraw, showPage } from '../screen.js';
+import { languageTab } from './language.js';
 import {
   type SettingsTab,
   type TabActions,
@@ -16,15 +19,6 @@ import {
   lightingTab,
   soundTab,
 } from './tabs.js';
-import { setControlNotice } from '../../controls/state.js';
-
-const TAB_ITEMS: [SettingsTab, string][] = [
-  ['graphics', 'Графика'],
-  ['lighting', 'Освещение'],
-  ['camera', 'Вид камеры'],
-  ['controls', 'Управление'],
-  ['sound', 'Звук'],
-];
 
 let openTab: SettingsTab = 'graphics';
 
@@ -43,14 +37,23 @@ export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graph
   };
 
   const draw = (): void => {
+    registerScreenRedraw(draw);
+    const tabItems: [SettingsTab, string][] = [
+      ['graphics', t('tabGraphics')],
+      ['lighting', t('tabLighting')],
+      ['camera', t('tabCamera')],
+      ['controls', t('tabControls')],
+      ['sound', t('tabSound')],
+      ['language', t('tabLanguage')],
+    ];
     showPage('settings', {
-      title: 'Настройки',
+      title: t('settings'),
       crumb: origin.crumb,
       onBack: leave,
       onRefresh: () => renderSettings(origin, 'controls'),
       pad: false,
       body: tabs(
-        TAB_ITEMS,
+        tabItems,
         openTab,
         {
           graphics: graphicsTab(actions),
@@ -58,6 +61,7 @@ export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graph
           camera: cameraTab(actions),
           controls: controlsTab(actions),
           sound: soundTab(actions),
+          language: languageTab(),
         },
         (id) => {
           openTab = id;

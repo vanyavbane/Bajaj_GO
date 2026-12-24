@@ -90,8 +90,7 @@ export const hi: Dict = {
   autoQuality: 'ऑटो क्वालिटी: {preset}। मैन्युअल भी चुन सकते हैं।',
   autoPresetCustom: 'कस्टम सेट',
   effectsNote: 'प्रभाव तुरंत लागू होते हैं और ब्राउज़र में सहेजे जाते हैं। Bloom चमकीले स्रोतों पर काम करता है।',
-  hdrPlusPostfxNote:
-    'HDR+, पोस्ट-प्रोसेसिंग और इफ़ेक्ट «रोशनी» टैब में हैं। FPS गिरने पर गेम खुद भारी फ़ीचर कम कर देता है।',
+  hdrPlusPostfxNote: 'HDR+, पोस्ट-प्रोसेसिंग और इफ़ेक्ट «रोशनी» टैब में हैं। FPS गिरने पर गेम खुद भारी फ़ीचर कम कर देता है।',
   planarNote: 'Planar रिफ्लेक्शन केवल High/Ultra पर उपलब्ध हैं (PMREM रिफ्लेक्शन मोड)।',
 
   /* ---------- सेटिंग्स: ग्राफ़िक्स ---------- */
@@ -411,8 +410,7 @@ export const hi: Dict = {
   customStickerCount: 'स्टिकर: <b>{count}</b> / {limit}',
   customStickerSelected: 'चयनित: <b>{name}</b>',
   customStickerSelectHint: 'बाइक पर स्टिकर दबाएँ',
-  customStickerPanelHint:
-    'स्टिकर चुनें — वह बाइक पर दिखाई देगा। फिर माउस या उँगली से उसे खींचकर रखें।',
+  customStickerPanelHint: 'स्टिकर चुनें — वह बाइक पर दिखाई देगा। फिर माउस या उँगली से उसे खींचकर रखें।',
   customRemove: 'हटाएँ',
   customDeselect: 'चयन हटाएँ',
   customStickerLimit: 'सीमा: प्रति बाइक {limit} स्टिकर।',
@@ -470,8 +468,7 @@ export const hi: Dict = {
   stopToken: 'टोकन',
   stopFree: 'मुफ़्त',
   stopBuyShort: 'खरीदें',
-  stopFreeTuningNote:
-    'सीज़न पास से मुफ़्त ट्यूनिंग: {count}। अगली बार लगाने पर पैसे के बजाय टोकन लगेगा।',
+  stopFreeTuningNote: 'सीज़न पास से मुफ़्त ट्यूनिंग: {count}। अगली बार लगाने पर पैसे के बजाय टोकन लगेगा।',
   stopNotEnoughFor: '«{name}» के लिए {amount} की कमी है',
   stopInstalledFree: '«{name}» पास से मुफ़्त लगा दिया गया!',
   stopBoughtAndInstalled: '«{name}» खरीदकर लगा दिया गया!',

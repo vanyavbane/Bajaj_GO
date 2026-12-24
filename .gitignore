@@ -20,6 +20,7 @@ desktop.ini
 # Временное
 *.log
 *.tmp
+.build-temp/
 .tmp-build/
 .tmp-verify/
 .tmp-inspect/

@@ -94,7 +94,8 @@ export const ja: Dict = {
   autoQuality: '自動品質：{preset}。手動でも選択できます。',
   autoPresetCustom: 'カスタム設定',
   effectsNote: 'エフェクトは即時適用され、ブラウザに保存されます。Bloomは明るい光源に作用します。',
-  hdrPlusPostfxNote: 'HDR+、ポストエフェクト、各種効果は「ライティング」タブにあります。FPSが低下すると自動で負荷の高い機能を下げます。',
+  hdrPlusPostfxNote:
+    'HDR+、ポストエフェクト、各種効果は「ライティング」タブにあります。FPSが低下すると自動で負荷の高い機能を下げます。',
   planarNote: 'Planar反射は High/Ultra のみ利用可能です（PMREM反射モード）。',
 
   /* ---------- 設定: グラフィック ---------- */

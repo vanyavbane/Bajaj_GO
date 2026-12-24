@@ -32,8 +32,6 @@ export const LOCALES: readonly LocaleInfo[] = [
   { code: 'ja', flag: '🇯🇵', endonym: '日本語', dir: 'ltr', intl: 'ja-JP' },
 ];
 
-export const LOCALE_CODES = new Set<string>(LOCALES.map((l) => l.code));
-
 export function localeInfo(code: LocaleCode): LocaleInfo {
   return LOCALES.find((l) => l.code === code) ?? LOCALES[0];
 }

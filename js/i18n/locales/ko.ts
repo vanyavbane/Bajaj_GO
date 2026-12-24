@@ -94,7 +94,8 @@ export const ko: Dict = {
   autoQuality: '자동 품질: {preset}. 직접 선택할 수도 있습니다.',
   autoPresetCustom: '사용자 설정',
   effectsNote: '효과는 즉시 적용되며 브라우저에 저장됩니다. Bloom은 밝은 광원에 작동합니다.',
-  hdrPlusPostfxNote: 'HDR+, 후처리 및 효과는 «조명» 탭에 있습니다. FPS가 떨어지면 게임이 자동으로 무거운 기능을 낮춥니다.',
+  hdrPlusPostfxNote:
+    'HDR+, 후처리 및 효과는 «조명» 탭에 있습니다. FPS가 떨어지면 게임이 자동으로 무거운 기능을 낮춥니다.',
   planarNote: 'Planar 반사는 High/Ultra에서만 사용할 수 있습니다(PMREM 반사 모드).',
 
   /* ---------- 설정: 그래픽 ---------- */

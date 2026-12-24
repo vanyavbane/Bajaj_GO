@@ -89,8 +89,10 @@ export const es: Dict = {
   customPreset: 'Ajustes personalizados',
   autoQuality: 'Calidad automática: {preset}. Puedes elegirla manualmente.',
   autoPresetCustom: 'ajustes personalizados',
-  effectsNote: 'Los efectos se aplican al instante y se guardan en el navegador. El bloom actúa sobre las fuentes de luz brillantes.',
-  hdrPlusPostfxNote: 'HDR+, postprocesado y efectos están en la pestaña «Iluminación». Si bajan los FPS, el juego reduce automáticamente las opciones más pesadas.',
+  effectsNote:
+    'Los efectos se aplican al instante y se guardan en el navegador. El bloom actúa sobre las fuentes de luz brillantes.',
+  hdrPlusPostfxNote:
+    'HDR+, postprocesado y efectos están en la pestaña «Iluminación». Si bajan los FPS, el juego reduce automáticamente las opciones más pesadas.',
   planarNote: 'Los reflejos planares solo están disponibles en High/Ultra (modo de reflejos PMREM).',
 
   /* ---------- ajustes: gráficos ---------- */
@@ -218,7 +220,8 @@ export const es: Dict = {
   sndMaster: 'Volumen maestro',
   sndMasterHint: 'Silencia todo el sonido sin restablecer los deslizadores.',
   sndReset: 'RESTABLECER VALORES PREDETERMINADOS',
-  langNote: 'El idioma se aplica de inmediato al menú, los ajustes y el HUD. El hebreo se muestra de derecha a izquierda.',
+  langNote:
+    'El idioma se aplica de inmediato al menú, los ajustes y el HUD. El hebreo se muestra de derecha a izquierda.',
   langActive: 'Idioma activo',
 
   /* ---------- HUD: marcado estático ---------- */
@@ -468,7 +471,8 @@ export const es: Dict = {
   stopToken: 'Token',
   stopFree: 'Gratis',
   stopBuyShort: 'Comprar',
-  stopFreeTuningNote: 'Tuning gratis del pase de temporada: {count}. La próxima instalación consumirá un token en lugar de dinero.',
+  stopFreeTuningNote:
+    'Tuning gratis del pase de temporada: {count}. La próxima instalación consumirá un token en lugar de dinero.',
   stopNotEnoughFor: 'Te faltan {amount} para «{name}»',
   stopInstalledFree: '¡«{name}» instalado gratis con el pase!',
   stopBoughtAndInstalled: '¡«{name}» comprado e instalado!',

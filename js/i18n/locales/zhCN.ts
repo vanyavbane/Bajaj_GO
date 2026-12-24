@@ -72,8 +72,7 @@ export const zhCN: Dict = {
   seasonReset: '重置：<b>{label}</b>',
   seasonFreeTuning: '次免费改装',
   seasonTowTokens: '张拖车券',
-  seasonNote:
-    '点击奖励即可领取。每个等级都需从零单独累计。贴纸、免费改装和拖车券永久保留，即使月度重置也不会消失。',
+  seasonNote: '点击奖励即可领取。每个等级都需从零单独累计。贴纸、免费改装和拖车券永久保留，即使月度重置也不会消失。',
   routeOr: '或',
   routeTemplate: '{here} → {next} · {dist} 公里',
   routeDifficulty: '{short}（难度 {difficulty}% · {tier}）',
