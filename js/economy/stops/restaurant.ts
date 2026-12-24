@@ -6,7 +6,7 @@
  * и когда пакет отдан.
  * ========================================================================= */
 import * as THREE from 'three';
-import { fxRandom } from '../../engine/random.js';
+import { oneOf } from '../../i18n/lines.js';
 import { mergeStatic } from '../../mergeStatic.js';
 import { createSpeechBubble, hush, type SpeechBubble, speak, stepBubble } from '../../render/speechBubble.js';
 
@@ -19,26 +19,6 @@ export interface Restaurant {
   bag: THREE.Object3D;
   bubble: SpeechBubble;
 }
-
-const CALL_LINES = [
-  'Эй, горячий заказ!',
-  'Хватай на ходу, брат!',
-  'Пицца стынет, газуй!',
-  'Готово! Лови пакет!',
-  'Курьер, забирай скорее!',
-  'С пылу с жару, лови!',
-  'Без остановки, хватай!',
-  'Заказ горит, налетай!',
-] as const;
-
-const GRAB_LINES = [
-  'Жми на газ!',
-  'Только не урони!',
-  'Клиент ждёт, лети!',
-  'Удачи на трассе!',
-  'Красава, жги!',
-  'Давай, по газам!',
-] as const;
 
 const CALL_S = 3.6;
 const GRAB_S = 2.4;
@@ -187,12 +167,10 @@ export function dressRestaurant(place: Restaurant, color: number | null): void {
   place.uniformMat.color.setHex(color);
 }
 
-const oneOf = (lines: readonly string[]): string => lines[Math.floor(fxRandom() * lines.length)]!;
-
 /** Курьер забрал пакет. */
 export function giveBag(place: Restaurant): void {
   place.bag.visible = false;
-  speak(place.bubble, oneOf(GRAB_LINES), GRAB_S, LOOK);
+  speak(place.bubble, oneOf('sayGrab'), GRAB_S, LOOK);
 }
 
 /** Кадр работника. `calling` — курьер подъезжает и свободен. */
@@ -204,6 +182,6 @@ export function stepRestaurant(
   const { amp, rate } = place.bag.visible ? WAVE.waiting : WAVE.served;
   place.arm.rotation.x = -0.35 + Math.sin(timeS * rate + phase) * amp;
   place.arm.rotation.z = Math.cos(timeS * rate * 0.6 + phase) * 0.14;
-  if (calling && place.bubble.life <= 0) speak(place.bubble, oneOf(CALL_LINES), CALL_S, LOOK);
+  if (calling && place.bubble.life <= 0) speak(place.bubble, oneOf('sayCall'), CALL_S, LOOK);
   stepBubble(place.bubble, dt, eye);
 }

@@ -5,6 +5,7 @@ import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { t } from '../i18n/index.js';
 import { rich } from '../i18n/rich.js';
+import { bikeName } from '../i18n/world.js';
 import { bikeCockpitGroup } from '../models/cockpit/bikes.js';
 import { riderPivot } from '../models/cockpit/index.js';
 import { quteCockpitGroup } from '../models/cockpit/qute.js';
@@ -131,7 +132,7 @@ function drawCameraSettings(status = ''): void {
     camProfiles[b.id] = { fov: draftCamFov, height: draftCamHeight };
     saveCamProfiles();
     applyCamProfileToCamera(b);
-    drawCameraSettings(t('camSaved', { name: b.name }));
+    drawCameraSettings(t('camSaved', { name: bikeName(b) }));
   };
   const reset = () => {
     delete camProfiles[b.id];
@@ -146,7 +147,7 @@ function drawCameraSettings(status = ''): void {
   showPage('camsettings', {
     title: t('camTitle'),
     onBack: leaveCameraSettings,
-    note: rich('camProfile', { name: b.name }),
+    note: rich('camProfile', { name: bikeName(b) }),
     actions: [
       button({ icon: 'arrow-counterclockwise', label: t('camDefault'), onClick: reset }),
       button({ variant: 'primary', icon: 'check-lg', label: t('camApply'), onClick: apply }),

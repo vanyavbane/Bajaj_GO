@@ -7,19 +7,21 @@
  * ========================================================================= */
 import { fxRandom } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import type { Key } from '../i18n/index.js';
+import { oneOf } from '../i18n/lines.js';
 import { createSpeechBubble, hush, type SpeechBubble, speak, stepBubble } from '../render/speechBubble.js';
 import { G } from '../state.js';
 
 const LINES = {
-  door: ['Щас, выйду!', 'Чё встали?!', 'Э, земляк!', 'Воздухом подышу', 'Кто сигналил?'],
-  doorHit: ['Моя дверь!', 'Глаза разуй!', 'Кто платить будет?'],
-  trash: ['Лови!', 'Урны нет, извини', 'Подержи-ка'],
-  kettlebell: ['Качайся, брат!', 'Держи пятнашку!'],
-  hitKettlebell: ['Гиря?! Серьёзно?!', 'Моя машина!', 'Кто кинул?!', 'А если бы в голову?!'],
-  hitTrash: ['Фу, что это?!', 'Свинья!', 'Я только помыл!'],
-  close: ['Куда прёшь?!', 'Э, аккуратней!', 'Зеркала купи!', 'Бессмертный?', 'Самокатчик!'],
-  beam: ['Да вижу я, вижу!', 'Сам себе моргни!', 'Уступаю, уступаю'],
-} as const;
+  door: 'sayDoor',
+  doorHit: 'sayDoorHit',
+  trash: 'sayTrash',
+  kettlebell: 'sayKettlebell',
+  hitKettlebell: 'sayHitKettlebell',
+  hitTrash: 'sayHitTrash',
+  close: 'sayClose',
+  beam: 'sayBeam',
+} as const satisfies Record<string, Key>;
 type Topic = keyof typeof LINES;
 
 const BUBBLES = 4;
@@ -47,10 +49,9 @@ function freeBubble(): DriverBubble {
 export function say(car: TrafficCar, topic: Topic): void {
   if (bubbles.some((bubble) => bubble.car === car)) return;
   if (topic === 'close' && fxRandom() > CLOSE_CHANCE) return;
-  const lines = LINES[topic];
   const bubble = freeBubble();
   bubble.car = car;
-  speak(bubble, lines[Math.floor(fxRandom() * lines.length)]!, LIFE_S, LOOK);
+  speak(bubble, oneOf(LINES[topic]), LIFE_S, LOOK);
 }
 
 function silence(bubble: DriverBubble): void {

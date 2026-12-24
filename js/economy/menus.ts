@@ -23,6 +23,7 @@ import { releaseAll } from '../controls/held.js';
 import { meters, rubles, shortfall } from '../engine/economy/money.js';
 import type { BikeStats, TuningUpgrade } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
+import { bikeName } from '../i18n/world.js';
 import { track } from '../playerStats.js';
 import { consumeFreeTuningToken, consumeTowToken, getFreeTuningTokens, getTowTokens } from '../seasonPass.js';
 import { G } from '../state.js';
@@ -208,7 +209,7 @@ function renderServiceMenu(message = ''): void {
   openModal(
     sheet({
       title: t('stopSto'),
-      kicker: t('stopStoExit', { bike: bike.name }),
+      kicker: t('stopStoExit', { bike: bikeName(bike) }),
       icon: 'wrench',
       aside: bank(),
       body: [message ? callout(message, 'ok') : '', html`<ul class="ds-meters">${list}</ul>`],
@@ -256,9 +257,9 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
     return actionRow({
       on: installed,
       icon: upg.icon,
-      title: upg.shortName || upg.name,
-      sub: upg.effectShort || upg.effectLabel,
-      hint: upg.desc,
+      title: t(upg.name),
+      sub: upgradeEffect(upg),
+      hint: t(upg.desc),
       side,
       action,
     });
@@ -267,7 +268,7 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
   openModal(
     sheet({
       title: t('stopTuningTitle'),
-      kicker: t('stopTuningExit', { bike: bike.name, speed: eff.maxSpeed }),
+      kicker: t('stopTuningExit', { bike: bikeName(bike), speed: eff.maxSpeed }),
       icon: 'tools',
       aside: bank(),
       body: [
@@ -281,18 +282,25 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
   );
 }
 
+function upgradeEffect({ speedBonus, accelMult, brakeMult }: TuningUpgrade): string {
+  const percent = (part: number) => ({ n: Math.round(part * 100) });
+  if (accelMult) return t('upgAccel', percent(accelMult));
+  if (brakeMult) return t('upgBraking', percent(brakeMult));
+  return `${speedBonus < 0 ? '−' : '+'}${Math.abs(speedBonus)} ${t('unitKmh')}`;
+}
+
 function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   const bought = purchaseUpgrade(bike, upg, () => getFreeTuningTokens() > 0 && consumeFreeTuningToken());
   if (!bought.ok) {
     renderStopTuning(
-      t('stopNotEnoughFor', { amount: rubles('missing' in bought ? bought.missing : 0), name: upg.shortName }),
+      t('stopNotEnoughFor', { amount: rubles('missing' in bought ? bought.missing : 0), name: t(upg.name) }),
       'err'
     );
     return;
   }
   playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
-  renderStopTuning(t(bought.free ? 'stopInstalledFree' : 'stopBoughtAndInstalled', { name: upg.shortName }));
+  renderStopTuning(t(bought.free ? 'stopInstalledFree' : 'stopBoughtAndInstalled', { name: t(upg.name) }));
 }
 
 function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
@@ -300,5 +308,5 @@ function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   if (!toggled.ok) return;
   playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
-  renderStopTuning(t(toggled.installed ? 'stopPartInstalled' : 'stopPartRemoved', { name: upg.shortName }));
+  renderStopTuning(t(toggled.installed ? 'stopPartInstalled' : 'stopPartRemoved', { name: t(upg.name) }));
 }

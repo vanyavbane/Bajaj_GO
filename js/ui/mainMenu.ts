@@ -5,6 +5,7 @@
  * и настройки. Внизу справа — кнопка с флагом текущего языка (быстрый выбор),
  * камера и полноэкранный режим. Остальные экраны о меню не знают.
  * ========================================================================= */
+
 import { button, chip, type Html, html, hubBike, hubItem, hubScreen, hubStart, iconButton } from '@bajajgo/design';
 import { resetAmbulance } from '../ambulance/index.js';
 import { biomeRouteText } from '../biome.js';
@@ -20,6 +21,7 @@ import { rubles, runDistance } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
 import { formatBuildDate, getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
+import { bikeName } from '../i18n/world.js';
 import { getBikeMileage } from '../mileage.js';
 import { openAchievements } from '../playerStats.js';
 import { graphicsLabel } from '../render/graphicsLabel.js';
@@ -143,7 +145,7 @@ export function renderMainMenu(): void {
       bike: hubBike({
         title: t('chosenBike'),
         change: t('changeBike'),
-        name: b.name,
+        name: bikeName(b),
         linkId: 'mm-change-bike',
         onChange: () => renderShop(renderMainMenu),
         facts: [

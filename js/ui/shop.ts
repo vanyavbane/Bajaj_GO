@@ -16,6 +16,7 @@ import { isWalkerBike, WALKER_ID } from '../engine/ride/walker.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
 import { rich } from '../i18n/rich.js';
+import { bikeName } from '../i18n/world.js';
 import { getBikeMileage } from '../mileage.js';
 import { levelOf, playerStats, track } from '../playerStats.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
@@ -32,7 +33,7 @@ function shopOrder(): BikeStats[] {
   const catalog: readonly BikeStats[] = bikeCatalog;
   const sorted = catalog
     .filter((b) => !b.shopAfter)
-    .sort((a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || a.name.localeCompare(b.name, 'ru'));
+    .sort((a, b) => a.maxSpeed - b.maxSpeed || a.price - b.price || bikeName(a).localeCompare(bikeName(b), 'ru'));
   return sorted.flatMap((b) => [b, ...catalog.filter((x) => x.shopAfter === b.id)]);
 }
 
@@ -81,7 +82,7 @@ function bikeRow(bike: BikeStats, on: boolean, onClick: () => void): Html {
   return selectRow({
     on,
     locked,
-    title: bike.name,
+    title: bikeName(bike),
     sub: `${t(bike.typeLabel)} · ${bike.maxSpeed} ${t('unitKmh')}`,
     side,
     onClick,
@@ -150,7 +151,7 @@ function paintRow(bike: BikeStats, redraw: () => void): Html {
     bike.swatches.map((s) =>
       swatch({
         color: '#' + s.hex.toString(16).padStart(6, '0'),
-        title: s.name,
+        title: t(s.name),
         on: current === s.hex,
         onClick: () => {
           repaintBike(bike.id, s.hex);
@@ -199,10 +200,10 @@ export function renderShop(onBack: () => void): void {
       <ul class="ds-select-list shop-list" aria-label=${t('shopBikesAria')}>${rows}</ul>
       <div class="shop-side">
         <div class="shop-preview-wrap">
-          <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bike.name })}></div>
+          <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bikeName(bike) })}></div>
         </div>
         <div class="shop-model">
-          <div><p class="ds-kicker">${t(bike.typeLabel)}${owned ? ` · ${t('shopInGarage')}` : ''}</p><h3>${bike.name}</h3></div>
+          <div><p class="ds-kicker">${t(bike.typeLabel)}${owned ? ` · ${t('shopInGarage')}` : ''}</p><h3>${bikeName(bike)}</h3></div>
           ${owned ? '' : priceTag(bike, reason !== '', true)}
         </div>
         ${bikeStats(bike, owned)}

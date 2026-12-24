@@ -16,10 +16,21 @@ import { drawStickBase, drawStickKnob } from './stickView.js';
 
 /** Верх экрана занят кнопками HUD. */
 const TOP_BAR_PX = 72;
+/** Ход ручки до упора — доля ширины круга. Размер круга задаёт css/hud.css. */
+const REACH_SHARE = 0.33;
+/** Щелчки пальцу: руль встал в центр и руль упёрся. */
+const CENTER_MS = 6;
+const STOP_MS = 9;
+/** Меньший поворот о возврате в центр не щёлкает: иначе дрожь пальца дребезжит. */
+const TURNED_FROM = 0.2;
 
 const $ = G.$;
 let centerX = 0;
 let centerY = 0;
+let reach = 1;
+/** В какую сторону руль уведён заметно; 0 — ещё не уводили после прошлого щелчка в центре. */
+let turned = 0;
+let atStop = false;
 let lastPedal: StickPedal = 'idle';
 
 const stickReady = (): boolean => G.controlMode === 'stick' && isRiding();
@@ -31,23 +42,38 @@ function grab(target: Element, e: PointerEvent, floating: boolean): void {
   const restY = rest.top + rest.height / 2;
   centerX = floating ? e.clientX : restX;
   centerY = floating ? e.clientY : restY;
+  reach = rest.width * REACH_SHARE;
   drawStickBase(centerX - restX, centerY - restY);
   stick.pointerId = e.pointerId;
   stick.held = true;
   lastPedal = 'idle';
+  turned = 0;
+  atStop = false;
   capture(target, e.pointerId);
   move(e);
+}
+
+function clickSteer(steer: number, stop: boolean): void {
+  if (stop && !atStop) buzz(STOP_MS);
+  atStop = stop;
+  if (turned !== 0 && steer * turned <= 0) {
+    buzz(CENTER_MS);
+    turned = 0;
+  }
+  if (Math.abs(steer) >= TURNED_FROM) turned = Math.sign(steer);
 }
 
 function move(e: PointerEvent): void {
   const { knobX, knobY, steer, pedal, push } = readStick(
     e.clientX - centerX,
     e.clientY - centerY,
+    reach,
     assist.autoGas,
     stick.push
   );
   // Щелчок в пальце: рывок засчитан, второй такой же начнёт трюк.
   if (push === 'up' && stick.push !== 'up') buzz(10);
+  clickSteer(steer, Math.hypot(knobX, knobY) >= reach * 0.99);
   stick.steer = steer;
   stick.push = push;
   if (pedal === 'idle') release('stick');

@@ -15,7 +15,7 @@ import type { TrafficModel } from './engine/world/biomes.js';
 import type { Key } from './i18n/types.js';
 
 export interface ColorSwatch {
-  name: string;
+  name: Key;
   hex: number;
 }
 
@@ -29,7 +29,9 @@ export type HudStyle = 'digital' | 'round';
 
 export interface BikeStats {
   id: string;
+  /** Имя модели — марка, не переводится. На экран — bikeName(). */
   name: string;
+  nameKey?: Key;
   vType: VehicleKind;
   typeLabel: Key;
   maxSpeed: number;
@@ -52,18 +54,13 @@ export interface BikeStats {
 
 export interface TuningUpgrade {
   id: string;
-  name: string;
-  shortName: string;
+  name: Key;
+  desc: Key;
   icon: string;
   basePrice: number;
   speedBonus: number;
   accelMult: number;
   brakeMult: number;
-  effectLabel: string;
-  /** Короткая подпись эффекта для строк интерфейса: «+10 км/ч», «+24% разгон». */
-  effectShort?: string;
-  desc: string;
-  isWarn?: boolean;
 }
 
 export interface EffectiveStats {

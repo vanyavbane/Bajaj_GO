@@ -17,7 +17,7 @@ import {
 } from './engine/economy/seasonPass.js';
 import { emptySeason, SeasonPassSave } from './engine/save/schemas.js';
 import { t } from './i18n/index.js';
-import { getSeasonSticker, SEASON_STICKER_IDS } from './seasonCosmetics.js';
+import { SEASON_STICKER_IDS } from './seasonCosmetics.js';
 import { readSave, writeJsonStorage } from './storage.js';
 import { showToast } from './ui/toast.js';
 import { earn } from './wallet.js';
@@ -26,7 +26,7 @@ const STORE_KEY = 'bajajGO_seasonPass';
 /** Наклейка из награды уже есть (год прошёл, таблица повторилась): взамен деньги. */
 const REPEAT_STICKER_PAY = 100;
 
-const REWARDS = buildSeasonPassRewards(SEASON_STICKER_IDS, (id) => getSeasonSticker(id)?.name ?? id);
+const REWARDS = buildSeasonPassRewards(SEASON_STICKER_IDS);
 
 let state = emptySeason();
 

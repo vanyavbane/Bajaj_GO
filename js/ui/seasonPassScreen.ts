@@ -6,6 +6,7 @@
  * ========================================================================= */
 
 import { chip, type Html, html, icon, nothing, tag } from '@bajajgo/design';
+import { stickerName } from '../customization/catalog.js';
 import { stickerDataUrl } from '../customization/textures.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../engine/economy/seasonPass.js';
 import { getLocale, localeInfo, t } from '../i18n/index.js';
 import { rich } from '../i18n/rich.js';
+import { getSeasonSticker } from '../seasonCosmetics.js';
 import { claimSeasonReward, getSeasonPass } from '../seasonPass.js';
 import { showPage } from './screen.js';
 
@@ -41,7 +43,7 @@ function rewardItem(item: SeasonRewardItem): Html {
   const src = stickerDataUrl(item.id, 64);
   return html`<span class="sp-reward is-sticker">
     ${src ? html`<img src=${src} alt="" />` : ''}
-    <span class="sp-reward-body"><b>${item.name}</b><small>${t('sticker')}</small></span>
+    <span class="sp-reward-body"><b>${stickerName(getSeasonSticker(item.id)!)}</b><small>${t('sticker')}</small></span>
   </span>`;
 }
 
