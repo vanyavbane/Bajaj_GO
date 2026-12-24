@@ -36,6 +36,16 @@ function setVar(base: HTMLElement, name: string, value: string): void {
   base.style.setProperty(name, value);
 }
 
+const WIND_FULL_MS = 9;
+
+/** Шевроны в круге стоят с той стороны, откуда дует ветер, и тем ярче, чем он сильнее. */
+export function drawStickWind(headMs: number, sideMs: number): void {
+  const base = el('stick-base');
+  if (!base) return;
+  setVar(base, '--wind', `${Math.round((Math.atan2(-sideMs, headMs) * 180) / Math.PI)}deg`);
+  setVar(base, '--wind-force', Math.min(1, Math.hypot(headMs, sideMs) / WIND_FULL_MS).toFixed(2));
+}
+
 /** Веер над стиком: белая метка на краю — куда просит игрок, стрелка — куда едет байк. Дуга — запас сцепления. */
 export function drawStickFeel(wish: number, { going, thrust, load, mood, catchTo }: Feel): void {
   const base = el('stick-base');

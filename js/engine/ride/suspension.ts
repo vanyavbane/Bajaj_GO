@@ -38,9 +38,15 @@ export interface SuspensionSpec {
   rearBumpM?: number;
   /** Боковое ускорение в повороте, м/с² (поджимает подвеску в дуге). */
   latAccel?: number;
+  /** Вес на колёсах (load.ts): на гребне подвеска разжимается, в ложбине садится. */
+  load?: number;
 }
 
 export const STATIC_SAG = 0.22;
+/** Быстрее этого шасси не ходит, м/с: дальше пробой. */
+const MAX_HEAVE_VEL = 4;
+/** Двойной вес сажает байк на столько, м. */
+const LOAD_SQUAT_M = 0.07;
 
 export function initialSuspensionState(): SuspensionState {
   return {
@@ -55,18 +61,19 @@ export function initialSuspensionState(): SuspensionState {
 }
 
 /**
- * Удар при приземлении с трамплина: сжимает подвеску пропорционально
- * вертикальной скорости посадки.
+ * Удар при приземлении: сжимает подвеску пропорционально вертикальной скорости.
+ * `pitch` — наклон в момент касания: на нос — клюёт вилка, на заднее колесо — удар мягче.
  */
 export function impulseLanding(
   prev: SuspensionState | null | undefined,
   impactVy: number,
-  hard: boolean
+  hard: boolean,
+  pitch = 0
 ): SuspensionState {
   const s = prev ? { ...prev } : initialSuspensionState();
-  const mag = clamp(Math.abs(impactVy) * (hard ? 0.22 : 0.14), 0.35, 1.85);
+  const mag = clamp(Math.abs(impactVy) * (hard ? 0.3 : 0.24), 0.35, MAX_HEAVE_VEL);
   s.heaveVel -= mag;
-  s.pitchVel -= mag * (hard ? 0.9 : 0.45);
+  s.pitchVel -= mag * clamp(0.35 - pitch * 1.4, 0.1, 0.9);
   s.frontComp = clamp(s.frontComp + mag * 0.45, 0, 1);
   s.rearComp = clamp(s.rearComp + mag * 0.4, 0, 1);
   return s;
@@ -112,8 +119,10 @@ export function stepSuspension(
 
   const { profile } = spec;
   // Вертикальная пружина + демпфер из профиля шасси (мото мягче, авто жёстче).
-  const heaveAcc = -profile.suspStiffness * (s.heave - (worldHeave - cornerSquat)) - profile.suspDamping * s.heaveVel;
-  s.heaveVel = clamp(s.heaveVel + heaveAcc * step, -2.2, 2.2);
+  const loadSquat = ((spec.load ?? 1) - 1) * LOAD_SQUAT_M;
+  const heaveAcc =
+    -profile.suspStiffness * (s.heave - (worldHeave - cornerSquat - loadSquat)) - profile.suspDamping * s.heaveVel;
+  s.heaveVel = clamp(s.heaveVel + heaveAcc * step, -MAX_HEAVE_VEL, MAX_HEAVE_VEL);
   s.heave = clamp(s.heave + s.heaveVel * step, -0.14, 0.07);
 
   // Клевок при торможении, приседание при разгоне + возбуждение тангажа от стыков под колёсами.

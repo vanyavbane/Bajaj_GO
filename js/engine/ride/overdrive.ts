@@ -5,7 +5,8 @@
  * влево↔вправо или ритмичные подгазовки постепенно пробивают лимит до +40%.
  * Механика рассчитана на долгую игру: между сериями качков есть пауза удержания
  * (1.5 с), за которую мотор остывает без потери набранной скорости — перегрев
- * наступает, только если жадно спамить без пауз. Цена — усиленный расход
+ * наступает, только если жадно спамить без пауз. Выше лимита байк борется с ветром:
+ * напор растёт как квадрат скорости, встречный его добавляет, а фура впереди снимает. Цена — усиленный расход
  * топлива, масла и свечей.
  */
 
@@ -30,7 +31,7 @@ export const OVERDRIVE = {
   /** Сколько секунд буст держится без спада после качка. */
   HOLD_GRACE_S: 1.4,
   /** Плавный спад буста без качков, 1/с — распердол держится дольше. */
-  DECAY_PER_S: 0.085,
+  DECAY_PER_S: 0.07,
   /** Опасный порог перегрева (вибрация/предупреждение). */
   HEAT_DANGER: 0.76,
   /** Блокировка после отсечки/перегрева, с. */
@@ -73,6 +74,9 @@ export interface OverdriveInput {
   driveGas: boolean;
   brake: boolean;
   airborne: boolean;
+  /** Встречный ветер, м/с (минус — попутный), и воздушный мешок за машиной, 0…1. */
+  headwindMs: number;
+  draft: number;
   /** Доступно только для транспорта с двигателем (не пеший, не пустой бак). */
   enabled: boolean;
 }
@@ -115,6 +119,12 @@ export function overdriveResourceRates(
   };
 }
 
+/** Напор воздуха: 1 — у лимита в штиль. Чем он больше, тем слабее качок и быстрее тает буст. */
+function airPressure(speed: number, maxSpeed: number, headwindMs: number, draft: number): number {
+  const air = Math.max(0, speed + headwindMs * 3.6) / Math.max(1, maxSpeed);
+  return clamp(air * air * (1 - 0.45 * clamp(draft, 0, 1)), 0.4, 2.4);
+}
+
 export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): OverdriveState {
   const { dt, speed, maxSpeed, steer, manualGas, driveGas, brake, airborne, enabled } = input;
   const s: OverdriveState = { ...prev, pumped: false, overheated: false, prevManualGas: manualGas };
@@ -128,6 +138,7 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
     return s;
   }
 
+  const pressure = airPressure(speed, maxSpeed, input.headwindMs, input.draft);
   s.cooldownS = Math.max(0, s.cooldownS - dt);
   s.sincePumpS = Math.min(99, s.sincePumpS + dt);
 
@@ -167,7 +178,7 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
       s.pumps += 1;
       s.sincePumpS = 0;
       // Бодрый подхват с плавным докрутом до +30%.
-      const gain = OVERDRIVE.PUMP_BOOST * (1 - 0.38 * s.boost);
+      const gain = (OVERDRIVE.PUMP_BOOST * (1 - 0.38 * s.boost)) / clamp(pressure, 0.8, 1.5);
       s.boost = clamp(s.boost + gain, 0, 1);
       s.heat = clamp(s.heat + OVERDRIVE.PUMP_HEAT * (0.7 + 0.65 * s.boost), 0, 1);
     }
@@ -180,7 +191,7 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
   if (brake || !driveGas || s.cooldownS > 0) {
     s.boost = Math.max(0, s.boost - dt * (brake ? 2.2 : 0.7));
   } else if (s.sincePumpS > OVERDRIVE.HOLD_GRACE_S) {
-    s.boost = Math.max(0, s.boost - dt * OVERDRIVE.DECAY_PER_S);
+    s.boost = Math.max(0, s.boost - dt * OVERDRIVE.DECAY_PER_S * pressure);
     if (s.boost <= 0.01) s.pumps = 0;
   }
 

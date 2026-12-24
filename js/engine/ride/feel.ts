@@ -6,9 +6,10 @@
  * Рисует и вибрирует loop/stickFeel.ts.
  * ========================================================================= */
 import { clamp } from '../math.ts';
+import type { Landing } from './flight.ts';
 import { STEER_TUNING } from './steer.ts';
 
-/** ok — байк в зоне баланса трюка; edge — вот-вот сорвётся; slide — уже скользит. */
+/** ok — баланс трюка или наклон для ровной посадки; edge — вот-вот сорвётся; slide — уже скользит. */
 export type FeelMood = 'calm' | 'ok' | 'edge' | 'slide';
 
 export interface Feel {
@@ -35,6 +36,8 @@ export interface FeelInput {
   counterSteer: boolean;
   /** Шкала трюка, если он идёт (balanceGauge). */
   balance: { at: number; zoneFrom: number; zoneTo: number; danger: number } | null;
+  /** В полёте: какой была бы посадка прямо сейчас (judgeLanding). */
+  landing: Landing['how'] | null;
 }
 
 const FULL_LATERAL_MS = 10;
@@ -49,6 +52,11 @@ export function readFeel(now: FeelInput): Feel {
   const going = Math.sign(now.lateralMs) * Math.sqrt(clamp(Math.abs(now.lateralMs) / FULL_LATERAL_MS, 0, 1));
   const thrust = clamp(now.accelKmhS / FULL_THRUST_KMH_S, -1, 1);
   const load = clamp(balance ? balance.at : now.tractionRatio / STEER_TUNING.slideThreshold, 0, 1);
+
+  if (now.landing) {
+    const mood = now.landing === 'perfect' ? 'ok' : now.landing === 'soft' ? 'calm' : 'edge';
+    return { going, thrust, load: 1, mood, catchTo: 0 };
+  }
 
   let mood: FeelMood = 'calm';
   if (sliding) mood = 'slide';

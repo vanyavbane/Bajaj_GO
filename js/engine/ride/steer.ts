@@ -77,6 +77,29 @@ export interface SteerTuning {
   slideThreshold: number;
 }
 
+/**
+ * Аркадная помощь: байк сам подруливает по дуге, и руль лишь доворачивает.
+ * Одна на любой дороге, на колёсах и в полёте. Это доля центробежного сноса, которую снимает игра.
+ */
+const ROAD_ASSIST = 0.5;
+/** Какую долю поворота несут шины: остальное тоже снимает помощь. */
+const CURVE_TIRE_LOAD = 0.25;
+
+const AIR = {
+  /** Без шин ветер сносит сильнее. */
+  WIND: 1.6,
+  /** Вывешенный байк кладётся набок рулём. */
+  WHIP_RAD: 0.3,
+} as const;
+
+/** Боковой ветер: чем быстрее едешь, тем сильнее сносит. */
+const WIND = {
+  /** Снос на 120 км/ч, м/с на каждый м/с ветра. */
+  PUSH: 0.055,
+  /** Байк ложится на ветер, рад на м/с. */
+  LEAN: 0.012,
+} as const;
+
 export const DEFAULT_STEER_TUNING: Readonly<SteerTuning> = Object.freeze({
   respSlow: 4.0,
   respFast: 4.2,
@@ -178,7 +201,7 @@ function tractionOf(frame: SteerFrame, steerVisual: number, accel: LateralAccel,
   const { spec, isTwoWheel, fast } = frame;
   if (spec.airborne || spec.speed < 35) return 0;
   const steerG = isTwoWheel ? steerVisual * (0.25 + 0.4 * fast) * 9.81 : steerVisual * (spec.speed > 50 ? 1.6 : 0.5);
-  const latG = Math.abs(accel.curve * 0.32 + accel.steer * 0.1 + steerG) / 9.81;
+  const latG = Math.abs(accel.curve * CURVE_TIRE_LOAD + accel.steer * 0.1 + steerG) / 9.81;
   const longG = isTwoWheel
     ? (Math.abs(spec.longAccel) / 3.6 / 9.81) * 0.27
     : (Math.abs(spec.longAccel) / 3.6 / 9.81) * 0.38 + (spec.brake && spec.speed > 40 ? 0.24 : 0);
@@ -250,17 +273,14 @@ function outwardDrift(frame: SteerFrame, steerVisual: number, drift: number, sli
   const { profile } = spec;
   const speedCurve = spec.speed * (spec.speed * 0.5 + 45);
   const intoCurve = Math.sign(spec.curvature) * dir > 0 ? Math.min(1, Math.abs(dir) * 1.65) : 0;
-  const centrifugal = -spec.curvature * speedCurve * profile.centrifugalCoeff * drift * (1 - 0.66 * intoCurve);
+  const centrifugal =
+    -spec.curvature * speedCurve * profile.centrifugalCoeff * drift * (1 - 0.66 * intoCurve) * (1 - ROAD_ASSIST);
   const slip =
     spec.speed > 140 && Math.abs(dir - steerVisual) > 0.32
       ? dir * (spec.speed - 140) * (isFourWheel ? 0.015 + profile.oversteerBias * 0.03 : 0.018) * drift
       : 0;
-  const windPush =
-    spec.crosswindMs *
-    Math.abs(spec.crosswindMs) *
-    0.004 *
-    profile.windSensitivity *
-    clamp(spec.speed / 120, 0.15, 1.25);
+  const windPush = spec.crosswindMs * WIND.PUSH * profile.windSensitivity * clamp(spec.speed / 120, 0.15, 2);
+  if (spec.airborne) return centrifugal + windPush * AIR.WIND;
   const slideWash = slide.sliding
     ? -slide.slipDir *
       (isFourWheel ? 1.5 + over.tires * 4.2 : 2 + Math.min(1, over.tires) * 2.6) *
@@ -279,9 +299,10 @@ function targetLean(frame: SteerFrame, progSteer: number, accel: LateralAccel, s
   const { spec, fast } = frame;
   const { rollModel, maxRollRad } = spec.profile;
   if (rollModel === 'inward') {
-    if (spec.airborne) return progSteer * 0.14;
+    if (spec.airborne) return progSteer * AIR.WHIP_RAD + Math.atan2(accel.curve * 0.4, 9.81);
     const extraSlideLean = slide.sliding ? slide.slipDir * 0.14 : 0;
-    const lean = Math.atan2(accel.curve * 0.85 + accel.steer * 0.14 + progSteer * (1.35 + fast * 2.1), 9.81);
+    const intoWind = spec.crosswindMs * WIND.LEAN * clamp(spec.speed / 120, 0, 1.5);
+    const lean = Math.atan2(accel.curve * 0.85 + accel.steer * 0.14 + progSteer * (1.35 + fast * 2.1), 9.81) - intoWind;
     return clamp(lean + extraSlideLean, -maxRollRad, maxRollRad);
   }
   if (rollModel !== 'outward' || spec.airborne) return 0;
@@ -324,7 +345,6 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
     slow: 1 - fast,
   };
   const { isFourWheel, dir, slow } = frame;
-  const air = spec.airborne ? 0.36 : 1;
   const wobbling = body.wobbleTimer > 0;
   const wobblePush = wobbling ? Math.sin(now * 0.045) * (isFourWheel ? 1.4 : 2.4) : 0;
 
@@ -334,12 +354,11 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const steerResp = (handling.respSlow * slow + handling.respFast * fast) * clamp(tireGrip, 0.75, 1.35);
   const steerVisual = body.steerVisual + (dir - body.steerVisual) * Math.min(1, dt * steerResp);
   const progSteer = Math.sign(steerVisual) * Math.abs(steerVisual) ** handling.nonlinearExp;
-  const wantLat =
-    progSteer * (handling.latSpeedSlow * slow + (handling.latSpeedFast + spec.speed * 0.022) * fast) * air;
+  const wantLat = progSteer * (handling.latSpeedSlow * slow + (handling.latSpeedFast + spec.speed * 0.022) * fast);
   const latBlend = Math.min(1, dt * (handling.latInertiaSlow * slow + handling.latInertiaFast * fast));
+  const vMs = spec.speed / 3.6;
   let lateralVelocity = body.lateralVelocity + (wantLat - body.lateralVelocity) * latBlend;
 
-  const vMs = spec.speed / 3.6;
   const accel: LateralAccel = {
     curve: vMs * vMs * spec.curvature,
     steer: dt > 1e-4 ? clamp((lateralVelocity - body.lateralVelocity) / dt, -14, 14) : 0,
@@ -364,7 +383,7 @@ export function stepSteer(body: SteerBody, dt: number, now: number, spec: SteerS
   const slipDir = slipDirection(frame, steerVisual, accel);
   const slide = stepSlide(frame, slipDir, over, wobbling ? body.wobbleTimer - dt : body.wobbleTimer);
   const outward = outwardDrift(frame, steerVisual, drift, slide, over);
-  const slipDriftVel = lerp(body.slipDriftVel, outward * air, dt * 4.5);
+  const slipDriftVel = lerp(body.slipDriftVel, outward, dt * 4.5);
   const laneOffset = body.laneOffset + (lateralVelocity + slipDriftVel + wobblePush) * dt;
 
   const rollRate = profile.rollRateSlow * slow + profile.rollRateFast * fast;

@@ -1,11 +1,11 @@
 import { assert, log } from '../check.ts';
+import { stepSpeed } from './bike.ts';
 /** Проверки механики распердоливания: ритм-раскачка, пробитие лимита, перегрев и расход ресурсов. */
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
-import { stepSpeed } from './bike.ts';
 import {
+  blankOverdriveState,
   OVERDRIVE,
   type OverdriveState,
-  blankOverdriveState,
   overdriveResourceRates,
   stepOverdrive,
 } from './overdrive.ts';
@@ -28,6 +28,8 @@ function advance(
       driveGas: true,
       brake: false,
       airborne: false,
+      headwindMs: 0,
+      draft: 0,
       enabled: true,
       ...opts,
     });
@@ -86,6 +88,8 @@ for (let i = 0; i < 40 && !hitOverheat; i++) {
     driveGas: true,
     brake: false,
     airborne: false,
+    headwindMs: 0,
+    draft: 0,
     enabled: true,
   });
   if (hot.overheated) hitOverheat = true;
@@ -95,6 +99,13 @@ assert(hitOverheat && hot.boost === 0 && hot.cooldownS > 0, 'перегрев с
 // Торможение быстро сбрасывает буст и охлаждает мотор.
 const braked = advance({ ...rocked, boost: 0.8, heat: 0.6 }, 0.4, { brake: true, driveGas: false });
 assert(braked.boost < 0.2 && braked.heat < 0.5, 'тормоз сбрасывает распердол и охлаждает двигатель');
+
+// Ветер: встречный съедает буст быстрее, фура впереди его бережёт.
+const held = (wind: { headwindMs?: number; draft?: number }): number =>
+  advance({ ...rocked, boost: 0.8, heat: 0.2, sincePumpS: 2 }, 3, { speed: 180, ...wind }).boost;
+assert(held({ headwindMs: 8 }) < held({}) - 0.03, 'встречный ветер быстрее гасит распердол');
+assert(held({ headwindMs: -8 }) > held({}) + 0.03, 'попутный ветер помогает держать распердол');
+assert(held({ draft: 0.8 }) > held({}) + 0.03, 'за фурой распердол держится дольше');
 
 assert(OVERDRIVE.MAX_BONUS_FRAC === 0.3, 'бонус лимита скорости +30%');
 

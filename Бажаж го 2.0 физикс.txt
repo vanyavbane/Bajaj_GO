@@ -129,6 +129,7 @@
 
 Что внутри stepSteer (если нужно менять механику, а не числа):
 - прогрессивный руль: progSteer = sign(steerVisual) * |steerVisual|^nonlinearExp
+- помощь на дуге: ROAD_ASSIST снимает часть сноса, CURVE_TIRE_LOAD — часть нагрузки шин. Одинаково везде, и в полёте.
 - круг сцепления Камма: торможение/разгон в дуге съедает боковой держак (kammScale).
 - мокрый асфальт (wet) снижает muEff и добавляет slip.
 - центробежный снос + боковой ветер + снос при скольжении.
@@ -235,18 +236,26 @@ frontBumpM/rearBumpM (удары покрытия), latAccel.
 - «Добавить новый трюк X» — нужно описать триггер, фазы, влияние на скорость/руль/визуал/очки.
 
 
-БЛОК 8. ТРАМПЛИНЫ, ПРЫЖОК, ПОСАДКА
-----------------------------------
-Файлы: js/engine/ride/bike.ts (jumpLaunchVy, stepJump, stepGroundedPose, rampUnderBike),
-       js/loop/jumps.ts (rideRamps, finishJumpLanding), js/engine/ride/rules.ts (jumpBonus, hardLanding*).
+БЛОК 8. ТРАМПЛИНЫ, ПРЫЖОК, ПОСАДКА, ВЕС НА КОЛЁСАХ
+---------------------------------------------------
+Файлы: js/engine/ride/jump.ts (LAUNCH, jumpLaunchVy, AIR_PITCH, stepJump, rampUnderBike),
+       js/engine/ride/flight.ts (сальто FLIP, посадка TOUCHDOWN, judgeLanding, touchdownOf),
+       js/engine/ride/load.ts (GRAVITY, вес на колёсах, loadGrip),
+       js/engine/ride/steer.ts (ROAD_ASSIST, AIR — ветер и заклад в воздухе), js/loop/jumps.ts, rules.ts (jumpBonus).
 
-- Взлёт от 60 км/ч (rideRamps), сила прыжка зависит от скорости и massFactor байка.
-- Жёсткая посадка (большой |pitch|): режет скорость, даёт wobble, меньше бонус.
-- Подвеска получает импульс посадки (impulseLanding).
+- Взлёт от 20 км/ч. Высоту и дальность задают скорость и угол трамплина, плюс толчок подвески (massFactor).
+- В воздухе нет ни тяги, ни тормоза — только сопротивление воздуха. Газ поднимает нос, тормоз опускает.
+- Руль и помощь по дуге в воздухе такие же, как на земле (ROAD_ASSIST в steer.ts).
+- Высота считается от дороги: над спуском летишь дольше, навстречу подъёму — короче и жёстче.
+- Посадка: на заднее колесо — «ровно» (скорость цела, бонус x1.25), обычная — чуть теряет скорость,
+  на нос или слишком сильный удар — жёсткая. Боком — раскачка.
+- На гребне байк легче и держит хуже, в ложбине — лучше. Сразу после посадки шины ещё ловят дорогу.
 
 Как ставить задачу:
-- «Прыжки слишком высокие/низкие» (jumpLaunchVy формула).
-- «Жёсткая посадка слишком жестоко наказывает» (HARD_LANDING_*, hardLandingSpeed).
+- «Прыжки слишком высокие/низкие» (LAUNCH в jump.ts).
+- «Слишком легко/трудно сесть ровно» (TOUCHDOWN.CLEAN_FROM/CLEAN_TO, AIR_PITCH.TORQUE).
+- «Жёсткая посадка слишком жестоко наказывает» (touchdownOf, TOUCHDOWN.HARD_MS).
+- «На гребнях слишком срывает» (GRIP_POWER в load.ts).
 - «Бонус за прыжок несбалансирован» (jumpBonus в rules.ts).
 
 
@@ -254,12 +263,18 @@ frontBumpM/rearBumpM (удары покрытия), latAccel.
 -----------------------------------------------------
 Файлы: js/engine/world/surface.ts, js/engine/ride/surface.js/ts (если есть), js/loop/ride.ts.
 
-WorldContact даёт: gripMul, rollMul, wet, grade, curvature, crosswindMs, frontBumpM, rearBumpM,
+WorldContact даёт: gripMul, rollMul, wet, grade, curvature, crosswindMs, headwindMs, frontBumpM, rearBumpM,
 shoulderFrac/onShoulder, surfaceKind. Используется в stepSpeed/stepSteer/suspension.
 
 Как ставить задачу:
 - «На мосту/в туннеле/в горах сцепление должно быть другим» (surface.ts / biome surface defs).
-- «Боковой ветер на мосту слишком сильный» (crosswindMs генерация в surface.ts или windSensitivity профиля).
+- «Боковой ветер слишком сильный» (WIND.PUSH в steer.ts, windSensitivity профиля, windMs биома в surface.ts).
+- «Встречный ветер слишком режет скорость» (WIND_TO_MAX, WIND_MAX_FRAC в bike.ts).
+
+Ветер (js/engine/world/wind.ts) дует в мире, у каждого заезда своё направление: на повороте встречный становится
+боковым или попутным. Встречный режет максималку и быстрее гасит распердол (airPressure в overdrive.ts), попутный
+и фура впереди помогают. В тоннеле ветра нет, в дождь он сильнее.
+Характер ветра у каждого биома свой: windMs (сила порыва), gusty (порывистость), swirl (как крутит) в surface.ts.
 - «Обочина слишком/недостаточно замедляет» (rollPenalty/shoulder в loop/ride.ts и surface.ts).
 
 
