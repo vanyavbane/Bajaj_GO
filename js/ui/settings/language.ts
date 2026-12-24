@@ -1,0 +1,27 @@
+/* =========================================================================
+ * UI: НАСТРОЙКИ — ЯЗЫК
+ * -------------------------------------------------------------------------
+ * Девять локалей: флаг + название на самом языке + отметка активного.
+ * Выбор применяется сразу (подписка на смену языка перерисовывает экран).
+ * ========================================================================= */
+import { html, type Html, selectRow } from '@bajajgo/design';
+import { LOCALES, getLocale, setAppLocale, t } from '../../i18n/index.js';
+
+export function languageTab(): Html {
+  const current = getLocale();
+  return [
+    html`<p class="ds-note">${t('langNote')}</p>`,
+    html`<ul class="ds-select-list" aria-label=${t('selectLanguage')}>
+      ${LOCALES.map((l) =>
+        selectRow({
+          on: current === l.code,
+          locked: false,
+          title: `${l.flag}  ${l.endonym}`,
+          sub: l.dir === 'rtl' ? 'RTL' : l.intl,
+          side: current === l.code ? html`<span class="ds-chip">✓</span>` : '',
+          onClick: () => setAppLocale(l.code),
+        })
+      )}
+    </ul>`,
+  ];
+}
