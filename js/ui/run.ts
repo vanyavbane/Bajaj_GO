@@ -28,6 +28,7 @@ import { resetRide } from '../loop/ride.js';
 import { resetPedestrians } from '../pedestrians.js';
 import { resetProgress, saveProgress } from '../progress.js';
 import { resetRepair } from '../repair/index.js';
+import { startRecording } from '../replay/record.js';
 import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
 import { resetRunStats } from '../runStats.js';
@@ -66,7 +67,10 @@ function nextRunSeed(): number {
 }
 
 export function startGame(): void {
-  seedRun(nextRunSeed());
+  const seed = nextRunSeed();
+  seedRun(seed);
+  // Детерминированная запись заезда: по seed воспроизводится ровно тот же заезд.
+  startRecording(String(seed));
   closeShopPreview();
   resetCrash();
   endCrashCamera();

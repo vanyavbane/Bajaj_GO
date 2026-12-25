@@ -43,6 +43,9 @@ import { reportFrame } from '../perf/meter.js';
 import { postFx } from '../postfx/index.js';
 import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
+import { updateReplayCamera } from '../replay/cameras.js';
+import { isReplayActive, stepReplay } from '../replay/playback.js';
+import { sampleReplayFrame } from '../replay/record.js';
 import { holdForResume } from '../resume.js';
 import { updateRoadSurface } from '../roadSurface/index.js';
 import { updateRoadside } from '../roadside/index.js';
@@ -118,6 +121,14 @@ export function gameClock(): number {
   return performance.now() + clockOffset;
 }
 
+/** Угол обзора камер реплея, задаётся слайдером оверлея. */
+let replayFovOverride = 100;
+
+/** Вызывается оверлеем реплея при смене FOV-слайдера; сброс до 100 на выходе. */
+export function setReplayFov(fov: number): void {
+  replayFovOverride = Math.max(40, Math.min(160, fov));
+}
+
 /** Один кадр игры. `draw` — рисовать ли (перемотка не рисует и не трогает HUD). */
 function frame(now: number, realDt: number, draw: boolean): void {
   // Slow-Mo замедляет весь игровой мир (трафик, частицы, анимации),
@@ -154,6 +165,16 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setFrameStats(effStats);
   const { profile } = effStats;
 
+  // Активный реплей: мир рисуется из записанных кадров, живая симуляция
+  // (трафик, погода, камера преследования) выключена. Камеру двигает
+  // cameras.ts по командам оверлея.
+  if (isReplayActive()) {
+    stepReplay(dt);
+    updateReplayCamera(dt, { fov: replayFovOverride });
+    if (draw) renderFrame(realDt);
+    return;
+  }
+
   // Коробка крутит тахометр и двигатель: обороты растут внутри передачи
   // и падают при переключении. Пеший вариант её вообще не использует.
   const freeRev = G.jumpState.airborne ? (driveWish().gas ? 'gas' : 'idle') : undefined;
@@ -172,6 +193,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   if (!G.started && !G.ended) advanceMenuDemo(dt, now);
   if (G.started && !G.ended) {
     simulateRun(dt, bike, effStats);
+    // Запись кадров заезда для реплея: фиксированный шаг, независимый от fps.
+    sampleReplayFrame(dt);
   }
 
   // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо

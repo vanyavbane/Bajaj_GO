@@ -17,6 +17,7 @@ import { resetSlowMo } from '../effects/slowMo.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { buzz } from '../haptics.js';
 import { saveProgress } from '../progress.js';
+import { stopRecording } from '../replay/record.js';
 import { cancelResume } from '../resume.js';
 import { G } from '../state.js';
 import { letSleep } from '../wakeLock.js';
@@ -35,6 +36,8 @@ export function clearRunEffects(): void {
 
 export function leaveRun(): void {
   saveProgress();
+  // Запись заезда закрывается: кадр закрывает текущий буфер, дальше пишем только в новом заезде.
+  stopRecording();
   stopRunSound();
   stopTilt();
   letSleep();
