@@ -18,7 +18,7 @@ export function languageTab(): Html {
           locked: false,
           title: `${l.flag}  ${l.endonym}`,
           sub: l.dir === 'rtl' ? 'RTL' : l.intl,
-          side: current === l.code ? html`<span class="ds-chip">✓</span>` : '',
+          side: current === l.code ? html`<span class="ds-chip" aria-label="selected">?</span>` : '',
           onClick: () => setAppLocale(l.code),
         })
       )}

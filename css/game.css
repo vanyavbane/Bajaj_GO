@@ -879,3 +879,127 @@ button {
     font-size: var(--t-value);
   }
 }
+
+
+/* ---------- Main menu: language picker ---------- */
+.mm-lang-wrap {
+  position: relative;
+}
+
+.mm-lang-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(62vh, 440px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px;
+  border: 1px solid rgba(111, 195, 232, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(24, 34, 46, 0.96), rgba(12, 18, 26, 0.96));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 30;
+  transform-origin: bottom right;
+  animation: mm-lang-pop-in 160ms ease-out;
+}
+
+@keyframes mm-lang-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mm-lang-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mm-lang-opt {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--bf-text, #e8eef5);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 80ms ease;
+}
+
+.mm-lang-opt:hover,
+.mm-lang-opt:focus-visible {
+  outline: none;
+  background: rgba(111, 195, 232, 0.1);
+  border-color: rgba(111, 195, 232, 0.18);
+}
+
+.mm-lang-opt:active {
+  transform: translateY(1px);
+}
+
+.mm-lang-opt.on {
+  background: linear-gradient(90deg, rgba(111, 195, 232, 0.2), rgba(111, 195, 232, 0.06));
+  border-color: rgba(111, 195, 232, 0.28);
+  color: #f3f8fc;
+}
+
+.mm-lang-flag {
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-lang-flag-current {
+  font-size: 22px;
+}
+
+.mm-lang-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.mm-lang-check {
+  justify-self: end;
+  color: var(--bf-accent, #6fc3e8);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mm-lang-trigger.on {
+  border-color: rgba(111, 195, 232, 0.45);
+  box-shadow: 0 0 0 1px rgba(111, 195, 232, 0.18) inset;
+}
+
+@media (max-width: 520px) {
+  .mm-lang-pop {
+    width: min(300px, calc(100vw - 20px));
+    max-height: min(56vh, 420px);
+  }
+  .mm-lang-opt {
+    min-height: 46px;
+  }
+}

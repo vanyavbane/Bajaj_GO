@@ -51,17 +51,23 @@ function languageTools(): Html {
   const current = LOCALES.find((l) => l.code === getLocale()) ?? LOCALES[0];
   const picker = langPickerOpen
     ? html`<div class="mm-lang-pop" role="dialog" aria-label=${t('selectLanguage')}>
-        ${LOCALES.map(
-          (l) => html`<button
-            type="button"
-            class="mm-lang-opt ${l.code === current.code ? 'on' : ''}"
-            aria-current=${l.code === current.code ? 'true' : undefined}
-            @click=${() => {
-              langPickerOpen = false;
-              setAppLocale(l.code);
-            }}
-          ><span class="mm-lang-flag">${l.flag}</span><span>${l.endonym}</span>${l.code === current.code ? '✓' : ''}</button>`
-        )}
+        <div class="mm-lang-list">
+          ${LOCALES.map(
+            (l) => html`<button
+              type="button"
+              class="mm-lang-opt ${l.code === current.code ? 'on' : ''}"
+              aria-current=${l.code === current.code ? 'true' : undefined}
+              @click=${() => {
+                langPickerOpen = false;
+                setAppLocale(l.code);
+              }}
+            >
+              <span class="mm-lang-flag" aria-hidden="true">${l.flag}</span>
+              <span class="mm-lang-name">${l.endonym}</span>
+              <span class="mm-lang-check" aria-hidden="true">${l.code === current.code ? '?' : ''}</span>
+            </button>`
+          )}
+        </div>
       </div>`
     : '';
   return html`<div class="mm-lang-wrap">
@@ -70,15 +76,16 @@ function languageTools(): Html {
       variant="neutral"
       appearance="filled-outlined"
       size="m"
-      class="ds-icon-button"
+      class="ds-icon-button mm-lang-trigger ${langPickerOpen ? 'on' : ''}"
       id="mm-language"
       title=${t('languageTitle')}
       aria-label=${t('languageTitle')}
+      aria-expanded=${langPickerOpen ? 'true' : 'false'}
       @click=${() => {
         langPickerOpen = !langPickerOpen;
         renderMainMenu();
       }}
-      ><span class="mm-lang-flag">${current.flag}</span></wa-button
+      ><span class="mm-lang-flag mm-lang-flag-current" aria-hidden="true">${current.flag}</span></wa-button
     >
   </div>`;
 }
