@@ -177,6 +177,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     G.jumpState.pitch = 0;
   } else {
     stepAirOrGround(dt, rampHeight, roadUp);
+    if (G.ended) return;
   }
 
   score(dt, odRates.scoreMult);

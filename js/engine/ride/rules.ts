@@ -66,6 +66,13 @@ export function nearMissPoints(comboCount: number, direction: LaneDirection): nu
   return 12 * comboCount * oncomingMultiplier(direction);
 }
 
+/** Контакт с потолком тоннеля на скорости выше этой — ДТП (конец заезда). */
+export const TUNNEL_CEILING_CRASH_SPEED = 100;
+/** Высота внутренней поверхности потолка тоннеля от дороги, м (см. decor/tunnel.ts). */
+export const TUNNEL_CEILING_Y = 5.2;
+/** Примерная высота верха байка/райдера над точкой контакта колёс, м. */
+export const TUNNEL_RIDER_TOP_M = 2.0;
+
 export function scrapeSpeed(speed: number, dt: number): number {
   return Math.max(0, speed - (22 + speed * 0.28) * dt);
 }

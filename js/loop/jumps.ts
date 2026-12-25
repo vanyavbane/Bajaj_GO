@@ -12,11 +12,18 @@ import { endSlowMo, resetSlowMoJump } from '../effects/slowMo.js';
 import { meters, rubles } from '../engine/economy/money.js';
 import { flipBonus, flipsOf, judgeLanding, offWheels, stepFlight, touchdownOf } from '../engine/ride/flight.js';
 import { jumpLaunchVy, LAUNCH_MIN_KMH, rampPitch, rampUnderBike, stepGroundedPose } from '../engine/ride/jump.js';
-import { jumpBonus } from '../engine/ride/rules.js';
+import {
+  jumpBonus,
+  scrapeSpeed,
+  TUNNEL_CEILING_CRASH_SPEED,
+  TUNNEL_CEILING_Y,
+  TUNNEL_RIDER_TOP_M,
+} from '../engine/ride/rules.js';
 import { STUNT } from '../engine/ride/stunts.js';
 import { impulseLanding } from '../engine/ride/suspension.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { buzz } from '../haptics.js';
+import { noteChirk } from '../runStats.js';
 import { t } from '../i18n/index.js';
 import { track } from '../playerStats.js';
 import { noteJump } from '../runStats.js';
@@ -151,6 +158,34 @@ export function rideRamps(prevS: number, bike: BikeStats): number {
 }
 
 /** Полёт (с бонусом в живой строке и посадкой) или посадка на дорогу/настил. */
+function checkTunnelCeiling(dt: number): void {
+  const roof = G.roads.roof(G.playerS);
+  if (roof <= 0.1 || !G.jumpState.airborne) return;
+  const limit = TUNNEL_CEILING_Y - TUNNEL_RIDER_TOP_M;
+  if (G.jumpState.height < limit) return;
+
+  if (G.speed > TUNNEL_CEILING_CRASH_SPEED) {
+    const impactSpeed = G.speed;
+    G.jumpState.height = limit;
+    G.jumpState.vy = Math.min(0, G.jumpState.vy);
+    $('jump-live').hidden = true;
+    crashGame(impactSpeed);
+    return;
+  }
+
+  // Чирк о потолок: гасим подъём, держим в пределах тоннеля, штрафуем как скрейп.
+  const hitUpward = G.jumpState.vy > 0;
+  G.jumpState.height = limit;
+  if (hitUpward) {
+    G.jumpState.vy = -G.jumpState.vy * 0.2;
+    noteChirk();
+    buzz(18);
+  } else {
+    G.jumpState.vy = Math.min(0, G.jumpState.vy);
+  }
+  G.speed = scrapeSpeed(G.speed, dt);
+}
+
 export function stepAirOrGround(dt: number, surfaceRampHeight: number, roadUp: number): void {
   if (G.jumpState.airborne) {
     const preVy = G.jumpState.vy;
@@ -160,6 +195,9 @@ export function stepAirOrGround(dt: number, surfaceRampHeight: number, roadUp: n
     G.jumpState.pitch = air.pitch;
     G.jumpState.spin = air.spin;
     G.jumpState.flipping = air.flipping;
+
+    checkTunnelCeiling(dt);
+    if (G.ended) return;
 
     if (air.landed) {
       finishJumpLanding(Math.max(0, -preVy));
