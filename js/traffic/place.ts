@@ -26,9 +26,9 @@ export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
     road,
     car.roadS,
     car.lateralOffset + car.oncoming.lateral + lateral,
-    car.oncoming.height,
+    car.oncoming.height + (car.rampHeight ?? 0),
     car.heading + car.laneYaw - steer * 0.45 + swayYaw,
-    car.oncoming.pitch,
+    car.oncoming.pitch + (car.rampPitch ?? 0),
     car.oncoming.roll + (leans ? car.motoLean : 0) + swayRoll
   );
   car.model.root.visible = true;

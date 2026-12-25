@@ -116,6 +116,10 @@ function makeTrafficCar(
     steerAngle: 0,
     nearMissAwarded: false,
     jumpedInCurrentJump: false,
+    rampAir: false,
+    rampVy: 0,
+    rampHeight: 0,
+    rampPitch: 0,
     oncoming: createOncomingState(),
     driver: createDriverState(model.driverSeat.x),
     startle: createStartle(),
@@ -238,6 +242,11 @@ export function hide(car: TrafficCar): void {
   car.ambulanceYield = false;
   car.motoLean = 0;
   car.motoLaneHold = 0;
+  car.rampAir = false;
+  car.rampVy = 0;
+  car.rampHeight = 0;
+  car.rampPitch = 0;
+  car.jumpedInCurrentJump = false;
   car.model.alertSprite.visible = false;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);

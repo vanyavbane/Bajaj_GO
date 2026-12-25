@@ -19,6 +19,8 @@
  *   look.ts    — мигалка, LOD, колёса
  * ========================================================================= */
 import { draftFromCar } from '../engine/ride/draft.js';
+import { rampPitch, rampUnderBike, jumpLaunchVy, LAUNCH_MIN_KMH } from '../engine/ride/jump.js';
+import { GRAVITY } from '../engine/ride/load.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
@@ -37,6 +39,7 @@ import { menuTrafficNudge } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
+import { rampsPool } from '../structures.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
 import { considerExit, considerMerge, holdForRepair, laneFree, settleCarLane } from './drive.js';
@@ -97,6 +100,94 @@ function draftBehind(car: TrafficCar, odo: number, lat: number): number {
 }
 
 /** Кадр одной машины. Возвращает слипстрим, который она даёт байку. */
+
+const TRAFFIC_RAMP = {
+  CAR_LAUNCH_MUL: 0.32,
+  MOTO_LAUNCH_MUL: 0.95,
+  MOTO_MASS_FACTOR: 1.0,
+  CAR_MASS_FACTOR: 1.1,
+};
+
+function trafficRampMul(car: TrafficCar): number {
+  return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_LAUNCH_MUL : TRAFFIC_RAMP.CAR_LAUNCH_MUL;
+}
+
+function trafficRampMass(car: TrafficCar): number {
+  return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_MASS_FACTOR : TRAFFIC_RAMP.CAR_MASS_FACTOR;
+}
+
+/** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, посадка. */
+function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): void {
+  const odo = car.s;
+  if (odo == null || prevS == null) {
+    car.rampAir = false;
+    car.rampVy = 0;
+    car.rampHeight = 0;
+    car.rampPitch = 0;
+    return;
+  }
+
+  if (car.rampAir) {
+    car.rampVy -= GRAVITY * dt;
+    car.rampHeight += car.rampVy * dt;
+    const moto = isTrafficMoto(car.model.type);
+    const targetPitch = moto ? Math.max(-0.18, Math.min(0.22, car.rampVy * 0.012)) : 0;
+    car.rampPitch += (targetPitch - car.rampPitch) * Math.min(1, dt * (moto ? 4 : 8));
+    if (car.rampHeight <= 0) {
+      car.rampAir = false;
+      car.rampHeight = 0;
+      car.rampVy = 0;
+      car.rampPitch = 0;
+    }
+    return;
+  }
+
+  const lat = car.lateralOffset + car.oncoming.lateral + car.startle.lateral;
+  let surface = 0;
+  let launchPitch = 0;
+  let launch = false;
+  for (const ramp of rampsPool) {
+    const contact = rampUnderBike(odo, prevS, lat, {
+      s: ramp.s,
+      length: ramp.length,
+      width: ramp.width,
+      height: ramp.height,
+      lateralOffset: ramp.lateralOffset,
+    });
+    if (!contact) continue;
+    if (contact.height > surface) {
+      surface = contact.height;
+      launchPitch = rampPitch(ramp);
+    }
+    const dir = odo >= prevS ? 1 : -1;
+    const launchAt = dir >= 0
+      ? ramp.s - ramp.length * 0.5 + ramp.length * 0.78
+      : ramp.s + ramp.length * 0.5 - ramp.length * 0.78;
+    const crossedLaunch = dir >= 0 ? (prevS < launchAt && odo >= launchAt) : (prevS > launchAt && odo <= launchAt);
+    if (contact.launch && crossedLaunch && car.speedKmh > LAUNCH_MIN_KMH) {
+      launch = true;
+      launchPitch = rampPitch(ramp);
+    }
+  }
+
+  if (launch) {
+    car.rampAir = true;
+    car.rampHeight = surface + 0.05;
+    car.rampVy = jumpLaunchVy(car.speedKmh, launchPitch, trafficRampMass(car)) * trafficRampMul(car);
+    car.rampPitch = isTrafficMoto(car.model.type) ? launchPitch * 0.7 : launchPitch * 0.15;
+    return;
+  }
+
+  const targetH = surface;
+  const targetP = surface > 0.05 ? launchPitch * (isTrafficMoto(car.model.type) ? 0.6 : 0.2) : 0;
+  const k = Math.min(1, dt * (targetH > car.rampHeight ? 10 : 14));
+  car.rampHeight += (targetH - car.rampHeight) * k;
+  car.rampPitch += (targetP - car.rampPitch) * Math.min(1, dt * 8);
+  if (Math.abs(car.rampHeight) < 0.01 && Math.abs(car.rampPitch) < 0.01) {
+    car.rampHeight = 0;
+    car.rampPitch = 0;
+  }
+}
 function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   const { dt, now, menuDemo } = frame;
   stepDriverDoor(car.driver, dt);
@@ -137,15 +228,22 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   setHeadGlow(car, stepOncomingFlash(car.oncoming, dt, canFlash));
   if (frame.playerOnOncoming && oncoming) reactToWrongWay(car, lanes, ahead);
 
+  const prevS = car.s;
   let went: Cruise | null = { move: 0, maneuverEnded: false, lanes };
   if (!frozen) went = cruise(car, lanes, flow, squeezed, frame);
   else if (!stepKnockedOver(car, flow, dt)) went = null;
   if (!went) return 0;
+  const tumbling = isKnockedOver(car.oncoming);
+  if (!tumbling) stepTrafficRamp(car, prevS, dt);
+  else {
+    car.rampAir = false;
+    car.rampVy = 0;
+    car.rampHeight = 0;
+    car.rampPitch = 0;
+  }
 
   if (signals()) setOncomingBlinker(car, true, now);
   else if ((went.maneuverEnded || blinkerWasOn) && car.flashReactTimer <= 0) clearOncomingBlinker(car);
-
-  const tumbling = isKnockedOver(car.oncoming);
   if (!tumbling) holdForRepair(car, oncoming, went.lanes);
 
   // Lat машины в кадре дороги байка: только так их можно сравнить.
