@@ -682,4 +682,23 @@ export const en: Dict = {
   replayExit: 'Exit to menu',
   replayPause: 'Pause',
   replayPlay: 'Play',
+  credits: 'Developers',
+  creditsTitle: 'Developers',
+  creditsTeam: 'Contributors',
+  creditsHumans: 'Core team',
+  creditsAi: 'AI contributors & streams',
+  creditsTagHuman: 'Human',
+  creditsTagAi: 'AI',
+  creditsTagArt: 'Art',
+  creditsTagQuarantine: 'Archive / Lore',
+  creditsImpressaRole: 'Architecture, physics, graphics, UI, and sound',
+  creditsVanyaRole: 'Gameplay, replay system, traffic, localization, and biomes',
+  creditsAntigravityRole: 'Development assistant, code audit, UI, and this credits page',
+  creditsClaudeRole: 'Physics, refactoring, graphics, traffic, and 120+ co-authored commits',
+  creditsNanoBananaRole: 'Cover art and visual asset generation',
+  creditsDeepSeekRole: 'Advice on smooth ramps and biome transitions',
+  creditsQwenRole:
+    'Glossary stream (GLOSSARY/) and replay prototype — isolated in quarantine with attribution manifest',
+  creditsFooterNote:
+    'Built together by humans and AI. Every AI stream is recorded with explicit attribution in project history.',
 };

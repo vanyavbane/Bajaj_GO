@@ -16,7 +16,7 @@ import { pauseAmbulance, updateAmbulance } from '../ambulance/index.js';
 import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
 import { setRideSound, updateRunSound } from '../audio/index.js';
 import { setRain } from '../audio/weather.js';
-import { updateBiome } from '../biome.js';
+import { syncBiomeVisuals, updateBiome } from '../biome.js';
 import { updateCockpitDashboard } from '../camera/dashboard.js';
 import { updateFollowCamera } from '../camera/follow.js';
 import { camPreviewActive, renderCameraPreview } from '../camera/settings.js';
@@ -41,9 +41,10 @@ import { updateFrameLighting } from '../lighting.js';
 import { updatePedestrians } from '../pedestrians.js';
 import { reportFrame } from '../perf/meter.js';
 import { postFx } from '../postfx/index.js';
+import { getRenderFocus } from '../render/focus.js';
 import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
-import { getReplayFov, updateReplayCamera } from '../replay/cameras.js';
+import { updateReplayCamera } from '../replay/cameras.js';
 import { isReplayActive, stepReplay } from '../replay/playback.js';
 import { isRecording, sampleReplayFrame, stopRecording } from '../replay/record.js';
 import { holdForResume } from '../resume.js';
@@ -157,18 +158,19 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setFrameStats(effStats);
   const { profile } = effStats;
 
-  // Активный реплей: мир стримится под записанный playerS (дорога, биом, декор),
+  // Активный реплей: мир стримится под единый фокус райдера (без шага сети и без записи в localStorage),
   // живая физика и трафик выключены, таймлайн идёт по realDt (без slow-mo).
   if (isReplayActive()) {
     stepReplay(realDt);
-    updateBiome(0);
-    updateRoadSurface(G.playerS);
-    updateAtmosphereAndTimeOfDay(0, G.playerS);
+    const focus = getRenderFocus();
+    syncBiomeVisuals(focus.s, 0, false);
+    updateRoadSurface(focus.s);
+    updateAtmosphereAndTimeOfDay(0, focus.s);
     updateFrameLighting();
     updateRoadside();
     updateMegaStructures(0);
     updateStops(0);
-    updateReplayCamera(realDt, { fov: getReplayFov() });
+    updateReplayCamera(realDt, { height: profile.kind === 'four_wheel' ? 1.05 : 1.25 });
     if (draw) renderFrame(realDt);
     return;
   }
@@ -203,13 +205,15 @@ function frame(now: number, realDt: number, draw: boolean): void {
     stepCrash(dt);
     if (isRecording()) {
       sampleReplayFrame(dt);
-      if (crash.phase === 'dead') stopRecording();
+      // Пишем полёт и падение рэгдолла до 4 с после удара, а не обрываем при показе окна (1.1 с).
+      if (crash.time >= 4) stopRecording();
     }
   }
   updateWeather(dt);
   updateFollowCamera(dt, profile);
-  updateRoadSurface(G.playerS);
-  updateAtmosphereAndTimeOfDay(dt, G.playerS);
+  const focus = getRenderFocus();
+  updateRoadSurface(focus.s);
+  updateAtmosphereAndTimeOfDay(dt, focus.s);
   updateFrameLighting();
   recycleRamps();
   updateRepair(dt, now);

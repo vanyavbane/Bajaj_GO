@@ -5,16 +5,21 @@
  * последними MAX_REPLAY_SECONDS секундами заезда (кольцевой буфер фиксированного
  * размера, без неограниченного роста памяти на длинных заездах).
  * Кадры пишутся с фиксированным шагом REPLAY_FRAME_STEP (1/60 с), включая
- * фазу аварии (ragdoll) до её остановки.
+ * полную фазу полёта рэгдолла при ДТП.
  * ========================================================================= */
-import { type CrashState, crash } from '../crash/state.ts';
-import type { GearboxState } from '../engine/ride/gearbox.ts';
+import { todCycleTime } from '../atmosphere.js';
+import { selectedBike } from '../catalog.js';
+import { crashRiderRoadS } from '../crash/index.js';
+import { type CrashState, crash } from '../crash/state.js';
+import type { ReplayPose } from '../engine/replay/interp.js';
+import type { GearboxState } from '../engine/ride/gearbox.js';
 import type { RagdollBody } from '../engine/ride/ragdoll.js';
-import type { StuntState } from '../engine/ride/stunts.ts';
-import type { SuspensionState } from '../engine/ride/suspension.ts';
+import type { StuntState } from '../engine/ride/stunts.js';
+import type { SuspensionState } from '../engine/ride/suspension.js';
+import { isQuteBody } from '../engine/ride/vehicle.js';
 import type { OncomingState } from '../engine/traffic/oncoming.js';
 import type { StartleState } from '../engine/traffic/startle.js';
-import { type MotionState, motion } from '../loop/state.ts';
+import { type MotionState, motion } from '../loop/state.js';
 import { G } from '../state.js';
 
 /** Фиксированный шаг записи: 60 кадров в секунду. */
@@ -23,17 +28,6 @@ export const REPLAY_FRAME_STEP = 1 / 60;
 /** Максимальная длительность хранимого повтора (последние 90 с заезда). */
 const MAX_REPLAY_SECONDS = 90;
 const MAX_FRAMES = MAX_REPLAY_SECONDS * 60;
-
-/** Поза регдола: позиция и кватернион плоскими числами, без THREE-объектов. */
-export interface ReplayPose {
-  x: number;
-  y: number;
-  z: number;
-  qx: number;
-  qy: number;
-  qz: number;
-  qw: number;
-}
 
 interface ReplayJump {
   airborne: boolean;
@@ -67,6 +61,8 @@ interface ReplayPlayer {
 
 interface ReplayCrash {
   phase: CrashState['phase'];
+  time: number;
+  riderS: number;
   rider: ReplayPose | null;
   bike: ReplayPose | null;
 }
@@ -77,6 +73,9 @@ export interface ReplayTrafficCar {
   roadId: string;
   roadS: number;
   s: number | null;
+  wx: number;
+  wy: number;
+  wz: number;
   laneIdx: number;
   lateralOffset: number;
   speedKmh: number;
@@ -94,8 +93,9 @@ export interface ReplayTrafficCar {
 
 /** Один кадр записи. */
 export interface ReplayFrame {
-  /** Секунды от старта записи. */
+  /** Секунды от старта записи (не мутируется при чтении). */
   t: number;
+  tod: number;
   player: ReplayPlayer;
   crash: ReplayCrash;
   traffic: ReplayTrafficCar[];
@@ -104,6 +104,8 @@ export interface ReplayFrame {
 /** Снимок записанного заезда (только для чтения в playback.ts). */
 export interface ReplayRun {
   readonly runSeed: string;
+  readonly isQute: boolean;
+  readonly startTime: number;
   readonly frameCount: number;
   readonly durationS: number;
   readonly frames: readonly ReplayFrame[];
@@ -115,6 +117,7 @@ export interface ReplayRun {
 
 let recording = false;
 let runSeed = '';
+let recordedQute = false;
 const ring: ReplayFrame[] = [];
 let writeIdx = 0;
 let totalRecorded = 0;
@@ -134,6 +137,7 @@ export function startRecording(seed: string): void {
   totalRecorded = 0;
   acc = 0;
   runSeed = seed;
+  recordedQute = isQuteBody(selectedBike().vType);
   recording = true;
 }
 
@@ -192,6 +196,8 @@ function playerSnapshot(): ReplayPlayer {
 function crashSnapshot(): ReplayCrash {
   return {
     phase: crash.phase,
+    time: crash.time,
+    riderS: crash.phase !== 'ride' ? crashRiderRoadS() : G.playerS,
     rider: poseOf(crash.rider),
     bike: poseOf(crash.bike),
   };
@@ -203,11 +209,15 @@ function trafficSnapshot(): ReplayTrafficCar[] {
   for (let i = 0; i < pool.length; i++) {
     const car = pool[i];
     if (!car.active) continue;
+    const pos = car.model.root.position;
     out.push({
       poolIdx: i,
       roadId: car.roadId,
       roadS: car.roadS,
       s: car.s,
+      wx: pos.x,
+      wy: pos.y,
+      wz: pos.z,
       laneIdx: car.laneIdx,
       lateralOffset: car.lateralOffset,
       speedKmh: car.speedKmh,
@@ -229,6 +239,7 @@ function trafficSnapshot(): ReplayTrafficCar[] {
 function pushFrame(): void {
   const frame: ReplayFrame = {
     t: totalRecorded * REPLAY_FRAME_STEP,
+    tod: todCycleTime,
     player: playerSnapshot(),
     crash: crashSnapshot(),
     traffic: trafficSnapshot(),
@@ -262,7 +273,7 @@ export function hasReplay(): boolean {
 
 /**
  * Возвращает хронологический список кадров последнего заезда без глубокого
- * клонирования (playback.ts читает кадры только на чтение).
+ * клонирования и без мутации таймстампов в кольцевом буфере.
  */
 export function getReplayData(): ReplayRun | null {
   const count = ring.length;
@@ -276,14 +287,12 @@ export function getReplayData(): ReplayRun | null {
       ordered[i] = ring[(writeIdx + i) % MAX_FRAMES];
     }
   }
-  // Нормализуем время от 0 с (важно, если кольцевой буфер уже перезаписал начало).
-  const t0 = ordered[0].t;
-  const durationS = Math.max(0, ordered[count - 1].t - t0);
-  if (t0 > 0) {
-    for (let i = 0; i < count; i++) ordered[i].t -= t0;
-  }
+  const startTime = ordered[0].t;
+  const durationS = Math.max(0, ordered[count - 1].t - startTime);
   return {
     runSeed,
+    isQute: recordedQute,
+    startTime,
     frameCount: count,
     durationS,
     frames: ordered,

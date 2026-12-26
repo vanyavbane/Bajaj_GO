@@ -158,7 +158,15 @@ function splitInfo(): SplitInfo | null {
 
 export function updateBiome(dt: number): void {
   G.roads.step(dt);
-  const mix = G.roads.route.biome(G.playerS);
+  syncBiomeVisuals(G.playerS, dt, true);
+}
+
+/**
+ * Обновляет визуальное состояние биомов для точки `s` без шага дорожной сети,
+ * статистики и записи в localStorage (используется в реплее).
+ */
+export function syncBiomeVisuals(s: number, dt = 0, showBanner = false): void {
+  const mix = G.roads.route.biome(s);
   const dominant = mix.t < 0.5 ? mix.from : mix.to;
   // У развязки туман реже: с подъезда и с моста видно шоссе B.
   const ix = G.roads.interchange();
@@ -173,8 +181,9 @@ export function updateBiome(dt: number): void {
     ix && ix.divergeIn < 400 && ix.goreIn > -700 ? 1 : 0
   );
 
-  updateTerrainTint(G.roads.weights(G.playerS));
-  updateSplitBanner(splitInfo());
+  updateTerrainTint(G.roads.weights(s));
+  if (showBanner) updateSplitBanner(splitInfo());
+  else updateSplitBanner(null);
 
   updateLiveDecor(dt);
   updateCableBridge();

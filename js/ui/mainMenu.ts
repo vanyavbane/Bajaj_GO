@@ -67,6 +67,7 @@ import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
 import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
+import { renderCredits } from './creditsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { startGame } from './run.js';
 import { leaveRun } from './runEnd.js';
@@ -180,6 +181,12 @@ export function renderMainMenu(): void {
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
         }),
+        hubItem({
+          id: 'mm-credits',
+          index: 5,
+          label: t('credits'),
+          onClick: () => renderCredits(renderMainMenu),
+        }),
       ],
       status: [
         chip({ label: t('balance'), value: rubles(G.bankPoints) }),
@@ -246,7 +253,7 @@ let replayTimelineTimer: ReturnType<typeof setInterval> | null = null;
 let timelineDragging = false;
 let replayFov = 100;
 let restoreBtn: HTMLButtonElement | null = null;
-const fpvState = { moveX: 0, moveZ: 0, lift: 0, turnX: 0, bankY: 0 };
+const fpvState = { moveX: 0, moveZ: 0, lift: 0, turnX: 0, lookY: 0 };
 
 /** Секунды → «м:сс». */
 function formatReplayTime(sec: number): string {
@@ -256,7 +263,19 @@ function formatReplayTime(sec: number): string {
 }
 
 function resetFpvState(): void {
-  Object.assign(fpvState, { moveX: 0, moveZ: 0, lift: 0, turnX: 0, bankY: 0 });
+  Object.assign(fpvState, { moveX: 0, moveZ: 0, lift: 0, turnX: 0, lookY: 0 });
+}
+
+function endTimelineDrag(): void {
+  timelineDragging = false;
+  window.removeEventListener('pointerup', endTimelineDrag);
+  window.removeEventListener('pointercancel', endTimelineDrag);
+}
+
+function startTimelineDrag(): void {
+  timelineDragging = true;
+  window.addEventListener('pointerup', endTimelineDrag);
+  window.addEventListener('pointercancel', endTimelineDrag);
 }
 
 /** Вход в реплей из меню: сброс камер и запуск воспроизведения. */
@@ -322,7 +341,7 @@ function onStickUp(event: PointerEvent): void {
     fpvState.moveZ = 0;
   } else {
     fpvState.turnX = 0;
-    fpvState.bankY = 0;
+    fpvState.lookY = 0;
   }
   const knob = pad.querySelector('.replay-fpv-knob');
   if (knob instanceof HTMLElement) knob.style.transform = '';
@@ -344,28 +363,49 @@ function updateStick(pad: HTMLElement, event: PointerEvent): void {
     fpvState.moveZ = -dy / maxR; // ось y экрана направлена вниз
   } else {
     fpvState.turnX = dx / maxR;
-    fpvState.bankY = dy / maxR;
+    fpvState.lookY = -dy / maxR; // вверх по экрану — взгляд вверх
   }
   const knob = pad.querySelector('.replay-fpv-knob');
   if (knob instanceof HTMLElement) knob.style.transform = `translate(${dx}px, ${dy}px)`;
   setFpvStickInputs({ ...fpvState });
 }
 
-/** Управление FPV-дроном: два стика и высота. */
+function setLift(v: number): void {
+  fpvState.lift = v;
+  setFpvStickInputs({ ...fpvState });
+}
+
+/** Управление FPV-дроном: левый стик (полёт), правый (обзор) и пружинящие кнопки высоты. */
 function fpvControls(): Html {
   return html`
-    <div class="replay-fpv-row">${stickPad('move')} ${stickPad('turn')}</div>
-    ${slider({
-      label: t('camHeight'),
-      min: -1,
-      max: 1,
-      step: 0.05,
-      value: fpvState.lift,
-      onInput: (v) => {
-        fpvState.lift = v;
-        setFpvStickInputs({ ...fpvState });
-      },
-    })}`;
+    <div class="replay-fpv-row">
+      ${stickPad('move')}
+      <div class="replay-fpv-lift">
+        <button
+          type="button"
+          class="replay-lift-btn"
+          aria-label="↑"
+          @pointerdown=${(e: PointerEvent) => {
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            setLift(1);
+          }}
+          @pointerup=${() => setLift(0)}
+          @pointercancel=${() => setLift(0)}
+        >▲</button>
+        <button
+          type="button"
+          class="replay-lift-btn"
+          aria-label="↓"
+          @pointerdown=${(e: PointerEvent) => {
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            setLift(-1);
+          }}
+          @pointerup=${() => setLift(0)}
+          @pointercancel=${() => setLift(0)}
+        >▼</button>
+      </div>
+      ${stickPad('turn')}
+    </div>`;
 }
 
 /** Перерисовка оверлея реплея (вызывается и при смене языка). */
@@ -451,15 +491,10 @@ function renderReplayOverlay(): void {
             max=${duration}
             step="0.05"
             @input=${onTimelineInput}
-            @pointerdown=${() => {
-              timelineDragging = true;
-            }}
-            @pointerup=${() => {
-              timelineDragging = false;
-            }}
-            @pointercancel=${() => {
-              timelineDragging = false;
-            }}
+            @pointerdown=${startTimelineDrag}
+            @pointerup=${endTimelineDrag}
+            @pointercancel=${endTimelineDrag}
+            @change=${endTimelineDrag}
           ></wa-slider>
         </div>
         ${field(
@@ -536,7 +571,7 @@ function exitReplay(): void {
     clearInterval(replayTimelineTimer);
     replayTimelineTimer = null;
   }
-  timelineDragging = false;
+  endTimelineDrag();
   restoreBtn?.remove();
   restoreBtn = null;
   replayUiHidden = false;

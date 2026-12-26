@@ -35,7 +35,16 @@ let bikePoseS = Number.NaN;
 let prevWorldX = Number.NaN;
 let prevWorldZ = Number.NaN;
 
-export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): void {
+/** Сбрасывает сглаживание базы байка: следующий кадр встанет на дорогу без лага. */
+export function resetPlayerPose(): void {
+  bikeBaseY = Number.NaN;
+  hasBikeBase = false;
+  bikePoseS = Number.NaN;
+  prevWorldX = Number.NaN;
+  prevWorldZ = Number.NaN;
+}
+
+export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0, snap = false): void {
   // Единый знак leanAngle из chassis.ts: у 2-колёсных >0 вправо (заклад внутрь),
   // у 4-колёсных <0 при повороте вправо (автомобильный крен наружу).
   const physLean =
@@ -56,7 +65,11 @@ export function placePlayer(profile: Readonly<VehicleHandlingProfile>, dt = 0): 
   const targetY = _poseTarget.position.y - jump;
   const { x, z } = _poseTarget.position;
   const teleported =
-    !Number.isFinite(bikeBaseY) || !hasBikeBase || !Number.isFinite(bikePoseS) || Math.abs(G.playerS - bikePoseS) > 25;
+    snap ||
+    !Number.isFinite(bikeBaseY) ||
+    !hasBikeBase ||
+    !Number.isFinite(bikePoseS) ||
+    Math.abs(G.playerS - bikePoseS) > 25;
   if (teleported) {
     bikeBaseY = targetY;
     bikeBaseQuat.copy(_poseTarget.quaternion);

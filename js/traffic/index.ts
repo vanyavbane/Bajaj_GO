@@ -39,6 +39,7 @@ import { menuTrafficNudge } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
+import { getRenderFocus } from '../render/focus.js';
 import { rampsPool } from '../structures.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
@@ -266,8 +267,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 }
 
 export function updateTraffic(dt: number, now: number, playerHalfW: number): void {
+  const focus = getRenderFocus();
   const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];
-  const bike = G.roads.embed(G.playerS, G.laneOffset);
 
   // Поведения не запускаются в меню, на паузе и в модальном окне.
   const playerOnOncoming = G.started && !G.ended && !G.paused && !G.uiModal && riderDirection() === 'against';
@@ -275,8 +276,8 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     dt,
     now,
     playerHalfW,
-    bikeX: bike.x,
-    bikeZ: bike.z,
+    bikeX: focus.x,
+    bikeZ: focus.z,
     menuDemo: !G.started && !G.ended,
     playerOnOncoming,
     flashers: flashersOf(playerOnOncoming),

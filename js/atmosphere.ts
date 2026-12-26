@@ -5,6 +5,7 @@ import { G } from './state.js';
 import { weather } from './weather.js';
 import { clamp, lerp, smoothstep } from './engine/math.js';
 import { paintEnvironment } from './render/environment.js';
+import { getRenderFocus } from './render/focus.js';
 import {
   type CloudNode,
   cloudMat,
@@ -298,7 +299,8 @@ export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void 
   paintSky(palette, storm);
   paintLight(palette, storm, shade);
 
-  const { x, z } = G.bikeRoot.position;
+  const focus = getRenderFocus();
+  const { x, z } = focus;
   const hidden = clamp((roof - 0.2) / 0.5, 0, 1) >= 0.98;
   skyDome.position.set(x, 0, z);
   moveSunAndMoon(x, z, hidden);

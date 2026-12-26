@@ -25,6 +25,7 @@ import {
 } from '../engine/ride/ragdoll.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
+import type { ReplayPose } from '../engine/replay/interp.js';
 import { guardHeights } from '../engine/road/dressing.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { puffSmoke, resetDriftSmoke, updateDriftSmoke } from '../loop/driftSmoke.js';
@@ -253,6 +254,58 @@ function showContact(actor: Actor, soft: number): void {
     actor.nextPuff = crash.time + 0.05;
     puffSmoke(body.pos, soft > 0.4 ? 'dust' : 'smoke');
   }
+}
+
+/** Одометр летящего райдера в ДТП (для единого центра LOD/дороги). */
+export function crashRiderRoadS(): number {
+  return actors[0]?.s ?? G.playerS;
+}
+
+const _replayCenter = new THREE.Vector3();
+let replayCrashDetached = false;
+
+function placeMeshFromBodyPose(object: THREE.Object3D, centerY: number, pose: ReplayPose): void {
+  object.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
+  _replayCenter.set(0, centerY, 0).applyQuaternion(object.quaternion);
+  object.position.set(pose.x - _replayCenter.x, pose.y - _replayCenter.y, pose.z - _replayCenter.z);
+}
+
+/** Применяет записанные позы рэгдолла в реплее, отцепляя райдера в мировую сцену. */
+export function applyReplayCrashPose(
+  riderPose: ReplayPose | null,
+  bikePose: ReplayPose | null,
+  crashTime: number,
+  isQute: boolean
+): void {
+  const rider = bikeThirdPersonRider;
+  if (!replayCrashDetached) {
+    G.bikeRoot.updateMatrixWorld(true);
+    if (!seat && rider.parent && rider.parent !== G.scene) {
+      seat = { parent: rider.parent, position: rider.position.clone(), quaternion: rider.quaternion.clone() };
+    }
+    if (rider.parent !== G.scene) G.scene.attach(rider);
+    replayCrashDetached = true;
+  }
+  if (riderPose) {
+    placeMeshFromBodyPose(rider, 0.95, riderPose);
+    bikeThirdPersonRig.limp(Math.min(1, crashTime / 0.25), crashTime, 0.45);
+  }
+  if (bikePose) {
+    placeMeshFromBodyPose(G.bikeRoot, isQute ? 0.8 : 0.55, bikePose);
+  }
+}
+
+/** Возвращает райдера обратно в седло после фазы ДТП в реплее или при выходе из реплея. */
+export function endReplayCrashPose(): void {
+  if (!replayCrashDetached) return;
+  replayCrashDetached = false;
+  if (!seat) return;
+  seat.parent.add(bikeThirdPersonRider);
+  bikeThirdPersonRider.position.copy(seat.position);
+  bikeThirdPersonRider.quaternion.copy(seat.quaternion);
+  if (isWalkerBike(selectedBike())) bikeThirdPersonRig.walk(0);
+  else bikeThirdPersonRig.ride();
+  seat = null;
 }
 
 /** Кадр после удара — вместо посадки байка на дорогу. */

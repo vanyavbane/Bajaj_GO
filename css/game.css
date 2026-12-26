@@ -1020,9 +1020,33 @@ button {
 
 .replay-fpv-row {
   display: flex;
-  gap: 16px;
+  gap: 14px;
   justify-content: center;
   align-items: center;
+}
+
+.replay-fpv-lift {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.replay-lift-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-card);
+  color: var(--bf-text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.replay-lift-btn:active {
+  border-color: var(--bf-accent-line);
+  background: var(--bf-accent-dim);
 }
 
 .replay-fpv-pad {
@@ -1063,4 +1087,81 @@ button {
   color: var(--bf-text);
   font: inherit;
   cursor: pointer;
+}
+
+/* =========================================================================
+ * СТРАНИЦА РАЗРАБОТЧИКОВ (CREDITS)
+ * ========================================================================= */
+.credits-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.credits-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.credits-heading {
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--bf-accent);
+}
+.credits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--sp-3);
+}
+.credits-card {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-subtle);
+}
+.credits-card.is-unknown {
+  border-color: var(--bf-signal-line);
+  background: var(--bf-signal-dim);
+}
+.credits-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-card);
+  font-size: var(--t-display);
+  line-height: 1;
+}
+.credits-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.credits-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.credits-name {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-bold);
+  color: var(--bf-text);
+}
+.credits-role {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.35;
+  color: var(--bf-text-dim);
 }

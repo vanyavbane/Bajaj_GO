@@ -21,6 +21,7 @@ import { weather } from '../weather.js';
 import { activeLampBudget } from '../render/graphicsState.js';
 import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../sky.js';
 import { AdManager } from '../ads/index.js';
+import { getRenderFocus } from '../render/focus.js';
 
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
@@ -59,12 +60,13 @@ function assignSites<T extends BillboardSite | PortalSite>(
   slots: RoadsideSlot[],
   seats: Map<number, string>,
   fx: number,
-  fz: number
+  fz: number,
+  focusX: number,
+  focusZ: number
 ): Map<number, Near<T>> {
-  const bike = G.bikeRoot.position;
   const free = new Map<string, Near<T>>();
   for (const site of [...sites].sort((a, b) => a.d - b.d)) {
-    if ((site.x - bike.x) * fx + (site.z - bike.z) * fz > -PASSED_M) free.set(seatKey(site), site);
+    if ((site.x - focusX) * fx + (site.z - focusZ) * fz > -PASSED_M) free.set(seatKey(site), site);
   }
   const taken = new Map<number, Near<T>>();
   for (const slot of slots) {
@@ -146,11 +148,10 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
 }
 
 /** Свет — у ближайших голов фонарей: сами фонари стоят в кусках дорог (js/decor/city.ts). */
-function lightNearestLamps(): void {
-  const bike = G.bikeRoot.position;
-  const lamps = G.roadChunks.lampsNear(bike.x, bike.z, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
+function lightNearestLamps(focusX: number, focusZ: number, focusS: number): void {
+  const lamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
   // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
-  const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget, G.roads.mkadWeight(G.playerS) > 0.5 ? 6 : 4);
+  const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget, G.roads.mkadWeight(focusS) > 0.5 ? 6 : 4);
   const intensity = nightGlowLevel > 0.04 ? 42 * (1 + 0.55 * weather.wet) * nightGlowLevel : 0;
   lampLights.forEach((light, i) => {
     const lamp = i < budget ? lamps[i] : undefined;
@@ -160,23 +161,22 @@ function lightNearestLamps(): void {
 }
 
 export function updateRoadside(): void {
-  const bike = G.bikeRoot.position;
-  const sites = G.roadChunks.sitesNear(bike.x, bike.z, SITE_VIEW_M);
+  const focus = getRenderFocus();
+  const sites = G.roadChunks.sitesNear(focus.x, focus.z, SITE_VIEW_M);
   const boards = sites.filter((site): site is Near<BillboardSite> => site.kind === 'billboard');
   const portals = sites.filter((site): site is Near<PortalSite> => site.kind === 'portal');
-  const { fx, fz } = G.roads.embed(G.playerS, 0);
 
   const withBoard = roadsideSlots.filter((slot) => slot.billboard);
   const withPortal = roadsideSlots.filter((slot) => slot.portal);
-  const boardAt = assignSites(boards, withBoard, boardSeats, fx, fz);
-  const portalAt = assignSites(portals, withPortal, portalSeats, fx, fz);
+  const boardAt = assignSites(boards, withBoard, boardSeats, focus.fx, focus.fz, focus.x, focus.z);
+  const portalAt = assignSites(portals, withPortal, portalSeats, focus.fx, focus.fz, focus.x, focus.z);
   for (const slot of roadsideSlots) {
     const board = boardAt.get(slot.idx) ?? null;
     const portal = portalAt.get(slot.idx) ?? null;
     // Для рекламы слот — это место на пути: видео играет, пока щит близко.
-    slot.s = G.playerS + ((board || portal)?.d ?? SITE_VIEW_M * 2);
+    slot.s = focus.s + ((board || portal)?.d ?? SITE_VIEW_M * 2);
     if (slot.billboard) seatBillboard(slot, slot.billboard, board);
     if (slot.portal) seatPortal(slot, slot.portal, portal);
   }
-  lightNearestLamps();
+  lightNearestLamps(focus.x, focus.z, focus.s);
 }

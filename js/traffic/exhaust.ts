@@ -12,6 +12,7 @@ import { fxRandom } from '../engine/random.js';
 import { EXHAUST_PARAMS } from '../engine/traffic/exhaust.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
 
 let trafficExhaust: TrafficExhaustSystem;
@@ -349,7 +350,7 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
 
   const canSpawn = !!(G.started && !G.ended && !G.paused && !G.uiModal);
   if (trafficEnabled && canSpawn && G.trafficPool) {
-    const player = G.bikeRoot ? G.bikeRoot.position : G.camera ? G.camera.position : null;
+    const focus = getRenderFocus();
     for (const car of G.trafficPool) {
       if (!car.active || !car.smokes) continue;
       const timer = (car.smokeTimer || 0) - dt;
@@ -360,10 +361,8 @@ export function updateTrafficExhaust(dt: number, _now?: number): void {
       }
       if (timer > 0) continue;
       car.smokeTimer = P.spawnMinS + fxRandom() * (P.spawnMaxS - P.spawnMinS);
-      if (player) {
-        const pos = car.model.root.position;
-        if (Math.hypot(pos.x - player.x, pos.z - player.z) > P.nearPlayerM) continue;
-      }
+      const pos = car.model.root.position;
+      if (Math.hypot(pos.x - focus.x, pos.z - focus.z) > P.nearPlayerM) continue;
       spawnOne(car);
     }
   }

@@ -6,6 +6,7 @@ import { smoothstep } from './engine/math.js';
 import { highBeamOn } from './highbeam.js';
 import { tailLightBrakeMat } from './models/playerMaterials.js';
 import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from './models/vehicles/kit.js';
+import { getRenderFocus } from './render/focus.js';
 import { shadowQuality } from './render/graphicsState.js';
 import { playerInTunnel } from './roads/roof.js';
 import { lampHeadMat, windowLitMat } from './roadside/models.js';
@@ -118,9 +119,14 @@ function snapShadowFocus(): void {
 }
 
 function aimSunAtPlayer(): void {
-  G.bikeRoot.getWorldDirection(sunDir);
+  const focus = getRenderFocus();
+  if (focus.isRiderDetached) {
+    sunDir.set(focus.fx, 0, focus.fz);
+  } else {
+    G.bikeRoot.getWorldDirection(sunDir);
+  }
   if (sunDir.lengthSq() < 1e-6) sunDir.set(0, 0, -1);
-  sunFocus.copy(G.bikeRoot.position).addScaledVector(sunDir, 16);
+  sunFocus.set(focus.x, focus.y, focus.z).addScaledVector(sunDir, 16);
 
   const sun = sunBody;
   const moon = moonBody;
