@@ -69,7 +69,7 @@ function nextRunSeed(): number {
 export function startGame(): void {
   const seed = nextRunSeed();
   seedRun(seed);
-  // Детерминированная запись заезда: по seed воспроизводится ровно тот же заезд.
+  // Кольцевая запись кадров заезда в RAM (последние 90 с).
   startRecording(String(seed));
   closeShopPreview();
   resetCrash();

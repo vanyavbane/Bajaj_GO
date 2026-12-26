@@ -37,7 +37,6 @@ import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
 import { formatBuildDate, getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
-import { setReplayFov } from '../loop/index.js';
 import { getBikeMileage } from '../mileage.js';
 import { openAchievements } from '../playerStats.js';
 import { graphicsLabel } from '../render/graphicsLabel.js';
@@ -49,6 +48,7 @@ import {
   setFpvStickInputs,
   setReplayCameraDistance,
   setReplayCameraMode,
+  setReplayFov,
 } from '../replay/cameras.js';
 import {
   getPlaybackSpeed,
@@ -56,7 +56,6 @@ import {
   getReplayTime,
   isPaused,
   seekReplay,
-  setHudHidden,
   setReplaySpeed,
   startReplay,
   stopReplay,
@@ -103,7 +102,7 @@ function languageTools(): Html {
             >
               <span class="mm-lang-flag" aria-hidden="true">${l.flag}</span>
               <span class="mm-lang-name">${l.endonym}</span>
-              <span class="mm-lang-check" aria-hidden="true">${l.code === current.code ? '?' : ''}</span>
+              <span class="mm-lang-check" aria-hidden="true">${l.code === current.code ? '✓' : ''}</span>
             </button>`
           )}
         </div>
@@ -292,18 +291,14 @@ function onTimelineInput(event: Event): void {
 /** Виртуальный стик: ручка двигается указателем, значения нормализуются в −1..1. */
 function stickPad(kind: 'move' | 'turn'): Html {
   return html`<div
-    class="fpv-pad"
+    class="replay-fpv-pad"
     data-stick=${kind}
-    style="position:relative;width:96px;height:96px;border-radius:50%;background:rgba(10,20,30,0.45);border:1px solid rgba(255,255,255,0.25);touch-action:none;user-select:none;"
     @pointerdown=${onStickDown}
     @pointermove=${onStickMove}
     @pointerup=${onStickUp}
     @pointercancel=${onStickUp}
   >
-    <div
-      class="fpv-knob"
-      style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin-left:-17px;margin-top:-17px;border-radius:50%;background:rgba(111,195,232,0.9);border:1px solid #f4fbff;pointer-events:none;"
-    ></div>
+    <div class="replay-fpv-knob"></div>
   </div>`;
 }
 
@@ -329,7 +324,7 @@ function onStickUp(event: PointerEvent): void {
     fpvState.turnX = 0;
     fpvState.bankY = 0;
   }
-  const knob = pad.querySelector('.fpv-knob');
+  const knob = pad.querySelector('.replay-fpv-knob');
   if (knob instanceof HTMLElement) knob.style.transform = '';
   setFpvStickInputs({ ...fpvState });
 }
@@ -351,7 +346,7 @@ function updateStick(pad: HTMLElement, event: PointerEvent): void {
     fpvState.turnX = dx / maxR;
     fpvState.bankY = dy / maxR;
   }
-  const knob = pad.querySelector('.fpv-knob');
+  const knob = pad.querySelector('.replay-fpv-knob');
   if (knob instanceof HTMLElement) knob.style.transform = `translate(${dx}px, ${dy}px)`;
   setFpvStickInputs({ ...fpvState });
 }
@@ -359,8 +354,7 @@ function updateStick(pad: HTMLElement, event: PointerEvent): void {
 /** Управление FPV-дроном: два стика и высота. */
 function fpvControls(): Html {
   return html`
-    <div style="display:flex;gap:16px;justify-content:center;align-items:center;">${stickPad('move')}
-      ${stickPad('turn')}</div>
+    <div class="replay-fpv-row">${stickPad('move')} ${stickPad('turn')}</div>
     ${slider({
       label: t('camHeight'),
       min: -1,
@@ -402,7 +396,7 @@ function renderReplayOverlay(): void {
       body: html`
         ${field(
           t('replayCamera'),
-          html`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          html`<div class="replay-cam-grid">
             ${cameraButtons.map(([cam, label]) =>
               button({
                 variant: 'choice',
@@ -429,17 +423,19 @@ function renderReplayOverlay(): void {
             setReplayFov(v);
           },
         })}
-        ${usesDistance
-          ? slider({
-              label: t('replayDistance'),
-              min: 2,
-              max: 15,
-              step: 0.5,
-              value: getReplayCameraDistance(),
-              suffix: ` ${t('unitM')}`,
-              onInput: setReplayCameraDistance,
-            })
-          : nothing}
+        ${
+          usesDistance
+            ? slider({
+                label: t('replayDistance'),
+                min: 2,
+                max: 20,
+                step: 0.5,
+                value: getReplayCameraDistance(),
+                suffix: ` ${t('unitM')}`,
+                onInput: setReplayCameraDistance,
+              })
+            : nothing
+        }
         <div class="ds-slider">
           <div class="ds-slider-head">
             <span>${t('replayTimeline')}</span>
@@ -468,7 +464,7 @@ function renderReplayOverlay(): void {
         </div>
         ${field(
           t('replaySpeed'),
-          html`<div style="display:flex;gap:8px;">
+          html`<div class="replay-speed-row">
             ${[0.5, 1, 2].map((s) =>
               button({
                 variant: 'choice',
@@ -515,16 +511,12 @@ function renderReplayOverlay(): void {
 /** Скрыть оверлей и оставить плавающую кнопку возврата. */
 function hideReplayUi(): void {
   replayUiHidden = true;
-  setHudHidden(true);
   G.$('overlay').style.display = 'none';
   if (!restoreBtn) {
     restoreBtn = document.createElement('button');
     restoreBtn.type = 'button';
+    restoreBtn.className = 'replay-restore-btn';
     restoreBtn.addEventListener('click', showReplayUi);
-    restoreBtn.style.cssText =
-      'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;' +
-      'padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.35);' +
-      'background:rgba(15,23,32,0.85);color:#f4fbff;font:inherit;cursor:pointer;';
     document.body.appendChild(restoreBtn);
   }
   restoreBtn.textContent = t('replayShowUi');
@@ -533,7 +525,6 @@ function hideReplayUi(): void {
 /** Вернуть оверлей после скрытия. */
 function showReplayUi(): void {
   replayUiHidden = false;
-  setHudHidden(false);
   restoreBtn?.remove();
   restoreBtn = null;
   renderReplayOverlay();

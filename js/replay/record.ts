@@ -1,26 +1,28 @@
 /* =========================================================================
- * REPLAY: ЗАПИСЬ ПОСЛЕДНЕГО ЗАЕЗДА
+ * REPLAY: ЗАПИСЬ ПОСЛЕДНЕГО ЗАЕЗДА (КОЛЬЦЕВОЙ БУФЕР В RAM)
  * -------------------------------------------------------------------------
- * Хранение только в RAM: без localStorage/диска, новый заезд перезаписывает
- * старый. Кадр пишется с фиксированным шагом 1/60 с: между записями
- * sampleReplayFrame только накапливает dt и не аллоцирует ничего.
- * Снимок кадра — плоские числа и мелкие объекты; в getReplayData буфер
- * отдаётся глубокой копией, внутренний не мутируется.
+ * Хранение только в RAM, без localStorage и диска. Буфер ограничен
+ * последними MAX_REPLAY_SECONDS секундами заезда (кольцевой буфер фиксированного
+ * размера, без неограниченного роста памяти на длинных заездах).
+ * Кадры пишутся с фиксированным шагом REPLAY_FRAME_STEP (1/60 с), включая
+ * фазу аварии (ragdoll) до её остановки.
  * ========================================================================= */
+import { type CrashState, crash } from '../crash/state.ts';
 import type { GearboxState } from '../engine/ride/gearbox.ts';
 import type { RagdollBody } from '../engine/ride/ragdoll.js';
-import type { SuspensionState } from '../engine/ride/suspension.ts';
 import type { StuntState } from '../engine/ride/stunts.ts';
+import type { SuspensionState } from '../engine/ride/suspension.ts';
 import type { OncomingState } from '../engine/traffic/oncoming.js';
 import type { StartleState } from '../engine/traffic/startle.js';
-import type { MotionState } from '../loop/state.ts';
-import { motion } from '../loop/state.ts';
-import type { CrashState } from '../crash/state.ts';
-import { crash } from '../crash/state.ts';
+import { type MotionState, motion } from '../loop/state.ts';
 import { G } from '../state.js';
 
 /** Фиксированный шаг записи: 60 кадров в секунду. */
-const FRAME_STEP = 1 / 60;
+export const REPLAY_FRAME_STEP = 1 / 60;
+
+/** Максимальная длительность хранимого повтора (последние 90 с заезда). */
+const MAX_REPLAY_SECONDS = 90;
+const MAX_FRAMES = MAX_REPLAY_SECONDS * 60;
 
 /** Поза регдола: позиция и кватернион плоскими числами, без THREE-объектов. */
 export interface ReplayPose {
@@ -33,8 +35,7 @@ export interface ReplayPose {
   qw: number;
 }
 
-/** Снимок прыжка игрока (копия JumpState). */
-export interface ReplayJump {
+interface ReplayJump {
   airborne: boolean;
   height: number;
   vy: number;
@@ -47,24 +48,9 @@ export interface ReplayJump {
   wobbleTimer: number;
 }
 
-/** Снимок телеметрии шага заезда (копия MotionState; worldContact не пишем). */
-export interface ReplayMotion {
-  leanAngle: number;
-  latAccel: number;
-  rearSlipAngle: number;
-  slideTimer: number;
-  swayEnergy: number;
-  draft: number;
-  tireSlip: number;
-  tractionRatio: number;
-  isBraking: boolean;
-  load: number;
-  settleS: number;
-  windBase: number;
-}
+type ReplayMotion = Omit<MotionState, 'worldContact'>;
 
-/** Снимок состояния игрока. */
-export interface ReplayPlayer {
+interface ReplayPlayer {
   playerS: number;
   laneOffset: number;
   lateralVelocity: number;
@@ -73,22 +59,21 @@ export interface ReplayPlayer {
   slipDriftVel: number;
   accelPitchOffset: number;
   jump: ReplayJump;
-  /** Пружинно-демпферная подвеска (мелкая копия; null — нет подвески). */
   suspension: SuspensionState | null;
   stunt: StuntState | null;
   gearbox: GearboxState | null;
   motion: ReplayMotion;
 }
 
-/** Снимок аварии: фаза и позы регдолов. */
-export interface ReplayCrash {
+interface ReplayCrash {
   phase: CrashState['phase'];
   rider: ReplayPose | null;
   bike: ReplayPose | null;
 }
 
-/** Кинематика и флаги активной машины трафика. */
+/** Кинематика и флаги активной машины трафика с точным индексом в G.trafficPool. */
 export interface ReplayTrafficCar {
+  poolIdx: number;
   roadId: string;
   roadS: number;
   s: number | null;
@@ -102,7 +87,8 @@ export interface ReplayTrafficCar {
   oncoming: OncomingState;
   startle: StartleState;
   motoLean: number;
-  /** Угол открытия водительской двери (0 — нет двери/закрыта). */
+  rampHeight: number;
+  rampPitch: number;
   doorAngle: number;
 }
 
@@ -115,28 +101,25 @@ export interface ReplayFrame {
   traffic: ReplayTrafficCar[];
 }
 
-/** Последний заезд целиком. */
+/** Снимок записанного заезда (только для чтения в playback.ts). */
 export interface ReplayRun {
-  runSeed: string;
-  frameCount: number;
-  durationS: number;
-  frames: ReplayFrame[];
+  readonly runSeed: string;
+  readonly frameCount: number;
+  readonly durationS: number;
+  readonly frames: readonly ReplayFrame[];
 }
 
 /* ------------------------------------------------------------------ */
-/* Состояние записи (только RAM, без localStorage/диска).              */
+/* Кольцевой буфер записи (только RAM).                                */
 /* ------------------------------------------------------------------ */
 
-/** Идёт ли запись текущего заезда. */
 let recording = false;
-/** Сид заезда, переданный в startRecording. */
 let runSeed = '';
-/** Буфер кадров последнего заезда; новый заезд обнуляет его. */
-let frames: ReplayFrame[] = [];
-/** Накопленное время до следующего кадра фиксированного шага. */
+const ring: ReplayFrame[] = [];
+let writeIdx = 0;
+let totalRecorded = 0;
 let acc = 0;
 
-/** Поза регдола как плоские числа; null у отсутствующего тела. */
 function poseOf(body: RagdollBody | null): ReplayPose | null {
   if (!body) return null;
   const p = body.pos;
@@ -144,39 +127,26 @@ function poseOf(body: RagdollBody | null): ReplayPose | null {
   return { x: p.x, y: p.y, z: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
 }
 
-/** Глубокая копия буфера для getReplayData: вызывается только по запросу. */
-function cloneValue(v: unknown): unknown {
-  if (Array.isArray(v)) {
-    const out: unknown[] = new Array(v.length);
-    for (let i = 0; i < v.length; i++) out[i] = cloneValue(v[i]);
-    return out;
-  }
-  if (v !== null && typeof v === 'object') {
-    const out: Record<string, unknown> = {};
-    const src = v as Record<string, unknown>;
-    for (const k in src) out[k] = cloneValue(src[k]);
-    return out;
-  }
-  return v;
-}
-
-/**
- * Начать запись нового заезда: буфер сбрасывается, старый заезд
- * перезаписывается.
- */
+/** Начать запись нового заезда: буфер сбрасывается, старый заезд перезаписывается. */
 export function startRecording(seed: string): void {
-  frames.length = 0;
+  ring.length = 0;
+  writeIdx = 0;
+  totalRecorded = 0;
   acc = 0;
   runSeed = seed;
   recording = true;
 }
 
-/** Завершить запись; накопленный остаток времени не дописывается. */
+/** Завершить запись. */
 export function stopRecording(): void {
   recording = false;
 }
 
-/** Снимок состояния игрока; аллокации только на такте записи 1/60 с. */
+/** Идёт ли сейчас запись. */
+export function isRecording(): boolean {
+  return recording;
+}
+
 function playerSnapshot(): ReplayPlayer {
   const js = G.jumpState;
   return {
@@ -202,30 +172,23 @@ function playerSnapshot(): ReplayPlayer {
     suspension: G.suspension ? { ...G.suspension } : null,
     stunt: { ...G.stunt },
     gearbox: { ...G.gearbox },
-    motion: motionSnapshot(),
+    motion: {
+      leanAngle: motion.leanAngle,
+      latAccel: motion.latAccel,
+      rearSlipAngle: motion.rearSlipAngle,
+      slideTimer: motion.slideTimer,
+      swayEnergy: motion.swayEnergy,
+      draft: motion.draft,
+      tireSlip: motion.tireSlip,
+      tractionRatio: motion.tractionRatio,
+      isBraking: motion.isBraking,
+      load: motion.load,
+      settleS: motion.settleS,
+      windBase: motion.windBase,
+    },
   };
 }
 
-/** Снимок телеметрии движения без worldContact. */
-function motionSnapshot(): Pick<MotionState, Exclude<keyof MotionState, 'worldContact'>> {
-  const m = motion;
-  return {
-    leanAngle: m.leanAngle,
-    latAccel: m.latAccel,
-    rearSlipAngle: m.rearSlipAngle,
-    slideTimer: m.slideTimer,
-    swayEnergy: m.swayEnergy,
-    draft: m.draft,
-    tireSlip: m.tireSlip,
-    tractionRatio: m.tractionRatio,
-    isBraking: m.isBraking,
-    load: m.load,
-    settleS: m.settleS,
-    windBase: m.windBase,
-  };
-}
-
-/** Снимок аварии: фаза и позы регдолов (rider/bike). */
 function crashSnapshot(): ReplayCrash {
   return {
     phase: crash.phase,
@@ -234,7 +197,6 @@ function crashSnapshot(): ReplayCrash {
   };
 }
 
-/** Кинематика и флаги активных машин трафика; for вместо map/filter. */
 function trafficSnapshot(): ReplayTrafficCar[] {
   const out: ReplayTrafficCar[] = [];
   const pool = G.trafficPool;
@@ -242,6 +204,7 @@ function trafficSnapshot(): ReplayTrafficCar[] {
     const car = pool[i];
     if (!car.active) continue;
     out.push({
+      poolIdx: i,
       roadId: car.roadId,
       roadS: car.roadS,
       s: car.s,
@@ -255,20 +218,28 @@ function trafficSnapshot(): ReplayTrafficCar[] {
       oncoming: { ...car.oncoming },
       startle: { ...car.startle },
       motoLean: car.motoLean ?? 0,
+      rampHeight: car.rampHeight ?? 0,
+      rampPitch: car.rampPitch ?? 0,
       doorAngle: car.driver.doorAngle,
     });
   }
   return out;
 }
 
-/** Записать один кадр фиксированного шага; вызывается только из sampleReplayFrame. */
 function pushFrame(): void {
-  frames.push({
-    t: frames.length * FRAME_STEP,
+  const frame: ReplayFrame = {
+    t: totalRecorded * REPLAY_FRAME_STEP,
     player: playerSnapshot(),
     crash: crashSnapshot(),
     traffic: trafficSnapshot(),
-  });
+  };
+  if (ring.length < MAX_FRAMES) {
+    ring.push(frame);
+  } else {
+    ring[writeIdx] = frame;
+  }
+  writeIdx = (writeIdx + 1) % MAX_FRAMES;
+  totalRecorded += 1;
 }
 
 /**
@@ -276,38 +247,45 @@ function pushFrame(): void {
  * Между тактами записи только складывает dt — без аллокаций в кадре.
  */
 export function sampleReplayFrame(dt: number): void {
-  if (!recording) return;
-  if (!(dt > 0)) return;
-  acc += dt;
-  while (acc >= FRAME_STEP) {
-    acc -= FRAME_STEP;
+  if (!recording || !(dt > 0)) return;
+  acc += Math.min(dt, 0.1);
+  while (acc >= REPLAY_FRAME_STEP) {
+    acc -= REPLAY_FRAME_STEP;
     pushFrame();
   }
 }
 
 /** Есть ли записанный заезд для воспроизведения. */
 export function hasReplay(): boolean {
-  return frames.length > 0;
+  return ring.length > 0;
 }
 
 /**
- * Данные последнего заезда: глубокая копия буфера, внутренний буфер
- * не отдаётся. null, если записанных кадров нет.
+ * Возвращает хронологический список кадров последнего заезда без глубокого
+ * клонирования (playback.ts читает кадры только на чтение).
  */
 export function getReplayData(): ReplayRun | null {
-  if (frames.length === 0) return null;
+  const count = ring.length;
+  if (count === 0) return null;
+  let ordered: ReplayFrame[];
+  if (count < MAX_FRAMES) {
+    ordered = ring.slice();
+  } else {
+    ordered = new Array<ReplayFrame>(count);
+    for (let i = 0; i < count; i++) {
+      ordered[i] = ring[(writeIdx + i) % MAX_FRAMES];
+    }
+  }
+  // Нормализуем время от 0 с (важно, если кольцевой буфер уже перезаписал начало).
+  const t0 = ordered[0].t;
+  const durationS = Math.max(0, ordered[count - 1].t - t0);
+  if (t0 > 0) {
+    for (let i = 0; i < count; i++) ordered[i].t -= t0;
+  }
   return {
     runSeed,
-    frameCount: frames.length,
-    durationS: frames.length * FRAME_STEP,
-    frames: (frames as unknown[]).map((f) => cloneValue(f) as ReplayFrame),
+    frameCount: count,
+    durationS,
+    frames: ordered,
   };
-}
-
-/** Очистить буфер последнего заезда (и запись, если шла). */
-export function clearReplay(): void {
-  frames.length = 0;
-  acc = 0;
-  runSeed = '';
-  recording = false;
 }

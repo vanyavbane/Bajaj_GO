@@ -146,27 +146,19 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
   let surface = 0;
   let launchPitch = 0;
   let launch = false;
-  for (const ramp of rampsPool) {
-    const contact = rampUnderBike(odo, prevS, lat, {
-      s: ramp.s,
-      length: ramp.length,
-      width: ramp.width,
-      height: ramp.height,
-      lateralOffset: ramp.lateralOffset,
-    });
-    if (!contact) continue;
-    if (contact.height > surface) {
-      surface = contact.height;
-      launchPitch = rampPitch(ramp);
-    }
-    const dir = odo >= prevS ? 1 : -1;
-    const launchAt = dir >= 0
-      ? ramp.s - ramp.length * 0.5 + ramp.length * 0.78
-      : ramp.s + ramp.length * 0.5 - ramp.length * 0.78;
-    const crossedLaunch = dir >= 0 ? (prevS < launchAt && odo >= launchAt) : (prevS > launchAt && odo <= launchAt);
-    if (contact.launch && crossedLaunch && car.speedKmh > LAUNCH_MIN_KMH) {
-      launch = true;
-      launchPitch = rampPitch(ramp);
+  // Трамплины наклонены по ходу маршрута (+s): встречный поток не должен «взлетать» с вертикальной стенки сзади.
+  if (odo > prevS) {
+    for (const ramp of rampsPool) {
+      const contact = rampUnderBike(odo, prevS, lat, ramp);
+      if (!contact) continue;
+      if (contact.height > surface) {
+        surface = contact.height;
+        launchPitch = rampPitch(ramp);
+      }
+      if (contact.launch && car.speedKmh > LAUNCH_MIN_KMH) {
+        launch = true;
+        launchPitch = rampPitch(ramp);
+      }
     }
   }
 

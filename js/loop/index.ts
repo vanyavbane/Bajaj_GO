@@ -43,9 +43,9 @@ import { reportFrame } from '../perf/meter.js';
 import { postFx } from '../postfx/index.js';
 import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
-import { updateReplayCamera } from '../replay/cameras.js';
+import { getReplayFov, updateReplayCamera } from '../replay/cameras.js';
 import { isReplayActive, stepReplay } from '../replay/playback.js';
-import { sampleReplayFrame } from '../replay/record.js';
+import { isRecording, sampleReplayFrame, stopRecording } from '../replay/record.js';
 import { holdForResume } from '../resume.js';
 import { updateRoadSurface } from '../roadSurface/index.js';
 import { updateRoadside } from '../roadside/index.js';
@@ -121,14 +121,6 @@ export function gameClock(): number {
   return performance.now() + clockOffset;
 }
 
-/** Угол обзора камер реплея, задаётся слайдером оверлея. */
-let replayFovOverride = 100;
-
-/** Вызывается оверлеем реплея при смене FOV-слайдера; сброс до 100 на выходе. */
-export function setReplayFov(fov: number): void {
-  replayFovOverride = Math.max(40, Math.min(160, fov));
-}
-
 /** Один кадр игры. `draw` — рисовать ли (перемотка не рисует и не трогает HUD). */
 function frame(now: number, realDt: number, draw: boolean): void {
   // Slow-Mo замедляет весь игровой мир (трафик, частицы, анимации),
@@ -165,12 +157,18 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setFrameStats(effStats);
   const { profile } = effStats;
 
-  // Активный реплей: мир рисуется из записанных кадров, живая симуляция
-  // (трафик, погода, камера преследования) выключена. Камеру двигает
-  // cameras.ts по командам оверлея.
+  // Активный реплей: мир стримится под записанный playerS (дорога, биом, декор),
+  // живая физика и трафик выключены, таймлайн идёт по realDt (без slow-mo).
   if (isReplayActive()) {
-    stepReplay(dt);
-    updateReplayCamera(dt, { fov: replayFovOverride });
+    stepReplay(realDt);
+    updateBiome(0);
+    updateRoadSurface(G.playerS);
+    updateAtmosphereAndTimeOfDay(0, G.playerS);
+    updateFrameLighting();
+    updateRoadside();
+    updateMegaStructures(0);
+    updateStops(0);
+    updateReplayCamera(realDt, { fov: getReplayFov() });
     if (draw) renderFrame(realDt);
     return;
   }
@@ -201,7 +199,13 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // в одном кадре видят одну и ту же точку маршрута.
   updateBiome(dt);
   if (crash.phase === 'ride') placePlayer(profile, dt);
-  else stepCrash(dt);
+  else {
+    stepCrash(dt);
+    if (isRecording()) {
+      sampleReplayFrame(dt);
+      if (crash.phase === 'dead') stopRecording();
+    }
+  }
   updateWeather(dt);
   updateFollowCamera(dt, profile);
   updateRoadSurface(G.playerS);

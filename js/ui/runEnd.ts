@@ -34,10 +34,10 @@ export function clearRunEffects(): void {
   clearFeed();
 }
 
-export function leaveRun(): void {
+export function leaveRun(keepRecording = false): void {
   saveProgress();
-  // Запись заезда закрывается: кадр закрывает текущий буфер, дальше пишем только в новом заезде.
-  stopRecording();
+  // При выходе в меню запись закрывается сразу; при ДТП дописываем фазу полёта рэгдолла.
+  if (!keepRecording) stopRecording();
   stopRunSound();
   stopTilt();
   letSleep();
@@ -67,7 +67,7 @@ export function crashGame(impactSpeedKmh: number): void {
   G.gearbox = initialGearboxState();
   crashScreen.enter();
   playSfx('crash');
-  leaveRun();
+  leaveRun(true);
   buzz(40);
   const earned = bankRun();
 
