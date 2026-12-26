@@ -4,6 +4,7 @@
  * Датчик наклона и экранный стик. Пишет controls/, читает кадр.
  * Модуль без импортов кода: его можно подключать откуда угодно без циклов.
  * ========================================================================= */
+import { STEER_NONLINEAR_DEFAULT } from '../engine/ride/steer.js';
 import type { StickPush } from '../engine/ride/stick.js';
 import type { TiltCalibration } from '../engine/save/schemas.js';
 
@@ -78,7 +79,8 @@ export const stick: StickState = {
   pointerId: null,
 };
 
-/** Помощники управления: автогаз (по умолчанию включён на таче). */
+/** Помощники управления: автогаз и коэффициент нелинейности руля (1.0 — линейный). */
 export const assist = {
   autoGas: false,
+  steerNonlinear: STEER_NONLINEAR_DEFAULT,
 };

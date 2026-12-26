@@ -4,12 +4,19 @@ import { button, callout, choiceGrid, field, type Html, html, icon, inline, more
 import { resetSound, setVolume, soundSettings, toggleSound } from '../../audio/index.js';
 import { toggleCameraMode } from '../../camera/follow.js';
 import { renderCameraSettings } from '../../camera/settings.js';
-import { setAutoGas, setControlMode, setTiltInvert, setTiltSensitivity } from '../../controls/mode.js';
+import {
+  setAutoGas,
+  setControlMode,
+  setSteerNonlinear,
+  setTiltInvert,
+  setTiltSensitivity,
+} from '../../controls/mode.js';
 import { assist, controlNotice, setControlNotice, tilt } from '../../controls/state.js';
 import { calibrateTilt, probeTiltSensors, stopTilt } from '../../controls/tilt.js';
 import { meters } from '../../engine/economy/money.js';
 import type { BodycamSettings } from '../../engine/graphics/bodycam.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
+import { STEER_NONLINEAR_DEFAULT, STEER_NONLINEAR_MAX, STEER_NONLINEAR_MIN } from '../../engine/ride/steer.js';
 import { type AudioBus, DEFAULT_AUDIO_SETTINGS } from '../../engine/sound/audio.js';
 import { chooseGraphics, setBodycamValue, setGraphicsValue } from '../../graphics.js';
 import { getLocale, localeInfo, t } from '../../i18n/index.js';
@@ -573,6 +580,17 @@ export function controlsTab({ redraw }: TabActions): Html {
       redraw();
     }),
     note(t('autoGasNote')),
+    slider({
+      label: t('ctrlNonlinear'),
+      min: STEER_NONLINEAR_MIN,
+      max: STEER_NONLINEAR_MAX,
+      step: 0.05,
+      reset: STEER_NONLINEAR_DEFAULT,
+      value: assist.steerNonlinear,
+      format: (v) => v.toFixed(2),
+      hint: t('ctrlNonlinearHint'),
+      onInput: (value) => setSteerNonlinear(value),
+    }),
     note(t('ctrlTricksNote')),
     controlNotice ? callout(controlNotice, 'err') : '',
     calibrationInfo ? note(calibrationInfo) : '',

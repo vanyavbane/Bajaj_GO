@@ -701,4 +701,6 @@ export const en: Dict = {
     'Glossary stream (GLOSSARY/) and replay prototype — isolated in quarantine with attribution manifest',
   creditsFooterNote:
     'Built together by humans and AI. Every AI stream is recorded with explicit attribution in project history.',
+  ctrlNonlinear: 'Steering nonlinearity',
+  ctrlNonlinearHint: '1.00 — linear steering (default) · higher — softer near center, sharper at full lock',
 };

@@ -702,4 +702,6 @@ export const es: Dict = {
   creditsQwenRole: 'Flujo del glosario (GLOSSARY/) y prototipo de repetición — aislado en cuarentena con manifiesto',
   creditsFooterNote:
     'Creado conjuntamente por humanos e IA. Todos los flujos de IA quedan registrados con atribución explícita en el historial.',
+  ctrlNonlinear: 'No linealidad de dirección',
+  ctrlNonlinearHint: '1.00 — dirección lineal (por defecto) · mayor — más suave al centro y más aguda al límite',
 };

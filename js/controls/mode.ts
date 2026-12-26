@@ -7,10 +7,24 @@
 
 import { showEcoToast } from '../economy/overlay.js';
 import { clamp } from '../engine/math.js';
+import {
+  STEER_NONLINEAR_DEFAULT,
+  STEER_NONLINEAR_MAX,
+  STEER_NONLINEAR_MIN,
+  STEER_TUNING,
+} from '../engine/ride/steer.js';
 import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { refreshScreen } from '../ui/screen.js';
-import { AUTO_GAS_KEY, type ControlMode, INVERT_KEY, MODE_KEY, SENSITIVITY_KEY, writeStorage } from './axis.js';
+import {
+  AUTO_GAS_KEY,
+  type ControlMode,
+  INVERT_KEY,
+  MODE_KEY,
+  SENSITIVITY_KEY,
+  STEER_NONLINEAR_KEY,
+  writeStorage,
+} from './axis.js';
 import { releaseStick } from './held.js';
 import { assist, setControlNotice, tilt } from './state.js';
 import { requestTiltPermission, startTilt, stopTilt } from './tilt.js';
@@ -103,4 +117,14 @@ export function setAutoGas(value: boolean): void {
   assist.autoGas = !!value;
   writeStorage(AUTO_GAS_KEY, assist.autoGas ? '1' : '0');
   syncControlUi();
+}
+
+export function setSteerNonlinear(value: number | string): void {
+  const num = Number(value);
+  const clamped = Number.isFinite(num)
+    ? Math.round(clamp(num, STEER_NONLINEAR_MIN, STEER_NONLINEAR_MAX) * 100) / 100
+    : STEER_NONLINEAR_DEFAULT;
+  assist.steerNonlinear = clamped;
+  STEER_TUNING.nonlinearExp = clamped;
+  writeStorage(STEER_NONLINEAR_KEY, clamped.toFixed(2));
 }

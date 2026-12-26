@@ -694,4 +694,6 @@ export const zhCN: Dict = {
   creditsDeepSeekRole: '平滑匝道与生态区过渡建议',
   creditsQwenRole: '术语表数据流（GLOSSARY/）与回放原型 — 已附归属清单隔离归档',
   creditsFooterNote: '由人类与 AI 共同打造。所有 AI 数据流均以明确归属记录在项目历史中。',
+  ctrlNonlinear: '转向非线性系数',
+  ctrlNonlinearHint: '1.00 — 线性转向（默认） · 数值越高，中段越柔和、满舵越灵敏',
 };

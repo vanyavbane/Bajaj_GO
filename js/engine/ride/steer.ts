@@ -100,6 +100,11 @@ const WIND = {
   LEAN: 0.012,
 } as const;
 
+/** Диапазон и значение по умолчанию для коэффициента нелинейности руля (1.0 — линейный). */
+export const STEER_NONLINEAR_MIN = 1.0;
+export const STEER_NONLINEAR_MAX = 2.2;
+export const STEER_NONLINEAR_DEFAULT = 1.0;
+
 export const DEFAULT_STEER_TUNING: Readonly<SteerTuning> = Object.freeze({
   respSlow: 4.0,
   respFast: 4.2,
@@ -107,7 +112,7 @@ export const DEFAULT_STEER_TUNING: Readonly<SteerTuning> = Object.freeze({
   latSpeedFast: 12.2,
   latInertiaSlow: 4.8,
   latInertiaFast: 5.4,
-  nonlinearExp: 1.68,
+  nonlinearExp: STEER_NONLINEAR_DEFAULT,
   gripScale: 1.0,
   slideThreshold: 0.95,
 });
@@ -118,7 +123,7 @@ export const STEER_TUNING: SteerTuning = { ...DEFAULT_STEER_TUNING };
 /** Диапазон руления: на малой скорости и на трассе. */
 type Handling = Omit<SteerTuning, 'gripScale' | 'slideThreshold'>;
 
-/** Мотоцикл берёт живые параметры (их крутит стенд), 4-колёсные и пеший — профиль шасси. */
+/** Мотоцикл берёт живые параметры (включая настройку нелинейности), 4-колёсные и пеший — профиль шасси. */
 function handlingOf(profile: Readonly<VehicleHandlingProfile>): Readonly<Handling> {
   if (profile.kind === 'two_wheel') return STEER_TUNING;
   return {

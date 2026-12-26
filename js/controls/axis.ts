@@ -12,6 +12,7 @@ export type ControlMode = 'buttons' | 'stick' | 'tilt';
 
 export const MODE_KEY = 'bajajGO_controlMode';
 export const AUTO_GAS_KEY = 'bajajGO_autoGas';
+export const STEER_NONLINEAR_KEY = 'bajajGO_steerNonlinear';
 export const CALIBRATION_KEY = 'bajajGO_tiltCalibration';
 export const SENSITIVITY_KEY = 'bajajGO_tiltSensitivity';
 export const INVERT_KEY = 'bajajGO_tiltInvert';

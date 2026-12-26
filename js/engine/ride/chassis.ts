@@ -81,7 +81,7 @@ export const TWO_WHEEL_PROFILE: Readonly<VehicleHandlingProfile> = Object.freeze
   latSpeedFast: 12.2,
   latInertiaSlow: 4.8,
   latInertiaFast: 5.4,
-  nonlinearExp: 1.68,
+  nonlinearExp: 1.0,
   rollModel: 'inward',
   maxRollRad: 0.58,
   rollRateSlow: 7.5,

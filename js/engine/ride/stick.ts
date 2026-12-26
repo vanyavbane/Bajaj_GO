@@ -42,12 +42,12 @@ function readPush(x: number, down: number, prev: StickPush): StickPush {
   return Math.abs(x) > PUSH.aside ? 'aside' : 'none';
 }
 
-/** Мягко в центре, резко у края. */
+/** Линейный руль после небольшой мёртвой зоны (нелинейность задаётся единым коэффициентом в steer.ts). */
 function shapeSteer(raw: number): number {
   const abs = Math.abs(raw);
   if (abs < STEER_DEAD) return 0;
   const t = clamp((abs - STEER_DEAD) / (1 - STEER_DEAD), 0, 1);
-  return Math.sign(raw) * (0.45 * t + 0.55 * t * t);
+  return Math.sign(raw) * t;
 }
 
 /**

@@ -13,7 +13,7 @@ import { TWO_WHEEL_PROFILE } from './chassis.ts';
 import { distancePoints, jumpBonus, oncomingMultiplier, scrapeSpeed } from './rules.ts';
 import { DRY_STRAIGHT, STILL } from './steer.fixture.ts';
 import type { SteerBody, SteerSpec } from './steer.ts';
-import { stepSteer } from './steer.ts';
+import { DEFAULT_STEER_TUNING, STEER_TUNING, stepSteer } from './steer.ts';
 
 const DT = 1 / 60;
 
@@ -64,6 +64,18 @@ const DT = 1 / 60;
   const hard = stepSteer(STILL, DT, 0, { ...base, steer: 5, roadEdgeMin: -8, roadEdgeMax: 8 });
   const full = stepSteer(STILL, DT, 0, { ...base, steer: 1, roadEdgeMin: -8, roadEdgeMax: 8 });
   assert(Math.abs(hard.laneOffset - full.laneOffset) < 1e-12, 'наклон обрезается до ±1');
+
+  // По умолчанию нелинейность выключена (1.0 — линейный руль), при >1 середина мягче.
+  assert(DEFAULT_STEER_TUNING.nonlinearExp === 1.0, 'по умолчанию коэффициент нелинейности руля = 1.0 (линейный)');
+  const midSpec = { ...base, steer: 0.5, curvature: 0, roadEdgeMin: -20, roadEdgeMax: 20 };
+  const linearStep = stepSteer({ ...STILL, steerVisual: 0.5 }, DT, 0, midSpec);
+  STEER_TUNING.nonlinearExp = 1.8;
+  const curvedStep = stepSteer({ ...STILL, steerVisual: 0.5 }, DT, 0, midSpec);
+  STEER_TUNING.nonlinearExp = DEFAULT_STEER_TUNING.nonlinearExp;
+  assert(
+    curvedStep.lateralVelocity < linearStep.lateralVelocity * 0.75,
+    'при нелинейности > 1 средний ход руля мягче линейного'
+  );
 }
 
 /* ---------- Руль на высокой скорости: резче, но без рывка ---------- */

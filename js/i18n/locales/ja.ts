@@ -702,4 +702,6 @@ export const ja: Dict = {
   creditsQwenRole: '用語集ストリーム（GLOSSARY/）とリプレイ試作 — 帰属マニフェスト付きで隔離済み',
   creditsFooterNote:
     '人間とAIの協働で制作。すべてのAIストリームは明確な帰属とともにプロジェクト履歴に記録されています。',
+  ctrlNonlinear: 'ステアリング非線形',
+  ctrlNonlinearHint: '1.00 — リニア（初期値） · 高いほど中央が穏やかで端が鋭い',
 };

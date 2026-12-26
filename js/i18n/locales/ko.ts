@@ -702,4 +702,6 @@ export const ko: Dict = {
   creditsQwenRole: '용어집 스트림 (GLOSSARY/) 및 리플레이 프로토타입 — 출처 매니페스트와 함께 격리됨',
   creditsFooterNote:
     '사람과 AI가 함께 만들었습니다. 모든 AI 스트림은 명확한 출처와 함께 프로젝트 기록에 남아 있습니다.',
+  ctrlNonlinear: '조향 비선형 계수',
+  ctrlNonlinearHint: '1.00 — 선형 조향(기본값) · 높을수록 중앙은 부드럽고 끝에서는 민감함',
 };

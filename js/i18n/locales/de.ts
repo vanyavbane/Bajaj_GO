@@ -701,4 +701,6 @@ export const de: Dict = {
   creditsQwenRole: 'Glossar-Stream (GLOSSARY/) und Replay-Prototyp — in Quarantäne mit Zuordnungsmanifest isoliert',
   creditsFooterNote:
     'Gemeinsam von Menschen und KI erstellt. Alle KI-Streams sind mit klarer Zuordnung in der Projektgeschichte dokumentiert.',
+  ctrlNonlinear: 'Lenk-Nichtlinearität',
+  ctrlNonlinearHint: '1.00 — lineare Lenkung (Standard) · höher — weicher in der Mitte, schärfer am Anschlag',
 };
