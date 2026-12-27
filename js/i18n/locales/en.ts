@@ -689,16 +689,16 @@ export const en: Dict = {
   creditsAi: 'AI contributors & streams',
   creditsTagHuman: 'Human',
   creditsTagAi: 'AI',
-  creditsTagArt: 'Art',
   creditsTagQuarantine: 'Archive / Lore',
   creditsImpressaRole: 'Architecture, physics, graphics, UI, and sound',
   creditsVanyaRole: 'Gameplay, replay system, traffic, localization, and biomes',
   creditsAntigravityRole: 'Development assistant, code audit, UI, and this credits page',
   creditsClaudeRole: 'Physics, refactoring, graphics, traffic, and 120+ co-authored commits',
-  creditsNanoBananaRole: 'Cover art and visual asset generation',
+  creditsBigPickleRole:
+    'All biomes except the city: MKAD, fields, forest, mountains, embankment, cable bridge and tunnel; not sure how many commits — more than 30',
   creditsDeepSeekRole: 'Advice on smooth ramps and biome transitions',
-  creditsQwenRole:
-    'Glossary stream (GLOSSARY/) and replay prototype — isolated in quarantine with attribution manifest',
+  creditsQwenRole: 'Glossary stream (GLOSSARY/) — isolated in quarantine with attribution manifest',
+  creditsQwen4Role: 'Replay: recording, cameras and playback of runs',
   creditsFooterNote:
     'Built together by humans and AI. Every AI stream is recorded with explicit attribution in project history.',
   ctrlNonlinear: 'Steering nonlinearity',

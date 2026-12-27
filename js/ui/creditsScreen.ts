@@ -2,7 +2,7 @@
  * UI: РАЗРАБОТЧИКИ (CREDITS)
  * -------------------------------------------------------------------------
  * Страница со всеми участниками разработки: люди и ИИ-соавторы
- * (Antigravity / Gemini, Claude, Nano Banana, DeepSeek, Qwen 3.5).
+ * (Antigravity / Gemini, Claude, Big Pickle / OpenCode, DeepSeek, Qwen 3.5 / 4).
  * ========================================================================= */
 import { chip, type Html, html, note, tag } from '@bajajgo/design';
 import { t } from '../i18n/index.js';
@@ -52,11 +52,11 @@ const AI_CONTRIBUTORS: readonly CreditEntry[] = [
     tone: 'warm',
   },
   {
-    icon: '🍌',
-    name: 'Nano Banana',
-    role: 'creditsNanoBananaRole',
-    badge: 'creditsTagArt',
-    tone: 'plain',
+    icon: '🥒',
+    name: 'Big Pickle (OpenCode)',
+    role: 'creditsBigPickleRole',
+    badge: 'creditsTagAi',
+    tone: 'warm',
   },
   {
     icon: '🧭',
@@ -71,6 +71,13 @@ const AI_CONTRIBUTORS: readonly CreditEntry[] = [
     role: 'creditsQwenRole',
     badge: 'creditsTagQuarantine',
     tone: 'warn',
+  },
+  {
+    icon: '🎬',
+    name: 'Qwen 4',
+    role: 'creditsQwen4Role',
+    badge: 'creditsTagAi',
+    tone: 'warm',
   },
 ];
 

@@ -181,12 +181,6 @@ export function renderMainMenu(): void {
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
         }),
-        hubItem({
-          id: 'mm-credits',
-          index: 5,
-          label: t('credits'),
-          onClick: () => renderCredits(renderMainMenu),
-        }),
       ],
       status: [
         chip({ label: t('balance'), value: rubles(G.bankPoints) }),
@@ -226,6 +220,12 @@ export function renderMainMenu(): void {
           icon: 'camera-video',
           title: t('camSettingsTitle'),
           onClick: () => renderCameraSettings(renderMainMenu),
+        }),
+        iconButton({
+          id: 'mm-credits',
+          icon: 'info-circle',
+          title: t('credits'),
+          onClick: () => renderCredits(renderMainMenu),
         }),
         iconButton({ icon: 'arrows-fullscreen', title: t('fullscreen'), onClick: toggleFullscreen }),
       ],
