@@ -6,9 +6,9 @@ import { G } from '../state.js';
 import { activeMask } from './fleet.js';
 import { hide, respawnAhead } from './spawn.js';
 
-/** Вернувшаяся машина встаёт впереди байка, вне видимости: от AHEAD_M и ещё до AHEAD_SPREAD_M. */
+/** Вернувшаяся машина встаёт впереди фокуса, вне видимости, строго внутри окна trafficRecycle (≤ +340 м). */
 const AHEAD_M = 230;
-const AHEAD_SPREAD_M = 130;
+const AHEAD_SPREAD_M = 85;
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');
 

@@ -21,6 +21,7 @@
 import { draftFromCar } from '../engine/ride/draft.js';
 import { rampPitch, rampUnderBike, jumpLaunchVy, LAUNCH_MIN_KMH } from '../engine/ride/jump.js';
 import { GRAVITY } from '../engine/ride/load.js';
+import { TUNNEL_CEILING_Y } from '../engine/ride/rules.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
@@ -63,7 +64,7 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   for (const car of G.trafficPool) {
     if (!car.active || car.s == null || car.motoCrash || isKnockedOver(car.oncoming)) continue;
     const lane = lanesOf(car)[car.laneIdx];
-    if (!lane || lane.direction !== 'against' || car.heading <= Math.PI / 2) continue;
+    if (!lane || lane.direction !== 'against' || Math.cos(car.heading) >= 0) continue;
     const ahead = car.s - G.playerS;
     if (!inFlashRange(ahead)) continue;
     found.push({ car, ahead });
@@ -104,20 +105,27 @@ function draftBehind(car: TrafficCar, odo: number, lat: number): number {
 
 const TRAFFIC_RAMP = {
   CAR_LAUNCH_MUL: 0.32,
+  HEAVY_LAUNCH_MUL: 0.08,
   MOTO_LAUNCH_MUL: 0.95,
   MOTO_MASS_FACTOR: 1.0,
   CAR_MASS_FACTOR: 1.1,
 };
 
+function isHeavyTraffic(type: string): boolean {
+  return type === 'kamaz' || type === 'truck' || type === 'bus';
+}
+
 function trafficRampMul(car: TrafficCar): number {
-  return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_LAUNCH_MUL : TRAFFIC_RAMP.CAR_LAUNCH_MUL;
+  if (isTrafficMoto(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
+  if (isHeavyTraffic(car.model.type)) return TRAFFIC_RAMP.HEAVY_LAUNCH_MUL;
+  return TRAFFIC_RAMP.CAR_LAUNCH_MUL;
 }
 
 function trafficRampMass(car: TrafficCar): number {
   return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_MASS_FACTOR : TRAFFIC_RAMP.CAR_MASS_FACTOR;
 }
 
-/** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, посадка. */
+/** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, потолок тоннеля и посадка. */
 function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): void {
   const odo = car.s;
   if (odo == null || prevS == null) {
@@ -131,6 +139,13 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
   if (car.rampAir) {
     car.rampVy -= GRAVITY * dt;
     car.rampHeight += car.rampVy * dt;
+    if (G.roads.roof(odo) > 0.1) {
+      const cap = Math.max(0, TUNNEL_CEILING_Y - car.model.roofHeight - 0.15);
+      if (car.rampHeight > cap) {
+        car.rampHeight = cap;
+        if (car.rampVy > 0) car.rampVy = -car.rampVy * 0.25;
+      }
+    }
     const moto = isTrafficMoto(car.model.type);
     const targetPitch = moto ? Math.max(-0.18, Math.min(0.22, car.rampVy * 0.012)) : 0;
     car.rampPitch += (targetPitch - car.rampPitch) * Math.min(1, dt * (moto ? 4 : 8));
@@ -147,10 +162,14 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
   let surface = 0;
   let launchPitch = 0;
   let launch = false;
-  // Трамплины наклонены по ходу маршрута (+s): встречный поток не должен «взлетать» с вертикальной стенки сзади.
-  if (odo > prevS) {
+  // Трамплины наклонены по ходу маршрута (+s): встречный поток и резкие телепорты не должны взлетать.
+  const stepS = odo - prevS;
+  if (stepS > 0 && stepS < 25) {
     for (const ramp of rampsPool) {
-      const contact = rampUnderBike(odo, prevS, lat, ramp);
+      if (!ramp.anchor || !ramp.mesh.visible) continue;
+      // Переводим lat машины в систему дороги трамплина (критично рядом с развязками).
+      const rampLat = G.roads.carry(lat, ramp.s, odo);
+      const contact = rampUnderBike(odo, prevS, rampLat, ramp);
       if (!contact) continue;
       if (contact.height > surface) {
         surface = contact.height;
@@ -248,8 +267,12 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   if (odo != null && !tumbling) {
     const nudge = menuTrafficNudge(odo, lat, G.playerS, G.laneOffset, menuDemo);
     if (nudge != null) {
-      car.roadS += nudge - odo;
-      car.s = nudge;
+      const road = G.roads.net.get(car.roadId);
+      const nextRoadS = car.roadS + (nudge - odo);
+      if (nextRoadS < road.to - 2) {
+        car.roadS = nextRoadS;
+        car.s = nudge;
+      }
     }
   }
   placeCar(car, flow, dt);

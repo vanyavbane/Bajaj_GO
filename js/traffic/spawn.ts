@@ -13,6 +13,7 @@ import { createOncomingState, resetOncomingState } from '../engine/traffic/oncom
 import { createStartle } from '../engine/traffic/startle.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { applyMotoColors } from '../models/vehicles/moto.js';
+import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
 import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
@@ -49,13 +50,14 @@ function carsOn(roadId: string, model: TrafficCarModel): number {
   return n;
 }
 
-/** В этой полосе дороги рядом с roadS уже есть другая машина. */
+/** В этой полосе дороги рядом с roadS уже есть другая машина (учитывает длины грузовиков/автобусов). */
 function occupied(model: TrafficCarModel, roadId: string, roadS: number, lane: RoadLane | undefined): boolean {
   if (!lane) return false;
   for (const other of G.trafficPool) {
     if (!other.active || other.model === model || other.roadId !== roadId) continue;
     if (Math.abs(other.lateralOffset - lane.offset) > 1.6) continue;
-    if (Math.abs(other.roadS - roadS) < SPAWN_GAP_M) return true;
+    const minGap = Math.max(SPAWN_GAP_M, model.halfLength + other.model.halfLength + 6);
+    if (Math.abs(other.roadS - roadS) < minGap) return true;
   }
   return false;
 }
@@ -69,7 +71,7 @@ export function lanesOf(car: TrafficCar): RoadLane[] {
 export function isCarOncoming(car: TrafficCar): boolean {
   const lanes = lanesOf(car);
   const facing = (car.changingLane && lanes[car.targetLaneIdx]) || lanes[car.laneIdx];
-  return facing ? facing.direction === 'against' : car.heading > Math.PI / 2;
+  return facing ? facing.direction === 'against' : Math.cos(car.heading) < 0;
 }
 
 function quteLane(lanes: readonly RoadLane[]): number {
@@ -144,14 +146,26 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
     s += SPAWN_STEP_M;
     at = G.roads.locate(s);
   }
+  // Не спавним машину за концом известной дороги (иначе moveAlongNetwork сразу скроет её и начнётся цикл переспавна).
+  if (at.s > at.road.to - 4) {
+    s -= at.s - (at.road.to - 4);
+    at = G.roads.locate(s);
+  }
+  if (at.s < at.road.from + 4) {
+    s += at.road.from + 4 - at.s;
+    at = G.roads.locate(s);
+  }
   let lanes = at.road.section(at.s).lanes;
   let idx = pickLane(lanes, model);
   for (let attempt = 0; attempt < 6 && occupied(model, at.road.id, at.s, lanes[idx]); attempt++) {
     if (attempt % 2 === 0) {
       idx = pickLane(lanes, model);
     } else {
-      s += SPAWN_GAP_M;
-      at = G.roads.locate(s);
+      const nextS = s + SPAWN_GAP_M;
+      const nextAt = G.roads.locate(nextS);
+      if (nextAt.s > nextAt.road.to - 4) break;
+      s = nextS;
+      at = nextAt;
       lanes = at.road.section(at.s).lanes;
       idx = pickLane(lanes, model);
     }
@@ -160,11 +174,11 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
 }
 
 /**
- * Место на шоссе вне маршрута рядом с байком: кусок дороги, который видно, и s на нём.
+ * Место на шоссе вне маршрута рядом с фокусом: кусок дороги, который видно, и s на нём.
  * Null, если такого шоссе сейчас нет.
  */
 function offRouteSpot(): { road: Road; s: number } | null {
-  const here = G.roads.embed(G.playerS, G.laneOffset);
+  const here = getRenderFocus();
   const spots: Array<{ road: Road; s: number }> = [];
   for (const piece of G.roads.offRoute()) {
     if (piece.road.kind !== 'highway') continue;
@@ -197,11 +211,14 @@ function parkedOnRoad(model: TrafficCarModel, road: Road, roadS0: number): Traff
   return makeTrafficCar(model, road.id, roadS, null, idx, lanes[idx]);
 }
 
-/** Машина рождается заново: от прошлой не остаётся ни падения, ни дыма, ни мигалок. */
+/**
+ * Машина рождается заново: от прошлой не остаётся ни падения, ни дыма, ни мигалок.
+ * Меш остаётся скрытым до ближайшего placeCar(), чтобы после recycle не мелькал «призрак» в старой точке.
+ */
 function rebirth(car: TrafficCar, fresh: TrafficCar): void {
   hide(car);
   Object.assign(car, fresh);
-  car.model.root.visible = true;
+  car.model.root.visible = false;
 }
 
 /**

@@ -21,16 +21,31 @@ import { G } from '../state.js';
  * — перестроение в ближайшую своего направления.
  */
 export function settleCarLane(car: TrafficCar, lanes: readonly RoadLane[]): void {
-  const here = lanes[car.laneIdx];
-  const dir = here ? here.direction : car.heading > Math.PI / 2 ? 'against' : 'with';
+  // Направление машины задаётся её реальным курсом, а не индексом массива lanes[car.laneIdx]:
+  // на смене биома (2 ↔ 4 ↔ 8 полос) номера полос сдвигаются, и чтение lanes[laneIdx].direction
+  // разворачивало машины на 180° через разделитель на встречку.
+  const ownDir: 'against' | 'with' = Math.cos(car.heading) < 0 ? 'against' : 'with';
   let best: RoadLane | null = null;
   for (const lane of lanes) {
-    if (lane.direction !== dir) continue;
+    if (lane.direction !== ownDir) continue;
     if (!best || Math.abs(lane.offset - car.lateralOffset) < Math.abs(best.offset - car.lateralOffset)) best = lane;
   }
+  if (!best) {
+    // Односторонняя дорога (например съезд): берём ближайшую доступную полосу.
+    for (const lane of lanes) {
+      if (!best || Math.abs(lane.offset - car.lateralOffset) < Math.abs(best.offset - car.lateralOffset)) best = lane;
+    }
+  }
   if (!best) return;
+  const dir = best.direction;
   const targetLane = lanes[car.targetLaneIdx];
-  if (!car.changingLane || !targetLane || targetLane.direction !== dir) {
+  // Если из-за смены числа полос старый targetLaneIdx съехал на встречку или далеко в сторону — сбрасываем перестроение.
+  if (
+    !car.changingLane ||
+    !targetLane ||
+    targetLane.direction !== dir ||
+    Math.abs(targetLane.offset - car.lateralOffset) > 6.5
+  ) {
     car.laneIdx = best.index;
     car.targetLaneIdx = best.index;
     car.changingLane = false;

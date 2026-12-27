@@ -13,6 +13,10 @@ const structuresRandom = runStream('structures');
 
 /** Трамплин вне маршрута: одометр далеко позади, игра его не видит. */
 const OFF_ROUTE_S = -1e9;
+/** За сколько метров до входа в тоннель (и после выхода) запрещён трамплин: с запасом на длину прыжка. */
+const TUNNEL_APPROACH_OFFSETS = [-35, 0, 35, 70, 105, 140] as const;
+
+let rampsSeeded = false;
 
 interface DecoCar {
   mesh: THREE.Group;
@@ -145,9 +149,34 @@ function createVoxelRampMesh(rampDeckMat: THREE.Material, rampWoodMat: THREE.Mat
   return { group: g, width, length, height };
 }
 
-function findSafeRampS(candidateS: number): number {
+/** True, если точка лежит в тоннеле, на подъезде к порталу тоннеля (140 м) или на самом выезде (35 м). */
+function inTunnelZone(s: number): boolean {
+  for (const offset of TUNNEL_APPROACH_OFFSETS) {
+    if (G.roads.roof(s + offset) > 0.02) return true;
+  }
+  return false;
+}
+
+/** True, если точка пересекается с эстакадой или подъездом к короткому тоннелю. */
+function hitsMegaStructure(s: number): number | null {
+  for (const ms of megaStructures) {
+    const d = megaData(ms);
+    if (!Number.isFinite(d.s)) continue;
+    const before = d.type === 'tunnel' ? 95 : 55;
+    const after = d.type === 'tunnel' ? 45 : 55;
+    if (s >= d.s - before && s <= d.s + after) return d.s + after + 15;
+  }
+  return null;
+}
+
+function isSafeRampS(s: number): boolean {
+  if (G.roads.onBridge(s) || G.roads.nearJunction(s, 40) || inTunnelZone(s)) return false;
+  return hitsMegaStructure(s) === null;
+}
+
+function findSafeRampS(candidateS: number): number | null {
   let s = candidateS;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 16; attempt++) {
     let conflict = false;
     if (G.roads.onBridge(s)) {
       conflict = true;
@@ -157,46 +186,70 @@ function findSafeRampS(candidateS: number): number {
       conflict = true;
       s += 140;
     }
-    for (const ms of megaStructures) {
-      const msS = megaData(ms).s;
-      if (Math.abs(s - msS) < 55) {
-        conflict = true;
-        s = msS + 68;
-        break;
-      }
+    if (inTunnelZone(s)) {
+      conflict = true;
+      s += 140;
+    }
+    const pastMega = hitsMegaStructure(s);
+    if (pastMega !== null) {
+      conflict = true;
+      s = Math.max(s + 20, pastMega);
     }
     if (!conflict) break;
   }
-  return s;
+  const at = G.roads.locate(s);
+  if (at.s > at.road.to - 20) return null;
+  return isSafeRampS(s) ? s : null;
+}
+
+function unseatRamp(ramp: RampItem): void {
+  ramp.anchor = null;
+  ramp.s = OFF_ROUTE_S;
+  ramp.triggeredThisPass = false;
+  ramp.mesh.visible = false;
 }
 
 function seatRamp(ramp: RampItem, odo: number): void {
-  let s = findSafeRampS(odo);
-  // За концом известной дороги трамплин не ставим: ближе, на самой дороге.
-  const at = G.roads.locate(s);
-  if (at.s > at.road.to) s -= at.s - at.road.to + 30;
+  const s = findSafeRampS(odo);
+  if (s === null) {
+    // Вся известная дорога впереди в тоннеле/на мосту/развязке — прячем трамплин, а не ставим перед порталом.
+    unseatRamp(ramp);
+    return;
+  }
   ramp.anchor = G.roads.anchorAt(s, G.roads.randomWithLane(s));
   ramp.s = s;
   ramp.lateralOffset = ramp.anchor.lat;
   ramp.triggeredThisPass = false;
+  ramp.mesh.visible = true;
   G.roads.placeAtAnchor(ramp.mesh, ramp.anchor, 0);
 }
 
 /** Трамплины заново вдоль начала маршрута: старт заезда. */
 export function resetRamps(): void {
+  rampsSeeded = true;
   rampsPool.forEach((ramp, i) => seatRamp(ramp, 150 + i * 280));
 }
 
-/** Трамплины позади байка переезжают вперёд. */
+/** Трамплины позади байка (или попавшие на въезд в тоннель) переезжают вперёд. */
 export function recycleRamps(): void {
-  if (rampsPool.some((ramp) => !ramp.anchor)) resetRamps();
+  if (!rampsSeeded) resetRamps();
+  let maxRampS = G.playerS;
+  for (const other of rampsPool) if (other.s > maxRampS) maxRampS = other.s;
+
   for (const ramp of rampsPool) {
-    if (!ramp.anchor) continue;
+    if (!ramp.anchor) {
+      const nextS = maxRampS + 240 + structuresRandom() * 200;
+      seatRamp(ramp, nextS);
+      if (ramp.s > maxRampS) maxRampS = ramp.s;
+      continue;
+    }
     const { odo, stale } = trackAnchor(ramp.anchor, 32);
-    if (stale) {
-      let maxRampS = G.playerS;
-      for (const other of rampsPool) if (other !== ramp && other.s > maxRampS) maxRampS = other.s;
-      seatRamp(ramp, maxRampS + 240 + structuresRandom() * 200);
+    // Если трамплин оказался в зоне тоннеля (после выбора съезда или постановки короткого тоннеля) — убираем.
+    const unsafe = odo != null && odo > G.playerS + 25 && !isSafeRampS(odo);
+    if (stale || unsafe) {
+      const nextS = maxRampS + 240 + structuresRandom() * 200;
+      seatRamp(ramp, nextS);
+      if (ramp.s > maxRampS) maxRampS = ramp.s;
       continue;
     }
     ramp.s = odo == null ? OFF_ROUTE_S : odo;
