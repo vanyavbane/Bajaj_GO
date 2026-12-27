@@ -14,6 +14,7 @@ import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { crashGame } from '../ui/runEnd.js';
+import { hideScreen } from '../ui/screen.js';
 import { pay } from '../wallet.js';
 import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
@@ -33,7 +34,7 @@ export function clearAccident(): void {
 function clearAroundBike(): void {
   if (pendingAccidentCar) resetTrafficVehicle(pendingAccidentCar, G.playerS + 120);
   for (const c of G.trafficPool) {
-    if (c.s == null || c === pendingAccidentCar) continue;
+    if (!c.active || c.s == null || c === pendingAccidentCar) continue;
     const carLat = G.roads.carry(c.lateralOffset, G.playerS, c.s);
     if (Math.abs(c.s - G.playerS) < 32 && Math.abs(carLat - G.laneOffset) < 6) {
       resetTrafficVehicle(c, G.playerS + 130 + accidentRandom() * 40);
@@ -99,5 +100,6 @@ function endRun(impactSpeed: number): void {
   eco.order = null;
   saveEco();
   G.uiModal = false;
+  hideScreen();
   crashGame(impactSpeed);
 }

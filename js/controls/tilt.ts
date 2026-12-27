@@ -49,8 +49,13 @@ export async function requestTiltPermission(): Promise<boolean> {
 
 /** Ожидающий результата калибровки: true — показания собраны, false — датчики молчат. */
 let calibrationDone: ((ok: boolean) => void) | null = null;
+let calibrationTimer: ReturnType<typeof setTimeout> | null = null;
 
 function settleCalibration(ok: boolean): void {
+  if (calibrationTimer) {
+    clearTimeout(calibrationTimer);
+    calibrationTimer = null;
+  }
   const done = calibrationDone;
   calibrationDone = null;
   done?.(ok);
@@ -148,6 +153,7 @@ export function stopTilt(): void {
   tilt.calibrating = false;
   tilt.calibrationSamples = [];
   tilt.smoothed = 0;
+  settleCalibration(false);
   clearHintTimer();
   releaseKind('zone:');
   syncControlUi();
@@ -167,7 +173,7 @@ export function calibrateTilt(timeoutMs = 1600): Promise<boolean> | null {
   beginCalibration();
   return new Promise<boolean>((resolve) => {
     calibrationDone = resolve;
-    setTimeout(() => {
+    calibrationTimer = setTimeout(() => {
       if (calibrationDone === resolve) settleCalibration(false);
     }, timeoutMs);
   });

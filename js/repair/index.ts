@@ -16,6 +16,7 @@ import {
 } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.js';
 import { t } from '../i18n/index.js';
+import { lodDistanceTo } from '../render/focus.js';
 import { trackAnchor } from '../roads/anchor.js';
 import { G } from '../state.js';
 import { megaStructures, rampsPool } from '../structures.js';
@@ -110,7 +111,8 @@ function removeRepair(): void {
 }
 
 function animateSite(now: number): void {
-  model.near.visible = model.group.position.distanceTo(G.bikeRoot.position) < NEAR_LOD_M;
+  const { x, z } = model.group.position;
+  model.near.visible = lodDistanceTo(x, z) < NEAR_LOD_M;
   const wave = Math.sin(now * 0.001);
   for (const worker of model.workers) {
     worker.head.rotation.y = wave * 0.35;

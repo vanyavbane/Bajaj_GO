@@ -118,6 +118,7 @@ function finishJumpLanding(impact: number): void {
 export function rideRamps(prevS: number, bike: BikeStats): number {
   let surfaceRampHeight = 0;
   for (const ramp of rampsPool) {
+    if (!ramp.anchor || !ramp.mesh.visible) continue;
     const bikeLat = G.roads.carry(G.laneOffset, ramp.s);
     const rampLat = ramp.lateralOffset;
     const contact =

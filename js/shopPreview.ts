@@ -120,6 +120,17 @@ let builtKey = '';
 let renderer: THREE.WebGLRenderer | null = null;
 let ps: PreviewScene | null = null;
 let previewRoot: THREE.Object3D | null = null;
+let previewPodium: THREE.Group | null = null;
+
+function disposePodium(): void {
+  if (!previewPodium) return;
+  previewPodium.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.geometry.dispose();
+    for (const m of [obj.material].flat()) m.dispose();
+  });
+  previewPodium = null;
+}
 /** Мотоцикл на витрине. Живёт отдельно от выбранного для заезда. */
 export let previewBikeId: string | null = null;
 
@@ -271,9 +282,11 @@ function rebuild(bike: BikeStats, color: number, cfg: Readonly<BikeCustomization
   const center = box.getCenter(new THREE.Vector3());
   root.position.set(root.position.x - center.x, root.position.y - box.min.y, root.position.z - center.z);
 
+  disposePodium();
   view.stage.clear();
   previewRoot = root;
-  view.stage.add(root, makePodium(Math.max(size.x, size.z) * 0.66 + 0.18));
+  previewPodium = makePodium(Math.max(size.x, size.z) * 0.66 + 0.18);
+  view.stage.add(root, previewPodium);
   view.stage.rotation.y = 0;
 
   const maxDim = Math.max(size.x, size.z, size.y);
@@ -303,6 +316,8 @@ export function closeShopPreview(): void {
   setPreviewStickerGroup(null, G.selectedBikeId);
   previewStickerGroup = null;
   previewRoot = null;
+  disposePodium();
+  ps?.stage.clear();
   dragging = false;
   dragPointerId = null;
   builtKey = '';

@@ -115,7 +115,11 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   const onDown = (e: PointerEvent): void => {
     dragging = true;
     lastX = e.clientX;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* указатель мог исчезнуть до захвата */
+    }
   };
   const onMove = (e: PointerEvent): void => {
     if (!dragging) return;
@@ -130,6 +134,7 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('pointerleave', onUp);
 
   let lastT = performance.now();
@@ -151,6 +156,11 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   stopPreview = () => {
     cancelAnimationFrame(raf);
     observer.disconnect();
+    canvas.removeEventListener('pointerdown', onDown);
+    canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerup', onUp);
+    canvas.removeEventListener('pointercancel', onUp);
+    canvas.removeEventListener('pointerleave', onUp);
     scene.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.geometry.dispose();

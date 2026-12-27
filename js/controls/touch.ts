@@ -25,21 +25,27 @@ function isDriveKey(value: string | undefined): value is DriveKey {
   return value === 'left' || value === 'right' || value === 'gas' || value === 'brake';
 }
 
+const driveBtnPointers: Set<number>[] = [];
+
 function bindDriveButtons(): void {
   for (const btn of document.querySelectorAll<HTMLElement>('.ctrl[data-key]')) {
     const { key } = btn.dataset;
     if (!isDriveKey(key)) continue;
+    const activePointers = new Set<number>();
+    driveBtnPointers.push(activePointers);
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       capture(btn, e.pointerId);
+      activePointers.add(e.pointerId);
       hold(`btn:${e.pointerId}`, key);
       btn.classList.add('on');
       if (key === 'brake') buzz(8);
     });
     const up = (e: PointerEvent): void => {
       e.preventDefault();
+      activePointers.delete(e.pointerId);
       release(`btn:${e.pointerId}`);
-      btn.classList.remove('on');
+      if (activePointers.size === 0) btn.classList.remove('on');
     };
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', up);
@@ -54,6 +60,7 @@ function bindActionButtons(): void {
   const onPress = (id: string, action: () => void, buzzMs = 0): void =>
     $(id).addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (G.uiModal) return;
       if (buzzMs > 0) buzz(buzzMs);
       action();
     });
@@ -100,6 +107,7 @@ function bindSwipe(): void {
 function dropAll(): void {
   endSwipe();
   releaseAll();
+  for (const set of driveBtnPointers) set.clear();
   for (const btn of document.querySelectorAll('.ctrl.on')) btn.classList.remove('on');
 }
 

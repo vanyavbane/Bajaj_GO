@@ -56,8 +56,9 @@ export function renderCameraPreview(): void {
   camPreviewDrawn = key;
   const canvas = (camPreviewCanvas ??= document.createElement('canvas'));
   if (canvas.parentElement !== container) container.appendChild(canvas);
-  canvas.width = w * devicePixelRatio;
-  canvas.height = h * devicePixelRatio;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
 
   const bike = selectedBike();
   const isQute = isQuteBody(bike.vType);
@@ -163,7 +164,8 @@ function drawCameraSettings(status = ''): void {
             hint: t('camAngleHint', { min: CAM_FOV_MIN, max: CAM_FOV_MAX }),
             onInput: (value) => {
               draftCamFov = value;
-              drawCameraSettings();
+              const statusEl = document.querySelector<HTMLElement>('.cam-status');
+              if (statusEl) statusEl.textContent = '';
             },
           })}
           ${slider({
@@ -177,7 +179,8 @@ function drawCameraSettings(status = ''): void {
             hint: t('camHeightHint', { min: CAM_HEIGHT_MIN.toFixed(2), max: CAM_HEIGHT_MAX.toFixed(2) }),
             onInput: (value) => {
               draftCamHeight = value;
-              drawCameraSettings();
+              const statusEl = document.querySelector<HTMLElement>('.cam-status');
+              if (statusEl) statusEl.textContent = '';
             },
           })}
           <div class="cam-status">${status}</div>

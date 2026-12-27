@@ -110,6 +110,16 @@ export function walkPose(t: number): Pose {
   return o;
 }
 
+const _torsoInv = new THREE.Quaternion();
+const _level = new THREE.Quaternion();
+const _bendQuat = new THREE.Quaternion();
+const _euler = new THREE.Euler();
+const _hand = new THREE.Vector3();
+const _foot = new THREE.Vector3();
+const _offset = new THREE.Vector3();
+const _pole = new THREE.Vector3();
+const _xAxis = new THREE.Vector3(1, 0, 0);
+
 /** Посадка: кисти на руле, подошвы на подножках. */
 export function ridePose(seat: RideSeat): Pose {
   const o = basePose();
@@ -118,24 +128,29 @@ export function ridePose(seat: RideSeat): Pose {
   // Взгляд держится на дороге, как бы ни наклонился корпус.
   o.headRotX = -seat.lean * 0.7;
   o.headRotZ = seat.headRoll;
-  const torsoInv = new THREE.Quaternion().setFromEuler(new THREE.Euler(seat.lean, 0, seat.roll)).invert();
+  _euler.set(seat.lean, 0, seat.roll);
+  _torsoInv.setFromEuler(_euler).invert();
   for (const k of SIDE_KEYS) {
     const s = k === 'L' ? -1 : 1;
     const limb = o[k];
-    const hand = seat.hands[k].clone();
-    hand.y -= BONES.hipsY;
-    hand.applyQuaternion(torsoInv).sub(new THREE.Vector3(s * BONES.shoulder.x, BONES.shoulder.y, 0));
-    const arm = reach(hand, BONES.upperArm, BONES.forearm, -1, new THREE.Vector3(s * 0.7, -1, -0.3));
+    _hand.copy(seat.hands[k]);
+    _hand.y -= BONES.hipsY;
+    _offset.set(s * BONES.shoulder.x, BONES.shoulder.y, 0);
+    _hand.applyQuaternion(_torsoInv).sub(_offset);
+    _pole.set(s * 0.7, -1, -0.3);
+    const arm = reach(_hand, BONES.upperArm, BONES.forearm, -1, _pole);
     [limb.sX, limb.sY, limb.sZ, limb.eX] = [arm.x, arm.y, arm.z, arm.bend];
-    const foot = seat.feet[k]
-      .clone()
-      .sub(new THREE.Vector3(s * BONES.hip.x, BONES.hipsY + BONES.hip.y - BONES.sole, 0));
-    const leg = reach(foot, BONES.thigh, BONES.shin, 1, new THREE.Vector3(s * 0.3, 0.5, 1));
+    _offset.set(s * BONES.hip.x, BONES.hipsY + BONES.hip.y - BONES.sole, 0);
+    _foot.copy(seat.feet[k]).sub(_offset);
+    _pole.set(s * 0.3, 0.5, 1);
+    const leg = reach(_foot, BONES.thigh, BONES.shin, 1, _pole);
     [limb.hX, limb.hY, limb.hZ, limb.kX] = [leg.x, leg.y, leg.z, leg.bend];
-    const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(leg.x, leg.y, leg.z));
-    level.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), leg.bend)).invert();
-    const sole = new THREE.Euler().setFromQuaternion(level);
-    [limb.fX, limb.fY, limb.fZ] = [sole.x, sole.y, sole.z];
+    _euler.set(leg.x, leg.y, leg.z);
+    _level.setFromEuler(_euler);
+    _bendQuat.setFromAxisAngle(_xAxis, leg.bend);
+    _level.multiply(_bendQuat).invert();
+    _euler.setFromQuaternion(_level);
+    [limb.fX, limb.fY, limb.fZ] = [_euler.x, _euler.y, _euler.z];
   }
   return o;
 }

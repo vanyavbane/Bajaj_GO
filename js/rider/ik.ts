@@ -11,14 +11,16 @@ export interface LimbAngles {
 const _chain = new THREE.Vector3();
 const _aim = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _down = new THREE.Vector3(0, -1, 0);
 const _from = new THREE.Matrix4();
 const _to = new THREE.Matrix4();
 const _euler = new THREE.Euler();
 
 /** Базис: ось «корень → кисть», направление сустава и нормаль плоскости сгиба. */
 function limbBasis(out: THREE.Matrix4, axis: THREE.Vector3, joint: THREE.Vector3): THREE.Matrix4 {
-  const w = joint.clone().addScaledVector(axis, -joint.dot(axis)).normalize();
-  return out.makeBasis(axis, w, _side.crossVectors(axis, w));
+  _w.copy(joint).addScaledVector(axis, -joint.dot(axis)).normalize();
+  return out.makeBasis(axis, _w, _side.crossVectors(axis, _w));
 }
 
 /**
@@ -39,7 +41,7 @@ export function reach(
   const bend = bendSign * Math.acos(THREE.MathUtils.clamp(cos, -1, 1));
   _chain.set(0, -upper - lower * Math.cos(bend), -lower * Math.sin(bend)).normalize();
   _aim.copy(target).normalize();
-  limbBasis(_from, _chain, new THREE.Vector3(0, -1, 0));
+  limbBasis(_from, _chain, _down);
   limbBasis(_to, _aim, pole);
   _euler.setFromRotationMatrix(_to.multiply(_from.transpose()));
   return { x: _euler.x, y: _euler.y, z: _euler.z, bend };
