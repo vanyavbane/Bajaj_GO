@@ -18,6 +18,7 @@ import gore from './smoke/gore.mjs';
 import progression from './smoke/progression.mjs';
 import ramp from './smoke/ramp.mjs';
 import repair from './smoke/repair.mjs';
+import replay from './smoke/replay.mjs';
 import screens from './smoke/screens.mjs';
 import settings from './smoke/settings.mjs';
 import sound from './smoke/sound.mjs';
@@ -40,6 +41,7 @@ const STAGES = [
   ['звук', sound],
   ['управление', controls],
   ['авария', crash],
+  ['реплей', replay],
   ['настройки', settings],
   ['экраны', screens],
 ];
@@ -97,7 +99,7 @@ try {
   }
   const summary = JSON.parse(
     await cdp.evaluate(
-      `JSON.stringify({ issues: window.__smokeT.issues, errors: window.__bajaj.errors.slice(0, 3), roads: window.__smokeT.out.roads, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`
+      `JSON.stringify({ issues: window.__smokeT.issues, errors: window.__bajaj.errors.slice(0, 3), roads: window.__smokeT.out.roads, replay: window.__smokeT.out.replay, network: window.__bajaj.G.roads.net.all().length, repair: !!(window.__smokeT.out.repair && window.__smokeT.out.repair.spawned) })`
     )
   );
   result = { ...summary, issues: [...summary.issues, ...result.issues] };

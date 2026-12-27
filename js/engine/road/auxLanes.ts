@@ -82,8 +82,10 @@ export class AuxLanes {
   static span(aux: AuxLane, edge: number, s: number): AuxSpan {
     const open = Math.min(1, Math.max(0, aux.open(s)));
     const inner = aux.inner(s);
-    const outer = inner + (aux.outer(s) - inner) * open;
     const left = Math.max(edge, inner);
+    // Разгонная сходит к кромке хода, а не к своей ближней: та уже заехала на шоссе, и край сходился углом.
+    const root = aux.kind === 'accel' ? left : inner;
+    const outer = root + (aux.outer(s) - root) * open;
     return { edge, left, right: Math.max(left, outer) };
   }
 

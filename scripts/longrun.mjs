@@ -14,6 +14,8 @@ const PLAN = ['exit', 'exit', 'straight', 'exit', 'straight'];
 const PASS = `async (mode) => {
   ${DRIVER}
   const now = () => B.clock();
+  // Телепорты жгут топливо метрами: с пустым баком байк глохнет, и эвакуация выглядит как прыжок.
+  G.fuelM = 25000;
   /** Перемотка по кадру: самый долгий шаг симуляции — рывок, который увидит игрок. */
   let maxStep = 0;
   let worstOff = 0;

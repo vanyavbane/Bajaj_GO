@@ -11,19 +11,23 @@
  * ========================================================================= */
 import type * as THREE from 'three';
 import { cityWeightOf, metroWeightOf, mixWeight } from '../engine/road/dressing.js';
-import type { Road } from '../engine/road/road.js';
-import { JUNCTION_FLAT_M, type Slope, levelled, quayWeight, slopeHeight, slopeOf } from '../engine/road/shoulder.js';
 import { foldOf, foldSlope } from '../engine/road/fold.js';
+import type { Road } from '../engine/road/road.js';
+import { JUNCTION_FLAT_M, levelled, quayWeight, type Slope, slopeHeight, slopeOf } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
-import { decorBand, decorBehindHouses, decorClosed, decorFree, fitDecor, spotsOverlap } from '../engine/world/decor.js';
 import type { DecorBox, DecorSide, DecorSpot } from '../engine/world/decor.js';
+import { decorBand, decorBehindHouses, decorClosed, decorFree, fitDecor, spotsOverlap } from '../engine/world/decor.js';
+import { placeOnNetwork } from '../road.js';
 import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
-import { placeOnNetwork } from '../road.js';
 
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
 
+/** Между кромками шоссе и съезда уже этого — островок: фонари шоссе туда не ставятся, м. */
+const LAMP_ISLAND_M = 14;
+/** Фонари съезда не подходят к клину и к слиянию ближе этого: там светят фонари шоссе, м. */
+const LAMP_ENDS_M = 12;
 /** Шаг проверки габарита вдоль дороги, метры. */
 const FOOTPRINT_STEP_M = 8;
 
@@ -182,10 +186,16 @@ export function roadPlace(road: Road) {
       return !spots.some((other) => spotsOverlap(spot, other));
     },
 
-    /** Фонарь у самой кромки, но не над водой и не на мосту. */
+    /**
+     * Фонарь у самой кромки, но не над водой и не на мосту. Съезду хватает одного ряда, а на
+     * островок между ним и шоссе светят уже его фонари и фонари шоссе с другой стороны.
+     */
     decorLamp(s: number, side: number): boolean {
       const here = room(s, side);
-      return !decorClosed(here) && here.free > 2;
+      if (decorClosed(here)) return false;
+      if (road.kind !== 'ramp') return here.free > LAMP_ISLAND_M;
+      const { from, to } = road.drivable();
+      return side > 0 && here.free > 2 && Math.min(s - from, to - s) > LAMP_ENDS_M;
     },
 
     /** lat объекта с габаритом box (поворот yaw, масштаб scale) по правилам fitDecor. */

@@ -12,22 +12,19 @@ import { type CrashState, crash } from '../crash/state.js';
 import type { GearboxState } from '../engine/ride/gearbox.js';
 import type { StuntState } from '../engine/ride/stunts.js';
 import type { SuspensionState } from '../engine/ride/suspension.js';
-import { type Ride, RoadNetwork, ZONE_M } from '../engine/road/network.js';
+import type { Ride, RoadNetwork } from '../engine/road/network.js';
 import type { RoadPlanState } from '../engine/road/plan.js';
-import { RouteView } from '../engine/road/route.js';
-import { Trip } from '../engine/road/trip.js';
-import type { OncomingState } from '../engine/traffic/oncoming.js';
-import type { StartleState } from '../engine/traffic/startle.js';
+import type { RouteView } from '../engine/road/route.js';
+import type { Trip } from '../engine/road/trip.js';
 import type { JumpState } from '../game-state.d.ts';
 import { resetPlayerPose } from '../loop/pose.js';
 import { type MotionState, motion } from '../loop/state.js';
 import { clearReplayFocus } from '../render/focus.js';
-import { AHEAD_M, FIRST_DIVERGE_M } from '../roads/config.js';
 import { world } from '../roads/world.js';
 import { G } from '../state.js';
 import { poseDoor } from '../traffic/look.js';
 import { syncWeatherVisuals, weather } from '../weather.js';
-import type { ReplayRun } from './record.js';
+import { applyScenery, captureScenery, type SceneryFrame } from './scenery.js';
 
 export type MotionSnapshot = Omit<MotionState, 'worldContact'>;
 
@@ -50,32 +47,12 @@ export function copyMotion(src: Readonly<MotionState> = motion): MotionSnapshot 
 }
 
 interface TrafficBackup {
-  active: boolean;
   visible: boolean;
   hiVisible: boolean;
   loVisible: boolean;
-  roadId: string;
-  roadS: number;
-  s: number | null;
-  wx: number;
-  wy: number;
-  wz: number;
-  qx: number;
-  qy: number;
-  qz: number;
-  qw: number;
-  lateralOffset: number;
-  speedKmh: number;
-  heading: number;
-  laneYaw: number;
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
   steerAngle: number;
-  laneIdx: number;
-  changingLane: boolean;
-  oncoming: OncomingState;
-  startle: StartleState;
-  motoLean: number;
-  rampHeight: number;
-  rampPitch: number;
   doorAngle: number;
 }
 
@@ -108,45 +85,21 @@ export interface WorldSnapshot {
   cameraFov: number;
   roadWorld: RoadWorldBackup;
   traffic: TrafficBackup[];
+  scenery: SceneryFrame;
 }
 
 export function captureWorldSnapshot(): WorldSnapshot {
-  const pool = G.trafficPool;
-  const traffic: TrafficBackup[] = new Array(pool.length);
-  for (let i = 0; i < pool.length; i++) {
-    const car = pool[i];
-    const p = car.model.root.position;
-    const q = car.model.root.quaternion;
-    traffic[i] = {
-      active: car.active,
-      visible: car.model.root.visible,
-      hiVisible: car.model.hiDetail.visible,
-      loVisible: car.model.loDetail.visible,
-      roadId: car.roadId,
-      roadS: car.roadS,
-      s: car.s,
-      wx: p.x,
-      wy: p.y,
-      wz: p.z,
-      qx: q.x,
-      qy: q.y,
-      qz: q.z,
-      qw: q.w,
-      lateralOffset: car.lateralOffset,
-      speedKmh: car.speedKmh,
-      heading: car.heading,
-      laneYaw: car.laneYaw,
-      steerAngle: car.steerAngle,
-      laneIdx: car.laneIdx,
-      changingLane: car.changingLane,
-      oncoming: { ...car.oncoming },
-      startle: { ...car.startle },
-      motoLean: car.motoLean ?? 0,
-      rampHeight: car.rampHeight ?? 0,
-      rampPitch: car.rampPitch ?? 0,
-      doorAngle: car.driver.doorAngle,
-    };
-  }
+  const traffic = G.trafficPool.map(
+    ({ model, steerAngle, driver }): TrafficBackup => ({
+      visible: model.root.visible,
+      hiVisible: model.hiDetail.visible,
+      loVisible: model.loDetail.visible,
+      position: model.root.position.clone(),
+      quaternion: model.root.quaternion.clone(),
+      steerAngle,
+      doorAngle: driver.doorAngle,
+    })
+  );
   return {
     playerS: G.playerS,
     laneOffset: G.laneOffset,
@@ -178,76 +131,8 @@ export function captureWorldSnapshot(): WorldSnapshot {
       },
     },
     traffic,
+    scenery: captureScenery(),
   };
-}
-
-/**
- * Если записанный заезд загружен из IndexedDB (после перезагрузки / из архива) или
- * его дороги уже вычистил pruneNetwork в меню, пересобирает детерминированную сеть
- * дорог по `run.roadPlan` и прогоняет по ней траекторию игрока без записи в хранилище.
- */
-export function prepareReplayRoadWorld(run: ReplayRun): void {
-  const rp = run.roadPlan;
-  const frames = run.frames;
-  if (!rp || frames.length === 0) return;
-
-  const firstFrame = frames[0];
-  const midFrame = frames[Math.floor(frames.length / 2)];
-  const lastFrame = frames[frames.length - 1];
-  const curNet = world.net;
-  const samePlan =
-    world.plan.biome === rp.biome && Math.floor(world.plan.odometer / ZONE_M) === Math.floor(rp.odometer / ZONE_M);
-  const sampleFrames = [firstFrame, midFrame, lastFrame];
-  const allRoadsPresent =
-    !!curNet && samePlan && sampleFrames.every((f) => f.traffic.every((car) => curNet.has(car.roadId)));
-  if (allRoadsPresent) return;
-
-  // Если кольцевой буфер сдвинулся далеко от s=0, пересборка от нуля может не знать прошлых развилок.
-  if (firstFrame.player.playerS > 25 && curNet && samePlan) return;
-
-  const net = new RoadNetwork({
-    start: { x: 0, z: 0, heading: 0 },
-    biome: rp.biome,
-    visits: rp.visits.slice(),
-    zone: Math.floor(rp.odometer / ZONE_M),
-    firstDiverge: FIRST_DIVERGE_M,
-  });
-  const firstRoad = net.firstRoad();
-  net.layInterchange(firstRoad.id);
-  net.pinStart(firstRoad.id);
-
-  let ride: Ride = { roadId: firstRoad.id, s: 0, lat: firstFrame.player.laneOffset };
-  const trip = new Trip(ride);
-  let prevS = 0;
-
-  const stride = Math.max(1, Math.floor(frames.length / 300));
-  for (let i = 0; i < frames.length; i += stride) {
-    const f = frames[i];
-    const targetS = Math.max(prevS, f.player.playerS);
-    const ds = targetS - prevS;
-    if (ds > 0.01) {
-      const moved = net.travel({ ...ride, lat: f.player.laneOffset }, ds);
-      for (const ev of moved.events) trip.record(ev);
-      ride = moved.ride;
-      prevS = targetS;
-    }
-  }
-  const tailS = Math.max(prevS, lastFrame.player.playerS);
-  if (tailS > prevS + 0.01) {
-    const moved = net.travel({ ...ride, lat: lastFrame.player.laneOffset }, tailS - prevS);
-    for (const ev of moved.events) trip.record(ev);
-    ride = moved.ride;
-    prevS = tailS;
-  }
-
-  const route = new RouteView();
-  route.build(net, trip, ride, prevS, AHEAD_M);
-
-  world.net = net;
-  world.trip = trip;
-  world.ride = ride;
-  world.route = route;
-  world.version += 1;
 }
 
 export function restoreWorldSnapshot(snap: WorldSnapshot): void {
@@ -282,34 +167,20 @@ export function restoreWorldSnapshot(snap: WorldSnapshot): void {
   syncWeatherVisuals(0);
   crash.phase = snap.crashPhase;
 
-  const pool = G.trafficPool;
-  for (let i = 0; i < pool.length && i < snap.traffic.length; i++) {
-    const car = pool[i];
-    const b = snap.traffic[i];
-    car.active = b.active;
-    car.roadId = b.roadId;
-    car.roadS = b.roadS;
-    car.s = b.s;
-    car.lateralOffset = b.lateralOffset;
-    car.speedKmh = b.speedKmh;
-    car.heading = b.heading;
-    car.laneYaw = b.laneYaw;
-    car.steerAngle = b.steerAngle;
-    car.laneIdx = b.laneIdx;
-    car.changingLane = b.changingLane;
-    Object.assign(car.oncoming, b.oncoming);
-    Object.assign(car.startle, b.startle);
-    car.motoLean = b.motoLean;
-    car.rampHeight = b.rampHeight;
-    car.rampPitch = b.rampPitch;
-    car.driver.doorAngle = b.doorAngle;
-    car.model.root.position.set(b.wx, b.wy, b.wz);
-    car.model.root.quaternion.set(b.qx, b.qy, b.qz, b.qw);
-    car.model.hiDetail.visible = b.hiVisible;
-    car.model.loDetail.visible = b.loVisible;
-    car.model.root.visible = b.visible;
+  G.trafficPool.forEach((car, i) => {
+    const was = snap.traffic[i];
+    if (!was) return;
+    const { model } = car;
+    model.root.position.copy(was.position);
+    model.root.quaternion.copy(was.quaternion);
+    model.root.visible = was.visible;
+    model.hiDetail.visible = was.hiVisible;
+    model.loDetail.visible = was.loVisible;
+    car.steerAngle = was.steerAngle;
+    car.driver.doorAngle = was.doorAngle;
     poseDoor(car);
-  }
+  });
+  applyScenery(snap.scenery, snap.scenery, 0, 0);
 
   // Возвращаем камеру в исходного родителя и исходный FOV.
   const targetParent = snap.cameraParent ?? G.scene;

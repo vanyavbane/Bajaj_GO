@@ -708,7 +708,6 @@ export const ru = {
   replayFocusBike: 'Фокус: байк',
   replayFocusRider: 'Фокус: райдер (ДТП · {dist} м от байка)',
   replayWarnBike: 'Выбран другой байк ({recorded})',
-  replayWarnOffNet: 'Вне дорожной сетки: {count}',
   replayAutoSave: 'Автосохранение реплеев',
   replayAutoSaveNote: 'Автоматически записывает и сохраняет последние 5 заездов в браузере.',
   replayAutoSaveOff: 'Автосохранение отключено в настройках',

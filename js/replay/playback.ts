@@ -24,16 +24,25 @@ import {
 import { G } from '../state.js';
 import { weather } from '../weather.js';
 import { getReplayCameraMode, type ReplayCameraMode } from './cameras.js';
-import { getReplayData, hasReplay, REPLAY_FRAME_STEP, type ReplayFrame, type ReplayRun } from './record.js';
+import {
+  getReplayData,
+  hasReplay,
+  REPLAY_FRAME_STEP,
+  type ReplayFrame,
+  type ReplayPlayer,
+  type ReplayRun,
+} from './record.js';
+import { openRoads } from './roads.js';
+import { applyScenery } from './scenery.js';
 import { isReplayAutoSaveEnabled } from './settings.js';
-import { captureWorldSnapshot, prepareReplayRoadWorld, restoreWorldSnapshot, type WorldSnapshot } from './snapshot.js';
+import { captureWorldSnapshot, restoreWorldSnapshot, type WorldSnapshot } from './snapshot.js';
 import { listSavedReplays } from './store.js';
 import {
   applyReplayTraffic,
   getReplayTrafficStats,
   prepareReplayTraffic,
-  refreshReplayTrafficLod as refreshTrafficLod,
   type ReplayTrafficStats,
+  refreshReplayTrafficLod as refreshTrafficLod,
   resetReplayTraffic,
 } from './traffic.js';
 
@@ -108,10 +117,11 @@ export function startReplay(customRun?: ReplayRun | null): boolean {
     // Переключение на другой сохранённый реплей без выхода в меню: сбрасываем текущую сцену реплея.
     endReplayCrashPose();
     resetReplayTraffic();
-    worldResetForSwitch(savedWorld);
+    restoreWorldSnapshot(savedWorld);
   }
   replay = source;
-  prepareReplayRoadWorld(replay);
+  const last = replay.frames[replay.frames.length - 1];
+  openRoads(replay.roads, { whole: replay.frames[0].roadOps, ride: last.ride, odo: last.player.playerS });
   prepareReplayTraffic();
 
   // Открепляем камеру от riderPivot в мировую сцену, чтобы мировые координаты камер работали всегда.
@@ -124,10 +134,6 @@ export function startReplay(customRun?: ReplayRun | null): boolean {
   duration = replay.durationS;
   applyFrameAt(0, 0, true);
   return true;
-}
-
-function worldResetForSwitch(snap: WorldSnapshot): void {
-  restoreWorldSnapshot(snap);
 }
 
 /** Остановить проигрывание и восстановить состояние мира и камеры. */
@@ -197,7 +203,9 @@ function applyPlayerState(f0: ReplayFrame, f1: ReplayFrame, alpha: number): void
   const m1 = p1.motion;
 
   G.playerS = lerpNum(p0.playerS, p1.playerS, alpha);
-  G.laneOffset = lerpNum(p0.laneOffset, p1.laneOffset, alpha);
+  // Кадры по разные стороны стыка меряют смещение от осей разных дорог: сводим к оси под байком.
+  const latAt = (p: ReplayPlayer) => G.roads.carry(p.laneOffset, G.playerS, p.playerS);
+  G.laneOffset = lerpNum(latAt(p0), latAt(p1), alpha);
   G.lateralVelocity = lerpNum(p0.lateralVelocity, p1.lateralVelocity, alpha);
   G.speed = lerpNum(p0.speed, p1.speed, alpha);
   G.steerVisual = lerpNum(p0.steerVisual, p1.steerVisual, alpha);
@@ -284,6 +292,7 @@ function applyFrameAt(t: number, stepDt: number, snap: boolean): void {
   const f1 = replay.frames[scratchIdx.i1];
   applyPlayerAndCrash(f0, f1, scratchIdx.alpha, stepDt, snap);
   applyReplayTraffic(f0, f1, scratchIdx.alpha, stepDt);
+  applyScenery(f0.scenery, f1.scenery, scratchIdx.alpha, t);
 }
 
 /** Шаг проигрывания: двигает таймлайн по реальному dt (без slow-mo), зацикливает в конце. */
@@ -301,7 +310,7 @@ export function stepReplay(dt: number): void {
   applyFrameAt(currentTime, wrapped ? 0 : stepDt, wrapped);
 }
 
-/** Явный снимок состояния реплея: источник фокуса, LOD трафика, несовпадение байка и fallback дорог. */
+/** Явный снимок состояния реплея: источник фокуса, LOD трафика и несовпадение байка. */
 export function getReplayDiagnostics(): ReplayDiagnostics {
   const currentBikeId = selectedBike().id;
   const recordedBikeId = replay?.bikeId ?? '';

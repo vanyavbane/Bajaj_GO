@@ -91,9 +91,6 @@ function syncReplayStatus(): void {
   if (warnEl) {
     const notes: string[] = [];
     if (diag.bikeMismatch) notes.push(t('replayWarnBike', { recorded: diag.recordedBikeId }));
-    if (diag.traffic.offNetworkFallback > 0) {
-      notes.push(t('replayWarnOffNet', { count: diag.traffic.offNetworkFallback }));
-    }
     warnEl.textContent = notes.join(' · ');
     warnEl.hidden = notes.length === 0;
   }

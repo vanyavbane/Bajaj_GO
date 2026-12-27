@@ -3,10 +3,10 @@ import { runStream } from './engine/random.js';
 import { overpassFrom, overpassKind, overpassS } from './engine/world/overpass.js';
 import type { RampItem, RoadAnchor } from './game-state.js';
 import { mergeStatic } from './mergeStatic.js';
-import { G } from './state.js';
+import { createCanvasTexture } from './render/canvasTexture.js';
 import { trackAnchor } from './roads/anchor.js';
 import { overpassAt } from './roads/overpass.js';
-import { createCanvasTexture } from './render/canvasTexture.js';
+import { G } from './state.js';
 
 /** Случайность подсистемы «structures»: свой поток от зерна заезда. */
 const structuresRandom = runStream('structures');
@@ -33,6 +33,10 @@ interface MegaUserData {
 /** Мосты, эстакады и короткие тоннели над маршрутом. */
 export const megaStructures: THREE.Object3D[] = [];
 export const rampsPool: RampItem[] = [];
+
+/** Мосты и тоннели вместе с машинками на их настиле. */
+export const megaNodes = (): THREE.Object3D[] =>
+  megaStructures.flatMap((ms) => [ms, ...(megaData(ms).decoCars ?? []).map((car) => car.mesh)]);
 
 const megaData = (ms: THREE.Object3D): MegaUserData => ms.userData as MegaUserData;
 

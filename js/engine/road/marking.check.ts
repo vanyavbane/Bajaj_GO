@@ -8,10 +8,18 @@ import { assert, log } from '../check.ts';
  * сменяется сплошными по краям клина.
  */
 import { BIOMES, biomeIndexOf } from '../world/biomes.ts';
+import {
+  AUX_DIVIDER_MIN_M,
+  DASH_LEN_M,
+  DASH_PERIOD_M,
+  DIVIDER_MIN_M,
+  dashCenters,
+  dashOn,
+  markingsOf,
+} from './marking.ts';
 import { RoadNetwork } from './network.ts';
 import { Path, straight } from './path.ts';
-import { Highway, LANE_MIN_M } from './road.ts';
-import { DASH_LEN_M, DASH_PERIOD_M, DIVIDER_MIN_M, dashCenters, dashOn, markingsOf } from './marking.ts';
+import { Highway, LANE_MIN_M, type Section } from './road.ts';
 
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
@@ -170,13 +178,34 @@ const road = new Highway('h', {
       assert(!afterGore, `клин снова закрылся на s=${s.toFixed(0)}`);
       sawAux = true;
       const aux = m.lines.find((line) => line.key === 'aux');
+      const wide = sec.right - sec.coreRight >= AUX_DIVIDER_MIN_M;
       assert(
-        aux != null && Math.abs(aux.lat - sec.coreRight) < 1e-9,
+        wide ? aux != null && Math.abs(aux.lat - sec.coreRight) < 1e-9 : aux == null,
         `штрих перед полосой торможения на кромке хода, s=${s.toFixed(0)}`
       );
     }
   }
+  // За носом клина линии продолжаются краевыми шоссе и съезда без сдвига вбок.
+  const line = (road: { section(s: number): Section }, s: number, key: string) =>
+    markingsOf(road.section(s)).lines.find((l) => l.key === key)!.lat;
+  const at = diverge.goreS;
+  const highwayStep = Math.abs(line(host, at, 'goreA') - line(host, at + 0.01, 'edgeR'));
+  assert(highwayStep < 0.02, `линия шоссе на носу клина сдвинулась на ${highwayStep.toFixed(2)} м`);
+  const painted = host.embed(at, line(host, at, 'goreB'));
+  const hit = diverge.ramp.path.project(painted.x, painted.z, diverge.rampFrom, 20);
+  const rampStep = Math.abs(hit.lat - line(diverge.ramp, hit.s, 'edgeL'));
+  assert(rampStep < 0.02, `линия съезда на носу клина сдвинулась на ${rampStep.toFixed(2)} м`);
   assert(sawAux && sawGore, `у развязки есть и штрих (${sawAux}), и клин (${sawGore})`);
+  // Перед слиянием краевые съезда и шоссе сходятся в одну линию — ту же, что продолжает штрих к разгонной.
+  const { merge } = net.zonesOf(host.id)[0]!.laid!;
+  for (const back of [0.5, 15, 30]) {
+    const [hs, rs] = [merge.hostFrom - back, merge.rampEnd - back];
+    const own = markingsOf(merge.host.section(hs), merge.host.seamAt(hs)).lines.find((l) => l.key === 'edgeR')!;
+    const theirs = markingsOf(merge.ramp.section(rs), merge.ramp.seamAt(rs)).lines.find((l) => l.key === 'edgeL')!;
+    const [a, b] = [merge.host.embed(hs, own.lat), merge.ramp.embed(rs, theirs.lat)];
+    const apart = Math.hypot(a.x - b.x, a.z - b.z);
+    assert(apart < 0.05, `у слияния две сплошные вместо одной: ${apart.toFixed(2)} м между ними`);
+  }
   // Съезд: одна полоса, только края.
   const ramp = net.get(diverge.ramp.id);
   const rm = markingsOf(ramp.section(ramp.drivable().from + 50));

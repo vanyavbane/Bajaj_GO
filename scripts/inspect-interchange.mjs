@@ -93,6 +93,9 @@ try {
       B.forceWeather(true);
       B.weather.wet = ${opts.wet};
     }
+    // Небо и свет берут время суток в кадре симуляции.
+    const settle = () => { for (let i = 0; i < 40; i++) { G.speed = 0; B.fastForward(1 / 60); } };
+    settle();
     const wired = [];
     if (${opts.wireframe}) {
       const roadsGroup = G.scene.getObjectByName('roads');
@@ -151,7 +154,17 @@ try {
 
     const builders = ${shotSpecExpr};
     const shots = {};
-    for (const [name, fn] of Object.entries(builders)) {
+    const farShots = ${JSON.stringify(activePresets.filter(([, v]) => v.atMerge).map(([k]) => k))};
+    // Слияние далеко от клина: туда надо доехать, иначе полотно там ещё не построено.
+    const toMerge = () => {
+      for (let i = 0; i < 300 && G.roads.ride.roadId !== ramp.id; i++) { G.speed = 60; B.fastForward(1 / 60); }
+      B.teleport(G.playerS + (ix.zone.laid.merge.rampEnd - G.roads.ride.s) - 10, 0);
+      settle();
+    };
+    const order = Object.entries(builders).sort(([a], [b]) => farShots.includes(a) - farShots.includes(b));
+    let moved = false;
+    for (const [name, fn] of order) {
+      if (farShots.includes(name) && !moved) { toMerge(); moved = true; }
       const spec = fn(ctx);
       if (spec) shots[name] = snap(spec);
     }

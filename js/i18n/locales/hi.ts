@@ -702,7 +702,6 @@ export const hi: Dict = {
   replayFocusBike: 'फ़ोकस: बाइक',
   replayFocusRider: 'फ़ोकस: राइडर (टक्कर · बाइक से {dist} मी)',
   replayWarnBike: 'दूसरी बाइक चुनी गई है ({recorded})',
-  replayWarnOffNet: 'सड़क नेटवर्क से बाहर: {count}',
   replayAutoSave: 'रीप्ले ऑटो-सेव करें',
   replayAutoSaveNote: 'ब्राउज़र में पिछली 5 राइड अपने-आप रिकॉर्ड और सेव करता है।',
   replayAutoSaveOff: 'सेटिंग्स में ऑटो-सेव बंद है',

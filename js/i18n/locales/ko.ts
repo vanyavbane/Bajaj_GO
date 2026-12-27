@@ -708,7 +708,6 @@ export const ko: Dict = {
   replayFocusBike: '포커스: 바이크',
   replayFocusRider: '포커스: 라이더 (충돌 · 바이크에서 {dist} m)',
   replayWarnBike: '다른 바이크 선택됨 ({recorded})',
-  replayWarnOffNet: '도로망 밖: {count}',
   replayAutoSave: '리플레이 자동 저장',
   replayAutoSaveNote: '최근 5회 주행을 브라우저에 자동으로 기록 및 저장합니다.',
   replayAutoSaveOff: '설정에서 자동 저장이 꺼져 있습니다',

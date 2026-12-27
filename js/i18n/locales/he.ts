@@ -702,7 +702,6 @@ export const he: Dict = {
   replayFocusBike: 'מיקוד: אופנוע',
   replayFocusRider: 'מיקוד: רוכב (תאונה · {dist} מ׳ מהאופנוע)',
   replayWarnBike: 'נבחר אופנוע אחר ({recorded})',
-  replayWarnOffNet: 'מחוץ לרשת הכבישים: {count}',
   replayAutoSave: 'שמירה אוטומטית של שידורים חוזרים',
   replayAutoSaveNote: 'מקליט ושומר אוטומטית את 5 הנסיעות האחרונות בדפדפן.',
   replayAutoSaveOff: 'השמירה האוטומטית כבויה בהגדרות',

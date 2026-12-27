@@ -32,7 +32,7 @@ import { exitPool } from './economy/stops/index.js';
 import { frameProfile, renderFrame } from './render/frame.js';
 import { syncVehicleAndCameraVisibility, toggleCameraMode } from './camera/follow.js';
 import { biomeDominant, biomeTransition } from './biomeState.js';
-import { tilt } from './controls/state.js';
+import { assist, tilt } from './controls/state.js';
 import { world } from './roads/world.js';
 import { repair } from './repair/state.js';
 import { holdTimeOfDay } from './atmosphere.js';
@@ -320,7 +320,7 @@ function debugApi() {
     crash,
     /** Единый центр рендера и LOD: источник (байк/райдер), координаты и дистанции. */
     focus: renderFocusSnapshot,
-    /** Полная диагностика реплея: фаза, фокус, LOD трафика, fallback дорог и байк. */
+    /** Полная диагностика реплея: фаза, фокус, LOD трафика и байк. */
     replay: getReplayDiagnostics,
     runCounters,
     chooseGraphics,
@@ -341,7 +341,7 @@ function debugApi() {
     /** Живые объекты сцены, которыми владеют модули. */
     parts: () => ({ megaStructures, rampsPool, pedestrians, roadsideSlots, wetAsphalt, skyDome, repair }),
     /** Сохраняемые настройки и покупки, которые не лежат в G. */
-    saved: () => ({ bodycam: bodycamSettings, visual, customization, sound: soundSettings() }),
+    saved: () => ({ bodycam: bodycamSettings, visual, customization, sound: soundSettings(), assist }),
     /** Звук: контекст без жеста, громкость, снимок. */
     sound: { ensureContext, setVolume, playSfx, stopRunSound, snapshot: soundSnapshot },
     /** Активный заказ: с ним ДТП открывает окно лекарств, а не кончает заезд. */

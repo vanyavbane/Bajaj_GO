@@ -570,6 +570,41 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
     const { b, merge } = net.zonesOf(host.id)[0]!.laid!;
     const step = Math.abs(b.section(merge.hostTo - 0.05).right - b.section(merge.hostTo + 0.05).right);
     assert(step < 0.01, `зона ${zone}: ступенька в конце разгонной полосы ${step.toFixed(4)} м`);
+    const slope = (b.section(merge.hostTo - 3).right - b.section(merge.hostTo).right) / 3;
+    assert(slope < 0.05, `зона ${zone}: разгонная полоса сходит углом, ${slope.toFixed(2)} м на метр`);
   }
   log('горы и конец разгонной: ok');
+}
+
+/* ---------- Журнал: реплей собирает ту же сеть и тот же маршрут ---------- */
+{
+  const net = new RoadNetwork({ start: { x: 0, z: 0, heading: 0 }, biome: 0, visits: zeros(), firstDiverge: 900 });
+  let ride: Ride = { roadId: net.firstRoad().id, s: 0, lat: 0 };
+  const trip = new Trip(ride);
+  const track: { odo: number; x: number; z: number }[] = [];
+  const LENGTH = 16000;
+  let whole = 0;
+  let dropped = 0;
+  for (let odo = 0; odo < LENGTH; odo += 5) {
+    // Съезд, съезд, прямо: путь длиннее памяти живой поездки, старые дороги чистятся по дороге.
+    const goal = targetLat(net, ride, Math.floor(odo / 2000) % 3 !== 2);
+    const moved = net.travel({ ...ride, lat: ride.lat + Math.max(-0.8, Math.min(0.8, goal - ride.lat)) }, 5);
+    for (const event of moved.events) trip.record(event);
+    ride = moved.ride;
+    if (odo % 100 === 0) dropped += net.prune(trip.roadIds(), ride, 1400).length;
+    if (odo === LENGTH / 2) whole = net.log.length;
+    if (odo >= LENGTH / 2) track.push({ odo: odo + 5, ...net.poseOf({ ...ride, lat: 0 }) });
+  }
+  assert(dropped > 0 && trip.trace().length > 5, `в заезде есть чистка (${dropped}) и длинный путь`);
+  const again = RoadNetwork.rebuild(net.start, net.log, whole, new Set(trip.trace().map((leg) => leg.roadId)));
+  const route = new RouteView();
+  route.build(again, Trip.retrace(trip.trace()), ride, LENGTH, 480);
+  let off = 0;
+  for (const { odo, x, z } of track) {
+    const p = route.embed(odo, 0);
+    off = Math.max(off, Math.hypot(p.x - x, p.z - z));
+  }
+  // На клине точка маршрута — проекция на съезд: доли метра на самом стыке.
+  assert(off < 0.3, `маршрут по журналу ушёл от заезда на ${off.toFixed(2)} м`);
+  log('журнал сети: ok');
 }

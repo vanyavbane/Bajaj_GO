@@ -40,7 +40,7 @@ import { initSeasonPass } from './seasonPass.js';
 import { initSky } from './sky.js';
 import { initStructures } from './structures.js';
 import { initTraffic } from './traffic/index.js';
-import { initThrown } from './traffic/thrown.js';
+import { initThrown } from './traffic/thrownPool.js';
 import { initUi } from './ui/index.js';
 import { renderMainMenu } from './ui/mainMenu.js';
 import { initWeather } from './weather.js';

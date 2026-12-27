@@ -13,7 +13,8 @@
 import type { ReplayRun } from './record.js';
 
 const DB_NAME = 'bajajGO_replays';
-const DB_VERSION = 1;
+/** Растёт вместе с форматом записи: заезды в старом формате проиграть нельзя, они удаляются. */
+const DB_VERSION = 2;
 const STORE_META = 'meta';
 const STORE_RUNS = 'runs';
 
@@ -64,8 +65,10 @@ function openDb(): Promise<IDBDatabase | null> {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'id' });
-        if (!db.objectStoreNames.contains(STORE_RUNS)) db.createObjectStore(STORE_RUNS, { keyPath: 'id' });
+        for (const store of [STORE_META, STORE_RUNS]) {
+          if (db.objectStoreNames.contains(store)) db.deleteObjectStore(store);
+          db.createObjectStore(store, { keyPath: 'id' });
+        }
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);

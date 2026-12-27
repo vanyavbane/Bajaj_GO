@@ -192,12 +192,14 @@ function paletteNow(): { from: TodPalette; to: TodPalette; t: number } {
   return { from: night, to: day, t: smoothstep(0.82, 0.98, todCycleTime) };
 }
 
-function inShortTunnel(playerS: number): boolean {
+/** Камера внутри короткого тоннеля. По месту в мире: в реплее одометр у тоннелей чужой. */
+function inShortTunnel(): boolean {
+  const { x, z } = getRenderFocus();
   return megaStructures.some(
     (ms) =>
       ms.visible &&
       ms.userData.type === 'tunnel' &&
-      Math.abs(playerS - (ms.userData.s as number)) < (ms.userData.length as number) * 0.55
+      Math.hypot(x - ms.position.x, z - ms.position.z) < (ms.userData.length as number) * 0.55
   );
 }
 
@@ -289,7 +291,7 @@ function moveClouds(dt: number, focusS: number, px: number, pz: number, storm: n
 export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void {
   advanceTimeOfDay(dt);
   const roof = G.roads.roof(playerS);
-  const shade = inShortTunnel(playerS) ? 1 : roof;
+  const shade = inShortTunnel() ? 1 : roof;
   setPlayerInTunnel(shade > 0.45);
   // В тоннеле дождь не идёт (крыша), влажность на выезде плавно гасит weather.
   const storm = clamp(weather.cloud, 0, 1) * (1 - clamp((roof - 0.1) / 0.5, 0, 1));

@@ -5,10 +5,17 @@
  * столбики, по ней же тело при аварии бьётся о балку (js/crash/).
  * ========================================================================= */
 import * as THREE from 'three';
-import { DRESS_MIN_WEIGHT, guardHeights, guardLat, metroWeightOf } from '../engine/road/dressing.js';
+import {
+  DRESS_MIN_WEIGHT,
+  guardEnd,
+  guardHeights,
+  guardLat,
+  metroWeightOf,
+  rampGuardWeight,
+} from '../engine/road/dressing.js';
 import type { Road } from '../engine/road/road.js';
-import { clear } from '../roads/space.js';
 import { placeOnNetwork } from '../road.js';
+import { clear } from '../roads/space.js';
 import { G } from '../state.js';
 import { chunkMats } from './materials.js';
 import { above, type Strips } from './ribbon.js';
@@ -19,15 +26,26 @@ const POST_STEP_M = 8;
 const POST_H = 0.62;
 const postGeo = new THREE.BoxGeometry(0.22, POST_H, 0.22);
 
-/** На съезде отбойник стоит в любом биоме, почти в полный рост. */
-const RAMP_WEIGHT = 0.85;
 /** На съезде между балкой и чужим асфальтом должно быть место, м от кромки. */
 const RAMP_ROOM_M = 1.4;
+
+/** Шоссе — по биому, съезд — только где с него опасно слететь. К клину и к слиянию балка уходит в землю. */
+function weightAt(road: Road, s: number, side: Side): number {
+  if (road.kind === 'ramp') {
+    const pose = road.pose(s);
+    return rampGuardWeight(side, pose.curvature, pose.y - road.pose(road.drivable().from).y);
+  }
+  const weight = metroWeightOf(road.biome(s));
+  if (side < 0 || weight <= DRESS_MIN_WEIGHT) return weight;
+  const seam = road.seamAt(s);
+  const room = Math.min(...road.noses().map((at) => Math.abs(s - at)), seam ? (seam.gap - RAMP_ROOM_M) * 4 : Infinity);
+  return weight * guardEnd(room);
+}
 
 /** Ось балки и её вес (0…1, рост на смене биома) у кромки дороги, или null — отбойника здесь нет. */
 export function guardAt(road: Road, s: number, side: Side): { lat: number; weight: number } | null {
   const ramp = road.kind === 'ramp';
-  const weight = Math.max(metroWeightOf(road.biome(s)), ramp ? RAMP_WEIGHT : 0);
+  const weight = weightAt(road, s, side);
   if (weight <= DRESS_MIN_WEIGHT) return null;
   const sec = road.section(s);
   const edge = side < 0 ? sec.left : sec.right;

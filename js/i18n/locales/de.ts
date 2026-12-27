@@ -707,7 +707,6 @@ export const de: Dict = {
   replayFocusBike: 'Fokus: Motorrad',
   replayFocusRider: 'Fokus: Fahrer (Unfall · {dist} m vom Bike)',
   replayWarnBike: 'Anderes Bike gewählt ({recorded})',
-  replayWarnOffNet: 'Außerhalb des Straßennetzes: {count}',
   replayAutoSave: 'Replays automatisch speichern',
   replayAutoSaveNote: 'Zeichnet die letzten 5 Fahrten automatisch im Browser auf und speichert sie.',
   replayAutoSaveOff: 'Automatisches Speichern ist in den Einstellungen deaktiviert',

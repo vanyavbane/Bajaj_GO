@@ -700,7 +700,6 @@ export const zhCN: Dict = {
   replayFocusBike: '焦点：摩托车',
   replayFocusRider: '焦点：骑手（事故 · 距车 {dist} 米）',
   replayWarnBike: '当前选择了其他车型（{recorded}）',
-  replayWarnOffNet: '道路网外车辆：{count}',
   replayAutoSave: '自动保存回放',
   replayAutoSaveNote: '自动录制并在浏览器中保存最近 5 次骑行。',
   replayAutoSaveOff: '已在设置中关闭自动保存',
