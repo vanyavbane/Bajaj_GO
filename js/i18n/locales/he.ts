@@ -714,4 +714,5 @@ export const he: Dict = {
   changelogBuild: 'גרסה',
   changelogEmpty: 'היסטוריית הקומיטים אינה זמינה בגרסה זו.',
   changelogCommitsCount: 'מציג את {count} הקומיטים האחרונים מ-git.',
+  changelogMsk: 'MSK',
 };

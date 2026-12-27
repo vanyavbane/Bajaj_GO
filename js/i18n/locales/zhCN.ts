@@ -712,4 +712,5 @@ export const zhCN: Dict = {
   changelogBuild: '版本',
   changelogEmpty: '此构建中不包含提交历史。',
   changelogCommitsCount: '显示最近的 {count} 条 git 提交记录。',
+  changelogMsk: 'MSK',
 };

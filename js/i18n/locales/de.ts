@@ -719,4 +719,5 @@ export const de: Dict = {
   changelogBuild: 'Build',
   changelogEmpty: 'Commit-Verlauf ist in diesem Build nicht verfügbar.',
   changelogCommitsCount: 'Zeigt die letzten {count} Git-Commits.',
+  changelogMsk: 'MSK',
 };

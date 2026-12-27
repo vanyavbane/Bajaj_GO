@@ -720,4 +720,5 @@ export const ru = {
   changelogBuild: 'Сборка',
   changelogEmpty: 'История коммитов недоступна в этой сборке.',
   changelogCommitsCount: 'Показаны последние {count} коммитов из git.',
+  changelogMsk: 'МСК',
 } as const;

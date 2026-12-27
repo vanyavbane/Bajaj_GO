@@ -53,18 +53,49 @@ function readMergedPrDetails(hash, prTitle, coAuthors, bullets) {
   }
 }
 
+/** Переводит Unix-время коммита (сек) в календарную дату и HH:MM по Москве (UTC+3). */
+function moscowDateTime(unixSec) {
+  const sec = Number(unixSec);
+  if (!Number.isFinite(sec)) return { date: '', time: '' };
+  const d = new Date((sec + 3 * 3600) * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  return { date, time };
+}
+
+/** Извлекает число добавленных и удалённых строк из вывода `git log --shortstat`. */
+function parseShortstat(statChunk) {
+  const addMatch = statChunk.match(/(\d+)\s+insertions?\(\+\)/);
+  const delMatch = statChunk.match(/(\d+)\s+deletions?\(-\)/);
+  if (!addMatch && !delMatch) return null;
+  return {
+    added: addMatch ? Number(addMatch[1]) : 0,
+    removed: delMatch ? Number(delMatch[1]) : 0,
+  };
+}
+
 /**
  * Последние изменения на основной ветке (`--first-parent`):
  * - Pull Request (`Merge pull request #N`) показывается одной карточкой с номером PR,
  *   человекочитаемым заголовком из body и пунктами из влитой ветки;
  * - прямые/fast-forward коммиты в main показываются как есть;
- * - служебные синхронизационные мержи без PR отфильтровываются.
+ * - служебные синхронизационные мержи без PR отфильтровываются;
+ * - `-m --shortstat` даёт точный дифф строк (+N / -M) как для коммитов, так и для PR-мержей.
  */
 function readGitChangelog(limit = 50) {
   try {
     const raw = execFileSync(
       'git',
-      ['log', '--first-parent', '-n', String(limit + 15), '--format=%h%x1f%P%x1f%cs%x1f%an%x1f%s%x1f%b%x1e'],
+      [
+        'log',
+        '--first-parent',
+        '-m',
+        '-n',
+        String(limit + 15),
+        '--shortstat',
+        '--format=%x1e%h%x1f%P%x1f%ct%x1f%an%x1f%s%x1f%b%x1f',
+      ],
       { cwd: repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
     );
     const out = [];
@@ -72,13 +103,16 @@ function readGitChangelog(limit = 50) {
       if (out.length >= limit) break;
       const trimmed = chunk.trim();
       if (!trimmed) continue;
-      const [hash = '', parents = '', date = '', author = '', rawSubject = '', body = ''] = trimmed.split('\x1f');
+      const [hash = '', parents = '', unixTs = '', author = '', rawSubject = '', body = '', statChunk = ''] =
+        trimmed.split('\x1f');
       if (!hash || !rawSubject) continue;
 
       const isMerge = parents.trim().includes(' ');
       const prMatch = rawSubject.match(/^Merge pull request #(\d+)\b/i);
       if (isMerge && !prMatch) continue;
 
+      const { date, time } = moscowDateTime(unixTs);
+      const diff = parseShortstat(statChunk);
       const coAuthors = [];
       const bullets = [];
       let subject = rawSubject.trim();
@@ -96,11 +130,17 @@ function readGitChangelog(limit = 50) {
         parseCommitBody(body, coAuthors, bullets, 5);
       }
 
-      out.push(
-        pr !== undefined
-          ? { hash, pr, date, author, coAuthors, subject, bullets }
-          : { hash, date, author, coAuthors, subject, bullets }
-      );
+      out.push({
+        hash,
+        ...(pr !== undefined ? { pr } : {}),
+        date,
+        ...(time ? { time } : {}),
+        ...(diff ? { added: diff.added, removed: diff.removed } : {}),
+        author,
+        coAuthors,
+        subject,
+        bullets,
+      });
     }
     return out;
   } catch {

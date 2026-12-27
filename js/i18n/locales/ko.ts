@@ -720,4 +720,5 @@ export const ko: Dict = {
   changelogBuild: '빌드',
   changelogEmpty: '이 빌드에서는 커밋 기록을 볼 수 없습니다.',
   changelogCommitsCount: '최근 git 커밋 {count}건을 표시하고 있습니다.',
+  changelogMsk: 'MSK',
 };

@@ -1342,6 +1342,13 @@ button {
   flex-wrap: wrap;
 }
 
+.changelog-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .changelog-hash {
   padding: 2px 6px;
   border-radius: var(--ds-radius);
@@ -1356,6 +1363,35 @@ button {
   border-color: var(--bf-signal-line);
   background: var(--bf-signal-dim);
   color: var(--bf-signal);
+}
+
+.changelog-time {
+  font-family: var(--bf-mono);
+  font-size: var(--t-caption);
+  color: var(--bf-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-line-soft);
+  background: var(--bf-surface-inset);
+  font-family: var(--bf-mono);
+  font-size: var(--t-caption);
+  font-weight: var(--w-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-diff-add {
+  color: var(--bf-ok);
+}
+
+.changelog-diff-del {
+  color: var(--bf-danger);
 }
 
 .changelog-authors {

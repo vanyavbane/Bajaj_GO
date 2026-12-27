@@ -720,4 +720,5 @@ export const ja: Dict = {
   changelogBuild: 'ビルド',
   changelogEmpty: 'このビルドではコミット履歴を利用できません。',
   changelogCommitsCount: '直近 {count} 件の git コミットを表示しています。',
+  changelogMsk: 'MSK',
 };

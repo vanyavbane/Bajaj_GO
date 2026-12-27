@@ -26,10 +26,24 @@ function formatDay(isoDate: string): string {
 
 function commitCard(entry: CommitLogEntry): Html {
   const badge = entry.pr !== undefined ? `PR #${entry.pr}` : `#${entry.hash}`;
+  const hasDiff = typeof entry.added === 'number' || typeof entry.removed === 'number';
+  const added = entry.added ?? 0;
+  const removed = entry.removed ?? 0;
   return html`
     <article class="changelog-card">
       <div class="changelog-head">
-        <code class="changelog-hash ${entry.pr !== undefined ? 'is-pr' : ''}">${badge}</code>
+        <div class="changelog-meta">
+          <code class="changelog-hash ${entry.pr !== undefined ? 'is-pr' : ''}">${badge}</code>
+          ${entry.time ? html`<span class="changelog-time">${entry.time} ${t('changelogMsk')}</span>` : nothing}
+          ${
+            hasDiff
+              ? html`<span class="changelog-diff" dir="ltr">
+                  <span class="changelog-diff-add">+${added}</span>
+                  <span class="changelog-diff-del">−${removed}</span>
+                </span>`
+              : nothing
+          }
+        </div>
         <div class="changelog-authors">
           ${tag(entry.author, 'good')}
           ${entry.coAuthors.map((co) => tag(co, 'warm'))}

@@ -8,7 +8,14 @@
 export interface CommitLogEntry {
   readonly hash: string;
   readonly pr?: number;
+  /** Дата по Москве (YYYY-MM-DD). */
   readonly date: string;
+  /** Время по Москве (HH:MM). */
+  readonly time?: string;
+  /** Добавлено строк в коммите/PR. */
+  readonly added?: number;
+  /** Удалено строк в коммите/PR. */
+  readonly removed?: number;
   readonly author: string;
   readonly coAuthors: readonly string[];
   readonly subject: string;

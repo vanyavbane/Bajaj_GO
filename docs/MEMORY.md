@@ -1164,4 +1164,5 @@
   - **Декомпозиция монолитных экранов и чистка типов:**
     - `js/ui/settings/tabs.ts` (667 строк) разделён по доменам на `shared.ts`, `graphicsTab.ts`, `controlsTab.ts` и `mediaTab.ts` с прямыми импортами в `js/ui/settings/index.ts`.
     - Из `js/ui/replayScreen.ts` (514 строк) вынесены виртуальные FPV-стики в `js/ui/replayFpvPad.ts`, а также удалён последний каст `as unknown as` в проекте (`onTimelineInput`).
-  - Проверено: `format`, `typecheck` (3 tsconfig), `lint`, `format:check`, `design`, `api`, `knip`, `build` и паритет 9 языков i18n (677/677 ключей).
+  - **Лог обновлений (`vite.config.js`, `js/engine/changelog.ts`, `js/ui/changelogScreen.ts`, `css/game.css`):** в каждую карточку добавлены точное время по Москве (`UTC+3`, `HH:MM МСК`) и дифф по строкам (`+N −M`, считается через `git log --first-parent -m --shortstat` для PR и прямых коммитов; 9 языков).
+  - Проверено: `format`, `typecheck` (3 tsconfig), `lint`, `format:check`, `design`, `api`, `knip`, `build` и паритет 9 языков i18n (678/678 ключей).

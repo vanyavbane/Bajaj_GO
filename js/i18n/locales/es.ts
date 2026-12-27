@@ -720,4 +720,5 @@ export const es: Dict = {
   changelogBuild: 'Compilación',
   changelogEmpty: 'El historial de commits no está disponible en esta compilación.',
   changelogCommitsCount: 'Mostrando los últimos {count} commits de git.',
+  changelogMsk: 'MSK',
 };
