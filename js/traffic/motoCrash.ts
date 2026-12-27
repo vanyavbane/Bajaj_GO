@@ -19,6 +19,7 @@ import { SweptGap } from '../engine/traffic/contact.js';
 import { MOTO_BIKE_SPEC, MOTO_FALLEN_TTL_S, MOTO_RIDER_SPEC } from '../engine/traffic/moto.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { puffSmoke } from '../loop/driftSmoke.js';
+import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
 
 /** Куда отлетит сбитый: он остаётся на дороге, поэтому бросок принадлежит заезду. */
@@ -114,8 +115,8 @@ export function triggerMotoCrash(car: TrafficCar, road: Road, flow: 1 | -1): voi
 
   const p = bikeActor.body.pos;
   spawnImpactParticles(p);
-  const bp = G.bikeRoot.position;
-  const dist = Math.hypot(p.x - bp.x, p.z - bp.z);
+  const focus = getRenderFocus();
+  const dist = Math.hypot(p.x - focus.x, p.z - focus.z);
   if (dist < 85) {
     playSfx('jump_land', { volume: clamp(1 - dist / 95, 0.12, 0.65) });
   }
@@ -142,7 +143,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
   if (state.age >= MOTO_FALLEN_TTL_S || !G.roads.net.has(state.roadId)) return true;
 
   const road = G.roads.net.get(state.roadId);
-  const bp = G.bikeRoot.position;
+  const focus = getRenderFocus();
 
   for (const actor of [state.bike, state.rider]) {
     const { body } = actor;
@@ -178,7 +179,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
       body.grounded &&
       slideSpeed > 3.5 &&
       state.age >= actor.nextPuff &&
-      Math.hypot(body.pos.x - bp.x, body.pos.z - bp.z) < 120
+      Math.hypot(body.pos.x - focus.x, body.pos.z - focus.z) < 120
     ) {
       actor.nextPuff = state.age + 0.08;
       puffSmoke(body.pos, ground.soft > 0.4 ? 'dust' : 'smoke');
@@ -189,7 +190,7 @@ export function stepMotoCrash(car: TrafficCar, dt: number): boolean {
   car.lateralOffset = state.bike.lat;
   car.s = G.roads.odoOf(state.roadId, car.roadS);
 
-  if (car.s != null && car.s < G.playerS - EXPIRE_BEHIND_M) return true;
-  const dist = Math.hypot(state.bike.body.pos.x - bp.x, state.bike.body.pos.z - bp.z);
+  if (car.s != null && car.s < focus.s - EXPIRE_BEHIND_M) return true;
+  const dist = Math.hypot(state.bike.body.pos.x - focus.x, state.bike.body.pos.z - focus.z);
   return dist > EXPIRE_DIST_M;
 }

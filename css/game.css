@@ -1089,6 +1089,112 @@ button {
   cursor: pointer;
 }
 
+.replay-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 6px 10px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-inset);
+  font-size: var(--t-caption);
+  color: var(--bf-text-dim);
+}
+
+.replay-status-focus {
+  font-weight: var(--w-semi);
+  color: var(--bf-text);
+}
+
+.replay-status-focus.is-rider {
+  color: var(--bf-accent);
+}
+
+.replay-status-warn {
+  color: var(--bf-signal);
+  font-weight: var(--w-semi);
+}
+
+.replay-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.replay-saved-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 8px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-inset);
+}
+
+.replay-saved-row.is-active {
+  border-color: var(--bf-accent-line);
+  background: var(--bf-accent-dim);
+}
+
+.replay-saved-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--bf-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.replay-saved-bike {
+  font-size: var(--t-small);
+  font-weight: var(--w-semi);
+  color: var(--bf-text);
+}
+
+.replay-saved-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-caption);
+  color: var(--bf-text-dim);
+}
+
+.replay-saved-crash {
+  padding: 1px 5px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-signal-line);
+  background: var(--bf-signal-dim);
+  color: var(--bf-signal);
+  font-weight: var(--w-bold);
+}
+
+.replay-saved-del {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-card);
+  color: var(--bf-text-dim);
+  cursor: pointer;
+}
+
+.replay-saved-del:hover {
+  border-color: var(--bf-signal-line);
+  color: var(--bf-signal);
+}
+
 /* =========================================================================
  * СТРАНИЦА РАЗРАБОТЧИКОВ (CREDITS)
  * ========================================================================= */

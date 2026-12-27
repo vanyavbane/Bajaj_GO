@@ -23,6 +23,8 @@ import { getLocale, localeInfo, t } from '../../i18n/index.js';
 import { visual } from '../../postfx/visual.js';
 import { presetName } from '../../render/graphicsLabel.js';
 import { bodycamSettings } from '../../render/graphicsState.js';
+import { stopRecording } from '../../replay/record.js';
+import { isReplayAutoSaveEnabled, setReplayAutoSaveEnabled } from '../../replay/settings.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
 
@@ -496,6 +498,13 @@ export function cameraTab({ redraw, reopen }: TabActions): Html {
     ),
     note(t('camProfileNote')),
     note(t('camBodycamNote')),
+    onOff(t('replayAutoSave'), isReplayAutoSaveEnabled(), () => {
+      const next = !isReplayAutoSaveEnabled();
+      setReplayAutoSaveEnabled(next);
+      if (!next) stopRecording(false);
+      redraw();
+    }),
+    note(t('replayAutoSaveNote')),
   ];
 }
 

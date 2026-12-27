@@ -258,8 +258,8 @@ function moveSunAndMoon(px: number, pz: number, hidden: boolean): void {
 }
 
 /** Облака лежат впереди по курсу маршрута и медленно доворачиваются за дорогой, а не за камерой. */
-function moveClouds(dt: number, px: number, pz: number, storm: number, hidden: boolean): void {
-  let turn = G.roads.embed(G.playerS, 0).heading - cloudHeading;
+function moveClouds(dt: number, focusS: number, px: number, pz: number, storm: number, hidden: boolean): void {
+  let turn = G.roads.embed(focusS, 0).heading - cloudHeading;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   // Разница больше радиана бывает только после нового заезда: тогда сразу на место.
   cloudHeading += Math.abs(turn) > 1 ? turn : turn * Math.min(1, dt * CLOUD_FOLLOW);
@@ -304,5 +304,5 @@ export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void 
   const hidden = clamp((roof - 0.2) / 0.5, 0, 1) >= 0.98;
   skyDome.position.set(x, 0, z);
   moveSunAndMoon(x, z, hidden);
-  moveClouds(dt, x, z, storm, hidden);
+  moveClouds(dt, focus.s, x, z, storm, hidden);
 }

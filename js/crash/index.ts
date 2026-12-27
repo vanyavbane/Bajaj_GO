@@ -86,25 +86,30 @@ let seat: { parent: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Q
 /** Одна из фар на время аварии светит на гонщика: ночью и в тоннеле его иначе не видно. */
 const LAMP_LOCAL = new THREE.Vector3();
 const LAMP_TARGET_LOCAL = new THREE.Vector3();
+let lampBorrowed = false;
 
 function borrowLamp(): void {
+  if (lampBorrowed) return;
   const [lamp] = bikeSpotLights;
   LAMP_LOCAL.copy(lamp.position);
   LAMP_TARGET_LOCAL.copy(lamp.target.position);
   G.scene.add(lamp, lamp.target);
+  lampBorrowed = true;
 }
 
-function aimLamp(pos: Vec3): void {
+function aimLamp(pos: Vec3, dirX = crash.dirX, dirZ = crash.dirZ): void {
   const [lamp] = bikeSpotLights;
-  lamp.position.set(pos.x - crash.dirX * 5, pos.y + 7, pos.z - crash.dirZ * 5);
+  lamp.position.set(pos.x - dirX * 5, pos.y + 7, pos.z - dirZ * 5);
   lamp.target.position.set(pos.x, pos.y, pos.z);
 }
 
 function returnLamp(): void {
+  if (!lampBorrowed) return;
   const [lamp] = bikeSpotLights;
   G.bikeRoot.add(lamp, lamp.target);
   lamp.position.copy(LAMP_LOCAL);
   lamp.target.position.copy(LAMP_TARGET_LOCAL);
+  lampBorrowed = false;
 }
 
 /** Удар: гонщик слетает с байка. `onSheet` открывает окно итогов, когда падение уже видно. */
@@ -270,12 +275,14 @@ function placeMeshFromBodyPose(object: THREE.Object3D, centerY: number, pose: Re
   object.position.set(pose.x - _replayCenter.x, pose.y - _replayCenter.y, pose.z - _replayCenter.z);
 }
 
-/** Применяет записанные позы рэгдолла в реплее, отцепляя райдера в мировую сцену. */
+/** Применяет записанные позы рэгдолла в реплее, отцепляя райдера в мировую сцену и подсвечивая его фарой. */
 export function applyReplayCrashPose(
   riderPose: ReplayPose | null,
   bikePose: ReplayPose | null,
   crashTime: number,
-  isQute: boolean
+  isQute: boolean,
+  dirX = 0,
+  dirZ = -1
 ): void {
   const rider = bikeThirdPersonRider;
   if (!replayCrashDetached) {
@@ -284,11 +291,13 @@ export function applyReplayCrashPose(
       seat = { parent: rider.parent, position: rider.position.clone(), quaternion: rider.quaternion.clone() };
     }
     if (rider.parent !== G.scene) G.scene.attach(rider);
+    borrowLamp();
     replayCrashDetached = true;
   }
   if (riderPose) {
     placeMeshFromBodyPose(rider, 0.95, riderPose);
     bikeThirdPersonRig.limp(Math.min(1, crashTime / 0.25), crashTime, 0.45);
+    aimLamp(riderPose, dirX, dirZ);
   }
   if (bikePose) {
     placeMeshFromBodyPose(G.bikeRoot, isQute ? 0.8 : 0.55, bikePose);
@@ -299,6 +308,7 @@ export function applyReplayCrashPose(
 export function endReplayCrashPose(): void {
   if (!replayCrashDetached) return;
   replayCrashDetached = false;
+  returnLamp();
   if (!seat) return;
   seat.parent.add(bikeThirdPersonRider);
   bikeThirdPersonRider.position.copy(seat.position);

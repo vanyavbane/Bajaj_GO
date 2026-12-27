@@ -20,6 +20,7 @@ import { refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road, Span } from '../engine/road/road.js';
 import type { Steps } from '../engine/steps.js';
+import { getRenderFocus } from '../render/focus.js';
 import { boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
 import { BuildQueue, type Buildable } from './buildQueue.js';
@@ -223,7 +224,11 @@ function refreshDecorInstances(): void {
 }
 
 function updateChunks(playerS: number): void {
-  gatherChunks(G.roads.embed(playerS, G.laneOffset));
+  const focus = getRenderFocus();
+  // Используем реальные мировые координаты фокуса (летящий райдер в ДТП или байк),
+  // а не проекцию по старой полосе G.laneOffset.
+  const here = Number.isFinite(focus.x) && Number.isFinite(focus.z) ? focus : G.roads.embed(playerS, G.laneOffset);
+  gatherChunks(here);
   refreshDecorInstances();
   // Сначала асфальт, потом декор: ближние первыми. Декор — на всю дальность кусков:
   // дальние виды (река, берег) видны дальше домов.

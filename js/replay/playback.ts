@@ -1,38 +1,61 @@
 /* =========================================================================
- * REPLAY: ВОСПРОИЗВЕДЕНИЕ ПОСЛЕДНЕГО ЗАЕЗДА
+ * REPLAY: КООРДИНАТОР ВОСПРОИЗВЕДЕНИЯ ПОСЛЕДНЕГО ЗАЕЗДА
  * -------------------------------------------------------------------------
- * Читает кольцевой буфер из record.ts и проигрывает его по таймлайну:
- * - линейная интерполяция скаляров, angleLerp для углов, slerp для рэгдола;
- * - реальная посадка байка (placePlayer с dt/snap) и живой рэгдолл ДТП;
- * - защита от удалённых дорог (net.has) и сохранение времени суток;
- * - обновляет единый центр рендера/LOD (setReplayFocus) на райдере.
+ * Управляет таймлайном (play/pause/seek/speed/loop), применяет кадр игрока
+ * и рэгдолла ДТП, держит единый фокус рендера/LOD на райдере и отдаёт
+ * явную диагностику. Снимок мира — snapshot.ts, трафик и LOD — traffic.ts.
  * ========================================================================= */
-import type * as THREE from 'three';
-import { holdTimeOfDay, todIsNight } from '../atmosphere.js';
+import { holdTimeOfDay } from '../atmosphere.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { selectedBike } from '../catalog.js';
 import { applyReplayCrashPose, endReplayCrashPose } from '../crash/index.js';
 import { type CrashState, crash } from '../crash/state.js';
-import { angleLerp, lerpNum, type ReplayPose, slerpPoseInto } from '../engine/replay/interp.js';
-import type { GearboxState } from '../engine/ride/gearbox.js';
-import type { StuntState } from '../engine/ride/stunts.js';
-import type { SuspensionState } from '../engine/ride/suspension.js';
-import type { OncomingState } from '../engine/traffic/oncoming.js';
-import type { StartleState } from '../engine/traffic/startle.js';
-import type { EffectiveStats, JumpState } from '../game-state.d.ts';
-import { placePlayer, resetPlayerPose, spinOwnWheels } from '../loop/pose.js';
-import { frameStats, type MotionState, motion } from '../loop/state.js';
-import { clearReplayFocus, setReplayFocus } from '../render/focus.js';
-import { G } from '../state.js';
-import { poseDoor, showDetail } from '../traffic/look.js';
-import { placeCar } from '../traffic/place.js';
+import { interpolatePoseInto, lerpNum, type ReplayPose } from '../engine/replay/interp.js';
+import type { EffectiveStats } from '../game-state.d.ts';
+import { placePlayer, spinOwnWheels } from '../loop/pose.js';
+import { frameStats, motion } from '../loop/state.js';
 import {
-  getReplayData,
-  hasReplay,
-  REPLAY_FRAME_STEP,
-  type ReplayFrame,
-  type ReplayRun,
-  type ReplayTrafficCar,
-} from './record.js';
+  clearReplayFocus,
+  getRenderFocus,
+  type RenderFocusSnapshot,
+  renderFocusSnapshot,
+  setReplayFocus,
+} from '../render/focus.js';
+import { G } from '../state.js';
+import { weather } from '../weather.js';
+import { getReplayCameraMode, type ReplayCameraMode } from './cameras.js';
+import { getReplayData, hasReplay, REPLAY_FRAME_STEP, type ReplayFrame, type ReplayRun } from './record.js';
+import { isReplayAutoSaveEnabled } from './settings.js';
+import { captureWorldSnapshot, prepareReplayRoadWorld, restoreWorldSnapshot, type WorldSnapshot } from './snapshot.js';
+import { listSavedReplays } from './store.js';
+import {
+  applyReplayTraffic,
+  getReplayTrafficStats,
+  prepareReplayTraffic,
+  refreshReplayTrafficLod as refreshTrafficLod,
+  type ReplayTrafficStats,
+  resetReplayTraffic,
+} from './traffic.js';
+
+export interface ReplayDiagnostics {
+  active: boolean;
+  hasRecord: boolean;
+  autoSaveEnabled: boolean;
+  savedCount: number;
+  paused: boolean;
+  time: number;
+  duration: number;
+  speed: number;
+  cameraMode: ReplayCameraMode;
+  frameCount: number;
+  runSeed: string;
+  recordedBikeId: string;
+  currentBikeId: string;
+  bikeMismatch: boolean;
+  crashPhase: CrashState['phase'];
+  focus: RenderFocusSnapshot;
+  traffic: ReplayTrafficStats;
+}
 
 /* ------------------------------------------------------------------ */
 /* Состояние воспроизведения.                                          */
@@ -44,159 +67,13 @@ let playbackSpeed = 1;
 let currentTime = 0;
 let duration = 0;
 let replay: ReplayRun | null = null;
+let savedWorld: WorldSnapshot | null = null;
 let lastProfile: EffectiveStats['profile'] | null = null;
 
 /** Переиспользуемые scratch-буферы: 0 аллокаций в кадре проигрывания. */
 const scratchRiderPose: ReplayPose = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
 const scratchBikePose: ReplayPose = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
 const scratchIdx = { i0: 0, i1: 0, alpha: 0 };
-const usedPool: boolean[] = [];
-
-interface TrafficBackup {
-  visible: boolean;
-  roadId: string;
-  roadS: number;
-  lateralOffset: number;
-  speedKmh: number;
-  heading: number;
-  laneYaw: number;
-  steerAngle: number;
-  laneIdx: number;
-  changingLane: boolean;
-  oncoming: OncomingState;
-  startle: StartleState;
-  motoLean: number;
-  rampHeight: number;
-  rampPitch: number;
-  doorAngle: number;
-}
-
-interface WorldSnapshot {
-  playerS: number;
-  laneOffset: number;
-  lateralVelocity: number;
-  speed: number;
-  steerVisual: number;
-  slipDriftVel: number;
-  accelPitchOffset: number;
-  jump: JumpState;
-  suspension: SuspensionState | undefined;
-  stunt: StuntState;
-  gearbox: GearboxState;
-  motion: Omit<MotionState, 'worldContact'>;
-  crashPhase: CrashState['phase'];
-  cameraParent: THREE.Object3D | null;
-  cameraFov: number;
-  traffic: TrafficBackup[];
-}
-
-let savedWorld: WorldSnapshot | null = null;
-
-function captureWorldSnapshot(): WorldSnapshot {
-  const pool = G.trafficPool;
-  const traffic: TrafficBackup[] = new Array(pool.length);
-  for (let i = 0; i < pool.length; i++) {
-    const car = pool[i];
-    traffic[i] = {
-      visible: car.model.root.visible,
-      roadId: car.roadId,
-      roadS: car.roadS,
-      lateralOffset: car.lateralOffset,
-      speedKmh: car.speedKmh,
-      heading: car.heading,
-      laneYaw: car.laneYaw,
-      steerAngle: car.steerAngle,
-      laneIdx: car.laneIdx,
-      changingLane: car.changingLane,
-      oncoming: { ...car.oncoming },
-      startle: { ...car.startle },
-      motoLean: car.motoLean ?? 0,
-      rampHeight: car.rampHeight ?? 0,
-      rampPitch: car.rampPitch ?? 0,
-      doorAngle: car.driver.doorAngle,
-    };
-  }
-  return {
-    playerS: G.playerS,
-    laneOffset: G.laneOffset,
-    lateralVelocity: G.lateralVelocity,
-    speed: G.speed,
-    steerVisual: G.steerVisual,
-    slipDriftVel: G.slipDriftVel,
-    accelPitchOffset: G.accelPitchOffset,
-    jump: { ...G.jumpState },
-    suspension: G.suspension ? { ...G.suspension } : undefined,
-    stunt: { ...G.stunt },
-    gearbox: { ...G.gearbox },
-    motion: {
-      leanAngle: motion.leanAngle,
-      latAccel: motion.latAccel,
-      rearSlipAngle: motion.rearSlipAngle,
-      slideTimer: motion.slideTimer,
-      swayEnergy: motion.swayEnergy,
-      draft: motion.draft,
-      tireSlip: motion.tireSlip,
-      tractionRatio: motion.tractionRatio,
-      isBraking: motion.isBraking,
-      load: motion.load,
-      settleS: motion.settleS,
-      windBase: motion.windBase,
-    },
-    crashPhase: crash.phase,
-    cameraParent: G.camera.parent,
-    cameraFov: G.camera.fov,
-    traffic,
-  };
-}
-
-function restoreWorldSnapshot(snap: WorldSnapshot): void {
-  endReplayCrashPose();
-  clearReplayFocus();
-  holdTimeOfDay(null);
-  resetPlayerPose();
-
-  G.playerS = snap.playerS;
-  G.laneOffset = snap.laneOffset;
-  G.lateralVelocity = snap.lateralVelocity;
-  G.speed = snap.speed;
-  G.steerVisual = snap.steerVisual;
-  G.slipDriftVel = snap.slipDriftVel;
-  G.accelPitchOffset = snap.accelPitchOffset;
-  Object.assign(G.jumpState, snap.jump);
-  G.suspension = snap.suspension ? { ...snap.suspension } : undefined;
-  Object.assign(G.stunt, snap.stunt);
-  Object.assign(G.gearbox, snap.gearbox);
-  Object.assign(motion, snap.motion);
-  crash.phase = snap.crashPhase;
-
-  const pool = G.trafficPool;
-  for (let i = 0; i < pool.length && i < snap.traffic.length; i++) {
-    const car = pool[i];
-    const b = snap.traffic[i];
-    car.roadId = b.roadId;
-    car.roadS = b.roadS;
-    car.lateralOffset = b.lateralOffset;
-    car.speedKmh = b.speedKmh;
-    car.heading = b.heading;
-    car.laneYaw = b.laneYaw;
-    car.steerAngle = b.steerAngle;
-    car.laneIdx = b.laneIdx;
-    car.changingLane = b.changingLane;
-    Object.assign(car.oncoming, b.oncoming);
-    Object.assign(car.startle, b.startle);
-    car.motoLean = b.motoLean;
-    car.rampHeight = b.rampHeight;
-    car.rampPitch = b.rampPitch;
-    car.driver.doorAngle = b.doorAngle;
-    car.model.root.visible = b.visible;
-  }
-
-  // Возвращаем камеру в исходного родителя и исходный FOV.
-  const targetParent = snap.cameraParent ?? G.scene;
-  if (G.camera.parent !== targetParent) targetParent.add(G.camera);
-  G.camera.fov = snap.cameraFov;
-  G.camera.updateProjectionMatrix();
-}
 
 /* ------------------------------------------------------------------ */
 /* Публичный API.                                                      */
@@ -222,22 +99,35 @@ export function getReplayDuration(): number {
   return duration;
 }
 
-/** Начать проигрывание последнего заезда. false — если записей нет. */
-export function startReplay(): boolean {
-  if (!hasReplay()) return false;
-  replay = getReplayData();
-  if (!replay || replay.frames.length === 0) return false;
-  savedWorld = captureWorldSnapshot();
+/** Начать проигрывание переданного заезда или последнего заезда из RAM. false — если записей нет. */
+export function startReplay(customRun?: ReplayRun | null): boolean {
+  const source = customRun ?? (hasReplay() ? getReplayData() : null);
+  if (!source || source.frames.length === 0) return false;
+  if (!savedWorld) savedWorld = captureWorldSnapshot();
+  else {
+    // Переключение на другой сохранённый реплей без выхода в меню: сбрасываем текущую сцену реплея.
+    endReplayCrashPose();
+    resetReplayTraffic();
+    worldResetForSwitch(savedWorld);
+  }
+  replay = source;
+  prepareReplayRoadWorld(replay);
+  prepareReplayTraffic();
+
   // Открепляем камеру от riderPivot в мировую сцену, чтобы мировые координаты камер работали всегда.
   if (G.camera.parent !== G.scene) G.scene.add(G.camera);
-  // В реплее показываем внешнюю модель транспорта.
   syncVehicleAndCameraVisibility(true);
+
   replayActive = true;
   paused = false;
   currentTime = 0;
   duration = replay.durationS;
   applyFrameAt(0, 0, true);
   return true;
+}
+
+function worldResetForSwitch(snap: WorldSnapshot): void {
+  restoreWorldSnapshot(snap);
 }
 
 /** Остановить проигрывание и восстановить состояние мира и камеры. */
@@ -247,6 +137,7 @@ export function stopReplay(): void {
   paused = false;
   currentTime = 0;
   replay = null;
+  resetReplayTraffic();
   if (savedWorld) {
     restoreWorldSnapshot(savedWorld);
     savedWorld = null;
@@ -274,8 +165,14 @@ export function setReplaySpeed(speed: number): void {
   }
 }
 
+/** Пересчёт LOD трафика в реплее после обновления камеры (включая паузу и полёт FPV-дрона). */
+export function refreshReplayTrafficLod(): void {
+  if (!replayActive) return;
+  refreshTrafficLod();
+}
+
 /* ------------------------------------------------------------------ */
-/* Выбор кадров по времени (без аллокаций).                            */
+/* Выбор кадров и применение состояния игрока и рэгдолла.              */
 /* ------------------------------------------------------------------ */
 
 function fillFrameIndices(t: number): void {
@@ -292,10 +189,6 @@ function fillFrameIndices(t: number): void {
   scratchIdx.i1 = i1;
   scratchIdx.alpha = dt > 0 ? Math.max(0, Math.min(1, (absT - frames[i0].t) / dt)) : 0;
 }
-
-/* ------------------------------------------------------------------ */
-/* Применение кадра: игрок, рэгдолл, единый фокус, трафик.             */
-/* ------------------------------------------------------------------ */
 
 function applyPlayerState(f0: ReplayFrame, f1: ReplayFrame, alpha: number): void {
   const p0 = f0.player;
@@ -349,43 +242,27 @@ function applyPlayerState(f0: ReplayFrame, f1: ReplayFrame, alpha: number): void
   motion.windBase = lerpNum(m0.windBase, m1.windBase, alpha);
 }
 
-function interpolatePose(
-  a: ReplayPose | null,
-  b: ReplayPose | null,
-  alpha: number,
-  out: ReplayPose
-): ReplayPose | null {
-  if (a && b) return slerpPoseInto(a, b, alpha, out);
-  const pick = a ?? b;
-  if (!pick) return null;
-  out.x = pick.x;
-  out.y = pick.y;
-  out.z = pick.z;
-  out.qx = pick.qx;
-  out.qy = pick.qy;
-  out.qz = pick.qz;
-  out.qw = pick.qw;
-  return out;
-}
-
 function applyPlayerAndCrash(f0: ReplayFrame, f1: ReplayFrame, alpha: number, stepDt: number, snap: boolean): void {
   applyPlayerState(f0, f1, alpha);
 
-  // Сохраняем реальное время суток из записи.
   holdTimeOfDay(lerpNum(f0.tod, f1.tod, alpha));
+  weather.rain = lerpNum(f0.weather.rain, f1.weather.rain, alpha);
+  weather.cloud = lerpNum(f0.weather.cloud, f1.weather.cloud, alpha);
+  weather.wet = lerpNum(f0.weather.wet, f1.weather.wet, alpha);
 
   const c0 = f0.crash;
   const c1 = f1.crash;
   crash.phase = alpha < 0.5 ? c0.phase : c1.phase;
-  const riderPose = crash.phase !== 'ride' ? interpolatePose(c0.rider, c1.rider, alpha, scratchRiderPose) : null;
-  const bikePose = crash.phase !== 'ride' ? interpolatePose(c0.bike, c1.bike, alpha, scratchBikePose) : null;
+  const riderPose = crash.phase !== 'ride' ? interpolatePoseInto(c0.rider, c1.rider, alpha, scratchRiderPose) : null;
+  const bikePose = crash.phase !== 'ride' ? interpolatePoseInto(c0.bike, c1.bike, alpha, scratchBikePose) : null;
 
   if (crash.phase !== 'ride' && riderPose) {
-    const crashTime = lerpNum(c0.time, c1.time, alpha);
-    applyReplayCrashPose(riderPose, bikePose, crashTime, replay?.isQute ?? false);
     const riderS = lerpNum(c0.riderS, c1.riderS, alpha);
+    const crashTime = lerpNum(c0.time, c1.time, alpha);
     // В ДТП единый центр рендера и LOD летит за отцепленным райдером.
     setReplayFocus(riderPose.x, riderPose.y, riderPose.z, riderS, true);
+    const focus = getRenderFocus();
+    applyReplayCrashPose(riderPose, bikePose, crashTime, replay?.isQute ?? false, focus.fx, focus.fz);
     return;
   }
 
@@ -395,88 +272,10 @@ function applyPlayerAndCrash(f0: ReplayFrame, f1: ReplayFrame, alpha: number, st
     lastProfile = profile;
     placePlayer(profile, stepDt, snap);
   }
-  if (stepDt > 0) {
-    spinOwnWheels((G.speed / 3.6) * stepDt);
-  }
+  if (stepDt > 0) spinOwnWheels((G.speed / 3.6) * stepDt);
   const bp = G.bikeRoot.position;
   setReplayFocus(bp.x, bp.y, bp.z, G.playerS, false);
 }
-
-function findNextCar(list: readonly ReplayTrafficCar[], poolIdx: number): ReplayTrafficCar | null {
-  for (let i = 0; i < list.length; i++) {
-    if (list[i].poolIdx === poolIdx) return list[i];
-  }
-  return null;
-}
-
-function applyTrafficFrame(
-  f0: ReplayFrame,
-  f1: ReplayFrame,
-  alpha: number,
-  stepDt: number,
-  focusX: number,
-  focusZ: number
-): void {
-  const rec0 = f0.traffic;
-  const rec1 = f1.traffic;
-  const pool = G.trafficPool;
-  usedPool.length = pool.length;
-  for (let i = 0; i < pool.length; i++) usedPool[i] = false;
-
-  const net = G.roads.net;
-  for (let k = 0; k < rec0.length; k++) {
-    const a = rec0[k];
-    const car = pool[a.poolIdx];
-    if (!car) continue;
-    usedPool[a.poolIdx] = true;
-
-    const b = findNextCar(rec1, a.poolIdx);
-    const sameRoad = b !== null && b.roadId === a.roadId;
-
-    car.roadId = a.roadId;
-    car.roadS = sameRoad ? lerpNum(a.roadS, b.roadS, alpha) : a.roadS;
-    car.lateralOffset = sameRoad ? lerpNum(a.lateralOffset, b.lateralOffset, alpha) : a.lateralOffset;
-    car.speedKmh = sameRoad ? lerpNum(a.speedKmh, b.speedKmh, alpha) : a.speedKmh;
-    car.heading = sameRoad ? angleLerp(a.heading, b.heading, alpha) : a.heading;
-    car.laneYaw = sameRoad ? angleLerp(a.laneYaw, b.laneYaw, alpha) : a.laneYaw;
-    car.steerAngle = sameRoad ? lerpNum(a.steerAngle, b.steerAngle, alpha) : a.steerAngle;
-    car.motoLean = sameRoad ? lerpNum(a.motoLean, b.motoLean, alpha) : a.motoLean;
-    car.rampHeight = sameRoad ? lerpNum(a.rampHeight, b.rampHeight, alpha) : a.rampHeight;
-    car.rampPitch = sameRoad ? lerpNum(a.rampPitch, b.rampPitch, alpha) : a.rampPitch;
-    car.laneIdx = a.laneIdx;
-    car.changingLane = a.changingLane;
-    Object.assign(car.oncoming, a.oncoming);
-    Object.assign(car.startle, a.startle);
-    car.driver.doorAngle = sameRoad ? lerpNum(a.doorAngle, b.doorAngle, alpha) : a.doorAngle;
-
-    const flow: 1 | -1 = Math.cos(car.heading) < 0 ? -1 : 1;
-    if (net.has(car.roadId)) {
-      placeCar(car, flow, 0);
-    } else {
-      // Дорога уже вычищена pruneNetwork — ставим машину по записанной мировой точке без падения.
-      car.model.root.visible = true;
-      car.model.root.position.set(
-        sameRoad ? lerpNum(a.wx, b.wx, alpha) : a.wx,
-        sameRoad ? lerpNum(a.wy, b.wy, alpha) : a.wy,
-        sameRoad ? lerpNum(a.wz, b.wz, alpha) : a.wz
-      );
-    }
-
-    const pos = car.model.root.position;
-    const dist = Math.hypot(pos.x - focusX, pos.z - focusZ);
-    const move = stepDt > 0 ? (car.speedKmh / 3.6) * stepDt : 0;
-    showDetail(car, dist, move, flow, !!todIsNight);
-    poseDoor(car);
-  }
-
-  for (let i = 0; i < pool.length; i++) {
-    if (!usedPool[i]) pool[i].model.root.visible = false;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Сборка кадра и шаг проигрывания.                                    */
-/* ------------------------------------------------------------------ */
 
 function applyFrameAt(t: number, stepDt: number, snap: boolean): void {
   if (!replay) return;
@@ -484,9 +283,7 @@ function applyFrameAt(t: number, stepDt: number, snap: boolean): void {
   const f0 = replay.frames[scratchIdx.i0];
   const f1 = replay.frames[scratchIdx.i1];
   applyPlayerAndCrash(f0, f1, scratchIdx.alpha, stepDt, snap);
-  // Берём свежий фокус (летящий райдер в ДТП или байк при езде) для LOD трафика.
-  const focusPos = crash.phase !== 'ride' && f0.crash.rider ? scratchRiderPose : G.bikeRoot.position;
-  applyTrafficFrame(f0, f1, scratchIdx.alpha, stepDt, focusPos.x, focusPos.z);
+  applyReplayTraffic(f0, f1, scratchIdx.alpha, stepDt);
 }
 
 /** Шаг проигрывания: двигает таймлайн по реальному dt (без slow-mo), зацикливает в конце. */
@@ -502,4 +299,29 @@ export function stepReplay(dt: number): void {
     }
   }
   applyFrameAt(currentTime, wrapped ? 0 : stepDt, wrapped);
+}
+
+/** Явный снимок состояния реплея: источник фокуса, LOD трафика, несовпадение байка и fallback дорог. */
+export function getReplayDiagnostics(): ReplayDiagnostics {
+  const currentBikeId = selectedBike().id;
+  const recordedBikeId = replay?.bikeId ?? '';
+  return {
+    active: replayActive,
+    hasRecord: hasReplay() || listSavedReplays().length > 0,
+    autoSaveEnabled: isReplayAutoSaveEnabled(),
+    savedCount: listSavedReplays().length,
+    paused,
+    time: Math.round(currentTime * 100) / 100,
+    duration: Math.round(duration * 100) / 100,
+    speed: playbackSpeed,
+    cameraMode: getReplayCameraMode(),
+    frameCount: replay?.frameCount ?? 0,
+    runSeed: replay?.runSeed ?? '',
+    recordedBikeId,
+    currentBikeId,
+    bikeMismatch: replayActive && !!recordedBikeId && recordedBikeId !== currentBikeId,
+    crashPhase: crash.phase,
+    focus: renderFocusSnapshot(),
+    traffic: getReplayTrafficStats(),
+  };
 }

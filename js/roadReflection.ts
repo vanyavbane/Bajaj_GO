@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { effectiveGraphics } from './engine/graphics/quality.js';
 import { G } from './state.js';
 import { rainMesh, weather } from './weather.js';
+import { getRenderFocus } from './render/focus.js';
 import { loadLevel } from './render/graphicsState.js';
 import { wetAsphalt } from './roadSurface/materials.js';
 
@@ -143,10 +144,11 @@ function applyObliqueClip(mirrorCamera: THREE.Camera): void {
 }
 
 function placeRoadPlane(): void {
-  const here = G.roads.embed(G.playerS, G.laneOffset);
-  const slope = (G.roads.y(G.playerS + SLOPE_AHEAD_M) - here.y) / SLOPE_AHEAD_M;
+  const focus = getRenderFocus();
+  const here = G.roads.embed(focus.s, 0);
+  const slope = (G.roads.y(focus.s + SLOPE_AHEAD_M) - here.y) / SLOPE_AHEAD_M;
   _road.normal.set(-here.fx * slope, 1, -here.fz * slope).normalize();
-  _road.constant = -_road.normal.dot(_pos.set(here.x, here.y + LIFT_M, here.z));
+  _road.constant = -_road.normal.dot(_pos.set(focus.x, here.y + LIFT_M, focus.z));
 }
 
 /** Точка по другую сторону плоскости дороги. */

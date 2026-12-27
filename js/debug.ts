@@ -43,6 +43,8 @@ import { roadsideSlots } from './roadside/slots.js';
 import { wetAsphalt } from './roadSurface/materials.js';
 import { skyDome } from './sky.js';
 import { bodycamSettings, loadLevel } from './render/graphicsState.js';
+import { renderFocusSnapshot } from './render/focus.js';
+import { getReplayDiagnostics } from './replay/playback.js';
 import { visual } from './postfx/visual.js';
 import { customization } from './customization/state.js';
 
@@ -316,6 +318,10 @@ function debugApi() {
     resetTrafficVehicle,
     /** Авария: фаза и тела гонщика и байка. */
     crash,
+    /** Единый центр рендера и LOD: источник (байк/райдер), координаты и дистанции. */
+    focus: renderFocusSnapshot,
+    /** Полная диагностика реплея: фаза, фокус, LOD трафика, fallback дорог и байк. */
+    replay: getReplayDiagnostics,
     runCounters,
     chooseGraphics,
     renderFrame,

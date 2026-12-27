@@ -45,7 +45,7 @@ import { getRenderFocus } from '../render/focus.js';
 import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
 import { updateReplayCamera } from '../replay/cameras.js';
-import { isReplayActive, stepReplay } from '../replay/playback.js';
+import { isPaused, isReplayActive, refreshReplayTrafficLod, stepReplay } from '../replay/playback.js';
 import { isRecording, sampleReplayFrame, stopRecording } from '../replay/record.js';
 import { holdForResume } from '../resume.js';
 import { updateRoadSurface } from '../roadSurface/index.js';
@@ -58,7 +58,7 @@ import { updateTrafficExhaust } from '../traffic/exhaust.js';
 import { updateTraffic } from '../traffic/index.js';
 import { updateSpeech } from '../traffic/speech.js';
 import { crashGame } from '../ui/runEnd.js';
-import { updateWeather } from '../weather.js';
+import { syncWeatherVisuals, updateWeather } from '../weather.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
 import { simulateRun } from './ride.js';
@@ -158,19 +158,20 @@ function frame(now: number, realDt: number, draw: boolean): void {
   setFrameStats(effStats);
   const { profile } = effStats;
 
-  // Активный реплей: мир стримится под единый фокус райдера (без шага сети и без записи в localStorage),
-  // живая физика и трафик выключены, таймлайн идёт по realDt (без slow-mo).
+  // Активный реплей: мир стримится под единый фокус райдера строго read-only
+  // (без шага сети, без пересадки остановок/эстакад, без RNG и без записи в localStorage).
+  // LOD трафика пересчитывается ПОСЛЕ камеры на каждом кадре, включая паузу и полёт FPV-дрона.
   if (isReplayActive()) {
     stepReplay(realDt);
     const focus = getRenderFocus();
     syncBiomeVisuals(focus.s, 0, false);
     updateRoadSurface(focus.s);
+    syncWeatherVisuals(isPaused() ? 0 : realDt);
     updateAtmosphereAndTimeOfDay(0, focus.s);
     updateFrameLighting();
     updateRoadside();
-    updateMegaStructures(0);
-    updateStops(0);
     updateReplayCamera(realDt, { height: profile.kind === 'four_wheel' ? 1.05 : 1.25 });
+    refreshReplayTrafficLod();
     if (draw) renderFrame(realDt);
     return;
   }
@@ -212,6 +213,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updateWeather(dt);
   updateFollowCamera(dt, profile);
   const focus = getRenderFocus();
+  // При ДТП визуал биома (мост, набережная, мельницы, трава) следует за летящим райдером.
+  if (focus.isRiderDetached) syncBiomeVisuals(focus.s, 0, false);
   updateRoadSurface(focus.s);
   updateAtmosphereAndTimeOfDay(dt, focus.s);
   updateFrameLighting();

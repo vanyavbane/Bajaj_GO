@@ -31,6 +31,7 @@ import { initPostFx } from './postfx/index.js';
 import { initGovernor } from './render/governor.js';
 import { warmAll } from './render/warmup.js';
 import { initRepair } from './repair/index.js';
+import { initReplayStore } from './replay/store.js';
 import { initRoads } from './roads/index.js';
 import { initRoadside } from './roadside/index.js';
 import { initRoadSurface } from './roadSurface/index.js';
@@ -99,6 +100,7 @@ function boot(): void {
   initControls();
   initEconomy();
   initRepair();
+  initReplayStore();
   initLoop();
   initProgress();
   renderMainMenu();

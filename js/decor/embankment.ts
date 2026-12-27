@@ -20,6 +20,7 @@ import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
 import { hash01 } from './place.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { getRenderFocus } from '../render/focus.js';
 import { playerInTunnel } from '../roads/roof.js';
 import { nightGlowLevel } from '../sky.js';
 
@@ -389,9 +390,9 @@ export function initEmbankmentDecor(): void {
   decorBuilders.push(buildEmbankment);
 }
 
-/** Окна и фонари светятся ночью по весу набережной под байком, река рябит. */
+/** Окна и фонари светятся ночью по весу набережной под фокусом (райдером), река рябит. */
 export function updateEmbankment(dt: number): void {
-  const w = EMBANKMENT >= 0 ? G.roads.weights(G.playerS)[EMBANKMENT] || 0 : 0;
+  const w = EMBANKMENT >= 0 ? G.roads.weights(getRenderFocus().s)[EMBANKMENT] || 0 : 0;
   const op = quayWeight(w);
   const visK = smooth01(w / 0.35);
   const nightGlow = playerInTunnel ? 1 : nightGlowLevel;

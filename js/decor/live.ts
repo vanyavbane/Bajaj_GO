@@ -7,6 +7,7 @@
  * своих местах, куда бы ни ехал байк. Пул ставится на ближайшие точки.
  * ========================================================================= */
 import type * as THREE from 'three';
+import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
 import { windmillHubTemplate } from './scenery.js';
 
@@ -45,9 +46,9 @@ export function initLiveDecor(): void {
 }
 
 function placeWindmills(): void {
-  const bike = G.bikeRoot.position;
+  const focus = getRenderFocus();
   const sites = G.roadChunks
-    .sitesNear(bike.x, bike.z, WINDMILL_VIEW_M)
+    .sitesNear(focus.x, focus.z, WINDMILL_VIEW_M)
     .filter((site): site is Extract<typeof site, { kind: 'windmill' }> => site.kind === 'windmill')
     .sort((a, b) => a.d - b.d)
     .slice(0, WINDMILLS);

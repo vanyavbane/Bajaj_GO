@@ -5,6 +5,7 @@ import type { WeatherState } from './game-state.d.ts';
 import { G } from './state.js';
 import { playThunder, setRain } from './audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
+import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
 import { wetAsphalt } from './roadSurface/materials.js';
 
@@ -205,8 +206,8 @@ function updateDrops(dt: number): void {
   rainMesh.count = active;
   if (!active) return;
 
-  const { x: px, y: py, z: pz } = G.bikeRoot.position;
-  const { fx, fz } = G.roads.embed(G.playerS, G.laneOffset);
+  const focus = getRenderFocus();
+  const { x: px, y: py, z: pz, fx, fz } = focus;
   const matrices = rainMesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
@@ -270,6 +271,12 @@ function applyWeatherHold(): boolean {
   thunderAt = -1;
   flashEl.style.opacity = '0';
   return true;
+}
+
+/** Обновляет только визуал дождя и мокрого асфальта без расписания и звука (для реплея). */
+export function syncWeatherVisuals(dt: number): void {
+  updateDrops(dt);
+  applyRoadWetness();
 }
 
 export function updateWeather(dt: number): void {

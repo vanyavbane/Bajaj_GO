@@ -1,6 +1,7 @@
 /** Машины трафика возвращаются: уехала из вида — встаёт впереди байка, не нужна биому — прячется. */
 import { runStream } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
+import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
 import { activeMask } from './fleet.js';
 import { hide, respawnAhead } from './spawn.js';
@@ -17,9 +18,9 @@ export function recycle(car: TrafficCar, base: number, spread: number): void {
   else respawnAhead(car, base + trafficRandom() * spread);
 }
 
-/** Потерялась вдали от маршрута: встаёт впереди байка, вне видимости. */
+/** Потерялась вдали от маршрута: встаёт впереди фокуса (райдера), вне видимости. */
 export function returnAhead(car: TrafficCar): void {
-  recycle(car, G.playerS + AHEAD_M, AHEAD_SPREAD_M);
+  recycle(car, getRenderFocus().s + AHEAD_M, AHEAD_SPREAD_M);
 }
 
 /** Машина с номером i в пуле нужна не всякому биому. false — в этом кадре её нет. */
@@ -33,7 +34,7 @@ export function keepForBiome(car: TrafficCar, i: number, mask: Uint8Array): bool
     car.retiring = false;
     if (car.active) return true;
     // Машина возвращается в биом далеко впереди, вне видимости игрока.
-    respawnAhead(car, G.playerS + AHEAD_M + trafficRandom() * AHEAD_SPREAD_M);
+    respawnAhead(car, getRenderFocus().s + AHEAD_M + trafficRandom() * AHEAD_SPREAD_M);
     return true;
   }
   if (!car.active) return false;

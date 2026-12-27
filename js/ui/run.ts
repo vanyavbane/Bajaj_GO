@@ -69,8 +69,6 @@ function nextRunSeed(): number {
 export function startGame(): void {
   const seed = nextRunSeed();
   seedRun(seed);
-  // Кольцевая запись кадров заезда в RAM (последние 90 с).
-  startRecording(String(seed));
   closeShopPreview();
   resetCrash();
   endCrashCamera();
@@ -96,6 +94,8 @@ export function startGame(): void {
   resetHighBeam();
   G.laneAssistTarget = null;
   updateBiome(0);
+  // Старт записи после updateBiome(0), чтобы захватить точный стартовый roadPlan нового заезда.
+  startRecording(String(seed));
   // Дорога уже объявила въезд в биом: на старте эта плашка не нужна.
   clearFeed();
 

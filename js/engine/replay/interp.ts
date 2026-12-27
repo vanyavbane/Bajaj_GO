@@ -67,3 +67,23 @@ export function slerpPoseInto(a: ReplayPose, b: ReplayPose, t: number, out: Repl
   out.qw = a.qw * wa + bw * wb;
   return out;
 }
+
+/** Интерполирует опциональные позы в буфер `out` (0 аллокаций); null если обе отсутствуют. */
+export function interpolatePoseInto(
+  a: ReplayPose | null,
+  b: ReplayPose | null,
+  alpha: number,
+  out: ReplayPose
+): ReplayPose | null {
+  if (a && b) return slerpPoseInto(a, b, alpha, out);
+  const pick = a ?? b;
+  if (!pick) return null;
+  out.x = pick.x;
+  out.y = pick.y;
+  out.z = pick.z;
+  out.qx = pick.qx;
+  out.qy = pick.qy;
+  out.qz = pick.qz;
+  out.qw = pick.qw;
+  return out;
+}

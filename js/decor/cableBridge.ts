@@ -16,6 +16,7 @@ import { type DecorBuilder, decorBuilders } from './builders.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
+import { getRenderFocus } from '../render/focus.js';
 import { nightGlowLevel } from '../sky.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 
@@ -237,7 +238,7 @@ export function initCableBridgeDecor(): void {
 }
 
 export function updateCableBridge(): void {
-  const playerS = G.playerS;
+  const playerS = getRenderFocus().s;
   const ahead = bridgeAhead(playerS);
   // Первый чанк строится за VIEW_AHEAD. Пролёт проявляется за 300 м до него,
   // а не в момент въезда на мост; позади игрока полотно держится до выхода из вида.

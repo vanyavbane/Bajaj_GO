@@ -24,9 +24,10 @@ export interface TrafficFrame {
   dt: number;
   now: number;
   playerHalfW: number;
-  /** Место байка в мире. */
+  /** Место фокуса рендера (райдер в ДТП, байк при езде) в мире и на одометре. */
   bikeX: number;
   bikeZ: number;
+  focusS: number;
   /** За главным меню: байк едет сам, столкновений нет. */
   menuDemo: boolean;
   /** Байк на встречке, игра не на паузе: встречные моргают и уходят в сторону. */
@@ -123,9 +124,9 @@ export function cruise(
   car.s = G.roads.odoOf(car.roadId, car.roadS);
   if (wasFlashing) blinkAlert(car, now);
 
-  // На маршруте — привычное окно вокруг байка. Вне маршрута — пока машину видно.
+  // На маршруте — окно вокруг фокуса (летящего райдера в ДТП или байка при езде).
   if (car.s != null) {
-    const away = trafficRecycle(car.s, G.playerS);
+    const away = trafficRecycle(car.s, frame.focusS);
     if (away) {
       recycle(car, away.base, away.spread);
       return null;

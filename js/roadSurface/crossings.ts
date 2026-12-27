@@ -14,6 +14,7 @@ import { G } from '../state.js';
 import { advance } from './buildQueue.js';
 import { disposeGroup } from './dispose.js';
 import { type RibbonRow, ribbon } from './ribbon.js';
+import { getRenderFocus } from '../render/focus.js';
 import { tierClone } from '../render/materialTier.js';
 
 /** Дальше этого от байка мост не рисуется. */
@@ -108,7 +109,8 @@ export function initCrossings(): (playerS: number) => void {
   }
 
   return function updateCrossings(playerS: number): void {
-    const here = G.roads.embed(playerS, G.laneOffset);
+    const focus = getRenderFocus();
+    const here = Number.isFinite(focus.x) && Number.isFinite(focus.z) ? focus : G.roads.embed(playerS, G.laneOffset);
     const away = (c: Crossing): number => {
       const p = c.over.pose(c.overS);
       return Math.hypot(p.x - here.x, p.z - here.z);

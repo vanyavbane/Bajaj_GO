@@ -39,7 +39,7 @@ import { menuTrafficNudge } from '../engine/traffic/traffic.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
-import { getRenderFocus } from '../render/focus.js';
+import { getRenderFocus, lodDistanceTo } from '../render/focus.js';
 import { rampsPool } from '../structures.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
@@ -255,7 +255,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   placeCar(car, flow, dt);
 
   const at = car.model.root.position;
-  const dist = Math.hypot(at.x - frame.bikeX, at.z - frame.bikeZ);
+  // Единая метрика LOD: минимум до фокуса (летящего райдера в ДТП) и до активной камеры.
+  const dist = lodDistanceTo(at.x, at.z);
   showDetail(car, dist, went.move, flow, odo == null || oncoming || tumbling);
   poseDoor(car);
 
@@ -268,7 +269,7 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
 export function updateTraffic(dt: number, now: number, playerHalfW: number): void {
   const focus = getRenderFocus();
-  const mask = activeMask[G.roads.dominant(G.playerS + 240)] || activeMask[0];
+  const mask = activeMask[G.roads.dominant(focus.s + 240)] || activeMask[0];
 
   // Поведения не запускаются в меню, на паузе и в модальном окне.
   const playerOnOncoming = G.started && !G.ended && !G.paused && !G.uiModal && riderDirection() === 'against';
@@ -278,6 +279,7 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     playerHalfW,
     bikeX: focus.x,
     bikeZ: focus.z,
+    focusS: focus.s,
     menuDemo: !G.started && !G.ended,
     playerOnOncoming,
     flashers: flashersOf(playerOnOncoming),

@@ -8,11 +8,11 @@
  * объект виден, но для байка недосягаем.
  * ========================================================================= */
 import type * as THREE from 'three';
-import { G } from '../state.js';
 import type { Road } from '../engine/road/road.js';
+import { placeOnNetwork } from '../road.js';
+import { getRenderFocus } from '../render/focus.js';
 import { locate, odoOf } from './geometry.js';
 import { world } from './world.js';
-import { placeOnNetwork } from '../road.js';
 
 export interface RoadAnchor {
   roadId: string;
@@ -55,13 +55,13 @@ export function placeAtAnchor(obj: THREE.Object3D, a: RoadAnchor | null | undefi
 const STRANDED_M = 450;
 
 /**
- * Где объект на якоре для байка: одометр (null — его дорога вне маршрута) и пора ли
- * его убрать — остался позади дальше `behindM` или на дороге, куда байк не поехал.
+ * Где объект на якоре для фокуса (райдера в ДТП или байка): одометр (null — его дорога
+ * вне маршрута) и пора ли его убрать — остался позади дальше `behindM` или вне видимости.
  */
 export function trackAnchor(a: RoadAnchor, behindM: number): { odo: number | null; stale: boolean } {
+  const focus = getRenderFocus();
   const odo = anchorOdo(a);
-  if (odo != null) return { odo, stale: odo < G.playerS - behindM };
+  if (odo != null) return { odo, stale: odo < focus.s - behindM };
   const p = anchorPoint(a);
-  const bike = G.bikeRoot.position;
-  return { odo, stale: !p || Math.hypot(p.x - bike.x, p.z - bike.z) > STRANDED_M };
+  return { odo, stale: !p || Math.hypot(p.x - focus.x, p.z - focus.z) > STRANDED_M };
 }

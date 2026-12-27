@@ -1,20 +1,16 @@
 /* =========================================================================
  * REPLAY: КАМЕРЫ ВОСПРОИЗВЕДЕНИЯ И СВОБОДНЫЙ ДРОН В КУБЕ
  * -------------------------------------------------------------------------
- * Единственный владелец камер, FOV и FPV-ввода во время реплея.
+ * Единственный владелец камер и FOV во время реплея (ввод FPV — fpvInput.ts).
  * Шесть режимов: cockpit, third, rearSide, front, fpv (куб вокруг райдера),
  * orbit. Все камеры следуют за единым центром рендера getRenderFocus() —
  * в ДТП летят за отцепленным райдером, а не остаются у байка.
  * ========================================================================= */
-import {
-  createFpvCubeState,
-  type FpvCameraPose,
-  type FpvCubeInput,
-  type FpvFocusAnchor,
-  stepFpvCube,
-} from '../engine/replay/fpvCube.js';
+import { createFpvCubeState, type FpvCameraPose, type FpvFocusAnchor, stepFpvCube } from '../engine/replay/fpvCube.js';
+import { riderSeat } from '../models/motorcycle/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
+import { bindFpvInput, consumeFpvInput, resetFpvInput, setFpvStickInputs, unbindFpvInput } from './fpvInput.js';
 
 export type ReplayCameraMode = 'cockpit' | 'third' | 'rearSide' | 'front' | 'fpv' | 'orbit';
 
@@ -31,115 +27,29 @@ const DEFAULT_DISTANCE = 8;
 const DEFAULT_FOV = 100;
 const ORBIT_SPEED = 0.5;
 
-const DRONE_KEYS = new Set([
-  'KeyW',
-  'KeyA',
-  'KeyS',
-  'KeyD',
-  'KeyQ',
-  'KeyE',
-  'KeyR',
-  'KeyF',
-  'KeyC',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'Space',
-  'ShiftLeft',
-  'ShiftRight',
-]);
-
 let mode: ReplayCameraMode = 'third';
 let distance = DEFAULT_DISTANCE;
 let distanceTouched = false;
 let replayFov = DEFAULT_FOV;
 let fovTouched = false;
+let cockpitHidRider: boolean | null = null;
 
 const thirdPos = { x: 0, y: 0, z: 0, init: false };
 let orbitAngle = 0.6;
 
 const fpvState = createFpvCubeState();
-const fpvInput: FpvCubeInput = {
-  moveX: 0,
-  moveZ: 0,
-  lift: 0,
-  turnX: 0,
-  lookY: 0,
-  mouseDX: 0,
-  mouseDY: 0,
-};
 const fpvAnchor: FpvFocusAnchor = { x: 0, y: 0, z: 0, fx: 0, fz: -1, groundY: 0, roof: 0 };
 const fpvPose: FpvCameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, roll: 0 };
 
-const keys = new Set<string>();
-let inputBound = false;
-let pointerDownInUi = false;
-
-function isUiTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('#overlay, .replay-restore-btn') !== null;
-}
-
-function onKeyDown(e: KeyboardEvent): void {
-  if (!DRONE_KEYS.has(e.code)) return;
-  // Не даём Space/стрелкам нажимать сфокусированные кнопки и ползунки меню.
-  e.preventDefault();
-  keys.add(e.code);
-}
-
-function onKeyUp(e: KeyboardEvent): void {
-  keys.delete(e.code);
-}
-
-function onBlur(): void {
-  keys.clear();
-  pointerDownInUi = false;
-}
-
-function onPointerDown(e: PointerEvent): void {
-  pointerDownInUi = isUiTarget(e.target);
-}
-
-function onPointerUp(): void {
-  pointerDownInUi = false;
-}
-
-function onMouseMove(e: MouseEvent): void {
-  if (document.pointerLockElement) {
-    fpvInput.mouseDX += e.movementX;
-    fpvInput.mouseDY += e.movementY;
-    return;
+function setCockpitRiderHidden(hide: boolean): void {
+  if (!riderSeat) return;
+  if (hide) {
+    if (cockpitHidRider === null) cockpitHidRider = riderSeat.visible;
+    riderSeat.visible = false;
+  } else if (cockpitHidRider !== null) {
+    riderSeat.visible = cockpitHidRider;
+    cockpitHidRider = null;
   }
-  if ((e.buttons & 1) !== 0 && !pointerDownInUi) {
-    fpvInput.mouseDX += e.movementX;
-    fpvInput.mouseDY += e.movementY;
-  }
-}
-
-function bindFpvInput(): void {
-  if (inputBound || typeof window === 'undefined') return;
-  inputBound = true;
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  window.addEventListener('pointerdown', onPointerDown, true);
-  window.addEventListener('pointerup', onPointerUp, true);
-  window.addEventListener('pointercancel', onPointerUp, true);
-  window.addEventListener('mousemove', onMouseMove);
-}
-
-function unbindFpvInput(): void {
-  if (!inputBound || typeof window === 'undefined') return;
-  inputBound = false;
-  window.removeEventListener('keydown', onKeyDown);
-  window.removeEventListener('keyup', onKeyUp);
-  window.removeEventListener('blur', onBlur);
-  window.removeEventListener('pointerdown', onPointerDown, true);
-  window.removeEventListener('pointerup', onPointerUp, true);
-  window.removeEventListener('pointercancel', onPointerUp, true);
-  window.removeEventListener('mousemove', onMouseMove);
-  keys.clear();
-  pointerDownInUi = false;
 }
 
 function applyFov(modeDefault: number, profile: ReplayCameraProfile): void {
@@ -161,13 +71,16 @@ function clampDist(d: number): number {
 function updateCockpit(profile: ReplayCameraProfile): void {
   const focus = getRenderFocus();
   const cam = G.camera;
+  // Когда райдер сидит на байке, прячем его меш в кокпите, чтобы шлем не перекрывал обзор.
+  setCockpitRiderHidden(!focus.isRiderDetached);
   const eye = focus.isRiderDetached ? 0.35 : (profile.height ?? 1.25);
+  const fwd = focus.isRiderDetached ? 0.35 : 0.65;
   cam.position.set(
-    focus.x + focus.fx * 0.55,
+    focus.x + focus.fx * fwd,
     focus.y + eye + (focus.isRiderDetached ? 0 : G.accelPitchOffset * 0.3),
-    focus.z + focus.fz * 0.55
+    focus.z + focus.fz * fwd
   );
-  cam.lookAt(focus.x + focus.fx * 9, focus.y + eye * 0.5, focus.z + focus.fz * 9);
+  cam.lookAt(focus.x + focus.fx * 11, focus.y + eye * 0.72, focus.z + focus.fz * 11);
   applyFov(95, profile);
 }
 
@@ -234,28 +147,7 @@ function updateFpv(profile: ReplayCameraProfile, dt: number): void {
   fpvAnchor.groundY = groundY;
   fpvAnchor.roof = G.roads.roof(droneS);
 
-  const up = keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0;
-  const down = keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0;
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0;
-  const right = keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0;
-  const keyLift =
-    (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyC') ? 1 : 0);
-  const keyTurn = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
-  const keyPitch = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0);
-
-  const combinedInput: FpvCubeInput = {
-    moveX: fpvInput.moveX + right - left,
-    moveZ: fpvInput.moveZ + up - down,
-    lift: fpvInput.lift + keyLift,
-    turnX: fpvInput.turnX + keyTurn,
-    lookY: fpvInput.lookY + keyPitch,
-    mouseDX: fpvInput.mouseDX,
-    mouseDY: fpvInput.mouseDY,
-  };
-  fpvInput.mouseDX = 0;
-  fpvInput.mouseDY = 0;
-
-  stepFpvCube(fpvState, fpvAnchor, combinedInput, dt, fpvPose);
+  stepFpvCube(fpvState, fpvAnchor, consumeFpvInput(), dt, fpvPose);
   cam.position.set(fpvPose.x, fpvPose.y, fpvPose.z);
   cam.lookAt(fpvPose.lookX, fpvPose.lookY, fpvPose.lookZ);
   cam.rotateZ(fpvPose.roll);
@@ -279,6 +171,7 @@ export function updateReplayCamera(dt: number, profile: ReplayCameraProfile = {}
   if (profile.distance !== undefined && !distanceTouched) {
     distance = clampDist(profile.distance);
   }
+  if (mode !== 'cockpit') setCockpitRiderHidden(false);
   switch (mode) {
     case 'cockpit':
       updateCockpit(profile);
@@ -308,6 +201,7 @@ export function getReplayCameraMode(): ReplayCameraMode {
 
 export function setReplayCameraMode(next: ReplayCameraMode): void {
   if (mode === 'fpv' && next !== 'fpv') unbindFpvInput();
+  if (mode === 'cockpit' && next !== 'cockpit') setCockpitRiderHidden(false);
   mode = next;
   if (next === 'fpv') {
     bindFpvInput();
@@ -330,24 +224,12 @@ export function setReplayFov(fov: number): void {
   fovTouched = true;
 }
 
-export function setFpvStickInputs(stick: {
-  moveX?: number;
-  moveZ?: number;
-  lift?: number;
-  turnX?: number;
-  lookY?: number;
-}): void {
-  const c = (v: number | undefined) => (v === undefined ? 0 : Math.max(-1, Math.min(1, v)));
-  fpvInput.moveX = c(stick.moveX);
-  fpvInput.moveZ = c(stick.moveZ);
-  fpvInput.lift = c(stick.lift);
-  fpvInput.turnX = c(stick.turnX);
-  fpvInput.lookY = c(stick.lookY);
-}
+export { setFpvStickInputs };
 
 /** Полный сброс камер и снятие всех слушателей FPV при выходе из реплея. */
 export function resetReplayCameras(): void {
-  unbindFpvInput();
+  resetFpvInput();
+  setCockpitRiderHidden(false);
   mode = 'third';
   distance = DEFAULT_DISTANCE;
   distanceTouched = false;
@@ -360,11 +242,4 @@ export function resetReplayCameras(): void {
   fpvState.vy = 0;
   fpvState.vz = 0;
   fpvState.roll = 0;
-  fpvInput.mouseDX = 0;
-  fpvInput.mouseDY = 0;
-  fpvInput.moveX = 0;
-  fpvInput.moveZ = 0;
-  fpvInput.lift = 0;
-  fpvInput.turnX = 0;
-  fpvInput.lookY = 0;
 }
