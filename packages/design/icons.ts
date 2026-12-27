@@ -9,7 +9,7 @@ import { html, type TemplateResult } from 'lit';
  * одиночный HTML игры должен открываться офлайн.
  */
 const files = import.meta.glob<string>(
-  '../../node_modules/bootstrap-icons/icons/{arrow-counterclockwise,arrow-down,arrow-left,arrow-left-right,arrow-right,arrow-up,arrows-fullscreen,backpack,bandaid,basket,basket2,buildings,bullseye,cake,cake2,camera-video,cart3,check-lg,chevron-down,chevron-left,chevron-right,chevron-up,circle,cup-hot,droplet,egg-fried,ev-front,exclamation-triangle-fill,flower1,fuel-pump,funnel,gear,geo-alt,hospital,hourglass-split,info-circle,joystick,lightbulb,lightbulb-fill,lightning-charge,link-45deg,lock-fill,moisture,moon,pause-fill,play-fill,rocket-takeoff,screwdriver,signpost-2,signpost-split,sliders,stop-circle,sun,sunset,tools,train-front,tree,trophy,truck-front,vinyl,water,wind,wrench,x-lg}.svg',
+  '../../node_modules/bootstrap-icons/icons/{arrow-counterclockwise,arrow-down,arrow-left,arrow-left-right,arrow-right,arrow-up,arrows-fullscreen,backpack,bandaid,basket,basket2,buildings,bullseye,cake,cake2,camera-video,cart3,check-lg,chevron-down,chevron-left,chevron-right,chevron-up,circle,cup-hot,droplet,egg-fried,ev-front,exclamation-triangle-fill,flower1,fuel-pump,funnel,gear,geo-alt,hospital,hourglass-split,info-circle,journal-text,joystick,lightbulb,lightbulb-fill,lightning-charge,link-45deg,lock-fill,moisture,moon,pause-fill,play-fill,rocket-takeoff,screwdriver,signpost-2,signpost-split,sliders,stop-circle,sun,sunset,tools,train-front,tree,trophy,truck-front,vinyl,water,wind,wrench,x-lg}.svg',
   { eager: true, query: '?raw', import: 'default' }
 );
 

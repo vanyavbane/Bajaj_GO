@@ -707,4 +707,9 @@ export const zhCN: Dict = {
   replaySavedList: '已保存的骑行（{count}）',
   replayDelete: '删除',
   replayCrashTag: '事故',
+  changelog: '更新日志',
+  changelogTitle: '更新记录',
+  changelogBuild: '版本',
+  changelogEmpty: '此构建中不包含提交历史。',
+  changelogCommitsCount: '显示最近的 {count} 条 git 提交记录。',
 };

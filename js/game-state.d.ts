@@ -551,4 +551,5 @@ export type ScreenId =
   | 'achievements'
   | 'seasonPass'
   | 'credits'
+  | 'changelog'
   | 'replay';

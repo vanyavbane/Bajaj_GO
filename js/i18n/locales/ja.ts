@@ -715,4 +715,9 @@ export const ja: Dict = {
   replaySavedList: '保存済みの走行（{count}）',
   replayDelete: '削除',
   replayCrashTag: '事故',
+  changelog: '更新履歴',
+  changelogTitle: 'アップデートログ',
+  changelogBuild: 'ビルド',
+  changelogEmpty: 'このビルドではコミット履歴を利用できません。',
+  changelogCommitsCount: '直近 {count} 件の git コミットを表示しています。',
 };

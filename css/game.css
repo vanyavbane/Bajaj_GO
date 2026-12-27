@@ -1271,3 +1271,114 @@ button {
   line-height: 1.35;
   color: var(--bf-text-dim);
 }
+
+/* =========================================================================
+ * ЛОГ ОБНОВЛЕНИЙ (CHANGELOG ИЗ КОММИТОВ)
+ * ========================================================================= */
+.mm-changelog-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mm-changelog-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--ds-radius-round);
+  background: var(--bf-signal);
+  color: var(--bf-bg-panel);
+  font-size: var(--t-caption);
+  font-weight: var(--w-bold);
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.changelog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.changelog-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.changelog-day-head {
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--bf-accent);
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.changelog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-subtle);
+}
+
+.changelog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.changelog-hash {
+  padding: 2px 6px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-accent-line);
+  background: var(--bf-accent-dim);
+  color: var(--bf-accent);
+  font-size: var(--t-caption);
+  font-weight: var(--w-bold);
+}
+
+.changelog-hash.is-pr {
+  border-color: var(--bf-signal-line);
+  background: var(--bf-signal-dim);
+  color: var(--bf-signal);
+}
+
+.changelog-authors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.changelog-subject {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: var(--w-semi);
+  color: var(--bf-text);
+  line-height: 1.3;
+}
+
+.changelog-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--bf-text-dim);
+}

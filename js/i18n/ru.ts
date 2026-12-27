@@ -715,4 +715,9 @@ export const ru = {
   replaySavedList: 'Сохранённые заезды ({count})',
   replayDelete: 'Удалить',
   replayCrashTag: 'ДТП',
+  changelog: 'Обновления',
+  changelogTitle: 'Лог обновлений',
+  changelogBuild: 'Сборка',
+  changelogEmpty: 'История коммитов недоступна в этой сборке.',
+  changelogCommitsCount: 'Показаны последние {count} коммитов из git.',
 } as const;

@@ -714,4 +714,9 @@ export const de: Dict = {
   replaySavedList: 'Gespeicherte Fahrten ({count})',
   replayDelete: 'Löschen',
   replayCrashTag: 'Unfall',
+  changelog: 'Updates',
+  changelogTitle: 'Änderungsprotokoll',
+  changelogBuild: 'Build',
+  changelogEmpty: 'Commit-Verlauf ist in diesem Build nicht verfügbar.',
+  changelogCommitsCount: 'Zeigt die letzten {count} Git-Commits.',
 };

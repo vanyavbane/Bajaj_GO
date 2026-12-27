@@ -709,4 +709,9 @@ export const hi: Dict = {
   replaySavedList: 'सेव की गई राइड ({count})',
   replayDelete: 'हटाएँ',
   replayCrashTag: 'टक्कर',
+  changelog: 'अपडेट्स',
+  changelogTitle: 'बदलाव लॉग',
+  changelogBuild: 'बिल्ड',
+  changelogEmpty: 'इस बिल्ड में कमिट इतिहास उपलब्ध नहीं है।',
+  changelogCommitsCount: 'पिछले {count} git कमिट्स दिखाए जा रहे हैं।',
 };

@@ -709,4 +709,9 @@ export const he: Dict = {
   replaySavedList: 'נסיעות שמורות ({count})',
   replayDelete: 'מחק',
   replayCrashTag: 'תאונה',
+  changelog: 'עדכונים',
+  changelogTitle: 'יומן שינויים',
+  changelogBuild: 'גרסה',
+  changelogEmpty: 'היסטוריית הקומיטים אינה זמינה בגרסה זו.',
+  changelogCommitsCount: 'מציג את {count} הקומיטים האחרונים מ-git.',
 };

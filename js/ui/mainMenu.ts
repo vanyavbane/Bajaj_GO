@@ -14,6 +14,7 @@ import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { renderCameraSettings } from '../camera/settings.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
+import { getLatestCommit, getUnreadCommitCount } from '../changelog.js';
 import { resetCrash } from '../crash/index.js';
 import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
@@ -33,6 +34,7 @@ import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
 import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
+import { renderChangelog } from './changelogScreen.js';
 import { renderCredits } from './creditsScreen.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { openReplay } from './replayScreen.js';
@@ -48,7 +50,23 @@ declare const __BUILD_TIME__: string | undefined;
 
 function buildStamp(): string {
   const iso = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
-  return iso ? formatBuildDate(iso) : t('buildDev');
+  const base = iso ? formatBuildDate(iso) : t('buildDev');
+  const latest = getLatestCommit();
+  return latest ? `${base} · #${latest.hash}` : base;
+}
+
+function changelogTool(): Html {
+  const unread = getUnreadCommitCount();
+  const label = unread > 0 ? `${t('changelog')} (+${unread})` : t('changelog');
+  return html`<div class="mm-changelog-wrap">
+    ${iconButton({
+      id: 'mm-changelog',
+      icon: 'journal-text',
+      title: label,
+      onClick: () => renderChangelog(renderMainMenu),
+    })}
+    ${unread > 0 ? html`<span class="mm-changelog-badge" aria-hidden="true">${unread}</span>` : ''}
+  </div>`;
 }
 
 let langPickerOpen = false;
@@ -204,6 +222,7 @@ export function renderMainMenu(): void {
           title: t('camSettingsTitle'),
           onClick: () => renderCameraSettings(renderMainMenu),
         }),
+        changelogTool(),
         iconButton({
           id: 'mm-credits',
           icon: 'info-circle',

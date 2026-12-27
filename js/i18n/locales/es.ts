@@ -715,4 +715,9 @@ export const es: Dict = {
   replaySavedList: 'Carreras guardadas ({count})',
   replayDelete: 'Eliminar',
   replayCrashTag: 'Choque',
+  changelog: 'Novedades',
+  changelogTitle: 'Registro de cambios',
+  changelogBuild: 'Compilación',
+  changelogEmpty: 'El historial de commits no está disponible en esta compilación.',
+  changelogCommitsCount: 'Mostrando los últimos {count} commits de git.',
 };

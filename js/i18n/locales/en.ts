@@ -713,4 +713,9 @@ export const en: Dict = {
   replaySavedList: 'Saved runs ({count})',
   replayDelete: 'Delete',
   replayCrashTag: 'Crash',
+  changelog: 'Updates',
+  changelogTitle: 'Changelog',
+  changelogBuild: 'Build',
+  changelogEmpty: 'Commit history is not available in this build.',
+  changelogCommitsCount: 'Showing the last {count} git commits.',
 };

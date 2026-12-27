@@ -715,4 +715,9 @@ export const ko: Dict = {
   replaySavedList: '저장된 주행 ({count})',
   replayDelete: '삭제',
   replayCrashTag: '충돌',
+  changelog: '업데이트',
+  changelogTitle: '업데이트 기록',
+  changelogBuild: '빌드',
+  changelogEmpty: '이 빌드에서는 커밋 기록을 볼 수 없습니다.',
+  changelogCommitsCount: '최근 git 커밋 {count}건을 표시하고 있습니다.',
 };
