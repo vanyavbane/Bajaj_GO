@@ -1149,3 +1149,19 @@
   - **Встроенный лог обновлений по истории `main` (`vite.config.js`, `js/engine/changelog.ts`, `js/changelog.ts`, `js/ui/changelogScreen.ts`, `.github/workflows/*.yml`):**
     - На этапе сборки (dev / `vite build` / `build:web`) `vite.config.js` читает `git log --first-parent -n 50`: влитые Pull Request’ы схлопываются в одну карточку `PR #N` с заголовком PR, пунктами и соавторами из влитой ветки (`hash^1..hash^2`), прямые коммиты в `main` показываются с `#хеш`, а служебные мержи без PR отфильтровываются. В CI/Pages добавлен `fetch-depth: 100`.
     - Добавлен экран «Лог обновлений» (`js/ui/changelogScreen.ts`) с группировкой по дням, иконкой `journal-text` в панели главного меню, бейджем числа новых обновлений (`bajajGO_seenCommit`) и коротким хешем сборки в футере меню (9 языков + юнит-тест `js/engine/changelog.check.ts`).
+- **27.12.2026 — Большой клинап, рефакторинг и багхант (`refactor/cleanup-and-bughunt`):**
+  - **Устранение горячих аллокаций и утечек памяти/слушателей:**
+    - `js/rider/ik.ts`, `js/rider/pose.ts`: вынесены модульные scratch-объекты `THREE.Vector3`/`Quaternion`/`Euler` — убраны ~24 аллокации за кадр (~1 440/с) при анимации посадки райдера.
+    - `js/shopPreview.ts`: добавлен `disposePodium()` — геометрии и материалы подиума витрины освобождаются при переключении байка/цвета и закрытии магазина.
+    - `js/ui/outfitScreen.ts`: добавлены `pointercancel`, защита `setPointerCapture` и снятие всех 5 pointer-слушателей в `stopPreview()`.
+    - `js/controls/tilt.ts`: очистка `calibrationTimer` и гарантированное завершение промиса калибровки в `stopTilt()`.
+  - **Исправление геймплейных и UI-багов:**
+    - `js/economy/accident.ts`: вызов `hideScreen()` в `endRun()` до `crashGame()` (модалка аварии с заказом больше не висит поверх 1.1 с полёта рэгдолла), и фильтр `c.active` в `clearAroundBike()` (неактивные машины пула больше не воскрешаются).
+    - `js/repair/index.ts`: LOD площадки ремонта переведён на единый фокус `lodDistanceTo(x, z)` вместо `G.bikeRoot.position`.
+    - `js/loop/jumps.ts`: `rideRamps()` пропускает скрытые/непосаженные трамплины без лишних вызовов `G.roads.carry(..., -1e9)`.
+    - `js/controls/touch.ts`: мультитач-учёт `activePointers` на экранных кнопках (плюс сброс в `dropAll()`) и защита кнопок действий (`btn-flash`, `btn-camera`, `btn-camera-tilt`) от срабатывания при открытом `G.uiModal`.
+    - `js/camera/settings.ts`: ограничение `devicePixelRatio` предпросмотра до 2 и отказ от полной перерисовки страницы `drawCameraSettings()` на каждый тик ползунков FOV/высоты.
+  - **Декомпозиция монолитных экранов и чистка типов:**
+    - `js/ui/settings/tabs.ts` (667 строк) разделён по доменам на `shared.ts`, `graphicsTab.ts`, `controlsTab.ts` и `mediaTab.ts` с прямыми импортами в `js/ui/settings/index.ts`.
+    - Из `js/ui/replayScreen.ts` (514 строк) вынесены виртуальные FPV-стики в `js/ui/replayFpvPad.ts`, а также удалён последний каст `as unknown as` в проекте (`onTimelineInput`).
+  - Проверено: `format`, `typecheck` (3 tsconfig), `lint`, `format:check`, `design`, `api`, `knip`, `build` и паритет 9 языков i18n (677/677 ключей).

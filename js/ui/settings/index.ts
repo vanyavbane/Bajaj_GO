@@ -1,24 +1,19 @@
 /* =========================================================================
  * UI: НАСТРОЙКИ
  * -------------------------------------------------------------------------
- * Общий экран с вкладками. Содержимое вкладок — tabs.ts, подэкраны эффектов —
- * effects.ts.
+ * Общий экран с вкладками. Вкладки разнесены по доменам (graphicsTab,
+ * controlsTab, mediaTab, language), подэкраны эффектов — effects.ts.
  * ========================================================================= */
 import { tabs } from '@bajajgo/design';
 import { setControlNotice } from '../../controls/state.js';
 import { t } from '../../i18n/index.js';
 import { G } from '../../state.js';
 import { registerScreenRedraw, showPage } from '../screen.js';
+import { controlsTab } from './controlsTab.js';
+import { graphicsTab, lightingTab } from './graphicsTab.js';
 import { languageTab } from './language.js';
-import {
-  cameraTab,
-  controlsTab,
-  graphicsTab,
-  lightingTab,
-  type SettingsTab,
-  soundTab,
-  type TabActions,
-} from './tabs.js';
+import { cameraTab, soundTab } from './mediaTab.js';
+import type { SettingsTab, TabActions } from './shared.js';
 
 let openTab: SettingsTab = 'graphics';
 

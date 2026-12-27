@@ -15,7 +15,6 @@ import {
   getReplayCameraMode,
   type ReplayCameraMode,
   resetReplayCameras,
-  setFpvStickInputs,
   setReplayCameraDistance,
   setReplayCameraMode,
   setReplayFov,
@@ -43,6 +42,7 @@ import {
   type SavedReplayMeta,
 } from '../replay/store.js';
 import { G } from '../state.js';
+import { fpvControls, resetFpvPad } from './replayFpvPad.js';
 import { hideScreen, registerScreenRedraw, showScreen } from './screen.js';
 import { showToast } from './toast.js';
 
@@ -54,17 +54,12 @@ let restoreBtn: HTMLButtonElement | null = null;
 let returnToMenu: () => void = () => {};
 let activeSavedId: string | null = null;
 let unsubStore: (() => void) | null = null;
-const fpvState = { moveX: 0, moveZ: 0, lift: 0, turnX: 0, lookY: 0 };
 
 /** Секунды → «м:сс». */
 function formatReplayTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function resetFpvState(): void {
-  Object.assign(fpvState, { moveX: 0, moveZ: 0, lift: 0, turnX: 0, lookY: 0 });
 }
 
 function endTimelineDrag(): void {
@@ -115,112 +110,12 @@ function syncReplayTimeline(): void {
 
 /** Ручная перемотка: переместить воспроизведение на позицию ручки. */
 function onTimelineInput(event: Event): void {
-  const range = event.currentTarget as unknown as { value: number };
-  seekReplay(range.value);
+  const target = event.currentTarget;
+  if (!target || !('value' in target) || typeof target.value !== 'number') return;
+  seekReplay(target.value);
   const label = document.getElementById('replay-tl-time');
-  if (label) label.textContent = formatReplayTime(range.value);
+  if (label) label.textContent = formatReplayTime(target.value);
   syncReplayStatus();
-}
-
-/** Виртуальный стик: ручка двигается указателем, значения нормализуются в −1..1. */
-function stickPad(kind: 'move' | 'turn'): Html {
-  return html`<div
-    class="replay-fpv-pad"
-    data-stick=${kind}
-    @pointerdown=${onStickDown}
-    @pointermove=${onStickMove}
-    @pointerup=${onStickUp}
-    @pointercancel=${onStickUp}
-  >
-    <div class="replay-fpv-knob"></div>
-  </div>`;
-}
-
-function onStickDown(event: PointerEvent): void {
-  const pad = event.currentTarget as HTMLElement;
-  pad.setPointerCapture(event.pointerId);
-  updateStick(pad, event);
-}
-
-function onStickMove(event: PointerEvent): void {
-  const pad = event.currentTarget as HTMLElement;
-  if (!pad.hasPointerCapture(event.pointerId)) return;
-  updateStick(pad, event);
-}
-
-function onStickUp(event: PointerEvent): void {
-  const pad = event.currentTarget as HTMLElement;
-  if (pad.hasPointerCapture(event.pointerId)) pad.releasePointerCapture(event.pointerId);
-  if (pad.dataset.stick === 'move') {
-    fpvState.moveX = 0;
-    fpvState.moveZ = 0;
-  } else {
-    fpvState.turnX = 0;
-    fpvState.lookY = 0;
-  }
-  const knob = pad.querySelector('.replay-fpv-knob');
-  if (knob instanceof HTMLElement) knob.style.transform = '';
-  setFpvStickInputs({ ...fpvState });
-}
-
-function updateStick(pad: HTMLElement, event: PointerEvent): void {
-  const rect = pad.getBoundingClientRect();
-  const maxR = Math.max(rect.width / 2 - 10, 1);
-  let dx = event.clientX - (rect.left + rect.width / 2);
-  let dy = event.clientY - (rect.top + rect.height / 2);
-  const len = Math.hypot(dx, dy);
-  if (len > maxR) {
-    dx = (dx / len) * maxR;
-    dy = (dy / len) * maxR;
-  }
-  if (pad.dataset.stick === 'move') {
-    fpvState.moveX = dx / maxR;
-    fpvState.moveZ = -dy / maxR; // ось y экрана направлена вниз
-  } else {
-    fpvState.turnX = dx / maxR;
-    fpvState.lookY = -dy / maxR; // вверх по экрану — взгляд вверх
-  }
-  const knob = pad.querySelector('.replay-fpv-knob');
-  if (knob instanceof HTMLElement) knob.style.transform = `translate(${dx}px, ${dy}px)`;
-  setFpvStickInputs({ ...fpvState });
-}
-
-function setLift(v: number): void {
-  fpvState.lift = v;
-  setFpvStickInputs({ ...fpvState });
-}
-
-/** Управление FPV-дроном: левый стик (полёт), правый (обзор) и пружинящие кнопки высоты. */
-function fpvControls(): Html {
-  return html`
-    <div class="replay-fpv-row">
-      ${stickPad('move')}
-      <div class="replay-fpv-lift">
-        <button
-          type="button"
-          class="replay-lift-btn"
-          aria-label="↑"
-          @pointerdown=${(e: PointerEvent) => {
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            setLift(1);
-          }}
-          @pointerup=${() => setLift(0)}
-          @pointercancel=${() => setLift(0)}
-        >▲</button>
-        <button
-          type="button"
-          class="replay-lift-btn"
-          aria-label="↓"
-          @pointerdown=${(e: PointerEvent) => {
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            setLift(-1);
-          }}
-          @pointerup=${() => setLift(0)}
-          @pointercancel=${() => setLift(0)}
-        >▼</button>
-      </div>
-      ${stickPad('turn')}
-    </div>`;
 }
 
 /** Форматирует дату/время сохранённого реплея для списка. */
@@ -246,7 +141,7 @@ async function selectSavedReplay(id: string): Promise<void> {
   activeSavedId = id;
   resetReplayCameras();
   replayFov = 100;
-  resetFpvState();
+  resetFpvPad();
   if (!startReplay(run)) {
     showToast({ kicker: t('replay'), title: t('replayNoRecord') });
     return;
@@ -470,7 +365,7 @@ function exitReplay(): void {
   stopReplay();
   resetReplayCameras();
   replayFov = 100;
-  resetFpvState();
+  resetFpvPad();
   hideScreen();
   returnToMenu();
 }
@@ -480,7 +375,7 @@ export function openReplay(onBack: () => void): void {
   returnToMenu = onBack;
   resetReplayCameras();
   replayFov = 100;
-  resetFpvState();
+  resetFpvPad();
   replayUiHidden = false;
   if (!unsubStore) {
     unsubStore = onReplayStoreChange(() => {
