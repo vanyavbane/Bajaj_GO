@@ -10,15 +10,15 @@ const LINE_UP_M = 0.03;
 const CHEVRON_UP_M = 0.032;
 
 const CHEVRON_STEP_M = 6;
-/** Отступ штриховки от краёв клина и половина её ширины вдоль дороги, м. */
-const CHEVRON_PAD_M = 0.24;
+/** Штриховка заходит за края клина почти до линий; половина её ширины вдоль дороги, м. */
+const CHEVRON_PAD_M = -0.1;
 const CHEVRON_HALF_M = 0.16;
 /** Уже этого клин не штрихуют, м. */
 const CHEVRON_MIN_M = 0.95;
 
 /** Сплошные линии одного ряда. */
 export function solidLines(strips: Strips, road: Road, s: number, sec: Section): void {
-  for (const { key, lat, width, color, dash } of markingsOf(sec).lines) {
+  for (const { key, lat, width, color, dash } of markingsOf(sec, road.seamAt(s)).lines) {
     if (dash) continue;
     const paint = color === 'yellow' ? G.M.lineYellow : G.M.lineWhite;
     const half = width / 2;
@@ -53,6 +53,8 @@ function chevronQuads(road: Road, from: number, to: number): QuadPoints[] {
     const [l, r] = [gore.from + CHEVRON_PAD_M, gore.to - CHEVRON_PAD_M];
     // Наклон наружу, к съезду: для правого — вправо вперёд, для левого — влево вперёд.
     const lean = (Math.min((r - l) * 0.9, 2.2) / 2) * (gore.to < 0 ? -1 : 1);
+    // За носом клина уже трава: полоса, которая до неё дотянется, не нужна.
+    if (!markingsOf(road.section(s + Math.abs(lean) + CHEVRON_HALF_M)).gore) continue;
     out.push([
       above(road, s - lean - CHEVRON_HALF_M, l, CHEVRON_UP_M),
       above(road, s + lean - CHEVRON_HALF_M, r, CHEVRON_UP_M),

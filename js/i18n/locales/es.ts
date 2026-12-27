@@ -708,7 +708,6 @@ export const es: Dict = {
   replayFocusBike: 'Enfoque: moto',
   replayFocusRider: 'Enfoque: piloto (choque · {dist} m de la moto)',
   replayWarnBike: 'Otra moto seleccionada ({recorded})',
-  replayWarnOffNet: 'Fuera de la red vial: {count}',
   replayAutoSave: 'Guardar repeticiones automáticamente',
   replayAutoSaveNote: 'Graba y guarda automáticamente las últimas 5 carreras en el navegador.',
   replayAutoSaveOff: 'El autoguardado está desactivado en Ajustes',

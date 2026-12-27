@@ -706,7 +706,6 @@ export const en: Dict = {
   replayFocusBike: 'Focus: bike',
   replayFocusRider: 'Focus: rider (crash · {dist} m from bike)',
   replayWarnBike: 'Different bike selected ({recorded})',
-  replayWarnOffNet: 'Off road network: {count}',
   replayAutoSave: 'Auto-save replays',
   replayAutoSaveNote: 'Automatically records and saves the last 5 runs in the browser.',
   replayAutoSaveOff: 'Auto-save is turned off in Settings',

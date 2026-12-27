@@ -23,8 +23,16 @@ export interface RepairModel {
   boom: THREE.Object3D;
 }
 
+let cached: RepairModel | null = null;
+
+/** Одна площадка на игру: двух ремонтов сразу не бывает. */
+export function repairModel(): RepairModel {
+  cached ??= buildRepairModel();
+  return cached;
+}
+
 /** Площадка, скрытая до первого ремонта. */
-export function buildRepairModel(): RepairModel {
+function buildRepairModel(): RepairModel {
   const stripeTex = createCanvasTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#f4f4f4';
     ctx.fillRect(0, 0, w, h);

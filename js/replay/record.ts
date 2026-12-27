@@ -1,9 +1,8 @@
 /* =========================================================================
  * REPLAY: ЗАПИСЬ ПОСЛЕДНЕГО ЗАЕЗДА (КОЛЬЦЕВОЙ БУФЕР В RAM)
  * -------------------------------------------------------------------------
- * Хранение только в RAM, без localStorage и диска. Буфер ограничен
- * последними MAX_REPLAY_SECONDS секундами заезда (кольцевой буфер фиксированного
- * размера, без неограниченного роста памяти на длинных заездах).
+ * В RAM — последние MAX_REPLAY_SECONDS секунд заезда. На конце записи заезд
+ * уходит в IndexedDB (store.ts).
  * Кадры пишутся с фиксированным шагом REPLAY_FRAME_STEP (1/60 с), включая
  * полную фазу полёта рэгдолла при ДТП.
  * ========================================================================= */
@@ -17,17 +16,22 @@ import type { RagdollBody } from '../engine/ride/ragdoll.js';
 import type { StuntState } from '../engine/ride/stunts.js';
 import type { SuspensionState } from '../engine/ride/suspension.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
-import type { OncomingState } from '../engine/traffic/oncoming.js';
-import type { StartleState } from '../engine/traffic/startle.js';
+import type { Ride } from '../engine/road/network.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import { world } from '../roads/world.js';
 import { G } from '../state.js';
 import { weather } from '../weather.js';
+import { followRoads, type RoadTape, roadOps, roadTape } from './roads.js';
+import { captureScenery, type SceneryFrame } from './scenery.js';
 import { isReplayAutoSaveEnabled } from './settings.js';
 import { copyMotion, type MotionSnapshot } from './snapshot.js';
 import { saveReplayRun } from './store.js';
 
 /** Фиксированный шаг записи: 60 кадров в секунду. */
 export const REPLAY_FRAME_STEP = 1 / 60;
+
+/** Сколько после удара дописываем: полёт и падение, а не обрыв на окне итогов. */
+const CRASH_TAIL_S = 4;
 
 /** Максимальная длительность хранимого повтора (последние 90 с заезда). */
 const MAX_REPLAY_SECONDS = 90;
@@ -46,7 +50,7 @@ interface ReplayJump {
   wobbleTimer: number;
 }
 
-interface ReplayPlayer {
+export interface ReplayPlayer {
   playerS: number;
   laneOffset: number;
   lateralVelocity: number;
@@ -82,31 +86,14 @@ interface ReplayTrafficMotoCrash {
   rider: ReplayPose;
 }
 
-/** Кинематика и флаги активной машины трафика с точным индексом в G.trafficPool. */
-export interface ReplayTrafficCar {
+/** Машина трафика в кадре: номер в G.trafficPool, поза в мире и то, что видно на модели. */
+export interface ReplayTrafficCar extends ReplayPose {
   poolIdx: number;
-  roadId: string;
-  roadS: number;
-  s: number | null;
-  wx: number;
-  wy: number;
-  wz: number;
-  qx: number;
-  qy: number;
-  qz: number;
-  qw: number;
-  laneIdx: number;
-  lateralOffset: number;
   speedKmh: number;
-  heading: number;
-  laneYaw: number;
   steerAngle: number;
-  changingLane: boolean;
-  oncoming: OncomingState;
-  startle: StartleState;
-  motoLean: number;
-  rampHeight: number;
-  rampPitch: number;
+  /** 1 — едет от начала своей дороги к концу, −1 — навстречу. */
+  flow: 1 | -1;
+  headGlow: boolean;
   doorAngle: number;
   motoCrash: ReplayTrafficMotoCrash | null;
 }
@@ -119,14 +106,11 @@ export interface ReplayFrame {
   weather: ReplayWeather;
   player: ReplayPlayer;
   crash: ReplayCrash;
+  /** Где байк на сети дорог и сколько записей в её журнале к этому кадру. */
+  ride: Ride;
+  roadOps: number;
   traffic: ReplayTrafficCar[];
-}
-
-/** Стартовый план дорог заезда — позволяет точно восстановить трассу после перезагрузки. */
-interface ReplayRoadPlan {
-  biome: number;
-  visits: number[];
-  odometer: number;
+  scenery: SceneryFrame;
 }
 
 /** Снимок записанного заезда (только для чтения в playback.ts и store.ts). */
@@ -134,7 +118,7 @@ export interface ReplayRun {
   readonly runSeed: string;
   readonly bikeId: string;
   readonly isQute: boolean;
-  readonly roadPlan: ReplayRoadPlan;
+  readonly roads: RoadTape;
   readonly endedInCrash: boolean;
   readonly distanceM: number;
   readonly maxSpeedKmh: number;
@@ -153,7 +137,8 @@ let savedCurrentRun = false;
 let runSeed = '';
 let recordedBikeId = '';
 let recordedQute = false;
-let recordedPlan: ReplayRoadPlan = { biome: 0, visits: [], odometer: 0 };
+/** Дороги законченной записи. */
+let roads: RoadTape | null = null;
 let recordedCrash = false;
 let recordedMaxSpeed = 0;
 const ring: ReplayFrame[] = [];
@@ -170,6 +155,8 @@ function poseOf(body: RagdollBody | null): ReplayPose | null {
 
 /** Начать запись нового заезда (если автосохранение включено в настройках). */
 export function startRecording(seed: string): void {
+  // Рестарт раньше, чем дописалось падение: прошлый заезд всё равно сохраняется.
+  stopRecording();
   ring.length = 0;
   writeIdx = 0;
   totalRecorded = 0;
@@ -185,28 +172,21 @@ export function startRecording(seed: string): void {
   const bike = selectedBike();
   recordedBikeId = bike.id;
   recordedQute = isQuteBody(bike.vType);
-  recordedPlan = {
-    biome: world.plan.biome,
-    visits: world.plan.visits.slice(),
-    odometer: world.plan.odometer,
-  };
+  roads = null;
+  followRoads();
   recording = true;
 }
 
 /** Завершить запись и (при включённом автосохранении) сохранить трек в IndexedDB. */
 export function stopRecording(persist = true): void {
-  const wasRecording = recording;
+  if (!recording) return;
   recording = false;
-  if (!wasRecording || !persist || savedCurrentRun || ring.length === 0 || !isReplayAutoSaveEnabled()) return;
+  roads = roadTape();
+  if (!persist || savedCurrentRun || ring.length === 0 || !isReplayAutoSaveEnabled()) return;
   const data = getReplayData();
   if (!data) return;
   savedCurrentRun = true;
   void saveReplayRun(data);
-}
-
-/** Идёт ли сейчас запись. */
-export function isRecording(): boolean {
-  return recording;
 }
 
 function playerSnapshot(): ReplayPlayer {
@@ -250,50 +230,33 @@ function crashSnapshot(): ReplayCrash {
 
 function trafficSnapshot(): ReplayTrafficCar[] {
   const out: ReplayTrafficCar[] = [];
-  const pool = G.trafficPool;
-  for (let i = 0; i < pool.length; i++) {
-    const car = pool[i];
-    if (!car.active) continue;
-    const pos = car.model.root.position;
-    const quat = car.model.root.quaternion;
+  G.trafficPool.forEach((car, poolIdx) => {
+    if (!car.active) return;
+    const { position: p, quaternion: q } = car.model.root;
+    const flow = Math.cos(car.heading) < 0 ? -1 : 1;
     const mc = car.motoCrash;
     out.push({
-      poolIdx: i,
-      roadId: car.roadId,
-      roadS: car.roadS,
-      s: car.s,
-      wx: pos.x,
-      wy: pos.y,
-      wz: pos.z,
-      qx: quat.x,
-      qy: quat.y,
-      qz: quat.z,
-      qw: quat.w,
-      laneIdx: car.laneIdx,
-      lateralOffset: car.lateralOffset,
+      poolIdx,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      qx: q.x,
+      qy: q.y,
+      qz: q.z,
+      qw: q.w,
       speedKmh: car.speedKmh,
-      heading: car.heading,
-      laneYaw: car.laneYaw,
       steerAngle: car.steerAngle,
-      changingLane: car.changingLane,
-      oncoming: { ...car.oncoming },
-      startle: { ...car.startle },
-      motoLean: car.motoLean ?? 0,
-      rampHeight: car.rampHeight ?? 0,
-      rampPitch: car.rampPitch ?? 0,
+      flow,
+      headGlow: car.s == null || flow < 0 || isKnockedOver(car.oncoming),
       doorAngle: car.driver.doorAngle,
-      motoCrash: mc
-        ? {
-            bike: poseOf(mc.bike.body)!,
-            rider: poseOf(mc.rider.body)!,
-          }
-        : null,
+      motoCrash: mc ? { bike: poseOf(mc.bike.body)!, rider: poseOf(mc.rider.body)! } : null,
     });
-  }
+  });
   return out;
 }
 
 function pushFrame(): void {
+  if (!world.ride) return;
   if (crash.phase !== 'ride') recordedCrash = true;
   if (Number.isFinite(G.speed) && G.speed > recordedMaxSpeed) recordedMaxSpeed = G.speed;
   const frame: ReplayFrame = {
@@ -302,7 +265,10 @@ function pushFrame(): void {
     weather: { rain: weather.rain, cloud: weather.cloud, wet: weather.wet },
     player: playerSnapshot(),
     crash: crashSnapshot(),
+    ride: { ...world.ride },
+    roadOps: roadOps(),
     traffic: trafficSnapshot(),
+    scenery: captureScenery(),
   };
   if (ring.length < MAX_FRAMES) {
     ring.push(frame);
@@ -324,6 +290,7 @@ export function sampleReplayFrame(dt: number): void {
     acc -= REPLAY_FRAME_STEP;
     pushFrame();
   }
+  if (crash.time >= CRASH_TAIL_S && crash.phase !== 'ride') stopRecording();
 }
 
 /** Есть ли записанный заезд для воспроизведения. */
@@ -337,7 +304,7 @@ export function hasReplay(): boolean {
  */
 export function getReplayData(): ReplayRun | null {
   const count = ring.length;
-  if (count === 0) return null;
+  if (count === 0 || !roads) return null;
   let ordered: ReplayFrame[];
   if (count < MAX_FRAMES) {
     ordered = ring.slice();
@@ -355,11 +322,7 @@ export function getReplayData(): ReplayRun | null {
     runSeed,
     bikeId: recordedBikeId,
     isQute: recordedQute,
-    roadPlan: {
-      biome: recordedPlan.biome,
-      visits: recordedPlan.visits.slice(),
-      odometer: recordedPlan.odometer,
-    },
+    roads,
     endedInCrash: recordedCrash,
     distanceM: Math.max(0, endS - startS),
     maxSpeedKmh: recordedMaxSpeed,

@@ -21,7 +21,7 @@ import { trackAnchor } from '../roads/anchor.js';
 import { G } from '../state.js';
 import { megaStructures, rampsPool } from '../structures.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
-import { buildRepairModel, type RepairModel } from './site.js';
+import { repairModel } from './site.js';
 import { repair } from './state.js';
 
 /** Случайность подсистемы «repair»: свой поток от зерна заезда. */
@@ -29,9 +29,6 @@ const repairRandom = runStream('repair');
 
 /** Сколько метров города и МКАД осталось до следующего ремонта. */
 export let repairLeftM: number;
-
-/** Площадка: щиты, конусы, рабочие, экскаватор. Одна — двух ремонтов сразу не бывает. */
-let model: RepairModel;
 
 const SPAWN_AHEAD_M = 200;
 const SPAWN_STEP_M = 90;
@@ -96,9 +93,10 @@ export function spawnRepair(forcedS?: number): boolean {
 
   const anchor = G.roads.anchorAt(s, lat);
   repair.site = { anchor, s, length, hit: false };
-  G.roads.placeAtAnchor(model.group, anchor);
-  model.group.scale.z = length / 8;
-  model.group.visible = true;
+  const { group } = repairModel();
+  G.roads.placeAtAnchor(group, anchor);
+  group.scale.z = length / 8;
+  group.visible = true;
   seedQueue(s, length, lat);
   pushEvent({ kind: 'bad', value: t('feedRepairValue'), label: t('feedRepairLabel'), long: true });
   return true;
@@ -106,11 +104,12 @@ export function spawnRepair(forcedS?: number): boolean {
 
 function removeRepair(): void {
   repair.site = null;
-  model.group.visible = false;
+  repairModel().group.visible = false;
   for (const car of G.trafficPool) car.repairQueued = false;
 }
 
 function animateSite(now: number): void {
+  const model = repairModel();
   const { x, z } = model.group.position;
   model.near.visible = lodDistanceTo(x, z) < NEAR_LOD_M;
   const wave = Math.sin(now * 0.001);
@@ -150,8 +149,7 @@ export function resetRepair(): void {
   repairLeftM = repairMark();
 }
 
-/** Площадка ремонта в сцене и первая отметка, где он появится. */
+/** Площадка ремонта в сцене (её строит первый сброс) и первая отметка, где он появится. */
 export function initRepair(): void {
-  model = buildRepairModel();
   resetRepair();
 }

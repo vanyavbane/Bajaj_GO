@@ -4,7 +4,7 @@
  * Каждая функция `camera(ctx)` выполняется в браузере и возвращает `{ pos, look, fov?, up? }`.
  */
 
-/** @type {Record<string, { title: string, desc: string, camera: string }>} */
+/** @type {Record<string, { title: string, desc: string, camera: string, atMerge?: boolean }>} `atMerge` — снимать, когда байк доехал до слияния */
 export const SHOT_PRESETS = {
   'gore-closeup': {
     title: 'Клин вблизи',
@@ -50,6 +50,7 @@ export const SHOT_PRESETS = {
     }`,
   },
   'merge-overhead': {
+    atMerge: true,
     title: 'Слияние R2 → B сверху',
     desc: 'Вид строго сверху на выход съезда R2 в разгонную полосу шоссе B',
     camera: `(ctx) => {

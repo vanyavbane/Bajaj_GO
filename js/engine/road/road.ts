@@ -8,14 +8,14 @@
  * Дорога знает свои узлы и отвечает о себе: overpassAt, drivable.
  */
 
-import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
 import type { LaneLayout } from '../world/biomes.ts';
-import type { Lane, LaneDirection } from './lanes.ts';
-import { smoothstep } from './path.ts';
-import type { Path, PathPoint, PathPose } from './path.ts';
-import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
+import { BIOMES, laneLayoutOf } from '../world/biomes.ts';
 import type { AuxLane } from './auxLanes.ts';
+import { AuxLanes, RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
 import type { AnyJunction, Crossing } from './junction.ts';
+import type { Lane, LaneDirection } from './lanes.ts';
+import type { Path, PathPoint, PathPose } from './path.ts';
+import { smoothstep } from './path.ts';
 import type { Diverge, Merge } from './rampLink.ts';
 
 export type RoadKind = 'highway' | 'ramp';
@@ -64,6 +64,12 @@ export interface Section {
   /** Кромки основного хода. Между ним и вспомогательной полосой — прерывистая. */
   coreLeft: number;
   coreRight: number;
+}
+
+/** Сбоку вплотную подходит дорога, с которой эта скоро сольётся: сторона и метры между кромками. */
+export interface Seam {
+  side: 'left' | 'right';
+  gap: number;
 }
 
 /** Смесь двух биомов в точке: индексы каталога и доля второго. */
@@ -160,6 +166,26 @@ export abstract class Road {
       if (j.kind === 'crossing' || j.host !== this) return [];
       return j.kind === 'diverge' ? j.goreS : j.hostFrom;
     });
+  }
+
+  /** Шов с соседом перед слиянием: у съезда он слева, у шоссе справа. */
+  seamAt(s: number): Seam | null {
+    for (const j of this.links) {
+      const gap = j.kind === 'merge' ? j.gapAt(this, s) : null;
+      if (gap != null) return { side: this.kind === 'ramp' ? 'left' : 'right', gap };
+    }
+    return null;
+  }
+
+  /** Метров вдоль шоссе до ближайшей полосы торможения или разгонной. На самой полосе — 0. */
+  auxDistance(s: number): number {
+    let near = Infinity;
+    for (const j of this.links) {
+      if (j.kind === 'crossing' || j.host !== this) continue;
+      const { from, to } = j.spanOn(this);
+      near = Math.min(near, Math.max(0, from - s, s - to));
+    }
+    return near;
   }
 
   /** Точка s — на пролёте над другой дорогой (под ней ни откосов, ни насыпи). */

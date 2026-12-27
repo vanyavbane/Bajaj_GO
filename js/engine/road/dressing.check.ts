@@ -2,10 +2,20 @@ import { assert } from '../check.ts';
 /**
  * Обстановка у кромки: веса биомов, бордюр с тротуаром и отбойник.
  * Главное — непрерывность на смене биома: при весе 0 обстановка сжата в
- * кромку, полосы прилегают друг к другу без щелей, отбойник растёт из точки.
+ * кромку, полосы прилегают друг к другу без щелей, отбойник растёт из земли.
  */
 import { biomeIndexOf } from '../world/biomes.ts';
-import { cityWeightOf, curbSpan, guardHeights, guardLat, metroWeightOf, mixWeight, sidewalkSpan } from './dressing.ts';
+import {
+  cityWeightOf,
+  curbSpan,
+  guardHeights,
+  guardLat,
+  metroWeightOf,
+  mixWeight,
+  rampGuardWeight,
+  sidewalkSpan,
+  walkWeight,
+} from './dressing.ts';
 
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
@@ -41,9 +51,16 @@ for (const side of [-1, 1] as const) {
   assert(side * (guardLat(edge, side) - edge) > 0, 'отбойник снаружи кромки');
 }
 
-// Отбойник при весе 0 — точка, при весе 1 — полная балка.
+// Отбойник при весе 0 — в земле, при весе 1 — полная балка.
 const flat = guardHeights(0);
 const full = guardHeights(1);
-assert(near(flat.low, flat.high) && flat.half === 0, 'при весе 0 балка вырождается в точку');
+assert(flat.low === 0 && flat.high === 0 && flat.half === 0, 'при весе 0 балка ушла в землю');
 assert(full.low < full.high && full.half > 0, 'при весе 1 балка полная');
-assert(near((full.low + full.high) / 2, flat.low), 'балка растёт от середины');
+
+// Съезд: ровный и пологий — без отбойника, крутой — только снаружи поворота, эстакада — с обеих сторон.
+assert(rampGuardWeight(-1, 0, 0) === 0 && rampGuardWeight(1, 0.004, 0) === 0, 'на пологом съезде отбойника нет');
+assert(rampGuardWeight(-1, 0.007, 0) === 1 && rampGuardWeight(1, 0.007, 0) === 0, 'поворот вправо: балка слева');
+assert(rampGuardWeight(-1, 0, 5) === 1 && rampGuardWeight(1, 0, 5) === 1, 'эстакада: балка с обеих сторон');
+
+// Тротуара нет вдоль полосы съезда и на узком островке.
+assert(walkWeight(1, 0, 95) === 0 && walkWeight(1, 200, 6) === 0 && walkWeight(1, 200, 95) === 1, 'тротуар у съезда');

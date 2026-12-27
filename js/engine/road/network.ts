@@ -74,7 +74,19 @@ export interface NetworkStart {
   firstDiverge?: number;
 }
 
+/**
+ * Изменение состава сети. По журналу изменений та же сеть собирается заново (RoadNetwork.rebuild).
+ * `far` — убрано потому, что далеко: места другим дорогам это не освобождает.
+ */
+export type RoadOp =
+  | { kind: 'lay'; id: string }
+  | { kind: 'cut'; id: string; span: Span; far?: true }
+  | { kind: 'drop'; ids: string[]; far?: true };
+
 export class RoadNetwork {
+  /** С чего сеть началась и что с ней было дальше, по порядку. */
+  readonly start: Readonly<NetworkStart>;
+  readonly log: RoadOp[] = [];
   private readonly roads = new Map<string, Road>();
   /** Зоны каждого шоссе по порядку. Последняя ещё не положена: за ней шоссе вырастет. */
   private readonly zones = new Map<string, Zone[]>();
@@ -85,6 +97,7 @@ export class RoadNetwork {
   private readonly origin: Highway;
 
   constructor(opts: NetworkStart) {
+    this.start = { ...opts, visits: opts.visits.slice() };
     const first = planZone({
       start: opts.start,
       biome: opts.biome,
@@ -94,6 +107,22 @@ export class RoadNetwork {
       divergeS: opts.firstDiverge ?? ZONE_M - 600,
     });
     this.origin = this.addHighway(finish(first));
+  }
+
+  /**
+   * Та же сеть по журналу: те же дороги, номера и метры. После `whole` записей дороги `keep`
+   * и убранные за дальностью остаются: реплей видит и то, что заезд к концу успел выбросить.
+   */
+  static rebuild(start: NetworkStart, log: readonly RoadOp[], whole: number, keep: ReadonlySet<string>): RoadNetwork {
+    const net = new RoadNetwork(start);
+    log.forEach((op, i) => {
+      if (op.kind === 'lay') net.layInterchange(op.id);
+      else if (i < whole) net.apply(op);
+      else if (op.far) return;
+      else if (op.kind === 'drop') net.apply({ kind: 'drop', ids: op.ids.filter((id) => !keep.has(id)) });
+      else if (!keep.has(op.id)) net.apply(op);
+    });
+    return net;
   }
 
   /* ---------- Чтение ---------- */
@@ -205,6 +234,7 @@ export class RoadNetwork {
     const zones = this.zones.get(id);
     const zone = zones?.at(-1);
     if (!zones || !zone || zone.laid) return;
+    this.log.push({ kind: 'lay', id });
     const laid = layZone(
       zone,
       (prefix) => this.nextId(prefix),
@@ -302,10 +332,18 @@ export class RoadNetwork {
       if (ahead.has(old.id) || this.pinned.has(old.id)) continue;
       if (live.every((road) => overlapS(old, road) == null)) continue;
       const free = old.kind === 'highway' ? freeSpan(old, old.path.project(p.x, p.z).s, live) : null;
-      if (free && free.to - free.from > MIN_REST_M) this.cut(old, free);
+      if (free && free.to - free.from > MIN_REST_M) this.apply({ kind: 'cut', id: old.id, span: free });
       else gone.push(old);
     }
-    this.drop(gone);
+    this.apply({ kind: 'drop', ids: gone.map((road) => road.id) });
+  }
+
+  /** Убирает лишнее и записывает это в журнал. */
+  private apply(op: Exclude<RoadOp, { kind: 'lay' }>): void {
+    if (op.kind === 'cut') this.cut(this.get(op.id), op.span);
+    else if (op.ids.length) this.drop(op.ids.map((id) => this.get(id)));
+    else return;
+    this.log.push(op);
   }
 
   /** Укорачивает шоссе до `span`: зоны и узлы вне его уходят, съезды этих узлов — тоже. */
@@ -378,9 +416,10 @@ export class RoadNetwork {
       }
       return true;
     });
-    this.drop(dropped);
+    const ids = dropped.map((road) => road.id);
+    this.apply({ kind: 'drop', ids, far: true });
     this.trimBehind(ride, radius);
-    return dropped.map((road) => road.id);
+    return ids;
   }
 
   /** Отрезает у шоссе байка хвост дальше `radius` позади, но не ближе первого живого узла. */
@@ -388,7 +427,8 @@ export class RoadNetwork {
     const road = this.get(ride.roadId);
     if (road.kind !== 'highway' || this.pinned.has(road.id)) return;
     const from = Math.min(ride.s - radius, ...road.junctions.map((j) => j.spanOn(road).from));
-    if (from - road.from > TRIM_STEP_M) this.cut(road, { from, to: road.to });
+    if (from - road.from > TRIM_STEP_M)
+      this.apply({ kind: 'cut', id: road.id, span: { from, to: road.to }, far: true });
   }
 
   /* ---------- Движение ---------- */

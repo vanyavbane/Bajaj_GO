@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { cityWeightOf } from './engine/road/dressing.js';
 import { runStream } from './engine/random.js';
+import { cityWeightOf } from './engine/road/dressing.js';
 import { mergeStatic } from './mergeStatic.js';
-import { G } from './state.js';
 import { placeOnNetwork } from './road.js';
+import { G } from './state.js';
 
 /** Случайность подсистемы «pedestrians»: свой поток от зерна заезда. */
 const pedestriansRandom = runStream('pedestrians');
@@ -137,10 +137,14 @@ export function updatePedestrians(dt: number, now: number): void {
       continue;
     }
     placeOnNetwork(ped.group, road, ped.roadS, lat, 0.11, ped.walkSpeed >= 0 ? 0 : Math.PI);
-    if (ped.walkSpeed !== 0) {
-      const swing = Math.sin(now * 0.008 + ped.phase) * 0.45;
-      ped.legL.rotation.x = swing;
-      ped.legR.rotation.x = -swing;
-    }
+    swingLegs(ped, now);
   }
+}
+
+/** Шаг идущего пешехода в момент `now`, мс. */
+export function swingLegs(ped: Pedestrian, now: number): void {
+  if (ped.walkSpeed === 0) return;
+  const swing = Math.sin(now * 0.008 + ped.phase) * 0.45;
+  ped.legL.rotation.x = swing;
+  ped.legR.rotation.x = -swing;
 }

@@ -708,7 +708,6 @@ export const ja: Dict = {
   replayFocusBike: 'フォーカス：バイク',
   replayFocusRider: 'フォーカス：ライダー（事故 · バイクから {dist} m）',
   replayWarnBike: '別のバイクを選択中（{recorded}）',
-  replayWarnOffNet: '道路網外：{count}',
   replayAutoSave: 'リプレイを自動保存',
   replayAutoSaveNote: '直近5回の走行をブラウザに自動で記録・保存します。',
   replayAutoSaveOff: '設定で自動保存がオフになっています',

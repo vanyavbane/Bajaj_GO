@@ -46,7 +46,7 @@ import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
 import { updateReplayCamera } from '../replay/cameras.js';
 import { isPaused, isReplayActive, refreshReplayTrafficLod, stepReplay } from '../replay/playback.js';
-import { isRecording, sampleReplayFrame, stopRecording } from '../replay/record.js';
+import { sampleReplayFrame } from '../replay/record.js';
 import { holdForResume } from '../resume.js';
 import { updateRoadSurface } from '../roadSurface/index.js';
 import { updateRoadside } from '../roadside/index.js';
@@ -194,22 +194,13 @@ function frame(now: number, realDt: number, draw: boolean): void {
   if (!G.started && !G.ended) advanceMenuDemo(dt, now);
   if (G.started && !G.ended) {
     simulateRun(dt, bike, effStats);
-    // Запись кадров заезда для реплея: фиксированный шаг, независимый от fps.
-    sampleReplayFrame(dt);
   }
 
   // Дорожная сеть уже обновлена сразу после сдвига playerS (в simulateRun / advanceMenuDemo);
   // здесь синхронизируем визуал биомов, баннер развилки и декор.
   syncBiomeVisuals(G.playerS, dt, true);
   if (crash.phase === 'ride') placePlayer(profile, dt);
-  else {
-    stepCrash(dt);
-    if (isRecording()) {
-      sampleReplayFrame(dt);
-      // Пишем полёт и падение рэгдолла до 4 с после удара, а не обрываем при показе окна (1.1 с).
-      if (crash.time >= 4) stopRecording();
-    }
-  }
+  else stepCrash(dt);
   updateWeather(dt);
   updateFollowCamera(dt, profile);
   const focus = getRenderFocus();
@@ -232,6 +223,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updateDriverEvents(dt, profile.hitHalfWidthM);
   updateSpeech(dt);
   updateTrafficExhaust(dt, now);
+  // Реплей пишет кадр, когда в нём уже всё встало на места: байк, машины, трамплины, пешеходы.
+  sampleReplayFrame(dt);
   if (!draw) return;
   updateHud(now);
   renderFrame(realDt);

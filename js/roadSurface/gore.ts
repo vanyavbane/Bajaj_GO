@@ -8,9 +8,9 @@
 import { canvasFont } from '@bajajgo/design';
 import * as THREE from 'three';
 import type { BiomeDef } from '../engine/world/biomes.js';
-import { G } from '../state.js';
-import { placeOnNetwork } from '../road.js';
 import { BIOMES } from '../engine/world/biomes.js';
+import { placeOnNetwork } from '../road.js';
+import { G } from '../state.js';
 
 export function initGore(): () => void {
   /* Указатель на островке клина: компактный щит, чёткий текст без засвета, сигнальная тумба на носу. */
@@ -54,20 +54,6 @@ export function initGore(): () => void {
     goreSign.add(bollard);
   }
   goreSign.visible = false;
-
-  const shrubs = new THREE.Group();
-  // Кусты стоят глубоко на травяном островке за щитом, не залезая на асфальт.
-  const shrubSpots: [number, number, number][] = [
-    [-0.8, -7.8, 0.65],
-    [0.6, -9.2, 0.85],
-    [0.0, -11.4, 0.95],
-  ];
-  shrubSpots.forEach((spot, i) => {
-    const bush = new THREE.Mesh(new THREE.BoxGeometry(0.7, spot[2], 0.7), i % 2 ? G.M.tree2 : G.M.tree1);
-    bush.position.set(spot[0], spot[2] / 2, spot[1]);
-    shrubs.add(bush);
-  });
-  goreSign.add(shrubs);
   G.scene.add(goreSign);
   let signKey = '';
 

@@ -21,7 +21,6 @@ export const SIDEWALK_Y_M = 0.11;
 const GUARD = {
   offset: 0.55,
   half: 0.09,
-  mid: 0.52,
   low: 0.4,
   high: 0.64,
 } as const;
@@ -71,16 +70,40 @@ export function sidewalkSpan(edge: number, side: -1 | 1, cw: number): DressSpan 
   return { from: Math.min(a, b), to: Math.max(a, b) };
 }
 
-/** На столько метров тротуар сужается перед носом клина и расширяется за ним. */
+/** На столько метров тротуар сужается перед полосой съезда и расширяется за ней. */
 const WALK_TAPER_M = 24;
+/** На островке между шоссе и съездом тротуара нет, пока до чужого асфальта ближе этого, м. */
+const WALK_ISLAND_M = 10;
 
 /**
- * Вес тротуара у развязки: он сходит на нет к носу клина (`toNose` метров до него)
- * и не шире свободного места `free` до чужого асфальта. Обрыва поперёк нет.
+ * Вес тротуара у развязки: вдоль полосы торможения и разгонной его нет (`toAux` метров до неё),
+ * на островке за клином — тоже. Обрыва поперёк нет.
  */
-export function walkWeight(cw: number, toNose: number, free: number): number {
-  const room = (free - 1) / (CURB_WIDTH_M + SIDEWALK_WIDTH_M);
-  return Math.max(0, Math.min(cw, room, cw * smoothstep(toNose / WALK_TAPER_M)));
+export function walkWeight(cw: number, toAux: number, free: number): number {
+  const room = (free - WALK_ISLAND_M) / (CURB_WIDTH_M + SIDEWALK_WIDTH_M);
+  return Math.max(0, Math.min(cw, room, cw * smoothstep(toAux / WALK_TAPER_M)));
+}
+
+/** Поворот съезда круче 1/BEND_FROM (радиус ~220 м) получает отбойник, с 1/BEND_FULL он в полный рост. */
+const BEND_FROM = 0.0045;
+const BEND_FULL = 0.0053;
+/** Съезд выше земли на столько метров: отбойник начинается и стоит в полный рост. */
+const HIGH_FROM_M = 0.8;
+const HIGH_FULL_M = 2;
+const GUARD_TAPER_M = 14;
+
+/**
+ * Вес отбойника на съезде: на эстакаде — с обеих сторон, на крутом повороте — только снаружи.
+ * На ровном прямом съезде его нет. `curvature` — плюс вправо, `height` — метры над землёй.
+ */
+export function rampGuardWeight(side: -1 | 1, curvature: number, height: number): number {
+  const bend = smoothstep((-side * curvature - BEND_FROM) / (BEND_FULL - BEND_FROM));
+  return Math.max(bend, smoothstep((height - HIGH_FROM_M) / (HIGH_FULL_M - HIGH_FROM_M)));
+}
+
+/** Доля роста балки у места, где она кончается: `room` метров до него. Конец уходит в землю. */
+export function guardEnd(room: number): number {
+  return smoothstep(room / GUARD_TAPER_M);
 }
 
 /** Ось балки отбойника. */
@@ -88,11 +111,11 @@ export function guardLat(edge: number, side: -1 | 1): number {
   return edge + side * GUARD.offset;
 }
 
-/** Высоты низа и верха балки при весе `w`: на смене биома отбойник вырастает из точки. */
+/** Высоты низа и верха балки при весе `w`: отбойник вырастает из земли, висящих концов нет. */
 export function guardHeights(w: number): { low: number; high: number; half: number } {
   return {
-    low: GUARD.mid + (GUARD.low - GUARD.mid) * w,
-    high: GUARD.mid + (GUARD.high - GUARD.mid) * w,
+    low: GUARD.low * w,
+    high: GUARD.high * w,
     half: GUARD.half * w,
   };
 }

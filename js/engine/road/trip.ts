@@ -24,10 +24,28 @@ export interface TripLeg {
 const KEEP_LEGS = 4;
 
 export class Trip {
-  private readonly legs: TripLeg[];
+  private legs: TripLeg[];
+  /** Весь путь с начала заезда: по нему реплей повторяет маршрут. */
+  private path: TripLeg[];
 
   constructor(ride: Ride) {
     this.legs = [{ roadId: ride.roadId, entryS: ride.s, exitS: Infinity, shiftOut: 0 }];
+    this.path = [...this.legs];
+  }
+
+  /** Поездка, которая помнит весь записанный путь. */
+  static retrace(path: readonly TripLeg[]): Trip {
+    const first = path[0];
+    if (!first) throw new Error('Trip: пустой путь');
+    const trip = new Trip({ roadId: first.roadId, s: first.entryS, lat: 0 });
+    trip.legs = path.map((leg) => ({ ...leg }));
+    trip.path = trip.legs;
+    return trip;
+  }
+
+  /** Копия всего пути. */
+  trace(): TripLeg[] {
+    return this.path.map((leg) => ({ ...leg }));
   }
 
   /** Отмечает переход, который вернул RoadNetwork.advance. */
@@ -36,7 +54,9 @@ export class Trip {
     if (!cur || cur.roadId !== event.from) return;
     cur.exitS = event.fromS;
     cur.shiftOut = event.shift;
-    this.legs.push({ roadId: event.to, entryS: event.toS, exitS: Infinity, shiftOut: 0 });
+    const next: TripLeg = { roadId: event.to, entryS: event.toS, exitS: Infinity, shiftOut: 0 };
+    this.legs.push(next);
+    this.path.push(next);
     while (this.legs.length > KEEP_LEGS) this.legs.shift();
   }
 

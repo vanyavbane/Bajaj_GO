@@ -13,12 +13,12 @@
 import * as THREE from 'three';
 import {
   CURB_Y_M,
-  DRESS_MIN_WEIGHT,
-  type DressSpan,
-  SIDEWALK_Y_M,
   cityWeightOf,
   curbSpan,
+  DRESS_MIN_WEIGHT,
+  type DressSpan,
   mixWeight,
+  SIDEWALK_Y_M,
   sidewalkSpan,
   walkWeight,
 } from '../engine/road/dressing.js';
@@ -60,8 +60,7 @@ interface Verge {
 /** Бордюр и тротуар: только в городе и только на шоссе, у съезда их не бывает. */
 function sidewalk(strips: Strips, { road, s, side, edge, mix, free }: Verge): void {
   if (road.kind === 'ramp') return;
-  const toNose = side > 0 ? Math.min(Infinity, ...road.noses().map((at) => Math.abs(s - at))) : Infinity;
-  const weight = walkWeight(cityWeightOf(mix), toNose, free);
+  const weight = walkWeight(cityWeightOf(mix), side > 0 ? road.auxDistance(s) : Infinity, free);
   if (weight <= DRESS_MIN_WEIGHT) return;
   const walk = sidewalkSpan(edge, side, weight);
   const open = [edge + side * 0.6, side < 0 ? walk.from : walk.to].every((lat) => {

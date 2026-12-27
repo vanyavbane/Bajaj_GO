@@ -7,14 +7,14 @@
  *   └─ Merge   — въезд на шоссе B: конец съезда становится разгонной полосой
  */
 
-import { RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
-import type { AuxLane } from './auxLanes.ts';
-import { Junction } from './junction.ts';
-import type { AnyJunction, Handoff, Pass } from './junction.ts';
-import { PATH_STEP, smoothstep } from './path.ts';
-import type { Path } from './path.ts';
-import type { Ramp, Road, Span } from './road.ts';
 import type { Steps } from '../steps.ts';
+import type { AuxLane } from './auxLanes.ts';
+import { RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
+import type { AnyJunction, Handoff, Pass } from './junction.ts';
+import { Junction } from './junction.ts';
+import type { Path } from './path.ts';
+import { PATH_STEP, smoothstep } from './path.ts';
+import type { Ramp, Road, Span } from './road.ts';
 
 /**
  * Кромка съезда (`lat` от его оси) в кадре шоссе: таблица смещений по метру s шоссе.
@@ -204,6 +204,9 @@ export class Diverge extends RampLink {
   }
 }
 
+/** Дальше этого от стыка съезд и шоссе ещё далеко друг от друга, м. */
+const SEAM_REACH_M = 110;
+
 export class Merge extends RampLink {
   protected override self(): AnyJunction {
     return this;
@@ -242,6 +245,20 @@ export class Merge extends RampLink {
 
   spanOn(road: Road): Span {
     return road === this.host ? { from: this.hostFrom, to: this.hostTo } : { from: this.rampEnd, to: this.ramp.to };
+  }
+
+  /** Съезд ещё сам по себе, но уже подходит к шоссе: сколько метров между их кромками. null — далеко. */
+  gapAt(road: Road, s: number): number | null {
+    const left = (road === this.ramp ? this.rampEnd : this.hostFrom) - s;
+    if (left < 0 || left > SEAM_REACH_M) return null;
+    if (road === this.ramp) {
+      const p = road.embed(s, road.section(s).left);
+      const hit = this.host.path.project(p.x, p.z, this.hostFrom - left, 60);
+      return Math.max(0, hit.lat - this.host.section(hit.s).coreRight);
+    }
+    const p = road.embed(s, road.section(s).coreRight);
+    const hit = this.ramp.path.project(p.x, p.z, this.rampEnd - left, 60);
+    return Math.max(0, this.ramp.section(hit.s).left - hit.lat);
   }
 
   override pass(road: Road, _prevS: number, s: number): Pass | null {
