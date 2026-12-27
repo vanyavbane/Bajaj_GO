@@ -66,9 +66,9 @@ function framingOf(isWalker: boolean, intro: number): Framing {
 let chase: ChaseLat = { lat: 0, axis: 0 };
 let chaseShift = 0;
 
-/** Точка дороги в мире. `lat` — в кадре дороги байка: позади после съезда может лежать другая дорога. */
+/** Точка дороги в мире. `lat` — в кадре дороги байка: на повёрнутых стыках переносится без скачка. */
 function roadPoint(s: number, lat: number): { x: number; z: number } {
-  return G.roads.embed(s, G.roads.carry(lat, s));
+  return G.roads.route.embedCarried(G.playerS, lat, s);
 }
 
 export function updateChaseCamera(dt: number, { isWalker, roll, intro }: ChaseView): void {

@@ -22,6 +22,7 @@ export function advanceMenuDemo(dt: number, now: number): void {
   const forwardMeters = worldMeters(MENU_DEMO_SPEED, dt);
   const prevS = G.playerS;
   G.playerS += forwardMeters;
+  G.roads.step(dt);
 
   // В меню ряд фиксирован: на трамплине и после него байк не перестраивается.
   if (!G.jumpState.airborne) {

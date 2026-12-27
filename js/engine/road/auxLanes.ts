@@ -12,6 +12,10 @@ import type { Section } from './road.ts';
 
 export const RAMP_LANE_WIDTH = 4.75;
 export const RAMP_SPEED = 60;
+/** Безопасный отступ от кромки асфальта (чуть глубже EDGE_MARGIN_M = 0.75): байк выходит из узла без скребка. */
+const SAFE_INSET_M = 0.9;
+/** Ширина полосы вливания в правый ряд шоссе B при сужении разгонной полосы, м. */
+const MERGE_INFLOW_BAND_M = 3.6;
 
 /**
  * Вспомогательная полоса справа на отрезке [from, to] дороги-хозяина.
@@ -84,9 +88,12 @@ export class AuxLanes {
   }
 
   /**
-   * Куда сдвигается lat за шаг prevS → s, пока полоса раскрывается и уходит вбок.
-   * Доля внутри полосы сохраняется; внутри основного хода lat не меняется.
-   * В зазоре клина ближняя сторона забирает себе. Скачка нет.
+   * Куда сдвигается lat за шаг prevS → s на вспомогательной полосе.
+   * - На полосе торможения (decel): на раскрытии (taper) байк не утягивается вправо;
+   *   когда полоса отходит вбок (peel), стоящий в ней едет параллельно ей, а оказавшийся
+   *   в пограничной зоне островка плавно выводится на выбранную сторону до носа клина.
+   * - На разгонной полосе (accel): на прямом участке байк свободен, а при сужении (merge)
+   *   плавно вливается внутрь правой полосы B с запасом от кромки.
    */
   follow(prevS: number, s: number, lat: number, coreRight: (s: number) => number): number {
     if (!(s > prevS)) return lat;
@@ -97,15 +104,31 @@ export class AuxLanes {
     if (!(to > from)) return lat;
     const a = AuxLanes.span(aux, coreRight(from), from);
     const b = AuxLanes.span(aux, coreRight(to), to);
-    const width = a.right - a.left;
-    if (width > 0.2 && lat > a.left && b.right > b.left) {
-      return b.left + (lat - a.left) * ((b.right - b.left) / width);
+
+    if (aux.kind === 'decel') {
+      const shift = b.left - a.left;
+      // Пока полоса приклеена к основному ходу (taper / прямой участок) — не тянем байк вправо.
+      if (shift <= 1e-6) return lat;
+      const safeRoad = a.edge - SAFE_INSET_M;
+      const safeRamp = a.left + SAFE_INSET_M;
+      if (lat <= safeRoad) return lat;
+      if (lat >= safeRamp) {
+        const moved = lat + shift;
+        return Math.min(b.right - SAFE_INSET_M, moved);
+      }
+      // Пограничная зона островка: плавно разводим к выбранной стороне к носу клина (aux.to).
+      const mid = (a.edge + a.left) * 0.5;
+      const frac = Math.min(1, (to - from) / Math.max(to - from, aux.to - from));
+      const target = lat < mid ? b.edge - SAFE_INSET_M : b.left + SAFE_INSET_M;
+      return lat + (target - lat) * frac;
     }
-    if (aux.kind !== 'decel' || lat <= a.edge || !(a.left > a.edge + 0.2)) return lat;
-    const growth = Math.max(0, b.left - b.edge - (a.left - a.edge));
-    const mid = (a.edge + a.left) * 0.5;
-    if (lat < mid) return Math.max(b.edge, lat - growth);
-    const leftOfLane = Math.max(0, a.left - lat - growth);
-    return b.left - leftOfLane;
+
+    // Разгонная полоса (accel): на сужении плавно вливаем байк внутрь правой полосы B.
+    if (b.right >= a.right - 1e-6) return lat;
+    const anchor = b.edge - MERGE_INFLOW_BAND_M;
+    const capA = a.right - SAFE_INSET_M;
+    const capB = b.right - SAFE_INSET_M;
+    if (lat <= anchor || capA <= anchor + 0.1) return lat;
+    return anchor + (lat - anchor) * ((capB - anchor) / (capA - anchor));
   }
 }

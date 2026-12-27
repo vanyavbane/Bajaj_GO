@@ -167,6 +167,19 @@ function assertSeamsHold(route: RouteView, lat: number, tag: string): number {
     Math.abs(diverge.ramp.drivable().from - diverge.handoff.toS) < 1e-9,
     'полотно съезда начинается там, куда ведёт переход'
   );
+
+  // embedCarried переносит точку на повёрнутом стыке без скачка даже для далёких lat камеры/взгляда.
+  const route = new RouteView();
+  const { trip, ride, odo } = beforeGore(true);
+  route.build(net, trip, ride, odo, AHEAD);
+  const seam = route.all()[1]!.odoFrom;
+  for (const offset of [-9, -5, -2, 0, 2]) {
+    const camLat = ride.lat + offset;
+    const before = route.embedCarried(odo, camLat, seam - 1e-3);
+    const after = route.embedCarried(odo, camLat, seam + 1e-3);
+    const jump = Math.hypot(after.x - before.x, after.z - before.z);
+    assert(jump < 0.02, `embedCarried прыгает на стыке при offset=${offset}: ${jump.toFixed(4)} м`);
+  }
 }
 
 log('route ok');

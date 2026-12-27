@@ -11,7 +11,7 @@ import { RAMP_LANE_WIDTH, RAMP_SPEED } from './auxLanes.ts';
 import type { AuxLane } from './auxLanes.ts';
 import { Junction } from './junction.ts';
 import type { AnyJunction, Handoff, Pass } from './junction.ts';
-import { PATH_STEP } from './path.ts';
+import { PATH_STEP, smoothstep } from './path.ts';
 import type { Path } from './path.ts';
 import type { Ramp, Road, Span } from './road.ts';
 import type { Steps } from '../steps.ts';
@@ -162,15 +162,14 @@ export class Diverge extends RampLink {
   }
 
   /**
-   * Решение на клине. В полосе торможения — на съезд, включая её ближний край,
-   * когда полоса уже отошла. Пока она приклеена к ходу, линия разметки остаётся у шоссе.
-   * Зазор между кромкой хода и полосой — не полоса.
+   * Решение на клине. Пока зазор не открылся — правее кромки хода уходим на съезд.
+   * Когда зазор открыт — симметрично по центру островка безопасности (совпадает с AuxLanes.follow).
    */
   takesRamp(latOnHost: number): boolean {
     const sec = this.host.section(this.goreS - 1e-6);
     const edge = sec.coreRight;
     const inner = this.lane.inner(this.goreS);
-    if (inner > edge + 0.05) return latOnHost >= inner;
+    if (inner > edge + 0.05) return latOnHost >= (edge + inner) * 0.5;
     return latOnHost > edge;
   }
 
@@ -223,12 +222,17 @@ export class Merge extends RampLink {
     /** s на R, где съезд становится разгонной полосой B, и s на B в этой точке. */
     rampEnd: number;
     hostFrom: number;
+    /** s на B, откуда разгонная полоса начинает плавно сужаться в основной ход. */
+    mergeFrom: number;
     /** s на B, где разгонная полоса кончилась. */
     hostTo: number;
     edges: LaneEdges;
   }) {
-    const { host, ramp, rampEnd, hostFrom, hostTo, edges } = f;
-    super(host, ramp, 'accel', hostFrom, hostTo, edges, () => 1);
+    const { host, ramp, rampEnd, hostFrom, mergeFrom, hostTo, edges } = f;
+    const taperLen = Math.max(1, hostTo - mergeFrom);
+    super(host, ramp, 'accel', hostFrom, hostTo, edges, (s) =>
+      s <= mergeFrom ? 1 : 1 - smoothstep((s - mergeFrom) / taperLen)
+    );
     this.rampEnd = rampEnd;
     this.hostFrom = hostFrom;
     this.hostTo = hostTo;

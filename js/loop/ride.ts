@@ -162,6 +162,9 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
 
   const prevS = G.playerS;
   const meters = travel(dt);
+  // Продвигаем байк по дорожной сети сразу после сдвига одометра, чтобы
+  // rideRamps, stopAtMedian, запись реплея и камера видели консистентный G.laneOffset.
+  G.roads.step(dt);
   if (isWalker) walk(meters);
 
   // Экономика: перекрут выше лимита ускоряет расход топлива, масла и свечей.

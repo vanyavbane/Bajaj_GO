@@ -16,7 +16,7 @@ import { pauseAmbulance, updateAmbulance } from '../ambulance/index.js';
 import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
 import { setRideSound, updateRunSound } from '../audio/index.js';
 import { setRain } from '../audio/weather.js';
-import { syncBiomeVisuals, updateBiome } from '../biome.js';
+import { syncBiomeVisuals } from '../biome.js';
 import { updateCockpitDashboard } from '../camera/dashboard.js';
 import { updateFollowCamera } from '../camera/follow.js';
 import { camPreviewActive, renderCameraPreview } from '../camera/settings.js';
@@ -198,9 +198,9 @@ function frame(now: number, realDt: number, draw: boolean): void {
     sampleReplayFrame(dt);
   }
 
-  // Биом читает уже сдвинутый playerS: профиль, трафик, декорации и небо
-  // в одном кадре видят одну и ту же точку маршрута.
-  updateBiome(dt);
+  // Дорожная сеть уже обновлена сразу после сдвига playerS (в simulateRun / advanceMenuDemo);
+  // здесь синхронизируем визуал биомов, баннер развилки и декор.
+  syncBiomeVisuals(G.playerS, dt, true);
   if (crash.phase === 'ride') placePlayer(profile, dt);
   else {
     stepCrash(dt);

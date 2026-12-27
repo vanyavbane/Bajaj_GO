@@ -105,6 +105,50 @@ export class RouteView {
     return out;
   }
 
+  /**
+   * Мировая точка на маршруте в `toOdo` с боковым смещением `lat`, заданным в кадре `fromOdo`.
+   * В отличие от `embed(toOdo, carry(lat, fromOdo, toOdo))`, на каждом стыке выполняет точный
+   * жёсткий перенос координат между повёрнутыми осями дорог, поэтому ни камера позади,
+   * ни точка взгляда впереди не прыгают при пересечении повёрнутого носа клина.
+   */
+  embedCarried(fromOdo: number, lat: number, toOdo: number): PathPoint {
+    const a = this.indexAt(fromOdo);
+    const b = this.indexAt(toOdo);
+    const targetLeg = this.legs[b] as RouteLeg;
+    if (a === b) return targetLeg.road.embed(targetLeg.sFrom + (toOdo - targetLeg.odoFrom), lat);
+
+    let curLat = lat;
+    let sOffset = 0;
+    if (b > a) {
+      for (let i = a + 1; i <= b; i++) {
+        const prev = this.legs[i - 1] as RouteLeg;
+        const next = this.legs[i] as RouteLeg;
+        const seamOdo = next.odoFrom;
+        const prevS = prev.sFrom + (seamOdo - prev.odoFrom) + sOffset;
+        const pt = prev.road.embed(prevS, curLat);
+        const np = next.road.pose(next.sFrom);
+        const dx = pt.x - np.x;
+        const dz = pt.z - np.z;
+        sOffset = dx * np.fx + dz * np.fz;
+        curLat = dx * np.rx + dz * np.rz;
+      }
+    } else {
+      for (let i = a; i > b; i--) {
+        const cur = this.legs[i] as RouteLeg;
+        const prev = this.legs[i - 1] as RouteLeg;
+        const seamOdo = cur.odoFrom;
+        const pt = cur.road.embed(cur.sFrom + sOffset, curLat);
+        const prevS = prev.sFrom + (seamOdo - prev.odoFrom);
+        const pp = prev.road.pose(prevS);
+        const dx = pt.x - pp.x;
+        const dz = pt.z - pp.z;
+        sOffset = dx * pp.fx + dz * pp.fz;
+        curLat = dx * pp.rx + dz * pp.rz;
+      }
+    }
+    return targetLeg.road.embed(targetLeg.sFrom + (toOdo - targetLeg.odoFrom) + sOffset, curLat);
+  }
+
   at(odo: number): RouteHit {
     const legs = this.legs;
     let leg = legs[0];

@@ -534,3 +534,42 @@ for (let biome = 0; biome < BIOMES.length; biome++) {
   assert(net.inJunction(b, hostTo + 50, 100), 'запас margin расширяет развязку');
   log('развязка как место: ok');
 }
+
+/* ---------- Горы (длинный серпантин) и плавный конец разгонной полосы ---------- */
+{
+  // В горах серпантин удлиняет путь > 240 м: divergeS и мост обязаны лежать точно на ровном участке.
+  const MOUNTAIN = biomeIndexOf('mountain');
+  const mnet = new RoadNetwork({
+    start: { x: 0, z: 0, heading: 0 },
+    biome: MOUNTAIN,
+    visits: zeros(),
+    firstDiverge: 1200,
+  });
+  const mh = mnet.firstRoad();
+  mnet.layInterchange(mh.id);
+  const mz = mnet.zonesOf(mh.id)[0]!;
+  const { diverge, ramp, crossing } = mz.laid!;
+  const pH = mh.embed(diverge.goreS, diverge.center(diverge.goreS));
+  const pR = ramp.embed(diverge.rampFrom, 0);
+  const gap = Math.hypot(pH.x - pR.x, pH.y - pR.y, pH.z - pR.z);
+  assert(gap < 0.05, `горы: зазор между ходом и съездом на клине ${gap.toFixed(3)} м`);
+  assert(Math.abs(mh.pose(mz.divergeS).heading) < 0.01, 'горы: отход развязки на прямом участке');
+  assert(crossing.clearance() >= 7.4, `горы: просвет моста ${crossing.clearance().toFixed(2)} м`);
+
+  // На конце разгонной полосы (bMergeS) правая кромка B сходится без ступеньки на всех 4 типах развязок.
+  for (let zone = 0; zone < 4; zone++) {
+    const net = new RoadNetwork({
+      start: { x: 0, z: 0, heading: 0 },
+      biome: 0,
+      visits: zeros(),
+      zone,
+      firstDiverge: 500,
+    });
+    const host = net.firstRoad();
+    net.layInterchange(host.id);
+    const { b, merge } = net.zonesOf(host.id)[0]!.laid!;
+    const step = Math.abs(b.section(merge.hostTo - 0.05).right - b.section(merge.hostTo + 0.05).right);
+    assert(step < 0.01, `зона ${zone}: ступенька в конце разгонной полосы ${step.toFixed(4)} м`);
+  }
+  log('горы и конец разгонной: ok');
+}

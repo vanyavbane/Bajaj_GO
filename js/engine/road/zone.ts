@@ -235,7 +235,9 @@ export function* planZone(spec: ZoneSpec): Steps<ZonePiece> {
     lead
   );
   // На ровном участке s и u сдвинуты на постоянную: волны удлинили путь.
-  const stretch = path.project(origin.x, origin.z, divergeAt + 40, 200).s - divergeAt;
+  // Ищем по всему куску: в горах серпантин удлиняет дорогу > 240 м, и узкое окно промахивается мимо origin.
+  const originHit = path.project(origin.x, origin.z);
+  const stretch = originHit.s - divergeAt;
   // У моста волн нет (амплитуда биома нулевая), поэтому s пролёта совпадает с u.
   const stretches = [
     { from: 0, biome },
@@ -324,6 +326,7 @@ export function layZone(
       ramp,
       rampEnd: ix.accelS,
       hostFrom: ix.bAccelS,
+      mergeFrom: ix.bAccelS + spec.accel,
       hostTo: ix.bMergeS,
       edges: draft.accel,
     }),
