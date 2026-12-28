@@ -1,35 +1,36 @@
 /**
- * Семантический маршрутизатор слайд-переходов в стиле классического PowerPoint (97–2007).
+ * Семантический маршрутизатор слайд-переходов в стиле классического PowerPoint (97–2019).
  * Каждый эффект имеет пространственный якорь и смысл, чтобы игрок интуитивно читал
  * структуру меню:
+ *   - morph      — «Трансформация» (PowerPoint Morph / FLIP): общие элементы (3D-витрина,
+ *                  панели, хлебные крошки, чипы) плавно перетекают между экранами;
  *   - box-out    — титульная рамка из центра (первый вход / возврат из заезда в хаб);
  *   - garage-up  — подъём гаражных рольставней вверх (вход в 3D-гараж);
  *   - split-out  — две створки разъезжаются от центра (витрины: магазин, экип, сезон, ачивки);
  *   - wipe-right — жёсткая шторка слева направо с кромкой-сканером (настройки, лог, авторы);
- *   - push-left  — сдвиг встык влево (углубление в подэкран / вход в реплей);
- *   - push-right — сдвиг встык вправо (возврат «Назад» с подэкрана к родителю);
+ *   - push-left  — сдвиг встык влево (вход в плеер реплея);
  *   - fall-over  — опрокидывание листа вокруг нижней грани (сброс раздела → возврат в меню).
  *
  * Чистый модуль без DOM — проверяется в Node (`transitions.check.ts`).
  */
 
 export type TransitionKind =
-  'none' | 'box-out' | 'garage-up' | 'split-out' | 'wipe-right' | 'push-left' | 'push-right' | 'fall-over';
+  'none' | 'morph' | 'box-out' | 'garage-up' | 'split-out' | 'wipe-right' | 'push-left' | 'fall-over';
 
 export type ScreenShellKind = 'main' | 'page' | 'sheet';
 
 /** Длительность каждого эффекта в мс (совпадает с CSS-анимациями .st-*). */
 export const TRANSITION_DURATION_MS: Readonly<Record<Exclude<TransitionKind, 'none'>, number>> = {
+  morph: 440,
   'box-out': 460,
   'garage-up': 440,
   'split-out': 420,
   'wipe-right': 380,
   'push-left': 360,
-  'push-right': 360,
   'fall-over': 520,
 };
 
-/** Родительские связи для навигации «вглубь / назад» (Push Left ↔ Push Right). */
+/** Родительские связи для PowerPoint «Трансформация» (Morph) между связанными экранами. */
 const PARENT_SCREEN: Readonly<Record<string, string>> = {
   customize: 'garage',
   effect: 'settings',
@@ -57,9 +58,8 @@ export function pickScreenTransition(prev: string | undefined, next: string, kin
   // Возврат в главное меню из любого полноценного раздела — опрокидывание листа вниз (Fall Over).
   if (next === 'main') return 'fall-over';
 
-  // Иерархия «родитель ↔ подэкран»: жёсткий сдвиг встык (Push Left / Push Right).
-  if (prev && PARENT_SCREEN[next] === prev) return 'push-left';
-  if (prev && PARENT_SCREEN[prev] === next) return 'push-right';
+  // Иерархия «родитель ↔ подэкран»: PowerPoint «Трансформация» (Morph) — общие элементы перетекают на месте.
+  if (prev && (PARENT_SCREEN[next] === prev || PARENT_SCREEN[prev] === next)) return 'morph';
 
   // Вход в 3D-гараж — подъём гаражных ворот вверх.
   if (next === 'garage') return 'garage-up';

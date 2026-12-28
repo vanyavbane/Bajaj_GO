@@ -1637,16 +1637,25 @@ button {
   }
 }
 
-#overlay.st-in-push-right {
-  animation: st-in-push-right 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
+/* 0. Morph (PowerPoint «Трансформация»): уходящий слайд мягко уступает место
+   трансформирующимся элементам; активные контейнеры получают тонкий контур полёта. */
+.st-morph .st-sheet {
+  animation: st-morph-out 220ms ease-out both;
 }
-@keyframes st-in-push-right {
+@keyframes st-morph-out {
   0% {
-    transform: translate3d(-100%, 0, 0);
+    opacity: 0.92;
+    transform: scale(1);
   }
   100% {
-    transform: translate3d(0, 0, 0);
+    opacity: 0;
+    transform: scale(1.015);
   }
+}
+.st-morph-anchor {
+  outline: 1px solid var(--bf-accent-line);
+  outline-offset: -1px;
+  will-change: transform, opacity;
 }
 
 /* 1. Box Out (PowerPoint «Рамка из центра»): первый вход / возврат с трассы. */
@@ -1914,14 +1923,10 @@ button {
   }
 }
 
-/* 5 & 6. Push Left / Push Right (PowerPoint «Сдвиг встык»): глубже / назад. */
+/* 5. Push Left (PowerPoint «Сдвиг влево встык»): вход в плеер реплея. */
 .st-push-left .st-sheet {
   border-right: 2px solid var(--bf-accent-line);
   animation: st-push-left 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
-}
-.st-push-right .st-sheet {
-  border-left: 2px solid var(--bf-accent-line);
-  animation: st-push-right 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
 }
 @keyframes st-push-left {
   0% {
@@ -1930,16 +1935,6 @@ button {
   }
   100% {
     transform: translate3d(-100%, 0, 0);
-    filter: brightness(0.72);
-  }
-}
-@keyframes st-push-right {
-  0% {
-    transform: translate3d(0, 0, 0);
-    filter: brightness(1);
-  }
-  100% {
-    transform: translate3d(100%, 0, 0);
     filter: brightness(0.72);
   }
 }
@@ -1986,8 +1981,7 @@ button {
     display: none;
   }
   #overlay.st-in-reveal,
-  #overlay.st-in-push-left,
-  #overlay.st-in-push-right {
+  #overlay.st-in-push-left {
     animation: none;
   }
 }

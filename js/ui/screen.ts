@@ -13,7 +13,7 @@ import { type Html, nothing, type PageOptions, page, render } from '@bajajgo/des
 import type { ScreenId } from '../game-state.d.ts';
 import { onLocaleChange, t } from '../i18n/index.js';
 import { G } from '../state.js';
-import { clearScreenTransition, playScreenTransition } from './screenTransition.js';
+import { captureMorphSnapshot, clearScreenTransition, playScreenTransition } from './screenTransition.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
 
@@ -58,17 +58,18 @@ export function goBack(): boolean {
 }
 
 export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: ShowScreenOptions = {}): void {
-  // Снимок уходящего экрана снимаем до смены состояния и до замены контента.
+  // Снимок и координаты общих якорей снимаем до смены состояния и до замены контента.
   const prev = G.currentScreen;
   const prevKind = currentKind;
   const snapshot = overlaySnapshot();
+  const morphCaptures = captureMorphSnapshot(prev, id);
   enterScreen(id, opts.onBack);
   currentKind = kind;
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   render(view, overlay);
-  playScreenTransition(prev, prevKind, id, snapshot, kind);
+  playScreenTransition(prev, prevKind, id, snapshot, kind, morphCaptures);
 }
 
 /** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */

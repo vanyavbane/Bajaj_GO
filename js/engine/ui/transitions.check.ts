@@ -12,10 +12,10 @@ assert(pickScreenTransition(undefined, 'main', 'main') === 'box-out', 'перв�
 assert(pickScreenTransition('playing', 'main', 'main') === 'box-out', 'выход из заезда — рамка из центра');
 assert(pickScreenTransition('crash', 'main', 'main') === 'box-out', 'выход после ДТП — рамка из центра');
 
-// 3. Гараж и его подэкран кастомизации.
+// 3. Гараж и его подэкран кастомизации — PowerPoint «Трансформация» (Morph).
 assert(pickScreenTransition('main', 'garage', 'page') === 'garage-up', 'вход в гараж — ворота вверх');
-assert(pickScreenTransition('garage', 'customize', 'page') === 'push-left', 'гараж → кастомизация — сдвиг влево');
-assert(pickScreenTransition('customize', 'garage', 'page') === 'push-right', 'кастомизация → гараж — сдвиг вправо');
+assert(pickScreenTransition('garage', 'customize', 'page') === 'morph', 'гараж → кастомизация — трансформация');
+assert(pickScreenTransition('customize', 'garage', 'page') === 'morph', 'кастомизация → гараж — трансформация');
 assert(pickScreenTransition('garage', 'main', 'main') === 'fall-over', 'гараж → меню — падение листа');
 
 // 4. Витрины и прогресс — створки от центра (Split Out).
@@ -28,10 +28,10 @@ for (const screen of ['shop', 'outfit', 'seasonPass', 'achievements']) {
 for (const screen of ['settings', 'changelog', 'credits']) {
   assert(pickScreenTransition('main', screen, 'page') === 'wipe-right', `вход в ${screen} — шторка слева направо`);
 }
-assert(pickScreenTransition('settings', 'effect', 'page') === 'push-left', 'настройки → эффект — сдвиг влево');
-assert(pickScreenTransition('effect', 'settings', 'page') === 'push-right', 'эффект → настройки — сдвиг вправо');
-assert(pickScreenTransition('settings', 'camsettings', 'page') === 'push-left', 'настройки → камера — сдвиг влево');
-assert(pickScreenTransition('camsettings', 'settings', 'page') === 'push-right', 'камера → настройки — сдвиг вправо');
+assert(pickScreenTransition('settings', 'effect', 'page') === 'morph', 'настройки → эффект — трансформация');
+assert(pickScreenTransition('effect', 'settings', 'page') === 'morph', 'эффект → настройки — трансформация');
+assert(pickScreenTransition('settings', 'camsettings', 'page') === 'morph', 'настройки → камера — трансформация');
+assert(pickScreenTransition('camsettings', 'settings', 'page') === 'morph', 'камера → настройки — трансформация');
 assert(pickScreenTransition('main', 'camsettings', 'page') === 'wipe-right', 'меню → камера — шторка');
 
 // 6. Реплей.
