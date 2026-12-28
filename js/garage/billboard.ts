@@ -19,8 +19,11 @@ const PANEL = {
   centerY: 1.7,
 };
 
-/** Задняя стена гаража (см. ROOM.depth = 4.8 в js/garage/room.ts). */
-const WALL_Z = -2.4;
+/** Половина глубины комнаты (ROOM.depth = 12 в js/garage/room.ts): задняя стена z = -6. */
+const ROOM_DEPTH_HALF = 6;
+
+/** Задняя стена гаража: панель приставлена строго к ней. */
+const WALL_Z = -ROOM_DEPTH_HALF;
 
 /** Идентификатор стенда в пуле AdManager (ключ размещений видео). */
 const SLOT_ID = 'garage-wall-billboard';
@@ -95,15 +98,15 @@ export function attachGarageBillboard(room: THREE.Group): void {
   const group = new THREE.Group();
   group.name = 'garageBillboard';
 
-  // Рамка: чуть больше полотна, выступает от кирпича на 2 см.
+  // Рамка: чуть больше полотна, задняя грань строго на кирпиче (запаяна в стену, без зазоров).
   const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.3, height + 0.3, 0.06), frameMaterial());
-  frame.position.set(0, centerY, WALL_Z + 0.05);
+  frame.position.set(0, centerY, WALL_Z + 0.03);
   frame.castShadow = true;
   group.add(frame);
 
-  // LED-подсветка: эмиссивная пластина, видимая кромкой вокруг полотна и подсвечивающая стену.
+  // LED-подсветка: эмиссивная пластина чуть впереди рамки, видимая кромкой вокруг полотна.
   const led = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.02), ledMaterial());
-  led.position.set(0, centerY, WALL_Z + 0.09);
+  led.position.set(0, centerY, WALL_Z + 0.07);
   group.add(led);
 
   // Полотно: map меняет refreshGarageBillboard() через AdManager.

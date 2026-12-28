@@ -709,6 +709,8 @@ button {
   color: var(--bf-text-dim);
   text-align: right;
 }
+/* Левая панель затемнена почти до непрозрачной: за ней яркий пол и LED-гараж,
+   поэтому текст/кнопки читаются только на тёмном фоне. */
 .garage-panel {
   position: relative;
   z-index: 2;
@@ -716,14 +718,24 @@ button {
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  border-right: 1px solid var(--bf-line);
-  background: color-mix(in srgb, var(--bf-surface-card) 72%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bf-surface-glass-strong);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.garage-panel .garage-section {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-inset);
 }
 .garage-panel wa-tab-group.ds-tabs {
   margin: 0;
   background: transparent;
+  --wa-color-text-normal: var(--bf-text);
+  --wa-color-text-activated: var(--bf-accent);
+}
+.garage-panel wa-tab-group.ds-tabs::part(nav) {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 .garage-panel wa-tab-panel {
   --padding: var(--sp-4) var(--ds-pad) var(--sp-6);
@@ -747,8 +759,8 @@ button {
   gap: var(--sp-3);
   padding: var(--sp-3);
   margin-bottom: var(--sp-3);
-  background: color-mix(in srgb, var(--bf-surface-card) 60%, transparent);
-  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-inset);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .garage-sto b,
 .garage-sto small {

@@ -3,17 +3,21 @@ import * as THREE from 'three';
 /**
  * Детальный реквизит гаража (верстак, стеллажи, ворота, постеры, мелочёвка).
  *
- * Координаты согласованы с js/garage/room.ts: комната ≈ 6.4 × 4.8 × 3.2 м,
+ * Координаты согласованы с js/garage/room.ts: комната 12 × 12 × 3.2 м,
  * байк стоит в центре (x = 0, z = 0, пол на y = 0).
- *   дальняя стена: z = -2.4, передняя: z = +2.4,
- *   левая стена:  x = -3.2, правая:  x = +3.2, потолок: y = 3.2.
+ *   дальняя стена: z = -6, передняя: z = +6,
+ *   левая стена:  x = -6, правая:  x = +6, потолок: y = 3.2.
+ *
+ * Реквизит приставлен строго к стенам: стены — плоскости нулевой толщины,
+ * их координата (x = ±width/2, z = ±depth/2) считается граний стены, и задняя
+ * грань каждого предмета стоит ровно на ней (зазоров 0.5–1.5 м быть не должно).
  *
  * Материалы и процедурные Canvas-текстуры кэшируются на уровне модуля (как в room.ts).
  * Повторяющиеся мелкие детали (банки, бутылки, открытки, планшеты ворот и т.п.)
  * собираются через InstancedMesh ради высокого FPS.
  */
 
-const ROOM = { width: 6.4, depth: 4.8, height: 3.2 };
+const ROOM = { width: 12, depth: 12, height: 3.2 };
 
 /** Детерминированный ГПСЧ (mulberry32): случайные числа только через js/engine/random.ts. */
 function mulberry32(seed: number): () => number {
@@ -413,7 +417,11 @@ function box(
   return mesh;
 }
 
-/** Постер в рамке: рамка + полотно с процедурной текстурой; ориентация задаётся rotY. */
+/**
+ * Постер в рамке: рамка + полотно с процедурной текстурой; ориентация задаётся rotY.
+ * Группа ставится НА ПЛОСКОСТЬ СТЕНУ: x/z, которые передаёт вызывающий код, —
+ * координата стены; задняя грань рамки лежит ровно на ней (локальный z = 0).
+ */
 function framedPoster(
   w: number,
   h: number,
@@ -426,12 +434,12 @@ function framedPoster(
   const group = new THREE.Group();
   group.position.set(x, y, z);
   group.rotation.y = rotY;
-  const frame = box(w + 0.09, h + 0.09, 0.035, frameMat(), 0, 0, 0, { cast: true });
+  const frame = box(w + 0.09, h + 0.09, 0.035, frameMat(), 0, 0, 0.0175, { cast: true });
   const art = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
     new THREE.MeshStandardMaterial({ map: texture, roughness: 0.65, metalness: 0 })
   );
-  art.position.z = 0.02;
+  art.position.z = 0.0375;
   group.add(frame, art);
   return group;
 }
@@ -461,12 +469,12 @@ function makeInstanced(
 
 /* ------------------------------ правая стена: высокий верстак ------------------------------ */
 
-/** Металлический верстак вдоль правой стены (x ≈ 3.2): столешница на высоте 2.05 м. */
+/** Металлический верстак вдоль правой стены (x = +6): столешница на высоте 2.05 м. */
 function buildRightWorkbench(group: THREE.Group): void {
   const len = 2.8; // вдоль Z
   const depth = 0.55; // вдоль X
   const topY = 2.05;
-  const cx = ROOM.width / 2 - depth / 2 - 0.03; // ≈ 2.9
+  const cx = ROOM.width / 2 - depth / 2; // задняя кромка ровно на стене (x = +6)
   const cz = -0.6;
 
   // столешница
@@ -520,13 +528,13 @@ function buildRightWorkbench(group: THREE.Group): void {
   group.add(box(0.28, 0.14, 0.18, plasticRed(), cx, topY + 0.12, cz + 0.9, { cast: true }));
   group.add(box(0.28, 0.03, 0.18, plasticBlack(), cx, topY + 0.2, cz + 0.9));
 
-  // постер на правой стене над верстаком (ближе к переднему углу)
+  // постер на правой стене над верстаком (ближе к переднему углу); группа — на плоскости стены
   group.add(
     framedPoster(
       0.75,
       1.05,
       posterTexture('poster.blue.right', 256, 384, 21, drawBluePoster),
-      ROOM.width / 2 - 0.05,
+      ROOM.width / 2,
       2.4,
       1.35,
       -Math.PI / 2
@@ -536,10 +544,11 @@ function buildRightWorkbench(group: THREE.Group): void {
 
 /* ------------------------------ дальняя стена: два стеллажа и инвентарь ------------------------------ */
 
-/** Металлический стеллаж вдоль дальней стены (z = -2.4). */
+/** Металлический стеллаж вдоль дальней стены (z = -6). */
 function buildShelfUnit(group: THREE.Group, cx: number, width: number): THREE.Group {
   const shelf = new THREE.Group();
-  shelf.position.set(cx, 0, -ROOM.depth / 2 + 0.24);
+  // задняя кромка полок (depth 0.45) ровно на стене: центр = -depth/2 + 0.225
+  shelf.position.set(cx, 0, -ROOM.depth / 2 + 0.225);
   const depth = 0.45;
   const height = 1.9;
 
@@ -599,7 +608,7 @@ function populateShelves(group: THREE.Group): void {
           bi % 2 === 0 ? cardboard() : cardboardDark(),
           cx - 0.55 + rand() * 0.3,
           tierYs[tier] + spec[1] / 2 + 0.02,
-          -ROOM.depth / 2 + 0.24,
+          -ROOM.depth / 2 + 0.225, // центр полок стеллажа (движется вместе с ним)
           {
             cast: true,
           }
@@ -648,19 +657,19 @@ function populateShelves(group: THREE.Group): void {
   group.add(tools);
 }
 
-/** Два синих постера в рамках над стеллажами на дальней стене. */
+/** Два синих постера в рамках над стеллажами на дальней стене (группа — на плоскости стены). */
 function buildBackWallPosters(group: THREE.Group): void {
   const texA = posterTexture('poster.blue.back1', 256, 384, 31, drawBluePoster);
   const texB = posterTexture('poster.blue.back2', 256, 384, 37, drawBluePoster);
-  group.add(framedPoster(0.62, 0.88, texA, -1.65, 2.5, -ROOM.depth / 2 + 0.04, 0));
-  group.add(framedPoster(0.62, 0.88, texB, 1.65, 2.5, -ROOM.depth / 2 + 0.04, 0));
+  group.add(framedPoster(0.62, 0.88, texA, -1.65, 2.5, -ROOM.depth / 2, 0));
+  group.add(framedPoster(0.62, 0.88, texB, 1.65, 2.5, -ROOM.depth / 2, 0));
 }
 
 /** Лыжи, сноуборд и палки на кронштейнах под потолком вдоль дальней стены. */
 function buildCeilingGear(group: THREE.Group): void {
   const bracketMat = steelLeg();
   const bracketY = 2.62;
-  const zWall = -ROOM.depth / 2 + 0.08;
+  const zWall = -ROOM.depth / 2 + 0.025; // кронштейн 0.05 по Z: задняя грань на стене
 
   // L-образные кронштейны
   for (const bx of [-2.85, 0.0, 2.9]) {
@@ -706,9 +715,10 @@ function buildCeilingGear(group: THREE.Group): void {
 
 /* ------------------------------ левая стена (дальний план): ворота ------------------------------ */
 
-/** Массивные чёрные секционные ворота на левой стене (x = -3.2), z ∈ [-2.35, -0.95]. */
+/** Массивные чёрные секционные ворота на левой стене (x = -6), z ∈ [-2.35, -0.95]. */
 function buildGate(group: THREE.Group): void {
-  const gateX = -ROOM.width / 2 + 0.06;
+  // планки 0.035 по X: центр = -width/2 + 0.0175, задняя грань ровно на стене
+  const gateX = -ROOM.width / 2 + 0.0175;
   const gateHeight = 2.3;
 
   // планки секций: InstancedMesh (две створки × 8 рядов)
@@ -727,29 +737,29 @@ function buildGate(group: THREE.Group): void {
   );
   group.add(slats);
 
-  // вертикальные направляющие створок и центральный стык
-  group.add(box(0.06, gateHeight, 0.06, gateMetal(), gateX, gateHeight / 2, -2.35, { cast: true }));
-  group.add(box(0.06, gateHeight, 0.06, gateMetal(), gateX, gateHeight / 2, -0.95, { cast: true }));
-  group.add(box(0.06, gateHeight, 0.05, gateMetal(), gateX, gateHeight / 2, -1.67, { cast: true }));
+  // вертикальные направляющие створок и центральный стык (те же 0.035 — заподлицо со стеной)
+  group.add(box(0.035, gateHeight, 0.06, gateMetal(), gateX, gateHeight / 2, -2.35, { cast: true }));
+  group.add(box(0.035, gateHeight, 0.06, gateMetal(), gateX, gateHeight / 2, -0.95, { cast: true }));
+  group.add(box(0.035, gateHeight, 0.05, gateMetal(), gateX, gateHeight / 2, -1.67, { cast: true }));
 
   // горизонтальные ручки-штрихи на стыке
   group.add(box(0.05, 0.03, 0.5, chrome(), gateX + 0.05, 1.1, -1.67));
 
-  // труба рядом с воротами (вертикальная + отвод вверх)
+  // труба рядом с воротами (вертикальная + отвод вверх): радиус 0.05, задняя грань на стене
   const pipeMat = steelDark();
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 10), pipeMat);
-  pipe.position.set(-3.06, 1.45, -0.78);
+  pipe.position.set(-ROOM.width / 2 + 0.05, 1.45, -0.78);
   pipe.castShadow = true;
   group.add(pipe);
   const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 10), pipeMat);
-  elbow.position.set(-3.06, 2.98, -0.66);
+  elbow.position.set(-ROOM.width / 2 + 0.05, 2.98, -0.66);
   elbow.rotation.x = Math.PI / 2;
   group.add(elbow);
-  group.add(box(0.14, 0.06, 0.14, steelDark(), -3.06, 0.03, -0.78, { recv: true }));
+  group.add(box(0.14, 0.06, 0.14, steelDark(), -ROOM.width / 2 + 0.07, 0.03, -0.78, { recv: true }));
 
-  // горизонтальный светильник над воротами
-  group.add(box(0.1, 0.06, 1.5, steelLeg(), -3.1, 2.52, -1.65, { cast: true }));
-  group.add(box(0.06, 0.02, 1.4, led(), -3.04, 2.49, -1.65));
+  // горизонтальный светильник над воротами: корпус заподлицо, LED выступает к комнате
+  group.add(box(0.1, 0.06, 1.5, steelLeg(), -ROOM.width / 2 + 0.05, 2.52, -1.65, { cast: true }));
+  group.add(box(0.06, 0.02, 1.4, led(), -ROOM.width / 2 + 0.11, 2.49, -1.65));
 }
 
 /* ------------------------------ левая стена: верстак у ворот ------------------------------ */
@@ -760,7 +770,7 @@ function buildGateWorkbench(group: THREE.Group): void {
   const depth = 0.5;
   const topY = 0.95;
   const cz = -0.35;
-  const cx = -ROOM.width / 2 + depth / 2 + 0.06;
+  const cx = -ROOM.width / 2 + depth / 2; // задняя кромка столешницы ровно на стене (x = -6)
 
   group.add(box(depth, 0.05, len, topDark(), cx, topY, cz, { cast: true, recv: true }));
 
@@ -776,9 +786,9 @@ function buildGateWorkbench(group: THREE.Group): void {
   }
   group.add(box(depth - 0.08, 0.03, len - 0.14, steelGray(), cx, 0.4, cz, { recv: true }));
 
-  // перфорированная панель с инструментами над верстаком
+  // перфорированная панель с инструментами над верстаком (толщина 0.02, заподлицо со стеной)
   const panel = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.9, 0.75), perforatedMaterial());
-  panel.position.set(-ROOM.width / 2 + 0.03, 1.75, cz);
+  panel.position.set(-ROOM.width / 2 + 0.01, 1.75, cz);
   panel.castShadow = true;
   group.add(panel);
 
@@ -786,7 +796,7 @@ function buildGateWorkbench(group: THREE.Group): void {
   const rand = mulberry32(303);
   const toolGeo = new THREE.BoxGeometry(0.02, 0.22, 0.02);
   const tools = makeInstanced(toolGeo, chrome(), 9, (dummy) => {
-    dummy.position.set(-ROOM.width / 2 + 0.08, 1.45 + rand() * 0.55, cz + (rand() - 0.5) * 0.6);
+    dummy.position.set(-ROOM.width / 2 + 0.06, 1.45 + rand() * 0.55, cz + (rand() - 0.5) * 0.6);
     dummy.rotation.set(rand() * 0.3, rand() * Math.PI, Math.PI / 2 + (rand() - 0.5) * 0.6);
     dummy.updateMatrix();
   });
@@ -808,7 +818,7 @@ function buildGateWorkbench(group: THREE.Group): void {
 
 /** Большой синий постер с ретро-автомобилем и узкая чёрная полка с открытками и мини-машинками. */
 function buildLeftMidDecor(group: THREE.Group): void {
-  const wallX = -ROOM.width / 2 + 0.05;
+  const wallX = -ROOM.width / 2; // плоскость стены: постеры и кромки полок заподлицо
 
   // ретро-постер (большой синий)
   group.add(
@@ -823,11 +833,11 @@ function buildLeftMidDecor(group: THREE.Group): void {
     )
   );
 
-  // узкая чёрная полка (над тумбой с чайником)
+  // узкая чёрная полка (над тумбой с чайником): задние кромки на стене
   const shelfY = 1.7;
   const shelfZ = 0.45;
-  group.add(box(0.18, 0.03, 0.55, plasticBlack(), wallX + 0.06, shelfY, shelfZ, { cast: true }));
-  group.add(box(0.03, 0.12, 0.55, plasticBlack(), wallX + 0.01, shelfY - 0.06, shelfZ));
+  group.add(box(0.18, 0.03, 0.55, plasticBlack(), wallX + 0.09, shelfY, shelfZ, { cast: true }));
+  group.add(box(0.03, 0.12, 0.55, plasticBlack(), wallX + 0.015, shelfY - 0.06, shelfZ));
 
   // открытки: тонкие плоскости, слегка повёрнутые — InstancedMesh
   const cardGeo = new THREE.PlaneGeometry(0.1, 0.07);
@@ -863,12 +873,12 @@ function buildKettleAndCoffee(group: THREE.Group): void {
   const counterZ = 0.4; // центр тумбы по Z
   const topY = 0.82;
 
-  // низкая тумба под розетки
-  group.add(box(0.32, topY, 0.6, plasticBlack(), wallX + 0.19, topY / 2, counterZ, { cast: true, recv: true }));
+  // низкая тумба под розетки (ширина 0.32 — задняя грань на стене)
+  group.add(box(0.32, topY, 0.6, plasticBlack(), wallX + 0.16, topY / 2, counterZ, { cast: true, recv: true }));
 
-  // розетки на стене над тумбой
-  group.add(box(0.02, 0.08, 0.08, plasticWhite(), wallX + 0.02, topY + 0.35, counterZ - 0.12));
-  group.add(box(0.02, 0.08, 0.08, plasticWhite(), wallX + 0.02, topY + 0.35, counterZ + 0.12));
+  // розетки на стене над тумбой (толщина 0.02 — заподлицо)
+  group.add(box(0.02, 0.08, 0.08, plasticWhite(), wallX + 0.01, topY + 0.35, counterZ - 0.12));
+  group.add(box(0.02, 0.08, 0.08, plasticWhite(), wallX + 0.01, topY + 0.35, counterZ + 0.12));
 
   // электрочайник: корпус + носик + ручка-дуга
   const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.24, 12), plasticBlack());
@@ -892,7 +902,7 @@ function buildKettleAndCoffee(group: THREE.Group): void {
 
 /** Оранжево-красный постер и вертикальная LED-панель рядом с ним. */
 function buildOrangePosterAndLed(group: THREE.Group): void {
-  const wallX = -ROOM.width / 2 + 0.05;
+  const wallX = -ROOM.width / 2; // плоскость стены
   group.add(
     framedPoster(
       0.4,
@@ -905,16 +915,17 @@ function buildOrangePosterAndLed(group: THREE.Group): void {
     )
   );
 
-  // вертикальная LED-панель справа от оранжевого постера
-  group.add(box(0.05, 0.75, 0.09, steelLeg(), wallX - 0.01, 1.9, 1.42));
-  group.add(box(0.02, 0.68, 0.06, led(), wallX + 0.02, 1.9, 1.42));
+  // вертикальная LED-панель справа от оранжевого постера: корпус заподлицо, LED к комнате
+  group.add(box(0.05, 0.75, 0.09, steelLeg(), wallX + 0.025, 1.9, 1.42));
+  group.add(box(0.02, 0.68, 0.06, led(), wallX + 0.065, 1.9, 1.42));
 }
 
 /* ------------------------------ левая стена (ближний план): рейка, постеры, швабра ------------------------------ */
 
 /** Чёрная рейка с крючками: рюкзак, мешок/полотенце, кепки, перчатки. */
 function buildRailAndHangings(group: THREE.Group): void {
-  const wallX = -ROOM.width / 2 + 0.04;
+  // рейка 0.04×0.04: задняя грань ровно на стене (x = -width/2)
+  const wallX = -ROOM.width / 2 + 0.02;
   const railY = 1.95;
   const railZ0 = 1.5;
   const railZ1 = 2.3;
@@ -937,8 +948,8 @@ function buildRailAndHangings(group: THREE.Group): void {
   group.add(box(0.02, 0.24, 0.02, fabricBlack(), wallX + 0.03, railY - 0.26, railZ0 + 0.03));
   group.add(box(0.02, 0.24, 0.02, fabricBlack(), wallX + 0.03, railY - 0.26, railZ0 + 0.13));
 
-  // светлый мешок/полотенце
-  group.add(box(0.18, 0.38, 0.06, fabricLight(), wallX + 0.1, railY - 0.3, railZ0 + 0.3, { cast: true }));
+  // светлый мешок/полотенце (висит на крючках, задник у рейки)
+  group.add(box(0.18, 0.38, 0.06, fabricLight(), wallX + 0.07, railY - 0.3, railZ0 + 0.3, { cast: true }));
 
   // кепки: полусфера + козырёк (две штуки, одна синяя, одна чёрная)
   const capGeo = new THREE.SphereGeometry(0.055, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -949,24 +960,25 @@ function buildRailAndHangings(group: THREE.Group): void {
   ];
   for (const [z, mat] of caps) {
     const dome = new THREE.Mesh(capGeo, mat);
-    dome.position.set(wallX + 0.12, railY - 0.16, z);
+    dome.position.set(wallX + 0.07, railY - 0.16, z);
     group.add(dome);
     const brim = new THREE.Mesh(brimGeo, mat);
-    brim.position.set(wallX + 0.16, railY - 0.165, z + 0.05);
+    brim.position.set(wallX + 0.11, railY - 0.165, z + 0.05);
     brim.rotation.z = Math.PI / 2;
     group.add(brim);
   }
 
-  // перчатки: синяя и чёрная пары висят с рейки
-  group.add(box(0.05, 0.1, 0.02, fabricBlue(), wallX + 0.1, railY - 0.24, railZ1 - 0.22));
-  group.add(box(0.05, 0.1, 0.02, fabricBlue(), wallX + 0.1, railY - 0.24, railZ1 - 0.15));
-  group.add(box(0.05, 0.1, 0.02, fabricBlack(), wallX + 0.1, railY - 0.24, railZ1 - 0.07));
-  group.add(box(0.05, 0.1, 0.02, fabricBlack(), wallX + 0.1, railY - 0.24, railZ1));
+  // перчатки: синяя и чёрная пары висят на крючках рейки
+  group.add(box(0.05, 0.1, 0.02, fabricBlue(), wallX + 0.03, railY - 0.24, railZ1 - 0.22));
+  group.add(box(0.05, 0.1, 0.02, fabricBlue(), wallX + 0.03, railY - 0.24, railZ1 - 0.15));
+  group.add(box(0.05, 0.1, 0.02, fabricBlack(), wallX + 0.03, railY - 0.24, railZ1 - 0.07));
+  group.add(box(0.05, 0.1, 0.02, fabricBlack(), wallX + 0.03, railY - 0.24, railZ1));
 }
 
 /** Зелёный и синий постеры в рамках, между ними вертикальная LED-панель и полка с инструментами/фигурками. */
 function buildNearWallDecor(group: THREE.Group): void {
-  const wallX = -ROOM.width / 2 + 0.05;
+  // wallX — плоскость стены: постеры заподлицо, LED-корпус и полка касаются стены
+  const wallX = -ROOM.width / 2;
 
   group.add(
     framedPoster(0.38, 0.52, posterTexture('poster.green', 256, 384, 71, drawGreenPoster), wallX, 2.5, 1.6, Math.PI / 2)
@@ -983,11 +995,11 @@ function buildNearWallDecor(group: THREE.Group): void {
     )
   );
 
-  // вертикальная LED-панель между постерами
-  group.add(box(0.05, 0.55, 0.09, steelLeg(), wallX - 0.01, 2.45, 1.825));
-  group.add(box(0.02, 0.5, 0.06, led(), wallX + 0.02, 2.45, 1.825));
+  // вертикальная LED-панель между постерами: корпус заподлицо, LED к комнате
+  group.add(box(0.05, 0.55, 0.09, steelLeg(), wallX + 0.025, 2.45, 1.825));
+  group.add(box(0.02, 0.5, 0.06, led(), wallX + 0.04, 2.45, 1.825));
 
-  // полка с инструментами и фигурками
+  // полка с инструментами и фигурками: задние кромки на стене
   const shelfY = 1.35;
   const shelfZ = 1.85;
   group.add(box(0.22, 0.03, 0.5, plasticBlack(), wallX + 0.11, shelfY, shelfZ, { cast: true }));
@@ -1013,20 +1025,22 @@ function buildNearWallDecor(group: THREE.Group): void {
   });
 }
 
-/** Швабра с фиолетово-чёрной насадкой в углу у пола. */
+/** Швабра с фиолетово-чёрной насадкой: прислонена к левой стене у пола. */
 function buildMop(group: THREE.Group): void {
+  // наклон к стене rot.z = 0.15, длина 1.1: верх рукояти смещён на -sin(0.15)*0.55 ≈ -0.082,
+  // поэтому центр рукояти = -width/2 + 0.082 — верх упирается в стену
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.1, 8), chrome());
-  handle.position.set(-2.95, 0.55, 2.2);
+  handle.position.set(-ROOM.width / 2 + 0.082, 0.55, 2.2);
   handle.rotation.z = 0.15; // наклон к стене
   handle.rotation.x = -0.1; // наклон к углу
   handle.castShadow = true;
   group.add(handle);
 
-  // насадка: фиолетовая основа + чёрные полоски
-  group.add(box(0.3, 0.05, 0.14, purple(), -2.88, 0.04, 2.14, { cast: true, recv: true }));
+  // насадка: фиолетовая основа + чёрные полоски у нижнего конца рукояти
+  group.add(box(0.3, 0.05, 0.14, purple(), -ROOM.width / 2 + 0.32, 0.04, 2.14, { cast: true, recv: true }));
   const stripGeo = new THREE.BoxGeometry(0.28, 0.012, 0.03);
   const strips = makeInstanced(stripGeo, fabricBlack(), 4, (dummy, index) => {
-    dummy.position.set(-2.88, 0.072, 2.08 + index * 0.045);
+    dummy.position.set(-ROOM.width / 2 + 0.32, 0.072, 2.08 + index * 0.045);
     dummy.rotation.set(0, 0.15, 0);
     dummy.updateMatrix();
   });
