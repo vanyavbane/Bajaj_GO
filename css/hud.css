@@ -381,8 +381,8 @@
 }
 .eco-wear {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
   padding-top: 7px;
   border-top: 1px solid var(--bf-line);
 }

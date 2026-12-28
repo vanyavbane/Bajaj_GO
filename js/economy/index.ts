@@ -84,8 +84,8 @@ export function updateEcoHud(now: number): void {
   for (const p of WEAR_PARTS) {
     const left = wearLeftPct(p);
     if (left < 45) wearWarn = true;
-    const val = $(`wear-${p}-val`);
-    const bar = $(`wear-${p}-bar`);
+    const val = document.getElementById(`wear-${p}-val`);
+    const bar = document.getElementById(`wear-${p}-bar`);
     if (val) val.textContent = `${Math.round(left)}%`;
     if (bar) {
       bar.style.width = `${Math.max(2, left).toFixed(0)}%`;
