@@ -3,13 +3,16 @@ import * as THREE from 'three';
 /**
  * Гараж — базовая коробка вокруг центра координат (там стоит байк, пол на y = 0).
  * Масштаб подогнан под витрину (js/shopPreview.ts): байк ≈ 2.2 × 0.9 × 1.2 м,
- * пьедестал радиусом ≈ 1.5 м, поэтому комната ≈ 6.4 × 4.8 × 3.2 м.
+ * камера витрины на расстоянии ≈ 4.8 м от центра и вращается вместе с комнатой
+ * на 360°. Чтобы ни один объект у стен не попал между камерой и байком,
+ * расстояние от центра (0, 0, 0) до стен и декора строго больше 4.8 м:
+ * полуины 6 м, комната ≈ 12 × 12 × 3.2 м.
  * Материалы и процедурные Canvas-текстуры кэшируются на уровне модуля.
  */
 
 const ROOM = {
-  width: 6.4,
-  depth: 4.8,
+  width: 12,
+  depth: 12,
   height: 3.2,
 };
 
@@ -248,7 +251,9 @@ function addFloor(group: THREE.Group): void {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // центральная тёмная полоса из прямоугольных секций под мотоциклом (вдоль X)
+  // центральная тёмная полоса из прямоугольных секций: строго по центру (0, 0),
+  // вдоль продольной оси мотоцикла (X — байк стоит длиной по X, см. js/shopPreview.ts).
+  // Байк ≈ 2.2 × 0.9 м — запас по длине 5.6 м и по ширине 1.6 м.
   const sections = 6;
   const stripWidth = 1.6;
   const totalLength = 5.6;
@@ -322,8 +327,8 @@ function addCeilingFixtures(group: THREE.Group): void {
   const led = ledMaterial();
   const housingGeometry = new THREE.BoxGeometry(0.14, 0.06, 2.3);
   const panelGeometry = new THREE.BoxGeometry(0.1, 0.012, 2.2);
-  const rows = [-1.2, 1.2];
-  const columns = [-2.1, 0, 2.1];
+  const rows = [-3, 3];
+  const columns = [-3.6, 0, 3.6];
   for (const z of rows) {
     for (const x of columns) {
       const housing = new THREE.Mesh(housingGeometry, housingMaterial());
@@ -340,13 +345,14 @@ function addCeilingFixtures(group: THREE.Group): void {
   }
 }
 
-/** Вертикальные узкие настенные LED-панели на боковых стенах. */
+/** Вертикальные узкие настенные LED-панели на боковых стенах (разведены вдоль новых стен). */
 function addWallLeds(group: THREE.Group): void {
-  const { width } = ROOM;
+  const { width, depth } = ROOM;
   const led = ledMaterial();
   const panelGeometry = new THREE.BoxGeometry(0.05, 1.7, 0.1);
+  const zs = [-depth / 3, 0, depth / 3];
   for (const sx of [-1, 1]) {
-    for (const z of [-1.4, 0, 1.4]) {
+    for (const z of zs) {
       const panel = new THREE.Mesh(panelGeometry, led);
       panel.position.set(sx * (width / 2 - 0.03), 1.5, z);
       group.add(panel);
