@@ -20,8 +20,12 @@ import { tuningCatalog } from '../catalogData.js';
 import { WEAR_ICONS, WEAR_LABELS, WEAR_PARTS, type WearPart } from '../economy/catalog.js';
 import { rubles } from '../engine/economy/money.js';
 import {
+  applyLootToUpgrade,
   canSelfRepair,
   canStoRepair,
+  getBestStashLootForUpgrade,
+  getLootCount,
+  getLootTotal,
   getRepairParts,
   repairOperationParts,
   selfRepair,
@@ -33,19 +37,25 @@ import {
 import { t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
 import { openShopPreview, setPreviewBike } from '../shopPreview.js';
+import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
+import { stashBody } from './garageStash.js';
 import { registerScreenRedraw, showPage } from './screen.js';
 
-type GarageTab = 'repair' | 'tuning' | 'customize';
+type GarageTab = 'repair' | 'tuning' | 'stash' | 'customize';
 
 let activeTab: GarageTab = 'repair';
 let message = '';
 
-const tabItems = (): [GarageTab, string][] => [
-  ['repair', t('garageRepair')],
-  ['tuning', t('garageTuning')],
-  ['customize', t('garageCustomize')],
-];
+const tabItems = (): [GarageTab, string][] => {
+  const lootTotal = getLootTotal();
+  return [
+    ['repair', t('garageRepair')],
+    ['tuning', t('garageTuning')],
+    ['stash', lootTotal > 0 ? t('garageStashCount', { n: lootTotal }) : t('garageStash')],
+    ['customize', t('garageCustomize')],
+  ];
+};
 
 /** Техническое состояние и запас запчастей — в шапке вкладки ремонта. */
 function repairBody(redraw: () => void): Html {
@@ -104,34 +114,60 @@ function repairBody(redraw: () => void): Html {
   </div>`;
 }
 
-/** Счётчики покупок и установка улучшений. */
+/** Счётчики покупок, вложение найденных запчастей и установка улучшений. */
 function tuningBody(bikeId: string, redraw: () => void): Html {
+  const bike = selectedBike();
   const rows = tuningCatalog.map((upg) => {
     const purchased = getUpgradePurchased(bikeId, upg.id);
     const installed = getUpgradeInstalledCount(bikeId, upg.id);
     const ready = canInstallUpgrade(bikeId, upg);
+    const stashLoot = !ready ? getBestStashLootForUpgrade(bikeId, upg.id) : null;
+    const hint = stashLoot
+      ? `${t(upg.desc)} · ${t('garageTuningStashHint', { item: t(stashLoot.nameKey), n: getLootCount(stashLoot.id) })}`
+      : t(upg.desc);
+    const action = ready
+      ? button({
+          variant: 'compact',
+          label: t('stopInstall'),
+          silent: true,
+          onClick: () => {
+            if (!installUpgrade(bike, upg).ok) return;
+            playSfx('repair');
+            syncVehicleAndCameraVisibility(true);
+            setPreviewBike(bikeId);
+            openShopPreview(bikeId);
+            message = t('stopPartInstalled', { name: t(upg.name) });
+            redraw();
+          },
+        })
+      : stashLoot
+        ? button({
+            variant: 'compact',
+            label: t('garageApplyLoot', { n: stashLoot.tuningProgress }),
+            silent: true,
+            onClick: () => {
+              const added = applyLootToUpgrade(bike, upg, stashLoot.id);
+              if (!added) return;
+              playSfx('purchase');
+              message = t('garageLootApplied', { item: t(stashLoot.nameKey), upg: t(upg.name), n: added });
+              redraw();
+            },
+          })
+        : button({
+            variant: 'compact',
+            label: t('stopInstall'),
+            disabled: true,
+            silent: true,
+            onClick: () => {},
+          });
     return actionRow({
       on: installed > 0,
       icon: upg.icon,
       title: t(upg.name),
       sub: t('garageBuyCounter', { a: purchased, b: upg.neededCount }),
-      hint: t(upg.desc),
+      hint,
       side: installed > 0 ? tag(t('garageInstalledCount', { n: installed }), 'good') : tag(t('garageBuyNote')),
-      action: button({
-        variant: 'compact',
-        label: t('stopInstall'),
-        disabled: !ready,
-        silent: true,
-        onClick: () => {
-          if (!installUpgrade(selectedBike(), upg).ok) return;
-          playSfx('repair');
-          syncVehicleAndCameraVisibility(true);
-          setPreviewBike(bikeId);
-          openShopPreview(bikeId);
-          message = t('stopPartInstalled', { name: t(upg.name) });
-          redraw();
-        },
-      }),
+      action,
     });
   });
 
@@ -174,6 +210,18 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
   const bodies: Record<Exclude<GarageTab, 'customize'>, Html> = {
     repair: repairBody(redraw),
     tuning: tuningBody(bike.id, redraw),
+    stash: stashBody({
+      message,
+      setMessage: (msg) => {
+        message = msg;
+      },
+      openTuning: () => {
+        activeTab = 'tuning';
+        message = '';
+        redraw();
+      },
+      redraw,
+    }),
   };
 
   showPage('garage', {
@@ -181,7 +229,8 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
     onBack: leave,
     pad: false,
     className: 'garage-page',
-    aside: html`<span class="ds-chip"><span>${t('garageParts')}</span><b>${getRepairParts()}</b></span>`,
+    aside: html`<span class="ds-chip"><span>${t('garageParts')}</span><b>${getRepairParts()}</b></span>
+      <span class="ds-chip"><b>${rubles(G.bankPoints)}</b></span>`,
     body: html`<div class="garage-grid">
       <div class="garage-stage">
         <div id="shop-preview" role="img" aria-label=${t('shopPreviewAria', { name: bikeName(bike) })}></div>

@@ -761,6 +761,108 @@ button {
 .garage-note {
   margin: 0 0 var(--sp-3);
 }
+.stash-bulk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-card);
+}
+.stash-bulk-info b,
+.stash-bulk-info small {
+  display: block;
+}
+.stash-bulk-info small {
+  color: var(--bf-text-dim);
+  font-size: var(--t-small);
+}
+.stash-bulk-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.stash-group {
+  margin-bottom: var(--sp-3);
+}
+.stash-group:last-child {
+  margin-bottom: 0;
+}
+.stash-group-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--t-caption);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--bf-text-dim);
+}
+.stash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.stash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--bf-line-soft);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-subtle);
+}
+.stash-card.is-rare {
+  border-color: var(--bf-signal-line);
+  background: var(--bf-signal-dim);
+}
+.stash-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.stash-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.stash-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--bf-accent);
+}
+.stash-card.is-rare .stash-ico {
+  color: var(--bf-signal);
+}
+.stash-title b {
+  display: block;
+  font-size: var(--t-body);
+  color: var(--bf-text);
+  line-height: 1.2;
+}
+.stash-title small {
+  display: block;
+  font-size: var(--t-small);
+  color: var(--bf-text-dim);
+  line-height: 1.25;
+}
+.stash-qty {
+  color: var(--bf-accent);
+  font-variant-numeric: tabular-nums;
+}
+.stash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
 
 /* ---------- Кастомизация ---------- */
 .customize-grid {

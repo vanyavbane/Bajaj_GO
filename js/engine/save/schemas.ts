@@ -56,6 +56,12 @@ export const BikeTuning = v.record(
 /** Универсальные ремонтные запчасти в общем запасе игрока. */
 export const RepairParts: v.GenericSchema<unknown, number> = v.fallback(v.optional(meters, 0), 0);
 
+/** Склад дорожного хлама и запчастей по семействам мотоциклов: id предмета → количество. */
+export const LootStash: v.GenericSchema<unknown, Record<string, number>> = v.record(
+  v.string(),
+  v.fallback(v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)), 0), 0)
+);
+
 /** Пробег по id мотоцикла, метры. */
 export const Mileage: v.GenericSchema<unknown, Record<string, number>> = v.record(v.string(), meters);
 

@@ -13,7 +13,7 @@ import { exitPool, updateExitSign } from '../economy/stops/models.js';
 import { type ReplayPose, slerpPoseInto } from '../engine/replay/interp.js';
 import { pedestrians, swingLegs } from '../pedestrians.js';
 import { repairModel } from '../repair/site.js';
-import { sparePartNode } from '../spareParts/index.js';
+import { sparePartNodes } from '../spareParts/index.js';
 import { megaNodes, rampsPool } from '../structures.js';
 import { thrownMeshes } from '../traffic/thrownPool.js';
 
@@ -31,17 +31,21 @@ let known: THREE.Object3D[] | null = null;
 
 /** Все объекты по порядку. Пулы не растут, поэтому номер в списке постоянный. */
 function nodes(): THREE.Object3D[] {
-  known ??= [
-    ...rampsPool.map((ramp) => ramp.mesh),
-    ...megaNodes(),
-    ...exitPool.flatMap((stop) => [stop.group, stop.marker]),
-    repairModel().group,
-    repairModel().near,
-    sparePartNode(),
-    ...pedestrians.map((ped) => ped.group),
-    ...thrownMeshes(),
-    ambulanceModel().root,
-  ];
+  if (!known) {
+    const [firstPart, ...extraParts] = sparePartNodes();
+    known = [
+      ...rampsPool.map((ramp) => ramp.mesh),
+      ...megaNodes(),
+      ...exitPool.flatMap((stop) => [stop.group, stop.marker]),
+      repairModel().group,
+      repairModel().near,
+      firstPart,
+      ...pedestrians.map((ped) => ped.group),
+      ...thrownMeshes(),
+      ambulanceModel().root,
+      ...extraParts,
+    ];
+  }
   return known;
 }
 

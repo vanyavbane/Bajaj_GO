@@ -1,11 +1,17 @@
 /** Проверки схем сохранений и миграций — без браузера. */
 import { assert } from '../check.ts';
 import { CURRENT_SAVE_VERSION, type Migration, migrateSave, SAVE_VERSION_KEY, type SaveStore } from './migrations.ts';
-import { BikeTuning, CustomizationSave, checkSave, Order, OwnedBikes, Wear } from './schemas.ts';
+import { BikeTuning, CustomizationSave, checkSave, LootStash, Order, OwnedBikes, Wear } from './schemas.ts';
 
 // Схемы: хорошие данные проходят, битые — нет, умолчания подставляются.
 assert(checkSave(OwnedBikes, ['boxer100es', 'ns125']).ok, 'список мотоциклов проходит');
 assert(!checkSave(OwnedBikes, 'boxer100es').ok, 'строка вместо списка не проходит');
+
+const stash = checkSave(LootStash, { scrap_bolt: 3, part_boxer: -1, rare_dominar_brakes: 'bad' });
+assert(
+  stash.ok && stash.value.scrap_bolt === 3 && stash.value.part_boxer === 0 && stash.value.rare_dominar_brakes === 0,
+  'склад лута: валидные числа проходят, битые обнуляются'
+);
 
 const tuning = checkSave(BikeTuning, { ns125: { purchased: { nulevik: 1 } } });
 assert(tuning.ok && Object.keys(tuning.value.ns125.installed).length === 0, 'тюнинг: недостающий список — пустой');

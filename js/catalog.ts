@@ -79,6 +79,17 @@ export function purchaseUpgrade(
   return { ok: true, free };
 }
 
+/** Добавляет прогресс к счётчику покупок улучшения (например, из найденных на трассе запчастей). */
+export function addUpgradeProgress(bike: BikeStats, upg: TuningUpgrade, amount: number): boolean {
+  if (!(amount > 0)) return false;
+  const rec = getBikeTuningRecord(bike.id);
+  const cur = rec.purchased[upg.id] ?? 0;
+  if (cur >= upg.neededCount) return false;
+  rec.purchased[upg.id] = Math.min(upg.neededCount, cur + amount);
+  saveGarage();
+  return true;
+}
+
 /** Установка улучшения в гараже: расходует все накопленные покупки и сбрасывает счётчик. */
 export function installUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean } {
   const rec = getBikeTuningRecord(bike.id);

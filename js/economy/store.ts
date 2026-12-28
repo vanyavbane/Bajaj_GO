@@ -6,14 +6,21 @@
  * Топливо и limpMode лежат на G: их читает цикл заезда.
  * ========================================================================= */
 
-import { selectedBike } from '../catalog.js';
+import { addUpgradeProgress, selectedBike } from '../catalog.js';
 import type { DeliveryOrder } from '../engine/economy/orders.js';
 import { clamp } from '../engine/math.js';
-import { Order, RepairParts, Wear } from '../engine/save/schemas.js';
-import type { EffectiveStats } from '../game-state.d.ts';
+import { LootStash, Order, RepairParts, Wear } from '../engine/save/schemas.js';
+import {
+  bestStashLootForUpgrade,
+  LOOT_CATALOG,
+  type LootItemDef,
+  lootItemById,
+  lootMatchesUpgrade,
+} from '../engine/world/loot.js';
+import type { BikeStats, EffectiveStats, TuningUpgrade } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
-import { pay } from '../wallet.js';
+import { earn, pay } from '../wallet.js';
 import {
   FUEL_RANGE_M,
   REPAIR_PART_COST,
@@ -35,8 +42,10 @@ function readStoredNumber(key: string, fallback: number): number {
 export interface EconomyState {
   wear: Record<WearPart, number>;
   order: DeliveryOrder | null;
-  /** Универсальные ремонтные запчасти, собранные на трассе. */
+  /** Универсальные ремонтные запчасти, собранные на трассе или разобранные из хлама. */
   repairParts: number;
+  /** Склад найденных на трассе деталей и хлама: id предмета → количество. */
+  loot: Record<string, number>;
 }
 
 /**
@@ -48,6 +57,7 @@ export const eco: EconomyState = {
   wear: { pads: 0, oil: 0, plugs: 0, filter: 0 },
   order: null,
   repairParts: 0,
+  loot: {},
 };
 
 /** Читает сохранение. Битые записи не роняют игру: детали новые, заказа нет. */
@@ -56,6 +66,11 @@ export function loadEco(): void {
   const w = readSave('bajajGO_wear', Wear, { pads: 0, oil: 0, plugs: 0, filter: 0 });
   for (const p of WEAR_PARTS) eco.wear[p] = clamp(w[p], 0, WEAR_LIMITS[p] * WEAR_CAP);
   eco.repairParts = readSave('bajajGO_repairParts', RepairParts, 0);
+  const savedLoot = readSave('bajajGO_loot', LootStash, {});
+  eco.loot = {};
+  for (const [id, count] of Object.entries(savedLoot)) {
+    if (count > 0 && lootItemById(id)) eco.loot[id] = Math.floor(count);
+  }
 
   G.limpMode = readStorage('bajajGO_limp') === '1';
   const o = readSave('bajajGO_order', Order, null);
@@ -71,6 +86,7 @@ export function saveEco(): void {
     filter: Math.round(eco.wear.filter),
   });
   writeStorage('bajajGO_repairParts', String(eco.repairParts));
+  writeJsonStorage('bajajGO_loot', eco.loot);
   writeStorage('bajajGO_limp', G.limpMode ? '1' : '0');
   const order = eco.order;
   if (order) {
@@ -154,10 +170,103 @@ export function getRepairParts(): number {
   return eco.repairParts;
 }
 
-/** Добавляет запчасти (подбор на трассе) и сохраняет запас. */
-export function addRepairParts(count = 1): void {
-  eco.repairParts = Math.max(0, eco.repairParts + count);
+/** Количество конкретного предмета на складе. */
+export function getLootCount(itemId: string): number {
+  return eco.loot[itemId] ?? 0;
+}
+
+/** Общее число предметов (хлама и деталей) на складе гаража. */
+export function getLootTotal(): number {
+  let total = 0;
+  for (const count of Object.values(eco.loot)) total += count;
+  return total;
+}
+
+/** Добавляет найденный предмет на склад гаража и сохраняет состояние. */
+export function addLootItem(itemId: string, count = 1): void {
+  if (!(count > 0) || !lootItemById(itemId)) return;
+  eco.loot[itemId] = (eco.loot[itemId] ?? 0) + Math.floor(count);
   saveEco();
+}
+
+function consumeLootItem(itemId: string, count = 1): boolean {
+  const cur = eco.loot[itemId] ?? 0;
+  if (cur < count) return false;
+  const next = cur - count;
+  if (next > 0) eco.loot[itemId] = next;
+  else delete eco.loot[itemId];
+  return true;
+}
+
+/** Разбирает одну деталь/единицу хлама на универсальные ремдетали. Возвращает число полученных запчастей. */
+export function dismantleLootItem(itemId: string): number {
+  const item = lootItemById(itemId);
+  if (!item || !consumeLootItem(itemId, 1)) return 0;
+  eco.repairParts += item.repairParts;
+  saveEco();
+  return item.repairParts;
+}
+
+/** Продаёт одну единицу лута за рубли. Возвращает выручку в ₽. */
+export function sellLootItem(itemId: string): number {
+  const item = lootItemById(itemId);
+  if (!item || !consumeLootItem(itemId, 1)) return 0;
+  earn(item.sellPrice);
+  saveEco();
+  return item.sellPrice;
+}
+
+/** Списывает весь универсальный хлам (`scrap`) со склада и возвращает суммарные показатели. */
+function drainScrap(): { items: number; parts: number; rubles: number } {
+  let items = 0;
+  let parts = 0;
+  let totalRubles = 0;
+  for (const def of LOOT_CATALOG) {
+    if (def.tier !== 'scrap') continue;
+    const count = eco.loot[def.id] ?? 0;
+    if (count <= 0) continue;
+    items += count;
+    parts += count * def.repairParts;
+    totalRubles += count * def.sellPrice;
+    delete eco.loot[def.id];
+  }
+  return { items, parts, rubles: totalRubles };
+}
+
+/** Разбирает весь универсальный хлам (`scrap`) на ремдетали одним нажатием. */
+export function dismantleAllScrap(): { items: number; parts: number } {
+  const { items, parts } = drainScrap();
+  if (items > 0) {
+    eco.repairParts += parts;
+    saveEco();
+  }
+  return { items, parts };
+}
+
+/** Продаёт весь универсальный хлам (`scrap`) за рубли одним нажатием. */
+export function sellAllScrap(): { items: number; rubles: number } {
+  const { items, rubles: totalRubles } = drainScrap();
+  if (items > 0) {
+    earn(totalRubles);
+    saveEco();
+  }
+  return { items, rubles: totalRubles };
+}
+
+/** Подбирает лучшую доступную деталь со склада для указанного мотоцикла и улучшения. */
+export function getBestStashLootForUpgrade(bikeId: string, upgradeId: string): LootItemDef | null {
+  return bestStashLootForUpgrade(eco.loot, bikeId, upgradeId);
+}
+
+/** Вкладывает деталь со склада в прогресс улучшения мотоцикла. Возвращает прибавку шагов (0 — отказ). */
+export function applyLootToUpgrade(bike: BikeStats, upg: TuningUpgrade, itemId: string): number {
+  const item = lootItemById(itemId);
+  if (!item || !lootMatchesUpgrade(item, bike.id, upg.id)) return 0;
+  if ((eco.loot[itemId] ?? 0) <= 0) return 0;
+  if (!addUpgradeProgress(bike, upg, item.tuningProgress)) return 0;
+  consumeLootItem(itemId, 1);
+  saveEco();
+  return item.tuningProgress;
 }
 
 /** Техническое состояние мотоцикла, 0–100%: средняя «свежесть» четырёх деталей. */
