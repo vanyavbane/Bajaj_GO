@@ -18,7 +18,7 @@ import {
 import { junctionView } from './biomeState.js';
 import { fogEnabled, fogRangeScale } from './render/graphicsState.js';
 import { setPlayerInTunnel } from './roads/roof.js';
-import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome } from './sky.js';
+import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome, updateSkyVisuals } from './sky.js';
 import { megaStructures } from './structures.js';
 
 export let todIsNight: boolean;
@@ -462,6 +462,8 @@ export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): Atmos
   const hidden = clamp((roof - 0.2) / 0.5, 0, 1) >= 0.98;
   skyDome.position.set(x, 0, z);
   moveSunAndMoon(x, z, hidden);
+  // Купол и светила читают уже готовые позиции: звёзды, ореол, цвета дисков.
+  updateSkyVisuals(smGlow);
   moveClouds(dt, focus.s, x, z, storm, hidden);
   return atmosphereSnapshot;
 }
