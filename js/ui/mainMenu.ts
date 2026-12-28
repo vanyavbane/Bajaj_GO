@@ -36,6 +36,7 @@ import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { renderChangelog } from './changelogScreen.js';
 import { renderCredits } from './creditsScreen.js';
+import { renderGarage } from './garage.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { openReplay } from './replayScreen.js';
 import { startGame } from './run.js';
@@ -146,10 +147,16 @@ export function renderMainMenu(): void {
     hubScreen({
       start: hubStart({ id: 'mm-start', label: t('startRun'), sub: biomeRouteText(), onClick: startGame }),
       items: [
-        hubItem({ id: 'mm-outfit', index: 1, label: t('outfit'), onClick: () => renderOutfit(renderMainMenu) }),
+        hubItem({
+          id: 'mm-garage',
+          index: 1,
+          label: t('garage'),
+          onClick: () => renderGarage(renderMainMenu),
+        }),
+        hubItem({ id: 'mm-outfit', index: 2, label: t('outfit'), onClick: () => renderOutfit(renderMainMenu) }),
         hubItem({
           id: 'mm-replay',
-          index: 2,
+          index: 3,
           label: t('replay'),
           meta:
             listSavedReplays().length > 0
@@ -170,14 +177,14 @@ export function renderMainMenu(): void {
         }),
         hubItem({
           id: 'mm-achievements',
-          index: 3,
+          index: 4,
           label: t('achievements'),
           meta: `${openAchievements()} / ${ACHIEVEMENTS.length}`,
           onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({
           id: 'mm-settings',
-          index: 4,
+          index: 5,
           label: t('settings'),
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),

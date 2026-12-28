@@ -106,6 +106,7 @@ button {
 /* Две колонки на всю высоту: список и витрина. На узком экране витрина сверху. */
 .outfit-body,
 .shop-grid,
+.garage-grid,
 .customize-grid {
   display: grid;
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
@@ -114,12 +115,14 @@ button {
 }
 .outfit-left,
 .shop-list,
+.garage-stage,
 .customize-stage {
   border-right: 1px solid var(--bf-line);
 }
 .outfit-left,
 .shop-list,
 .shop-side,
+.garage-panel,
 .customize-panel {
   min-height: 0;
   overflow-y: auto;
@@ -155,6 +158,14 @@ button {
   .outfit-right,
   .shop-side {
     padding: var(--sp-3) var(--ds-pad);
+  }
+  .garage-grid {
+    display: block;
+    height: min(72vh, 100%);
+    min-height: 420px;
+  }
+  .garage-panel {
+    width: min(420px, 92vw);
   }
 }
 
@@ -633,6 +644,104 @@ button {
   align-items: center;
   justify-content: flex-end;
   gap: var(--sp-3);
+}
+
+/* ---------- Гараж игрока ---------- */
+.garage-grid {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.garage-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 0;
+  background: var(--bf-stage-bg);
+}
+.garage-stage #shop-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.garage-stage-note {
+  position: absolute;
+  right: var(--sp-4);
+  bottom: var(--sp-3);
+  z-index: 2;
+  margin: 0;
+  font-size: var(--t-small);
+  color: var(--bf-text-dim);
+  text-align: right;
+}
+/* Левая панель затемнена почти до непрозрачной: за ней яркий пол и LED-гараж,
+   поэтому текст/кнопки читаются только на тёмном фоне. */
+.garage-panel {
+  position: relative;
+  z-index: 2;
+  width: min(460px, 100%);
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--bf-line);
+  background: var(--bf-surface-glass-strong);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.garage-panel .garage-section {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-inset);
+}
+.garage-panel wa-tab-group.ds-tabs {
+  margin: 0;
+  background: transparent;
+  --wa-color-text-normal: var(--bf-text);
+  --wa-color-text-activated: var(--bf-accent);
+}
+.garage-panel wa-tab-group.ds-tabs::part(nav) {
+  border-bottom: 1px solid var(--bf-line);
+}
+.garage-panel wa-tab-panel {
+  --padding: var(--sp-4) var(--ds-pad) var(--sp-6);
+}
+.garage-condition {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--t-title);
+  color: var(--bf-text);
+}
+.garage-msg {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bf-accent-dim);
+  border-left: 2px solid var(--bf-accent);
+  color: var(--bf-accent);
+}
+.garage-sto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  background: var(--bf-surface-inset);
+  border: 1px solid var(--bf-line);
+}
+.garage-sto b,
+.garage-sto small {
+  display: block;
+}
+.garage-sto small,
+.garage-note {
+  color: var(--bf-text-dim);
+  font-size: var(--t-small);
+}
+.garage-note {
+  margin: 0 0 var(--sp-3);
 }
 
 /* ---------- Кастомизация ---------- */

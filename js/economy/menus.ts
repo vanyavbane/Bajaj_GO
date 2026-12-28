@@ -12,11 +12,10 @@ import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import {
   getBikeEffectiveStats,
   getUpgradePrice,
+  getUpgradePurchased,
   hasUpgradeInstalled,
-  hasUpgradeOwned,
   purchaseUpgrade,
   selectedBike,
-  toggleUpgrade,
 } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { releaseAll } from '../controls/held.js';
@@ -238,28 +237,36 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
 
   const rows = tuningCatalog.map((upg) => {
     const price = getUpgradePrice(bike, upg);
+    const purchased = getUpgradePurchased(bike.id, upg.id);
     const installed = hasUpgradeInstalled(bike.id, upg.id);
-    const owned = hasUpgradeOwned(bike.id, upg.id);
-    const act = (label: string, onClick: () => void, disabled = false) =>
-      button({ variant: 'compact', label, disabled, silent: true, onClick });
-    const buy = () => buyUpgrade(bike, upg);
-    const toggle = () => switchUpgrade(bike, upg);
-    const [side, action] = installed
-      ? [tag(t('stopInstalled'), 'good'), act(t('stopRemovePart'), toggle)]
-      : owned
-        ? [tag(t('stopOwned')), act(t('stopInstall'), toggle)]
-        : freeTokens > 0
-          ? [tag(t('stopToken'), 'good'), act(t('stopFree'), buy)]
-          : [
-              tag(rubles(price), G.bankPoints >= price ? 'warm' : 'plain'),
-              act(t('stopBuyShort'), buy, G.bankPoints < price),
-            ];
+    const ready = purchased >= upg.neededCount;
+    const side = ready
+      ? tag(t('garageInstallReady'), 'good')
+      : installed
+        ? tag(t('stopInstalled'), 'good')
+        : tag(t('garageBuyCounter', { a: purchased, b: upg.neededCount }));
+    const action =
+      freeTokens > 0
+        ? button({
+            variant: 'compact',
+            label: t('stopFree'),
+            disabled: ready,
+            silent: true,
+            onClick: () => buyUpgrade(bike, upg),
+          })
+        : button({
+            variant: 'compact',
+            label: t('stopBuyShort'),
+            disabled: ready || G.bankPoints < price,
+            silent: true,
+            onClick: () => buyUpgrade(bike, upg),
+          });
     return actionRow({
       on: installed,
       icon: upg.icon,
       title: t(upg.name),
-      sub: upgradeEffect(upg),
-      hint: t(upg.desc),
+      sub: `${upgradeEffect(upg)} · ${rubles(price)}`,
+      hint: ready ? t('garageInstallHint') : t(upg.desc),
       side,
       action,
     });
@@ -300,13 +307,6 @@ function buyUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
   }
   playSfx('purchase');
   syncVehicleAndCameraVisibility(true);
-  renderStopTuning(t(bought.free ? 'stopInstalledFree' : 'stopBoughtAndInstalled', { name: t(upg.name) }));
-}
-
-function switchUpgrade(bike: BikeStats, upg: TuningUpgrade): void {
-  const toggled = toggleUpgrade(bike, upg);
-  if (!toggled.ok) return;
-  playSfx('purchase');
-  syncVehicleAndCameraVisibility(true);
-  renderStopTuning(t(toggled.installed ? 'stopPartInstalled' : 'stopPartRemoved', { name: t(upg.name) }));
+  const count = getUpgradePurchased(bike.id, upg.id);
+  renderStopTuning(t('garageBoughtCounter', { name: t(upg.name), a: count, b: upg.neededCount }));
 }

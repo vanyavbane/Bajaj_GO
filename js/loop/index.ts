@@ -44,6 +44,7 @@ import { postFx } from '../postfx/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { renderFrame } from '../render/frame.js';
 import { updateRepair } from '../repair/index.js';
+import { updateSparePart } from '../spareParts/index.js';
 import { updateReplayCamera } from '../replay/cameras.js';
 import { isPaused, isReplayActive, refreshReplayTrafficLod, stepReplay } from '../replay/playback.js';
 import { sampleReplayFrame } from '../replay/record.js';
@@ -211,6 +212,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updateFrameLighting();
   recycleRamps();
   updateRepair(dt, now);
+  updateSparePart(dt, now);
   tickJumpParticles(dt);
   updateRoadside();
   AdManager.update(dt);

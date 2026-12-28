@@ -71,7 +71,12 @@ export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: Sho
 /** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */
 function overlaySnapshot(): HTMLElement | null {
   const first = G.$('overlay').firstElementChild;
-  return first ? (first.cloneNode(true) as HTMLElement) : null;
+  if (!first) return null;
+  const clone = first.cloneNode(true) as HTMLElement;
+  // Убираем id в клоне, чтобы улетающий слой не перехватывал getElementById (shop-preview, canvas и т.д.).
+  clone.removeAttribute('id');
+  for (const el of clone.querySelectorAll('[id]')) el.removeAttribute('id');
+  return clone;
 }
 
 /** Страница раздела. Без `crumb` она ведёт в главное меню. */

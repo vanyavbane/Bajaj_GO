@@ -28,6 +28,7 @@ import { resetRide } from '../loop/ride.js';
 import { resetPedestrians } from '../pedestrians.js';
 import { resetProgress, saveProgress } from '../progress.js';
 import { resetRepair } from '../repair/index.js';
+import { resetSparePart } from '../spareParts/index.js';
 import { startRecording } from '../replay/record.js';
 import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
@@ -118,6 +119,7 @@ export function startGame(): void {
 
   prepareRunEconomy();
   resetRepair();
+  resetSparePart();
 
   // Меню гаснет под вуалью, экспозиция и камера догоняют уже в заезде.
   startRunIntro();

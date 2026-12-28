@@ -13,6 +13,7 @@ import { exitPool, updateExitSign } from '../economy/stops/models.js';
 import { type ReplayPose, slerpPoseInto } from '../engine/replay/interp.js';
 import { pedestrians, swingLegs } from '../pedestrians.js';
 import { repairModel } from '../repair/site.js';
+import { sparePartNode } from '../spareParts/index.js';
 import { megaNodes, rampsPool } from '../structures.js';
 import { thrownMeshes } from '../traffic/thrownPool.js';
 
@@ -36,6 +37,7 @@ function nodes(): THREE.Object3D[] {
     ...exitPool.flatMap((stop) => [stop.group, stop.marker]),
     repairModel().group,
     repairModel().near,
+    sparePartNode(),
     ...pedestrians.map((ped) => ped.group),
     ...thrownMeshes(),
     ambulanceModel().root,

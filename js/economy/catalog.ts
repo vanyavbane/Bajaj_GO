@@ -6,7 +6,7 @@
  * ========================================================================= */
 import type { Key } from '../i18n/index.js';
 
-export type WearPart = 'pads' | 'oil' | 'plugs';
+export type WearPart = 'pads' | 'oil' | 'plugs' | 'filter';
 export type ServiceExitType = 'fuel' | 'sto' | 'tuning';
 export type HospitalExitType = 'hospital';
 export type RestaurantExitType = `rest_${number}`;
@@ -39,13 +39,28 @@ export const EXIT_MIN_GAP = 200;
 export const EXIT_MAX_GAP = 300;
 export const EXIT_COUNT = 5;
 
-/** Ресурс деталей, метры. Износ копится до трёх ресурсов. */
-export const WEAR_PARTS: readonly WearPart[] = ['pads', 'oil', 'plugs'];
-export const WEAR_LIMITS: Record<WearPart, number> = { pads: 60000, oil: 40000, plugs: 100000 };
+/** Ресурс деталей, метры. Износ копится до четырёх ресурсов. */
+export const WEAR_PARTS: readonly WearPart[] = ['pads', 'oil', 'plugs', 'filter'];
+export const WEAR_LIMITS: Record<WearPart, number> = { pads: 60000, oil: 40000, plugs: 100000, filter: 50000 };
 export const WEAR_CAP = 3;
-export const WEAR_LABELS: Record<WearPart, Key> = { pads: 'wearPads', oil: 'wearOil', plugs: 'wearPlugs' };
-export const WEAR_ICONS: Record<WearPart, string> = { pads: 'stop-circle', oil: 'droplet', plugs: 'lightning-charge' };
-export const SERVICE_BASE_PRICE: Record<WearPart, number> = { pads: 200, oil: 300, plugs: 250 };
+export const WEAR_LABELS: Record<WearPart, Key> = {
+  pads: 'wearPads',
+  oil: 'wearOil',
+  plugs: 'wearPlugs',
+  filter: 'wearFilter',
+};
+export const WEAR_ICONS: Record<WearPart, string> = {
+  pads: 'stop-circle',
+  oil: 'droplet',
+  plugs: 'lightning-charge',
+  filter: 'funnel',
+};
+export const SERVICE_BASE_PRICE: Record<WearPart, number> = { pads: 200, oil: 300, plugs: 250, filter: 200 };
+
+/** Универсальные ремонтные запчасти: стоимость одной операции в гараже. */
+export const REPAIR_PART_COST: Record<WearPart, number> = { oil: 10, plugs: 2, pads: 4, filter: 1 };
+/** Предел технического состояния при самостоятельном ремонте, %. */
+export const SELF_REPAIR_LIMIT_PCT = 70;
 
 export const RESTAURANTS: RestaurantInfo[] = [
   { name: "McDonald's", badge: 'MCD', icon: 'basket', color: '#ffcc00' },
