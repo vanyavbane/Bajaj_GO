@@ -150,10 +150,18 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
   const redraw = () => renderGarage(onBack, activeTab);
 
   if (tab === 'customize') {
-    renderBikeCustomization(() => renderGarage(onBack, 'customize'), bike.id, undefined, {
-      title: t('garageCustomize'),
-      crumb: t('garageTitle'),
-    });
+    renderBikeCustomization(
+      () => {
+        activeTab = 'repair';
+        renderGarage(onBack, 'repair');
+      },
+      bike.id,
+      undefined,
+      {
+        title: t('garageCustomize'),
+        crumb: t('garageTitle'),
+      }
+    );
     return;
   }
 
