@@ -1,0 +1,44 @@
+import { assert } from '../check.ts';
+import { pickScreenTransition, TRANSITION_DURATION_MS } from './transitions.ts';
+
+// 1. Случаи без анимации: перерисовка на месте, шторки поверх заезда, старт заезда.
+assert(pickScreenTransition('main', 'main', 'main') === 'none', 'повтор того же экрана без перехода');
+assert(pickScreenTransition('playing', 'pause', 'sheet') === 'none', 'пауза поверх заезда без перехода');
+assert(pickScreenTransition('playing', 'crash', 'sheet') === 'none', 'экран ДТП без перехода');
+assert(pickScreenTransition('main', 'playing', 'main') === 'none', 'старт заезда без перехода');
+
+// 2. Первый вход и возврат с трассы в меню — Box Out.
+assert(pickScreenTransition(undefined, 'main', 'main') === 'box-out', 'первый вход — рамка из центра');
+assert(pickScreenTransition('playing', 'main', 'main') === 'box-out', 'выход из заезда — рамка из центра');
+assert(pickScreenTransition('crash', 'main', 'main') === 'box-out', 'выход после ДТП — рамка из центра');
+
+// 3. Гараж и его подэкран кастомизации.
+assert(pickScreenTransition('main', 'garage', 'page') === 'garage-up', 'вход в гараж — ворота вверх');
+assert(pickScreenTransition('garage', 'customize', 'page') === 'push-left', 'гараж → кастомизация — сдвиг влево');
+assert(pickScreenTransition('customize', 'garage', 'page') === 'push-right', 'кастомизация → гараж — сдвиг вправо');
+assert(pickScreenTransition('garage', 'main', 'main') === 'fall-over', 'гараж → меню — падение листа');
+
+// 4. Витрины и прогресс — створки от центра (Split Out).
+for (const screen of ['shop', 'outfit', 'seasonPass', 'achievements']) {
+  assert(pickScreenTransition('main', screen, 'page') === 'split-out', `вход в ${screen} — створки`);
+  assert(pickScreenTransition(screen, 'main', 'main') === 'fall-over', `выход из ${screen} — падение листа`);
+}
+
+// 5. Системные/справочные экраны — шторка-сканер (Wipe Right) и вложенность настроек.
+for (const screen of ['settings', 'changelog', 'credits']) {
+  assert(pickScreenTransition('main', screen, 'page') === 'wipe-right', `вход в ${screen} — шторка слева направо`);
+}
+assert(pickScreenTransition('settings', 'effect', 'page') === 'push-left', 'настройки → эффект — сдвиг влево');
+assert(pickScreenTransition('effect', 'settings', 'page') === 'push-right', 'эффект → настройки — сдвиг вправо');
+assert(pickScreenTransition('settings', 'camsettings', 'page') === 'push-left', 'настройки → камера — сдвиг влево');
+assert(pickScreenTransition('camsettings', 'settings', 'page') === 'push-right', 'камера → настройки — сдвиг вправо');
+assert(pickScreenTransition('main', 'camsettings', 'page') === 'wipe-right', 'меню → камера — шторка');
+
+// 6. Реплей.
+assert(pickScreenTransition('main', 'replay', 'page') === 'push-left', 'вход в реплей — сдвиг влево');
+assert(pickScreenTransition('replay', 'main', 'main') === 'fall-over', 'выход из реплея — падение листа');
+
+// 7. Все длительности в разумных пределах (250–700 мс).
+for (const [kind, ms] of Object.entries(TRANSITION_DURATION_MS)) {
+  assert(ms >= 250 && ms <= 700, `длительность ${kind}: ${ms} мс`);
+}

@@ -13,7 +13,7 @@ import { type Html, nothing, type PageOptions, page, render } from '@bajajgo/des
 import type { ScreenId } from '../game-state.d.ts';
 import { onLocaleChange, t } from '../i18n/index.js';
 import { G } from '../state.js';
-import { playScreenTransition } from './screenTransition.js';
+import { clearScreenTransition, playScreenTransition } from './screenTransition.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
 
@@ -28,6 +28,7 @@ interface ShowScreenOptions {
 let back: (() => void) | undefined;
 let refresh: (() => void) | undefined;
 let redraw: (() => void) | undefined;
+let currentKind: ScreenKind | undefined;
 
 onLocaleChange(() => {
   if (G.currentScreen !== 'playing') redraw?.();
@@ -59,13 +60,15 @@ export function goBack(): boolean {
 export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: ShowScreenOptions = {}): void {
   // Снимок уходящего экрана снимаем до смены состояния и до замены контента.
   const prev = G.currentScreen;
+  const prevKind = currentKind;
   const snapshot = overlaySnapshot();
   enterScreen(id, opts.onBack);
+  currentKind = kind;
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   render(view, overlay);
-  playScreenTransition(prev, id, snapshot, kind);
+  playScreenTransition(prev, prevKind, id, snapshot, kind);
 }
 
 /** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */
@@ -92,7 +95,9 @@ export function showPage(id: ScreenId, { onRefresh, crumb = t('menu'), ...option
 
 /** Убирает экран: дальше идёт заезд. */
 export function hideScreen(): void {
+  clearScreenTransition();
   redraw = undefined;
+  currentKind = undefined;
   enterScreen('playing');
   const overlay = G.$('overlay');
   overlay.style.display = 'none';

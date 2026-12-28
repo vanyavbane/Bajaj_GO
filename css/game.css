@@ -1563,10 +1563,11 @@ button {
   background: var(--bf-surface-subtle);
 }
 
-/* ---------- Слайд-переходы экранов меню (стиль PowerPoint) ----------
- * js/ui/screenTransition.ts кладёт клон уходящего экрана в .st-layer над
- * оверлеем: Fall Over — падение вокруг нижней грани. Только GPU-свойства,
- * клики не ловит. */
+/* ---------- Слайд-переходы экранов меню (классический PowerPoint) ----------
+ * js/ui/screenTransition.ts + js/engine/ui/transitions.ts:
+ * 7 семантических эффектов со своими якорями и световыми кромками,
+ * плюс согласованный вход нового экрана (#overlay.st-in-*).
+ * Только GPU-свойства (transform, clip-path, opacity, filter) и токены --bf-*. */
 .st-layer {
   position: fixed;
   inset: 0;
@@ -1574,51 +1575,420 @@ button {
   pointer-events: none;
   overflow: hidden;
 }
+
+.st-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--bf-bg-overlay);
+  will-change: opacity;
+  animation: st-veil-out 420ms ease-out both;
+}
+
+@keyframes st-veil-out {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .st-sheet {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
   overflow: hidden;
   background: var(--bf-bg-panel);
   box-shadow: var(--bf-shadow);
-  will-change: transform, opacity, filter;
+  will-change: transform, clip-path, opacity, filter;
 }
 
-/* Тёмная титульная заглушка (первый вход, выход из заезда). */
-.st-plate {
+/* Хаб главного меню полупрозрачный над живой трассой — не заливаем его глухим чёрным. */
+.st-sheet.is-hub {
+  background: var(--bf-surface-glass);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Согласованное появление нового экрана под уходящим слайдом. */
+#overlay.st-in-reveal {
+  animation: st-in-reveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes st-in-reveal {
+  0% {
+    transform: scale(0.978);
+    filter: brightness(0.84);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+#overlay.st-in-push-left {
+  animation: st-in-push-left 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
+}
+@keyframes st-in-push-left {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+#overlay.st-in-push-right {
+  animation: st-in-push-right 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
+}
+@keyframes st-in-push-right {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 1. Box Out (PowerPoint «Рамка из центра»): первый вход / возврат с трассы. */
+.st-box-wing {
+  position: absolute;
+  background: var(--bf-bg-panel);
+  will-change: transform;
+}
+.st-box-t {
+  inset: 0 0 50% 0;
+  border-bottom: 1px solid var(--bf-accent-line);
+  animation: st-box-t 460ms cubic-bezier(0.32, 0.04, 0.22, 1) both;
+}
+.st-box-b {
+  inset: 50% 0 0 0;
+  border-top: 1px solid var(--bf-accent-line);
+  animation: st-box-b 460ms cubic-bezier(0.32, 0.04, 0.22, 1) both;
+}
+.st-box-l {
+  inset: 0 50% 0 0;
+  border-right: 1px solid var(--bf-accent-line);
+  animation: st-box-l 460ms cubic-bezier(0.32, 0.04, 0.22, 1) both;
+}
+.st-box-r {
+  inset: 0 0 0 50%;
+  border-left: 1px solid var(--bf-accent-line);
+  animation: st-box-r 460ms cubic-bezier(0.32, 0.04, 0.22, 1) both;
+}
+@keyframes st-box-t {
+  0%,
+  16% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -104%, 0);
+  }
+}
+@keyframes st-box-b {
+  0%,
+  16% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 104%, 0);
+  }
+}
+@keyframes st-box-l {
+  0%,
+  16% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-104%, 0, 0);
+  }
+}
+@keyframes st-box-r {
+  0%,
+  16% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(104%, 0, 0);
+  }
+}
+
+.st-box-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  padding: var(--sp-5);
-  background: var(--bf-bg-overlay);
-  color: var(--bf-text-dim);
+  gap: 6px;
+  min-width: min(280px, 72vw);
+  padding: var(--sp-4) var(--sp-5);
+  border: 2px solid var(--bf-accent);
+  border-radius: var(--ds-radius);
+  outline: 1px solid var(--bf-line-strong);
+  outline-offset: 6px;
+  background: var(--bf-bg-panel);
+  box-shadow: var(--bf-shadow);
+  will-change: transform, opacity;
+  animation: st-box-frame 460ms cubic-bezier(0.24, 0.08, 0.2, 1) both;
+}
+.st-box-title {
   font-size: var(--t-display);
-  font-weight: var(--w-semi);
+  font-weight: var(--w-bold);
+  letter-spacing: var(--track-caps);
+  color: var(--bf-text);
+  line-height: 1;
+}
+.st-box-sub {
+  font-size: var(--t-caption);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
+  color: var(--bf-accent);
 }
-
-/* Fall Over: экран опрокидывается вокруг нижней грани и падает за край. */
-.st-fall .st-sheet {
-  transform-origin: 50% 100%;
-  animation: st-fall 560ms cubic-bezier(0.4, 0, 0.85, 0.35) both;
-}
-@keyframes st-fall {
+@keyframes st-box-frame {
   0% {
-    transform: perspective(1200px) rotateX(0deg) translateY(0);
-    filter: brightness(1);
+    transform: translate(-50%, -50%) scale(0.86);
+    opacity: 1;
+  }
+  22% {
+    transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
   100% {
-    transform: perspective(1200px) rotateX(-90deg) translateY(12%);
-    filter: brightness(0.6);
-    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1.42);
+    opacity: 0;
+  }
+}
+
+/* 2. Garage Up (PowerPoint «Шторка вверх»): подъём гаражных рольставней. */
+.st-garage-up .st-sheet {
+  animation: st-garage-up 440ms cubic-bezier(0.36, 0.04, 0.22, 1) both;
+}
+.st-garage-up .st-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 26px, var(--bf-surface-card) 26px 28px);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.st-garage-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  border-top: 2px solid var(--bf-signal-line);
+  border-bottom: 2px solid var(--bf-signal);
+  background: var(--bf-surface-well);
+  box-shadow: var(--bf-shadow);
+}
+@keyframes st-garage-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+    filter: brightness(1);
+  }
+  12% {
+    transform: translate3d(0, -3%, 0);
+    filter: brightness(1.04);
+  }
+  100% {
+    transform: translate3d(0, -104%, 0);
+    filter: brightness(0.8);
+  }
+}
+
+/* 3. Split Out (PowerPoint «Створки от центра»): витрины, магазин, награды. */
+.st-split-out .st-half-l {
+  clip-path: inset(0 50% 0 0);
+  transform-origin: 0% 50%;
+  animation: st-split-l 420ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+}
+.st-split-out .st-half-r {
+  clip-path: inset(0 0 0 50%);
+  transform-origin: 100% 50%;
+  animation: st-split-r 420ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+}
+.st-split-out .st-half-l::after,
+.st-split-out .st-half-r::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bf-accent-line);
+}
+.st-split-out .st-half-l::after {
+  left: calc(50% - 2px);
+}
+.st-split-out .st-half-r::after {
+  left: 50%;
+}
+.st-split-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--bf-accent);
+  animation: st-split-seam 240ms ease-out both;
+}
+@keyframes st-split-seam {
+  0% {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(0.15);
+  }
+  30% {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+@keyframes st-split-l {
+  0% {
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateY(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: perspective(1400px) translate3d(-54%, 0, 0) rotateY(7deg);
+    filter: brightness(0.68);
+  }
+}
+@keyframes st-split-r {
+  0% {
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateY(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: perspective(1400px) translate3d(54%, 0, 0) rotateY(-7deg);
+    filter: brightness(0.68);
+  }
+}
+
+/* 4. Wipe Right (PowerPoint «Вытеснение слева направо»): системные экраны. */
+.st-wipe-right .st-sheet {
+  animation: st-wipe-right 380ms cubic-bezier(0.32, 0.06, 0.22, 1) both;
+}
+.st-wipe-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--bf-accent);
+  will-change: transform, opacity;
+  animation: st-wipe-bar 380ms cubic-bezier(0.32, 0.06, 0.22, 1) both;
+}
+.st-wipe-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 32px;
+  background: linear-gradient(90deg, transparent, var(--bf-accent-dim));
+}
+@keyframes st-wipe-right {
+  0% {
+    clip-path: inset(0 0 0 0%);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+@keyframes st-wipe-bar {
+  0% {
+    transform: translate3d(-4px, 0, 0);
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(100vw, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* 5 & 6. Push Left / Push Right (PowerPoint «Сдвиг встык»): глубже / назад. */
+.st-push-left .st-sheet {
+  border-right: 2px solid var(--bf-accent-line);
+  animation: st-push-left 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
+}
+.st-push-right .st-sheet {
+  border-left: 2px solid var(--bf-accent-line);
+  animation: st-push-right 360ms cubic-bezier(0.22, 0.88, 0.32, 1) both;
+}
+@keyframes st-push-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+    filter: brightness(1);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+    filter: brightness(0.72);
+  }
+}
+@keyframes st-push-right {
+  0% {
+    transform: translate3d(0, 0, 0);
+    filter: brightness(1);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+    filter: brightness(0.72);
+  }
+}
+
+/* 7. Fall Over (PowerPoint «Падение листа»): сброс раздела и возврат в меню. */
+.st-fall-over .st-veil {
+  animation-duration: 520ms;
+}
+.st-fall-over .st-sheet {
+  transform-origin: 50% 100%;
+  border-top: 2px solid var(--bf-accent-line);
+  animation: st-fall-over 520ms cubic-bezier(0.36, 0, 0.88, 0.28) both;
+}
+.st-fall-over .st-sheet::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--bf-accent-dim);
+  pointer-events: none;
+}
+@keyframes st-fall-over {
+  0% {
+    transform: perspective(1200px) rotateX(0deg) translate3d(0, 0, 0);
+    filter: brightness(1);
+    opacity: 1;
+  }
+  16% {
+    transform: perspective(1200px) rotateX(-10deg) translate3d(0, 0, 0);
+    filter: brightness(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1200px) rotateX(-95deg) translate3d(0, 10%, 0);
+    filter: brightness(0.45);
+    opacity: 0.9;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .st-layer {
     display: none;
+  }
+  #overlay.st-in-reveal,
+  #overlay.st-in-push-left,
+  #overlay.st-in-push-right {
+    animation: none;
   }
 }
 
