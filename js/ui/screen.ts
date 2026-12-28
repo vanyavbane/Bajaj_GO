@@ -13,6 +13,7 @@ import { type Html, nothing, type PageOptions, page, render } from '@bajajgo/des
 import type { ScreenId } from '../game-state.d.ts';
 import { onLocaleChange, t } from '../i18n/index.js';
 import { G } from '../state.js';
+import { playScreenTransition } from './screenTransition.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
 
@@ -56,11 +57,21 @@ export function goBack(): boolean {
 }
 
 export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: ShowScreenOptions = {}): void {
+  // Снимок уходящего экрана снимаем до смены состояния и до замены контента.
+  const prev = G.currentScreen;
+  const snapshot = overlaySnapshot();
   enterScreen(id, opts.onBack);
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   render(view, overlay);
+  playScreenTransition(prev, id, snapshot);
+}
+
+/** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */
+function overlaySnapshot(): HTMLElement | null {
+  const first = G.$('overlay').firstElementChild;
+  return first ? (first.cloneNode(true) as HTMLElement) : null;
 }
 
 /** Страница раздела. Без `crumb` она ведёт в главное меню. */

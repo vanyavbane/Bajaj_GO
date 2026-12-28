@@ -2,10 +2,11 @@
 // на несуществующие ключи, а параметры {name} одинаковы во всех языках.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = join(import.meta.dirname, '..');
 const i18n = join(root, 'js', 'i18n');
-const load = async (file) => Object.values(await import(file))[0];
+const load = async (file) => Object.values(await import(pathToFileURL(file).href))[0];
 
 const ru = await load(join(i18n, 'ru.ts'));
 const html = readFileSync(join(root, 'index.html'), 'utf8');
