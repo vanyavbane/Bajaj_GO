@@ -1336,8 +1336,8 @@ button {
 
 /* ---------- Слайд-переходы экранов меню (стиль PowerPoint) ----------
  * js/ui/screenTransition.ts кладёт клон уходящего экрана в .st-layer над
- * оверлеем: Drape — сдёргивание полотна по диагонали, Fall Over — падение
- * вокруг нижней грани. Только GPU-свойства, клики не ловит. */
+ * оверлеем: Fall Over — падение вокруг нижней грани. Только GPU-свойства,
+ * клики не ловит. */
 .st-layer {
   position: fixed;
   inset: 0;
@@ -1367,31 +1367,6 @@ button {
   font-weight: var(--w-semi);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
-}
-
-/* Складчатое полотно ткани/бумаги поверх снимаемого экрана. */
-.st-drape .st-sheet::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.05) 0 22px, rgba(0, 0, 0, 0.12) 22px 46px),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.1), transparent 45%);
-}
-
-/* Drape: полотно уезжает влево-вниз с diagonal-наклоном и 3D-изгибом. */
-.st-drape .st-sheet {
-  transform-origin: 100% 0;
-  animation: st-drape 560ms cubic-bezier(0.32, 0, 0.2, 1) both;
-}
-@keyframes st-drape {
-  0% {
-    transform: perspective(1200px) translate3d(0, 0, 0) skewY(0) rotateZ(0) rotateY(0) rotateX(0) scaleX(1);
-  }
-  100% {
-    transform: perspective(1200px) translate3d(-105%, 35%, 0) skewY(-14deg) rotateZ(-8deg) rotateY(22deg) rotateX(12deg)
-      scaleX(0.88);
-  }
 }
 
 /* Fall Over: экран опрокидывается вокруг нижней грани и падает за край. */

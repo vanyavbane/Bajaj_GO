@@ -65,7 +65,7 @@ export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: Sho
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   render(view, overlay);
-  playScreenTransition(prev, id, snapshot);
+  playScreenTransition(prev, id, snapshot, kind);
 }
 
 /** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */

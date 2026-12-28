@@ -1,13 +1,11 @@
 /* =========================================================================
  * UI: СЛАЙД-ПЕРЕХОДЫ МЕЖДУ ЭКРАНАМИ МЕНЮ (стиль PowerPoint)
  * -------------------------------------------------------------------------
- * Два эффекта поверх уже открытого экрана:
- *   Drape — «Штора»: полотно уходящего экрана сдёргивается по диагонали
- *           влево-вниз, обнажая новую вкладку из правого верхнего угла.
- *           Играет при переходе ИЗ главного меню ('main') в любую вкладку.
+ * Один эффект поверх уже открытого экрана:
  *   Fall Over — «Падение»: экран опрокидывается вокруг нижней грани и падает
- *           вниз за край экрана, открывая готовое главное меню. Играет при
- *           первом входе в меню и при возврате в меню из вкладки/заезда.
+ *           вниз за край экрана. Играет при любом переходе между экранами
+ *           меню (из меню в вкладку, из вкладки в меню, из вкладки в вкладку),
+ *           кроме входа в заезд ('playing') и шторок поверх заезда ('sheet').
  *
  * Снимок уходящего экрана — клон DOM-содержимого оверлея, снятый ДО замены
  * контента (js/ui/screen.ts). Клон живёт в отдельном слое над оверлеем,
@@ -17,7 +15,6 @@
 import type { ScreenId } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
 
-const MENU: ScreenId = 'main';
 /** Страховочное удаление слоя: даже если animationend не дошёл. */
 const FALLBACK_MS = 700;
 
@@ -40,19 +37,21 @@ function titlePlate(): HTMLElement {
 }
 
 /**
- * Запускает переход. `prev` — экран до смены (на первом входе undefined),
- * `snapshot` — клон содержимого оверлея до замены (null — тёмная заглушка).
+ * Запускает переход «Падение». `prev` — экран до смены (на первом входе undefined),
+ * `snapshot` — клон содержимого оверлея до замены (null — тёмная заглушка),
+ * `kind` — каркас экрана; 'sheet' (пауза/авария/модалка поверх заезда) не анимируем.
  */
-export function playScreenTransition(prev: ScreenId | undefined, next: ScreenId, snapshot: HTMLElement | null): void {
+export function playScreenTransition(
+  prev: ScreenId | undefined,
+  next: ScreenId,
+  snapshot: HTMLElement | null,
+  kind: 'main' | 'page' | 'sheet'
+): void {
   clearLayer();
-  if (prev === next) return;
-
-  const drape = prev === MENU && next !== MENU && next !== 'playing';
-  const fall = next === MENU && prev !== MENU;
-  if (!drape && !fall) return;
+  if (prev === next || kind === 'sheet' || next === 'playing') return;
 
   layer = document.createElement('div');
-  layer.className = `st-layer st-${drape ? 'drape' : 'fall'}`;
+  layer.className = 'st-layer st-fall';
   layer.setAttribute('aria-hidden', 'true');
 
   const sheet = document.createElement('div');
