@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cachedMaterial, cachedTexture, GARAGE_ROOM, ledMat } from './shared.js';
 
 /**
  * Гараж — базовая коробка вокруг центра координат (там стоит байк, пол на y = 0).
@@ -6,35 +7,16 @@ import * as THREE from 'three';
  * камера витрины на расстоянии ≈ 4.8 м от центра и вращается вместе с комнатой
  * на 360°. Чтобы ни один объект у стен не попал между камерой и байком,
  * расстояние от центра (0, 0, 0) до стен и декора строго больше 4.8 м:
- * полуины 6 м, комната ≈ 12 × 12 × 3.2 м.
- * Материалы и процедурные Canvas-текстуры кэшируются на уровне модуля.
+ * полуширина 6 м, комната ≈ 12 × 12 × 3.2 м.
  */
 
-const ROOM = {
-  width: 12,
-  depth: 12,
-  height: 3.2,
-};
-
-/** Детерминированный ГПСЧ (mulberry32): случайные числа только через js/engine/random.ts. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const ROOM = GARAGE_ROOM;
 
 /* ------------------------------ процедурные текстуры ------------------------------ */
 
-const textureCache = new Map<string, THREE.CanvasTexture>();
-
 type DrawMode = 'color' | 'bump' | 'rough';
 
-function canvasTexture(
+function repeatTexture(
   key: string,
   size: number,
   srgb: boolean,
@@ -42,20 +24,9 @@ function canvasTexture(
   mode: DrawMode,
   draw: (ctx: CanvasRenderingContext2D, size: number, rand: () => number, mode: DrawMode) => void
 ): THREE.CanvasTexture {
-  const hit = textureCache.get(key);
-  if (hit) return hit;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error(`garage: canvas unavailable for "${key}"`);
-  draw(ctx, size, mulberry32(seed), mode);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = cachedTexture(key, size, size, srgb, seed, (ctx, w, _h, rand) => draw(ctx, w, rand, mode));
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(key, tex);
   return tex;
 }
 
@@ -129,40 +100,30 @@ function brickTextures(): {
   roughnessMap: THREE.CanvasTexture;
 } {
   return {
-    map: canvasTexture('garage.brick.color', 512, true, 7, 'color', drawBricks),
-    bumpMap: canvasTexture('garage.brick.bump', 512, false, 7, 'bump', drawBricks),
-    roughnessMap: canvasTexture('garage.brick.rough', 512, false, 7, 'rough', drawBricks),
+    map: repeatTexture('garage.brick.color', 512, true, 7, 'color', drawBricks),
+    bumpMap: repeatTexture('garage.brick.bump', 512, false, 7, 'bump', drawBricks),
+    roughnessMap: repeatTexture('garage.brick.rough', 512, false, 7, 'rough', drawBricks),
   };
 }
 
 function concreteTexture(mode: DrawMode): THREE.CanvasTexture {
-  return canvasTexture(`garage.ceiling.${mode}`, 256, mode === 'color', 11, mode, drawConcrete);
+  return repeatTexture(`garage.ceiling.${mode}`, 256, mode === 'color', 11, mode, drawConcrete);
 }
 
 /* ------------------------------ материалы ------------------------------ */
-
-const materialCache = new Map<string, THREE.Material>();
-
-function cachedMaterial<T extends THREE.Material>(key: string, build: () => T): T {
-  const hit = materialCache.get(key);
-  if (hit) return hit as T;
-  const mat = build();
-  materialCache.set(key, mat);
-  return mat;
-}
 
 function floorMaterial(): THREE.MeshStandardMaterial {
   return cachedMaterial('garage.floor', () => {
     // гладкий почти белый глянцевый наливной пол
     return new THREE.MeshStandardMaterial({ color: 0xf3f5f6, roughness: 0.1, metalness: 0.05, envMapIntensity: 1.1 });
-  }) as THREE.MeshStandardMaterial;
+  });
 }
 
 function stripMaterial(): THREE.MeshStandardMaterial {
   return cachedMaterial('garage.strip', () => {
     // тёмная центральная полоса под байком — прямоугольные секции
     return new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.35, metalness: 0.25 });
-  }) as THREE.MeshStandardMaterial;
+  });
 }
 
 function ceilingMaterial(): THREE.MeshStandardMaterial {
@@ -176,71 +137,60 @@ function ceilingMaterial(): THREE.MeshStandardMaterial {
       roughness: 0.95,
       metalness: 0,
     });
-  }) as THREE.MeshStandardMaterial;
+  });
 }
 
 function wireMaterial(): THREE.MeshStandardMaterial {
   return cachedMaterial('garage.wire', () => {
     // открытая чёрная проводка: трубы и кабель-каналы
     return new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.55, metalness: 0.25 });
-  }) as THREE.MeshStandardMaterial;
+  });
 }
 
 function housingMaterial(): THREE.MeshStandardMaterial {
   return cachedMaterial('garage.housing', () => {
     // алюминиевый корпус светильников
     return new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.45, metalness: 0.7 });
-  }) as THREE.MeshStandardMaterial;
+  });
 }
 
-function ledMaterial(): THREE.MeshStandardMaterial {
-  return cachedMaterial('garage.led', () => {
-    // эмиссивные плафоны LED
+/** Кирпичный материал для стен заданной длины: шарится между всеми стенами одного размера. */
+function wallMaterial(length: number): THREE.MeshStandardMaterial {
+  return cachedMaterial(`garage.wall.${length}`, () => {
+    const { map, bumpMap, roughnessMap } = brickTextures();
+    for (const t of [map, bumpMap, roughnessMap]) {
+      t.repeat.set(length / 1.4, ROOM.height / 1.4);
+      t.needsUpdate = true;
+    }
     return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xdcefff,
-      emissiveIntensity: 2.6,
-      roughness: 0.4,
+      map,
+      bumpMap,
+      roughnessMap,
+      bumpScale: 0.4,
+      roughness: 1,
+      metalness: 0.05,
     });
-  }) as THREE.MeshStandardMaterial;
-}
-
-/** Стена: кирпичная плоскость с собственным репитом текстуры под длину стены. */
-function makeWall(length: number): THREE.Mesh {
-  const tex = brickTextures();
-  const map = tex.map.clone();
-  const bumpMap = tex.bumpMap.clone();
-  const roughnessMap = tex.roughnessMap.clone();
-  for (const t of [map, bumpMap, roughnessMap]) {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    // одна область текстуры ≈ 1.4 × 1.4 м
-    t.repeat.set(length / 1.4, ROOM.height / 1.4);
-    t.needsUpdate = true;
-  }
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(length, ROOM.height),
-    new THREE.MeshStandardMaterial({ map, bumpMap, roughnessMap, bumpScale: 0.4, roughness: 1, metalness: 0.05 })
-  );
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+  });
 }
 
 function addWalls(group: THREE.Group): void {
   const { width, depth, height } = ROOM;
-  const back = makeWall(width);
-  back.position.set(0, height / 2, -depth / 2);
-  const front = makeWall(width);
-  front.rotation.y = Math.PI;
-  front.position.set(0, height / 2, depth / 2);
-  const left = makeWall(depth);
-  left.rotation.y = Math.PI / 2;
-  left.position.set(-width / 2, height / 2, 0);
-  const right = makeWall(depth);
-  right.rotation.y = -Math.PI / 2;
-  right.position.set(width / 2, height / 2, 0);
-  group.add(back, front, left, right);
+  const wallGeo = new THREE.PlaneGeometry(width, height);
+  const mat = wallMaterial(width);
+  const make = (x: number, z: number, rotY: number) => {
+    const mesh = new THREE.Mesh(wallGeo, mat);
+    mesh.position.set(x, height / 2, z);
+    mesh.rotation.y = rotY;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  group.add(
+    make(0, -depth / 2, 0),
+    make(0, depth / 2, Math.PI),
+    make(-width / 2, 0, Math.PI / 2),
+    make(width / 2, 0, -Math.PI / 2)
+  );
 }
 
 function addFloor(group: THREE.Group): void {
@@ -324,7 +274,7 @@ function addWiring(group: THREE.Group): void {
 /** Ряды длинных линейных потолочных светильников: корпус + эмиссивная линейка + источник света. */
 function addCeilingFixtures(group: THREE.Group): void {
   const { height } = ROOM;
-  const led = ledMaterial();
+  const led = ledMat();
   const housingGeometry = new THREE.BoxGeometry(0.14, 0.06, 2.3);
   const panelGeometry = new THREE.BoxGeometry(0.1, 0.012, 2.2);
   const rows = [-3, 3];
@@ -348,7 +298,7 @@ function addCeilingFixtures(group: THREE.Group): void {
 /** Вертикальные узкие настенные LED-панели на боковых стенах (разведены вдоль новых стен). */
 function addWallLeds(group: THREE.Group): void {
   const { width, depth } = ROOM;
-  const led = ledMaterial();
+  const led = ledMat();
   const panelGeometry = new THREE.BoxGeometry(0.05, 1.7, 0.1);
   const zs = [-depth / 3, 0, depth / 3];
   for (const sx of [-1, 1]) {

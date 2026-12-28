@@ -18,9 +18,7 @@ import { getTreadTexture } from './customization/textures.js';
 import { bikePaint, isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeCustomization } from './engine/save/schemas.js';
-import { attachGarageBillboard, refreshGarageBillboard } from './garage/billboard.js';
-import { populateGarageProps } from './garage/props.js';
-import { createGarageRoom } from './garage/room.js';
+import { createGarageEnvironment, refreshGarageBillboard, updateGarageVisibility } from './garage/index.js';
 import type { BikeStats } from './game-state.d.ts';
 import { bikeChassisGroup, bikeThirdPersonRider, showThirdPersonBike } from './models/motorcycle/index.js';
 import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
@@ -29,20 +27,6 @@ import { repaint } from './render/livePaint.js';
 import { G } from './state.js';
 
 export let shopPreviewActive = false;
-
-/** Объект декора, который можно скрыть, если он перекрывает байку (см. updateGarageVisibility). */
-interface DecorOccluder {
-  obj: THREE.Object3D;
-  /** Центр описательной сферы в локальных координатах комнаты (комната стоит в центре без поворота). */
-  center: THREE.Vector3;
-  radius: number;
-  hidden: boolean;
-}
-
-/** Временные векторы расчёта видимости (без аллокаций на кадр). */
-const segA = new THREE.Vector3();
-const segB = new THREE.Vector3();
-const segAB = new THREE.Vector3();
 
 function createPreviewScene() {
   const scene = new THREE.Scene();
@@ -65,27 +49,8 @@ function createPreviewScene() {
   const rim = new THREE.DirectionalLight(0x6fc3e8, 0.85);
   rim.position.set(-1.4, 2.8, -3.8);
   scene.add(new THREE.HemisphereLight(0xd6e9ff, 0x0a1016, 0.5), key, fill, rim);
-  const room = createGarageRoom();
-  // Дети комнаты после базовой коробки (пол/стены/потолок/проводка/светильники) — это декор:
-  // именно он может перекрыть байку при вращении камеры, поэтому считаем его сферы отдельно.
-  const shellCount = room.children.length;
-  populateGarageProps(room);
-  attachGarageBillboard(room);
-  room.updateMatrixWorld(true);
-  const decor: DecorOccluder[] = [];
-  for (let i = shellCount; i < room.children.length; i += 1) {
-    room.children[i].traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        const box = new THREE.Box3().setFromObject(obj);
-        const sphere = box.getBoundingSphere(new THREE.Sphere());
-        decor.push({ obj, center: sphere.center.clone(), radius: sphere.radius, hidden: false });
-      }
-    });
-  }
+  const room = createGarageEnvironment();
   scene.add(room); // вне stage: rebuild() делает stage.clear() и не трогает окружение
-  // Сферы декора вращаются вместе с комнатой: храним их на room.userData,
-  // чтобы updateGarageVisibility() читала актуальный список каждый кадр.
-  room.userData.__decor = decor;
   const stage = new THREE.Group();
   scene.add(stage);
   return {
@@ -103,51 +68,6 @@ function createPreviewScene() {
   };
 }
 type PreviewScene = ReturnType<typeof createPreviewScene>;
-
-/**
- * Скрывает декорации, попавшие на отрезок камера→байк, и показывает остальное.
- * Комната вращается вместе со сценой вокруг Y, поэтому при повороте любой предмет
- * может встать между камерой и байтом — такой предмет скрывается, чтобы байк
- * никогда не перекрывался мебелью на витрине (в т.ч. на узких экранах).
- * Проверка по сферам охвата: ближайшая точка отрезка A→B к центру сферы предмета;
- * если луч проходит ближе к центру, чем радиус + отступ, предмет считается перекрытым.
- * Вызывается каждый кадр рендера гаража.
- * @param room - корень 3D-гаража (матрица уже актуализирована через updateMatrixWorld).
- * @param rotationY - текущий поворот комнаты вокруг Y (радианы).
- * @param cameraPos - позиция камеры в мировых координатах.
- */
-function updateGarageVisibility(room: THREE.Group, rotationY: number, cameraPos: THREE.Vector3): void {
-  const decor = room.userData.__decor as DecorOccluder[] | undefined;
-  if (!decor || decor.length === 0) return;
-  // байк зафиксирован у начала координат и вращается вокруг своей оси:
-  // цель отрезка — его геометрический центр (высота ~0.55 м над полом)
-  segA.set(0, 0.55, 0);
-  segB.copy(cameraPos);
-  segAB.subVectors(segA, segB);
-  const segLenSq = segAB.lengthSq() || 1;
-  const cos = Math.cos(rotationY);
-  const sin = Math.sin(rotationY);
-  for (const d of decor) {
-    // центр описательной сферы в мировых координатах (комната вращается только вокруг Y)
-    const wx = d.center.x * cos + d.center.z * sin;
-    const wz = -d.center.x * sin + d.center.z * cos;
-    // параметр t ближайшей точки отрезка B→A к центру сферы, зажат в [0, 1]
-    const t = Math.max(
-      0,
-      Math.min(1, ((wx - segB.x) * segAB.x + (d.center.y - segB.y) * segAB.y + (wz - segB.z) * segAB.z) / segLenSq)
-    );
-    const dx = wx - (segB.x + segAB.x * t);
-    const dy = d.center.y - (segB.y + segAB.y * t);
-    const dz = wz - (segB.z + segAB.z * t);
-    // отступ учитывает «толщину» луча: край предмета тоже считается перекрытием
-    const margin = d.radius + 0.15;
-    const occluding = dx * dx + dy * dy + dz * dz <= margin * margin;
-    if (occluding !== d.hidden) {
-      d.hidden = occluding;
-      d.obj.visible = !occluding;
-    }
-  }
-}
 
 /** Копия техники из каталога: на миг переодеваем модель игрока и снимаем с неё слепок. */
 function cloneVehicle(bike: BikeStats): THREE.Object3D {

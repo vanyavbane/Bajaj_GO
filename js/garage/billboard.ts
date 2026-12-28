@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AdManager } from '../ads/index.js';
+import { cachedMaterial, GARAGE_ROOM, ledMat } from './shared.js';
 
 /**
  * Рекламный билборд в гараже: одна панель в рамке с LED-подсветкой на свободной стене.
@@ -19,11 +20,8 @@ const PANEL = {
   centerY: 1.7,
 };
 
-/** Половина глубины комнаты (ROOM.depth = 12 в js/garage/room.ts): задняя стена z = -6. */
-const ROOM_DEPTH_HALF = 6;
-
 /** Задняя стена гаража: панель приставлена строго к ней. */
-const WALL_Z = -ROOM_DEPTH_HALF;
+const WALL_Z = -GARAGE_ROOM.depth / 2;
 
 /** Идентификатор стенда в пуле AdManager (ключ размещений видео). */
 const SLOT_ID = 'garage-wall-billboard';
@@ -33,18 +31,10 @@ let faceMat: THREE.MeshStandardMaterial | null = null;
 /* ------------------------------ материалы ------------------------------ */
 
 function frameMaterial(): THREE.MeshStandardMaterial {
-  // тёмный металл, как рамы щитов на трассе (js/roadside/models.ts: G.M.metalDark)
-  return new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.45, metalness: 0.7 });
-}
-
-function ledMaterial(): THREE.MeshStandardMaterial {
-  // эмиссивная подложка подсветки, тон и интенсивность как у плафонов гаража (room.ts)
-  return new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xdcefff,
-    emissiveIntensity: 2.4,
-    roughness: 0.4,
-  });
+  return cachedMaterial(
+    'garage.billboard.frame',
+    () => new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.45, metalness: 0.7 })
+  );
 }
 
 /* ------------------------------ запасной щит ------------------------------ */
@@ -105,7 +95,7 @@ export function attachGarageBillboard(room: THREE.Group): void {
   group.add(frame);
 
   // LED-подсветка: эмиссивная пластина чуть впереди рамки, видимая кромкой вокруг полотна.
-  const led = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.02), ledMaterial());
+  const led = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.02), ledMat());
   led.position.set(0, centerY, WALL_Z + 0.07);
   group.add(led);
 
