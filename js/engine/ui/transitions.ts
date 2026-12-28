@@ -21,7 +21,7 @@ export type ScreenShellKind = 'main' | 'page' | 'sheet';
 
 /** Длительность каждого эффекта в мс (совпадает с CSS-анимациями .st-*). */
 export const TRANSITION_DURATION_MS: Readonly<Record<Exclude<TransitionKind, 'none'>, number>> = {
-  morph: 440,
+  morph: 500,
   'box-out': 460,
   'garage-up': 440,
   'split-out': 420,

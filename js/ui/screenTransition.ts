@@ -2,19 +2,14 @@
  * UI: СЛАЙД-ПЕРЕХОДЫ И «ТРАНСФОРМАЦИЯ» (POWERPOINT MORPH + CLASSIC)
  * -------------------------------------------------------------------------
  * Маршрутизация — js/engine/ui/transitions.ts, якоря и FLIP-математика —
- * js/engine/ui/morph.ts:
- *   - morph      — чистая PowerPoint «Трансформация» (гараж ↔ кастомизация,
- *                  настройки ↔ подэкраны): общие элементы перетекают на месте;
- *   - box-out    — 4 створки + титульная рамка из центра;
- *   - garage-up  — подъём гаражных ворот вверх со стальной кромкой;
- *   - split-out  — разрез экрана на 2 створки от центра;
- *   - wipe-right — шторка слева направо со световым сканером;
- *   - push-left  — сдвиг встык влево (реплей);
- *   - fall-over  — опрокидывание листа вокруг нижней грани (возврат в меню).
+ * js/engine/ui/morph.ts.
  *
- * Поверх переходов работает детальный FLIP-морфинг общих элементов (кнопка
- * меню ↔ заголовок, баланс ↔ шапка, карточка байка ↔ 3D-витрина, крошки)
- * и лёгкий каскад новых карточек. Всё на GPU, мгновенный сброс при кликах.
+ * Почему «Трансформация» живёт в отдельном верхнем слое (.st-morph-layer,
+ * position: fixed, z-index выше .st-layer):
+ * контейнеры страниц (.ds-topbar, .ds-page-body, .garage-grid) имеют
+ * overflow: hidden/auto, который обрезал бы перелетающие элементы. В верхнем
+ * слое общие детали (заголовок ↔ кнопка меню, крошки, чипы баланса, рамки
+ * 3D-сцены и панелей) свободно перетекают через весь экран поверх перехода.
  * ========================================================================= */
 import { computeMorphDelta, type MorphAnchorPair, morphAnchorPairs, type RectBox } from '../engine/ui/morph.js';
 import {
@@ -28,8 +23,8 @@ import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 
 /** Запас поверх CSS-длительности, если animationend не пришёл. */
-const FALLBACK_PAD_MS = 180;
-const MORPH_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const FALLBACK_PAD_MS = 200;
+const MORPH_EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
 const STAGGER_MAX = 8;
 const STAGGER_STEP_MS = 22;
 const DETAIL_ITEM_SELECTOR =
@@ -43,9 +38,10 @@ export interface MorphCapture {
 }
 
 let layer: HTMLElement | null = null;
+let morphLayer: HTMLElement | null = null;
 let fallbackTimer = 0;
 let activeAnims: Animation[] = [];
-let markedAnchors: HTMLElement[] = [];
+let hiddenTargets: HTMLElement[] = [];
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -75,16 +71,22 @@ export function captureMorphSnapshot(prev: ScreenId | undefined, next: ScreenId)
   return captured;
 }
 
-/** Сбрасывает активный слой перехода, все FLIP-анимации и классы входящего экрана. */
+function restoreHiddenTargets(): void {
+  for (const el of hiddenTargets) el.style.visibility = '';
+  hiddenTargets = [];
+}
+
+/** Сбрасывает активный слой перехода, верхний слой морфа и все FLIP-анимации. */
 export function clearScreenTransition(): void {
   window.clearTimeout(fallbackTimer);
   fallbackTimer = 0;
   layer?.remove();
   layer = null;
+  morphLayer?.remove();
+  morphLayer = null;
   for (const anim of activeAnims) anim.cancel();
   activeAnims = [];
-  for (const el of markedAnchors) el.classList.remove('st-morph-anchor');
-  markedAnchors = [];
+  restoreHiddenTargets();
   const overlay = G.$('overlay');
   overlay.classList.remove(...INCOMING_CLASSES);
 }
@@ -183,45 +185,104 @@ function buildSheetOnly(
   return sheet;
 }
 
+/** Создаёт фиксированный «призрак» элемента для свободного полёта поверх всех контейнеров. */
+function buildMorphGhost(
+  target: HTMLElement,
+  toRect: RectBox,
+  pair: MorphAnchorPair
+): { ghost: HTMLElement; hideReal: boolean } {
+  const ghost = document.createElement('div');
+  ghost.style.left = `${toRect.left.toFixed(1)}px`;
+  ghost.style.top = `${toRect.top.toFixed(1)}px`;
+  ghost.style.width = `${toRect.width.toFixed(1)}px`;
+  ghost.style.height = `${toRect.height.toFixed(1)}px`;
+
+  // Крупные контейнеры (3D-сцена, панель): полупрозрачная тактическая рамка трансформации.
+  if (pair.scale === 'stretch') {
+    ghost.className = 'st-morph-ghost st-morph-box';
+    return { ghost, hideReal: false };
+  }
+
+  // Чипы баланса/запчастей: клон реальных .ds-chip (их стили автономны).
+  if (pair.id === 'aside') {
+    ghost.className = 'st-morph-ghost st-morph-chip';
+    const clone = target.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('id');
+    for (const el of clone.querySelectorAll('[id]')) el.removeAttribute('id');
+    ghost.append(clone);
+    return { ghost, hideReal: true };
+  }
+
+  // Текстовые якоря (заголовки, хлебные крошки, кнопки меню): копируем типографику напрямую.
+  ghost.className = 'st-morph-ghost st-morph-label';
+  const cs = window.getComputedStyle(target);
+  ghost.style.fontFamily = cs.fontFamily;
+  ghost.style.fontSize = cs.fontSize;
+  ghost.style.fontWeight = cs.fontWeight;
+  ghost.style.letterSpacing = cs.letterSpacing;
+  ghost.style.textTransform = cs.textTransform;
+  ghost.style.color = cs.color;
+  ghost.textContent = (target.textContent ?? '').trim();
+  return { ghost, hideReal: true };
+}
+
 /**
- * Запускает FLIP-трансформацию общих элементов (PowerPoint Morph) на новом экране
- * и лёгкий каскад для новых карточек, которых не было на предыдущем слайде.
+ * Запускает FLIP-трансформацию общих деталей в верхнем необрезаемом слое
+ * (.st-morph-layer поверх .st-layer) и лёгкий каскад новых карточек.
  */
 function runMorphDetails(overlay: HTMLElement, captures: MorphCapture[], durationMs: number, pureMorph: boolean): void {
-  const morphedEls = new Set<Element>();
+  const flightRoot = document.createElement('div');
+  flightRoot.className = 'st-morph-layer';
+  flightRoot.setAttribute('aria-hidden', 'true');
+  const morphedTargets = new Set<Element>();
+  let ghostsAdded = 0;
 
   for (const { pair, rect: fromRect } of captures) {
     const target = overlay.querySelector(pair.to);
-    if (!(target instanceof HTMLElement) || morphedEls.has(target)) continue;
+    if (!(target instanceof HTMLElement) || morphedTargets.has(target)) continue;
     const toRect = readRect(target);
     const delta = computeMorphDelta(fromRect, toRect, pair.scale);
     if (!delta || !delta.significant) continue;
 
-    morphedEls.add(target);
-    const delay = pureMorph ? 0 : 40;
-    const dur = pureMorph ? durationMs : Math.round(durationMs * 0.92);
-
-    if (pair.scale === 'stretch') {
-      target.classList.add('st-morph-anchor');
-      markedAnchors.push(target);
+    morphedTargets.add(target);
+    const { ghost, hideReal } = buildMorphGhost(target, toRect, pair);
+    if (hideReal) {
+      target.style.visibility = 'hidden';
+      hiddenTargets.push(target);
     }
 
-    const anim = target.animate(
+    flightRoot.append(ghost);
+    ghostsAdded += 1;
+
+    const anim = ghost.animate(
       [
         {
           transformOrigin: 'top left',
           transform: `translate3d(${delta.dx.toFixed(1)}px, ${delta.dy.toFixed(1)}px, 0) scale(${delta.sx.toFixed(3)}, ${delta.sy.toFixed(3)})`,
-          opacity: pair.scale === 'uniform' ? 0.72 : 0.88,
+          opacity: pair.scale === 'stretch' ? 0.95 : 0.9,
         },
         {
           transformOrigin: 'top left',
           transform: 'translate3d(0, 0, 0) scale(1, 1)',
-          opacity: 1,
+          opacity: pair.scale === 'stretch' ? 0 : 1,
         },
       ],
-      { duration: dur, delay, easing: MORPH_EASE, fill: 'backwards' }
+      { duration: durationMs, easing: MORPH_EASE, fill: 'forwards' }
     );
     activeAnims.push(anim);
+    anim.finished
+      .then(() => {
+        if (hideReal) target.style.visibility = '';
+        ghost.remove();
+      })
+      .catch(() => {
+        /* отменено через clearScreenTransition */
+      });
+  }
+
+  if (ghostsAdded > 0) {
+    morphLayer = flightRoot;
+    document.body.append(flightRoot);
   }
 
   // Лёгкий PowerPoint-каскад для вновь появившихся элементов списка/карточек.
@@ -229,15 +290,15 @@ function runMorphDetails(overlay: HTMLElement, captures: MorphCapture[], duratio
   let shown = 0;
   for (const item of items) {
     if (shown >= STAGGER_MAX) break;
-    if (morphedEls.has(item)) continue;
+    if (morphedTargets.has(item)) continue;
     const anim = item.animate(
       [
         { transform: 'translate3d(0, 12px, 0) scale(0.98)', opacity: 0 },
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
       ],
       {
-        duration: 240,
-        delay: (pureMorph ? 60 : 90) + shown * STAGGER_STEP_MS,
+        duration: 260,
+        delay: (pureMorph ? 80 : 120) + shown * STAGGER_STEP_MS,
         easing: MORPH_EASE,
         fill: 'backwards',
       }
@@ -291,20 +352,6 @@ export function playScreenTransition(
 
   const durationMs = TRANSITION_DURATION_MS[fx];
   if (fx !== 'box-out') runMorphDetails(overlay, morphCaptures, durationMs, fx === 'morph');
-
-  if (fx === 'morph') {
-    // Уходящий слой растворяется быстрее, чтобы были видны трансформирующиеся элементы.
-    watch.addEventListener(
-      'animationend',
-      () => {
-        layer?.remove();
-        layer = null;
-      },
-      { once: true }
-    );
-    fallbackTimer = window.setTimeout(clearScreenTransition, durationMs + FALLBACK_PAD_MS);
-    return;
-  }
 
   watch.addEventListener(
     'animationend',

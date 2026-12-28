@@ -1637,8 +1637,8 @@ button {
   }
 }
 
-/* 0. Morph (PowerPoint «Трансформация»): уходящий слайд мягко уступает место
-   трансформирующимся элементам; активные контейнеры получают тонкий контур полёта. */
+/* 0. Morph (PowerPoint «Трансформация»): уходящий слайд мягко уступает место,
+   а общие элементы свободно летят поверх всех контейнеров в .st-morph-layer. */
 .st-morph .st-sheet {
   animation: st-morph-out 220ms ease-out both;
 }
@@ -1652,10 +1652,43 @@ button {
     transform: scale(1.015);
   }
 }
-.st-morph-anchor {
-  outline: 1px solid var(--bf-accent-line);
-  outline-offset: -1px;
+
+.st-morph-layer {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 2);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.st-morph-ghost {
+  position: fixed;
+  box-sizing: border-box;
   will-change: transform, opacity;
+}
+
+.st-morph-label {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--bf-accent-line);
+  background: var(--bf-surface-glass-strong);
+  box-shadow: var(--bf-shadow);
+}
+
+.st-morph-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.st-morph-box {
+  border: 2px solid var(--bf-accent);
+  border-radius: var(--ds-radius);
+  background: var(--bf-accent-dim);
+  box-shadow: var(--bf-shadow);
 }
 
 /* 1. Box Out (PowerPoint «Рамка из центра»): первый вход / возврат с трассы. */
@@ -1977,7 +2010,8 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .st-layer {
+  .st-layer,
+  .st-morph-layer {
     display: none;
   }
   #overlay.st-in-reveal,
