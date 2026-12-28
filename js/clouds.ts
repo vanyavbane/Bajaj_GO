@@ -3,7 +3,10 @@
  * -------------------------------------------------------------------------
  * Два слоя: обычные облака и грозовые тучи (проявляются в дождь, weather.ts).
  * Движение — atmosphere.ts (дрейф, курс, видимость по биому), после него
- * syncCloudInstances переносит позы облаков в матрицы коробок.
+ * syncCloudInstances переносит позы облаков в матрицы коробок. У каждой
+ * коробки свой коэффициент яркости (instanceColor): объёмная засветка
+ * внутри облака вместо плоского силуэта; цвет состояния суток накладывает
+ * atmosphere.ts через material.color и emissive.
  * ========================================================================= */
 import * as THREE from 'three';
 import { fxRandom } from './engine/random.js';
@@ -26,11 +29,13 @@ interface CloudDrift {
   driftSpeed: number;
 }
 
-/** Облако: точка трансформации, его дрейф и коробки в локальных координатах. */
+/** Облако: точка трансформации, его дрейф, коробки в локальных координатах
+ *  и коэффициент яркости каждой коробки (0.78…1.2). */
 export class CloudNode extends THREE.Group {
   constructor(
     readonly drift: CloudDrift,
-    readonly blocks: THREE.Matrix4[]
+    readonly blocks: THREE.Matrix4[],
+    readonly shades: Float32Array
   ) {
     super();
   }
@@ -67,6 +72,7 @@ const _pos = new THREE.Vector3();
 const _scl = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
+const _shade = new THREE.Color();
 
 /** Слой облаков: точки трансформации + один InstancedMesh на все коробки. */
 function cloudLayer(count: number, material: THREE.Material, shape: (i: number) => CloudShape): CloudLayer {
@@ -85,7 +91,11 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
     blocks += local.length;
-    list.push(new CloudNode({ ...s.drift }, local));
+    // Коэффициент яркости каждой коробки: разброс внутри облака даёт ему
+    // объём, а не плоский силуэт. Генерируется один раз при инициализации.
+    const shades = new Float32Array(s.blocks);
+    for (let b = 0; b < s.blocks; b++) shades[b] = 0.78 + fxRandom() * 0.42;
+    list.push(new CloudNode({ ...s.drift }, local, shades));
   }
   const mesh = new THREE.InstancedMesh(unitBox, material, blocks);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -99,13 +109,21 @@ function syncLayer(layer: CloudLayer): void {
   for (const c of layer.list) {
     if (!c.visible) continue;
     c.updateMatrix();
+    let b = 0;
     for (const local of c.blocks) {
       _m.multiplyMatrices(c.matrix, local);
-      layer.mesh.setMatrixAt(n++, _m);
+      layer.mesh.setMatrixAt(n, _m);
+      // Цвет пишем вместе с матрицей: укладка коробок меняется вместе с
+      // видимостью облаков (поле, тоннель), коэффициент должен следовать
+      // за коробкой, а не за устаревшим номером экземпляра.
+      layer.mesh.setColorAt(n, _shade.setScalar(c.shades[b]));
+      b++;
+      n++;
     }
   }
   layer.mesh.count = n;
   layer.mesh.instanceMatrix.needsUpdate = true;
+  if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
 }
 
 /** Слои облаков; создаёт initClouds. */

@@ -45,6 +45,9 @@ interface TodPalette {
   fog: THREE.Color;
   cloud: THREE.Color;
   storm: THREE.Color;
+  /** Свечение облаков из цвета солнца/луны: тёплая подсветка заката и
+   *  рассвета, слабый лунный отсвет ночью, ноль днём (0…0.3). */
+  cloudGlow: number;
   sunCol: THREE.Color;
   hemiSky: THREE.Color;
   hemiGround: THREE.Color;
@@ -74,6 +77,7 @@ const todPalettes: Record<TodState, TodPalette> = {
     fog: new THREE.Color(0x9ab8ce),
     cloud: new THREE.Color(0xe8eef5),
     storm: new THREE.Color(0x3f4b5e),
+    cloudGlow: 0,
     sunCol: new THREE.Color(0xfff0d6),
     hemiSky: new THREE.Color(0xd6e6f2),
     hemiGround: new THREE.Color(0x2b3640),
@@ -88,6 +92,7 @@ const todPalettes: Record<TodState, TodPalette> = {
     fog: new THREE.Color(0x8f5a68),
     cloud: new THREE.Color(0xc98a74),
     storm: new THREE.Color(0x3b2438),
+    cloudGlow: 0.3,
     sunCol: new THREE.Color(0xe08a5a),
     hemiSky: new THREE.Color(0xb48c86),
     hemiGround: new THREE.Color(0x2a2320),
@@ -102,6 +107,7 @@ const todPalettes: Record<TodState, TodPalette> = {
     fog: new THREE.Color(0x1b2740),
     cloud: new THREE.Color(0x36445e),
     storm: new THREE.Color(0x10151f),
+    cloudGlow: 0.06,
     sunCol: new THREE.Color(0x9aabc4),
     hemiSky: new THREE.Color(0x5a6a86),
     hemiGround: new THREE.Color(0x141a26),
@@ -117,6 +123,7 @@ const todPalettes: Record<TodState, TodPalette> = {
     fog: new THREE.Color(0x5e5268),
     cloud: new THREE.Color(0xb498a2),
     storm: new THREE.Color(0x262134),
+    cloudGlow: 0.18,
     sunCol: new THREE.Color(0xf2ad80),
     hemiSky: new THREE.Color(0x948296),
     hemiGround: new THREE.Color(0x201c24),
@@ -261,6 +268,7 @@ const smBot = new THREE.Color();
 const smFog = new THREE.Color();
 const smCloud = new THREE.Color();
 const smStorm = new THREE.Color();
+let smCloudGlow = 0;
 const smSunCol = new THREE.Color();
 const smHemiSky = new THREE.Color();
 const smHemiGround = new THREE.Color();
@@ -288,6 +296,7 @@ function easePalette(dt: number): void {
   smCloud.lerp(palCloud, k);
   palStorm.lerpColors(pf.storm, pt.storm, blend.t);
   smStorm.lerp(palStorm, k);
+  smCloudGlow = lerp(smCloudGlow, lerp(pf.cloudGlow, pt.cloudGlow, blend.t), k);
   palSunCol.lerpColors(pf.sunCol, pt.sunCol, blend.t);
   smSunCol.lerp(palSunCol, k);
   palHemiSky.lerpColors(pf.hemiSky, pt.hemiSky, blend.t);
@@ -343,6 +352,10 @@ function paintSky(storm: number): void {
 function paintLight(storm: number, shade: number): void {
   stormCol.copy(smStorm);
   cloudMat.color.copy(smCloud).lerp(stormCol, storm).multiply(tintCloud);
+  // Свечение облаков по состоянию суток: тёплый низ заката и рассвета, слабый
+  // лунный отсвет ночью (силуэты читаются, а не тонут в небе), днём ноль.
+  // Дождь и тоннель гасят его вместе с остальным светом.
+  cloudMat.emissive.copy(smSunCol).multiplyScalar(smCloudGlow * (1 - 0.7 * storm) * (1 - 0.85 * shade));
   stormCloudMat.color.copy(smStorm);
   stormCloudMat.opacity = storm * 0.92;
 
