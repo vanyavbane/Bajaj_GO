@@ -57,7 +57,10 @@ export interface TuningUpgrade {
   name: Key;
   desc: Key;
   icon: string;
-  basePrice: number;
+  /** Цена одной покупки (в магазине), ₽. */
+  purchasePrice: number;
+  /** Сколько покупок нужно накопить для одной установки. */
+  neededCount: number;
   speedBonus: number;
   accelMult: number;
   brakeMult: number;
@@ -94,8 +97,10 @@ export interface EffectiveStats {
 }
 
 export interface TuningRecord {
-  owned: string[];
-  installed: string[];
+  /** Накопленные покупки по каждому апгрейду (для следующей установки). */
+  purchased: Record<string, number>;
+  /** Сколько раз апгрейд установлен (на мотоцикле). */
+  installed: Record<string, number>;
 }
 
 export interface JumpState {
@@ -546,6 +551,7 @@ export type ScreenId =
   | 'effect'
   | 'camsettings'
   | 'shop'
+  | 'garage'
   | 'customize'
   | 'outfit'
   | 'achievements'

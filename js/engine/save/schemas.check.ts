@@ -7,8 +7,9 @@ import { BikeTuning, CustomizationSave, checkSave, Order, OwnedBikes, Wear } fro
 assert(checkSave(OwnedBikes, ['boxer100es', 'ns125']).ok, 'список мотоциклов проходит');
 assert(!checkSave(OwnedBikes, 'boxer100es').ok, 'строка вместо списка не проходит');
 
-const tuning = checkSave(BikeTuning, { ns125: { owned: ['nulevik'] } });
-assert(tuning.ok && tuning.value.ns125.installed.length === 0, 'тюнинг: недостающий список — пустой');
+const tuning = checkSave(BikeTuning, { ns125: { purchased: { nulevik: 1 } } });
+assert(tuning.ok && Object.keys(tuning.value.ns125.installed).length === 0, 'тюнинг: недостающий список — пустой');
+assert(tuning.ok && tuning.value.ns125.purchased.nulevik === 1, 'тюнинг: счётчик покупок читается');
 
 const wear = checkSave(Wear, { pads: 120 });
 assert(wear.ok && wear.value.oil === 0 && wear.value.pads === 120, 'износ: недостающая деталь — 0');

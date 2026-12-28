@@ -36,6 +36,7 @@ import { resetWeather } from '../weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { renderChangelog } from './changelogScreen.js';
 import { renderCredits } from './creditsScreen.js';
+import { renderGarage } from './garage.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
 import { openReplay } from './replayScreen.js';
 import { startGame } from './run.js';
@@ -181,6 +182,12 @@ export function renderMainMenu(): void {
           label: t('settings'),
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
+        }),
+        hubItem({
+          id: 'mm-garage',
+          index: 5,
+          label: t('garage'),
+          onClick: () => renderGarage(renderMainMenu),
         }),
       ],
       status: [

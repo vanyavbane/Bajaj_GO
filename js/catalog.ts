@@ -30,72 +30,62 @@ export function initCatalog(): void {
 // Стартовый мотоцикл для новых игроков — бесплатный Boxer 100 ES.
 const STARTER_BIKE_ID = 'boxer100es';
 
-// Эталон цены для пропорции тюнинга: base * (bike.price / 1500), округление как раньше.
-// Для бесплатных байков действуют базовые цены.
-const NS125_REF_PRICE = 1500;
-
-export function getUpgradePrice(bike: BikeStats | null | undefined, upgrade: TuningUpgrade): number {
-  if (!bike || bike.price <= 0) {
-    return upgrade.basePrice;
-  }
-  const ratio = bike.price / NS125_REF_PRICE;
-  const raw = upgrade.basePrice * ratio;
-  // Округление до 50 рублей (или до 10 при малых суммах)
-  return raw >= 200 ? Math.round(raw / 50) * 50 : Math.round(raw / 10) * 10;
+export function getUpgradePrice(_bike: BikeStats | null | undefined, upgrade: TuningUpgrade): number {
+  return upgrade.purchasePrice;
 }
 
-// Хранилище тюнинга по каждому мотоциклу отдельно: { ns125: { owned: [...], installed: [...] }, ... }
+// Хранилище тюнинга по каждому мотоциклу отдельно:
+// purchased[id] — накопленные покупки, installed[id] — число установок.
 const bikeTuningData: Record<string, TuningRecord> = {};
 
 export function getBikeTuningRecord(bikeId: string): TuningRecord {
   // Записи из сохранения уже проверены схемой BikeTuning; новой ещё нет.
-  bikeTuningData[bikeId] ??= { owned: [], installed: [] };
+  bikeTuningData[bikeId] ??= { purchased: {}, installed: {} };
   return bikeTuningData[bikeId];
 }
 
+export function getUpgradePurchased(bikeId: string, upgId: string): number {
+  return getBikeTuningRecord(bikeId).purchased[upgId] ?? 0;
+}
+
+export function getUpgradeInstalledCount(bikeId: string, upgId: string): number {
+  return getBikeTuningRecord(bikeId).installed[upgId] ?? 0;
+}
+
 export function hasUpgradeInstalled(bikeId: string, upgId: string): boolean {
-  return getBikeTuningRecord(bikeId).installed.includes(upgId);
+  return getUpgradeInstalledCount(bikeId, upgId) > 0;
 }
 
-export function hasUpgradeOwned(bikeId: string, upgId: string): boolean {
-  return getBikeTuningRecord(bikeId).owned.includes(upgId);
+export function canInstallUpgrade(bikeId: string, upg: TuningUpgrade): boolean {
+  return hasUpgradeInstalled(bikeId, upg.id) || getUpgradePurchased(bikeId, upg.id) >= upg.neededCount;
 }
 
+/** Покупка одной единицы улучшения в магазине: списывает цену за 1 покупку и двигает счётчик. */
 export function purchaseUpgrade(
   bike: BikeStats,
   upg: TuningUpgrade,
   consumeFreeToken?: () => boolean
-): { ok: true; owned?: boolean; free?: boolean } | { ok: false; missing: number } {
+): { ok: true; free?: boolean } | { ok: false; missing: number } {
+  const free = consumeFreeToken?.() ?? false;
+  if (!free && !pay(getUpgradePrice(bike, upg))) {
+    const price = getUpgradePrice(bike, upg);
+    return { ok: false, missing: shortfall(price, G.bankPoints) };
+  }
   const rec = getBikeTuningRecord(bike.id);
-  // Уже куплено: не списываем ни деньги, ни токен — просто ставим деталь.
-  if (rec.owned.includes(upg.id)) {
-    if (!rec.installed.includes(upg.id)) rec.installed.push(upg.id);
-    saveGarage();
-    return { ok: true, owned: true };
-  }
-  // Бесплатный тюнинг из сезонного пропуска: одноразовый токен важнее денег.
-  if (consumeFreeToken?.()) {
-    rec.owned.push(upg.id);
-    rec.installed.push(upg.id);
-    saveGarage();
-    return { ok: true, free: true };
-  }
-  const price = getUpgradePrice(bike, upg);
-  if (!pay(price)) return { ok: false, missing: shortfall(price, G.bankPoints) };
-  rec.owned.push(upg.id);
-  rec.installed.push(upg.id);
+  const step = free ? upg.neededCount : 1;
+  rec.purchased[upg.id] = Math.min(upg.neededCount, (rec.purchased[upg.id] ?? 0) + step);
   saveGarage();
-  return { ok: true };
+  return { ok: true, free };
 }
 
-export function toggleUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean; installed: boolean } {
+/** Установка улучшения в гараже: расходует все накопленные покупки и сбрасывает счётчик. */
+export function installUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean } {
   const rec = getBikeTuningRecord(bike.id);
-  if (!rec.owned.includes(upg.id)) return { ok: false, installed: false };
-  const idx = rec.installed.indexOf(upg.id);
-  if (idx >= 0) rec.installed.splice(idx, 1);
-  else rec.installed.push(upg.id);
+  if ((rec.purchased[upg.id] ?? 0) < upg.neededCount) return { ok: false };
+  delete rec.purchased[upg.id];
+  rec.installed[upg.id] = (rec.installed[upg.id] ?? 0) + 1;
   saveGarage();
-  return { ok: true, installed: idx < 0 };
+  return { ok: true };
 }
 
 // Итоговые характеристики мотоцикла с учётом установленного тюнинга
@@ -143,7 +133,7 @@ export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): Effect
   let upgradedBrakes = false;
 
   for (const upg of tuningCatalog) {
-    if (!rec.installed.includes(upg.id)) continue;
+    if (!hasUpgradeInstalled(base.id, upg.id)) continue;
     speedDelta += upg.speedBonus;
     accelBonusMult += upg.accelMult;
     brakeBonusMult += upg.brakeMult;
@@ -174,8 +164,8 @@ export function getBikeEffectiveStats(bikeId: string = G.selectedBikeId): Effect
     upgradedBrakes,
     tireGripMult,
     tireType,
-    installedCount: rec.installed.length,
-    ownedCount: rec.owned.length,
+    installedCount: Object.keys(rec.installed).length,
+    ownedCount: Object.keys(rec.purchased).length,
     profile,
   };
 }

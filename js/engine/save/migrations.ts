@@ -93,6 +93,35 @@ function mergeStickers(store: SaveStore): void {
 }
 
 /**
+ * Тюнинг раньше хранил списки owned/installed и ставил деталь сразу при покупке.
+ * Теперь покупки накапливаются по счётчику, а установка происходит в гараже:
+ * установленные детали переносим как установленные, купленные — как 1 покупку.
+ */
+function migrateTuning(store: SaveStore): void {
+  const raw = store.read('bajajGO_tuning');
+  if (raw == null) return;
+  const old = readDict(store, 'bajajGO_tuning');
+  const next: Dict = {};
+  for (const [bikeId, value] of Object.entries(old)) {
+    if (!value || typeof value !== 'object') continue;
+    const rec = value as Dict;
+    const owned = Array.isArray(rec.owned) ? rec.owned.filter((id): id is string => typeof id === 'string') : [];
+    const installed = Array.isArray(rec.installed)
+      ? rec.installed.filter((id): id is string => typeof id === 'string')
+      : [];
+    const purchased: Dict = {};
+    const installedMap: Dict = {};
+    for (const id of owned) purchased[id] = 1;
+    for (const id of installed) {
+      purchased[id] = 0;
+      installedMap[id] = 1;
+    }
+    next[bikeId] = { purchased, installed: installedMap };
+  }
+  store.write('bajajGO_tuning', JSON.stringify(next));
+}
+
+/**
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: N, what, run }.
  */
@@ -101,6 +130,7 @@ const MIGRATIONS: Migration[] = [
   { to: 2, what: 'цвет мотоцикла — только в кастомизации', run: moveColors },
   { to: 3, what: 'статистика: съезды и покупки из старых полей', run: fillOldStats },
   { to: 4, what: 'наклейки: один список купленных, сезон без старых полей', run: mergeStickers },
+  { to: 5, what: 'тюнинг: счётчики покупок и отдельная установка в гараже', run: migrateTuning },
 ];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

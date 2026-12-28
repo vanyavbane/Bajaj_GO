@@ -89,7 +89,7 @@ function showCockpit(bike: BikeStats): void {
 
 function showTuning(bikeId: string): void {
   const { bike, qute, pit } = parts;
-  const installed = new Set(getBikeTuningRecord(bikeId).installed);
+  const installed = new Set(Object.keys(getBikeTuningRecord(bikeId).installed));
   for (const [id, groups] of Object.entries(bike.tuning)) for (const g of groups) g.visible = installed.has(id);
 
   const hasWindshield = installed.has('windshield');

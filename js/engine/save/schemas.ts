@@ -20,13 +20,16 @@ const meters = v.pipe(v.number(), v.finite(), v.minValue(0));
  * Что умолчания подставляются, проверяет schemas.check.ts.
  */
 export interface TuningRecordData {
-  owned: string[];
-  installed: string[];
+  /** Накопленные покупки по id улучшения (до установки). */
+  purchased: Record<string, number>;
+  /** Установленные на мотоцикл улучшения: id → число установок (1 — установлено). */
+  installed: Record<string, number>;
 }
 export interface WearData {
   pads: number;
   oil: number;
   plugs: number;
+  filter: number;
 }
 export interface OrderData {
   restaurant: string;
@@ -40,14 +43,18 @@ export interface OrderData {
 /** Купленные мотоциклы: список id. */
 export const OwnedBikes: v.GenericSchema<unknown, string[]> = v.array(v.string());
 
-/** Тюнинг по id мотоцикла: купленные и установленные детали. */
+/** Тюнинг по id мотоцикла: накопленные покупки и установленные детали. */
+const upgradeCounts = v.record(v.string(), v.fallback(v.optional(meters, 0), 0));
 export const BikeTuning = v.record(
   v.string(),
   v.object({
-    owned: v.optional(v.array(v.string()), []),
-    installed: v.optional(v.array(v.string()), []),
+    purchased: v.optional(upgradeCounts, () => ({})),
+    installed: v.optional(upgradeCounts, () => ({})),
   })
 ) as v.GenericSchema<unknown, Record<string, TuningRecordData>>;
+
+/** Универсальные ремонтные запчасти в общем запасе игрока. */
+export const RepairParts: v.GenericSchema<unknown, number> = v.fallback(v.optional(meters, 0), 0);
 
 /** Пробег по id мотоцикла, метры. */
 export const Mileage: v.GenericSchema<unknown, Record<string, number>> = v.record(v.string(), meters);
@@ -57,6 +64,7 @@ export const Wear = v.object({
   pads: v.optional(meters, 0),
   oil: v.optional(meters, 0),
   plugs: v.optional(meters, 0),
+  filter: v.optional(meters, 0),
 }) as v.GenericSchema<unknown, WearData>;
 
 /** Активный заказ на доставку. */

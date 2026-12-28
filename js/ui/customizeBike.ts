@@ -217,7 +217,8 @@ function addSticker(bikeId: string, opt: StickerOption): string {
 export function renderBikeCustomization(
   onBack: () => void,
   bikeId: string = previewBikeId || G.selectedBikeId,
-  tab: CustomTab = activeTab
+  tab: CustomTab = activeTab,
+  header?: { title?: string; crumb?: string }
 ): void {
   const bike = bikeCatalog.find((b) => b.id === bikeId);
   if (!bike) {
@@ -314,8 +315,8 @@ export function renderBikeCustomization(
   };
 
   showPage('customize', {
-    title: t('customTitle'),
-    crumb: t('shopTitle'),
+    title: header?.title ?? t('customTitle'),
+    crumb: header?.crumb ?? t('shopTitle'),
     onBack: () => finish(false),
     pad: false,
     className: 'customize-page',

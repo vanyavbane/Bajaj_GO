@@ -9,11 +9,21 @@
 import { selectedBike } from '../catalog.js';
 import type { DeliveryOrder } from '../engine/economy/orders.js';
 import { clamp } from '../engine/math.js';
-import { Order, Wear } from '../engine/save/schemas.js';
+import { Order, RepairParts, Wear } from '../engine/save/schemas.js';
 import type { EffectiveStats } from '../game-state.d.ts';
 import { G } from '../state.js';
 import { readSave, readStorage, removeStorage, writeJsonStorage, writeStorage } from '../storage.js';
-import { FUEL_RANGE_M, SERVICE_BASE_PRICE, WEAR_CAP, WEAR_LIMITS, WEAR_PARTS, type WearPart } from './catalog.js';
+import { pay } from '../wallet.js';
+import {
+  FUEL_RANGE_M,
+  REPAIR_PART_COST,
+  SELF_REPAIR_LIMIT_PCT,
+  SERVICE_BASE_PRICE,
+  WEAR_CAP,
+  WEAR_LIMITS,
+  WEAR_PARTS,
+  type WearPart,
+} from './catalog.js';
 
 function readStoredNumber(key: string, fallback: number): number {
   const raw = readStorage(key);
@@ -25,6 +35,8 @@ function readStoredNumber(key: string, fallback: number): number {
 export interface EconomyState {
   wear: Record<WearPart, number>;
   order: DeliveryOrder | null;
+  /** Универсальные ремонтные запчасти, собранные на трассе. */
+  repairParts: number;
 }
 
 /**
@@ -33,15 +45,17 @@ export interface EconomyState {
  * `order` — активный заказ на доставку или null.
  */
 export const eco: EconomyState = {
-  wear: { pads: 0, oil: 0, plugs: 0 },
+  wear: { pads: 0, oil: 0, plugs: 0, filter: 0 },
   order: null,
+  repairParts: 0,
 };
 
 /** Читает сохранение. Битые записи не роняют игру: детали новые, заказа нет. */
 export function loadEco(): void {
   G.fuelM = clamp(readStoredNumber('bajajGO_fuel', FUEL_RANGE_M), 0, FUEL_RANGE_M);
-  const w = readSave('bajajGO_wear', Wear, { pads: 0, oil: 0, plugs: 0 });
+  const w = readSave('bajajGO_wear', Wear, { pads: 0, oil: 0, plugs: 0, filter: 0 });
   for (const p of WEAR_PARTS) eco.wear[p] = clamp(w[p], 0, WEAR_LIMITS[p] * WEAR_CAP);
+  eco.repairParts = readSave('bajajGO_repairParts', RepairParts, 0);
 
   G.limpMode = readStorage('bajajGO_limp') === '1';
   const o = readSave('bajajGO_order', Order, null);
@@ -54,7 +68,9 @@ export function saveEco(): void {
     pads: Math.round(eco.wear.pads),
     oil: Math.round(eco.wear.oil),
     plugs: Math.round(eco.wear.plugs),
+    filter: Math.round(eco.wear.filter),
   });
+  writeStorage('bajajGO_repairParts', String(eco.repairParts));
   writeStorage('bajajGO_limp', G.limpMode ? '1' : '0');
   const order = eco.order;
   if (order) {
@@ -105,6 +121,7 @@ export interface ResourceMultipliers {
   pads?: number;
   oil?: number;
   plugs?: number;
+  filter?: number;
 }
 
 /** Проехали `traveled` метров: тратится топливо, изнашиваются детали (с учётом перекрута). */
@@ -130,4 +147,60 @@ export function restoreAll(): void {
   for (const part of WEAR_PARTS) eco.wear[part] = 0;
   G.limpMode = false;
   saveEco();
+}
+
+/** Общий запас универсальных ремонтных запчастей. */
+export function getRepairParts(): number {
+  return eco.repairParts;
+}
+
+/** Добавляет запчасти (подбор на трассе) и сохраняет запас. */
+export function addRepairParts(count = 1): void {
+  eco.repairParts = Math.max(0, eco.repairParts + count);
+  saveEco();
+}
+
+/** Техническое состояние мотоцикла, 0–100%: средняя «свежесть» четырёх деталей. */
+export function technicalConditionPct(wear: Readonly<Record<WearPart, number>> = eco.wear): number {
+  const used = WEAR_PARTS.reduce((sum, part) => sum + clamp(wear[part] / WEAR_LIMITS[part], 0, 1), 0);
+  return Math.round((1 - used / WEAR_PARTS.length) * 100);
+}
+
+/** Сколько запчастей стоит операция самостоятельного ремонта. */
+export function repairOperationParts(part: WearPart): number {
+  return REPAIR_PART_COST[part];
+}
+
+/** Можно ли выполнить операцию: хватает запчастей, деталь изношена и итог не выше 70%. */
+export function canSelfRepair(part: WearPart): boolean {
+  if (eco.repairParts < REPAIR_PART_COST[part] || eco.wear[part] <= 0) return false;
+  const after: Record<WearPart, number> = { ...eco.wear, [part]: 0 };
+  return technicalConditionPct(after) <= SELF_REPAIR_LIMIT_PCT;
+}
+
+/** Самостоятельный ремонт: расходует запчасти и восстанавливает одну деталь. */
+export function selfRepair(part: WearPart): boolean {
+  if (!canSelfRepair(part)) return false;
+  eco.repairParts -= REPAIR_PART_COST[part];
+  eco.wear[part] = 0;
+  saveEco();
+  return true;
+}
+
+/** Ремонт у дилера / СТО: дороже самостоятельного, без запчастей, до 100%. */
+export function stoRepairPrice(): number {
+  const sum = WEAR_PARTS.reduce((total, part) => total + servicePrice(part), 0);
+  return Math.round((sum * 1.5) / 50) * 50;
+}
+
+export function canStoRepair(): boolean {
+  return technicalConditionPct() < 100 && G.bankPoints >= stoRepairPrice();
+}
+
+export function stoRepair(): boolean {
+  if (!canStoRepair()) return false;
+  if (!pay(stoRepairPrice())) return false;
+  for (const part of WEAR_PARTS) eco.wear[part] = 0;
+  saveEco();
+  return true;
 }

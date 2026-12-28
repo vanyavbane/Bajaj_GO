@@ -9,7 +9,7 @@ import { playSfx } from '../audio/sfx.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
-import { canCustomizeBike, getBikeCustomization, setBikeCustomization } from '../customization/store.js';
+import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
 import { isWalkerBike, WALKER_ID } from '../engine/ride/walker.js';
@@ -22,7 +22,6 @@ import { levelOf, playerStats, track } from '../playerStats.js';
 import { openShopPreview, previewBikeId, setPreviewBike } from '../shopPreview.js';
 import { G } from '../state.js';
 import { pay } from '../wallet.js';
-import { renderBikeCustomization } from './customizeBike.js';
 import { showPage } from './screen.js';
 
 /**
@@ -179,17 +178,6 @@ export function renderShop(onBack: () => void): void {
       redraw();
     })
   );
-  const customize = canCustomizeBike(bike)
-    ? button({
-        variant: 'ghost',
-        icon: 'tools',
-        label: t('shopCustomize'),
-        disabled: !owned,
-        title: owned ? t('shopCustomizeHint') : t('shopBuyFirst'),
-        onClick: () => renderBikeCustomization(redraw, bike.id),
-      })
-    : '';
-
   showPage('shop', {
     title: t('shopTitle'),
     onBack,
@@ -211,7 +199,7 @@ export function renderShop(onBack: () => void): void {
       </div>
     </div>`,
     note: status,
-    actions: html`<div class="shop-actions">${action}${customize}</div>`,
+    actions: html`<div class="shop-actions">${action}</div>`,
   });
 
   openShopPreview(bike.id);
