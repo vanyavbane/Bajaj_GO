@@ -125,9 +125,11 @@ export function setPreviewBike(id: string): void {
 }
 
 let previewStickerGroup: THREE.Group | null = null;
+let previewBounds: { x: number; y: number; z: number; maxDim: number } | null = null;
 let lastTime = 0;
 let sizeW = 0;
 let sizeH = 0;
+let lastInsetLeft = -1;
 let dragging = false;
 let dragPointerId: number | null = null;
 const raycaster = new THREE.Raycaster();
@@ -209,7 +211,7 @@ function ensureRenderer(): THREE.WebGLRenderer | null {
   if (renderer) return renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(1);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
@@ -283,10 +285,69 @@ function rebuild(bike: BikeStats, color: number, cfg: Readonly<BikeCustomization
   view.stage.add(root);
   view.stage.rotation.y = 0;
 
-  const maxDim = Math.max(size.x, size.z, size.y);
-  const dist = maxDim * 1.5 + 1.1;
-  view.camera.position.set(dist * 0.62, size.y * 0.9 + maxDim * 0.26, dist * 0.82);
-  view.camera.lookAt(0, size.y * 0.42, 0);
+  previewBounds = { x: size.x, y: size.y, z: size.z, maxDim: Math.max(size.x, size.z, size.y) };
+  sizeW = 0;
+  sizeH = 0;
+  lastInsetLeft = -1;
+  frameCamera(view, 400, 300, 0);
+}
+
+/** Максимальная дистанция камеры от центра, чтобы не вылететь за стены 12×12 м и декор гаража. */
+const MAX_GARAGE_CAM_DIST = 5.1;
+const BASE_PREVIEW_FOV = 34;
+const MAX_PREVIEW_FOV = 54;
+
+/** Сколько пикселей слева от контейнера `#shop-preview` перекрыто боковой панелью гаража (0 в стеке/магазине). */
+function measureLeftOverlayInset(container: HTMLElement): number {
+  const grid = container.closest('.garage-grid');
+  const panel = grid?.querySelector<HTMLElement>('.garage-panel');
+  if (!panel) return 0;
+  const cRect = container.getBoundingClientRect();
+  const pRect = panel.getBoundingClientRect();
+  if (cRect.width < 8 || cRect.height < 8) return 0;
+  // В портрете панель лежит под сценой (vertical stack) — там горизонтального перекрытия нет.
+  const overlapY = Math.min(cRect.bottom, pRect.bottom) - Math.max(cRect.top, pRect.top);
+  if (overlapY < cRect.height * 0.5) return 0;
+  const inset = Math.max(0, Math.round(pRect.right - cRect.left));
+  return inset < cRect.width * 0.72 ? inset : 0;
+}
+
+/** Подстраивает дистанцию, FOV и сдвиг кадра под текущий размер окна, аспект и боковую панель. */
+function frameCamera(view: PreviewScene, w: number, h: number, insetLeft: number): void {
+  const b = previewBounds;
+  if (!b || w < 8 || h < 8) return;
+  const freeW = Math.max(64, w - insetLeft);
+  const effAspect = freeW / h;
+  const halfH = b.y * 0.5;
+  const radXZ = Math.hypot(b.x, b.z) * 0.5;
+  const baseTan = Math.tan((BASE_PREVIEW_FOV * Math.PI) / 360);
+
+  const distV = (halfH * 1.65) / baseTan;
+  const distH = (radXZ * 1.32) / (baseTan * effAspect);
+  const wantDist = Math.max(distV, distH, b.maxDim * 1.45 + 0.9);
+
+  let dist = wantDist;
+  let fov = BASE_PREVIEW_FOV;
+  if (dist > MAX_GARAGE_CAM_DIST) {
+    dist = MAX_GARAGE_CAM_DIST;
+    const reqTan = Math.max((halfH * 1.65) / dist, (radXZ * 1.32) / (dist * effAspect));
+    fov = Math.min(MAX_PREVIEW_FOV, Math.max(BASE_PREVIEW_FOV, (Math.atan(reqTan) * 360) / Math.PI));
+  }
+
+  // Направление камеры 3/4 чуть сверху; высота ограничена, чтобы не упираться в потолок (3.2 м).
+  const dirLen = Math.hypot(0.62, 0.34, 0.82);
+  const camY = Math.min(2.55, Math.max(b.y * 0.85, b.y * 0.42 + (dist * 0.34) / dirLen));
+  view.camera.position.set((dist * 0.62) / dirLen, camY, (dist * 0.82) / dirLen);
+  view.camera.lookAt(0, b.y * 0.44, 0);
+  view.camera.fov = fov;
+  view.camera.aspect = w / h;
+  if (insetLeft > 4) {
+    // Смещаем центр проекции в середину свободной области справа от боковой панели.
+    view.camera.setViewOffset(w, h, -insetLeft * 0.5, 0, w, h);
+  } else {
+    view.camera.clearViewOffset();
+  }
+  view.camera.updateProjectionMatrix();
 }
 
 export function openShopPreview(bikeId: string): void {
@@ -316,11 +377,15 @@ export function closeShopPreview(): void {
   setPreviewStickerGroup(null, G.selectedBikeId);
   previewStickerGroup = null;
   previewRoot = null;
+  previewBounds = null;
   ps?.stage.clear();
   dragging = false;
   dragPointerId = null;
   builtKey = '';
   lastTime = 0;
+  sizeW = 0;
+  sizeH = 0;
+  lastInsetLeft = -1;
   renderer?.domElement.parentElement?.removeChild(renderer.domElement);
 }
 
@@ -339,12 +404,13 @@ export function renderShopPreview(now: number): void {
   if (pr.domElement.parentElement !== container) container.appendChild(pr.domElement);
   const touch = isStickerEditing() ? 'none' : 'pan-y';
   if (pr.domElement.style.touchAction !== touch) pr.domElement.style.touchAction = touch;
-  if (w !== sizeW || h !== sizeH) {
+  const insetLeft = measureLeftOverlayInset(container);
+  if (w !== sizeW || h !== sizeH || insetLeft !== lastInsetLeft) {
     sizeW = w;
     sizeH = h;
+    lastInsetLeft = insetLeft;
     pr.setSize(w, h, false);
-    ps.camera.aspect = w / h;
-    ps.camera.updateProjectionMatrix();
+    frameCamera(ps, w, h, insetLeft);
   }
   const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
   lastTime = now;

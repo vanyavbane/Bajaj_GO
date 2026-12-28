@@ -159,14 +159,6 @@ button {
   .shop-side {
     padding: var(--sp-3) var(--ds-pad);
   }
-  .garage-grid {
-    display: block;
-    height: min(72vh, 100%);
-    min-height: 420px;
-  }
-  .garage-panel {
-    width: min(420px, 92vw);
-  }
 }
 
 /* ---------- Главное меню: сезонный пропуск и отладка ---------- */
@@ -683,7 +675,7 @@ button {
 .garage-panel {
   position: relative;
   z-index: 2;
-  width: min(460px, 100%);
+  width: min(440px, 44vw);
   height: 100%;
   min-height: 0;
   overflow-y: auto;
@@ -691,6 +683,32 @@ button {
   background: var(--bf-surface-glass-strong);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  /* На портретном телефоне 3D-гараж сверху во всю ширину, панель вкладок снизу — без перекрытия байка. */
+  .garage-grid {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .garage-stage {
+    position: relative;
+    inset: auto;
+    flex: none;
+    height: clamp(220px, 38vh, 340px);
+    border-bottom: 1px solid var(--bf-line);
+  }
+  .garage-panel {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    border: 0;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .garage-panel {
+    width: clamp(250px, 42vw, 350px);
+  }
 }
 .garage-panel .garage-section {
   padding: var(--sp-2) var(--sp-3);
