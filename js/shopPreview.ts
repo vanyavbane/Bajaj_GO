@@ -18,6 +18,9 @@ import { getTreadTexture } from './customization/textures.js';
 import { bikePaint, isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeCustomization } from './engine/save/schemas.js';
+import { attachGarageBillboard, refreshGarageBillboard } from './garage/billboard.js';
+import { populateGarageProps } from './garage/props.js';
+import { createGarageRoom } from './garage/room.js';
 import type { BikeStats } from './game-state.d.ts';
 import { bikeChassisGroup, bikeThirdPersonRider, showThirdPersonBike } from './models/motorcycle/index.js';
 import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
@@ -31,19 +34,34 @@ function createPreviewScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080c12);
   const camera = new THREE.PerspectiveCamera(34, 4 / 3, 0.1, 200);
-  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  // Превью-свет поверх встроенного света комнаты: байк ярко читается и отбрасывает тени.
+  const key = new THREE.DirectionalLight(0xffffff, 1.35);
   key.position.set(3.2, 5.4, 2.8);
-  const fill = new THREE.DirectionalLight(0x8fb9dd, 0.9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -2.6;
+  key.shadow.camera.right = 2.6;
+  key.shadow.camera.top = 2.6;
+  key.shadow.camera.bottom = -2.6;
+  key.shadow.camera.near = 0.5;
+  key.shadow.camera.far = 12;
+  key.shadow.bias = -0.0004;
+  const fill = new THREE.DirectionalLight(0x8fb9dd, 0.55);
   fill.position.set(-3.6, 2.2, 1.6);
-  const rim = new THREE.DirectionalLight(0x6fc3e8, 1.7);
+  const rim = new THREE.DirectionalLight(0x6fc3e8, 0.85);
   rim.position.set(-1.4, 2.8, -3.8);
-  scene.add(new THREE.HemisphereLight(0xd6e9ff, 0x0a1016, 1.25), key, fill, rim);
+  scene.add(new THREE.HemisphereLight(0xd6e9ff, 0x0a1016, 0.5), key, fill, rim);
+  const room = createGarageRoom();
+  populateGarageProps(room);
+  attachGarageBillboard(room);
+  scene.add(room); // вне stage: rebuild() делает stage.clear() и не трогает окружение
   const stage = new THREE.Group();
   scene.add(stage);
   return {
     scene,
     camera,
     stage,
+    room,
     tank: new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.2 }),
     accent: new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 }),
     tire: (playerTireMat || G.M.rubber).clone(),
@@ -54,23 +72,6 @@ function createPreviewScene() {
   };
 }
 type PreviewScene = ReturnType<typeof createPreviewScene>;
-
-function makePodium(radius: number): THREE.Group {
-  const group = new THREE.Group();
-  const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius * 0.94, 0.06, 48),
-    new THREE.MeshStandardMaterial({ color: 0x0e1620, roughness: 0.86, metalness: 0.16 })
-  );
-  disc.position.y = -0.03;
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.97, 0.012, 6, 72),
-    new THREE.MeshStandardMaterial({ color: 0x6fc3e8, emissive: 0x2b6a86, emissiveIntensity: 1.2, roughness: 0.4 })
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.004;
-  group.add(disc, ring);
-  return group;
-}
 
 /** Копия техники из каталога: на миг переодеваем модель игрока и снимаем с неё слепок. */
 function cloneVehicle(bike: BikeStats): THREE.Object3D {
@@ -215,7 +216,8 @@ function ensureRenderer(): THREE.WebGLRenderer | null {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'pan-y';
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -269,11 +271,16 @@ function rebuild(bike: BikeStats, color: number, cfg: Readonly<BikeCustomization
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  root.position.set(root.position.x - center.x, root.position.y - box.min.y, root.position.z - center.z);
+  // байк стоит ровно на центральной тёмной полосе пола гаража (верх секции — y = 0.024)
+  root.position.set(root.position.x - center.x, root.position.y - box.min.y + 0.024, root.position.z - center.z);
+
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) obj.castShadow = true;
+  });
 
   view.stage.clear();
   previewRoot = root;
-  view.stage.add(root, makePodium(Math.max(size.x, size.z) * 0.66 + 0.18));
+  view.stage.add(root);
   view.stage.rotation.y = 0;
 
   const maxDim = Math.max(size.x, size.z, size.y);
@@ -290,6 +297,7 @@ export function openShopPreview(bikeId: string): void {
   shopPreviewActive = true;
   previewBikeId = bike.id;
   ps ??= createPreviewScene();
+  refreshGarageBillboard(); // свежая реклама при каждом заходе в гараж
   if (key !== builtKey) {
     builtKey = key;
     rebuild(bike, color, customization);
@@ -336,5 +344,8 @@ export function renderShopPreview(now: number): void {
   lastTime = now;
   if (!dragging) ps.stage.rotation.y += dt * 0.35;
   ps.stage.updateMatrixWorld();
+  // камера неподвижна: вращаем комнату вместе с байком синхронно
+  ps.room.rotation.y = ps.stage.rotation.y;
+  ps.room.updateMatrixWorld();
   pr.render(ps.scene, ps.camera);
 }
