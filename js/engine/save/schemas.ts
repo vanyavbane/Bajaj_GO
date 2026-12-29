@@ -254,6 +254,71 @@ export const SeasonPassSave = v.object({
 
 export const emptySeason = (): SeasonPassState => v.parse(SeasonPassSave, {});
 
+/* ------------------------------------------------------------------ */
+/* Ежедневные задания (js/dailyQuests.ts)                              */
+/* ------------------------------------------------------------------ */
+
+/** Сохранение ежедневных заданий (bajajGO_dailyQuests, v1). */
+export interface DailyQuestProgressData {
+  /** Дата YYYY-MM-DD → id квеста → прогресс (км, Count, %). */
+  progress: Record<string, Record<string, number>>;
+  /** Забранные награды: дата YYYY-MM-DD → список id квестов. */
+  claimed: Record<string, string[]>;
+  /** Серия дней: +1 при закрытии ≥2 из 3 квестов за день. */
+  streak: number;
+  /** Дата, когда серия последний раз обновлялась (чтобы не начислять дважды). */
+  streakDate: string;
+  /** Дней подряд с входом (для лестницы ежедневного бонуса). */
+  loginStreak: number;
+  /** Дата последнего входа YYYY-MM-DD. */
+  lastLoginDate: string;
+  /** Дата забранного ежедневного бонуса YYYY-MM-DD (пустая — не сегодня). */
+  loginBonusClaimed: string;
+  /** Дни с ≥2 закрытыми квестами за текущую неделю (YYYY-MM-DD, до 7). */
+  weekDays: string[];
+  /** Неделя, к которой привязан weekDays (ISO-неделя, напр. 2026-W52). */
+  weeklyKey: string;
+  /** Максимальная скорость за день, км/ч (для рекордов). */
+  maxSpeedToday: number;
+  /** Дистанция за день, метры (для рекордов). */
+  distanceToday: number;
+  /** Личные рекорды за всё время (для квестов-сюрпризов). */
+  bestDistanceM: number;
+  bestSpeedKmh: number;
+  bestRampHeightM: number;
+  bestRampDistanceM: number;
+}
+
+/** Схема bajajGO_dailyQuests (v1). Все поля со значениями по умолчанию. */
+export const DailyQuestsSave = v.object({
+  progress: v.fallback(
+    v.optional(v.record(v.string(), v.record(v.string(), v.fallback(v.optional(meters, 0), 0))), () => ({})),
+    () => ({})
+  ),
+  claimed: v.fallback(
+    v.optional(v.record(v.string(), v.fallback(v.optional(v.array(v.string()), []), [])), () => ({})),
+    () => ({})
+  ),
+  streak: whole,
+  streakDate: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)), ''), ''),
+  loginStreak: whole,
+  lastLoginDate: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)), ''), ''),
+  loginBonusClaimed: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)), ''), ''),
+  weekDays: v.fallback(
+    v.optional(v.array(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/))), () => []),
+    () => []
+  ),
+  weeklyKey: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-W\d{2}$/)), ''), ''),
+  maxSpeedToday: v.fallback(v.optional(v.pipe(v.number(), v.finite()), 0), 0),
+  distanceToday: counter,
+  bestDistanceM: v.fallback(v.optional(v.pipe(v.number(), v.finite()), 0), 0),
+  bestSpeedKmh: v.fallback(v.optional(v.pipe(v.number(), v.finite()), 0), 0),
+  bestRampHeightM: v.fallback(v.optional(v.pipe(v.number(), v.finite()), 0), 0),
+  bestRampDistanceM: v.fallback(v.optional(v.pipe(v.number(), v.finite()), 0), 0),
+}) as v.GenericSchema<unknown, DailyQuestProgressData>;
+
+export const emptyDailyQuestsData = (): DailyQuestProgressData => v.parse(DailyQuestsSave, {});
+
 /** Угол обзора и высота глаза в кокпите. Нет поля — значение по умолчанию. */
 export interface CamProfileData {
   fov?: number;

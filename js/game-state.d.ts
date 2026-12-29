@@ -531,6 +531,57 @@ export interface RoadsApi {
 
 export type { BiomeMix };
 
+/* ------------------------------------------------------------------ */
+/* Ежедневные задания (js/dailyQuests.ts)                              */
+/* ------------------------------------------------------------------ */
+
+/** Категория ежедневного задания: раз в день выбирается по одному из каждой. */
+export type DailyQuestCategory = 'road' | 'garage' | 'surprise';
+
+/** Описание квеста из пула: id, категория, текст и цель. */
+export interface DailyQuestDef {
+  id: string;
+  category: DailyQuestCategory;
+  /** Название для UI (ключ i18n добавляется на этапе интерфейса). */
+  title: string;
+  desc: string;
+  /** Награда в рублях: 40..90, сумма трёх за день ≤ 250. */
+  reward: number;
+  /** Цель прогресса: км, Count, процент или «однократно» (trip). */
+  target: number;
+  unit: 'km' | 'count' | 'pct' | 'trip';
+}
+
+/** Квест за сегодня: описание, текущий прогресс, закрыт ли и забрана ли награда. */
+export interface DailyQuestStateEntry {
+  def: DailyQuestDef;
+  progress: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+/** Снимок ежедневных заданий: getDailyQuestsState(). */
+export interface DailyQuestsState {
+  /** Локальная дата YYYY-MM-DD. */
+  date: string;
+  /** Три квеста дня: по одному из каждой категории. */
+  quests: DailyQuestStateEntry[];
+  /** Серия дней (закрытие ≥2 из 3 квестов). */
+  streak: number;
+  /** Дней с ≥2 закрытыми квестами за текущую неделю (до 5 из 7 — недельный сундук). */
+  weekDays: string[];
+  /** Недельный сундук доступен (5 дней и больше). */
+  weeklyChestAvailable: boolean;
+  /** Лестница ежедневного бонуса за вход: 10→15→20→25→30→35→50 ₽. */
+  loginBonusToday: number;
+  /** Бонус за вход уже забран сегодня. */
+  loginBonusClaimed: boolean;
+  /** Максимальная скорость за день, км/ч. */
+  maxSpeedToday: number;
+  /** Дистанция за день, метры. */
+  distanceToday: number;
+}
+
 declare global {
   interface Window {
     __BAJAJ_AD_MANIFEST__?: {
