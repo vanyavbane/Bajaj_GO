@@ -25,6 +25,7 @@ import { buildKamaz } from './kamaz.js';
 import { buildTruck } from './truck.js';
 import { buildBus } from './bus.js';
 import { buildMoto, type MotoExtras } from './moto.js';
+import { buildQashqai } from './qashqai.js';
 
 interface VehicleModel {
   root: THREE.Group;
@@ -63,6 +64,9 @@ function pickColor(type: TrafficModel, fallbackHex: number, variant: number): nu
       return [0x1a1a1a, 0xe8e8e8, 0x6e7a86, 0x3a5a3a][v % 4]!;
     case 'crossover':
       return [0x8a8f98, 0x2f3a4a, 0xc7c2b6, 0x3d5a4a][v % 4]!;
+    case 'qashqai':
+      // Base white; branded livery is applied procedurally in buildQashqai.
+      return 0xf2f2ef;
     case 'hatchback':
       return [0xf0d000, 0x2e6b3a, 0x8a8f98, 0xa02020][v % 4]!;
     case 'gazelle_flatbed':
@@ -151,6 +155,8 @@ function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; mo
       return { bounds: buildTruck(kit, paint(trailerColor(kit.idx))) };
     case 'bus':
       return { bounds: buildBus(kit) };
+    case 'qashqai':
+      return { bounds: buildQashqai(kit) };
     case 'moto': {
       const built = buildMoto(kit);
       return { bounds: built.bounds, moto: built.extras };

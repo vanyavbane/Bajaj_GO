@@ -7,6 +7,7 @@ export const TRAFFIC_MODELS = [
   'sedan',
   'hatchback',
   'crossover',
+  'qashqai',
   'taxi',
   'suv',
   'gazelle_flatbed',
