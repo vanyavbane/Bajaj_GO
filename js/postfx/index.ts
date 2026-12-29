@@ -3,8 +3,9 @@
  * ---------------------------------------------------------------------------
  * Порядок рендера:
  *   Мир и мотоцикл в один буфер (sceneBuffers.ts; глубина общая)
- *   → яркость → HDR+ → свечение → резкость → лучи солнца → размытие →
- *   бодикам → FXAA. Проходы гоняет chain.ts: последний включённый пишет на экран.
+ *   → затенение из глубины → яркость → HDR+ → свечение → резкость →
+ *   лучи солнца → размытие → бодикам → FXAA. Проходы гоняет chain.ts:
+ *   последний включённый пишет на экран.
  *   Размытие и лучи не трогают пиксели байка. HUD — HTML.
  *
  * Важно: при рендере в буфер three не применяет tone mapping — его делает только
@@ -22,6 +23,7 @@ import { frameStats } from '../loop/state.js';
 import { bodycamSettings, loadLevel } from '../render/graphicsState.js';
 import { sunLight } from '../sky.js';
 import { G } from '../state.js';
+import { AoPass, AO_SAMPLES_HIGH, AO_SAMPLES_MEDIUM } from './ao.js';
 import { BodycamPass } from './bodycam.js';
 import { BrightnessPass } from './brightness.js';
 import { PassChain } from './chain.js';
@@ -50,6 +52,7 @@ function assignLayers(): void {
 
 class PostFx {
   readonly weak = detectWeakDevice();
+  readonly aoPass = new AoPass();
   readonly brightnessPass = new BrightnessPass();
   readonly hdrPlusPass = new HDRPlusPass();
   readonly sharpenPass = new SharpenPass();
@@ -60,6 +63,7 @@ class PostFx {
   private readonly bodycamPass = new BodycamPass();
   private readonly fxaaPass = new FxaaPass();
   private readonly chain = new PassChain(this.buffers.scene, [
+    this.aoPass,
     this.brightnessPass,
     this.hdrPlusPass,
     this.bloomPass,
@@ -69,6 +73,7 @@ class PostFx {
     this.bodycamPass,
     this.fxaaPass,
   ]);
+  private readonly sizeScratch = new THREE.Vector2();
   /** В буфере сцены есть кадр: на паузе его можно не перерисовывать. */
   private sceneReady = false;
   /** Замер (js/perf/): кадр без единого эффекта, шейдеры при этом те же. */
@@ -113,7 +118,25 @@ class PostFx {
     this.updateBodycam(dt, postfx);
     this.bloomPass.enabled = postfx && bloom && loadLevel >= 1;
     this.fxaaPass.enabled = postfx && fxaa && loadLevel >= 0.5;
+    this.updateAo(postfx);
     if (this.bare) for (const pass of this.effects) pass.enabled = false;
+  }
+
+  /**
+   * Затенение: medium и выше (ключ `ao` в настройках), при просадке FPS —
+   * выключается. Образцы: 16 на среднем, 32 на high/ultra. Матрицы камеры и
+   * карта глубины привязываются каждый кадр: FOV и размер буфера меняются.
+   */
+  private updateAo(postfxOn: boolean): void {
+    const depth = this.buffers.scene.depthTexture;
+    const on = postfxOn && G.graphics.ao && loadLevel >= 0.5 && depth != null;
+    this.aoPass.enabled = on;
+    if (!on) return;
+    const high = G.graphics.preset === 'high' || G.graphics.preset === 'ultra';
+    this.aoPass.uniforms.uSamples.value = high ? AO_SAMPLES_HIGH : AO_SAMPLES_MEDIUM;
+    const size = G.renderer.getDrawingBufferSize(this.sizeScratch);
+    this.aoPass.updateCamera(G.camera, size.x, size.y);
+    this.aoPass.setDepth(depth);
   }
 
   private updateMotionBlur(postfxOn: boolean): void {

@@ -38,6 +38,8 @@ export interface GraphicsSettings {
   fogDensity: number;
   fxaa: boolean;
   postfx: boolean;
+  /** Экранное затенение (контактные тени): только medium и выше. */
+  ao: boolean;
   roadReflections: boolean;
   reflectionStrength: number;
   puddleRipple: number;
@@ -80,6 +82,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     fogDensity: 120,
     fxaa: false,
     postfx: true,
+    ao: false,
     roadReflections: false,
     reflectionStrength: 0,
     puddleRipple: 0,
@@ -111,6 +114,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     fogDensity: 100,
     fxaa: false,
     postfx: true,
+    ao: true,
     roadReflections: false,
     reflectionStrength: 45,
     puddleRipple: 35,
@@ -142,6 +146,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     fogDensity: 100,
     fxaa: true,
     postfx: true,
+    ao: true,
     roadReflections: true,
     reflectionStrength: 60,
     puddleRipple: 50,
@@ -173,6 +178,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     fogDensity: 90,
     fxaa: true,
     postfx: true,
+    ao: true,
     roadReflections: true,
     reflectionStrength: 75,
     puddleRipple: 60,
@@ -201,6 +207,7 @@ const CORE_PRESET_KEYS = [
   'fogDensity',
   'fxaa',
   'postfx',
+  'ao',
   'roadReflections',
   'reflectionStrength',
   'puddleRipple',
@@ -208,7 +215,7 @@ const CORE_PRESET_KEYS = [
 ] as const;
 
 /** Единые правила валидации полей для sanitizeGraphics и applyGraphicsValue. */
-type BoolKey = 'lod' | 'hdrPlus' | 'bloom' | 'trafficExhaust' | 'fog' | 'fxaa' | 'postfx' | 'roadReflections';
+type BoolKey = 'lod' | 'hdrPlus' | 'bloom' | 'trafficExhaust' | 'fog' | 'fxaa' | 'postfx' | 'ao' | 'roadReflections';
 const BOOL_KEYS: Record<BoolKey, true> = {
   lod: true,
   hdrPlus: true,
@@ -217,6 +224,7 @@ const BOOL_KEYS: Record<BoolKey, true> = {
   fog: true,
   fxaa: true,
   postfx: true,
+  ao: true,
   roadReflections: true,
 };
 
