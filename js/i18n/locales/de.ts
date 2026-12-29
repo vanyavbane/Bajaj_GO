@@ -714,7 +714,7 @@ export const de: Dict = {
     'Alle Biome außer Stadt: MKAD, Felder, Wald, Berge, Uferpromenade, Schrägseilbrücke und Tunnel; genau weiß ich nicht, wie viele Commits — über 30',
   creditsDeepSeekRole: 'Beratung zu sanften Ausfahrten und Biom-Übergängen',
   creditsQwenRole: 'Glossar-Stream (GLOSSARY/) — in Quarantäne mit Zuordnungsmanifest isoliert',
-  creditsQwen4Role: 'Replay: Aufzeichnung, Kameras und Wiedergabe von Fahrten',
+  creditsQwen4Role: 'Replay (Aufzeichnung, Kameras und Wiedergabe von Fahrten), 3D-Garagenmodell, Reparatur, Tuning',
   creditsFooterNote:
     'Gemeinsam von Menschen und KI erstellt. Alle KI-Streams sind mit klarer Zuordnung in der Projektgeschichte dokumentiert.',
   ctrlNonlinear: 'Lenk-Nichtlinearität',

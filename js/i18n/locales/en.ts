@@ -713,7 +713,7 @@ export const en: Dict = {
     'All biomes except the city: MKAD, fields, forest, mountains, embankment, cable bridge and tunnel; not sure how many commits — more than 30',
   creditsDeepSeekRole: 'Advice on smooth ramps and biome transitions',
   creditsQwenRole: 'Glossary stream (GLOSSARY/) — isolated in quarantine with attribution manifest',
-  creditsQwen4Role: 'Replay: recording, cameras and playback of runs',
+  creditsQwen4Role: 'Replay (recording, cameras and playback of runs), 3D garage model, repair, tuning',
   creditsFooterNote:
     'Built together by humans and AI. Every AI stream is recorded with explicit attribution in project history.',
   ctrlNonlinear: 'Steering nonlinearity',

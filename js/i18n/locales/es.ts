@@ -715,7 +715,8 @@ export const es: Dict = {
     'Todos los biomas excepto la ciudad: MKAD, campos, bosque, montañas, malecón, puente atirantado y túnel; no estoy seguro de cuántos commits — más de 30',
   creditsDeepSeekRole: 'Consultoría en salidas suaves y transiciones de biomas',
   creditsQwenRole: 'Flujo del glosario (GLOSSARY/) — aislado en cuarentena con manifiesto de atribución',
-  creditsQwen4Role: 'Repetición: grabación, cámaras y reproducción de carreras',
+  creditsQwen4Role:
+    'Repetici?n (grabaci?n, c?maras y reproducci?n de carreras), modelo 3D del garaje, reparaci?n, tuning',
   creditsFooterNote:
     'Creado conjuntamente por humanos e IA. Todos los flujos de IA quedan registrados con atribución explícita en el historial.',
   ctrlNonlinear: 'No linealidad de dirección',

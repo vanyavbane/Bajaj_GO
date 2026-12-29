@@ -715,7 +715,7 @@ export const ja: Dict = {
     '都市以外のすべてのバイオーム：MKAD、畑、森、山、河岸、斜張橋、トンネル；コミット数は正確には不明 — 30 以上',
   creditsDeepSeekRole: '滑らかな分岐とバイオーム遷移の助言',
   creditsQwenRole: '用語集ストリーム（GLOSSARY/）— 帰属マニフェスト付きで隔離済み',
-  creditsQwen4Role: 'リプレイ：走行の記録、カメラ、再生',
+  creditsQwen4Role: 'リプレイ（走行の記録、カメラ、再生）、3Dガレージモデル、修理、チューニング',
   creditsFooterNote:
     '人間とAIの協働で制作。すべてのAIストリームは明確な帰属とともにプロジェクト履歴に記録されています。',
   ctrlNonlinear: 'ステアリング非線形',

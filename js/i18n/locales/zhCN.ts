@@ -708,7 +708,7 @@ export const zhCN: Dict = {
     '除城市外的全部生态区：MKAD、田野、森林、山脉、滨河大道、斜拉桥与隧道；提交次数不确定 — 超过 30 次',
   creditsDeepSeekRole: '平滑匝道与生态区过渡建议',
   creditsQwenRole: '术语表数据流（GLOSSARY/）— 已附归属清单隔离归档',
-  creditsQwen4Role: '回放：行程录制、镜头与播放',
+  creditsQwen4Role: '回放（行程录制、镜头与播放）、3D 车库模型、维修、调校',
   creditsFooterNote: '由人类与 AI 共同打造。所有 AI 数据流均以明确归属记录在项目历史中。',
   ctrlNonlinear: '转向非线性系数',
   ctrlNonlinearHint: '1.00 — 线性转向（默认） · 数值越高，中段越柔和、满舵越灵敏',

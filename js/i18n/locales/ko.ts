@@ -715,7 +715,7 @@ export const ko: Dict = {
     '도시를 제외한 모든 바이오움: MKAD, 들판, 숲, 산, 강변, 사장교, 터널; 커밋 수는 정확히 모름 — 30개 이상',
   creditsDeepSeekRole: '부드러운 진입로 및 바이옴 전환 자문',
   creditsQwenRole: '용어집 스트림 (GLOSSARY/) — 출처 매니페스트와 함께 격리됨',
-  creditsQwen4Role: '리플레이: 주행 기록, 카메라 및 재생',
+  creditsQwen4Role: '리플레이(주행 기록, 카메라 및 재생), 3D 차고 모델, 수리, 튜닝',
   creditsFooterNote:
     '사람과 AI가 함께 만들었습니다. 모든 AI 스트림은 명확한 출처와 함께 프로젝트 기록에 남아 있습니다.',
   ctrlNonlinear: '조향 비선형 계수',
