@@ -834,4 +834,22 @@ export const ru = {
   questDescPersonalBest: 'Поставь новый рекорд дистанции.',
   questTitleRampRecord: 'Рекорд прыжка',
   questDescRampRecord: 'Поставь рекорд высоты или дальности прыжка.',
+
+  /* ---------- экран заданий (js/ui/quests.ts) ---------- */
+  questsTitle: 'Задания',
+  questsStreak: 'Серия',
+  questsDone: 'Выполнено',
+  questsToday: 'Сегодня',
+  questsUntil: 'До обновления',
+  questsTomorrow: 'Завтра',
+  questsTomorrowNote: 'Новые задания появляются каждый день в 00:00.',
+  questsWeekProgress: 'Неделя: {n}/7',
+  questsLoginBonus: 'Бонус за вход',
+  questsBonusClaim: 'Забрать бонус',
+  questsBonusClaimed: 'Бонус получен. Возвращайтесь завтра.',
+  questsRewardToast: 'Награда: +{n} ₽',
+  questsClaimableNote: 'Можно забрать: {n}',
+  questsRewardTotal: 'Доступно наград: {n} ₽',
+  questsInProgress: 'В процессе',
+  garageQuests: 'Задания',
 } as const;

@@ -606,6 +606,7 @@ export type ScreenId =
   | 'customize'
   | 'outfit'
   | 'achievements'
+  | 'quests'
   | 'seasonPass'
   | 'credits'
   | 'changelog'
