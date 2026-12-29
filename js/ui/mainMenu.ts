@@ -16,6 +16,7 @@ import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { getLatestCommit, getUnreadCommitCount } from '../changelog.js';
 import { resetCrash } from '../crash/index.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
@@ -151,7 +152,10 @@ export function renderMainMenu(): void {
           id: 'mm-garage',
           index: 1,
           label: t('garage'),
-          onClick: () => renderGarage(renderMainMenu),
+          onClick: () => {
+            reportDailyQuestAction('garageVisit');
+            renderGarage(renderMainMenu);
+          },
         }),
         hubItem({ id: 'mm-outfit', index: 2, label: t('outfit'), onClick: () => renderOutfit(renderMainMenu) }),
         hubItem({

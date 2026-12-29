@@ -26,8 +26,10 @@ import { DailyQuestsSave, emptyDailyQuestsData } from './engine/save/schemas.js'
 import { readSave, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
 import { G } from './state.js';
-import { selectedBike } from './catalog.js';
+import { getUpgradeInstalledCount, selectedBike } from './catalog.js';
+import { tuningCatalog } from './catalogData.js';
 import { weather } from './weather.js';
+import { world } from './roads/world.js';
 
 const SAVE_KEY = 'bajajGO_dailyQuests';
 
@@ -39,191 +41,230 @@ const SAVE_KEY = 'bajajGO_dailyQuests';
  * Максимум в таблицах ниже: 90 + 80 + 75 = 245 ₽ — сумма трёх квестов дня
  * гарантированно не превышает 250 ₽ при любом выборе.
  */
+/**
+ * Тексты квестов — ключи i18n (js/i18n/ru.ts + локали). title/desc в
+ * DailyQuestDef хранят именно ключи; экраны рендерят их через t().
+ */
 const ROAD_QUESTS: Omit<DailyQuestDef, 'reward'>[] = [
-  { id: 'long_haul', category: 'road', title: 'Дальний рейс', desc: 'Проехать 15 км за день', target: 15, unit: 'km' },
+  {
+    id: 'long_haul',
+    category: 'road',
+    title: 'questTitleLongHaul',
+    desc: 'questDescLongHaul',
+    target: 15,
+    unit: 'km',
+  },
   {
     id: 'biome_shift',
     category: 'road',
-    title: 'Смена биома',
-    desc: 'Посетить 3 разных биома',
+    title: 'questTitleBiomeShift',
+    desc: 'questDescBiomeShift',
     target: 3,
     unit: 'count',
   },
   {
     id: 'tunnel_day',
     category: 'road',
-    title: 'Тоннельный день',
-    desc: 'Проехать 5 км под сводом',
+    title: 'questTitleTunnelDay',
+    desc: 'questDescTunnelDay',
     target: 5,
     unit: 'km',
   },
   {
     id: 'bridge_run',
     category: 'road',
-    title: 'Мостовой заезд',
-    desc: 'Проехать 8 км по мосту',
+    title: 'questTitleBridgeRun',
+    desc: 'questDescBridgeRun',
     target: 8,
     unit: 'km',
   },
   {
     id: 'city_patrol',
     category: 'road',
-    title: 'Городской патруль',
-    desc: 'Проехать 10 км в городе',
+    title: 'questTitleCityPatrol',
+    desc: 'questDescCityPatrol',
     target: 10,
     unit: 'km',
   },
   {
     id: 'mkad_marathon',
     category: 'road',
-    title: 'МКАД-марафон',
-    desc: 'Проехать 20 км по МКАД',
+    title: 'questTitleMkadMarathon',
+    desc: 'questDescMkadMarathon',
     target: 20,
     unit: 'km',
   },
   {
     id: 'embankment',
     category: 'road',
-    title: 'Набережная',
-    desc: 'Проехать 6 км по набережной',
+    title: 'questTitleEmbankment',
+    desc: 'questDescEmbankment',
     target: 6,
     unit: 'km',
   },
-  { id: 'interchange', category: 'road', title: 'Развязочный', desc: 'Выбрать съезд 3 раза', target: 3, unit: 'count' },
+  {
+    id: 'interchange',
+    category: 'road',
+    title: 'questTitleInterchange',
+    desc: 'questDescInterchange',
+    target: 3,
+    unit: 'count',
+  },
   {
     id: 'in_flow',
     category: 'road',
-    title: 'Поток',
-    desc: 'Проехать 10 км без выезда за кромку',
+    title: 'questTitleInFlow',
+    desc: 'questDescInFlow',
     target: 10,
     unit: 'km',
   },
   {
     id: 'near_traffic',
     category: 'road',
-    title: 'Рядом с трафиком',
-    desc: 'Проехать 4 км рядом с трафиком вне маршрута',
+    title: 'questTitleNearTraffic',
+    desc: 'questDescNearTraffic',
     target: 4,
     unit: 'km',
   },
   {
     id: 'top_speed',
     category: 'road',
-    title: 'Скорость',
-    desc: 'Разогнаться до максимума 3 раза',
+    title: 'questTitleTopSpeed',
+    desc: 'questDescTopSpeed',
     target: 3,
     unit: 'count',
   },
   {
     id: 'jump_ramp',
     category: 'road',
-    title: 'Трамплин',
-    desc: 'Совершить 2 прыжка с трамплина',
+    title: 'questTitleJumpRamp',
+    desc: 'questDescJumpRamp',
     target: 2,
     unit: 'count',
   },
-  { id: 'no_crash', category: 'road', title: 'Без аварий', desc: 'Проехать 12 км без аварий', target: 12, unit: 'km' },
+  {
+    id: 'no_crash',
+    category: 'road',
+    title: 'questTitleNoCrash',
+    desc: 'questDescNoCrash',
+    target: 12,
+    unit: 'km',
+  },
 ];
 
 const GARAGE_QUESTS: Omit<DailyQuestDef, 'reward'>[] = [
   {
     id: 'planned_to',
     category: 'garage',
-    title: 'Плановое ТО',
-    desc: 'Выполнить ремонт в СТО или саморемонт',
+    title: 'questTitlePlannedTo',
+    desc: 'questDescPlannedTo',
     target: 1,
     unit: 'count',
   },
   {
     id: 'clean_bike',
     category: 'garage',
-    title: 'Чистюля',
-    desc: 'Довести техсостояние байка до 100%',
+    title: 'questTitleCleanBike',
+    desc: 'questDescCleanBike',
     target: 100,
     unit: 'pct',
   },
   {
     id: 'handyman',
     category: 'garage',
-    title: 'Мастер на все руки',
-    desc: 'Выполнить саморемонт 2 деталей',
+    title: 'questTitleHandyman',
+    desc: 'questDescHandyman',
     target: 2,
     unit: 'count',
   },
   {
     id: 'new_look',
     category: 'garage',
-    title: 'Смена образа',
-    desc: 'Изменить окраску, наклейку или деталь',
+    title: 'questTitleNewLook',
+    desc: 'questDescNewLook',
     target: 1,
     unit: 'count',
   },
   {
     id: 'fitting',
     category: 'garage',
-    title: 'Примерка',
-    desc: 'Зайти в гараж / открыть превью байка',
+    title: 'questTitleFitting',
+    desc: 'questDescFitting',
     target: 1,
     unit: 'count',
   },
-  { id: 'economist', category: 'garage', title: 'Эконом', desc: 'Заработать 500 ₽ за день', target: 500, unit: 'pct' },
+  {
+    id: 'economist',
+    category: 'garage',
+    title: 'questTitleEconomist',
+    desc: 'questDescEconomist',
+    target: 500,
+    unit: 'pct',
+  },
   {
     id: 'tuning_exp',
     category: 'garage',
-    title: 'Тюнинг-эксперимент',
-    desc: 'Установить улучшение и проехать 5 км',
+    title: 'questTitleTuningExp',
+    desc: 'questDescTuningExp',
     target: 5,
     unit: 'km',
   },
-  { id: 'full_tank', category: 'garage', title: 'Полный бак', desc: 'Заправиться на АЗС', target: 1, unit: 'count' },
+  {
+    id: 'full_tank',
+    category: 'garage',
+    title: 'questTitleFullTank',
+    desc: 'questDescFullTank',
+    target: 1,
+    unit: 'count',
+  },
 ];
 
 const SURPRISE_QUESTS: Omit<DailyQuestDef, 'reward'>[] = [
   {
     id: 'rain_tunnel',
     category: 'surprise',
-    title: 'Тоннель в дождь',
-    desc: 'Проехать 2 км в тоннеле при дождце',
+    title: 'questTitleRainTunnel',
+    desc: 'questDescRainTunnel',
     target: 2,
     unit: 'km',
   },
   {
     id: 'wet_asphalt',
     category: 'surprise',
-    title: 'Мокрый асфальт',
-    desc: 'Проехать 6 км при мокром асфальте',
+    title: 'questTitleWetAsphalt',
+    desc: 'questDescWetAsphalt',
     target: 6,
     unit: 'km',
   },
   {
     id: 'bridge_streak',
     category: 'surprise',
-    title: 'Мост-рекорд',
-    desc: 'Проехать 5 км по мосту без остановок',
+    title: 'questTitleBridgeStreak',
+    desc: 'questDescBridgeStreak',
     target: 5,
     unit: 'km',
   },
   {
     id: 'biome_cross',
     category: 'surprise',
-    title: 'Биом-кросс',
-    desc: 'Посетить 3 биома за одну поездку',
+    title: 'questTitleBiomeCross',
+    desc: 'questDescBiomeCross',
     target: 3,
     unit: 'count',
   },
   {
     id: 'personal_best',
     category: 'surprise',
-    title: 'Рекорд',
-    desc: 'Побить личный рекорд дистанции',
+    title: 'questTitlePersonalBest',
+    desc: 'questDescPersonalBest',
     target: 1,
     unit: 'trip',
   },
   {
     id: 'ramp_record',
     category: 'surprise',
-    title: 'Трамплин-рекорд',
-    desc: 'Прыгнуть выше личного рекорда',
+    title: 'questTitleRampRecord',
+    desc: 'questDescRampRecord',
     target: 1,
     unit: 'trip',
   },
@@ -378,6 +419,10 @@ const mem = {
   /** Максимальная высота прыжка и дальность за текущий прыжок. */
   jumpMaxHeight: 0,
   jumpDistance: 0,
+  /** Байк сейчас на съезде развязки (для подсчёта exits). */
+  lastOnRamp: false,
+  /** Км подряд по мостам (сбрасывается вне моста). */
+  bridgeStreakKm: 0,
   /** Троттлер записи: не чаще раза в секунду. */
   lastSaveAt: 0,
 };
@@ -393,6 +438,8 @@ export function resetDailyQuestRunMemory(): void {
   mem.tripBiomes = new Set([G.currentBiome]);
   mem.jumpMaxHeight = 0;
   mem.jumpDistance = 0;
+  mem.lastOnRamp = false;
+  mem.bridgeStreakKm = 0;
   mem.crashFreeKm = 0;
   mem.nearTrafficKm = 0;
 }
@@ -437,9 +484,14 @@ export function updateDailyQuestProgress(): void {
       dayProgress.tunnel_day = (dayProgress.tunnel_day ?? 0) + deltaKm;
     }
 
-    // Мост: bridgeWeight > 0.
+    // Мост: bridgeWeight > 0; подряд — отдельная серия для bridge_streak.
     if (G.roads.bridgeWeight(G.playerS) > 0) {
       dayProgress.bridge_run = (dayProgress.bridge_run ?? 0) + deltaKm;
+      mem.bridgeStreakKm += deltaKm;
+      dayProgress.bridge_streak = mem.bridgeStreakKm;
+      dirty = true;
+    } else {
+      mem.bridgeStreakKm = 0;
     }
 
     // Город.
@@ -455,6 +507,13 @@ export function updateDailyQuestProgress(): void {
     // Набережная.
     if (G.roads.embankmentWeight(G.playerS) > 0) {
       dayProgress.embankment = (dayProgress.embankment ?? 0) + deltaKm;
+    }
+
+    // Тюнинг-опыт: км с установленным хотя бы одним улучшением.
+    const bike = selectedBike();
+    if (bike && tuningCatalog.some((upg) => getUpgradeInstalledCount(bike.id, upg.id) > 0)) {
+      dayProgress.tuning_exp = (dayProgress.tuning_exp ?? 0) + deltaKm;
+      dirty = true;
     }
 
     // Поток: без выезда за кромку.
@@ -480,6 +539,16 @@ export function updateDailyQuestProgress(): void {
     }
   }
 
+  /* --- Съезды: байк ушёл с шоссе на рампу развязки ------------------- */
+  if (deltaS > 0 && deltaS < 5000) {
+    const onRamp = world.route.at(G.playerS).road.kind === 'ramp';
+    if (onRamp && !mem.lastOnRamp) {
+      dayProgress.interchange = (dayProgress.interchange ?? 0) + 1;
+      dirty = true;
+    }
+    mem.lastOnRamp = onRamp;
+  }
+
   /* --- Скорость: до максимума -------------------------------------- */
   if (G.speed > mem.lastSpeed) {
     mem.lastSpeed = G.speed;
@@ -500,6 +569,9 @@ export function updateDailyQuestProgress(): void {
   if (G.currentBiome !== mem.lastBiome) {
     mem.lastBiome = G.currentBiome;
     mem.tripBiomes.add(G.currentBiome);
+    // biome_shift: любая смена биома за день (счётчик по дням, не по заездам).
+    dayProgress.biome_shift = (dayProgress.biome_shift ?? 0) + 1;
+    dirty = true;
     if (mem.tripBiomes.size >= 3) {
       dayProgress.biome_cross = 1;
       dirty = true;
@@ -598,7 +670,15 @@ function updateStreakAndWeek(saved: DailyQuestProgressData, date: string, dayPro
 
 /** Действия, которые не видно в G: вызываются прямо из соответствующих мест. */
 export type DailyQuestAction =
-  'repair' | 'selfRepair' | 'refuel' | 'customChange' | 'garageVisit' | 'installUpgrade' | 'exitRamp' | 'crash';
+  | 'repair'
+  | 'selfRepair'
+  | 'refuel'
+  | 'customChange'
+  | 'garageVisit'
+  | 'installUpgrade'
+  | 'exitRamp'
+  | 'cleanBike'
+  | 'crash';
 
 /**
  * Учёт события, не читаемого из G. amount — сколько happened (деталей, раз).
@@ -635,6 +715,11 @@ export function reportDailyQuestAction(action: DailyQuestAction, amount: number 
       break;
     case 'installUpgrade':
       dayProgress.tuning_exp = 0; // Установка засчитана; км едут в update.
+      dirty = true;
+      break;
+    case 'cleanBike':
+      // Состояние доведено до 100% (СТО обнуляет износ всех деталей).
+      dayProgress.clean_bike = 1;
       dirty = true;
       break;
     case 'exitRamp':

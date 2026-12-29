@@ -7,6 +7,7 @@
  * счётчики о заезде и о закрытии страницы не знают.
  * ========================================================================= */
 import { biomeDominant } from './biomeState.js';
+import { resetDailyQuestRunMemory, updateDailyQuestProgress } from './dailyQuests.js';
 import { saveEco } from './economy/store.js';
 import { BIOMES, biomeRewardMultiplier } from './engine/world/biomes.js';
 import { addMileage, saveMileage } from './mileage.js';
@@ -42,6 +43,7 @@ function creditDistance(): void {
 
 export function saveProgress(): void {
   creditDistance();
+  updateDailyQuestProgress();
   saveMileage();
   savePlayerStats();
   saveSeasonPass();
@@ -54,6 +56,7 @@ export function resetProgress(): void {
   creditedM = 0;
   creditTimer = 0;
   saveTimer = 0;
+  resetDailyQuestRunMemory();
 }
 
 /** Шаг заезда. */
@@ -63,6 +66,7 @@ export function tickProgress(dt: number): void {
   if (creditTimer >= CREDIT_EVERY_S) {
     creditTimer = 0;
     creditDistance();
+    updateDailyQuestProgress();
   }
   if (saveTimer >= SAVE_EVERY_S) {
     saveTimer = 0;

@@ -17,6 +17,7 @@ import {
   selectedBike,
 } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { WEAR_ICONS, WEAR_LABELS, WEAR_PARTS, type WearPart } from '../economy/catalog.js';
 import { rubles } from '../engine/economy/money.js';
 import {
@@ -132,6 +133,7 @@ function tuningBody(bikeId: string, redraw: () => void): Html {
           silent: true,
           onClick: () => {
             if (!installUpgrade(bike, upg).ok) return;
+            reportDailyQuestAction('installUpgrade');
             playSfx('repair');
             syncVehicleAndCameraVisibility(true);
             setPreviewBike(bikeId);

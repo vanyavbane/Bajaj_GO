@@ -542,7 +542,7 @@ export type DailyQuestCategory = 'road' | 'garage' | 'surprise';
 export interface DailyQuestDef {
   id: string;
   category: DailyQuestCategory;
-  /** Название для UI (ключ i18n добавляется на этапе интерфейса). */
+  /** Ключи i18n названия и описания (js/i18n/ru.ts + переводы во всех локалях). */
   title: string;
   desc: string;
   /** Награда в рублях: 40..90, сумма трёх за день ≤ 250. */
