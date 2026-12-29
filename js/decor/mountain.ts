@@ -26,7 +26,8 @@ type PutFn = (
   sx: number,
   sy: number,
   sz: number,
-  yaw: number
+  yaw: number,
+  tilt?: number
 ) => void;
 
 const MOUNTAIN_CFG = {
@@ -37,12 +38,20 @@ const MOUNTAIN_CFG = {
   ROCK_MIN_H: 7,
   ROCK_MAX_H: 21,
   WALL_H: 2.8,
-  VEG_DENSITY: 0.42,
+  VEG_DENSITY: 0.62,
   VEG_DEPTH: 72,
   VEG_CELL: 4.2,
-  CAR_STEP: 95,
-  CHUNK_M: 50,
+  CAR_STEP: 70,
 };
+
+/** Разноцветные кузова для миниатюрных машинок. */
+const CAR_BODIES: ReadonlyArray<readonly [string, number]> = [
+  ['mtn:carRed', 0xb2342c],
+  ['mtn:carBlue', 0x2c5faa],
+  ['mtn:carWhite', 0xe8eaec],
+  ['mtn:carYellow', 0xd9b23c],
+  ['mtn:carGreen', 0x3e7d4c],
+];
 
 const SIDES: ReadonlyArray<-1 | 1> = [-1, 1];
 const MOUNTAIN = biomeIndexOf('mountain');
@@ -61,27 +70,40 @@ export function initMountainDecor(): void {
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
+  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateX(Math.PI / 2);
   defineKind('mtn:rock', rockGeo, lambert(0x6d7078), { castShadow: true, max: 1600 });
   defineKind('mtn:rockDark', rockGeo, lambert(0x525761), { castShadow: true, max: 1000 });
   defineKind('mtn:wall', rockGeo, lambert(0x7d848d), { castShadow: true, max: 1000 });
   defineKind('mtn:pineTrunk', trunkGeo, lambert(0x4b382a), { castShadow: true, max: 700 });
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
+  defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
+  defineKind('mtn:broadTrunk', trunkGeo, lambert(0x5a4630), { castShadow: true, max: 400 });
+  defineKind('mtn:broadCrown', bushGeo, lambert(0x4c8a40), { castShadow: true, max: 600 });
   defineKind('mtn:bush', bushGeo, lambert(0x3f7440), { max: 1200 });
+  defineKind('mtn:bushLight', bushGeo, lambert(0x6f9a55), { max: 1400 });
   defineKind('mtn:grass', bushGeo, lambert(0x4a7a3a), { max: 1000 });
-  defineKind('mtn:carPaint', rockGeo, lambert(0xb8c0c8), { max: 160 });
-  defineKind('mtn:carGlass', rockGeo, lambert(0x2a3a4a), { max: 160 });
+  defineKind('mtn:grassDry', bushGeo, lambert(0x9a9450), { max: 1000 });
+  for (const [name, color] of CAR_BODIES) defineKind(name, rockGeo, lambert(color), { max: 260 });
+  defineKind('mtn:carGlass', rockGeo, lambert(0x2a3a4a), { max: 420 });
+  defineKind('mtn:carWheel', wheelGeo, lambert(0x14151a), { max: 1680 });
 
   const dummy = new THREE.Object3D();
   const qYaw = new THREE.Quaternion();
+  const qTilt = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
+  const TILT_AXIS = new THREE.Vector3(1, 0, 0);
   const m = new THREE.Matrix4();
 
   /** Блок у дороги: земля по профилю + подъём, поворот вокруг вертикали. */
   function placer(sink: (kind: string, matrix: THREE.Matrix4) => void): PutFn {
-    return (kind, rp, s, lat, yOff, sx, sy, sz, yaw) => {
+    return (kind, rp, s, lat, yOff, sx, sy, sz, yaw, tilt = 0) => {
       rp.place(dummy, s, lat, rp.ground(s, lat) + yOff);
       qYaw.setFromAxisAngle(UP, yaw);
       dummy.quaternion.multiply(qYaw);
+      if (tilt !== 0) {
+        qTilt.setFromAxisAngle(TILT_AXIS, tilt);
+        dummy.quaternion.multiply(qTilt);
+      }
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
       m.copy(dummy.matrix);
@@ -114,12 +136,53 @@ export function initMountainDecor(): void {
           const flank = rp.flank(s, side, depth);
           if (!flank) continue;
           put('mtn:rock', rp, s, flank.lat, h * 0.5, w, h, dep, yaw);
+          let h2 = 0;
+          let s2 = s;
+          let flank2 = flank;
           if (rng() < 0.6 && rp.decorWild(s + 2.5, side, depth + 1.5)) {
             const further = rp.flank(s + 2.5, side, depth + 1.5);
             if (further) {
-              const h2 = h * (0.4 + rng() * 0.4);
-              put('mtn:rockDark', rp, s + 2.5, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4);
+              h2 = h * (0.4 + rng() * 0.4);
+              s2 = s + 2.5;
+              flank2 = further;
+              put('mtn:rockDark', rp, s2, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4);
             }
+          }
+          // Уступы и вершины блоков: деревья и кусты прямо на скале.
+          if (rng() < 0.55 * k) {
+            const onTop = h2 > 0 && rng() < 0.45;
+            const topY = onTop ? h2 : h;
+            const plantS = onTop ? s2 : s;
+            const plantLat = onTop ? flank2.lat : flank.lat;
+            const th = (2.6 + rng() * 3.2) * k;
+            const cr = (1.5 + rng() * 1.1) * k;
+            const dark = rng() < 0.5;
+            put('mtn:pineTrunk', rp, plantS, plantLat, topY + th * 0.4, k * 0.55, th * 0.8, k * 0.55, rng() * Math.PI);
+            put(
+              dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
+              rp,
+              plantS,
+              plantLat,
+              topY + th * 0.95,
+              cr,
+              th,
+              cr,
+              rng() * Math.PI
+            );
+          }
+          if (rng() < 0.35 * k) {
+            const bs = (0.5 + rng() * 0.8) * k;
+            put(
+              'mtn:bushLight',
+              rp,
+              s + (rng() - 0.5) * 1.4,
+              flank.lat,
+              bs * 0.4,
+              bs * 1.4,
+              bs,
+              bs * 1.4,
+              rng() * Math.PI
+            );
           }
         } else {
           // Внешняя сторона: массивная подпорная стена и обрыв за ней.
@@ -130,6 +193,21 @@ export function initMountainDecor(): void {
           const h = CFG.WALL_H * (0.8 + rng() * 0.5) * k;
           const w = CFG.WALL_STEP * (0.9 + rng() * 0.3);
           put('mtn:wall', rp, s, flank.lat, h * 0.5, w, h, 1.6, 0);
+          // Швы между блоками подпорной стены: кусты пробиваются наружу.
+          if (rng() < 0.45 * k) {
+            const bs = (0.5 + rng() * 0.9) * k;
+            put(
+              'mtn:bushLight',
+              rp,
+              s + CFG.WALL_STEP * 0.5,
+              flank.lat,
+              bs * 0.4,
+              bs * 1.3,
+              bs,
+              bs * 1.3,
+              rng() * Math.PI
+            );
+          }
           if (rng() < 0.35 && rp.decorWild(s + 3, side, depth + 6)) {
             const drop = rp.flank(s + 3, side, depth + 6);
             if (drop) {
@@ -142,7 +220,7 @@ export function initMountainDecor(): void {
     }
   }
 
-  /** Растительность на склонах: ели, кусты и трава, не на проезжей части. */
+  /** Растительность на склонах: ели, лиственные, кусты и трава, не на проезжей части. */
   function* buildVeg(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): Steps<void> {
     const cellsS = Math.ceil(len / CFG.VEG_CELL);
     const cellsD = Math.ceil(CFG.VEG_DEPTH / CFG.VEG_CELL);
@@ -160,43 +238,131 @@ export function initMountainDecor(): void {
           if (!rp.decorWild(s, side, depth)) continue;
           const flank = rp.flank(s, side, depth);
           if (!flank) continue;
+          const steep = Math.min(1, Math.abs(rp.road.pose(s).curvature) * 240);
           const roll = rng();
-          if (roll < 0.38) {
-            const h = (7 + rng() * 7) * k;
-            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI);
-            const cr = (2.4 + rng() * 1.4) * k;
-            put('mtn:pineCrown', rp, s, flank.lat, h * 0.86, cr, h * 0.5, cr, rng() * Math.PI);
-            if (rng() < 0.5) {
-              put('mtn:pineCrown', rp, s, flank.lat, h * 1.02, cr * 0.7, h * 0.35, cr * 0.7, rng() * Math.PI);
+          if (roll < 0.34) {
+            // Хвойная ель/сосна: тёмно-зелёная хвоя двух оттенков, на крутых
+            // склонах ствол слегка наклонён.
+            const h = (6.5 + rng() * 7.5) * k;
+            const tilt = (rng() - 0.5) * (0.08 + steep * 0.3);
+            const dark = rng() < 0.48;
+            const crownKind = dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown';
+            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5, k * 0.9, h, k * 0.9, rng() * Math.PI, tilt);
+            const cr = (2.3 + rng() * 1.3) * k;
+            put(crownKind, rp, s, flank.lat, h * 0.84, cr, h * 0.52, cr, rng() * Math.PI, tilt * 0.5);
+            if (rng() < 0.55) {
+              put(crownKind, rp, s, flank.lat, h * 1.06, cr * 0.66, h * 0.4, cr * 0.66, rng() * Math.PI, tilt * 0.5);
             }
-          } else if (roll < 0.68) {
-            const sc = (0.8 + rng() * 1.2) * k;
-            put('mtn:bush', rp, s, flank.lat, sc * 0.5, sc * 1.4, sc, sc * 1.4, rng() * Math.PI);
+          } else if (roll < 0.5) {
+            // Широколиственное дерево: светлее ели, округлая крона.
+            const h = (4.5 + rng() * 4) * k;
+            put('mtn:broadTrunk', rp, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, (rng() - 0.5) * 0.14);
+            const cr = (1.8 + rng() * 1.2) * k;
+            put('mtn:broadCrown', rp, s, flank.lat, h * 0.88, cr, cr * 0.8, cr, rng() * Math.PI);
+            if (rng() < 0.5) {
+              put(
+                'mtn:broadCrown',
+                rp,
+                s + (rng() - 0.5) * 1.5,
+                flank.lat,
+                h * 0.7,
+                cr * 0.7,
+                cr * 0.6,
+                cr * 0.7,
+                rng() * Math.PI
+              );
+            }
+          } else if (roll < 0.76) {
+            // Плотная группа светлой зелени у основания скал.
+            const n = 2 + Math.floor(rng() * 2);
+            for (let t = 0; t < n; t++) {
+              const sc = (0.7 + rng() * 1.1) * k;
+              put(
+                'mtn:bushLight',
+                rp,
+                s + (rng() - 0.5) * 2.2,
+                flank.lat,
+                sc * 0.5,
+                sc * 1.5,
+                sc,
+                sc * 1.5,
+                rng() * Math.PI
+              );
+            }
+          } else if (roll < 0.93) {
+            // Желтовато-зелёная трава пятнами на осыпях, не сплошным ковром.
+            const n = 2 + Math.floor(rng() * 3);
+            for (let t = 0; t < n; t++) {
+              const sc = (1 + rng() * 1.6) * k;
+              put(
+                'mtn:grassDry',
+                rp,
+                s + (rng() - 0.5) * 2.6,
+                flank.lat,
+                sc * 0.18,
+                sc * 2.2,
+                sc * 0.26,
+                sc * 2.2,
+                rng() * Math.PI
+              );
+            }
           } else {
-            const sc = (1.4 + rng() * 2.2) * k;
-            put('mtn:grass', rp, s, flank.lat, sc * 0.25, sc * 2.4, sc * 0.4, sc * 2.4, rng() * Math.PI);
+            // Одиночная тёмная ель как акцент силуэта.
+            const h = (8 + rng() * 6) * k;
+            const dark = rng() < 0.7;
+            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, (rng() - 0.5) * 0.1);
+            const cr = (2.6 + rng() * 1.4) * k;
+            put(
+              dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
+              rp,
+              s,
+              flank.lat,
+              h * 0.85,
+              cr,
+              h * 0.55,
+              cr,
+              rng() * Math.PI
+            );
           }
         }
       }
     }
   }
 
-  /** Крошечные машинки у дороги подчёркивают масштаб гор. */
+  /**
+   * Крошечные статичные машинки: в безопасных прямых карманах строго за
+   * проезжей частью и на видимых нижних ярусах серпантина — контраст размеров
+   * подчёркивает масштаб скал. В шпильки не ставим.
+   */
   function buildCars(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): void {
-    for (let d = 0; d < len; d += CFG.CHUNK_M) {
-      if (rng() < 0.45) continue;
-      const s = startS + d + rng() * 20;
+    const placeCar = (s: number, side: -1 | 1, depth: number, scale: number): void => {
+      if (!rp.decorWild(s, side, depth)) return;
+      const flank = rp.flank(s, side, depth);
+      if (!flank) return;
+      const body = CAR_BODIES[Math.floor(rng() * CAR_BODIES.length)]![0];
+      const yaw = (rng() - 0.5) * 0.5 + (side > 0 ? 0 : Math.PI);
+      const carLen = 3.6 * scale;
+      const carWid = 1.7 * scale;
+      put(body, rp, s, flank.lat, 0.55 * scale, carLen, 0.62 * scale, carWid, yaw);
+      put('mtn:carGlass', rp, s, flank.lat, 1.05 * scale, 1.9 * scale, 0.5 * scale, carWid * 0.82, yaw);
+      for (const off of [-carLen * 0.32, carLen * 0.32]) {
+        put('mtn:carWheel', rp, s + off, flank.lat, 0.18 * scale, 0.62 * scale, 0.36 * scale, 0.24 * scale, yaw);
+      }
+    };
+    for (let d = 0; d < len; d += CFG.CAR_STEP) {
+      if (rng() < 0.4) continue;
+      const s = startS + d + rng() * 14;
       const k = mountainK(rp, s);
       if (k < 0.05) continue;
+      // Прямой безопасный участок: кривизна мала, машинки не в шпильках.
+      if (Math.abs(rp.road.pose(s).curvature) > 0.0012) continue;
       const side: -1 | 1 = rng() < 0.5 ? -1 : 1;
-      const depth = CFG.ROAD_MARGIN + 1.6 + rng() * 2.5;
-      if (!rp.decorWild(s, side, depth)) continue;
-      const flank = rp.flank(s, side, depth);
-      if (!flank) continue;
-      const sc = 0.75 * k;
-      const yaw = (rng() - 0.5) * 0.6 + (side > 0 ? 0 : Math.PI);
-      put('mtn:carPaint', rp, s, flank.lat, 0.45 * sc, 3.6 * sc, 0.7 * sc, 1.7 * sc, yaw);
-      put('mtn:carGlass', rp, s, flank.lat, 1.05 * sc, 2.0 * sc, 0.55 * sc, 1.5 * sc, yaw);
+      // Придорожный карман: строго за пределами проезжей части.
+      placeCar(s, side, CFG.ROAD_MARGIN + 2.2 + rng() * 3, (0.8 + rng() * 0.25) * k);
+      // Видимый нижний ярус серпантина: дальше за подпорной стеной, мельче.
+      if (rng() < 0.5) {
+        placeCar(s + (rng() - 0.5) * 6, side, CFG.ROAD_MARGIN + 10 + rng() * 8, (0.6 + rng() * 0.3) * k);
+      }
     }
   }
 

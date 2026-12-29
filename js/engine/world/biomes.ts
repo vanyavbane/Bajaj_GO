@@ -210,9 +210,11 @@ export const BIOMES: readonly BiomeDef[] = [
       top: 0xc6daf4,
       mid: 0xdbe9f8,
       bot: 0xe6f0fa,
-      fog: 0xd6e3f2,
+      // Лёгкий туман: дальние яруса серпантина читаются, но ближние скалы
+      // остаются чёткими и контрастными.
+      fog: 0xccdbee,
       cloud: 0xeaf1fa,
-      fogMul: 1.12,
+      fogMul: 0.95,
       cloudY: -22,
       cloudScale: 1.16,
     },
