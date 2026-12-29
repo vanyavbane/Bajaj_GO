@@ -4,6 +4,8 @@
  * правила проверяются Node, рендер и поведение живут в js/models/ и js/traffic/.
  */
 
+import type { BodySpec } from '../ride/ragdoll.ts';
+
 /** Доля самокатов в пуле трафика (0.10 = 10% участников). */
 export const SCOOTER_SPAWN_SHARE = 0.1;
 
@@ -46,6 +48,30 @@ export const SCOOTER_MAX_LEAN_RAD = 0.35;
 
 /** Скорость экспоненциального сглаживания наклона самоката, 1/с. */
 export const SCOOTER_LEAN_RATE = 5.5;
+
+/** Максимум одновременно активных регдоллов самокатов: лишние аварии не запускаются. */
+export const SCOOTER_CRASH_MAX_ACTIVE = 6;
+
+/** Время жизни регдолла самоката до деспавна, с. */
+export const SCOOTER_FALLEN_TTL_S = 4;
+
+/** Твёрдое тело упавшего самоката для общего ragdoll. */
+export const SCOOTER_SCOOTER_SPEC: BodySpec = {
+  half: { x: 0.3, y: 0.42, z: 0.58 },
+  radius: 0.45,
+  restitution: 0.28,
+  friction: 0.46,
+  restAxis: 'x',
+};
+
+/** Твёрдое тело упавшего райдера самоката для общего ragdoll. */
+export const SCOOTER_RIDER_SPEC: BodySpec = {
+  half: { x: 0.3, y: 0.85, z: 0.2 },
+  radius: 0.36,
+  restitution: 0.36,
+  friction: 0.6,
+  restAxis: 'z',
+};
 
 export function isTrafficScooter(type: string): boolean {
   return type === 'scooter';

@@ -50,6 +50,8 @@ interface VehicleModel {
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
   riderSeatQuat?: THREE.Quaternion;
+  /** Пивоты суставов райдера для регдолл-анимации (у самоката есть). */
+  riderNodes?: import('../scooter/scooterRider.js').RiderNodes;
   painted?: THREE.Mesh[];
 }
 

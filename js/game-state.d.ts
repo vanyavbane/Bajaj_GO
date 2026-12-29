@@ -144,6 +144,8 @@ export interface TrafficCar {
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;
     riderSeatQuat?: THREE.Quaternion;
+    /** Пивоты суставов райдера самоката для регдолл-анимации конечностей. */
+    riderNodes?: import('./models/scooter/scooterRider.js').RiderNodes;
     painted?: THREE.Mesh[];
   };
   /** Дорога сети, по которой машина едет, и s на ней. */
@@ -199,6 +201,8 @@ export interface TrafficCar {
   scooterKind?: import('./engine/traffic/scooter.js').ScooterKind;
   /** Кулдаун до следующего резкого перестроения агрессивного самоката, с. */
   scooterCutCooldown?: number;
+  /** Состояние падения самоката (ragdoll самоката и райдера); null пока аварии нет. */
+  scooterCrash?: import('./traffic/scooterRagdoll.js').ScooterCrashState | null;
 }
 
 /** Активный участок дорожных работ. */

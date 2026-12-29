@@ -53,6 +53,7 @@ import { clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDe
 import { stepMotoCrash } from './motoCrash.js';
 import { placeCar } from './place.js';
 import { keepForBiome } from './recycle.js';
+import { stepScooterCrash } from './scooterRagdoll.js';
 import { hide, lanesOf } from './spawn.js';
 
 export let draftTarget = 0;
@@ -63,7 +64,7 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   if (!playerOnOncoming) return chosen;
   const found: Array<{ car: TrafficCar; ahead: number }> = [];
   for (const car of G.trafficPool) {
-    if (!car.active || car.s == null || car.motoCrash || isKnockedOver(car.oncoming)) continue;
+    if (!car.active || car.s == null || car.motoCrash || car.scooterCrash || isKnockedOver(car.oncoming)) continue;
     const lane = lanesOf(car)[car.laneIdx];
     if (!lane || lane.direction !== 'against' || Math.cos(car.heading) >= 0) continue;
     const ahead = car.s - G.playerS;
@@ -210,6 +211,11 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   if (car.motoCrash) {
     if (stepMotoCrash(car, dt)) hide(car);
     else if (!menuDemo && !G.ended) meetFallenMoto(car, frame.playerHalfW);
+    return 0;
+  }
+  // Упавший самокат трафика: ragdoll самоката и райдера, обычная логика полос выключена.
+  if (car.scooterCrash) {
+    if (stepScooterCrash(car, dt)) hide(car);
     return 0;
   }
 

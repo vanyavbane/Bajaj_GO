@@ -29,6 +29,8 @@ interface ScooterExtras {
   riderSeatQuat: THREE.Quaternion;
   /** Меши с перекрашиваемыми зонами: у самоката зон нет, массив пуст. */
   painted: THREE.Mesh[];
+  /** Пивоты суставов райдера для регдолл-анимации конечностей. */
+  riderNodes: import('../scooter/scooterRider.js').RiderNodes;
 }
 
 export interface ScooterBuildResult {
@@ -88,6 +90,7 @@ export function buildTrafficScooter(kit: VehicleKit): ScooterBuildResult {
     riderSeatPos,
     riderSeatQuat,
     painted: [],
+    riderNodes: scooter.riderNodes,
   };
 
   return { bounds, extras };

@@ -19,6 +19,7 @@ import { G } from '../state.js';
 import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
 import { resetMotoCrash } from './motoCrash.js';
+import { resetScooterCrash } from './scooterRagdoll.js';
 
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');
@@ -277,6 +278,7 @@ export function respawnAhead(car: TrafficCar, newS: number): void {
 
 export function hide(car: TrafficCar): void {
   resetMotoCrash(car);
+  resetScooterCrash(car);
   releaseTrafficExhaust(car);
   car.active = false;
   car.retiring = false;
