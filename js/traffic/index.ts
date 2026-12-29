@@ -25,6 +25,7 @@ import { TUNNEL_CEILING_Y } from '../engine/ride/rules.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
+import { isTrafficScooter } from '../engine/traffic/scooter.js';
 import {
   beginOncomingManeuver,
   chooseOncomingLane,
@@ -116,13 +117,15 @@ function isHeavyTraffic(type: string): boolean {
 }
 
 function trafficRampMul(car: TrafficCar): number {
-  if (isTrafficMoto(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
+  if (isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
   if (isHeavyTraffic(car.model.type)) return TRAFFIC_RAMP.HEAVY_LAUNCH_MUL;
   return TRAFFIC_RAMP.CAR_LAUNCH_MUL;
 }
 
 function trafficRampMass(car: TrafficCar): number {
-  return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_MASS_FACTOR : TRAFFIC_RAMP.CAR_MASS_FACTOR;
+  return isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)
+    ? TRAFFIC_RAMP.MOTO_MASS_FACTOR
+    : TRAFFIC_RAMP.CAR_MASS_FACTOR;
 }
 
 /** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, потолок тоннеля и посадка. */

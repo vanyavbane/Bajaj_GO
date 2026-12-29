@@ -195,6 +195,10 @@ export interface TrafficCar {
   motoLean?: number;
   /** Сколько ещё секунд трафик-мотоцикл держит полосу после перестроения. */
   motoLaneHold: number;
+  /** Сценарий самоката: назначается один раз при спавне (basic/aggressive/fast). */
+  scooterKind?: import('./engine/traffic/scooter.js').ScooterKind;
+  /** Кулдаун до следующего резкого перестроения агрессивного самоката, с. */
+  scooterCutCooldown?: number;
 }
 
 /** Активный участок дорожных работ. */

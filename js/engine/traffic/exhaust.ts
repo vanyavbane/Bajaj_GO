@@ -48,7 +48,13 @@ export function isTruckTraffic(type: string): boolean {
   return TRUCK_TYPES.has(type);
 }
 
+/** Электросамокат не имеет выхлопа: дым не нужен. */
+function isElectricTraffic(type: string): boolean {
+  return type === 'scooter';
+}
+
 export function smokeChanceFor(type: string): number {
+  if (isElectricTraffic(type)) return 0;
   return isTruckTraffic(type) ? EXHAUST_PARAMS.truckSmokeChance : EXHAUST_PARAMS.carSmokeChance;
 }
 
