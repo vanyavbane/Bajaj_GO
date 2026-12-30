@@ -138,12 +138,10 @@ function applyHeadlights(nightGlow: number): void {
       sp.angle = 0.68;
       sp.penumbra = 0.18;
       sp.map = i === 0 ? biLedCookie : null;
-      sp.castShadow = i === 0;
+      // Cookie-проекция (sp.map) в Three.js обновляет spotLightMatrix без castShadow:
+      // не рендерим лишний shadow-pass всей сцены и не перекомпилируем шейдеры теней.
+      sp.castShadow = false;
       if (i === 0) {
-        // Нулевая интенсивность собственно теней оставляет cookie-маску,
-        // не добавляя тёмные силуэты объектов и тяжёлые тени на дороге.
-        sp.shadow.intensity = 0;
-        sp.shadow.mapSize.set(128, 128);
         sp.shadow.camera.near = 0.1;
         sp.shadow.camera.far = distance;
         sp.shadow.camera.fov = (sp.angle * 360) / Math.PI;

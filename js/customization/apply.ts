@@ -24,7 +24,13 @@ export interface PlayerHeadlight {
   pattern: 'standard' | 'biled';
 }
 
-export let playerHeadlight: PlayerHeadlight = { glow: 1, intensity: 1, reach: 1, beamColor: 0xfff6d6, pattern: 'standard' };
+export let playerHeadlight: PlayerHeadlight = {
+  glow: 1,
+  intensity: 1,
+  reach: 1,
+  beamColor: 0xfff6d6,
+  pattern: 'standard',
+};
 
 /** Дым из трубы игрока; null — чистый выхлоп. */
 export interface PlayerSmoke {
