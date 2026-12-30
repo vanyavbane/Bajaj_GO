@@ -348,7 +348,7 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
   for (const key of Object.keys(out)) {
     if (key === 'preset' || key === 'auto' || src[key] === undefined) continue;
     if (key === 'reflections') out.reflections = bool(src.reflections);
-    else setField(out, key, src[key]);
+    else setField(out, key, key === 'lamps' && Number(src[key]) === 50 ? 6 : src[key]);
   }
   const legacyPixel = legacyScaleToPixel(src.scale);
   if (legacyPixel != null) setField(out, 'pixelRatio', legacyPixel);
