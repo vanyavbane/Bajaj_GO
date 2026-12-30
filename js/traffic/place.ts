@@ -45,5 +45,5 @@ export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
     car.oncoming.roll + (leans ? car.motoLean : 0) + swayRoll
   );
   car.model.root.visible = true;
-  spawnTrafficWaterSpray(car, weather.rain);
+  spawnTrafficWaterSpray(car, weather.rain, dt);
 }
