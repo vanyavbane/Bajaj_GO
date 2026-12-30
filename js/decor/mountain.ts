@@ -359,7 +359,6 @@ export function initMountainDecor(): void {
           if (!rp.decorWild(s, side, depth)) continue;
           const flank = rp.flank(s, side, depth);
           if (!flank) continue;
-          const steep = Math.min(1, Math.abs(rp.road.pose(s).curvature) * 240);
           const roll = rng();
           if (roll < 0.34) {
             // Хвойная ель/сосна: тёмно-зелёная хвоя двух оттенков, на крутых
