@@ -66,3 +66,69 @@
     display: none;
   }
 }
+
+/* Компактная раскладка экрана смерти на горизонтальных экранах (телефоны в landscape):
+ * расширяем шторку, ужимаем отступы и ставим кнопки в ряд, чтобы всё влезало без скролла. */
+@media (max-height: 560px) and (min-width: 520px) {
+  #overlay.mode-sheet:has([data-crash-body]) > div {
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) section {
+    max-width: min(96vw, 680px);
+    max-height: calc(100dvh - 16px);
+    border-radius: var(--radius-2xl);
+    border-bottom-width: 1px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) section > div:first-child {
+    display: none;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) header {
+    padding: 10px 14px 6px;
+    align-items: center;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) [data-crash-body] {
+    gap: 8px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) section > div:has(> [data-crash-body]) {
+    padding: 0 14px 8px;
+    gap: 8px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) footer {
+    flex-direction: row;
+    padding: 6px 14px max(10px, env(safe-area-inset-bottom));
+    border-top-width: 0;
+    background: transparent;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) footer button {
+    min-height: 36px;
+    height: 38px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) [data-crash-trends] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) [data-crash-bottom] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  #overlay.mode-sheet:has([data-crash-body]) [data-crash-tg-sub] {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}

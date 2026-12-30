@@ -44,27 +44,39 @@ const TRENDS: readonly TrendSpec[] = [
 
 function Sparkline({ values, at }: { values: readonly number[]; at: number }) {
   const max = Math.max(1e-6, ...values);
-  const last = Math.max(1, values.length - 1);
-  const pts = values
-    .map((v, i) => {
-      const x = (i / last) * 100;
-      const y = 26 - (v / max) * 22;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-  const curX = at * 100;
+  const src = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
+  const last = src.length - 1;
+  const coords = src.map((v, i) => {
+    const x = (i / last) * 100;
+    const y = 26 - (v / max) * 23;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const pts = coords.join(' ');
+  const area = `0,27 ${pts} 100,27`;
+  const curX = Math.max(0.5, Math.min(99.5, at * 100));
   return (
-    <svg viewBox="0 0 100 28" className="h-7 w-full overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="block h-7 w-full" aria-hidden="true">
+      <polygon fill="currentColor" className="text-foreground/10" points={area} />
       <polyline
         fill="none"
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="text-foreground/75"
+        vectorEffect="non-scaling-stroke"
+        className="text-foreground/80"
         points={pts}
       />
-      <line x1={curX} y1={2} x2={curX} y2={26} stroke="currentColor" strokeWidth="1" className="text-signal" />
+      <line
+        x1={curX}
+        y1={1}
+        x2={curX}
+        y2={27}
+        stroke="currentColor"
+        strokeWidth="1.25"
+        vectorEffect="non-scaling-stroke"
+        className="text-signal"
+      />
     </svg>
   );
 }
@@ -77,15 +89,15 @@ function CrashBody({ earned }: { earned: number }) {
   const at = last > 0 ? index / last : 1;
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-2.5">
+    <div data-crash-body="" className="flex flex-col gap-2.5">
+      <div data-crash-trends="" className="grid grid-cols-2 gap-2">
         {TRENDS.map(({ id, icon, label, text }) => (
-          <Card key={id} className="flex flex-col gap-1.5 p-3">
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <Card key={id} className="flex min-w-0 flex-col gap-1 p-2.5">
+            <div className="flex items-center justify-between gap-1.5 text-[11px] leading-none text-muted-foreground">
               <span className="truncate">{t(label)}</span>
-              {icon}
+              <span className="shrink-0">{icon}</span>
             </div>
-            <div className="font-mono text-base font-semibold tabular-nums text-foreground">
+            <div className="font-mono text-sm font-semibold leading-tight tabular-nums text-foreground">
               {text(points[index][id])}
             </div>
             <Sparkline values={points.map((p) => p[id])} at={at} />
@@ -94,7 +106,8 @@ function CrashBody({ earned }: { earned: number }) {
       </div>
 
       {last > 0 ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2.5">
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">0:00</span>
           <SliderPrimitive.Root
             min={0}
             max={1}
@@ -103,71 +116,76 @@ function CrashBody({ earned }: { earned: number }) {
             onValueChange={([v]) => {
               if (v !== undefined) setScrub(v);
             }}
-            className="relative flex h-5 w-full touch-none select-none items-center"
+            className="relative flex h-4 flex-1 touch-none select-none items-center"
           >
             <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
               <SliderPrimitive.Range className="absolute h-full bg-primary" />
             </SliderPrimitive.Track>
             <SliderPrimitive.Thumb className="block size-3.5 cursor-pointer rounded-full bg-primary shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </SliderPrimitive.Root>
-          <div className="flex justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
-            <span>0:00</span>
-            <span>{clock(at * seconds)}</span>
-          </div>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            {clock(at * seconds)}
+          </span>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-xl border border-signal-line/60 bg-signal-dim px-3.5 py-3">
-          <div className="text-xs text-muted-foreground">{t('crashEarned')}</div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-signal">+{rubles(earned)}</div>
-        </div>
-        <div className="rounded-xl border border-border bg-card/85 px-3.5 py-3">
-          <div className="text-xs text-muted-foreground">{t('balance')}</div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">
-            {rubles(G.bankPoints)}
+      <div data-crash-bottom="" className="flex flex-col gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col justify-center rounded-xl border border-signal-line/60 bg-signal-dim px-3 py-2">
+            <div className="text-[11px] leading-tight text-muted-foreground">{t('crashEarned')}</div>
+            <div className="mt-0.5 font-mono text-base font-semibold leading-tight tabular-nums text-signal">
+              +{rubles(earned)}
+            </div>
+          </div>
+          <div className="flex flex-col justify-center rounded-xl border border-border bg-card/85 px-3 py-2">
+            <div className="text-[11px] leading-tight text-muted-foreground">{t('balance')}</div>
+            <div className="mt-0.5 font-mono text-base font-semibold leading-tight tabular-nums text-foreground">
+              {rubles(G.bankPoints)}
+            </div>
           </div>
         </div>
-      </div>
 
-      <a
-        id="crash-telegram"
-        href={TELEGRAM_GROUP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group relative flex shrink-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-400 px-3.5 py-2.5 text-white no-underline shadow-[0_12px_30px_-6px_rgba(14,165,233,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.015] hover:shadow-[0_16px_38px_-6px_rgba(56,189,248,0.9)] hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-      >
-        <span
-          aria-hidden="true"
-          className="tg-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent"
-        />
-        <span
-          aria-hidden="true"
-          className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-white/35 backdrop-blur-sm transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-6"
+        <a
+          id="crash-telegram"
+          href={TELEGRAM_GROUP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group relative flex shrink-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-400 px-3.5 py-2.5 text-white no-underline shadow-[0_12px_30px_-6px_rgba(14,165,233,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.015] hover:shadow-[0_16px_38px_-6px_rgba(56,189,248,0.9)] hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <Send className="size-5 fill-current" />
-        </span>
-        <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-white/95 uppercase">
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
-              <span className="relative inline-flex size-2 rounded-full bg-white" />
+          <span
+            aria-hidden="true"
+            className="tg-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+          />
+          <span
+            aria-hidden="true"
+            className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-white/35 backdrop-blur-sm transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-6"
+          >
+            <Send className="size-4 fill-current" />
+          </span>
+          <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-white/95 uppercase">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
+                <span className="relative inline-flex size-2 rounded-full bg-white" />
+              </span>
+              <span>{t('crashTgBadge')}</span>
             </span>
-            <span>{t('crashTgBadge')}</span>
+            <span className="truncate text-sm font-bold leading-tight text-white drop-shadow-xs">
+              {t('crashTgTitle')}
+            </span>
+            <span data-crash-tg-sub="" className="text-[11px] font-medium leading-tight text-white/90">
+              {t('crashTgSub')}
+            </span>
           </span>
-          <span className="truncate text-[15px] font-bold leading-tight text-white drop-shadow-xs">
-            {t('crashTgTitle')}
+          <span
+            aria-hidden="true"
+            className="relative grid size-7 shrink-0 place-items-center rounded-full bg-white text-sky-600 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          >
+            <ArrowUpRight className="size-4 stroke-[2.5]" />
           </span>
-          <span className="text-[11px] font-medium leading-tight text-white/90">{t('crashTgSub')}</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="relative grid size-8 shrink-0 place-items-center rounded-full bg-white text-sky-600 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-        >
-          <ArrowUpRight className="size-4 stroke-[2.5]" />
-        </span>
-      </a>
-    </>
+        </a>
+      </div>
+    </div>
   );
 }
 
