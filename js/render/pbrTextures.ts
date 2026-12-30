@@ -54,10 +54,12 @@ export const CITY_PBR = {
 export function applyPbrMaps(
   material: THREE.MeshStandardMaterial,
   maps: PbrTextureSet,
-  options: { repeat?: number; normalScale?: number; onUpdate?: () => void } = {}
+  options: { repeat?: number | [number, number]; normalScale?: number; onUpdate?: () => void } = {}
 ): void {
   const loader = new THREE.TextureLoader();
   const repeat = options.repeat ?? 1;
+  const repeatX = Array.isArray(repeat) ? repeat[0] : repeat;
+  const repeatY = Array.isArray(repeat) ? repeat[1] : repeat;
   const anisotropy = 4;
   const load = (url: string, color = false, assign: (texture: THREE.Texture) => void): void => {
     loader.load(
@@ -65,7 +67,7 @@ export function applyPbrMaps(
       (texture) => {
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(repeat, repeat);
+        texture.repeat.set(repeatX, repeatY);
         texture.generateMipmaps = true;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
