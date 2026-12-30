@@ -20,7 +20,7 @@ import {
 import type { BikeStats } from '../game-state.d.ts';
 import { readStorage } from '../storage.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
-import { applySettings, ensureContext, load, onBufferLoaded, persist, smoothParam } from './core.js';
+import { applySettings, ensureContext, load, onBufferLoaded, persist, prepareRainNoise, smoothParam } from './core.js';
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
 import { playSfx, setHorn } from './sfx.js';
 import { st } from './state.js';
@@ -41,6 +41,8 @@ export function setRideSound(active: boolean): void {
 
 export function startRunSound(bike: BikeStats, nightish: boolean): void {
   ensureContext();
+  // В sounds/weather нет rain_loop.mp3: заранее строим fallback, а не в кадре первого дождя.
+  prepareRainNoise();
   st.inRun = true;
   st.engineId = isWalkerBike(bike) ? '' : bike.id;
   st.night = nightish;
