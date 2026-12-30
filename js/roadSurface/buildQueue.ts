@@ -5,7 +5,7 @@
  * сразу, остальное — по шагам в пределах времени кадра. Начатое продолжается в
  * следующем кадре, если его ещё ждут в том же виде.
  * ========================================================================= */
-import { type Steps, finish } from '../engine/steps.js';
+import type { Steps } from '../engine/steps.js';
 
 /** Делать шаги до `deadline` (performance.now), хотя бы один. Итог, если работа кончилась, иначе null. */
 export function advance<T>(steps: Steps<T>, deadline: number): { value: T } | null {
@@ -39,14 +39,14 @@ export class BuildQueue {
     if (current && !(targets.includes(current.target) && current.target.wanted() === current.wanted)) {
       this.current = null;
     }
-    const left = new Set<Buildable>();
-    for (const target of targets) {
-      if (target.urgent() && target.ready()) finish(this.take(target).steps)();
-      else left.add(target);
-    }
+    const left = new Set(targets);
     const deadline = performance.now() + budgetMs;
     do {
-      const next = this.current?.target ?? [...left].find((target) => target.ready());
+      // Срочные куски идут первыми, но не обходят бюджет кадра.
+      const next =
+        this.current?.target ??
+        [...left].find((target) => target.urgent() && target.ready()) ??
+        [...left].find((target) => target.ready());
       if (!next) break;
       const job = this.take(next);
       const done = advance(job.steps, deadline);
