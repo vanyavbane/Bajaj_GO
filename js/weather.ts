@@ -8,7 +8,6 @@ import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
 import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
-import { initRainEffects, resetRainEffects, spawnRainImpact, updateRainEffects } from './effects/rain.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -228,16 +227,7 @@ function updateDrops(dt: number): void {
     const across = wrapBy(dz * fx - dx * fz, -RAIN_WIDTH_M / 2, RAIN_WIDTH_M);
     dropX[i] += along * fx - across * fz;
     dropZ[i] += along * fz + across * fx;
-    const previousY = dropY[i];
     dropY[i] += wrapBy(dropY[i], py + RAIN_FLOOR_M, RAIN_HEIGHT_M);
-    // Только капли над дорожным коридором создают контактные всплески.
-    if (i % 3 === 0 && Math.abs(along) < 42 && Math.abs(across) < 6.2) {
-      const roadPoint = G.roads.embed(focus.s + along, across);
-      if (previousY > roadPoint.y && dropY[i] <= roadPoint.y && dropY[i] > roadPoint.y - 1.1) {
-        spawnRainImpact(roadPoint.x, roadPoint.y + 0.025, roadPoint.z);
-      }
-    }
-
     // Капля не поворачивается: в матрице меняются только длина и место.
     const at = i * 16;
     matrices[at + 5] = dropLen[i];
@@ -263,7 +253,6 @@ export function resetWeather(): void {
   flashEl.style.opacity = '0';
   rainMesh.count = 0;
   rainMesh.visible = false;
-  resetRainEffects();
   stormCloudGroup.visible = false;
   stormCloudMat.opacity = 0;
   applyRoadWetness();
@@ -291,7 +280,6 @@ function applyWeatherHold(): boolean {
 /** Обновляет только визуал дождя и мокрого асфальта без расписания и звука (для реплея). */
 export function syncWeatherVisuals(dt: number): void {
   updateDrops(dt);
-  updateRainEffects(dt);
   applyRoadWetness();
 }
 
@@ -346,7 +334,6 @@ export function updateWeather(dt: number): void {
 /** Капли в сцене, первое расписание дождя. Порядок вызовов случайности — как раньше. */
 export function initWeather(): void {
   G.scene.add(rainMesh);
-  initRainEffects();
   seedDrops();
   flashEl = G.$('lightning-flash');
   roadDryState.roughness = G.M.road.roughness;
