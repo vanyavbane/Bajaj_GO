@@ -60,7 +60,6 @@ const CAR_BODIES: ReadonlyArray<readonly [string, number]> = [
 const SIDES: ReadonlyArray<-1 | 1> = [-1, 1];
 const MOUNTAIN = biomeIndexOf('mountain');
 
-
 /**
  * Гранёный массив с несколькими пиками. Ломаные уступы и острые вершины
  * сохраняют воксельный язык игры, но дают силуэт настоящего горного хребта.
@@ -97,7 +96,7 @@ function mountainMassifGeometry(seed: number): THREE.BufferGeometry {
     tri(base[i]!, shoulder[i]!, shoulder[n]!);
     tri(shoulder[i]!, upper[n]!, shoulder[n]!);
     tri(shoulder[i]!, upper[i]!, upper[n]!);
-    tri(upper[i]!, upper[n]!, peaks[Math.floor((i / segments) * peaks.length)]!);
+    tri(upper[i]!, peaks[Math.floor((i / segments) * peaks.length)]!, upper[n]!);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -290,7 +289,6 @@ export function initMountainDecor(): void {
     }
   }
 
-
   /**
    * Дальние и средние хребты Кавказского типа. Несколько массивов
    * перекрываются по силуэту, формируя непрерывную гряду с высокими вершинами.
@@ -311,9 +309,20 @@ export function initMountainDecor(): void {
         const flank = rp.flank(s, side, depth, depthSize * 0.28, width * 0.28);
         if (!flank) continue;
         const yaw = (rng() - 0.5) * 0.7;
-        put(rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt', rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
+        const ridgeKind = rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt';
+        put(ridgeKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
         if (height > 68 * k && rng() < 0.34) {
-          put('mtn:snowCap', rp, s, flank.lat, height * 0.81, width * 0.22, height * 0.23, depthSize * 0.22, yaw);
+          put(
+            'mtn:snowCap',
+            rp,
+            s,
+            flank.lat,
+            height * 0.81,
+            width * 0.22,
+            height * 0.23,
+            depthSize * 0.22,
+            yaw
+          );
         }
         if (rng() < 0.78) {
           const s2 = s + (rng() - 0.5) * width * 0.42;
@@ -322,7 +331,17 @@ export function initMountainDecor(): void {
             const flank2 = rp.flank(s2, side, depth2, depthSize * 0.18, width * 0.18);
             if (flank2) {
               const h2 = height * (0.48 + rng() * 0.34);
-              put('mtn:rockDark', rp, s2, flank2.lat, h2 * 0.5, width * 0.62, h2, depthSize * 0.72, yaw + 0.55);
+              put(
+                'mtn:rockDark',
+                rp,
+                s2,
+                flank2.lat,
+                h2 * 0.5,
+                width * 0.62,
+                h2,
+                depthSize * 0.72,
+                yaw + 0.55
+              );
             }
           }
         }
@@ -333,7 +352,17 @@ export function initMountainDecor(): void {
             const flank3 = rp.flank(s3, side, depth3, 1.8, 3.5);
             if (flank3) {
               const h3 = height * (0.2 + rng() * 0.18);
-              put('mtn:rockDark', rp, s3, flank3.lat, h3 * 0.5, width * 0.48, h3, depthSize * 0.46, yaw - 0.35);
+              put(
+                'mtn:rockDark',
+                rp,
+                s3,
+                flank3.lat,
+                h3 * 0.5,
+                width * 0.48,
+                h3,
+                depthSize * 0.46,
+                yaw - 0.35
+              );
             }
           }
         }
