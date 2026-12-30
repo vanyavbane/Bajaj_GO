@@ -103,6 +103,8 @@ function seedDrops(): void {
 const wrapBy = (v: number, from: number, size: number): number => -Math.floor((v - from) / size) * size;
 
 let flashEl!: HTMLElement;
+let impactRoadY = 0;
+let impactRoadSampleAt = 0;
 
 /* ---------- Расписание дождя ---------- */
 function scheduleFirst(): void {
@@ -214,6 +216,12 @@ function updateDrops(dt: number): void {
 
   const focus = getRenderFocus();
   const { x: px, y: py, z: pz, fx, fz } = focus;
+  // Sample road height at low frequency, never once per rain particle.
+  impactRoadSampleAt -= dt;
+  if (impactRoadSampleAt <= 0) {
+    impactRoadY = G.roads.embed(focus.s, 0).y;
+    impactRoadSampleAt = 0.2;
+  }
   const matrices = rainMesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
@@ -230,11 +238,10 @@ function updateDrops(dt: number): void {
     dropZ[i] += along * fz + across * fx;
     const previousY = dropY[i];
     dropY[i] += wrapBy(dropY[i], py + RAIN_FLOOR_M, RAIN_HEIGHT_M);
-    // Только капли над дорожным коридором создают контактные всплески.
-    if (i % 3 === 0 && Math.abs(along) < 42 && Math.abs(across) < 6.2) {
-      const roadPoint = G.roads.embed(focus.s + along, across);
-      if (previousY > roadPoint.y && dropY[i] <= roadPoint.y && dropY[i] > roadPoint.y - 1.1) {
-        spawnRainImpact(roadPoint.x, roadPoint.y + 0.025, roadPoint.z);
+    // Только редкая доля капель проверяется; высота дороги берётся из кеша.
+    if (i % 12 === 0 && Math.abs(along) < 42 && Math.abs(across) < 6.2) {
+      if (previousY > impactRoadY && dropY[i] <= impactRoadY && dropY[i] > impactRoadY - 1.1) {
+        spawnRainImpact(dropX[i], impactRoadY + 0.025, dropZ[i]);
       }
     }
 
