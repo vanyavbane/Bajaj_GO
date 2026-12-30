@@ -43,8 +43,10 @@ export const CITY_PBR = {
   },
   brick3: {
     map: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_rough_1k.jpg', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_nor_gl_1k.png', import.meta.url)
+      .href,
+    roughnessMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_rough_1k.jpg', import.meta.url)
+      .href,
   },
   dirt: {
     map: new URL('../../assets/textures/dirt/farm_soil_diff_1k.jpg', import.meta.url).href,
@@ -106,7 +108,12 @@ export function applyDiffuseMap(
 export function applyPbrMaps(
   material: THREE.MeshStandardMaterial,
   maps: PbrTextureSet,
-  options: { repeat?: number | [number, number]; normalScale?: number; onUpdate?: () => void; fallbackColor?: number } = {}
+  options: {
+    repeat?: number | [number, number];
+    normalScale?: number;
+    onUpdate?: () => void;
+    fallbackColor?: number;
+  } = {}
 ): void {
   const loader = new THREE.TextureLoader();
   if (options.fallbackColor != null) material.color.setHex(options.fallbackColor);

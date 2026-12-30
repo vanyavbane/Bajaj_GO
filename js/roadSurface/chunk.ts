@@ -88,11 +88,7 @@ function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge):
   const [lip, berm, far] = slope.map(({ lat, y }) => above(road, s, side * lat, y));
   // На полях — открытый грунт, в лесу — лесная подстилка, в остальных биомах — трава.
   const groundMat =
-    mixWeight(mix, FIELD) > 0.55
-      ? G.M.dirt
-      : mixWeight(mix, FOREST) > 0.55
-        ? G.M.forestGround
-        : G.M.grass;
+    mixWeight(mix, FIELD) > 0.55 ? G.M.dirt : mixWeight(mix, FOREST) > 0.55 ? G.M.forestGround : G.M.grass;
   const lay = (key: string, inner: typeof lip, outer: typeof lip) =>
     side < 0
       ? strips.add(key + side, groundMat, outer, inner, true)

@@ -148,7 +148,7 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
 }
 
 /** Свет — у ближайших голов фонарей: сами фонари стоят в кусках дорог (js/decor/city.ts). */
-function lightNearestLamps(focusX: number, focusZ: number, focusS: number): void {
+function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): void {
   const lamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
   // Экспериментальный бюджет: до 50 одновременно активных источников.
   const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget);

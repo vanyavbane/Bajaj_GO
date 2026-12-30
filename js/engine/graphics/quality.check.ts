@@ -52,7 +52,10 @@ assert(sanitizeGraphics({ shadowSize: 777 }).shadowSize === 1024, 'неизве�
 assert(SHADOW_SIZES.includes(4096) && DRAW_DISTANCES.includes(1500), 'новые значения доступны в UI');
 const lampSettings = copyPreset('low');
 assert(applyGraphicsValue(lampSettings, 'lamps', 0) && lampSettings.lamps === 0, 'фонари можно полностью отключить');
-assert(applyGraphicsValue(lampSettings, 'lamps', 17) && lampSettings.lamps === 17, 'бюджет фонарей принимает целые значения 0–25');
+assert(
+  applyGraphicsValue(lampSettings, 'lamps', 17) && lampSettings.lamps === 17,
+  'бюджет фонарей принимает целые значения 0–25'
+);
 assert(applyGraphicsValue(lampSettings, 'lamps', 99) && lampSettings.lamps === 25, 'бюджет фонарей ограничен 25');
 assert(sanitizeGraphics({ lamps: 50 }).lamps === 6, 'старое значение 50 мигрирует в максимум 25');
 

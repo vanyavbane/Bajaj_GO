@@ -274,18 +274,46 @@ export function initScene(): void {
     normalScale: 0.55,
     onUpdate: refreshLiteMaps,
   });
-  applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, { repeat: 4, normalScale: 0.5, fallbackColor: 0x985b49 });
-  applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, { repeat: 4, normalScale: 0.5, fallbackColor: 0x776052 });
-  applyPbrMaps(G.M.brick3 as THREE.MeshStandardMaterial, CITY_PBR.brick3, { repeat: 4, normalScale: 0.5, fallbackColor: 0xb5a184 });
-  applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, { repeat: 3, normalScale: 0.5, fallbackColor: 0x806044 });
-  applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, { repeat: 4, normalScale: 0.55, fallbackColor: 0x456b36 });
+  applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, {
+    repeat: 4,
+    normalScale: 0.5,
+    fallbackColor: 0x985b49,
+  });
+  applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, {
+    repeat: 4,
+    normalScale: 0.5,
+    fallbackColor: 0x776052,
+  });
+  applyPbrMaps(G.M.brick3 as THREE.MeshStandardMaterial, CITY_PBR.brick3, {
+    repeat: 4,
+    normalScale: 0.5,
+    fallbackColor: 0xb5a184,
+  });
+  applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, {
+    repeat: 3,
+    normalScale: 0.5,
+    fallbackColor: 0x806044,
+  });
+  applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, {
+    repeat: 4,
+    normalScale: 0.55,
+    fallbackColor: 0x456b36,
+  });
   applyPbrMaps(G.M.forestGround as THREE.MeshStandardMaterial, CITY_PBR.forestGround, {
     repeat: 4,
     normalScale: 0.55,
     fallbackColor: 0x354b2b,
   });
-  applyPbrMaps(G.M.plaster as THREE.MeshStandardMaterial, CITY_PBR.concrete, { repeat: 2.5, normalScale: 0.28, fallbackColor: 0xc3b59f });
-  applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, { repeat: 3, normalScale: 0.45, fallbackColor: 0x4c535b });
+  applyPbrMaps(G.M.plaster as THREE.MeshStandardMaterial, CITY_PBR.concrete, {
+    repeat: 2.5,
+    normalScale: 0.28,
+    fallbackColor: 0xc3b59f,
+  });
+  applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, {
+    repeat: 3,
+    normalScale: 0.45,
+    fallbackColor: 0x4c535b,
+  });
   applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 3, normalScale: 0.6 });
 
   // Подменяем процедурную заглушку на PBR-карты по мере их загрузки.
