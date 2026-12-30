@@ -9,7 +9,7 @@
  * окна и фонари (updateEmbankment).
  * ========================================================================= */
 import * as THREE from 'three';
-import { fxRandom, makeRandom } from '../engine/random.js';
+import { makeRandom } from '../engine/random.js';
 import { smooth01 } from '../engine/road/profile.js';
 import { quayWeight } from '../engine/road/shoulder.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
@@ -323,25 +323,6 @@ export function initEmbankmentDecor(): void {
 
   waterTex = waterTexture('#1d3a5c', '150,200,240', 6, 6);
 
-  const cobbleTex = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#8d9298';
-      ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 16) {
-        for (let x = 0; x < w; x += 24) {
-          const off = (y / 16) % 2 === 0 ? 0 : 12;
-          ctx.fillStyle = `rgb(${120 + fxRandom() * 30},${124 + fxRandom() * 30},${130 + fxRandom() * 30})`;
-          ctx.fillRect(x + off, y + 1, 22, 14);
-        }
-      }
-    },
-    4,
-    20
-  );
-  cobbleTex.wrapS = cobbleTex.wrapT = THREE.RepeatWrapping;
-
   /* ---------- Материалы и виды экземпляров ---------- */
   const M = (color: number, extra?: THREE.MeshLambertMaterialParameters) =>
     new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: true, ...extra });
@@ -366,8 +347,8 @@ export function initEmbankmentDecor(): void {
   defineKind('emb:turq', unitBox, mats.turq, { castShadow: true, max: 600 });
   defineKind('emb:beige', unitBox, mats.beige, { castShadow: true, max: 600 });
   defineKind('emb:yellow', unitBox, mats.yellow, { castShadow: true, max: 400 });
-  defineKind('emb:parapet', unitBox, M(0x7d8288), { max: 1400 });
-  defineKind('emb:ramp', unitBox, M(0x5f646a), { max: 800 });
+  defineKind('emb:parapet', unitBox, G.M.concrete, { max: 1400 });
+  defineKind('emb:ramp', unitBox, G.M.concrete, { max: 800 });
   defineKind('emb:lampPole', cylinder(0.09, 0.13, 1, 6), M(0x1c2026), { castShadow: true, max: 1000 });
   defineKind('emb:lampArm', unitBox, M(0x1c2026), { max: 1000 });
   defineKind('emb:lampHead', new THREE.IcosahedronGeometry(0.28, 0), quayLampMat, { max: 1000 });
@@ -378,14 +359,14 @@ export function initEmbankmentDecor(): void {
   defineKind('emb:boatHull', unitBox, M(0xf2f5f7), { max: 120, view: FAR_VIEW_M });
   defineKind('emb:boatCabin', unitBox, M(0x1e5fa8), { max: 120, view: FAR_VIEW_M });
   defineKind('emb:bank', unitBox, M(0x3d4650), { max: 1400, view: FAR_VIEW_M });
-  defineKind('emb:bridge', unitBox, M(0x6a7076), { max: 160, view: FAR_VIEW_M });
+  defineKind('emb:bridge', unitBox, G.M.rustedMetal, { max: 160, view: FAR_VIEW_M });
   defineKind(
     'emb:river',
     plane,
     new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2a5a8a, transparent: true, opacity: 0.94 }),
     { max: 300, view: FAR_VIEW_M }
   );
-  defineKind('emb:cobble', plane, new THREE.MeshLambertMaterial({ map: cobbleTex, transparent: true }), { max: 300 });
+  defineKind('emb:cobble', plane, G.M.quayPaving, { max: 300 });
 
   decorBuilders.push(buildEmbankment);
 }

@@ -19,6 +19,10 @@ function liteOf(std: THREE.MeshStandardMaterial): THREE.MeshLambertMaterial {
   THREE.Material.prototype.copy.call(lite, std);
   lite.color.copy(std.color);
   lite.map = std.map;
+  lite.normalMap = std.normalMap;
+  lite.normalScale.copy(std.normalScale);
+  lite.aoMap = std.aoMap;
+  lite.aoMapIntensity = std.aoMapIntensity;
   lite.emissive.copy(std.emissive);
   lite.emissiveIntensity = std.emissiveIntensity;
   lite.emissiveMap = std.emissiveMap;
@@ -56,6 +60,17 @@ export function tierClone(key: string, patch?: (m: THREE.Material) => void): THR
   const lite = pair(pbr);
   if (patch) patch(lite);
   return tier === 'lite' ? lite : pbr;
+}
+
+export function refreshMaterialTierMaps(): void {
+  for (const p of Object.values(pairs)) {
+    p.lite.map = p.pbr.map;
+    p.lite.normalMap = p.pbr.normalMap;
+    p.lite.normalScale.copy(p.pbr.normalScale);
+    p.lite.aoMap = p.pbr.aoMap;
+    p.lite.aoMapIntensity = p.pbr.aoMapIntensity;
+    p.lite.emissiveMap = p.pbr.emissiveMap;
+  }
 }
 
 export function applyMaterialTier(next: MaterialTier): boolean {
