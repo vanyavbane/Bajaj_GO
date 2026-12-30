@@ -42,6 +42,7 @@ import { above, Strips } from './ribbon.js';
 const ROW_M = 2;
 
 const EMBANKMENT = biomeIndexOf('embankment');
+const FIELD = biomeIndexOf('field');
 
 /** Одна сторона дороги в одном ряду. */
 interface Verge {
@@ -84,10 +85,12 @@ function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge):
     ? levelled(natural, road.pose(s).y, half + free)
     : foldSlope(natural, foldOf(road, s, side, natural));
   const [lip, berm, far] = slope.map(({ lat, y }) => above(road, s, side * lat, y));
+  // На полевом биоме откосы покрыты открытым грунтом, в остальных — травой.
+  const groundMat = mixWeight(mix, FIELD) > 0.55 ? G.M.dirt : G.M.grass;
   const lay = (key: string, inner: typeof lip, outer: typeof lip) =>
     side < 0
-      ? strips.add(key + side, G.M.grass, outer, inner, true)
-      : strips.add(key + side, G.M.grass, inner, outer, true);
+      ? strips.add(key + side, groundMat, outer, inner, true)
+      : strips.add(key + side, groundMat, inner, outer, true);
   lay('slopeNear', lip, berm);
   lay('slopeFar', berm, far);
 }
