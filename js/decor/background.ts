@@ -22,16 +22,53 @@ const EMBANKMENT = biomeIndexOf('embankment');
 
 const CFG = {
   VIEW: 700,
-  CITY_STEP: 30,
-  FIELD_STEP: 24,
-  FOREST_STEP: 10,
-  MOUNTAIN_STEP: 42,
   MIN_DEPTH: 34,
   MAX_DEPTH: 158,
 } as const;
 
 const dummy = new THREE.Object3D();
 const matrix = new THREE.Matrix4();
+
+/** Низкополигональный горный хребет с несколькими острыми вершинами. */
+function ridgeGeometry(): THREE.BufferGeometry {
+  const peaks: Array<[number, number, number]> = [
+    [-0.5, -0.5, 0],
+    [-0.34, 0.08, -0.08],
+    [-0.19, -0.12, 0.06],
+    [-0.03, 0.5, -0.04],
+    [0.14, 0.13, 0.08],
+    [0.31, 0.38, -0.06],
+    [0.5, -0.5, 0],
+  ];
+  const front = -0.5;
+  const back = 0.5;
+  const positions: number[] = [];
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]): void => {
+    positions.push(...a, ...b, ...c);
+  };
+  for (let i = 0; i < peaks.length - 1; i++) {
+    const a = peaks[i]!;
+    const b = peaks[i + 1]!;
+    const af: [number, number, number] = [a[0], -0.5, front];
+    const bf: [number, number, number] = [b[0], -0.5, front];
+    const ab: [number, number, number] = [a[0], -0.5, back];
+    const bb: [number, number, number] = [b[0], -0.5, back];
+    tri(af, a, b);
+    tri(af, b, bf);
+    tri(ab, bb, b);
+    tri(ab, b, a);
+    tri(af, ab, bb);
+    tri(af, bb, bf);
+  }
+  const first = peaks[0]!;
+  const last = peaks[peaks.length - 1]!;
+  tri([first[0], -0.5, front], [first[0], -0.5, back], first);
+  tri([last[0], -0.5, front], last, [last[0], -0.5, back]);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 function material(color: number): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
@@ -53,7 +90,7 @@ export function initBackgroundWorld(): void {
   const hill = new THREE.DodecahedronGeometry(1, 1);
   const broadTree = new THREE.IcosahedronGeometry(1, 0);
   const conifer = new THREE.ConeGeometry(1, 1, 6, 1);
-  const massif = new THREE.DodecahedronGeometry(1, 1);
+  const massif = ridgeGeometry();
   const snow = new THREE.ConeGeometry(0.52, 1, 5, 1);
 
   defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW });
@@ -140,7 +177,8 @@ export function initBackgroundWorld(): void {
         if (field > 0.03 && i % 7 === 0 && chance(113) < field * 0.9) {
           const depth = 82 + rng() * 58;
           const w = 34 + rng() * 34;
-          add('bg:fieldHill', s, side, depth, w, 7 + rng() * 8, 24 + rng() * 18, rng() * Math.PI);
+          const h = 7 + rng() * 8;
+          add('bg:fieldHill', s, side, depth, w, h, 24 + rng() * 18, rng() * Math.PI, h * 0.5);
         }
         if (field > 0.03 && i % 2 === 0 && chance(127) < field * 0.78) {
           const depth = 48 + rng() * 78;
@@ -153,12 +191,12 @@ export function initBackgroundWorld(): void {
           const depth = 76 + rng() * 72;
           const h = 9 + rng() * 13;
           const broad = rng() < 0.48;
-          add(broad ? 'bg:forestBroad' : 'bg:forestConifer', s, side, depth, 5 + rng() * 5, h, 5 + rng() * 5, rng() * Math.PI, broad ? h * 0.22 : 0);
+          add(broad ? 'bg:forestBroad' : 'bg:forestConifer', s, side, depth, 5 + rng() * 5, h, 5 + rng() * 5, rng() * Math.PI, broad ? h * 0.5 : 0);
         }
 
         // ГОРЫ: несколько дальних скальных гряд разной высоты, часть вершин заснежена.
         if (mountain > 0.02 && i % 4 === 0 && chance(137) < mountain * 0.96) {
-          const depth = 74 + rng() * 74;
+          const depth = 58 + rng() * 66;
           const h = 42 + rng() * 66;
           const w = 34 + rng() * 42;
           const d = 22 + rng() * 28;
