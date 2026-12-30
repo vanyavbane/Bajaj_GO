@@ -46,8 +46,10 @@ export function updateCockpitCamera({ handling, bodycam, roll, time }: CockpitVi
   const back = lookBackActive && G.started && !G.ended;
   const susp = G.suspension;
   const physLean = typeof motion.leanAngle === 'number' && Number.isFinite(motion.leanAngle) ? motion.leanAngle : 0;
+  // У Qute водитель сидит слева от центральной приборной панели — камера напротив руля.
+  const seatX = G.selectedBikeId.startsWith('qute') ? -0.42 : 0;
   G.camera.position.set(
-    0,
+    seatX,
     profile.height + G.accelPitchOffset * 0.35 + (susp ? susp.heave * 0.25 : 0),
     (bodycam ? 0.05 : 0) + (back ? 0.14 : 0)
   );
