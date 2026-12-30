@@ -15,7 +15,8 @@ export const quteYuraInteriorNeon = new THREE.Group();
 function buildSteeringWheel(): void {
   const M = G.M;
   const wheel = quteSteeringWheelPivot;
-  wheel.position.set(0, -0.28, -0.58);
+  // У Qute приборный блок расположен по центру торпедо, руль — слева.
+  wheel.position.set(-0.42, -0.28, -0.58);
   wheel.rotation.x = -0.32;
   const r = 0.215;
   for (let i = 0; i < 12; i++) {
@@ -118,9 +119,10 @@ export function buildQuteCockpit(): THREE.Mesh {
   }
 
   for (const [x, w, h] of [
-    [0.34, 0.12, 0.13],
-    [0.12, 0.11, 0.14],
-    [-0.18, 0.11, 0.12],
+    // Педали сгруппированы в левом водительском пространстве.
+    [-0.08, 0.12, 0.13],
+    [-0.3, 0.11, 0.14],
+    [-0.6, 0.11, 0.12],
   ]) {
     const pedal = new THREE.Group();
     q.add(pedal);
@@ -143,7 +145,8 @@ export function buildQuteCockpit(): THREE.Mesh {
     [0.9, 0.012, 0.02, M.neonCyan, 0, -0.245, -0.95, -0.34],
   ]);
   q.add(neon);
-  addCyl(q, 0.055, 0.065, 0.32, M.metalDark, 0, -0.34, -0.72, 1.22);
+  // Колонка рулевого вала смещена вместе с рулём; рычаг КПП остаётся по центру.
+  addCyl(q, 0.055, 0.065, 0.32, M.metalDark, -0.42, -0.34, -0.72, 1.22);
 
   buildSteeringWheel();
   q.add(quteSteeringWheelPivot);
