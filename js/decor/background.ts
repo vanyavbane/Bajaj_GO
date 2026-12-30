@@ -176,8 +176,8 @@ export function initBackgroundWorld(): void {
         // ПОЛЯ: дальние холмы и лесополосы разрывают плоский горизонт.
         if (field > 0.03 && i % 7 === 0 && chance(113) < field * 0.9) {
           const depth = 82 + rng() * 58;
-          const w = 34 + rng() * 34;
-          const h = 7 + rng() * 8;
+          const w = 20 + rng() * 16;
+          const h = 3.5 + rng() * 4;
           add('bg:fieldHill', s, side, depth, w, h, 24 + rng() * 18, rng() * Math.PI, h * 0.5);
         }
         if (field > 0.03 && i % 2 === 0 && chance(127) < field * 0.78) {
@@ -189,7 +189,7 @@ export function initBackgroundWorld(): void {
         // ЛЕС: второй и третий ярус крон за существующей лесной стеной.
         if (forest > 0.02 && chance(131) < forest * 0.94) {
           const depth = 76 + rng() * 72;
-          const h = 9 + rng() * 13;
+          const h = 4.5 + rng() * 6.5;
           const broad = rng() < 0.48;
           add(broad ? 'bg:forestBroad' : 'bg:forestConifer', s, side, depth, 5 + rng() * 5, h, 5 + rng() * 5, rng() * Math.PI, broad ? h * 0.5 : 0);
         }
