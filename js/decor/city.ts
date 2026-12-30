@@ -57,14 +57,35 @@ export function initCityDecor(models: CityModels, treeMats: THREE.Material[]): v
   const tree = new THREE.Group();
   {
     const [trunk, crown1, crown2] = treeMats;
-    const trk = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.4, 0.55), trunk);
-    trk.position.y = 1.2;
-    const cr1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 2.8), crown1);
-    cr1.position.y = 3.2;
-    cr1.castShadow = true;
-    const cr2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 2.0), crown2);
-    cr2.position.y = 4.8;
-    tree.add(trk, cr1, cr2);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.0, 7), trunk);
+    stem.position.y = 1.5;
+    stem.castShadow = true;
+    tree.add(stem);
+
+    // Несколько перекрывающихся гранёных крон вместо двух кубов.
+    const crowns = [
+      { x: 0, y: 3.45, z: 0, r: 1.55, mat: crown1 },
+      { x: -0.82, y: 3.85, z: 0.18, r: 1.08, mat: crown2 },
+      { x: 0.78, y: 4.05, z: -0.12, r: 1.12, mat: crown1 },
+      { x: 0.05, y: 4.95, z: 0.08, r: 0.98, mat: crown2 },
+    ];
+    for (const crown of crowns) {
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(crown.r, 0), crown.mat);
+      mesh.position.set(crown.x, crown.y, crown.z);
+      mesh.scale.set(1, 1.12, 1);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      tree.add(mesh);
+    }
+
+    // Короткие ветви читаются под нижним ярусом кроны.
+    for (const side of [-1, 1]) {
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 1.35, 6), trunk);
+      branch.position.set(side * 0.48, 2.65, 0);
+      branch.rotation.z = side * -0.72;
+      branch.castShadow = true;
+      tree.add(branch);
+    }
     tree.position.set(0, 0, -TREE_GAP_M);
   }
 
