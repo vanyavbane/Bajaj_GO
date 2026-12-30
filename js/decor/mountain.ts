@@ -86,6 +86,7 @@ function mountainSnowGeometry(seed: number): THREE.BufferGeometry {
     const b = peak.clone().lerp(upper[i]!, 0.64);
     const c = peak.clone().lerp(upper[(i + 1) % segments]!, 0.64);
     const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+    if (normal.y < 0) normal.negate();
     for (const point of [a, b, c]) {
       point.addScaledVector(normal, 0.004);
       positions.push(point.x, point.y, point.z);
