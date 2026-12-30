@@ -14,7 +14,7 @@ export let lampHeadMat: THREE.MeshStandardMaterial;
 
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
 export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
-  const buildingMats = [G.M.brick, G.M.brickAlt, G.M.plaster, G.M.plaster];
+  const buildingMats = [G.M.brick, G.M.brickAlt, G.M.brick3, G.M.plaster];
   windowLitMat = new THREE.MeshStandardMaterial({
     color: 0xffe082,
     emissive: 0xffb300,
@@ -24,7 +24,6 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   const windowOffMat = new THREE.MeshStandardMaterial({ color: 0x2c3847, roughness: 0.25, metalness: 0.6 });
   lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb74d, emissiveIntensity: 1.5 });
 
-  const brickMat = G.M.brick;
   const roofMat = G.M.metalRoof;
   const trimMat = G.M.concrete;
 
@@ -33,7 +32,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     const w = 8 + (seed % 5) * 1.4;
     const h = 12 + (seed % 7) * 3.2;
     const d = 8 + (seed % 3) * 1.6;
-    const facade = seed % 4 === 1 ? brickMat : buildingMats[seed % buildingMats.length];
+    const facade = buildingMats[seed % buildingMats.length];
 
     // Фундамент и бетонная плита вокруг здания.
     const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.55, d + 1.6), G.M.concrete);

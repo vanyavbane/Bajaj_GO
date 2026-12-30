@@ -16,6 +16,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { applyDiffuseMap } from '../render/pbrTextures.js';
 
 const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72, // деревьев на метр дороги с каждой стороны
@@ -62,13 +63,15 @@ export function initForestDecor(): void {
   const crownGeo = new THREE.IcosahedronGeometry(1, 0);
   const coneGeo = new THREE.ConeGeometry(1, 1, 7);
   defineKind('birchTrunk', trunkGeo, mat({ map: birchTex }), { castShadow: true, max: 1500 });
-  defineKind('birchCrown', crownGeo, mat({ color: 0x6fae4e, flatShading: true }), { castShadow: true, max: 4500 });
+  const leafMat = mat({ color: 0xffffff, flatShading: true });
+  applyDiffuseMap(leafMat, new URL('../../assets/textures/forest_leaves/forest_leaves_02_diffuse_1k.jpg', import.meta.url).href, 2);
+  defineKind('birchCrown', crownGeo, leafMat, { castShadow: true, max: 4500 });
   defineKind('spruceTrunk', trunkGeo, mat({ color: 0x4b382a, flatShading: true }), { castShadow: true, max: 1500 });
   defineKind('spruceCone', coneGeo, mat({ color: 0x28593a, flatShading: true }), { castShadow: true, max: 4500 });
   defineKind('pineTrunk', trunkGeo, mat({ color: 0x5a4632, flatShading: true }), { castShadow: true, max: 1500 });
   defineKind('pineCrown', crownGeo, mat({ color: 0x2f6b3a, flatShading: true }), { castShadow: true, max: 3000 });
-  defineKind('bushTall', crownGeo, mat({ color: 0x3f7440, flatShading: true }), { max: 3500 });
-  defineKind('bushLow', crownGeo, mat({ color: 0x2c5a34, flatShading: true }), { max: 3500 });
+  defineKind('bushTall', crownGeo, leafMat, { max: 3500 });
+  defineKind('bushLow', crownGeo, leafMat, { max: 3500 });
 
   const dummy = new THREE.Object3D();
   const m = new THREE.Matrix4();
