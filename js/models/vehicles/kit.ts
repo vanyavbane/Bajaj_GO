@@ -8,7 +8,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../../state.js';
-import { box, cylinder } from '../../geom.js';
+import { box, cylinder, roundedBox } from '../../geom.js';
 import { plateMaterial } from '../plate.js';
 import { type Yz, beam, profile, put } from '../shapes.js';
 import { glowTex } from '../../scene.js';
@@ -198,7 +198,14 @@ export function b(
   z: number,
   castShadow = false
 ): THREE.Mesh {
-  return put(parent, box(w, h, d), mat, x, y, z, 0, 0, 0, castShadow);
+  const smallest = Math.min(w, h, d);
+  // Крупные панели и объёмные детали получают мягкую фаску; тонкие молдинги,
+  // рамки и сигнальные элементы остаются чёткими. Всё склеивается mergeStatic.
+  const geometry =
+    smallest >= 0.08 && Math.max(w, h, d) >= 0.22
+      ? roundedBox(w, h, d, Math.min(0.055, smallest * 0.22), 2)
+      : box(w, h, d);
+  return put(parent, geometry, mat, x, y, z, 0, 0, 0, castShadow);
 }
 
 function cylX(
