@@ -635,6 +635,8 @@ export const ru = {
   partHalogenDesc: 'Тёплый свет',
   partLed: 'Диоды',
   partLedDesc: 'Яркий белый',
+  partBiLed: 'Би-LED',
+  partBiLedDesc: 'Широкий свет с ровной СТГ',
   partRoad: 'Дорожные',
   partRoadDesc: 'Баланс',
   partSportGrip: 'Лучше на асфальте',
