@@ -14,12 +14,7 @@ export let lampHeadMat: THREE.MeshStandardMaterial;
 
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
 export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
-  const buildingMats = [
-    new THREE.MeshStandardMaterial({ color: 0x4f5866, roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ color: 0x5c6270, roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ color: 0x695f5c, roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ color: 0x3e4c5e, roughness: 0.8 }),
-  ];
+  const buildingMats = [G.M.brick, G.M.brickAlt, G.M.brick, G.M.brickAlt];
   windowLitMat = new THREE.MeshStandardMaterial({
     color: 0xffe082,
     emissive: 0xffb300,
@@ -29,9 +24,9 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   const windowOffMat = new THREE.MeshStandardMaterial({ color: 0x2c3847, roughness: 0.25, metalness: 0.6 });
   lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb74d, emissiveIntensity: 1.5 });
 
-  const brickMat = new THREE.MeshStandardMaterial({ color: 0x7a4033, roughness: 0.92 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f343d, roughness: 0.85 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xa9b3c0, roughness: 0.75 });
+  const brickMat = G.M.brick;
+  const roofMat = G.M.metalRoof;
+  const trimMat = G.M.concrete;
 
   function createBuildingGroup(seed: number): { group: THREE.Group; reach: number; along: number } {
     const g = new THREE.Group();
