@@ -49,13 +49,19 @@ export function buildTrafficScooter(kit: VehicleKit): ScooterBuildResult {
 
   // Райдер живёт отдельно от кузовной склейки: его выбрасывают из седла при
   // аварии (traffic/scooterRagdoll.ts). Суставы riderNodes сохраняем в keep,
-  // чтобы процедурная анимация конечностей в полёте реально работала.
+  // чтобы процедурная анимация конечностей в полёте реально работала, а детали
+  // внутри каждого сустава и внутри рулевой колонки склеиваем в один меш.
   const riderSeatPos = new THREE.Vector3(0, DECK_TOP, 0.06);
   const riderSeatQuat = new THREE.Quaternion();
   hiDetail.add(scooter.riderGroup);
   scooter.riderGroup.position.copy(riderSeatPos);
   scooter.riderGroup.quaternion.copy(riderSeatQuat);
-  mergeStatic(scooter.riderGroup, { keep: Object.values(scooter.riderNodes), palette: 'all' });
+  const riderJoints = Object.values(scooter.riderNodes) as THREE.Object3D[];
+  for (const joint of riderJoints) {
+    mergeStatic(joint, { keep: riderJoints.filter((other) => other !== joint), palette: 'all' });
+  }
+  mergeStatic(scooter.riderGroup, { keep: riderJoints, palette: 'all' });
+  mergeStatic(scooter.stem, { keep: scooter.wheels, palette: 'all' });
 
   // Колёса крутятся по x, колонка с рулём поворачивается по y при перестроении.
   for (const wheel of scooter.wheels) wheels.push(wheel);
