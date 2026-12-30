@@ -635,6 +635,8 @@ export const ja: Dict = {
   partHalogenDesc: '暖かい光',
   partLed: 'LED',
   partLedDesc: '明るい白',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: '水平なカットオフのあるワイド配光',
   partRoad: 'ロード',
   partRoadDesc: 'バランス型',
   partSportGrip: '舗装路に強い',
