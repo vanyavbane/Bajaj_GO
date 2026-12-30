@@ -38,6 +38,13 @@ const HUMANS: readonly CreditEntry[] = [
     badge: 'creditsTagHuman',
     tone: 'good',
   },
+  {
+    icon: '📣',
+    name: 'slidercrank',
+    role: 'creditsSlidercrankRole',
+    badge: 'creditsTagHuman',
+    tone: 'good',
+  },
 ];
 
 const AI_CONTRIBUTORS: readonly CreditEntry[] = [

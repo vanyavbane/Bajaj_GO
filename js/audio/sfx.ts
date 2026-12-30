@@ -27,6 +27,86 @@ export interface PlayToneOptions {
 /** Тон всех эффектов: в замедлении ниже. */
 export function setPitch(value: number): void {
   st.pitch = Math.max(0.45, Math.min(1, value));
+  if (activeHorn && st.ctx) {
+    const t = st.ctx.currentTime;
+    activeHorn.osc1.frequency.setTargetAtTime(HORN_FREQ_LO * st.pitch, t, 0.02);
+    activeHorn.osc2.frequency.setTargetAtTime(HORN_FREQ_HI * st.pitch, t, 0.02);
+  }
+}
+
+const HORN_FREQ_LO = 415;
+const HORN_FREQ_HI = 523;
+const HORN_MIN_S = 0.09;
+
+interface ActiveHorn {
+  osc1: OscillatorNode;
+  osc2: OscillatorNode;
+  filter: BiquadFilterNode;
+  gain: GainNode;
+  startedAt: number;
+}
+
+let activeHorn: ActiveHorn | null = null;
+
+/** Удерживаемый двухтоновый клаксон (H): тянется, пока зажата клавиша, и мягко гаснет при отпускании. */
+export function setHorn(active: boolean): void {
+  if (active) {
+    if (activeHorn || !st.settings.soundOn) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx || !st.buses.sfx) return;
+    try {
+      const t = audioCtx.currentTime;
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      osc1.type = 'sawtooth';
+      osc2.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(HORN_FREQ_LO * st.pitch, t);
+      osc2.frequency.setValueAtTime(HORN_FREQ_HI * st.pitch, t);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1450, t);
+      filter.Q.value = 1.8;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.14, t + 0.015);
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(st.buses.sfx);
+      osc1.start(t);
+      osc2.start(t);
+      activeHorn = { osc1, osc2, filter, gain, startedAt: t };
+    } catch (error) {
+      warnOnce('horn', 'Не удалось включить клаксон', error);
+    }
+    return;
+  }
+
+  const horn = activeHorn;
+  if (!horn) return;
+  activeHorn = null;
+  try {
+    const now = st.ctx ? st.ctx.currentTime : horn.startedAt;
+    const stopStart = Math.max(now, horn.startedAt + HORN_MIN_S);
+    const stopAt = stopStart + 0.04;
+    horn.gain.gain.cancelScheduledValues(stopStart);
+    horn.gain.gain.setValueAtTime(Math.max(0.0002, horn.gain.gain.value), stopStart);
+    horn.gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+    horn.osc1.stop(stopAt + 0.01);
+    horn.osc2.stop(stopAt + 0.01);
+    horn.osc1.onended = () => {
+      try {
+        horn.osc1.disconnect();
+        horn.osc2.disconnect();
+        horn.filter.disconnect();
+        horn.gain.disconnect();
+      } catch {
+        /* уже отключено */
+      }
+    };
+  } catch {
+    /* контекст уже закрыт */
+  }
 }
 
 function clampRate(value: number): number {

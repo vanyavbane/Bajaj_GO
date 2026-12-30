@@ -223,6 +223,8 @@ export const hi: Dict = {
   hudBrake: 'ब्रेक',
   hudSteer: 'स्टीयरिंग',
   hudCamera: 'कैमरा',
+  hudHorn: 'हॉर्न',
+  hudLookBack: 'पीछे देखें',
   hudEcoAria: 'बाइक की स्थिति',
   hudFuel: 'ईंधन',
   hudFuelAria: 'ईंधन',
@@ -704,6 +706,7 @@ export const hi: Dict = {
   creditsTagQuarantine: 'आर्काइव / लोर',
   creditsImpressaRole: 'आर्किटेक्चर, फ़िज़िक्स, ग्राफ़िक्स, UI और साउंड',
   creditsVanyaRole: 'गेमप्ले, रीप्ले सिस्टम, ट्रैफ़िक, अनुवाद और बायोम',
+  creditsSlidercrankRole: 'प्लेटेस्टिंग, सुझाव और फ़ीडबैक (H हॉर्न, B पीछे देखें)',
   creditsAntigravityRole: 'डेवलपमेंट असिस्टेंट, कोड ऑडिट, UI और यह डेवलपर्स पेज',
   creditsClaudeRole: 'फ़िज़िक्स, रीफ़ैक्टरिंग, ग्राफ़िक्स, ट्रैफ़िक और 120+ सह-कमिट्स',
   creditsChatGPT6Role:

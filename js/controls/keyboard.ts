@@ -4,10 +4,12 @@
  * Газ, тормоз и руль — только в заезде: в меню стрелки и пробел остаются
  * кнопкам и ползункам. Сочетания с Cmd, Ctrl и Alt принадлежат браузеру.
  * ========================================================================= */
+import { setHorn } from '../audio/sfx.js';
 import { toggleCameraMode } from '../camera/follow.js';
+import { setLookBack } from '../camera/index.js';
 import { togglePause } from '../economy/pause.js';
 import { triggerHighBeam } from '../highbeam.js';
-import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isPauseKey } from '../shortcuts.js';
+import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isHornKey, isLookBackKey, isPauseKey } from '../shortcuts.js';
 import { G } from '../state.js';
 import { startGame } from '../ui/run.js';
 import { goBack } from '../ui/screen.js';
@@ -15,7 +17,7 @@ import { hold, release, releaseKind } from './held.js';
 
 const sourceOf = (e: KeyboardEvent): string => `key:${e.code || e.key}`;
 
-/** Нажатие, которое не про езду: назад, пауза, рестарт, дальний, камера. true — обработано. */
+/** Нажатие, которое не про езду: назад, пауза, рестарт, дальний, гудок, взгляд назад, камера. */
 function runCommand(e: KeyboardEvent, driving: boolean): boolean {
   // В настройках из паузы Escape возвращает на шаг назад, а не в заезд.
   const closes = e.key === 'Escape' || (G.uiModal && isPauseKey(e));
@@ -30,6 +32,14 @@ function runCommand(e: KeyboardEvent, driving: boolean): boolean {
   }
   if (driving && isHighBeamKey(e)) {
     triggerHighBeam();
+    return true;
+  }
+  if (driving && isHornKey(e)) {
+    setHorn(true);
+    return true;
+  }
+  if (driving && isLookBackKey(e)) {
+    setLookBack(true);
     return true;
   }
   if ((G.currentScreen === 'playing' || G.currentScreen === 'main') && isCameraKey(e)) {
@@ -58,9 +68,14 @@ function keyDown(e: KeyboardEvent): void {
 }
 
 function keyUp(e: KeyboardEvent): void {
+  if (isHornKey(e)) setHorn(false);
+  if (isLookBackKey(e)) setLookBack(false);
   // macOS не присылает keyup клавиш, отпущенных под Cmd: иначе газ залипал.
-  if (e.key === 'Meta') releaseKind('key:');
-  else if (release(sourceOf(e))) e.preventDefault();
+  if (e.key === 'Meta') {
+    releaseKind('key:');
+    setHorn(false);
+    setLookBack(false);
+  } else if (release(sourceOf(e))) e.preventDefault();
 }
 
 export function bindKeyboard(): void {

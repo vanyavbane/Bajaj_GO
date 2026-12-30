@@ -223,6 +223,8 @@ export const he: Dict = {
   hudBrake: 'בלם',
   hudSteer: 'כיוון',
   hudCamera: 'מצלמה',
+  hudHorn: 'צופר',
+  hudLookBack: 'מבט אחורה',
   hudEcoAria: 'מצב האופנוע',
   hudFuel: 'דלק',
   hudFuelAria: 'דלק',
@@ -704,6 +706,7 @@ export const he: Dict = {
   creditsTagQuarantine: 'ארכיון / לור',
   creditsImpressaRole: 'ארכיטקטורה, פיזיקה, גרפיקה, ממשק וסאונד',
   creditsVanyaRole: 'גיימפליי, שידור חוזר, תנועה, לוקליזציה וביומים',
+  creditsSlidercrankRole: 'בדיקות משחק, רעיונות ומשוב (צופר H, מבט אחורה B)',
   creditsAntigravityRole: 'עוזר פיתוח, ביקורת קוד, ממשק ודף המפתחים הזה',
   creditsClaudeRole: 'פיזיקה, ריפקטורינג, גרפיקה, תנועה ומעל 120 קומיטים משותפים',
   creditsChatGPT6Role:

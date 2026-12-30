@@ -224,6 +224,8 @@ export const en: Dict = {
   hudBrake: 'BRAKE',
   hudSteer: 'STEER',
   hudCamera: 'CAMERA',
+  hudHorn: 'HORN',
+  hudLookBack: 'LOOK BACK',
   hudEcoAria: 'Bike Status',
   hudFuel: 'FUEL',
   hudFuelAria: 'Fuel',
@@ -707,6 +709,7 @@ export const en: Dict = {
   creditsTagQuarantine: 'Archive / Lore',
   creditsImpressaRole: 'Architecture, physics, graphics, UI, and sound',
   creditsVanyaRole: 'Gameplay, replay system, traffic, localization, and biomes',
+  creditsSlidercrankRole: 'Playtesting, ideas, and feedback (H horn, B look back)',
   creditsAntigravityRole: 'Development assistant, code audit, UI, and this credits page',
   creditsClaudeRole: 'Physics, refactoring, graphics, traffic, and 120+ co-authored commits',
   creditsChatGPT6Role:

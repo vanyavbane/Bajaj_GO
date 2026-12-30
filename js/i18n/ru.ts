@@ -227,6 +227,8 @@ export const ru = {
   hudBrake: 'ТОРМОЗ',
   hudSteer: 'ПОВОРОТ',
   hudCamera: 'КАМЕРА',
+  hudHorn: 'СИГНАЛ',
+  hudLookBack: 'НАЗАД',
   hudEcoAria: 'Состояние мотоцикла',
   hudFuel: 'ТОПЛИВО',
   hudFuelAria: 'Топливо',
@@ -709,6 +711,7 @@ export const ru = {
   creditsTagQuarantine: 'Архив / лор',
   creditsImpressaRole: 'Архитектура, физика, графика, интерфейс и звук',
   creditsVanyaRole: 'Геймплей, реплей, трафик, локализация и биомы',
+  creditsSlidercrankRole: 'Тестирование, идеи и фидбек (гудок H, взгляд назад B)',
   creditsAntigravityRole: 'Ассистент разработки, аудит кода, интерфейс и страница разработчиков',
   creditsClaudeRole: 'Физика, рефакторинг, графика, трафик и более 120 коммитов в соавторстве',
   creditsChatGPT6Role:

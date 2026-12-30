@@ -29,7 +29,19 @@ export function isPauseKey(e: KeyboardEvent): boolean {
 
 export function isHighBeamKey(e: KeyboardEvent): boolean {
   const k = e.key.toLowerCase();
-  return k === 'f' || e.code === 'KeyF';
+  return k === 'f' || k === 'а' || e.code === 'KeyF';
+}
+
+/** H (или русская «р») — гудок / сигнал. */
+export function isHornKey(e: KeyboardEvent): boolean {
+  const k = e.key.toLowerCase();
+  return k === 'h' || k === 'р' || e.code === 'KeyH';
+}
+
+/** B (или русская «и») — взгляд назад, пока клавиша зажата. */
+export function isLookBackKey(e: KeyboardEvent): boolean {
+  const k = e.key.toLowerCase();
+  return k === 'b' || k === 'и' || e.code === 'KeyB';
 }
 
 function cameraLetter(e: KeyboardEvent): boolean {

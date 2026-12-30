@@ -6,6 +6,7 @@ import { motion } from '../loop/state.js';
 import { riderPivot } from '../models/cockpit/index.js';
 import { bodycamSettings } from '../render/graphicsState.js';
 import { G } from '../state.js';
+import { lookBackActive } from './index.js';
 import { getCamProfile, setFov } from './profile.js';
 
 interface CockpitView {
@@ -42,20 +43,23 @@ export function updateCockpitCamera({ handling, bodycam, roll, time }: CockpitVi
   const stuntPitch = G.started && !G.ended && G.stunt ? G.stunt.pitch : 0;
   seatRider(handling, stuntPitch);
 
+  const back = lookBackActive && G.started && !G.ended;
   const susp = G.suspension;
   const physLean = typeof motion.leanAngle === 'number' && Number.isFinite(motion.leanAngle) ? motion.leanAngle : 0;
   G.camera.position.set(
     0,
     profile.height + G.accelPitchOffset * 0.35 + (susp ? susp.heave * 0.25 : 0),
-    bodycam ? 0.05 : 0
+    (bodycam ? 0.05 : 0) + (back ? 0.14 : 0)
   );
+  const pitchX = G.accelPitchOffset * 0.4 - stuntPitch * 0.6 + (susp ? susp.pitch * 0.25 : 0);
+  const rollZ = physLean * handling.cockpitHorizonKeep + roll * 0.5;
   G.camera.rotation.set(
-    // Камера уже наклонена вместе с байком: гонщик возвращает взгляд к дороге.
-    G.accelPitchOffset * 0.4 - stuntPitch * 0.6 + (susp ? susp.pitch * 0.25 : 0),
-    0,
+    // Камера уже наклонена вместе с байком: гонщик возвращает взгляд к дороге (или оглядывается назад по B).
+    back ? -pitchX : pitchX,
+    back ? Math.PI : 0,
     // Стабилизация горизонта задаётся профилем шасси: мотоциклист держит горизонт (68%),
     // в автомобиле кабина мягко кренится вместе с кузовом (15%).
-    physLean * handling.cockpitHorizonKeep + roll * 0.5
+    back ? -rollZ : rollZ
   );
   if (bodycam) shakeBodycam(time);
   setFov(bodycam ? clamp(Number(bodycamSettings.fov) || 85, 60, 160) : profile.fov);

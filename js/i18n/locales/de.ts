@@ -224,6 +224,8 @@ export const de: Dict = {
   hudBrake: 'BREMSE',
   hudSteer: 'LENKEN',
   hudCamera: 'KAMERA',
+  hudHorn: 'HUPE',
+  hudLookBack: 'ZURÜCKBLICK',
   hudEcoAria: 'Zustand des Motorrads',
   hudFuel: 'KRAFTSTOFF',
   hudFuelAria: 'Kraftstoff',
@@ -708,6 +710,7 @@ export const de: Dict = {
   creditsTagQuarantine: 'Archiv / Lore',
   creditsImpressaRole: 'Architektur, Physik, Grafik, UI und Sound',
   creditsVanyaRole: 'Gameplay, Replay-System, Verkehr, Lokalisierung und Biome',
+  creditsSlidercrankRole: 'Playtesting, Ideen und Feedback (H Hupe, B Rückblick)',
   creditsAntigravityRole: 'Entwicklungsassistent, Code-Audit, UI und diese Seite',
   creditsClaudeRole: 'Physik, Refactoring, Grafik, Verkehr und über 120 Co-Commits',
   creditsChatGPT6Role:

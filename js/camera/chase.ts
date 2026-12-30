@@ -2,7 +2,7 @@
 import { clamp, lerp } from '../engine/math.js';
 import { type ChaseLat, chasePoint, stepChaseLat } from '../engine/ride/chaseLat.js';
 import { G } from '../state.js';
-import { camLookSmooth, camPosSmooth } from './index.js';
+import { camLookSmooth, camPosSmooth, lookBackActive } from './index.js';
 import { setFov } from './profile.js';
 
 const CHASE_FOV = 75;
@@ -65,6 +65,7 @@ function framingOf(isWalker: boolean, intro: number): Framing {
 
 let chase: ChaseLat = { lat: 0, axis: 0 };
 let chaseShift = 0;
+let prevLookBack = false;
 
 /** Точка дороги в мире. `lat` — в кадре дороги байка: на повёрнутых стыках переносится без скачка. */
 function roadPoint(s: number, lat: number): { x: number; z: number } {
@@ -72,10 +73,12 @@ function roadPoint(s: number, lat: number): { x: number; z: number } {
 }
 
 export function updateChaseCamera(dt: number, { isWalker, roll, intro }: ChaseView): void {
-  // Из кокпита камера выходит сразу на место: пока игрок смотрел из-за руля,
-  // её точка осталась там, где он туда сел.
-  let snap = G.camera.parent !== G.scene;
-  if (snap) G.scene.add(G.camera);
+  const back = lookBackActive && G.started && !G.ended;
+  // Из кокпита или при смене взгляда вперёд ↔ назад камера встаёт сразу,
+  // чтобы не пролетать сквозь кузов байка.
+  let snap = G.camera.parent !== G.scene || back !== prevLookBack;
+  prevLookBack = back;
+  if (G.camera.parent !== G.scene) G.scene.add(G.camera);
   // Вид от третьего лица фиксированный — профиль кокпита не применяется.
   setFov(CHASE_FOV);
 
@@ -94,7 +97,7 @@ export function updateChaseCamera(dt: number, { isWalker, roll, intro }: ChaseVi
   // и она на миг смотрит назад.
   const follow = snap ? 1 : Math.min(1, dt * 8.5);
 
-  const camS = G.playerS - view.behind;
+  const camS = back ? G.playerS + view.behind * 0.9 : G.playerS - view.behind;
   const cam = roadPoint(camS, chasePoint(chase, view.latShare) + view.latShift);
   const camY = Math.max(G.roads.y(camS) + view.clearance, G.roads.y(G.playerS) + view.above);
   camPosSmooth.x = lerp(camPosSmooth.x, cam.x, follow);
@@ -102,12 +105,13 @@ export function updateChaseCamera(dt: number, { isWalker, roll, intro }: ChaseVi
   camPosSmooth.z = lerp(camPosSmooth.z, cam.z, follow);
   G.camera.position.copy(camPosSmooth);
 
-  const lookS = G.playerS + view.lookAhead;
+  const lookS = back ? G.playerS - view.lookAhead : G.playerS + view.lookAhead;
   const look = roadPoint(lookS, chasePoint(chase, view.lookShare));
   const lookY = G.roads.y(lookS) + view.lookHeight + G.jumpState.height * 0.25;
   camLookSmooth.x = lerp(camLookSmooth.x, look.x, follow);
   camLookSmooth.y = lerp(camLookSmooth.y, lookY, follow);
   camLookSmooth.z = lerp(camLookSmooth.z, look.z, follow);
   G.camera.lookAt(camLookSmooth);
-  G.camera.rotation.z += -G.steerVisual * 0.01 + roll;
+  const tiltZ = -G.steerVisual * 0.01 + roll;
+  G.camera.rotation.z += back ? -tiltZ : tiltZ;
 }

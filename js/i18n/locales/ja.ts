@@ -228,6 +228,8 @@ export const ja: Dict = {
   hudBrake: 'ブレーキ',
   hudSteer: 'ステアリング',
   hudCamera: 'カメラ',
+  hudHorn: 'ホーン',
+  hudLookBack: '後方確認',
   hudEcoAria: 'バイクの状態',
   hudFuel: '燃料',
   hudFuelAria: '燃料',
@@ -709,6 +711,7 @@ export const ja: Dict = {
   creditsTagQuarantine: 'アーカイブ',
   creditsImpressaRole: '設計、物理演算、グラフィックス、UI、サウンド',
   creditsVanyaRole: 'ゲームプレイ、リプレイ、交通、多言語化、バイオーム',
+  creditsSlidercrankRole: 'テストプレイ、アイデアとフィードバック（H ホーン、B 後方確認）',
   creditsAntigravityRole: '開発アシスタント、コード監査、UI、この開発者ページ',
   creditsClaudeRole: '物理、リファクタリング、描画、交通、120件以上の共同コミット',
   creditsChatGPT6Role:

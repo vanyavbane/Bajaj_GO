@@ -22,7 +22,7 @@ import { readStorage } from '../storage.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
 import { applySettings, ensureContext, load, onBufferLoaded, persist, smoothParam } from './core.js';
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
-import { playSfx } from './sfx.js';
+import { playSfx, setHorn } from './sfx.js';
 import { st } from './state.js';
 import { refreshRain, setRain } from './weather.js';
 
@@ -31,6 +31,7 @@ const MODULATE_EVERY_MS = 33;
 
 /** Слышен ли заезд: на паузе, в окнах и в меню двигатель, город и погода молчат. */
 export function setRideSound(active: boolean): void {
+  if (!active) setHorn(false);
   if (st.active === active) return;
   st.active = active;
   if (!st.gameplayGain) return;

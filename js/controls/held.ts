@@ -5,6 +5,8 @@
  * экранная кнопка, два пальца в одной зоне. G.keys гаснет, только когда
  * отпустил последний. Источники — 'key:KeyW', 'btn:3', 'zone:5', 'swipe', 'stick'.
  * ========================================================================= */
+import { setHorn } from '../audio/sfx.js';
+import { setLookBack } from '../camera/index.js';
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
 import { stick } from './state.js';
@@ -47,5 +49,7 @@ export function releaseStick(): void {
 export function releaseAll(): void {
   releaseStick();
   held.clear();
+  setHorn(false);
+  setLookBack(false);
   Object.assign(G.keys, { left: false, right: false, gas: false, brake: false });
 }

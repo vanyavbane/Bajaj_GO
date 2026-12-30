@@ -226,6 +226,8 @@ export const es: Dict = {
   hudBrake: 'FRENO',
   hudSteer: 'GIRO',
   hudCamera: 'CÁMARA',
+  hudHorn: 'CLAXON',
+  hudLookBack: 'ATRÁS',
   hudEcoAria: 'Estado de la motocicleta',
   hudFuel: 'COMBUSTIBLE',
   hudFuelAria: 'Combustible',
@@ -709,6 +711,7 @@ export const es: Dict = {
   creditsTagQuarantine: 'Archivo / Lore',
   creditsImpressaRole: 'Arquitectura, física, gráficos, interfaz y sonido',
   creditsVanyaRole: 'Jugabilidad, repeticiones, tráfico, localización y biomas',
+  creditsSlidercrankRole: 'Pruebas, ideas y sugerencias (claxon H, mirar atrás B)',
   creditsAntigravityRole: 'Asistente de desarrollo, auditoría de código, UI y esta página',
   creditsClaudeRole: 'Física, refactorización, gráficos, tráfico y más de 120 commits conjuntos',
   creditsChatGPT6Role:
