@@ -52,6 +52,13 @@ const AI_CONTRIBUTORS: readonly CreditEntry[] = [
     tone: 'warm',
   },
   {
+    icon: '🤖',
+    name: 'ChatGPT (GPT-6)',
+    role: 'creditsChatGPT6Role',
+    badge: 'creditsTagAi',
+    tone: 'warm',
+  },
+  {
     icon: '🥒',
     name: 'Big Pickle (OpenCode)',
     role: 'creditsBigPickleRole',
