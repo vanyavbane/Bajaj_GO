@@ -192,6 +192,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
         g.add(lamp);
       }
     }
+    mergeStatic(g, { keep: [face], palette: 'all', shadowUnion: true });
     return { group: g, faceMat };
   }
 

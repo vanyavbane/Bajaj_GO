@@ -16,8 +16,6 @@ import { repaintZone } from '../../render/palette.js';
 import { G } from '../../state.js';
 import { cl } from '../motorcycle/kit.js';
 import {
-  WHEEL_STYLES,
-  type WheelStyleOpts,
   buildBars,
   buildEngine,
   buildFork,
@@ -25,7 +23,6 @@ import {
   buildFrontAxle,
   buildRearCaliper,
   buildSeatTail,
-  buildWheelStyle,
   rearBlinker,
 } from '../motorcycle/parts.js';
 import { buildTank } from '../motorcycle/body.js';
@@ -87,11 +84,19 @@ export interface MotoBuildResult {
   extras: MotoExtras;
 }
 
-function buildTrafficMotoWheel(radius: number, width: number, styleOpts: WheelStyleOpts): THREE.Group {
+/** Упрощённое колесо для трафикового мотоцикла (~140 треугольников вместо ~1500 у гаражного). */
+function buildTrafficMotoWheel(radius: number, width: number): THREE.Group {
   const spin = new THREE.Group();
-  cl(spin, G.M.rubber, radius, radius, width, 0, 0, 0, 'x', 14);
+  cl(spin, G.M.rubber, radius, radius, width, 0, 0, 0, 'x', 12);
   cl(spin, G.M.metalDark, radius * 0.58, radius * 0.58, width + 0.01, 0, 0, 0, 'x', 10);
-  spin.add(buildWheelStyle(radius, width, styleOpts));
+  cl(spin, G.M.chrome, radius * 0.24, radius * 0.24, width + 0.02, 0, 0, 0, 'x', 8);
+  const spokeLen = radius * 0.56;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const spoke = b(spin, 0.024, spokeLen, 0.028, G.M.chrome, 0, 0, 0);
+    spoke.rotation.x = a;
+    spoke.position.set(0, Math.sin(a) * spokeLen * 0.5, Math.cos(a) * spokeLen * 0.5);
+  }
   return spin;
 }
 
@@ -117,12 +122,11 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
   const specId = TRAFFIC_MOTO_SPECS[idx % TRAFFIC_MOTO_SPECS.length]!;
   const spec = { ...BIKE_SPECS[specId]!, id: specId };
   const frame = BIKE_FRAMES[spec.family];
-  const styleOpts = WHEEL_STYLES[spec.style];
 
   // Колёса: переднее в frontPivots (поворачивает при перестроении), заднее на оси.
   const frontPivot = new THREE.Group();
   frontPivot.position.set(0, AXLE_Y, frame.frontZ);
-  const frontSpin = buildTrafficMotoWheel(0.33, 0.16, styleOpts);
+  const frontSpin = buildTrafficMotoWheel(0.33, 0.16);
   frontPivot.add(frontSpin);
   hiDetail.add(frontPivot);
   frontPivots.push(frontPivot);
@@ -130,7 +134,7 @@ export function buildMoto(kit: VehicleKit): MotoBuildResult {
 
   const rearPivot = new THREE.Group();
   rearPivot.position.set(0, AXLE_Y, frame.rearZ);
-  const rearSpin = buildTrafficMotoWheel(0.34, 0.22, styleOpts);
+  const rearSpin = buildTrafficMotoWheel(0.34, 0.22);
   rearPivot.add(rearSpin);
   hiDetail.add(rearPivot);
   wheels.push(rearSpin);

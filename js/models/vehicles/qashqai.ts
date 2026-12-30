@@ -36,9 +36,8 @@ const LIVERIES: readonly Livery[] = ['A', 'B', 'C'];
 interface LiveryMats {
   body: THREE.MeshStandardMaterial;
   accent: THREE.MeshStandardMaterial;
-  sideR: THREE.MeshStandardMaterial;
-  sideL: THREE.MeshStandardMaterial;
-  rear: THREE.MeshStandardMaterial;
+  /** Общий атлас ливреи (борта + корма): 1 текстура и 1 draw call на машину. */
+  livery: THREE.MeshStandardMaterial;
 }
 
 const liveryCache = new Map<Livery, LiveryMats>();
@@ -219,30 +218,50 @@ function drawRear(ctx: CanvasRenderingContext2D, w: number, h: number, livery: L
   }
 }
 
+const ATLAS_W = 512;
+const ATLAS_H = 320;
+const SIDE_H = 192;
+const REAR_W = 256;
+const REAR_H = 128;
+
 function liveryMats(livery: Livery): LiveryMats {
   const cached = liveryCache.get(livery);
   if (cached) return cached;
   const drawSide = livery === 'A' ? drawSideA : livery === 'B' ? drawSideB : drawSideC;
-  const sideTex = canvasTex(drawSide, 512, 192);
-  const rearTex = canvasTex((ctx, w, h) => drawRear(ctx, w, h, livery), 256, 128);
-  const sideR = mat(0xffffff, { rough: 0.42, metal: 0.18 });
-  sideR.map = sideTex;
-  const sideLTex = sideTex.clone();
-  sideLTex.repeat.set(-1, 1);
-  sideLTex.offset.set(1, 0);
-  sideLTex.needsUpdate = true;
-  const sideL = mat(0xffffff, { rough: 0.42, metal: 0.18 });
-  sideL.map = sideLTex;
-  const rear = mat(0xffffff, { rough: 0.42, metal: 0.18 });
-  rear.map = rearTex;
+  const atlasTex = canvasTex(
+    (ctx) => {
+      ctx.save();
+      drawSide(ctx, ATLAS_W, SIDE_H);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(0, SIDE_H);
+      drawRear(ctx, REAR_W, REAR_H, livery);
+      ctx.restore();
+    },
+    ATLAS_W,
+    ATLAS_H
+  );
+  const liveryMat = mat(0xffffff, { rough: 0.42, metal: 0.18 });
+  liveryMat.map = atlasTex;
   const body = mat(0xf2f2ef, { rough: 0.38, metal: 0.25 });
   const accent = mat(0xf08a2a, { rough: 0.4, metal: 0.2 });
-  const out = { body, accent, sideR, sideL, rear };
+  const out = { body, accent, livery: liveryMat };
   liveryCache.set(livery, out);
   return out;
 }
 
-let cachedSideGeo: THREE.PlaneGeometry | null = null;
+function atlasPlane(w: number, h: number, u0: number, v0: number, u1: number, v1: number): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(w, h);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+let cachedSideRGeo: THREE.PlaneGeometry | null = null;
+let cachedSideLGeo: THREE.PlaneGeometry | null = null;
 let cachedRearGeo: THREE.PlaneGeometry | null = null;
 
 function addVGrille(parent: THREE.Object3D, z: number, y: number, w: number): void {
@@ -347,10 +366,12 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   b(hiDetail, w - 0.26, 0.05, 0.72, lm.accent, 0, roof + 0.01, 0.72);
   b(hiDetail, w + 0.02, 0.34, 0.06, lm.accent, 0, belt + 0.2, hl - 0.18);
 
-  // Side livery panels (procedural CanvasTexture), thin planes outside body.
-  if (!cachedSideGeo) cachedSideGeo = new THREE.PlaneGeometry(L * 0.86, 0.72);
+  // Side livery panels (общий атлас ливреи — склеиваются с задней панелью в один меш).
+  const vSplit = REAR_H / ATLAS_H;
+  if (!cachedSideRGeo) cachedSideRGeo = atlasPlane(L * 0.86, 0.72, 0, vSplit, 1, 1);
+  if (!cachedSideLGeo) cachedSideLGeo = atlasPlane(L * 0.86, 0.72, 1, vSplit, 0, 1);
   for (const side of [-1, 1]) {
-    const panel = new THREE.Mesh(cachedSideGeo, side > 0 ? lm.sideR : lm.sideL);
+    const panel = new THREE.Mesh(side > 0 ? cachedSideRGeo : cachedSideLGeo, lm.livery);
     panel.position.set(side * (hw + 0.015), floor + 0.62, 0.12);
     panel.rotation.y = (side * Math.PI) / 2;
     hiDetail.add(panel);
@@ -363,8 +384,8 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   const hatchDy = hatchTop[0] - hatchBottom[0];
   const hatchDz = hatchTop[1] - hatchBottom[1];
   const hatchLength = Math.hypot(hatchDy, hatchDz);
-  if (!cachedRearGeo) cachedRearGeo = new THREE.PlaneGeometry(w * 0.78, hatchLength * 0.82);
-  const rearPanel = new THREE.Mesh(cachedRearGeo, lm.rear);
+  if (!cachedRearGeo) cachedRearGeo = atlasPlane(w * 0.78, hatchLength * 0.82, 0, 0, REAR_W / ATLAS_W, vSplit);
+  const rearPanel = new THREE.Mesh(cachedRearGeo, lm.livery);
   rearPanel.position.set(0, (hatchBottom[0] + hatchTop[0]) / 2, (hatchBottom[1] + hatchTop[1]) / 2);
   rearPanel.rotation.x = Math.atan2(hatchDz, hatchDy);
   hiDetail.add(rearPanel);

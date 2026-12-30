@@ -6,6 +6,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import type { RoadsideSlot } from '../game-state.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 import type { RoadsideModels } from './models.js';
 
@@ -71,6 +72,7 @@ export function buildRoadsideSlots(
       // Полотно вынесено перед поперечной балкой: балка и опоры остаются за рекламой.
       board.position.set(0, 7.1, 0.32);
       pg.add(pL, pR, beam, board);
+      mergeStatic(pg, { keep: [board] });
       slot.portal = { group: pg, boardMat, biome: -1, texIndex: 0, adVersion: -1, banner: null };
       G.scene.add(pg);
     }
