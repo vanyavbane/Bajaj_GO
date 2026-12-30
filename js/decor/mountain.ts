@@ -150,6 +150,27 @@ function mountainK(rp: RoadPlace, s: number): number {
   return smooth01((w - 0.03) / 0.45);
 }
 
+/**
+ * Проверяет полный горизонтальный габарит массива, а не только его центр.
+ * Это особенно важно у развилок: соседний съезд может подойти к скале сбоку.
+ */
+function mountainFlank(
+  rp: RoadPlace,
+  s: number,
+  side: -1 | 1,
+  depth: number,
+  width: number,
+  depthSize: number,
+  yaw: number,
+  safety = 1.2
+): ReturnType<RoadPlace['flank']> {
+  const c = Math.abs(Math.cos(yaw));
+  const n = Math.abs(Math.sin(yaw));
+  const halfAlong = (width * c + depthSize * n) * 0.5 + safety;
+  const halfAcross = (width * n + depthSize * c) * 0.5 + safety;
+  return rp.flank(s, side, depth, halfAcross, halfAlong);
+}
+
 export function initMountainDecor(): void {
   const CFG = MOUNTAIN_CFG;
   const lambert = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -247,19 +268,20 @@ export function initMountainDecor(): void {
           const reach = Math.hypot(w * 0.5, dep * 0.5) + 0.4;
           const depth = Math.max(CFG.ROAD_MARGIN + 1.2 + rng() * 3.5, reach);
           if (!rp.decorWild(s, side, depth)) continue;
-          const flank = rp.flank(s, side, depth);
+          const flank = mountainFlank(rp, s, side, depth, w, dep, yaw);
           if (!flank) continue;
           put('mtn:rock', rp, s, flank.lat, h * 0.5, w, h, dep, yaw);
           let h2 = 0;
           let s2 = s;
           let flank2 = flank;
           if (rng() < 0.6 && rp.decorWild(s + 2.5, side, depth + 1.5)) {
-            const further = rp.flank(s + 2.5, side, depth + 1.5);
+            const furtherYaw = yaw + 0.4;
+            const further = mountainFlank(rp, s + 2.5, side, depth + 1.5, w * 0.7, dep * 0.8, furtherYaw);
             if (further) {
               h2 = h * (0.4 + rng() * 0.4);
               s2 = s + 2.5;
               flank2 = further;
-              put('mtn:rockDark', rp, s2, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, yaw + 0.4);
+              put('mtn:rockDark', rp, s2, further.lat, h2 * 0.5, w * 0.7, h2, dep * 0.8, furtherYaw);
             }
           }
           // Уступы и вершины блоков: деревья и кусты прямо на скале.
@@ -302,10 +324,10 @@ export function initMountainDecor(): void {
           // Внешняя сторона: массивная подпорная стена и обрыв за ней.
           const depth = CFG.ROAD_MARGIN + 0.4 + rng() * 1.2;
           if (!rp.decorWild(s, side, depth)) continue;
-          const flank = rp.flank(s, side, depth);
-          if (!flank) continue;
           const h = CFG.WALL_H * (0.8 + rng() * 0.5) * k;
           const w = CFG.WALL_STEP * (0.9 + rng() * 0.3);
+          const flank = mountainFlank(rp, s, side, depth, w, 1.6, 0);
+          if (!flank) continue;
           put('mtn:wall', rp, s, flank.lat, h * 0.5, w, h, 1.6, 0);
           // Швы между блоками подпорной стены: кусты пробиваются наружу.
           if (rng() < 0.45 * k) {
@@ -351,9 +373,9 @@ export function initMountainDecor(): void {
         const depthSize = (18 + rng() * 15) * k;
         const depth = CFG.ROAD_MARGIN + 18 + rng() * 24;
         if (!rp.decorWild(s, side, depth)) continue;
-        const flank = rp.flank(s, side, depth, depthSize * 0.28, width * 0.28);
-        if (!flank) continue;
         const yaw = (rng() - 0.5) * 0.7;
+        const flank = mountainFlank(rp, s, side, depth, width, depthSize, yaw);
+        if (!flank) continue;
         const useAlternateRidge = rng() < 0.5;
         const ridgeKind = useAlternateRidge ? 'mtn:rockAlt' : 'mtn:rock';
         put(ridgeKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
@@ -365,10 +387,11 @@ export function initMountainDecor(): void {
           const s2 = s + (rng() - 0.5) * width * 0.42;
           const depth2 = depth + depthSize * (0.18 + rng() * 0.25);
           if (rp.decorWild(s2, side, depth2)) {
-            const flank2 = rp.flank(s2, side, depth2, depthSize * 0.18, width * 0.18);
+            const yaw2 = yaw + 0.55;
+            const flank2 = mountainFlank(rp, s2, side, depth2, width * 0.62, depthSize * 0.72, yaw2);
             if (flank2) {
               const h2 = height * (0.48 + rng() * 0.34);
-              put('mtn:rockDark', rp, s2, flank2.lat, h2 * 0.5, width * 0.62, h2, depthSize * 0.72, yaw + 0.55);
+              put('mtn:rockDark', rp, s2, flank2.lat, h2 * 0.5, width * 0.62, h2, depthSize * 0.72, yaw2);
             }
           }
         }
@@ -376,10 +399,11 @@ export function initMountainDecor(): void {
           const s3 = s + (rng() - 0.5) * width * 0.6;
           const depth3 = depth - depthSize * 0.28;
           if (rp.decorWild(s3, side, depth3)) {
-            const flank3 = rp.flank(s3, side, depth3, 1.8, 3.5);
+            const yaw3 = yaw - 0.35;
+            const flank3 = mountainFlank(rp, s3, side, depth3, width * 0.48, depthSize * 0.46, yaw3);
             if (flank3) {
               const h3 = height * (0.2 + rng() * 0.18);
-              put('mtn:rockDark', rp, s3, flank3.lat, h3 * 0.5, width * 0.48, h3, depthSize * 0.46, yaw - 0.35);
+              put('mtn:rockDark', rp, s3, flank3.lat, h3 * 0.5, width * 0.48, h3, depthSize * 0.46, yaw3);
             }
           }
         }
