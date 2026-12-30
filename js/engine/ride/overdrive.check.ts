@@ -61,6 +61,16 @@ const fast = stepSpeed(150, 0.5, {
 });
 assert(fast.speed > 152, 'перекрут разгоняет байк выше лимита maxSpeed');
 
+// Свитспот (SWEET_MIN..SWEET_MAX): нет разноса, бонус к очкам и замедленный спад.
+const sweetState = advance({ ...rocked, boost: 0.68, strain: 0, sincePumpS: 0 }, 0.3, { speed: 175 });
+assert(sweetState.inSweet && sweetState.strain === 0, 'в свитспоте inSweet = true и нулевой разнос');
+const sweetRates = overdriveResourceRates(sweetState, false);
+const belowSweetRates = overdriveResourceRates({ boost: 0.5, strain: 0, inSweet: false }, false);
+assert(sweetRates.scoreMult > belowSweetRates.scoreMult + 0.2, 'свитспот даёт ощутимый бонус множителя очков');
+const decaySweet = advance({ ...rocked, boost: 0.72, strain: 0, sincePumpS: 2 }, 1.5, { speed: 175 }).boost;
+const decayLow = advance({ ...rocked, boost: 0.45, strain: 0, sincePumpS: 2 }, 1.5, { speed: 175 }).boost;
+assert(0.72 - decaySweet < 0.45 - decayLow, 'внутри свитспота буст спадает медленнее');
+
 // Ресурсы тратятся ощутимо сильнее при перекруте.
 const normalRates = overdriveResourceRates(blankOverdriveState(), false);
 const peakRates = overdriveResourceRates({ boost: 1, strain: 0.8 }, false);

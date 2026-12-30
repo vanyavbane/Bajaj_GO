@@ -19,12 +19,14 @@ import { puffSmoke } from './driftSmoke.js';
 import { hideOverdriveHud, showOverdriveHud } from './overdriveHud.js';
 
 let state: OverdriveState = blankOverdriveState();
+let wasInSweet = false;
 let wasAtMax = false;
 let smokeCooldown = 0;
 let buzzCooldown = 0;
 
 export function resetOverdrive(): void {
   state = blankOverdriveState();
+  wasInSweet = false;
   wasAtMax = false;
   smokeCooldown = 0;
   buzzCooldown = 0;
@@ -40,7 +42,12 @@ export function advanceOverdrive(input: OverdriveInput): OverdriveState {
     buzz(8);
   }
 
-  // Вход в максимум распердола — короткий тактильный отклик.
+  // Вход в свитспот — мягкий чёткий отклик, вход в максимум — двойной импульс.
+  if (state.inSweet && !wasInSweet) {
+    buzz(6);
+  }
+  wasInSweet = state.inSweet;
+
   if (state.atMax && !wasAtMax) {
     buzz([14, 24, 18]);
     buzzCooldown = 0.35;
