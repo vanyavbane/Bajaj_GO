@@ -82,6 +82,26 @@ export const CITY_PBR = {
   },
 } satisfies Record<string, PbrTextureSet>;
 
+
+/** PBR-поверхности скал и камня для горного биома. */
+export const MOUNTAIN_PBR = {
+  rock: {
+    map: new URL('../../assets/textures/dark_rock_1/dark_rock_diff_1k.jpg', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/dark_rock_1/dark_rock_nor_gl_1k.png', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/dark_rock_1/dark_rock_rough_1k.png', import.meta.url).href,
+  },
+  rockDark: {
+    map: new URL('../../assets/textures/dark_rock_2/dark_rock_02_diff_1k.jpg', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/dark_rock_2/dark_rock_02_nor_gl_1k.png', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/dark_rock_2/dark_rock_02_rough_1k.png', import.meta.url).href,
+  },
+  cliff: {
+    map: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_diff_1k.jpg', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_nor_gl_1k.png', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_rough_1k.png', import.meta.url).href,
+  },
+} satisfies Record<string, PbrTextureSet>;
+
 export function applyDiffuseMap(
   material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial,
   url: string,
