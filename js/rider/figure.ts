@@ -6,6 +6,7 @@
  * внутри своего сустава. Как суставы повёрнуты, решает rig.ts.
  * ========================================================================= */
 import * as THREE from 'three';
+import { box as sharedBox, roundedBox } from '../geom.js';
 import type { RiderMaterials } from './materials.js';
 
 /** Длины костей и места суставов, м. По ним же считается посадка (pose.ts). */
@@ -52,7 +53,12 @@ type Parent = THREE.Object3D;
 type Mat = THREE.Material;
 
 function box(p: Parent, mat: Mat, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, rz = 0) {
-  mesh(p, mat, new THREE.BoxGeometry(w, h, d), x, y, z, rx, 0, rz);
+  const smallest = Math.min(w, h, d);
+  const largest = Math.max(w, h, d);
+  const geometry = smallest >= 0.035 && largest >= 0.16
+    ? roundedBox(w, h, d, Math.min(0.022, smallest * 0.2), 2)
+    : sharedBox(w, h, d);
+  mesh(p, mat, geometry, x, y, z, rx, 0, rz);
 }
 
 /** Пара одинаковых деталей слева и справа. */
@@ -85,6 +91,12 @@ function buildTorso(torso: THREE.Group, m: RiderMaterials): void {
   pair(torso, m.dark, 0.12, 0.14, 0.02, 0.12, 0.22, 0.16);
   box(torso, m.jacket, 0.44, 0.44, 0.02, 0, 0.36, -0.165);
   capsule(torso, m.skin, 0.065, 0.08, 0, 0.72, -0.02);
+  // Молния, швы и светоотражающие вставки куртки. Цветные зоны остаются
+  // привязаны к тем же материалам jacket/stripe, которые меняет экипировка.
+  box(torso, m.dark, 0.018, 0.38, 0.012, 0, 0.36, 0.17);
+  box(torso, m.chrome, 0.035, 0.045, 0.018, 0, 0.49, 0.18);
+  pair(torso, m.stripe, 0.035, 0.12, 0.018, 0.205, 0.48, 0.155, 0.12);
+  pair(torso, m.dark, 0.035, 0.08, 0.025, 0.205, 0.18, 0.15);
 }
 
 function buildHelmet(head: THREE.Group, m: RiderMaterials): void {
@@ -111,6 +123,11 @@ function buildHelmet(head: THREE.Group, m: RiderMaterials): void {
   box(helmet, m.helmet, 0.16, 0.04, 0.1, 0, 0.18, 0.24, 0.25);
   pair(helmet, m.helmet, 0.04, 0.08, 0.14, 0.24, 0.02, -0.04, 0, -0.12);
   box(helmet, m.dark, 0.18, 0.05, 0.02, 0, -0.2, -0.19, 0.2);
+  // Воздухозаборники, крепёж визора и задний аэродинамический гребень.
+  box(helmet, m.dark, 0.12, 0.025, 0.035, 0, -0.17, 0.205, -0.12);
+  pair(helmet, m.dark, 0.035, 0.07, 0.025, 0.205, -0.035, -0.12, 0, 0.2);
+  pair(helmet, m.chrome, 0.025, 0.025, 0.02, 0.17, -0.025, -0.205);
+  box(helmet, m.stripe, 0.035, 0.035, 0.12, 0, 0.255, 0.12, 0.2);
 }
 
 type Side = -1 | 1;
@@ -132,6 +149,8 @@ function buildArm(torso: THREE.Group, m: RiderMaterials, side: Side) {
   box(hand, m.glove, 0.11, 0.12, 0.15, 0, -0.05, 0.02, 0.08);
   box(hand, m.glove, 0.1, 0.04, 0.14, 0, -0.09, 0.06, 0.25);
   box(hand, m.pad, 0.12, 0.05, 0.03, 0, -0.02, 0.1);
+  box(hand, m.dark, 0.075, 0.018, 0.035, 0, -0.015, 0.125);
+  box(hand, m.chrome, 0.025, 0.018, 0.025, 0, -0.015, 0.15);
   for (let f = 0; f < 3; f++) box(hand, m.glove, 0.026, 0.05, 0.026, -0.03 + f * 0.03, -0.11, 0.07, 0.35);
   box(hand, m.glove, 0.03, 0.05, 0.03, 0.06, -0.08, 0.05, 0.5);
   return { shoulder, elbow, hand };
@@ -144,6 +163,8 @@ function buildLeg(hips: THREE.Group, m: RiderMaterials, side: Side) {
   const knee = group(hip, 0, -BONES.thigh, 0);
   ball(knee, m.pad, 0.1, 0, 0, 0);
   box(knee, m.pad, 0.16, 0.12, 0.06, 0, -0.02, 0.08);
+  box(knee, m.dark, 0.105, 0.025, 0.018, 0, -0.015, 0.116);
+  pair(knee, m.stripe, 0.018, 0.045, 0.018, 0.055, -0.02, 0.12);
   capsule(knee, m.pants, 0.09, 0.26, 0, -0.2, 0);
   ball(knee, m.pants, 0.09, 0, -0.24, -0.03);
 
@@ -156,6 +177,10 @@ function buildLeg(hips: THREE.Group, m: RiderMaterials, side: Side) {
   box(boot, m.dark, 0.19, 0.04, 0.31, 0, 0.02, 0.04);
   box(boot, m.chrome, 0.03, 0.03, 0.02, 0, 0.02, 0.2);
   ball(boot, m.pad, 0.07, 0, 0.06, -0.06);
+  for (const y of [-0.015, -0.07]) {
+    box(boot, m.dark, 0.19, 0.018, 0.025, 0, y, -0.125);
+    box(boot, m.chrome, 0.035, 0.025, 0.035, 0, y, -0.14);
+  }
   return { hip, knee, boot };
 }
 
