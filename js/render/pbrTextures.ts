@@ -7,97 +7,93 @@ export type PbrTextureSet = {
   metalnessMap?: string;
 };
 
+const whiteSandstoneBricks: PbrTextureSet = {
+  map: new URL('../../assets/textures/concrete-sandstone/diff.webp', import.meta.url).href,
+  normalMap: new URL('../../assets/textures/concrete-sandstone/nor.webp', import.meta.url).href,
+  roughnessMap: new URL('../../assets/textures/concrete-sandstone/rough.webp', import.meta.url).href,
+};
+
+/** PBR-карты дорожного полотна (1024×1024 WebP). */
+export const ROAD_PBR = {
+  asphalt: {
+    map: new URL('../../assets/textures/asphalt/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/asphalt/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/asphalt/rough.webp', import.meta.url).href,
+  },
+} satisfies Record<string, PbrTextureSet>;
+
 export const CITY_PBR = {
   paving: {
-    map: new URL('../../assets/textures/paving slabs/japanese_stone_wall_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/paving slabs/japanese_stone_wall_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/paving slabs/japanese_stone_wall_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/paving-slabs/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/paving-slabs/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/paving-slabs/rough.webp', import.meta.url).href,
   },
   concrete: {
-    map: new URL('../../assets/textures/concrete 2/gravel_concrete_03_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/concrete 2/gravel_concrete_03_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/concrete 2/gravel_concrete_03_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/concrete-gravel/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/concrete-gravel/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/concrete-gravel/rough.webp', import.meta.url).href,
   },
-  curb: {
-    map: new URL('../../assets/textures/concrete/white_sandstone_bricks_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/concrete/white_sandstone_bricks_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/concrete/white_sandstone_bricks_rough_1k.jpg', import.meta.url).href,
-  },
+  curb: whiteSandstoneBricks,
   bridgeMetal: {
-    map: new URL('../../assets/textures/metal plate/metal_plate_02_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/metal plate/metal_plate_02_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/metal plate/metal_plate_02_rough_1k.png', import.meta.url).href,
-    metalnessMap: new URL('../../assets/textures/metal plate/metal_plate_02_metal_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/metal-plate/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/metal-plate/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/metal-plate/rough.webp', import.meta.url).href,
+    metalnessMap: new URL('../../assets/textures/metal-plate/metal.webp', import.meta.url).href,
   },
   rustedMetal: {
-    map: new URL('../../assets/textures/rusted metal/rusty_metal_sheet_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/rusted metal/rusty_metal_sheet_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/rusted metal/rusty_metal_sheet_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/metal-rusted/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/metal-rusted/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/metal-rusted/rough.webp', import.meta.url).href,
   },
   brick: {
-    map: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_nor_gl_1k.png', import.meta.url)
-      .href,
-    roughnessMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_rough_1k.png', import.meta.url)
-      .href,
+    map: new URL('../../assets/textures/brick-1/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/brick-1/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/brick-1/rough.webp', import.meta.url).href,
   },
-  brick3: {
-    map: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_nor_gl_1k.png', import.meta.url)
-      .href,
-    roughnessMap: new URL('../../assets/textures/brick_building_3/white_sandstone_bricks_rough_1k.jpg', import.meta.url)
-      .href,
-  },
+  brick3: whiteSandstoneBricks,
   dirt: {
-    map: new URL('../../assets/textures/dirt/farm_soil_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/dirt/farm_soil_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/dirt/farm_soil_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/dirt/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/dirt/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/dirt/rough.webp', import.meta.url).href,
   },
   grass: {
-    map: new URL('../../assets/textures/grass_ground/grass_ground_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/grass_ground/grass_ground_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/grass_ground/grass_ground_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/grass/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/grass/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/grass/rough.webp', import.meta.url).href,
   },
   forestGround: {
-    map: new URL('../../assets/textures/forest_leaves/forest_leaves_02_diffuse_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/forest_leaves/forest_leaves_02_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/forest_leaves/forest_leaves_02_rough_1k.jpg', import.meta.url).href,
+    map: new URL('../../assets/textures/forest-leaves/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/forest-leaves/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/forest-leaves/rough.webp', import.meta.url).href,
   },
   brickAlt: {
-    map: new URL('../../assets/textures/brick_building_2/brick_wall_07_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/brick_building_2/brick_wall_07_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/brick_building_2/brick_wall_07_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/brick-2/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/brick-2/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/brick-2/rough.webp', import.meta.url).href,
   },
   roofMetal: {
-    map: new URL('../../assets/textures/metal roof of a house/box_profile_metal_sheet_diff_1k.jpg', import.meta.url)
-      .href,
-    normalMap: new URL(
-      '../../assets/textures/metal roof of a house/box_profile_metal_sheet_nor_gl_1k.png',
-      import.meta.url
-    ).href,
-    roughnessMap: new URL(
-      '../../assets/textures/metal roof of a house/box_profile_metal_sheet_rough_1k.png',
-      import.meta.url
-    ).href,
+    map: new URL('../../assets/textures/metal-roof/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/metal-roof/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/metal-roof/rough.webp', import.meta.url).href,
   },
 } satisfies Record<string, PbrTextureSet>;
 
 /** PBR-поверхности скал и камня для горного биома. */
 export const MOUNTAIN_PBR = {
   rock: {
-    map: new URL('../../assets/textures/dark_rock_1/dark_rock_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/dark_rock_1/dark_rock_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/dark_rock_1/dark_rock_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/rock-1/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/rock-1/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/rock-1/rough.webp', import.meta.url).href,
   },
   rockDark: {
-    map: new URL('../../assets/textures/dark_rock_2/dark_rock_02_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/dark_rock_2/dark_rock_02_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/dark_rock_2/dark_rock_02_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/rock-2/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/rock-2/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/rock-2/rough.webp', import.meta.url).href,
   },
   cliff: {
-    map: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/marble_cliff_05_1/marble_cliff_05_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/marble-cliff/diff.webp', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/marble-cliff/nor.webp', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/marble-cliff/rough.webp', import.meta.url).href,
   },
 } satisfies Record<string, PbrTextureSet>;
 
@@ -123,7 +119,7 @@ function configureTexture(
   return texture;
 }
 
-function loadCachedTexture(
+export function loadPbrTexture(
   url: string,
   repeatX: number,
   repeatY: number,
@@ -156,7 +152,7 @@ export function applyDiffuseMap(
   url: string,
   repeat = 1
 ): void {
-  loadCachedTexture(url, repeat, repeat, true, 4).then(
+  loadPbrTexture(url, repeat, repeat, true, 4).then(
     (texture) => {
       material.map = texture;
       material.needsUpdate = true;
@@ -183,7 +179,7 @@ export function applyPbrMaps(
   const repeatY = Array.isArray(repeat) ? repeat[1] : repeat;
   const anisotropy = options.anisotropy ?? 4;
   const load = (url: string, color: boolean, assign: (texture: THREE.Texture) => void, onDone?: () => void): void => {
-    loadCachedTexture(url, repeatX, repeatY, color, anisotropy).then(
+    loadPbrTexture(url, repeatX, repeatY, color, anisotropy).then(
       (texture) => {
         assign(texture);
         material.needsUpdate = true;

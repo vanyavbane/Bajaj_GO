@@ -39,7 +39,6 @@
     "packages/*"
   ],
   "dependencies": {
-    "@awesome.me/webawesome": "3.16.0",
     "@bajajgo/design": "1.0.0",
     "@fontsource/fira-sans-condensed": "5.3.1",
     "@radix-ui/react-slider": "^1.7.3",

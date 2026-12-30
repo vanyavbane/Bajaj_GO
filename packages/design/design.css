@@ -1,14 +1,18 @@
 /* Шрифт интерфейса — свой, в сборке: Fira Sans Condensed (OFL), кириллица и латиница,
    400/600/700. Без него на Mac/iOS выпадал DIN Alternate (только жирный), на Windows —
    Bahnschrift, на Android — Roboto: у каждого своя игра. */
-/* Web Awesome 3: тема по умолчанию (токены) и раскладка (wa-stack, wa-cluster, wa-grid,
-   wa-split, wa-flank, wa-gap-*). native.css не берём — родные элементы оформляет игра. */
-@import "@awesome.me/webawesome/dist/styles/themes/default.css";
-@import "@awesome.me/webawesome/dist/styles/utilities/layout.css";
-@import "@awesome.me/webawesome/dist/styles/utilities/gap.css";
-@import "@awesome.me/webawesome/dist/styles/utilities/align-items.css";
-@import "@awesome.me/webawesome/dist/styles/utilities/justify-content.css";
-@import "@awesome.me/webawesome/dist/styles/utilities/flex-wrap.css";
+
+/* Лёгкий контейнер для нативного <wa-icon> в HUD и тостах */
+wa-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
 
 /* Только woff2 и только нужные подмножества: готовые css @fontsource тянут и .woff. */
 @font-face {

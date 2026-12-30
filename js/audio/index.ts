@@ -135,7 +135,7 @@ export function soundSnapshot() {
 /** Любая кнопка щёлкает, кроме тех, у кого свой звук (data-silent). */
 function clickSound(event: MouseEvent): void {
   if (!(event.target instanceof Element)) return;
-  const el = event.target.closest('wa-button, button, [role="button"], .ctrl');
+  const el = event.target.closest('button, [role="button"], .ctrl');
   if (el && !el.closest('[data-silent]')) playSfx('click');
 }
 

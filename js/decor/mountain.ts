@@ -15,7 +15,7 @@ import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import { hash01, type roadPlace } from './place.js';
 import { makeRandom } from '../engine/random.js';
-import { applyDiffuseMap, applyPbrMaps, MOUNTAIN_PBR } from '../render/pbrTextures.js';
+import { applyDiffuseMap, applyPbrMaps, CITY_PBR, MOUNTAIN_PBR } from '../render/pbrTextures.js';
 
 type RoadPlace = ReturnType<typeof roadPlace>;
 type PutFn = (
@@ -209,11 +209,7 @@ export function initMountainDecor(): void {
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
   defineKind('mtn:broadTrunk', trunkGeo, lambert(0x5a4630), { castShadow: true, max: 400 });
   const leafMat = lambert(0xffffff);
-  applyDiffuseMap(
-    leafMat,
-    new URL('../../assets/textures/forest_leaves/forest_leaves_02_diffuse_1k.jpg', import.meta.url).href,
-    2
-  );
+  applyDiffuseMap(leafMat, CITY_PBR.forestGround.map, 2);
   defineKind('mtn:broadCrown', bushGeo, leafMat, { castShadow: true, max: 600 });
   defineKind('mtn:bush', bushGeo, leafMat, { max: 1200 });
   defineKind('mtn:bushLight', bushGeo, leafMat, { max: 1400 });

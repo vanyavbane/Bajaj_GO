@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { devToolsEnabled } from './dev-flag.js';
 import { initEnvironment } from './render/environment.js';
 import { initMaterialTier, refreshMaterialTierMaps } from './render/materialTier.js';
-import { applyPbrMaps, CITY_PBR } from './render/pbrTextures.js';
+import { applyPbrMaps, CITY_PBR, loadPbrTexture, ROAD_PBR } from './render/pbrTextures.js';
 import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
 import { G } from './state.js';
 import { createCanvasTexture } from './render/canvasTexture.js';
@@ -111,33 +111,11 @@ export function initScene(): void {
   const asphaltMap = createAsphaltMap();
   const sidewalkMap = createSidewalkMap();
 
-  // Настоящие PBR-карты Asphalt 02 (Poly Haven). Процедурная карта остаётся
-  // безопасным fallback, пока браузер асинхронно загружает файлы.
-  const asphaltTextureLoader = new THREE.TextureLoader();
-  const asphaltTextureUrls: Record<string, string> = {
-    'asphalt_02_diff_2k.jpg': new URL('../assets/textures/asphalt_02/asphalt_02_diff_2k.jpg', import.meta.url).href,
-    'asphalt_02_nor_gl_2k.png': new URL('../assets/textures/asphalt_02/asphalt_02_nor_gl_2k.png', import.meta.url).href,
-    'asphalt_02_rough_2k.jpg': new URL('../assets/textures/asphalt_02/asphalt_02_rough_2k.jpg', import.meta.url).href,
-  };
   const asphaltAnisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
-  const configureAsphaltTexture = (texture: THREE.Texture, colorMap = false): THREE.Texture => {
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    // UV дорожного полотна заданы в метрах; одна плитка — 14 × 14 м.
-    texture.repeat.set(1 / ASPHALT_TILE_M, 1 / ASPHALT_TILE_M);
-    texture.generateMipmaps = true;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.anisotropy = asphaltAnisotropy;
-    texture.colorSpace = colorMap ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    return texture;
-  };
-  const loadAsphaltMap = (file: string, onLoad: (texture: THREE.Texture) => void, colorMap = false): void => {
-    asphaltTextureLoader.load(
-      asphaltTextureUrls[file],
-      (texture) => onLoad(configureAsphaltTexture(texture, colorMap)),
-      undefined,
-      (error) => console.warn(`[Bajaj GO] Не удалось загрузить PBR-карту асфальта: ${file}`, error)
+  const asphaltRepeat = 1 / ASPHALT_TILE_M;
+  const loadAsphaltMap = (url: string, onLoad: (texture: THREE.Texture) => void, colorMap = false): void => {
+    loadPbrTexture(url, asphaltRepeat, asphaltRepeat, colorMap, asphaltAnisotropy).then(onLoad, (error) =>
+      console.warn(`[Bajaj GO] Не удалось загрузить PBR-карту асфальта: ${url}`, error)
     );
   };
 
@@ -346,7 +324,7 @@ export function initScene(): void {
   const roadMaterial = G.M.road;
   const roadTargets = (): THREE.MeshStandardMaterial[] => (wetAsphalt.length > 0 ? wetAsphalt : [roadMaterial]);
   loadAsphaltMap(
-    'asphalt_02_diff_2k.jpg',
+    ROAD_PBR.asphalt.map,
     (texture) => {
       for (const mat of roadTargets()) {
         mat.map = texture;
@@ -356,14 +334,14 @@ export function initScene(): void {
     },
     true
   );
-  loadAsphaltMap('asphalt_02_nor_gl_2k.png', (texture) => {
+  loadAsphaltMap(ROAD_PBR.asphalt.normalMap, (texture) => {
     for (const mat of roadTargets()) {
       mat.normalMap = texture;
       mat.normalScale.set(0.65, 0.65);
       mat.needsUpdate = true;
     }
   });
-  loadAsphaltMap('asphalt_02_rough_2k.jpg', (texture) => {
+  loadAsphaltMap(ROAD_PBR.asphalt.roughnessMap, (texture) => {
     roadDryState.roughness = 1;
     roadDryState.version += 1;
     for (const mat of roadTargets()) {
