@@ -111,8 +111,11 @@ export function initScene(): void {
   // Настоящие PBR-карты Asphalt 02 (Poly Haven). Процедурная карта остаётся
   // безопасным fallback, пока браузер асинхронно загружает файлы.
   const asphaltTextureLoader = new THREE.TextureLoader();
-  const asphaltTextureUrl = (file: string): string =>
-    new URL(`../assets/textures/asphalt_02/${file}`, import.meta.url).href;
+  const asphaltTextureUrls: Record<string, string> = {
+    'asphalt_02_diff_2k.jpg': new URL('../assets/textures/asphalt_02/asphalt_02_diff_2k.jpg', import.meta.url).href,
+    'asphalt_02_nor_gl_2k.png': new URL('../assets/textures/asphalt_02/asphalt_02_nor_gl_2k.png', import.meta.url).href,
+    'asphalt_02_rough_2k.jpg': new URL('../assets/textures/asphalt_02/asphalt_02_rough_2k.jpg', import.meta.url).href,
+  };
   const asphaltAnisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
   const configureAsphaltTexture = (texture: THREE.Texture, colorMap = false): THREE.Texture => {
     texture.wrapS = THREE.RepeatWrapping;
@@ -128,7 +131,7 @@ export function initScene(): void {
   };
   const loadAsphaltMap = (file: string, onLoad: (texture: THREE.Texture) => void, colorMap = false): void => {
     asphaltTextureLoader.load(
-      asphaltTextureUrl(file),
+      asphaltTextureUrls[file],
       (texture) => onLoad(configureAsphaltTexture(texture, colorMap)),
       undefined,
       (error) => console.warn(`[Bajaj GO] Не удалось загрузить PBR-карту асфальта: ${file}`, error)
