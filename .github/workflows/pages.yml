@@ -2,7 +2,7 @@ name: Publish both game versions
 
 on:
   push:
-    branches: [main-2]
+    branches: [main, main-2]
     paths-ignore:
       - 'docs/**'
       - 'Enhancements/**'
