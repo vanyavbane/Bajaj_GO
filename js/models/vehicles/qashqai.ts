@@ -305,11 +305,12 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   addBody(hiDetail, lm.body, {
     w,
     bottom: floor,
+    // Контур идёт строго от передней части к задней: без обратного
+    // скачка по Z, который самопересекал боковой профиль у багажника.
     top: [
       [belt, -hl],
-      [belt, hl],
-      [belt - 0.03, hl - 0.08],
-      [belt - 0.03, -hl + 0.08],
+      [belt, 1.28],
+      [belt - 0.03, hl],
     ],
     wheelR: r,
     wheelW: ww,
@@ -353,11 +354,21 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
     hiDetail.add(panel);
   }
 
-  // Rear livery panel.
-  const rearGeo = new THREE.PlaneGeometry(w * 0.78, 0.62);
+  // Наклонная крышка багажника: панель повторяет реальный скос
+  // от нижней кромки задка к основанию заднего стекла.
+  const hatchBottom: Yz = [belt - 0.03, hl];
+  const hatchTop: Yz = [belt + 0.08, 1.28];
+  const hatchDy = hatchTop[0] - hatchBottom[0];
+  const hatchDz = hatchTop[1] - hatchBottom[1];
+  const hatchLength = Math.hypot(hatchDy, hatchDz);
+  const rearGeo = new THREE.PlaneGeometry(w * 0.78, hatchLength * 0.82);
   const rearPanel = new THREE.Mesh(rearGeo, lm.rear);
-  rearPanel.position.set(0, belt + 0.02, hl + 0.15);
-  rearPanel.rotation.y = Math.PI;
+  rearPanel.position.set(
+    0,
+    (hatchBottom[0] + hatchTop[0]) / 2,
+    (hatchBottom[1] + hatchTop[1]) / 2
+  );
+  rearPanel.rotation.x = Math.atan2(hatchDz, hatchDy);
   hiDetail.add(rearPanel);
 
   // Glass.
