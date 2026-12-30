@@ -5,7 +5,7 @@
  * получает отдельный небольшой бюджет, остальное строится в пределах
  * обычного бюджета кадра. Незавершённые генераторы продолжаются между кадрами.
  * ========================================================================= */
-import { type Steps } from '../engine/steps.js';
+import type { Steps } from '../engine/steps.js';
 
 /** Делать шаги до `deadline` (performance.now), хотя бы один. Итог, если работа кончилась, иначе null. */
 export function advance<T>(steps: Steps<T>, deadline: number): { value: T } | null {
@@ -46,7 +46,6 @@ export class BuildQueue {
     for (const [target, job] of this.jobs) {
       if (!active.has(target) || target.wanted() !== job.wanted) {
         this.jobs.delete(target);
-        job.steps.return?.();
       }
     }
 
