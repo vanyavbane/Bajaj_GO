@@ -206,7 +206,17 @@ export function initBackgroundWorld(): void {
           const depth = 76 + rng() * 72;
           const h = 4.5 + rng() * 6.5;
           const broad = rng() < 0.48;
-          add(broad ? 'bg:forestBroad' : 'bg:forestConifer', s, side, depth, 5 + rng() * 5, h, 5 + rng() * 5, rng() * Math.PI, broad ? h * 0.5 : 0);
+          add(
+            broad ? 'bg:forestBroad' : 'bg:forestConifer',
+            s,
+            side,
+            depth,
+            5 + rng() * 5,
+            h,
+            5 + rng() * 5,
+            rng() * Math.PI,
+            broad ? h * 0.5 : 0
+          );
         }
 
         // ГОРЫ: несколько дальних скальных гряд разной высоты, часть вершин заснежена.
