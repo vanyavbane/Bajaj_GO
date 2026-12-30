@@ -74,13 +74,13 @@ function mountainMassifGeometry(seed: number): THREE.BufferGeometry {
       const r = radius * jitter(i, salt);
       return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
     });
-  const base = ring(0.5, 0, 1);
-  const shoulder = ring(0.43, 0.34, 2);
-  const upper = ring(0.25, 0.7, 3);
+  const base = ring(0.5, -0.5, 1);
+  const shoulder = ring(0.43, -0.16, 2);
+  const upper = ring(0.25, 0.2, 3);
   const peaks = [
-    new THREE.Vector3(-0.2, 1, -0.08),
-    new THREE.Vector3(0.12, 0.91, 0.13),
-    new THREE.Vector3(0.3, 0.84, -0.2),
+    new THREE.Vector3(-0.2, 0.5, -0.08),
+    new THREE.Vector3(0.12, 0.41, 0.13),
+    new THREE.Vector3(0.3, 0.34, -0.2),
   ];
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -121,7 +121,7 @@ export function initMountainDecor(): void {
   const alternateRockGeo = mountainMassifGeometry(83);
   const snowGeo = new THREE.ConeGeometry(1, 1, 7);
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xdce5ec, roughness: 0.96, metalness: 0 });
-  const wallGeo = box(1, 1, 1);
+  const wallGeo = mountainMassifGeometry(119);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -192,9 +192,8 @@ export function initMountainDecor(): void {
       for (const side of SIDES) {
         const isInside = inside !== 0 && side === inside;
         if (isInside) {
-          // Скальная стена: 2–3 блока наращиваются вверх и вглубь. Повёрнутый
-          // блок выдаётся поперёк на hypot(w/2, dep/2) — depth считаем после
-          // размеров, иначе скала заходит на полотно.
+          // Скальный уступ: гранёный массив ставится основанием на профиль земли.
+          // Габарит проверяется до размещения, чтобы скала не заходила на полотно.
           const h = (CFG.ROCK_MIN_H + rng() * (CFG.ROCK_MAX_H - CFG.ROCK_MIN_H)) * k;
           const w = (5 + rng() * 5) * k;
           const dep = (4 + rng() * 4) * k;
@@ -312,17 +311,7 @@ export function initMountainDecor(): void {
         const ridgeKind = rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt';
         put(ridgeKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
         if (height > 68 * k && rng() < 0.34) {
-          put(
-            'mtn:snowCap',
-            rp,
-            s,
-            flank.lat,
-            height * 0.81,
-            width * 0.22,
-            height * 0.23,
-            depthSize * 0.22,
-            yaw
-          );
+          put('mtn:snowCap', rp, s, flank.lat, height * 0.91, width * 0.22, height * 0.23, depthSize * 0.22, yaw);
         }
         if (rng() < 0.78) {
           const s2 = s + (rng() - 0.5) * width * 0.42;
@@ -331,17 +320,7 @@ export function initMountainDecor(): void {
             const flank2 = rp.flank(s2, side, depth2, depthSize * 0.18, width * 0.18);
             if (flank2) {
               const h2 = height * (0.48 + rng() * 0.34);
-              put(
-                'mtn:rockDark',
-                rp,
-                s2,
-                flank2.lat,
-                h2 * 0.5,
-                width * 0.62,
-                h2,
-                depthSize * 0.72,
-                yaw + 0.55
-              );
+              put('mtn:rockDark', rp, s2, flank2.lat, h2 * 0.5, width * 0.62, h2, depthSize * 0.72, yaw + 0.55);
             }
           }
         }
@@ -352,17 +331,7 @@ export function initMountainDecor(): void {
             const flank3 = rp.flank(s3, side, depth3, 1.8, 3.5);
             if (flank3) {
               const h3 = height * (0.2 + rng() * 0.18);
-              put(
-                'mtn:rockDark',
-                rp,
-                s3,
-                flank3.lat,
-                h3 * 0.5,
-                width * 0.48,
-                h3,
-                depthSize * 0.46,
-                yaw - 0.35
-              );
+              put('mtn:rockDark', rp, s3, flank3.lat, h3 * 0.5, width * 0.48, h3, depthSize * 0.46, yaw - 0.35);
             }
           }
         }
