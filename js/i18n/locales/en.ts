@@ -632,6 +632,8 @@ export const en: Dict = {
   partHalogenDesc: 'Warm light',
   partLed: 'LED',
   partLedDesc: 'Bright white',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: 'Wide beam with a sharp horizontal cutoff',
   partRoad: 'Road',
   partRoadDesc: 'Balanced',
   partSportGrip: 'Better on asphalt',
