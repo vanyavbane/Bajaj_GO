@@ -2,7 +2,7 @@ name: Publish game
 
 on:
   push:
-    branches: [main]
+    branches: [main, main-2]
     paths-ignore:
       - 'docs/**'
       - 'Enhancements/**'
