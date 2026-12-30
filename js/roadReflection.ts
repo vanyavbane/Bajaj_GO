@@ -274,15 +274,19 @@ export function updateRoadReflection(dt: number): void {
   rainMesh.visible = false;
   hideRoads();
 
-  renderer.setRenderTarget(rt);
-  renderer.clear();
-  renderer.render(G.scene, mirrorCamera);
-  renderer.setRenderTarget(null);
-
-  for (let i = 0; i < hiddenRoads.length; i++) hiddenRoads[i].visible = true;
-  hiddenRoads.length = 0;
-  rainMesh.visible = rainVisible;
-  renderer.shadowMap.autoUpdate = prevShadowAuto;
+  try {
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.render(G.scene, mirrorCamera);
+  } finally {
+    // Даже при ошибке зеркального прохода не оставляем дорогу скрытой
+    // и возвращаем глобальное состояние рендера для основного кадра.
+    renderer.setRenderTarget(null);
+    for (let i = 0; i < hiddenRoads.length; i++) hiddenRoads[i].visible = true;
+    hiddenRoads.length = 0;
+    rainMesh.visible = rainVisible;
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
+  }
 }
 
 export function initRoadReflection(): void {
