@@ -119,6 +119,9 @@ export function initMountainDecor(): void {
   const carGeo = box(1, 1, 1);
   const rockGeo = mountainMassifGeometry(11);
   const darkRockGeo = mountainMassifGeometry(37);
+  const alternateRockGeo = mountainMassifGeometry(83);
+  const snowGeo = new THREE.ConeGeometry(1, 1, 7);
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xdce5ec, roughness: 0.96, metalness: 0 });
   const wallGeo = box(1, 1, 1);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
@@ -132,6 +135,8 @@ export function initMountainDecor(): void {
   applyPbrMaps(cliffMat, MOUNTAIN_PBR.cliff, { repeat: 1.5, normalScale: 0.7 });
   defineKind('mtn:rock', rockGeo, rockMat, { castShadow: true, max: 1600 });
   defineKind('mtn:rockDark', darkRockGeo, darkRockMat, { castShadow: true, max: 1000 });
+  defineKind('mtn:rockAlt', alternateRockGeo, rockMat, { castShadow: true, max: 700 });
+  defineKind('mtn:snowCap', snowGeo, snowMat, { castShadow: true, max: 360 });
   defineKind('mtn:wall', wallGeo, cliffMat, { castShadow: true, max: 1000 });
   defineKind('mtn:pineTrunk', trunkGeo, lambert(0x4b382a), { castShadow: true, max: 700 });
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
@@ -306,7 +311,10 @@ export function initMountainDecor(): void {
         const flank = rp.flank(s, side, depth, depthSize * 0.28, width * 0.28);
         if (!flank) continue;
         const yaw = (rng() - 0.5) * 0.7;
-        put('mtn:rock', rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
+        put(rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt', rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
+        if (height > 68 * k && rng() < 0.34) {
+          put('mtn:snowCap', rp, s, flank.lat, height * 0.81, width * 0.22, height * 0.23, depthSize * 0.22, yaw);
+        }
         if (rng() < 0.78) {
           const s2 = s + (rng() - 0.5) * width * 0.42;
           const depth2 = depth + depthSize * (0.18 + rng() * 0.25);
