@@ -628,6 +628,8 @@ export const zhCN: Dict = {
   partHalogenDesc: '暖光',
   partLed: 'LED',
   partLedDesc: '亮白',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: '宽幅光束，带清晰水平明暗截止线',
   partRoad: '公路胎',
   partRoadDesc: '均衡',
   partSportGrip: '柏油路更佳',
