@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
 import type { Road, RoadLane } from '../engine/road/road.js';
+import { isTrafficScooter, pickScooterKind, scooterSpeed, type ScooterKind } from '../engine/traffic/scooter.js';
 import { createDriverState } from '../engine/traffic/driver.js';
 import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
 import { isTrafficMoto, pickMotoColor, pickRiderPalette, trafficMotoSpeed } from '../engine/traffic/moto.js';
@@ -18,6 +19,7 @@ import { G } from '../state.js';
 import { releaseTrafficExhaust } from './exhaust.js';
 import { clearHeadGlow, clearOncomingBlinker } from './look.js';
 import { resetMotoCrash } from './motoCrash.js';
+import { resetScooterCrash } from './scooterRagdoll.js';
 
 /** Случайность подсистемы «traffic»: свой поток от зерна заезда. */
 const trafficRandom = runStream('traffic');
@@ -80,8 +82,18 @@ function quteLane(lanes: readonly RoadLane[]): number {
   return pick ? pick.index : 0;
 }
 
-function pickLane(lanes: readonly RoadLane[], model: TrafficCarModel): number {
+function pickLane(lanes: readonly RoadLane[], model: TrafficCarModel, kind?: ScooterKind): number {
   if (model.type === 'qute_traffic') return quteLane(lanes);
+  // Агрессивный самокат встаёт у крайнего правого края потока: оттуда его манёвры
+  // читаются игроком и у него есть куда уводить.
+  if (kind === 'aggressive') {
+    const forward = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
+    const edge = forward.reduce<RoadLane | null>(
+      (best, lane) => (best == null || lane.index > best.index ? lane : best),
+      null
+    );
+    if (edge) return edge.index;
+  }
   const core = lanes.filter((lane) => lane.aux == null);
   const lane = core[Math.floor(trafficRandom() * core.length)];
   return lane ? lane.index : 0;
@@ -93,7 +105,8 @@ function makeTrafficCar(
   roadS: number,
   s: number | null,
   idx: number,
-  lane: RoadLane | undefined
+  lane: RoadLane | undefined,
+  kind?: ScooterKind
 ): TrafficCar {
   const isMoto = isTrafficMoto(model.type);
   if (isMoto) {
@@ -101,6 +114,14 @@ function makeTrafficCar(
     applyMotoColors(model, bikeHex, pickRiderPalette(trafficRandom(), bikeHex));
   }
   const baseSpeed = lane ? lane.speed : 60;
+  const speedKmh =
+    model.type === 'qute_traffic'
+      ? QUTE_TRAFFIC_SPEED
+      : isMoto
+        ? trafficMotoSpeed(baseSpeed)
+        : kind
+          ? scooterSpeed(kind, baseSpeed)
+          : baseSpeed;
   return {
     model,
     roadId,
@@ -109,7 +130,9 @@ function makeTrafficCar(
     laneIdx: idx,
     targetLaneIdx: idx,
     lateralOffset: lane ? lane.offset : 0,
-    speedKmh: model.type === 'qute_traffic' ? QUTE_TRAFFIC_SPEED : isMoto ? trafficMotoSpeed(baseSpeed) : baseSpeed,
+    speedKmh,
+    scooterKind: kind,
+    scooterCutCooldown: 0,
     changingLane: false,
     wantsExit: trafficRandom() < EXIT_SHARE,
     heading: lane && lane.direction === 'against' ? Math.PI : 0,
@@ -156,10 +179,11 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
     at = G.roads.locate(s);
   }
   let lanes = at.road.section(at.s).lanes;
-  let idx = pickLane(lanes, model);
+  const kind = isTrafficScooter(model.type) ? pickScooterKind(trafficRandom()) : undefined;
+  let idx = pickLane(lanes, model, kind);
   for (let attempt = 0; attempt < 6 && occupied(model, at.road.id, at.s, lanes[idx]); attempt++) {
     if (attempt % 2 === 0) {
-      idx = pickLane(lanes, model);
+      idx = pickLane(lanes, model, kind);
     } else {
       const nextS = s + SPAWN_GAP_M;
       const nextAt = G.roads.locate(nextS);
@@ -167,10 +191,10 @@ export function parkedTraffic(model: TrafficCarModel, s0: number): TrafficCar {
       s = nextS;
       at = nextAt;
       lanes = at.road.section(at.s).lanes;
-      idx = pickLane(lanes, model);
+      idx = pickLane(lanes, model, kind);
     }
   }
-  return makeTrafficCar(model, at.road.id, at.s, s, idx, lanes[idx]);
+  return makeTrafficCar(model, at.road.id, at.s, s, idx, lanes[idx], kind);
 }
 
 /**
@@ -198,17 +222,18 @@ function parkedOnRoad(model: TrafficCarModel, road: Road, roadS0: number): Traff
   // Как на маршруте: занято — другая полоса, потом сдвиг вдоль дороги.
   let roadS = roadS0;
   let lanes = road.section(roadS).lanes;
-  let idx = pickLane(lanes, model);
+  const kind = isTrafficScooter(model.type) ? pickScooterKind(trafficRandom()) : undefined;
+  let idx = pickLane(lanes, model, kind);
   for (let attempt = 0; attempt < 6 && occupied(model, road.id, roadS, lanes[idx]); attempt++) {
     if (attempt % 2 === 0) {
-      idx = pickLane(lanes, model);
+      idx = pickLane(lanes, model, kind);
     } else {
       roadS = Math.min(road.to - 1, roadS + SPAWN_GAP_M);
       lanes = road.section(roadS).lanes;
-      idx = pickLane(lanes, model);
+      idx = pickLane(lanes, model, kind);
     }
   }
-  return makeTrafficCar(model, road.id, roadS, null, idx, lanes[idx]);
+  return makeTrafficCar(model, road.id, roadS, null, idx, lanes[idx], kind);
 }
 
 /**
@@ -253,6 +278,7 @@ export function respawnAhead(car: TrafficCar, newS: number): void {
 
 export function hide(car: TrafficCar): void {
   resetMotoCrash(car);
+  resetScooterCrash(car);
   releaseTrafficExhaust(car);
   car.active = false;
   car.retiring = false;

@@ -7,6 +7,7 @@ export const TRAFFIC_MODELS = [
   'sedan',
   'hatchback',
   'crossover',
+  'qashqai',
   'taxi',
   'suv',
   'gazelle_flatbed',
@@ -16,6 +17,7 @@ export const TRAFFIC_MODELS = [
   'bus',
   'qute_traffic',
   'moto',
+  'scooter',
 ] as const;
 
 export type TrafficModel = (typeof TRAFFIC_MODELS)[number];

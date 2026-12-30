@@ -16,6 +16,7 @@ import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { getLatestCommit, getUnreadCommitCount } from '../changelog.js';
 import { resetCrash } from '../crash/index.js';
+import { getDailyQuestsState, reportDailyQuestAction } from '../dailyQuests.js';
 import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles, runDistance } from '../engine/economy/money.js';
@@ -38,6 +39,7 @@ import { renderChangelog } from './changelogScreen.js';
 import { renderCredits } from './creditsScreen.js';
 import { renderGarage } from './garage.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
+import { renderQuests, timeToMidnight } from './quests.js';
 import { openReplay } from './replayScreen.js';
 import { startGame } from './run.js';
 import { leaveRun } from './runEnd.js';
@@ -151,7 +153,10 @@ export function renderMainMenu(): void {
           id: 'mm-garage',
           index: 1,
           label: t('garage'),
-          onClick: () => renderGarage(renderMainMenu),
+          onClick: () => {
+            reportDailyQuestAction('garageVisit');
+            renderGarage(renderMainMenu);
+          },
         }),
         hubItem({ id: 'mm-outfit', index: 2, label: t('outfit'), onClick: () => renderOutfit(renderMainMenu) }),
         hubItem({
@@ -176,15 +181,26 @@ export function renderMainMenu(): void {
           },
         }),
         hubItem({
-          id: 'mm-achievements',
+          id: 'mm-quests',
           index: 4,
+          label: t('questsTitle'),
+          meta: (() => {
+            const s = getDailyQuestsState();
+            const claimable = s.quests.filter((q) => q.completed && !q.claimed).length;
+            return claimable > 0 ? `+${claimable}` : `${s.quests.filter((q) => q.completed).length}/3`;
+          })(),
+          onClick: () => renderQuests(renderMainMenu),
+        }),
+        hubItem({
+          id: 'mm-achievements',
+          index: 5,
           label: t('achievements'),
           meta: `${openAchievements()} / ${ACHIEVEMENTS.length}`,
           onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({
           id: 'mm-settings',
-          index: 5,
+          index: 6,
           label: t('settings'),
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
@@ -192,6 +208,16 @@ export function renderMainMenu(): void {
       ],
       status: [
         chip({ label: t('balance'), value: rubles(G.bankPoints) }),
+        (() => {
+          const s = getDailyQuestsState();
+          const done = s.quests.filter((q) => q.completed).length;
+          return button({
+            variant: 'compact',
+            icon: 'journal-text',
+            label: `${t('questsToday')} · ${t('questsStreak')} ${s.streak} · ${done}/3 · ${timeToMidnight()}`,
+            onClick: () => renderQuests(renderMainMenu),
+          });
+        })(),
         html`<div class="mm-side">
           <button type="button" class="mm-season" title=${t('seasonTooltip')} @click=${() => renderSeasonPass(renderMainMenu)}>
             <span class="mm-season-tag">${t('season')}</span>

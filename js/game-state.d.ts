@@ -144,6 +144,8 @@ export interface TrafficCar {
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;
     riderSeatQuat?: THREE.Quaternion;
+    /** Пивоты суставов райдера самоката для регдолл-анимации конечностей. */
+    riderNodes?: import('./models/scooter/scooterRider.js').RiderNodes;
     painted?: THREE.Mesh[];
   };
   /** Дорога сети, по которой машина едет, и s на ней. */
@@ -195,6 +197,13 @@ export interface TrafficCar {
   motoLean?: number;
   /** Сколько ещё секунд трафик-мотоцикл держит полосу после перестроения. */
   motoLaneHold: number;
+  /** Сценарий самоката: назначается один раз при спавне (basic/aggressive/fast). */
+  scooterKind?: import('./engine/traffic/scooter.js').ScooterKind;
+  /** Кулдаун до следующего резкого перестроения агрессивного самоката, с. */
+  scooterCutCooldown?: number;
+  /** Состояние падения самоката (ragdoll самоката и райдера); null пока аварии нет. */
+  scooterCrash?: import('./traffic/scooterRagdoll.js').ScooterCrashState | null;
+
 }
 
 /** Активный участок дорожных работ. */
@@ -531,6 +540,57 @@ export interface RoadsApi {
 
 export type { BiomeMix };
 
+/* ------------------------------------------------------------------ */
+/* Ежедневные задания (js/dailyQuests.ts)                              */
+/* ------------------------------------------------------------------ */
+
+/** Категория ежедневного задания: раз в день выбирается по одному из каждой. */
+export type DailyQuestCategory = 'road' | 'garage' | 'surprise';
+
+/** Описание квеста из пула: id, категория, текст и цель. */
+export interface DailyQuestDef {
+  id: string;
+  category: DailyQuestCategory;
+  /** Ключи i18n названия и описания (js/i18n/ru.ts + переводы во всех локалях). */
+  title: string;
+  desc: string;
+  /** Награда в рублях: 40..90, сумма трёх за день ≤ 250. */
+  reward: number;
+  /** Цель прогресса: км, Count, процент или «однократно» (trip). */
+  target: number;
+  unit: 'km' | 'count' | 'pct' | 'trip';
+}
+
+/** Квест за сегодня: описание, текущий прогресс, закрыт ли и забрана ли награда. */
+export interface DailyQuestStateEntry {
+  def: DailyQuestDef;
+  progress: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+/** Снимок ежедневных заданий: getDailyQuestsState(). */
+export interface DailyQuestsState {
+  /** Локальная дата YYYY-MM-DD. */
+  date: string;
+  /** Три квеста дня: по одному из каждой категории. */
+  quests: DailyQuestStateEntry[];
+  /** Серия дней (закрытие ≥2 из 3 квестов). */
+  streak: number;
+  /** Дней с ≥2 закрытыми квестами за текущую неделю (до 5 из 7 — недельный сундук). */
+  weekDays: string[];
+  /** Недельный сундук доступен (5 дней и больше). */
+  weeklyChestAvailable: boolean;
+  /** Лестница ежедневного бонуса за вход: 10→15→20→25→30→35→50 ₽. */
+  loginBonusToday: number;
+  /** Бонус за вход уже забран сегодня. */
+  loginBonusClaimed: boolean;
+  /** Максимальная скорость за день, км/ч. */
+  maxSpeedToday: number;
+  /** Дистанция за день, метры. */
+  distanceToday: number;
+}
+
 declare global {
   interface Window {
     __BAJAJ_AD_MANIFEST__?: {
@@ -555,6 +615,7 @@ export type ScreenId =
   | 'customize'
   | 'outfit'
   | 'achievements'
+  | 'quests'
   | 'seasonPass'
   | 'credits'
   | 'changelog'

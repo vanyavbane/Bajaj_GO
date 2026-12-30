@@ -159,6 +159,7 @@ export function classifyFallenMotoHit(hit: FallenMotoHitInput): FallenMotoHitKin
  * Плавный естественный наклон мотоцикла трафика (extraRoll для placeOnNetwork):
  * объединяет центробежный заклад в дугу дороги и крен при перестроении,
  * экспоненциально сглаживается без скачка при сбросе steerAngle в ноль.
+ * `maxRad`/`rate` позволяют переиспользовать шаг для самоката (мягче байка).
  */
 export function stepMotoLean(
   currentLean: number,
@@ -166,14 +167,16 @@ export function stepMotoLean(
   curvature: number,
   speedKmh: number,
   flow: 1 | -1,
-  dt: number
+  dt: number,
+  maxRad = MOTO_MAX_LEAN_RAD,
+  rate = MOTO_LEAN_RATE
 ): number {
   const safeCurrent = Number.isFinite(currentLean) ? currentLean : 0;
   const vMs = Math.max(0, speedKmh) / 3.6;
   const curveLean = Math.atan2(vMs * vMs * curvature * 0.9, 9.81);
   const steerLean = steerAngle * 0.85;
-  const target = clamp(-flow * (curveLean + steerLean), -MOTO_MAX_LEAN_RAD, MOTO_MAX_LEAN_RAD);
+  const target = clamp(-flow * (curveLean + steerLean), -maxRad, maxRad);
   if (!(dt > 0)) return safeCurrent;
-  const alpha = 1 - Math.exp(-dt * MOTO_LEAN_RATE);
+  const alpha = 1 - Math.exp(-dt * rate);
   return safeCurrent + (target - safeCurrent) * alpha;
 }

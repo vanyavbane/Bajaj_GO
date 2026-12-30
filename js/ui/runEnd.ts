@@ -12,6 +12,7 @@ import { beginCrashCamera } from '../camera/crash.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { stopTilt } from '../controls/tilt.js';
 import { startCrash } from '../crash/index.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { clearFeed } from '../effects/feed.js';
 import { resetSlowMo } from '../effects/slowMo.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
@@ -62,6 +63,7 @@ export function onRunCrash(screen: CrashScreen): void {
 /** Конец заезда: деньги и статистика зачисляются сразу, окно открывается, когда падение уже видно. */
 export function crashGame(impactSpeedKmh: number): void {
   if (G.ended) return;
+  reportDailyQuestAction('crash');
   G.ended = true;
   G.started = false;
   G.gearbox = initialGearboxState();

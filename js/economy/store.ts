@@ -7,6 +7,7 @@
  * ========================================================================= */
 
 import { addUpgradeProgress, selectedBike } from '../catalog.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import type { DeliveryOrder } from '../engine/economy/orders.js';
 import { clamp } from '../engine/math.js';
 import { LootStash, Order, RepairParts, Wear } from '../engine/save/schemas.js';
@@ -298,6 +299,7 @@ export function selfRepair(part: WearPart): boolean {
   const nextFrac = Math.max(0, curFrac - maxReduce);
   eco.wear[part] = Math.round(nextFrac * WEAR_LIMITS[part]);
   saveEco();
+  reportDailyQuestAction('selfRepair');
   return true;
 }
 
@@ -316,5 +318,8 @@ export function stoRepair(): boolean {
   if (!pay(stoRepairPrice())) return false;
   for (const part of WEAR_PARTS) eco.wear[part] = 0;
   saveEco();
+  reportDailyQuestAction('repair');
+  // СТО обнуляет износ всех деталей: состояние ровно 100% (квест clean_bike).
+  reportDailyQuestAction('cleanBike');
   return true;
 }

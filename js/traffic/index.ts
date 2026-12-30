@@ -25,6 +25,7 @@ import { TUNNEL_CEILING_Y } from '../engine/ride/rules.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { stepDriverDoor } from '../engine/traffic/driver.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
+import { isTrafficScooter } from '../engine/traffic/scooter.js';
 import {
   beginOncomingManeuver,
   chooseOncomingLane,
@@ -52,6 +53,7 @@ import { clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDe
 import { stepMotoCrash } from './motoCrash.js';
 import { placeCar } from './place.js';
 import { keepForBiome } from './recycle.js';
+import { stepScooterCrash } from './scooterRagdoll.js';
 import { hide, lanesOf } from './spawn.js';
 
 export let draftTarget = 0;
@@ -62,7 +64,7 @@ function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
   if (!playerOnOncoming) return chosen;
   const found: Array<{ car: TrafficCar; ahead: number }> = [];
   for (const car of G.trafficPool) {
-    if (!car.active || car.s == null || car.motoCrash || isKnockedOver(car.oncoming)) continue;
+    if (!car.active || car.s == null || car.motoCrash || car.scooterCrash || isKnockedOver(car.oncoming)) continue;
     const lane = lanesOf(car)[car.laneIdx];
     if (!lane || lane.direction !== 'against' || Math.cos(car.heading) >= 0) continue;
     const ahead = car.s - G.playerS;
@@ -116,13 +118,15 @@ function isHeavyTraffic(type: string): boolean {
 }
 
 function trafficRampMul(car: TrafficCar): number {
-  if (isTrafficMoto(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
+  if (isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
   if (isHeavyTraffic(car.model.type)) return TRAFFIC_RAMP.HEAVY_LAUNCH_MUL;
   return TRAFFIC_RAMP.CAR_LAUNCH_MUL;
 }
 
 function trafficRampMass(car: TrafficCar): number {
-  return isTrafficMoto(car.model.type) ? TRAFFIC_RAMP.MOTO_MASS_FACTOR : TRAFFIC_RAMP.CAR_MASS_FACTOR;
+  return isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)
+    ? TRAFFIC_RAMP.MOTO_MASS_FACTOR
+    : TRAFFIC_RAMP.CAR_MASS_FACTOR;
 }
 
 /** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, потолок тоннеля и посадка. */
@@ -207,6 +211,11 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   if (car.motoCrash) {
     if (stepMotoCrash(car, dt)) hide(car);
     else if (!menuDemo && !G.ended) meetFallenMoto(car, frame.playerHalfW);
+    return 0;
+  }
+  // Упавший самокат трафика: ragdoll самоката и райдера, обычная логика полос выключена.
+  if (car.scooterCrash) {
+    if (stepScooterCrash(car, dt)) hide(car);
     return 0;
   }
 

@@ -16,11 +16,13 @@ import { sfxRate } from '../engine/sound/audio.js';
 import { classifyCarContact, hitsOpenDoor } from '../engine/traffic/contact.js';
 import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { classifyFallenMotoHit, isTrafficMoto } from '../engine/traffic/moto.js';
+import { isTrafficScooter } from '../engine/traffic/scooter.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
 import { extendCombo, noteChirk } from '../runStats.js';
 import { G } from '../state.js';
 import { triggerMotoCrash } from './motoCrash.js';
+import { triggerScooterCrash } from './scooterRagdoll.js';
 import { say } from './speech.js';
 
 /** Байк влетел в распахнутую водительскую дверь. */
@@ -87,8 +89,11 @@ export function meetBike(
     playSfx('jump_overfly', { rate: sfxRate(cCount) });
     if (cCount >= 3) triggerSlowMo();
   } else if (kind === 'crash') {
-    if (!G.ended && !G.uiModal && isTrafficMoto(car.model.type) && !car.motoCrash && G.roads.net.has(car.roadId)) {
-      triggerMotoCrash(car, G.roads.net.get(car.roadId), oncoming ? -1 : 1);
+    if (!G.ended && !G.uiModal && G.roads.net.has(car.roadId)) {
+      const road = G.roads.net.get(car.roadId);
+      const flow: 1 | -1 = oncoming ? -1 : 1;
+      if (isTrafficMoto(car.model.type) && !car.motoCrash) triggerMotoCrash(car, road, flow);
+      else if (isTrafficScooter(car.model.type) && !car.scooterCrash) triggerScooterCrash(car, road, flow);
     }
     handleAccident(car);
   } else if (kind === 'graze') {

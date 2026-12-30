@@ -18,7 +18,7 @@ import {
 import { junctionView } from './biomeState.js';
 import { fogEnabled, fogRangeScale } from './render/graphicsState.js';
 import { setPlayerInTunnel } from './roads/roof.js';
-import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome } from './sky.js';
+import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome, updateSkyVisuals } from './sky.js';
 import { megaStructures } from './structures.js';
 
 export let todIsNight: boolean;
@@ -35,6 +35,9 @@ const TUNNEL = biomeIndexOf('tunnel');
 const FIELD = biomeIndexOf('field');
 const CITY = biomeIndexOf('city');
 
+/** Состояние суток. Рассвет встаёт между ночью и днём последнего сегмента цикла. */
+export type TodState = 'day' | 'night' | 'sunset' | 'dawn';
+
 interface TodPalette {
   top: THREE.Color;
   mid: THREE.Color;
@@ -42,11 +45,17 @@ interface TodPalette {
   fog: THREE.Color;
   cloud: THREE.Color;
   storm: THREE.Color;
+  /** Свечение облаков из цвета солнца/луны: тёплая подсветка заката и
+   *  рассвета, слабый лунный отсвет ночью, ноль днём (0…0.3). */
+  cloudGlow: number;
   sunCol: THREE.Color;
   hemiSky: THREE.Color;
   hemiGround: THREE.Color;
   sunInt: number;
   hemiInt: number;
+  /** Целевой уровень ночной подсветки (0 — день, 1 — ночь). lighting.ts
+   *  считает свой уровень от высоты солнца; этот — сглаженная цель для UI и меню. */
+  glow: number;
 }
 
 type BiomeColorKey = 'top' | 'mid' | 'bot' | 'fog' | 'cloud';
@@ -60,7 +69,7 @@ type BiomeColorKey = 'top' | 'mid' | 'bot' | 'fog' | 'cloud';
  * без неона. Небо и туман держим в сине-серых тонах, свет — нейтрально-холодный.
  * Меняя эти значения, обновляйте docs/STYLE.md.
  * ---------------------------------------------------------------------- */
-const todPalettes: Record<'day' | 'sunset' | 'night', TodPalette> = {
+const todPalettes: Record<TodState, TodPalette> = {
   day: {
     top: new THREE.Color(0x2a5c94),
     mid: new THREE.Color(0x7fa9c9),
@@ -68,11 +77,13 @@ const todPalettes: Record<'day' | 'sunset' | 'night', TodPalette> = {
     fog: new THREE.Color(0x9ab8ce),
     cloud: new THREE.Color(0xe8eef5),
     storm: new THREE.Color(0x3f4b5e),
+    cloudGlow: 0,
     sunCol: new THREE.Color(0xfff0d6),
     hemiSky: new THREE.Color(0xd6e6f2),
     hemiGround: new THREE.Color(0x2b3640),
     sunInt: 2.3,
     hemiInt: 1.25,
+    glow: 0,
   },
   sunset: {
     top: new THREE.Color(0x241a3a),
@@ -81,11 +92,13 @@ const todPalettes: Record<'day' | 'sunset' | 'night', TodPalette> = {
     fog: new THREE.Color(0x8f5a68),
     cloud: new THREE.Color(0xc98a74),
     storm: new THREE.Color(0x3b2438),
+    cloudGlow: 0.3,
     sunCol: new THREE.Color(0xe08a5a),
     hemiSky: new THREE.Color(0xb48c86),
     hemiGround: new THREE.Color(0x2a2320),
     sunInt: 1.65,
     hemiInt: 0.85,
+    glow: 0.35,
   },
   night: {
     top: new THREE.Color(0x121a30),
@@ -94,11 +107,29 @@ const todPalettes: Record<'day' | 'sunset' | 'night', TodPalette> = {
     fog: new THREE.Color(0x1b2740),
     cloud: new THREE.Color(0x36445e),
     storm: new THREE.Color(0x10151f),
+    cloudGlow: 0.06,
     sunCol: new THREE.Color(0x9aabc4),
     hemiSky: new THREE.Color(0x5a6a86),
     hemiGround: new THREE.Color(0x141a26),
     sunInt: 0.4,
     hemiInt: 0.3,
+    glow: 1,
+  },
+  // Рассвет: холодное индиго сверху, тёплый персиковый у горизонта, фонари ещё горят.
+  dawn: {
+    top: new THREE.Color(0x1e2444),
+    mid: new THREE.Color(0x7c6080),
+    bot: new THREE.Color(0xe0a078),
+    fog: new THREE.Color(0x5e5268),
+    cloud: new THREE.Color(0xb498a2),
+    storm: new THREE.Color(0x262134),
+    cloudGlow: 0.18,
+    sunCol: new THREE.Color(0xf2ad80),
+    hemiSky: new THREE.Color(0x948296),
+    hemiGround: new THREE.Color(0x201c24),
+    sunInt: 0.75,
+    hemiInt: 0.5,
+    glow: 0.55,
   },
 };
 
@@ -184,12 +215,97 @@ function advanceTimeOfDay(dt: number): void {
   todIsNight = isNightish(todCycleTime);
 }
 
-/** Между какими палитрами сейчас сутки и где между ними. */
-function paletteNow(): { from: TodPalette; to: TodPalette; t: number } {
-  const { day, sunset, night } = todPalettes;
-  if (todCycleTime < 0.4) return { from: day, to: sunset, t: smoothstep(0.25, 0.4, todCycleTime) };
-  if (todCycleTime < 0.7) return { from: sunset, to: night, t: smoothstep(0.4, 0.55, todCycleTime) };
-  return { from: night, to: day, t: smoothstep(0.82, 0.98, todCycleTime) };
+/** Между какими состояниями суток время и где между ними. */
+interface TodBlend {
+  from: TodState;
+  to: TodState;
+  t: number;
+}
+
+function blendNow(): TodBlend {
+  const t = todCycleTime;
+  if (t < 0.4) return { from: 'day', to: 'sunset', t: smoothstep(0.25, 0.4, t) };
+  if (t < 0.7) return { from: 'sunset', to: 'night', t: smoothstep(0.4, 0.55, t) };
+  // Ночью палитра держится до 0.82, затем уходит в рассвет и дальше в день.
+  if (t < 0.9) return { from: 'night', to: 'dawn', t: smoothstep(0.82, 0.9, t) };
+  return { from: 'dawn', to: 'day', t: smoothstep(0.9, 0.98, t) };
+}
+
+/**
+ * Доминирующее состояние суток: палитра, у которой доля больше половины
+ * (границы — середины сегментов blendNow). Чистая функция — для меню и отладки.
+ */
+function todStateAt(cycleTime: number): TodState {
+  const t = ((cycleTime % 1) + 1) % 1;
+  if (t < 0.325) return 'day';
+  if (t < 0.475) return 'sunset';
+  if (t < 0.86) return 'night';
+  if (t < 0.94) return 'dawn';
+  return 'day';
+}
+
+/* -------------------------------------------------------------------------
+ * СГЛАЖИВАНИЕ ПАЛИТРЫ
+ * -------------------------------------------------------------------------
+ * Цель считается из todCycleTime каждый кадр, но рисуемые значения подплывают
+ * к ней: постоянная времени 0.7 с, скачки времени (отладка, hold) не щёлкают
+ * небом, а размягчаются. dt = 0 — путь реплея: там время уже двигается плавно
+ * покадрово, палитра ставится напрямую. Буферы — модульные, аллокаций нет.
+ * ---------------------------------------------------------------------- */
+const ATMO_TAU = 0.7;
+const palTop = new THREE.Color();
+const palMid = new THREE.Color();
+const palBot = new THREE.Color();
+const palFog = new THREE.Color();
+const palCloud = new THREE.Color();
+const palStorm = new THREE.Color();
+const palSunCol = new THREE.Color();
+const palHemiSky = new THREE.Color();
+const palHemiGround = new THREE.Color();
+const smTop = new THREE.Color();
+const smMid = new THREE.Color();
+const smBot = new THREE.Color();
+const smFog = new THREE.Color();
+const smCloud = new THREE.Color();
+const smStorm = new THREE.Color();
+let smCloudGlow = 0;
+const smSunCol = new THREE.Color();
+const smHemiSky = new THREE.Color();
+const smHemiGround = new THREE.Color();
+let smSunInt = 1;
+let smHemiInt = 1;
+let smGlow = 0;
+let paletteReady = false;
+
+function easePalette(dt: number): void {
+  const blend = blendNow();
+  const pf = todPalettes[blend.from];
+  const pt = todPalettes[blend.to];
+  // Первый кадр ставит палитру сразу; dt = 0 (реплей) тоже ставит напрямую.
+  const k = !paletteReady || dt <= 0 ? 1 : 1 - Math.exp(-dt / ATMO_TAU);
+  paletteReady = true;
+  palTop.lerpColors(pf.top, pt.top, blend.t);
+  smTop.lerp(palTop, k);
+  palMid.lerpColors(pf.mid, pt.mid, blend.t);
+  smMid.lerp(palMid, k);
+  palBot.lerpColors(pf.bot, pt.bot, blend.t);
+  smBot.lerp(palBot, k);
+  palFog.lerpColors(pf.fog, pt.fog, blend.t);
+  smFog.lerp(palFog, k);
+  palCloud.lerpColors(pf.cloud, pt.cloud, blend.t);
+  smCloud.lerp(palCloud, k);
+  palStorm.lerpColors(pf.storm, pt.storm, blend.t);
+  smStorm.lerp(palStorm, k);
+  smCloudGlow = lerp(smCloudGlow, lerp(pf.cloudGlow, pt.cloudGlow, blend.t), k);
+  palSunCol.lerpColors(pf.sunCol, pt.sunCol, blend.t);
+  smSunCol.lerp(palSunCol, k);
+  palHemiSky.lerpColors(pf.hemiSky, pt.hemiSky, blend.t);
+  smHemiSky.lerp(palHemiSky, k);
+  palHemiGround.lerpColors(pf.hemiGround, pt.hemiGround, blend.t);
+  smHemiGround.lerp(palHemiGround, k);
+  smSunInt = lerp(smSunInt, lerp(pf.sunInt, pt.sunInt, blend.t), k);
+  smHemiInt = lerp(smHemiInt, lerp(pf.hemiInt, pt.hemiInt, blend.t), k);
+  smGlow = lerp(smGlow, lerp(pf.glow, pt.glow, blend.t), k);
 }
 
 /** Камера внутри короткого тоннеля. По месту в мире: в реплее одометр у тоннелей чужой. */
@@ -203,13 +319,14 @@ function inShortTunnel(): boolean {
   );
 }
 
-/** Купол, туман и окружение: сутки × биом × дождь. */
-function paintSky({ from, to, t }: ReturnType<typeof paletteNow>, storm: number): void {
+/** Купол, туман и окружение: сутки × биом × дождь. sm* уже сглажены и содержат
+ *  интерполяцию состояний суток; биомный оттенок и дождь накладываются здесь. */
+function paintSky(storm: number): void {
   // Локация накладывает свой оттенок поверх времени суток.
-  skyTop.copy(from.top).lerp(to.top, t).multiply(tintTop);
-  skyMid.copy(from.mid).lerp(to.mid, t).multiply(tintMid);
-  skyBot.copy(from.bot).lerp(to.bot, t).multiply(tintBot);
-  fogCol.copy(from.fog).lerp(to.fog, t).multiply(tintFog);
+  skyTop.copy(smTop).multiply(tintTop);
+  skyMid.copy(smMid).multiply(tintMid);
+  skyBot.copy(smBot).multiply(tintBot);
+  fogCol.copy(smFog).multiply(tintFog);
   // Дождь приглушает небо и сгущает дымку, но оставляет дорогу читаемой.
   if (storm > 0.001) {
     skyTop.multiplyScalar(1 - 0.55 * storm);
@@ -232,17 +349,21 @@ function paintSky({ from, to, t }: ReturnType<typeof paletteNow>, storm: number)
   G.scene.environmentIntensity = G.graphics.envIntensity / 100;
 }
 
-function paintLight({ from, to, t }: ReturnType<typeof paletteNow>, storm: number, shade: number): void {
-  stormCol.copy(from.storm).lerp(to.storm, t);
-  cloudMat.color.copy(from.cloud).lerp(to.cloud, t).lerp(stormCol, storm).multiply(tintCloud);
-  stormCloudMat.color.copy(stormCol);
+function paintLight(storm: number, shade: number): void {
+  stormCol.copy(smStorm);
+  cloudMat.color.copy(smCloud).lerp(stormCol, storm).multiply(tintCloud);
+  // Свечение облаков по состоянию суток: тёплый низ заката и рассвета, слабый
+  // лунный отсвет ночью (силуэты читаются, а не тонут в небе), днём ноль.
+  // Дождь и тоннель гасят его вместе с остальным светом.
+  cloudMat.emissive.copy(smSunCol).multiplyScalar(smCloudGlow * (1 - 0.7 * storm) * (1 - 0.85 * shade));
+  stormCloudMat.color.copy(smStorm);
   stormCloudMat.opacity = storm * 0.92;
 
-  sunLight.color.copy(from.sunCol).lerp(to.sunCol, t);
-  sunLight.intensity = lerp(from.sunInt, to.sunInt, t) * lerp(1 - 0.5 * storm, 0.25, shade);
-  hemiLight.color.copy(from.hemiSky).lerp(to.hemiSky, t);
-  hemiLight.groundColor.copy(from.hemiGround).lerp(to.hemiGround, t);
-  hemiLight.intensity = lerp(lerp(from.hemiInt, to.hemiInt, t) * (1 + 0.18 * storm), 0.35, shade);
+  sunLight.color.copy(smSunCol);
+  sunLight.intensity = smSunInt * lerp(1 - 0.5 * storm, 0.25, shade);
+  hemiLight.color.copy(smHemiSky);
+  hemiLight.groundColor.copy(smHemiGround);
+  hemiLight.intensity = lerp(smHemiInt * (1 + 0.18 * storm), 0.35, shade);
 }
 
 function moveSunAndMoon(px: number, pz: number, hidden: boolean): void {
@@ -288,7 +409,45 @@ function moveClouds(dt: number, focusS: number, px: number, pz: number, storm: n
   syncCloudInstances();
 }
 
-export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void {
+/**
+ * Снимок атмосферы текущего кадра: состояние суток и сглаженные параметры.
+ * Обновляется на месте каждый кадр внутри updateAtmosphereAndTimeOfDay —
+ * забирайте его из возврата функции, аллокаций нет. Цвета без биомного
+ * оттенка (оттенок локации накладываются внутри отрисовки неба).
+ */
+export interface AtmosphereSnapshot {
+  /** Доминирующее состояние суток (палитра, у которой доля больше половины). */
+  state: TodState;
+  /** Сглаженные цвета неба: зенит, середина, горизонт. */
+  skyTop: THREE.Color;
+  skyMid: THREE.Color;
+  skyBot: THREE.Color;
+  /** Сглаженный цвет тумана. */
+  fog: THREE.Color;
+  /** Сглаженный цвет облаков. */
+  cloud: THREE.Color;
+  /** Сглаженные интенсивности солнца и hemisphere-света. */
+  sunIntensity: number;
+  hemiIntensity: number;
+  /** Уровень ночной подсветки, 0 — день, 1 — ночь. */
+  glow: number;
+}
+
+const atmosphereSnapshot: AtmosphereSnapshot = {
+  state: 'day',
+  skyTop: new THREE.Color(),
+  skyMid: new THREE.Color(),
+  skyBot: new THREE.Color(),
+  fog: new THREE.Color(),
+  cloud: new THREE.Color(),
+  sunIntensity: 1,
+  hemiIntensity: 1,
+  glow: 0,
+};
+
+// Пересечение с { state: TodState } держит TodState в публичной сигнатуре
+// (knip иначе не видит его через вложенное поле интерфейса).
+export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): AtmosphereSnapshot & { state: TodState } {
   advanceTimeOfDay(dt);
   const roof = G.roads.roof(playerS);
   const shade = inShortTunnel() ? 1 : roof;
@@ -297,14 +456,27 @@ export function updateAtmosphereAndTimeOfDay(dt: number, playerS: number): void 
   const storm = clamp(weather.cloud, 0, 1) * (1 - clamp((roof - 0.1) / 0.5, 0, 1));
 
   blendBiomeAtmosphere(playerS, roof);
-  const palette = paletteNow();
-  paintSky(palette, storm);
-  paintLight(palette, storm, shade);
+  easePalette(dt);
+  paintSky(storm);
+  paintLight(storm, shade);
+
+  atmosphereSnapshot.state = todStateAt(todCycleTime);
+  atmosphereSnapshot.skyTop.copy(smTop);
+  atmosphereSnapshot.skyMid.copy(smMid);
+  atmosphereSnapshot.skyBot.copy(smBot);
+  atmosphereSnapshot.fog.copy(smFog);
+  atmosphereSnapshot.cloud.copy(smCloud);
+  atmosphereSnapshot.sunIntensity = smSunInt;
+  atmosphereSnapshot.hemiIntensity = smHemiInt;
+  atmosphereSnapshot.glow = smGlow;
 
   const focus = getRenderFocus();
   const { x, z } = focus;
   const hidden = clamp((roof - 0.2) / 0.5, 0, 1) >= 0.98;
   skyDome.position.set(x, 0, z);
   moveSunAndMoon(x, z, hidden);
+  // Купол и светила читают уже готовые позиции: звёзды, ореол, цвета дисков.
+  updateSkyVisuals(smGlow);
   moveClouds(dt, focus.s, x, z, storm, hidden);
+  return atmosphereSnapshot;
 }

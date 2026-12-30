@@ -78,6 +78,8 @@ export interface MotoExtras {
   riderSeatQuat: THREE.Quaternion;
   /** Меши с перекрашиваемыми зонами: байк, гонщик и дальний силуэт. */
   painted: THREE.Mesh[];
+  /** Пивоты суставов райдера для регдолл-анимации конечностей (у самоката есть, у мото нет). */
+  riderNodes?: import('../scooter/scooterRider.js').RiderNodes;
 }
 
 export interface MotoBuildResult {
