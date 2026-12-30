@@ -181,26 +181,15 @@ export function renderMainMenu(): void {
           },
         }),
         hubItem({
-          id: 'mm-quests',
-          index: 4,
-          label: t('questsTitle'),
-          meta: (() => {
-            const s = getDailyQuestsState();
-            const claimable = s.quests.filter((q) => q.completed && !q.claimed).length;
-            return claimable > 0 ? `+${claimable}` : `${s.quests.filter((q) => q.completed).length}/3`;
-          })(),
-          onClick: () => renderQuests(renderMainMenu),
-        }),
-        hubItem({
           id: 'mm-achievements',
-          index: 5,
+          index: 4,
           label: t('achievements'),
           meta: `${openAchievements()} / ${ACHIEVEMENTS.length}`,
           onClick: () => renderAchievements(renderMainMenu),
         }),
         hubItem({
           id: 'mm-settings',
-          index: 6,
+          index: 5,
           label: t('settings'),
           meta: t('graphicsMeta', { label: graphicsLabel() }),
           onClick: () => renderSettings({ crumb: t('menu'), back: renderMainMenu }),
