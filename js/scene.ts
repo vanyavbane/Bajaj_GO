@@ -147,7 +147,8 @@ export function initScene(): void {
       envMapIntensity: 0.35,
     }),
     sidewalk: new THREE.MeshStandardMaterial({ map: sidewalkMap, roughness: 0.92, metalness: 0.02 }),
-    grass: new THREE.MeshLambertMaterial({ color: 0x264b2c, flatShading: true }),
+    grass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 }),
+    dirt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98 }),
     curbWhite: new THREE.MeshStandardMaterial({ color: 0xdadce0, roughness: 0.7, metalness: 0.03 }),
     lineWhite: new THREE.MeshStandardMaterial({
       color: 0xf2f4f7,
@@ -222,6 +223,7 @@ export function initScene(): void {
     quayPaving: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.02 }),
     brick: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
     brickAlt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
+    brick3: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
     plaster: new THREE.MeshStandardMaterial({ color: 0xd8cdbb, roughness: 0.92 }),
     metalRoof: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.72 }),
     rustedMetal: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.58 }),
@@ -273,6 +275,9 @@ export function initScene(): void {
   });
   applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, { repeat: 4, normalScale: 0.5 });
   applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, { repeat: 4, normalScale: 0.5 });
+  applyPbrMaps(G.M.brick3 as THREE.MeshStandardMaterial, CITY_PBR.brick3, { repeat: 4, normalScale: 0.5 });
+  applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, { repeat: 3, normalScale: 0.5 });
+  applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, { repeat: 4, normalScale: 0.55 });
   applyPbrMaps(G.M.plaster as THREE.MeshStandardMaterial, CITY_PBR.concrete, { repeat: 2.5, normalScale: 0.28 });
   applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, { repeat: 3, normalScale: 0.45 });
   applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 3, normalScale: 0.6 });
