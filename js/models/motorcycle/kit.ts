@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder } from '../../geom.js';
+import { box, cylinder, roundedBox } from '../../geom.js';
 import { put } from '../shapes.js';
 
 /** Общие примитивы меша. Числа пропорций живут в specs.ts, оси и посадка — в engine/ride/bikeFrame.ts. */
@@ -18,7 +18,12 @@ export function bx(
   rz = 0,
   shadow = false
 ): THREE.Mesh {
-  return put(parent, box(w, h, d), mat, x, y, z, rx, ry, rz, shadow);
+  const smallest = Math.min(w, h, d);
+  const largest = Math.max(w, h, d);
+  const geometry = smallest >= 0.045 && largest >= 0.2
+    ? roundedBox(w, h, d, Math.min(0.035, smallest * 0.2), 2)
+    : box(w, h, d);
+  return put(parent, geometry, mat, x, y, z, rx, ry, rz, shadow);
 }
 
 // axis: 'x' — вдоль оси колеса, 'y' — вертикально, 'z' — вдоль мотоцикла.
