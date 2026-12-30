@@ -704,6 +704,7 @@ export const zhCN: Dict = {
   creditsVanyaRole: '玩法、回放系统、交通、多语言与生态区',
   creditsAntigravityRole: '开发助手、代码审计、界面与本开发者页面',
   creditsClaudeRole: '物理、重构、图形、交通以及 120+ 次联合提交',
+  creditsChatGPT6Role: '接入道路、城市、自然与山地的 PBR 纹理；调整材质和照明、优化路灯，并参与 GitHub 代码修改',
   creditsBigPickleRole:
     '除城市外的全部生态区：MKAD、田野、森林、山脉、滨河大道、斜拉桥与隧道；提交次数不确定 — 超过 30 次',
   creditsDeepSeekRole: '平滑匝道与生态区过渡建议',
