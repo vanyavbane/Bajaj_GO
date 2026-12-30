@@ -1,4 +1,4 @@
-import { canvasFont, html, render } from '@bajajgo/design';
+import { canvasFont } from '@bajajgo/design';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { applyWearToStats } from '../economy/store.js';
 import { grouped, rubles, runDistance } from '../engine/economy/money.js';
@@ -82,6 +82,7 @@ const $ = G.$;
 let lastDashDraw = 0;
 let lastDashKey = '';
 let lastThirdKey = '';
+let lastExtraKey = '';
 let grads: {
   roundBg: CanvasGradient;
   roundChrome: CanvasGradient;
@@ -328,15 +329,28 @@ export function updateCockpitDashboard(
       $('tp-dist').textContent = distText;
       $('tp-rub').textContent = rubText;
     }
-    render(
-      [
-        multVal > 1 ? html`<span class="tp-pill x2">${t('hudOncoming').replace('1.3', String(multVal))}</span>` : '',
-        G.jumpState.airborne
-          ? html`<span class="tp-pill jump">${t('hudOverfly')}: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})</span>`
-          : '',
-      ],
-      $('tp-extra')
-    );
+    const oncomingText = multVal > 1 ? t('hudOncoming').replace('1.3', String(multVal)) : '';
+    const jumpText = G.jumpState.airborne
+      ? `${t('hudOverfly')}: ${G.jumpState.carsJumped} (+${rubles(G.jumpState.liveBonus)})`
+      : '';
+    const extraKey = `${oncomingText}|${jumpText}`;
+    if (extraKey !== lastExtraKey) {
+      lastExtraKey = extraKey;
+      const pills: HTMLSpanElement[] = [];
+      if (oncomingText) {
+        const pill = document.createElement('span');
+        pill.className = 'tp-pill x2';
+        pill.textContent = oncomingText;
+        pills.push(pill);
+      }
+      if (jumpText) {
+        const pill = document.createElement('span');
+        pill.className = 'tp-pill jump';
+        pill.textContent = jumpText;
+        pills.push(pill);
+      }
+      $('tp-extra').replaceChildren(...pills);
+    }
     return;
   }
 

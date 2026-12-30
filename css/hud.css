@@ -43,9 +43,6 @@
 #hud-feedzone {
   display: contents;
 }
-#hud {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
-}
 #hud-frame > *,
 #hud > *,
 #hud-top > *,
@@ -105,12 +102,28 @@
 #eco-hud {
   grid-area: 6 / 1;
 }
-#controls,
-#stick {
+/* Когда поверх заезда открыта шторка (пауза, остановка, авария), HUD мягко отступает на задний план. */
+body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
+  opacity: 0.22;
+  filter: blur(1.5px);
+}
+#hud-frame {
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease;
+}
+#controls {
   grid-area: 6 / 3;
 }
+/* Стик охватывает строки 2..6 (включая 1fr), поэтому никогда не растягивает строки #tp-hud и #eco-hud слева. */
+#stick {
+  grid-area: 2 / 3 / 7 / 4;
+  align-self: end;
+}
 #controls.stick-mode {
-  grid-row: 5;
+  grid-area: 2 / 3 / 7 / 4;
+  align-self: end;
+  margin-bottom: calc(204px * 1.4 + 12px);
 }
 /* Рамка пропускает касания к сцене; кнопки и джойстик ловят их сами. */
 #hud-top-actions,
@@ -119,7 +132,7 @@
   pointer-events: auto;
 }
 
-/* ---------- Общий вид: плашка, подпись, обрезка текста ---------- */
+/* ---------- Общий вид: нативные карточки и бейджи shadcn/ui ---------- */
 .badge,
 #bottom,
 #order-hud,
@@ -139,13 +152,22 @@
 }
 .badge,
 #order-hud,
-#eco-hud {
-  background: var(--bf-bg-overlay);
-}
 #eco-hud,
 #tp-hud,
-#split-banner {
-  backdrop-filter: blur(6px);
+#bottom,
+#exit-hint,
+#split-banner,
+#jump-live,
+#stunt-live,
+#overdrive-live {
+  background: var(--bf-surface-glass);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--bf-shadow);
+}
+.badge,
+#slowmo-badge,
+.tp-pill {
+  border-radius: var(--ds-radius-round);
 }
 .badge,
 #hint,
@@ -158,10 +180,9 @@
 .tp-stat-box span,
 .jl-title,
 .tilt-zone-hint {
-  font-size: var(--t-micro);
-  font-weight: var(--w-bold);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
+  font-size: var(--t-caption);
+  font-weight: var(--w-semi);
+  letter-spacing: 0;
 }
 .badge,
 .split-name,
@@ -233,17 +254,35 @@
   visibility: hidden;
 }
 #bottom {
-  padding: 7px 12px;
-  background: var(--bf-surface-glass-soft);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-glass);
   color: var(--bf-text-mute);
-  font: 600 10px / 1.5 var(--bf-mono);
-  letter-spacing: var(--track-caps);
+  font: 500 11px / 1.3 var(--ds-font);
+  letter-spacing: 0;
   text-align: center;
   transition: opacity 0.35s;
 }
+#bottom > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
 #bottom b {
-  color: var(--bf-text-dim);
-  font-weight: var(--w-bold);
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--bf-line);
+  border-radius: var(--ds-radius-xs);
+  background: var(--bf-surface-inset);
+  color: var(--bf-text);
+  font: 600 10px / 1.3 var(--bf-mono);
 }
 #btn-pause,
 #btn-camera {
@@ -269,16 +308,16 @@
 #split-banner {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 10px 8px;
-  border-left: 2px solid var(--bf-accent);
+  gap: 6px;
+  padding: 8px 12px 9px;
+  border-color: var(--bf-line-strong);
   background: var(--bf-surface-glass-strong);
 }
 #split-banner.decided {
-  border-left-color: var(--bf-signal);
+  border-color: var(--bf-signal-line);
 }
 .split-head {
-  color: var(--bf-accent);
+  color: var(--bf-text-dim);
 }
 .decided .split-head {
   color: var(--bf-signal);
@@ -294,19 +333,13 @@
   grid-template-columns: auto auto 1fr;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 6px 9px;
   border: 1px solid var(--bf-line-soft);
-  border-radius: var(--ds-radius);
-  background: var(--bf-surface-well);
+  border-radius: var(--ds-radius-xs);
+  background: var(--bf-surface-inset);
   transition:
     border-color 0.15s ease,
     background 0.15s ease;
-}
-.split-opt.left {
-  border-left: 2px solid var(--opt);
-}
-.split-opt.right {
-  border-right: 2px solid var(--opt);
 }
 .split-opt.active {
   border-color: var(--opt);
@@ -316,8 +349,8 @@
   opacity: 0.38;
 }
 .split-key {
-  font: 700 9px / 1.2 var(--bf-mono);
-  letter-spacing: var(--track-caps);
+  font: 600 10px / 1.2 var(--bf-mono);
+  letter-spacing: 0;
   color: var(--bf-text-mute);
 }
 .split-ico {
@@ -329,7 +362,7 @@
 
 /* ---------- Активный заказ ---------- */
 #order-hud {
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-color: var(--bf-signal-line);
   text-align: center;
 }
@@ -340,75 +373,118 @@
   justify-content: center;
   gap: 6px;
 }
-.order-title,
-.order-row .t {
+.order-title {
+  color: var(--bf-text);
+  font-size: var(--t-small);
+}
+.order-title wa-icon {
   color: var(--bf-signal);
 }
 .order-row {
   display: flex;
-  justify-content: center;
-  gap: 14px;
-  margin: 2px 0 0;
-  font: 700 12px / 1.3 var(--bf-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Состояние байка: топливо и износ ---------- */
-#eco-hud {
-  width: 218px;
-  padding: 9px 12px;
-  color: var(--bf-text-dim);
-  font-size: var(--t-caption);
-}
-.eco-row {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 0;
+  font: 600 12px / 1.2 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--bf-text-dim);
 }
-.eco-row > span,
-.eco-wear > div > span,
-.tilt-zone-hint {
+.order-row > span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
+.order-row .t {
+  color: var(--bf-signal);
+  font-weight: var(--w-bold);
+}
+.order-row .reward {
+  color: var(--bf-ok);
+  font-weight: var(--w-bold);
+}
+
+/* ---------- Состояние байка: топливо и 4 датчика износа в 1 компактную полосу ---------- */
+#eco-hud {
+  width: 244px;
+  padding: 9px 11px;
+  color: var(--bf-text-dim);
+  font-size: var(--t-caption);
+}
+.eco-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.eco-ico {
+  font-size: 14px;
+  color: var(--bf-text-dim);
+  transition: color 0.25s ease;
+}
 .eco-row b {
+  min-width: 34px;
+  text-align: right;
   color: var(--bf-text);
   font: 700 12px / 1.2 var(--bf-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
+  transition: color 0.25s ease;
+}
+.eco-row.mid .eco-ico,
+.eco-row.mid b {
+  color: var(--bf-signal);
+}
+.eco-row.low .eco-ico,
+.eco-row.low b {
+  color: var(--bf-danger);
 }
 .eco-wear {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px 8px;
-  padding-top: 7px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--bf-line);
 }
-.eco-wear > div {
+.eco-part {
   min-width: 0;
 }
-.eco-wear span {
-  font-size: var(--t-micro);
-  font-weight: var(--w-bold);
-  letter-spacing: var(--track-caps);
+.eco-part span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  font: 600 10px / 1.1 var(--bf-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--bf-text-dim);
+  transition: color 0.25s ease;
+}
+.eco-part span em {
+  font-style: normal;
+}
+.eco-part.mid span {
+  color: var(--bf-signal);
+}
+.eco-part.low span {
+  color: var(--bf-danger);
 }
 .eco-bar,
 .wbar {
-  height: 4px;
-  margin: 4px 0 8px;
-  border-radius: var(--ds-radius-xs);
+  height: 6px;
+  margin: 0;
+  border-radius: var(--ds-radius-round);
   background: var(--bf-track-bg);
   overflow: hidden;
 }
 .wbar {
   height: 3px;
-  margin: 3px 0 0;
+  margin-top: 4px;
 }
 :is(.eco-bar, .wbar) i {
   display: block;
   height: 100%;
+  border-radius: var(--ds-radius-round);
   background: var(--bf-accent);
   transition:
     width 0.25s linear,
@@ -421,41 +497,47 @@
   background: var(--bf-danger);
 }
 
-/* ---------- Спидометр третьего лица ---------- */
+/* ---------- Спидометр третьего лица (компактная иконочная телеметрия) ---------- */
 #tp-hud {
-  padding: 10px 14px;
+  width: 244px;
+  padding: 10px 12px;
   background: var(--bf-surface-glass);
 }
 .tp-speed-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 8px;
-  padding-bottom: 6px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--bf-line);
 }
+.tp-speed-main {
+  display: flex;
+  align-items: baseline;
+}
 .tp-speed-val {
-  font: 700 40px / 1 var(--bf-mono);
+  font: 700 42px / 0.95 var(--bf-mono);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -1px;
+  letter-spacing: -1.5px;
   transition: color 0.16s ease;
 }
 .tp-speed-val.overdrive {
   color: var(--bf-signal);
 }
 .tp-speed-unit {
-  margin-left: 6px;
-  font: 700 10px / 1.2 var(--ds-font);
-  letter-spacing: var(--track-label);
-  color: var(--bf-accent);
+  margin-left: 5px;
+  font: 600 10px / 1.2 var(--ds-font);
+  letter-spacing: 0;
+  color: var(--bf-text-mute);
 }
 .tp-gear {
-  padding: 2px 7px;
+  padding: 3px 8px;
+  border-radius: var(--ds-radius-xs);
   border-color: var(--bf-signal-line);
   background: var(--bf-signal-dim);
   color: var(--bf-signal);
-  font: 700 12px / 1.2 var(--bf-mono);
+  font: 700 13px / 1.2 var(--bf-mono);
 }
 .tp-stats-grid {
   display: grid;
@@ -463,18 +545,35 @@
   gap: 6px;
 }
 .tp-stat-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  padding: 4px 8px;
-}
-.tp-stat-box span {
-  display: block;
+  padding: 5px 8px;
+  border-radius: var(--ds-radius-xs);
+  border-color: var(--bf-line-soft);
+  background: var(--bf-surface-inset);
   color: var(--bf-text-dim);
+}
+.tp-stat-box wa-icon {
+  flex: none;
+  font-size: 12px;
+  color: var(--bf-text-mute);
 }
 .tp-stat-box strong {
   display: block;
-  margin-top: 1px;
-  font: 700 14px / 1.2 var(--bf-mono);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bf-text);
+  font: 700 13px / 1.2 var(--bf-mono);
   font-variant-numeric: tabular-nums;
+}
+.tp-stat-box.rub {
+  justify-content: center;
+  border-color: var(--bf-signal-line);
+  background: var(--bf-signal-dim);
 }
 .tp-stat-box.rub strong {
   color: var(--bf-signal);
@@ -513,14 +612,16 @@
 }
 /* Пока не .show, подсказка схлопнута и не занимает места в стопке. */
 #exit-hint {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
+  width: fit-content;
+  max-width: 100%;
   max-height: 0;
-  padding: 0 13px;
+  padding: 0 12px 0 8px;
   border-width: 0;
-  background: var(--bf-surface-glass);
-  border-color: currentColor;
+  background: var(--bf-surface-glass-strong);
+  border-color: var(--bf-signal-line);
   color: var(--bf-signal);
   font-size: var(--t-small);
   opacity: 0;
@@ -538,26 +639,47 @@
 }
 #exit-hint.service {
   color: var(--bf-accent);
+  border-color: var(--bf-line-strong);
 }
 #exit-hint.slow {
   color: var(--bf-ok);
+  border-color: var(--bf-ok);
 }
 #exit-hint.fast {
   color: var(--bf-danger);
+  border-color: var(--bf-danger);
+}
+.exit-ico-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--ds-radius-xs);
+  background: var(--bf-surface-inset);
+  color: currentColor;
+  font-size: 15px;
 }
 .exit-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
-.exit-copy small {
-  font-size: var(--t-micro);
+.exit-copy b {
+  color: var(--bf-text);
+  font-size: var(--t-small);
   font-weight: var(--w-semi);
-  letter-spacing: var(--track-caps);
-  line-height: 1.3;
+  line-height: 1.2;
+}
+.exit-copy small {
+  color: currentColor;
+  font-size: var(--t-caption);
+  font-weight: var(--w-semi);
+  letter-spacing: 0;
+  line-height: 1.2;
   text-transform: none;
-  opacity: 0.85;
 }
 #jump-live {
   padding: 7px 16px;
@@ -581,8 +703,10 @@
 .stunt-bar {
   position: relative;
   height: 10px;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
+  border-radius: var(--ds-radius-round);
   background: linear-gradient(to right, var(--bf-accent-dim) var(--danger, 76%), var(--bf-danger) var(--danger, 76%));
+  overflow: hidden;
 }
 .stunt-bar::before,
 .stunt-bar i {
@@ -631,10 +755,10 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
-  font-size: var(--t-micro);
-  font-weight: var(--w-bold);
-  letter-spacing: var(--track-label);
+  margin-bottom: 5px;
+  font-size: var(--t-caption);
+  font-weight: var(--w-semi);
+  letter-spacing: 0;
   color: var(--bf-signal);
 }
 #overdrive-live.danger .od-head {
@@ -647,17 +771,18 @@
 .od-bars {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .od-bar {
-  height: 5px;
-  border-radius: var(--ds-radius-xs);
+  height: 6px;
+  border-radius: var(--ds-radius-round);
   background: var(--bf-track-bg);
   overflow: hidden;
 }
 .od-bar i {
   display: block;
   height: 100%;
+  border-radius: var(--ds-radius-round);
   transition: width 0.08s linear;
 }
 .od-boost i {
@@ -697,25 +822,26 @@
   }
 }
 
-/* Плашка ленты и тост экономики — один вид. */
+/* Плашка ленты и тост экономики — Sonner-карточка shadcn/ui. */
 .feed-item,
 #eco-toast {
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-  padding: 6px 12px 7px;
-  border: 1px solid currentColor;
-  border-left-width: 3px;
+  padding: 7px 12px;
+  border: 1px solid var(--bf-line);
   border-radius: var(--ds-radius);
-  background: var(--bf-surface-glass);
+  background: var(--bf-surface-glass-strong);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--bf-shadow);
   color: var(--bf-accent);
   opacity: 0;
   transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+    opacity 0.25s ease,
+    transform 0.25s ease;
 }
 .feed-item {
-  transform: translateX(-12px);
+  transform: translateX(-10px);
 }
 .feed-item.in,
 #eco-toast.show {
@@ -723,33 +849,39 @@
   transform: none;
 }
 :is(.feed-item, #eco-toast) b {
-  font-size: var(--t-title);
-  line-height: 1;
+  font-family: var(--bf-mono);
+  font-size: var(--t-value);
+  font-weight: var(--w-bold);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 :is(.feed-item, #eco-toast) span {
-  color: var(--bf-text);
-  font-size: var(--t-caption);
+  color: var(--bf-text-dim);
+  font-size: var(--t-small);
   font-weight: var(--w-semi);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 #eco-toast b:only-child {
+  font-family: var(--ds-font);
   font-size: var(--t-body);
+  font-weight: var(--w-semi);
   white-space: normal;
 }
 #eco-toast,
 .feed-item:is(.overfly, .money) {
   color: var(--bf-signal);
+  border-color: var(--bf-signal-line);
 }
 .feed-item:is(.upgrade, .ok) {
   color: var(--bf-ok);
+  border-color: var(--bf-ok);
 }
 #eco-toast.bad,
 .feed-item:is(.hard, .remove, .bad) {
   color: var(--bf-danger);
+  border-color: var(--bf-danger);
 }
 .feed-item.bump b {
   animation: feed-bump 0.35s ease;
@@ -1152,9 +1284,6 @@
 
 /* Узкий экран: те же плашки компактнее. */
 @media (max-width: 680px) {
-  #hud {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-  }
   #status-badges {
     flex-flow: row wrap;
     justify-content: flex-end;
@@ -1256,6 +1385,7 @@
     grid-area: 1 / 1;
     align-self: start;
     justify-self: stretch;
+    width: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1400,6 +1530,7 @@
     display: flex;
     justify-self: start;
     align-self: end;
+    margin-bottom: 0;
   }
   #controls.stick-mode .ctrl-flash {
     width: 54px;
@@ -1447,6 +1578,7 @@
   #tp-hud {
     grid-area: 1 / 1;
     align-self: start;
+    width: auto;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1550,6 +1682,7 @@
     grid-area: 5 / 1;
     justify-self: start;
     width: auto;
+    margin-bottom: 0;
   }
   #controls.stick-mode .ctrl-flash {
     margin: 0;

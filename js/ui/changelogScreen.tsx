@@ -34,15 +34,15 @@ function CommitCard({ entry }: { entry: CommitLogEntry }) {
   const removed = entry.removed ?? 0;
 
   return (
-    <Card className="changelog-card flex flex-col gap-2 p-3.5 transition-colors hover:border-border-strong">
+    <Card className="changelog-card flex flex-col gap-2.5 p-4 transition-colors hover:border-border-strong">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <code
             className={cn(
-              'rounded-xs border px-1.5 py-0.5 font-mono text-xs font-semibold',
+              'rounded-md border px-2 py-0.5 font-mono text-xs font-medium',
               entry.pr !== undefined
                 ? 'border-signal-line bg-signal-dim text-signal'
-                : 'border-border bg-muted text-primary'
+                : 'border-border bg-secondary text-foreground'
             )}
           >
             {badge}
@@ -95,10 +95,10 @@ function ChangelogView() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       {groups.map((group) => (
         <section key={group.date} className="flex flex-col gap-2.5">
-          <h2 className="m-0 text-xs font-bold uppercase tracking-[0.14em] text-primary">{formatDay(group.date)}</h2>
+          <h2 className="m-0 text-sm font-semibold tracking-tight text-muted-foreground">{formatDay(group.date)}</h2>
           <div className="flex flex-col gap-2.5">
             {group.entries.map((entry) => (
               <CommitCard key={entry.hash} entry={entry} />
@@ -106,7 +106,7 @@ function ChangelogView() {
           </div>
         </section>
       ))}
-      <p className="m-0 rounded-md border border-border bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">
+      <p className="m-0 rounded-xl border border-border bg-muted/70 px-4 py-3 text-xs text-muted-foreground">
         {t('changelogCommitsCount', { count: entries.length })}
       </p>
     </div>

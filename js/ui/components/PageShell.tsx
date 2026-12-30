@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type * as React from 'react';
 import { Button } from '@/ui/components/ui/button.js';
 
@@ -8,13 +8,13 @@ export interface PageShellProps {
   backLabel: string;
   onBack: () => void;
   aside?: React.ReactNode;
-  note?: string;
+  note?: React.ReactNode;
   actions?: React.ReactNode;
   pad?: boolean;
   children: React.ReactNode;
 }
 
-/** Базовый полноэкранный каркас React + shadcn/ui в стиле BF3 (аналог ds-page). */
+/** Полноэкранный каркас React + shadcn/ui (Zinc Dark). */
 export function PageShell({
   title,
   crumb,
@@ -27,27 +27,26 @@ export function PageShell({
   children,
 }: PageShellProps) {
   return (
-    <div className="box-border flex h-full w-full flex-col overflow-hidden bg-background/90 text-foreground backdrop-blur-md">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-3.5 sm:px-7">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <Button variant="secondary" size="sm" onClick={onBack} aria-label={backLabel}>
+    <div className="box-border flex h-full w-full flex-col overflow-hidden bg-background/90 text-foreground backdrop-blur-xl">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-background/70 px-5 py-3.5 sm:px-7">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button variant="outline" size="sm" onClick={onBack} aria-label={backLabel}>
             <ArrowLeft />
             <span>{backLabel}</span>
           </Button>
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{crumb}</div>
-            <h1 className="m-0 truncate text-xl font-bold uppercase tracking-[0.06em] text-foreground sm:text-2xl">
-              {title}
-            </h1>
+          <div className="flex min-w-0 items-center gap-1.5 text-sm">
+            <span className="hidden text-muted-foreground sm:inline">{crumb}</span>
+            <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/70 sm:inline" aria-hidden="true" />
+            <h1 className="m-0 truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">{title}</h1>
           </div>
         </div>
-        {aside ? <div className="shrink-0">{aside}</div> : null}
+        {aside ? <div className="flex shrink-0 items-center gap-2">{aside}</div> : null}
       </header>
 
       <main
         className={
           pad
-            ? 'mx-auto box-border flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-7 sm:py-6'
+            ? 'mx-auto box-border flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-7'
             : 'box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden'
         }
       >

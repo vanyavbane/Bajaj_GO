@@ -103,22 +103,22 @@ function CreditCard({ entry }: { entry: CreditEntry }) {
   return (
     <Card
       className={cn(
-        'credits-card flex min-w-0 gap-3 p-3.5 transition-colors hover:border-border-strong',
+        'credits-card flex min-w-0 gap-3.5 p-4 transition-colors hover:border-border-strong',
         entry.tone === 'warn' && 'border-signal-line bg-signal-dim'
       )}
     >
       <div
-        className="grid size-11 shrink-0 place-items-center rounded-md bg-card text-xl leading-none"
+        className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-xl leading-none"
         aria-hidden="true"
       >
         {entry.icon}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="m-0 text-base font-bold text-foreground">{entry.name}</h3>
+          <h3 className="m-0 text-sm font-semibold tracking-tight text-foreground">{entry.name}</h3>
           <Badge variant={entry.tone}>{t(entry.badge)}</Badge>
         </div>
-        <p className="m-0 text-xs leading-snug text-muted-foreground">{t(entry.role)}</p>
+        <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t(entry.role)}</p>
       </div>
     </Card>
   );
@@ -126,9 +126,9 @@ function CreditCard({ entry }: { entry: CreditEntry }) {
 
 function CreditsView() {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <h2 className="m-0 text-xs font-bold uppercase tracking-[0.14em] text-primary">{t('creditsHumans')}</h2>
+        <h2 className="m-0 text-sm font-semibold tracking-tight text-muted-foreground">{t('creditsHumans')}</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
           {HUMANS.map((entry) => (
             <CreditCard key={entry.name} entry={entry} />
@@ -137,7 +137,7 @@ function CreditsView() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="m-0 text-xs font-bold uppercase tracking-[0.14em] text-primary">{t('creditsAi')}</h2>
+        <h2 className="m-0 text-sm font-semibold tracking-tight text-muted-foreground">{t('creditsAi')}</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
           {AI_CONTRIBUTORS.map((entry) => (
             <CreditCard key={entry.name} entry={entry} />
@@ -145,7 +145,7 @@ function CreditsView() {
         </div>
       </section>
 
-      <p className="m-0 rounded-md border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+      <p className="m-0 rounded-xl border border-border bg-muted/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
         {t('creditsFooterNote')}
       </p>
     </div>

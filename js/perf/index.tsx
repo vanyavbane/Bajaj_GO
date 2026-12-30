@@ -11,7 +11,12 @@
  *   rideLog.ts — кадры обычного заезда
  *   engine/graphics/perfReport.ts — сводка и вывод
  * ========================================================================= */
-import { button, html, note, page, render, stats } from '@bajajgo/design';
+import { Copy, Play, Share2 } from 'lucide-react';
+import { createRoot, type Root } from 'react-dom/client';
+import { PageShell } from '@/ui/components/PageShell.js';
+import { Button } from '@/ui/components/ui/button.js';
+import { Card } from '@/ui/components/ui/card.js';
+import { SettingNote } from '@/ui/settings/shared.js';
 import { togglePause } from '../economy/pause.js';
 import { average, type BenchResult, diagnose, summarize } from '../engine/graphics/perfReport.js';
 import { graphicsLabel } from '../render/graphicsLabel.js';
@@ -23,7 +28,8 @@ import { logRide, rideReport } from './rideLog.js';
 
 const BADGE_EVERY_MS = 500;
 
-let root: HTMLElement;
+let rootEl: HTMLElement;
+let reactRoot: Root;
 let badge: HTMLButtonElement;
 let result: BenchResult | null = null;
 let message = '';
@@ -132,7 +138,7 @@ function shareReport(): void {
 }
 
 function close(): void {
-  root.hidden = true;
+  rootEl.hidden = true;
   badge.hidden = false;
 }
 
@@ -143,76 +149,115 @@ function open(): void {
 }
 
 async function bench(): Promise<void> {
-  root.classList.add('running');
+  rootEl.classList.add('running');
   document.body.classList.add('perf-running');
   badge.hidden = false;
   message = '';
   // Телефон никто не трогает: без этого экран погаснет раньше конца замера.
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
-    result = await runBench((label) => render(html`<p class="perf-step">Замер: ${label}. Не трогай телефон</p>`, root));
+    result = await runBench((label) => {
+      reactRoot.render(<p className="perf-step">Замер: {label}. Не трогай телефон</p>);
+    });
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
   void awake?.release();
-  root.classList.remove('running');
+  rootEl.classList.remove('running');
   document.body.classList.remove('perf-running');
   show();
 }
 
-const table = (rows: Array<[string, string]>) => stats(rows.map(([label, value]) => ({ label, value })));
+function PerfStatsTable({ rows }: { rows: Array<[string, string]> }) {
+  return (
+    <Card className="divide-y divide-border/70 bg-card/85">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm">
+          <span className="text-muted-foreground">{label}</span>
+          <strong className="text-right font-mono font-semibold tabular-nums text-foreground">{value}</strong>
+        </div>
+      ))}
+    </Card>
+  );
+}
 
-function benchView() {
-  if (!result) return note('Замера ещё не было.');
+function PerfBenchSection() {
+  if (!result) return <SettingNote>Замера ещё не было.</SettingNote>;
   const verdict = diagnose(result);
-  return html`
-    <h3>${verdict.title}</h3>
-    ${verdict.lines.map((line) => note(line))}
-    ${table(baseRows(result))}
-    <h3>Если отключить</h3>
-    ${table(gainRows(result))}`;
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="m-0 text-base font-semibold text-foreground">{verdict.title}</h3>
+      {verdict.lines.map((line) => (
+        <SettingNote key={line}>{line}</SettingNote>
+      ))}
+      <PerfStatsTable rows={baseRows(result)} />
+      <h3 className="m-0 pt-2 text-base font-semibold text-foreground">Если отключить</h3>
+      <PerfStatsTable rows={gainRows(result)} />
+    </div>
+  );
 }
 
 function show(): void {
   const riding = G.started && !G.ended;
   const ride = rideRows();
-  root.hidden = false;
+  rootEl.hidden = false;
   badge.hidden = true;
-  render(
-    page({
-      title: 'Замер скорости',
-      crumb: 'Меню',
-      back: 'Назад',
-      onBack: close,
-      body: html`<div class="perf-body">
-        ${message ? note(message) : ''}
-        ${benchView()}
-        <h3>Последний заезд</h3>
-        ${ride.length ? table(ride) : note('Прокатись минуту-другую и вернись сюда: появятся рывки и худшие кадры.')}
-        <h3>Отчёт</h3>
-        <pre class="perf-report">${reportText()}</pre>
-      </div>`,
-      note: riding ? 'Замер запускается из главного меню, вне заезда.' : `Игра поедет сама, ${BENCH_SECONDS} с.`,
-      actions: html`
-        ${button({ variant: 'primary', label: result ? 'Ещё раз' : 'Замерить', disabled: riding, onClick: bench })}
-        ${button({ label: 'Скопировать', onClick: copyReport })}
-        ${'share' in navigator ? button({ label: 'Отправить', onClick: shareReport }) : ''}`,
-    }),
-    root
+  reactRoot.render(
+    <PageShell
+      title="Замер скорости"
+      crumb="Меню"
+      backLabel="Назад"
+      onBack={close}
+      note={riding ? 'Замер запускается из главного меню, вне заезда.' : `Игра поедет сама, ${BENCH_SECONDS} с.`}
+      actions={
+        <>
+          <Button variant="default" disabled={riding} onClick={bench}>
+            <Play />
+            <span>{result ? 'Ещё раз' : 'Замерить'}</span>
+          </Button>
+          <Button variant="outline" onClick={copyReport}>
+            <Copy />
+            <span>Скопировать</span>
+          </Button>
+          {'share' in navigator ? (
+            <Button variant="outline" onClick={shareReport}>
+              <Share2 />
+              <span>Отправить</span>
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        {message ? <SettingNote>{message}</SettingNote> : null}
+        <PerfBenchSection />
+        <h3 className="m-0 pt-2 text-base font-semibold text-foreground">Последний заезд</h3>
+        {ride.length ? (
+          <PerfStatsTable rows={ride} />
+        ) : (
+          <SettingNote>Прокатись минуту-другую и вернись сюда: появятся рывки и худшие кадры.</SettingNote>
+        )}
+        <h3 className="m-0 pt-2 text-base font-semibold text-foreground">Отчёт</h3>
+        <Card className="bg-card/85 p-4">
+          <pre className="perf-report m-0">{reportText()}</pre>
+        </Card>
+      </div>
+    </PageShell>
   );
 }
 
 /** Включается адресом `?perf`. В обычной игре не делает ничего. */
 export function initPerf(): void {
   if (!new URLSearchParams(location.search).has('perf')) return;
-  root = document.createElement('div');
-  root.id = 'perf';
+  rootEl = document.createElement('div');
+  rootEl.id = 'perf';
+  reactRoot = createRoot(rootEl);
   badge = document.createElement('button');
   badge.type = 'button';
   badge.id = 'perf-badge';
   badge.title = 'Замер скорости';
   badge.addEventListener('click', open);
-  document.body.append(root, badge);
+  document.body.append(rootEl, badge);
   // Кадр — это десяток проходов: счётчик вызовов обнуляет сам замер, а не каждый проход.
   G.renderer.info.autoReset = false;
   listenFrames(onFrame);

@@ -1,10 +1,20 @@
-import { button, html, slider } from '@bajajgo/design';
+/* =========================================================================
+ * UI: КАМЕРА · ПЕРВОЕ ЛИЦО — REACT + SHADCN/UI
+ * -------------------------------------------------------------------------
+ * Настройка угла обзора (FOV) и высоты камеры кокпита для каждого байка
+ * с живым предпросмотром из основного рендерера (#cam-preview).
+ * ========================================================================= */
+import { Check, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
+import { RichText } from '@/ui/components/RichText.js';
+import { Badge } from '@/ui/components/ui/badge.js';
+import { Button } from '@/ui/components/ui/button.js';
+import { Card } from '@/ui/components/ui/card.js';
+import { SettingSlider } from '@/ui/components/ui/slider.js';
 import { selectedBike } from '../catalog.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { t } from '../i18n/index.js';
-import { rich } from '../i18n/rich.js';
 import { bikeName } from '../i18n/world.js';
 import { bikeCockpitGroup } from '../models/cockpit/bikes.js';
 import { riderPivot } from '../models/cockpit/index.js';
@@ -13,7 +23,7 @@ import { bikeThirdPersonBody, riderSeat, showThirdPersonBike } from '../models/m
 import { quteExteriorGroup } from '../models/qute.js';
 import { postFx } from '../postfx/index.js';
 import { G } from '../state.js';
-import { showPage } from '../ui/screen.js';
+import { registerScreenRedraw, showReactPage } from '../ui/screen.js';
 import {
   CAM_FOV_DEFAULT,
   CAM_FOV_MAX,
@@ -26,12 +36,7 @@ import { applyCamProfileToCamera, camProfiles, getCamProfile, saveCamProfiles } 
 
 export let camPreviewActive = false;
 
-/**
- * Экран «Камера · первое лицо» и маленький живой предпросмотр.
- * Профиль читает и пишет переданный объект, камеру в заезде не ведёт.
- */
 let camPreviewReturn: (() => void) | null = null;
-/** Что уже нарисовано: профиль и размер окошка. Мир на экране настроек стоит, перерисовывать его незачем. */
 let camPreviewDrawn = '';
 let camPreviewCanvas: HTMLCanvasElement | null = null;
 let draftCamFov = CAM_FOV_DEFAULT;
@@ -41,11 +46,7 @@ const prevPos = new THREE.Vector3();
 const prevRot = new THREE.Euler();
 const prevPivot = new THREE.Vector3();
 
-/**
- * Кадр из кокпита с черновым профилем. Рисует его основной рендер, картинка
- * копируется в окошко: второй WebGL держал бы в памяти копию всего мира.
- * Вызывается до кадра игры — он закрашивает экран своим изображением.
- */
+/** Кадр из кокпита с черновым профилем, скопированный в окошко #cam-preview. */
 export function renderCameraPreview(): void {
   const container = document.getElementById('cam-preview');
   if (!container) return;
@@ -79,7 +80,6 @@ export function renderCameraPreview(): void {
   G.camera.aspect = w / h;
   G.camera.updateProjectionMatrix();
 
-  // Показываем кокпит нужной техники и убираем кузов игрока из кадра.
   const visBikeCockpit = bikeCockpitGroup.visible;
   const visQuteCockpit = quteCockpitGroup.visible;
   const visThirdBody = bikeThirdPersonBody.visible;
@@ -128,6 +128,7 @@ export function renderCameraSettings(returnFn: () => void): void {
 }
 
 function drawCameraSettings(status = ''): void {
+  registerScreenRedraw(() => drawCameraSettings(status));
   const b = selectedBike();
   const apply = () => {
     camProfiles[b.id] = { fov: draftCamFov, height: draftCamHeight };
@@ -145,52 +146,71 @@ function drawCameraSettings(status = ''): void {
     drawCameraSettings(t('camResetDone'));
   };
 
-  showPage('camsettings', {
+  showReactPage('camsettings', {
     title: t('camTitle'),
     onBack: leaveCameraSettings,
-    note: rich('camProfile', { name: bikeName(b) }),
-    actions: [
-      button({ icon: 'arrow-counterclockwise', label: t('camDefault'), onClick: reset }),
-      button({ variant: 'primary', icon: 'check-lg', label: t('camApply'), onClick: apply }),
-    ],
-    body: html`<div class="cam-settings-body">
-        <div class="cam-settings-col">
-          ${slider({
-            label: t('camAngle'),
-            min: CAM_FOV_MIN,
-            max: CAM_FOV_MAX,
-            value: draftCamFov,
-            suffix: '°',
-            hint: t('camAngleHint', { min: CAM_FOV_MIN, max: CAM_FOV_MAX }),
-            onInput: (value) => {
+    note: <RichText k="camProfile" params={{ name: bikeName(b) }} />,
+    actions: (
+      <>
+        <Button variant="outline" onClick={reset}>
+          <RotateCcw />
+          <span>{t('camDefault')}</span>
+        </Button>
+        <Button variant="default" onClick={apply}>
+          <Check />
+          <span>{t('camApply')}</span>
+        </Button>
+      </>
+    ),
+    body: (
+      <div className="grid gap-5 md:grid-cols-[minmax(280px,360px)_1fr]">
+        <div className="flex flex-col gap-3">
+          <SettingSlider
+            label={t('camAngle')}
+            min={CAM_FOV_MIN}
+            max={CAM_FOV_MAX}
+            value={draftCamFov}
+            suffix="°"
+            reset={CAM_FOV_DEFAULT}
+            hint={t('camAngleHint', { min: CAM_FOV_MIN, max: CAM_FOV_MAX })}
+            onInput={(value) => {
               draftCamFov = value;
               const statusEl = document.querySelector<HTMLElement>('.cam-status');
               if (statusEl) statusEl.textContent = '';
-            },
-          })}
-          ${slider({
-            label: t('camHeight'),
-            min: CAM_HEIGHT_MIN,
-            max: CAM_HEIGHT_MAX,
-            step: 0.05,
-            value: draftCamHeight,
-            format: (value) => value.toFixed(2),
-            suffix: ` ${t('unitM')}`,
-            hint: t('camHeightHint', { min: CAM_HEIGHT_MIN.toFixed(2), max: CAM_HEIGHT_MAX.toFixed(2) }),
-            onInput: (value) => {
+            }}
+          />
+          <SettingSlider
+            label={t('camHeight')}
+            min={CAM_HEIGHT_MIN}
+            max={CAM_HEIGHT_MAX}
+            step={0.05}
+            value={draftCamHeight}
+            format={(value) => value.toFixed(2)}
+            suffix={` ${t('unitM')}`}
+            reset={CAM_HEIGHT_DEFAULT}
+            hint={t('camHeightHint', { min: CAM_HEIGHT_MIN.toFixed(2), max: CAM_HEIGHT_MAX.toFixed(2) })}
+            onInput={(value) => {
               draftCamHeight = value;
               const statusEl = document.querySelector<HTMLElement>('.cam-status');
               if (statusEl) statusEl.textContent = '';
-            },
-          })}
-          <div class="cam-status">${status}</div>
+            }}
+          />
+          <div className="cam-status min-h-5 text-xs font-medium text-ok">{status}</div>
         </div>
-        <div class="cam-settings-col cam-preview-col">
-          <div class="cam-preview-wrap">
-            <wa-badge class="cam-preview-tag" variant="brand" appearance="outlined">LIVE · ${t('hudCam')}</wa-badge>
-            <div id="cam-preview"></div>
-          </div>
-        </div>
-      </div>`,
+
+        <Card className="relative flex min-h-[260px] flex-col overflow-hidden p-0">
+          <Badge
+            variant="default"
+            className="pointer-events-none absolute top-3 left-3 z-10 bg-background/80 backdrop-blur-md"
+          >
+            LIVE · {t('hudCam')}
+          </Badge>
+          <div
+            id="cam-preview"
+            className="h-full min-h-[260px] w-full [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full"
+          />
+        </Card>
+      </div>
+    ),
   });
 }

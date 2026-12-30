@@ -1,4 +1,3 @@
-import { html, render } from '@bajajgo/design';
 import { playTone } from '../audio/sfx.js';
 import { G } from '../state.js';
 
@@ -81,7 +80,15 @@ export function pushEvent(ev: FeedEvent): void {
     void item.el.offsetWidth;
     item.el.classList.add('bump');
   }
-  render(html`<b>${ev.value}</b>${ev.label ? html`<span>${ev.label}</span>` : ''}`, item.el);
+  const valEl = document.createElement('b');
+  valEl.textContent = ev.value;
+  if (ev.label) {
+    const labelEl = document.createElement('span');
+    labelEl.textContent = ev.label;
+    item.el.replaceChildren(valEl, labelEl);
+  } else {
+    item.el.replaceChildren(valEl);
+  }
 }
 
 export function tickFeed(dt: number): void {

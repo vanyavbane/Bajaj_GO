@@ -1,4 +1,4 @@
-/* Экран замера (?perf): js/perf/index.ts. Поверх любого экрана игры. */
+/* Экран замера (?perf): js/perf/index.tsx. Поверх любого экрана игры. */
 #perf {
   position: fixed;
   inset: 0;
@@ -22,8 +22,10 @@
   padding: 10px 16px;
   text-align: center;
   background: var(--bf-surface-glass-strong);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--bf-line);
   border-radius: var(--ds-radius);
+  box-shadow: var(--bf-shadow);
 }
 #perf-badge {
   position: fixed;
@@ -37,15 +39,11 @@
   white-space: nowrap;
   color: var(--bf-text);
   background: var(--bf-surface-glass);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--bf-line);
   border-radius: var(--ds-radius);
-}
-.perf-body {
-  max-width: 720px;
-  margin: 0 auto;
-}
-.perf-body h3 {
-  margin: 20px 0 8px;
+  box-shadow: var(--bf-shadow);
+  cursor: pointer;
 }
 .perf-report {
   white-space: pre-wrap;

@@ -5,9 +5,9 @@ export interface StatChipProps {
 
 export function StatChip({ label, value }: StatChipProps) {
   return (
-    <div className="flex items-baseline gap-2 rounded-md border border-border bg-secondary px-3 py-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
-      <strong className="font-mono text-base font-bold text-primary">{value}</strong>
+    <div className="inline-flex items-baseline gap-2 rounded-lg border border-border bg-card/90 px-3 py-1.5 shadow-xs">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <strong className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</strong>
     </div>
   );
 }

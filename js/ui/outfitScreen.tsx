@@ -1,11 +1,14 @@
 /* =========================================================================
- * UI: ЭКИПИРОВКА
+ * UI: ЭКИПИРОВКА — REACT + SHADCN/UI
  * -------------------------------------------------------------------------
  * Цвета экипировки и вращающийся 3D-предпросмотр гонщика.
  * ========================================================================= */
-
-import { button, html, swatch } from '@bajajgo/design';
+import { RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
+import { ColorSwatch } from '@/ui/components/ColorSwatch.js';
+import { Badge } from '@/ui/components/ui/badge.js';
+import { Button } from '@/ui/components/ui/button.js';
+import { Card } from '@/ui/components/ui/card.js';
 import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
 import { t } from '../i18n/index.js';
 import {
@@ -22,9 +25,8 @@ import { createRiderMaterials, playerRiderMaterials } from '../rider/materials.j
 import { RiderRig } from '../rider/rig.js';
 import { startShowcase } from '../rider/showcase.js';
 import { achievementRoman } from './achievementsScreen.js';
-import { showPage } from './screen.js';
+import { registerScreenRedraw, showReactPage } from './screen.js';
 
-/** Останавливает предпросмотр и отдаёт его память. null — экран закрыт. */
 let stopPreview: (() => void) | null = null;
 
 export function disposeOutfitPreview(): void {
@@ -55,22 +57,20 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Платформа, как в витрине магазина
   const platform = new THREE.Mesh(
     new THREE.CylinderGeometry(0.72, 0.78, 0.08, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a3648, roughness: 0.72, metalness: 0.18 })
+    new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.72, metalness: 0.18 })
   );
   platform.position.y = -0.04;
   root.add(platform);
   const platformTop = new THREE.Mesh(
     new THREE.CircleGeometry(0.7, 48),
-    new THREE.MeshStandardMaterial({ color: 0x3a4a62, roughness: 0.55, metalness: 0.12 })
+    new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.55, metalness: 0.12 })
   );
   platformTop.rotation.x = -Math.PI / 2;
   platformTop.position.y = 0.001;
   root.add(platformTop);
 
-  // Свои материалы: предпросмотр рисует другой рендерер и уносит всё своё с собой.
   const materials = createRiderMaterials();
   const rider = new RiderRig(materials);
   const animate = startShowcase(rider);
@@ -80,13 +80,11 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
   const center = new THREE.Vector3();
   box.getSize(size);
   box.getCenter(center);
-  // Центр по X/Z, ноги на платформу (y=0)
   riderGroup.position.x -= center.x;
   riderGroup.position.z -= center.z;
   riderGroup.position.y -= box.min.y;
   root.add(riderGroup);
 
-  // Кадрируем по райдеру
   const maxDim = Math.max(size.x, size.y, 0.001);
   const fov = camera.fov * (Math.PI / 180);
   let dist = maxDim / 2 / Math.tan(fov / 2);
@@ -172,10 +170,12 @@ function startOutfitPreview(canvas: HTMLCanvasElement): void {
 
 export function renderOutfit(onBack: () => void): void {
   drawOutfit(onBack);
-  startOutfitPreview(document.querySelector<HTMLCanvasElement>('#outfit-preview-canvas')!);
+  const canvas = document.querySelector<HTMLCanvasElement>('#outfit-preview-canvas');
+  if (canvas) startOutfitPreview(canvas);
 }
 
 function drawOutfit(onBack: () => void): void {
+  registerScreenRedraw(() => drawOutfit(onBack));
   const pick = (part: OutfitPart, color: string) => {
     wearOutfit({ ...wornOutfit, [part]: color });
     drawOutfit(onBack);
@@ -190,39 +190,51 @@ function drawOutfit(onBack: () => void): void {
     title: t(ACHIEVEMENT_KEYS[part.achievement].title),
   }));
 
-  showPage('outfit', {
+  showReactPage('outfit', {
     title: t('outfit'),
     onBack,
     pad: false,
     note: t('achKicker', { list: parts.map((p) => `${p.title} — ${p.label}`).join(', ') }),
-    actions: button({ icon: 'arrow-counterclockwise', label: t('outfitReset'), onClick: reset }),
-    body: html`
-      <div class="outfit-body">
-        <div class="outfit-left">
-          ${parts.map(
-            ({ id, label, achievement, title }) => html`
-            <fieldset class="outfit-cat">
-              <legend class="outfit-cat-title">${label} <span class="outfit-cat-ach">${title}: ${achievementRoman(levelOf(achievement))}</span></legend>
-              <div class="ds-swatches outfit-swatches">
-                ${OUTFIT_COLORS.map((c, i) => {
+    actions: (
+      <Button variant="outline" onClick={reset}>
+        <RotateCcw />
+        <span>{t('outfitReset')}</span>
+      </Button>
+    ),
+    body: (
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-[minmax(320px,440px)_1fr]">
+        <div className="flex flex-col gap-3 overflow-y-auto pr-1">
+          {parts.map(({ id, label, achievement, title }) => (
+            <Card key={id} className="flex flex-col gap-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="m-0 text-sm font-semibold text-foreground">{label}</h2>
+                <Badge variant="default">
+                  {title}: {achievementRoman(levelOf(achievement))}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {OUTFIT_COLORS.map((c, i) => {
                   const locked = !isColorUnlocked(id, c.hex);
-                  return swatch({
-                    color: c.hex,
-                    title: locked ? `${t(c.name)} (${t('outfitLevelHint', { level: i, title })})` : t(c.name),
-                    on: wornOutfit[id] === c.hex,
-                    locked,
-                    onClick: () => pick(id, c.hex),
-                  });
+                  return (
+                    <ColorSwatch
+                      key={c.hex}
+                      color={c.hex}
+                      title={locked ? `${t(c.name)} (${t('outfitLevelHint', { level: i, title })})` : t(c.name)}
+                      active={wornOutfit[id] === c.hex}
+                      locked={locked}
+                      onClick={() => pick(id, c.hex)}
+                    />
+                  );
                 })}
               </div>
-            </fieldset>`
-          )}
+            </Card>
+          ))}
         </div>
-        <div class="outfit-right">
-          <div class="outfit-preview-wrap">
-            <canvas id="outfit-preview-canvas"></canvas>
-          </div>
-        </div>
-      </div>`,
+
+        <Card className="relative flex min-h-[280px] items-center justify-center overflow-hidden bg-card/50 p-0">
+          <canvas id="outfit-preview-canvas" className="h-full w-full cursor-grab active:cursor-grabbing" />
+        </Card>
+      </div>
+    ),
   });
 }

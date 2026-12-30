@@ -41,21 +41,19 @@ function AchievementProgress({ def, level }: { def: Achievement; level: number }
     : `${valueText(def, value)} / ${valueText(def, levels[level])}`;
 
   return (
-    <div className="mt-auto flex flex-col gap-1.5 pt-1">
+    <div className="mt-auto flex flex-col gap-1.5 pt-1.5">
       {level > 0 ? (
-        <span className="text-[11px] font-bold uppercase tracking-wider text-signal">
-          {t('levelRoman', { roman: achievementRoman(level) })}
-        </span>
+        <span className="text-xs font-medium text-signal">{t('levelRoman', { roman: achievementRoman(level) })}</span>
       ) : null}
       <Progress value={pct} tone={done || level > 0 ? 'signal' : 'accent'} />
-      <div className="font-mono text-xs text-muted-foreground">{text}</div>
+      <div className="font-mono text-xs tabular-nums text-muted-foreground">{text}</div>
     </div>
   );
 }
 
 function AchievementsView() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
       {ACHIEVEMENTS.map((def) => {
         const level = levelOf(def.id);
         const done = level === def.levels.length;
@@ -66,22 +64,22 @@ function AchievementsView() {
           <Card
             key={def.id}
             className={cn(
-              'ach-card flex min-w-0 gap-3 p-3.5 transition-colors',
+              'ach-card flex min-w-0 gap-3.5 p-4 transition-colors',
               (done || inProgress) && 'border-signal-line bg-signal-dim',
               locked && 'opacity-65 saturate-75'
             )}
           >
             <div
-              className="grid size-11 shrink-0 place-items-center rounded-md bg-card text-xl leading-none"
+              className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-xl leading-none"
               aria-hidden="true"
             >
               {def.icon}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h3 className="m-0 text-sm font-bold uppercase tracking-wide text-foreground">
+              <h3 className="m-0 text-sm font-semibold tracking-tight text-foreground">
                 {keys ? t(keys.title) : def.title}
               </h3>
-              <p className="m-0 text-xs leading-snug text-muted-foreground">
+              <p className="m-0 text-xs leading-relaxed text-muted-foreground">
                 {keys ? t(keys.description) : def.description}
               </p>
               <AchievementProgress def={def} level={level} />

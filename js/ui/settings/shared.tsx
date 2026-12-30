@@ -18,7 +18,7 @@ export interface TabActions {
 
 export function SettingNote({ children }: { children: ReactNode }) {
   return (
-    <p className="m-0 rounded-md border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+    <p className="m-0 rounded-xl border border-border bg-muted/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
       {children}
     </p>
   );
@@ -28,10 +28,10 @@ export function SettingCallout({ message, tone }: { message: string; tone: 'ok' 
   return (
     <p
       className={cn(
-        'm-0 rounded-md border px-3.5 py-2.5 text-xs font-semibold leading-relaxed',
+        'm-0 rounded-xl border px-4 py-3 text-xs font-medium leading-relaxed',
         tone === 'err'
-          ? 'border-destructive/60 bg-destructive/15 text-foreground'
-          : 'border-ok/60 bg-ok/15 text-foreground'
+          ? 'border-destructive/50 bg-destructive/15 text-foreground'
+          : 'border-ok/40 bg-ok/15 text-foreground'
       )}
     >
       {message}
@@ -41,8 +41,8 @@ export function SettingCallout({ message, tone }: { message: string; tone: 'ok' 
 
 export function SettingRow({ label, control }: { label: string; control: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-secondary/70 px-3.5 py-2.5">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/85 px-4 py-3 shadow-xs">
+      <span className="text-sm font-medium text-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-2">{control}</div>
     </div>
   );
@@ -78,14 +78,14 @@ export function SettingChoiceField({
   options: { key: string; label: string; active: boolean; onClick: () => void }[];
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border bg-secondary/70 px-3.5 py-3">
-      <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
+    <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card/85 px-4 py-3.5 shadow-xs">
+      <span className="text-sm font-medium text-foreground">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {options.map((opt) => (
           <Button
             key={opt.key}
             size="sm"
-            variant={opt.active ? 'default' : 'secondary'}
+            variant={opt.active ? 'default' : 'outline'}
             aria-pressed={opt.active}
             onClick={opt.onClick}
           >
@@ -100,17 +100,17 @@ export function SettingChoiceField({
 export function ExpandableSection({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border bg-background/40 p-3">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card/50 p-4">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left text-xs font-bold uppercase tracking-[0.14em] text-primary"
+        className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left text-sm font-semibold text-foreground transition-colors hover:text-foreground/80"
       >
         <span>{label}</span>
-        <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
-      {open ? <div className="flex flex-col gap-3">{children}</div> : null}
+      {open ? <div className="flex flex-col gap-3 pt-1">{children}</div> : null}
     </div>
   );
 }

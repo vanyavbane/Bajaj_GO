@@ -30,9 +30,9 @@
     <section id="order-hud" data-i18n-aria="hudOrderAria" hidden>
       <div class="order-title"><wa-icon name="basket"></wa-icon><span id="order-title"></span></div>
       <p class="order-row">
-        <span class="t" id="order-time">2:00</span>
-        <span id="order-dist"></span>
-        <span id="order-reward">~0 ₽</span>
+        <span class="t"><wa-icon name="hourglass-split" aria-hidden="true"></wa-icon><span id="order-time">2:00</span></span>
+        <span><wa-icon name="geo-alt" aria-hidden="true"></wa-icon><span id="order-dist"></span></span>
+        <span class="reward" id="order-reward">~0 ₽</span>
       </p>
     </section>
   </header>
@@ -80,7 +80,7 @@
     <!-- УВЕДОМЛЕНИЯ: ЛЕВЫЙ ВЕРХНИЙ УГОЛ, СТЕК С ОГРАНИЧЕНИЕМ ВЫСОТЫ -->
     <div id="notice-stack" aria-live="polite">
       <div id="exit-hint">
-        <wa-icon id="exit-hint-ico" name="basket"></wa-icon>
+        <span class="exit-ico-wrap" aria-hidden="true"><wa-icon id="exit-hint-ico" name="basket"></wa-icon></span>
         <span class="exit-copy">
           <b id="exit-hint-text"></b>
           <small id="exit-hint-how"></small>
@@ -101,34 +101,41 @@
   </div>
 
   <p id="bottom">
-    <b data-i18n="hudBottomKeys"></b> — <span data-i18n="hudGas"></span> &nbsp;·&nbsp; <b>S / ↓</b> — <span data-i18n="hudBrake"></span> &nbsp;·&nbsp; <b>A / D / ← / →</b> — <span data-i18n="hudSteer"></span><br>
-    <b>F</b> — <span data-i18n="hudBeam"></span> &nbsp;·&nbsp; <b>H</b> — <span data-i18n="hudHorn"></span> &nbsp;·&nbsp; <b>B</b> — <span data-i18n="hudLookBack"></span> &nbsp;·&nbsp; <b>T / C / V</b> — <span data-i18n="hudCamera"></span>
+    <span><b data-i18n="hudBottomKeys"></b> <span data-i18n="hudGas"></span></span>
+    <span><b>S / ↓</b> <span data-i18n="hudBrake"></span></span>
+    <span><b>A / D</b> <span data-i18n="hudSteer"></span></span>
+    <span><b>F</b> <span data-i18n="hudBeam"></span></span>
+    <span><b>H</b> <span data-i18n="hudHorn"></span></span>
+    <span><b>B</b> <span data-i18n="hudLookBack"></span></span>
+    <span><b>C / V</b> <span data-i18n="hudCamera"></span></span>
   </p>
 
   <aside id="eco-hud" data-i18n-aria="hudEcoAria">
-    <div class="eco-row"><span><wa-icon name="fuel-pump"></wa-icon> <span data-i18n="hudFuel"></span></span><b id="eco-fuel-val">100%</b></div>
-    <div class="eco-bar" role="meter" data-i18n-aria="hudFuelAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
+    <div class="eco-row" id="eco-fuel-row" data-i18n-title="hudFuel">
+      <wa-icon class="eco-ico" name="fuel-pump" aria-hidden="true"></wa-icon>
+      <div class="eco-bar" role="meter" data-i18n-aria="hudFuelAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="eco-fuel-bar"></i></div>
+      <b id="eco-fuel-val">100%</b>
+    </div>
     <div class="eco-wear">
-      <div><span><wa-icon name="stop-circle"></wa-icon> <span id="wear-pads-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudPadsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
-      <div><span><wa-icon name="droplet"></wa-icon> <span id="wear-oil-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudOilAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
-      <div><span><wa-icon name="lightning-charge"></wa-icon> <span id="wear-plugs-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="hudPlugsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
-      <div><span><wa-icon name="funnel"></wa-icon> <span id="wear-filter-val">100%</span></span><div class="wbar" role="meter" data-i18n-aria="wearFilter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-filter-bar"></i></div></div>
+      <div class="eco-part" id="wear-pads-cell" data-i18n-title="hudPadsAria"><span><wa-icon name="stop-circle" aria-hidden="true"></wa-icon><em id="wear-pads-val">100%</em></span><div class="wbar" role="meter" data-i18n-aria="hudPadsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-pads-bar"></i></div></div>
+      <div class="eco-part" id="wear-oil-cell" data-i18n-title="hudOilAria"><span><wa-icon name="droplet" aria-hidden="true"></wa-icon><em id="wear-oil-val">100%</em></span><div class="wbar" role="meter" data-i18n-aria="hudOilAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-oil-bar"></i></div></div>
+      <div class="eco-part" id="wear-plugs-cell" data-i18n-title="hudPlugsAria"><span><wa-icon name="lightning-charge" aria-hidden="true"></wa-icon><em id="wear-plugs-val">100%</em></span><div class="wbar" role="meter" data-i18n-aria="hudPlugsAria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-plugs-bar"></i></div></div>
+      <div class="eco-part" id="wear-filter-cell" data-i18n-title="wearFilter"><span><wa-icon name="funnel" aria-hidden="true"></wa-icon><em id="wear-filter-val">100%</em></span><div class="wbar" role="meter" data-i18n-aria="wearFilter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="wear-filter-bar"></i></div></div>
     </div>
   </aside>
 </div>
 
 <aside id="tp-hud" data-i18n-aria="hudSpeedoAria" hidden>
   <div class="tp-speed-row">
-    <div><span class="tp-speed-val" id="tp-speed">0</span><span class="tp-speed-unit" data-i18n="hudSpeedUnit"></span></div>
+    <div class="tp-speed-main"><span class="tp-speed-val" id="tp-speed">0</span><span class="tp-speed-unit" data-i18n="hudSpeedUnit"></span></div>
     <span class="tp-gear" id="tp-gear">N</span>
   </div>
   <div class="tp-stats-grid">
-    <div class="tp-stat-box">
-      <span data-i18n="hudDistance"></span>
+    <div class="tp-stat-box" data-i18n-title="hudDistance" data-i18n-aria="hudDistance">
+      <wa-icon name="signpost-2" aria-hidden="true"></wa-icon>
       <strong id="tp-dist"></strong>
     </div>
-    <div class="tp-stat-box rub">
-      <span data-i18n="hudRubles"></span>
+    <div class="tp-stat-box rub" data-i18n-title="hudRubles" data-i18n-aria="hudRubles">
       <strong id="tp-rub">0 ₽</strong>
     </div>
   </div>

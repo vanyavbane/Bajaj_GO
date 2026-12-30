@@ -5,7 +5,6 @@
  * сезонного пропуска. Дорогу не закрывает, плашки ждут друг друга.
  * ========================================================================= */
 
-import { html, icon, render } from '@bajajgo/design';
 import { playTone } from '../audio/sfx.js';
 import { t } from '../i18n/index.js';
 
@@ -39,6 +38,29 @@ function playFanfare(): void {
   });
 }
 
+function buildToastNodes(item: Toast): [HTMLSpanElement, HTMLSpanElement] {
+  const cup = document.createElement('span');
+  cup.className = 'ach-toast-cup';
+  cup.setAttribute('aria-hidden', 'true');
+  if (item.icon) {
+    cup.textContent = item.icon;
+  } else {
+    const ico = document.createElement('wa-icon');
+    ico.setAttribute('name', 'trophy');
+    cup.appendChild(ico);
+  }
+
+  const copy = document.createElement('span');
+  copy.className = 'ach-toast-copy';
+  const kicker = document.createElement('small');
+  kicker.textContent = item.kicker;
+  const title = document.createElement('b');
+  title.className = 'ach-toast-title';
+  title.textContent = item.title;
+  copy.append(kicker, title);
+  return [cup, copy];
+}
+
 function showNext(): void {
   const item = showing ? undefined : queue.shift();
   if (!item) return;
@@ -48,11 +70,7 @@ function showNext(): void {
     document.body.appendChild(el);
   }
   const toast = el;
-  render(
-    html`<span class="ach-toast-cup" aria-hidden="true">${item.icon || icon('trophy')}</span>
-      <span class="ach-toast-copy"><small>${item.kicker}</small><b class="ach-toast-title">${item.title}</b></span>`,
-    toast
-  );
+  toast.replaceChildren(...buildToastNodes(item));
   toast.className = 'ach-toast';
   // перезапуск анимации
   void toast.offsetWidth;

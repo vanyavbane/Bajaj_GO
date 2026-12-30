@@ -6,14 +6,16 @@ export const Tabs = TabsPrimitive.Root;
 
 export function TabsList({ className, ...props }: React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn(
-        'flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background/60 px-5 py-2 sm:px-7',
-        className
-      )}
-      {...props}
-    />
+    <div className="shrink-0 border-b border-border bg-background/60 px-5 py-2.5 sm:px-7">
+      <TabsPrimitive.List
+        data-slot="tabs-list"
+        className={cn(
+          'inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted p-1 text-muted-foreground',
+          className
+        )}
+        {...props}
+      />
+    </div>
   );
 }
 
@@ -22,7 +24,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentPropsWithout
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-transparent px-3.5 py-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground transition-colors select-none hover:border-border hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:border-primary/60 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground',
+        'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-all select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:border-border/70 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
         className
       )}
       {...props}

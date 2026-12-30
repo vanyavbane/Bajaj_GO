@@ -63,49 +63,49 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Элементы интерфейса bajaj GO — стиль Battlefield 3.
- * Токены BF3 живут здесь и переиспользуются в css/game.css.
+/* Элементы интерфейса bajaj GO — нативный тёмный shadcn/ui (Zinc Dark).
+ * Единые токены живут здесь и переиспользуются в css/game.css и js/ui/react/theme.css.
  * Сигнал прыжка #00e5ff сюда не входит: это игровой эффект. */
 :root {
-  /* --- BF3: цвет --- */
-  --bf-bg-panel: #0b0f14;
-  --bf-bg-overlay: rgba(10, 14, 20, 0.78);
-  --bf-line: rgba(120, 160, 190, 0.35);
-  --bf-line-soft: rgba(120, 160, 190, 0.24);
-  --bf-line-strong: rgba(150, 200, 230, 0.65);
-  --bf-accent: #6fc3e8;
-  --bf-accent-dim: rgba(111, 195, 232, 0.18);
-  --bf-accent-line: rgba(111, 195, 232, 0.5);
-  --bf-signal: #f0b429;
-  --bf-signal-dim: rgba(240, 180, 41, 0.16);
-  --bf-signal-line: rgba(240, 180, 41, 0.55);
-  --bf-danger: #e15b55;
-  --bf-ok: #7fc97f;
-  --bf-text: #e8eef5;
-  --bf-text-dim: #8fa3b8;
-  --bf-text-mute: #5d7186;
+  /* --- shadcn/ui Zinc Dark: цвет --- */
+  --bf-bg-panel: #09090b;
+  --bf-bg-overlay: rgba(9, 9, 11, 0.78);
+  --bf-line: #27272a;
+  --bf-line-soft: rgba(255, 255, 255, 0.08);
+  --bf-line-strong: #3f3f46;
+  --bf-accent: #fafafa;
+  --bf-accent-dim: rgba(250, 250, 250, 0.08);
+  --bf-accent-line: rgba(250, 250, 250, 0.28);
+  --bf-signal: #f59e0b;
+  --bf-signal-dim: rgba(245, 158, 11, 0.12);
+  --bf-signal-line: rgba(245, 158, 11, 0.34);
+  --bf-danger: #ef4444;
+  --bf-ok: #22c55e;
+  --bf-text: #fafafa;
+  --bf-text-dim: #a1a1aa;
+  --bf-text-mute: #71717a;
 
-  /* --- BF3: поверхности (контролируются централизованно) --- */
-  --bf-surface-subtle: rgba(255, 255, 255, 0.03);
-  --bf-surface-card: rgba(255, 255, 255, 0.05);
-  --bf-surface-hover: rgba(255, 255, 255, 0.08);
-  --bf-surface-glass: rgba(10, 14, 20, 0.82);
-  --bf-surface-glass-strong: rgba(10, 14, 20, 0.9);
-  --bf-surface-glass-soft: rgba(10, 14, 20, 0.62);
-  --bf-surface-inset: rgba(8, 11, 16, 0.48);
-  --bf-surface-well: rgba(18, 26, 36, 0.7);
-  --bf-surface-danger: rgba(30, 14, 16, 0.85);
-  --bf-stage-bg: radial-gradient(ellipse at 50% 84%, rgba(111, 195, 232, 0.18), transparent 62%), rgba(5, 8, 12, 0.62);
-  --bf-track-bg: rgba(120, 160, 190, 0.28);
+  /* --- shadcn/ui Zinc Dark: поверхности --- */
+  --bf-surface-subtle: #18181b;
+  --bf-surface-card: #121215;
+  --bf-surface-hover: #27272a;
+  --bf-surface-glass: rgba(9, 9, 11, 0.82);
+  --bf-surface-glass-strong: rgba(24, 24, 27, 0.94);
+  --bf-surface-glass-soft: rgba(9, 9, 11, 0.64);
+  --bf-surface-inset: #18181b;
+  --bf-surface-well: #27272a;
+  --bf-surface-danger: rgba(69, 10, 10, 0.86);
+  --bf-stage-bg: radial-gradient(ellipse at 50% 84%, rgba(250, 250, 250, 0.06), transparent 62%), rgba(9, 9, 11, 0.68);
+  --bf-track-bg: #27272a;
 
-  /* --- BF3: типографика, геометрия и слои --- */
-  --ds-font: "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
-  --bf-mono: "JetBrains Mono", "Consolas", ui-monospace, monospace;
-  --ds-radius: 2px;
-  --ds-radius-xs: 1px;
-  --ds-radius-round: 50%;
-  --ds-swatch-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 6px rgba(0, 0, 0, 0.35);
-  --bf-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  /* --- shadcn/ui: типографика, геометрия и слои --- */
+  --ds-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --bf-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ds-radius: 10px;
+  --ds-radius-xs: 6px;
+  --ds-radius-round: 9999px;
+  --ds-swatch-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --bf-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
   --z-fx: 6;
   --z-hud: 8;
   --z-controls: 12;
@@ -115,15 +115,15 @@
   --z-fatal: 30;
 
   /* --- Игровые эффекты (вынесены из правил UI) --- */
-  --fx-veil: #070b14;
-  --fx-cam-bg: #050b14;
-  --fx-lightning-core: #e8f2ff;
-  --fx-lightning-mid: #b9d4ff;
-  --fx-stick-knob: rgba(111, 195, 232, 0.92);
-  --fx-stick-border: #f4fbff;
+  --fx-veil: #09090b;
+  --fx-cam-bg: #09090b;
+  --fx-lightning-core: #f4f4f5;
+  --fx-lightning-mid: #d4d4d8;
+  --fx-stick-knob: rgba(250, 250, 250, 0.92);
+  --fx-stick-border: #ffffff;
 
   /* --- Совместимость со старыми именами пакета --- */
-  --ds-gold: #fff59d;
+  --ds-gold: #fbbf24;
 }
 
 /* =========================================================================
@@ -189,67 +189,65 @@
   --wa-line-height-condensed: var(--lh-tight);
   --wa-line-height-normal: var(--lh-text);
 
-  /* BF3: прямые углы, рамки 1 px. */
-  --wa-border-radius-s: 2px;
-  --wa-border-radius-m: 2px;
-  --wa-border-radius-l: 2px;
-  --wa-border-radius-pill: 2px;
+  /* shadcn/ui: мягкие скругления, тонкие рамки 1 px. */
+  --wa-border-radius-s: 6px;
+  --wa-border-radius-m: 8px;
+  --wa-border-radius-l: 12px;
+  --wa-border-radius-pill: 9999px;
   --wa-border-width-s: 1px;
 
-  /* Шкалы цветов: 05 — самый тёмный, 95 — самый светлый. Нейтральная — сине-серая,
-     как ночь обложки; бренд — приглушённый стальной голубой. Тёмная тема Web Awesome
-     сама раскладывает их по заливкам, рамкам и тексту. */
-  --wa-color-neutral-05: #080b0f;
-  --wa-color-neutral-10: #0b0f14;
-  --wa-color-neutral-20: #10161e;
-  --wa-color-neutral-30: #1b2531;
-  --wa-color-neutral-40: #26323f;
-  --wa-color-neutral-50: #4a5b6b;
-  --wa-color-neutral-60: #6b7d8f;
-  --wa-color-neutral-70: #8fa3b8;
-  --wa-color-neutral-80: #b8c6d4;
-  --wa-color-neutral-90: #d8e1ea;
-  --wa-color-neutral-95: #e8eef5;
-  --wa-color-brand-10: #0f2530;
-  --wa-color-brand-20: #183e52;
-  --wa-color-brand-30: #1d4c65;
-  --wa-color-brand-40: #245d7b;
-  --wa-color-brand-50: #337fa8;
-  --wa-color-brand-60: #4f9ccc;
-  --wa-color-brand-70: #6fc3e8;
-  --wa-color-brand-80: #a9dcf2;
-  --wa-color-brand-90: #d4eef9;
-  --wa-color-brand-95: #eaf7fc;
-  --wa-color-success-10: #13241a;
-  --wa-color-success-20: #183021;
-  --wa-color-success-30: #2a5236;
-  --wa-color-success-40: #3f7a4a;
-  --wa-color-success-50: #4f9a55;
-  --wa-color-success-60: #66b36a;
-  --wa-color-success-70: #7fc97f;
-  --wa-color-success-80: #a9dca9;
-  --wa-color-success-90: #cfeccf;
-  --wa-color-success-95: #e8f6e8;
-  --wa-color-warning-10: #2a2010;
-  --wa-color-warning-20: #3a2c13;
-  --wa-color-warning-30: #6b5219;
-  --wa-color-warning-40: #9a7520;
-  --wa-color-warning-50: #b3871f;
-  --wa-color-warning-60: #d39e24;
-  --wa-color-warning-70: #f0b429;
-  --wa-color-warning-80: #f5cf75;
-  --wa-color-warning-90: #f9e4b3;
-  --wa-color-warning-95: #fcf3dc;
-  --wa-color-danger-10: #2c1414;
-  --wa-color-danger-20: #3c1a19;
-  --wa-color-danger-30: #6e2d2a;
-  --wa-color-danger-40: #9c3f3b;
-  --wa-color-danger-50: #b84a45;
-  --wa-color-danger-60: #cf534d;
-  --wa-color-danger-70: #e15b55;
-  --wa-color-danger-80: #eb9894;
-  --wa-color-danger-90: #f5cbc9;
-  --wa-color-danger-95: #fae6e5;
+  /* Шкалы цветов Zinc Dark (shadcn/ui). */
+  --wa-color-neutral-05: #09090b;
+  --wa-color-neutral-10: #121215;
+  --wa-color-neutral-20: #18181b;
+  --wa-color-neutral-30: #27272a;
+  --wa-color-neutral-40: #3f3f46;
+  --wa-color-neutral-50: #52525b;
+  --wa-color-neutral-60: #71717a;
+  --wa-color-neutral-70: #a1a1aa;
+  --wa-color-neutral-80: #d4d4d8;
+  --wa-color-neutral-90: #e4e4e7;
+  --wa-color-neutral-95: #fafafa;
+  --wa-color-brand-10: #18181b;
+  --wa-color-brand-20: #27272a;
+  --wa-color-brand-30: #3f3f46;
+  --wa-color-brand-40: #52525b;
+  --wa-color-brand-50: #e4e4e7;
+  --wa-color-brand-60: #f4f4f5;
+  --wa-color-brand-70: #fafafa;
+  --wa-color-brand-80: #ffffff;
+  --wa-color-brand-90: #ffffff;
+  --wa-color-brand-95: #ffffff;
+  --wa-color-success-10: #052e16;
+  --wa-color-success-20: #14532d;
+  --wa-color-success-30: #166534;
+  --wa-color-success-40: #15803d;
+  --wa-color-success-50: #16a34a;
+  --wa-color-success-60: #22c55e;
+  --wa-color-success-70: #4ade80;
+  --wa-color-success-80: #86efac;
+  --wa-color-success-90: #bbf7d0;
+  --wa-color-success-95: #dcfce7;
+  --wa-color-warning-10: #451a03;
+  --wa-color-warning-20: #78350f;
+  --wa-color-warning-30: #92400e;
+  --wa-color-warning-40: #b45309;
+  --wa-color-warning-50: #d97706;
+  --wa-color-warning-60: #f59e0b;
+  --wa-color-warning-70: #fbbf24;
+  --wa-color-warning-80: #fcd34d;
+  --wa-color-warning-90: #fde68a;
+  --wa-color-warning-95: #fef3c7;
+  --wa-color-danger-10: #450a0a;
+  --wa-color-danger-20: #7f1d1d;
+  --wa-color-danger-30: #991b1b;
+  --wa-color-danger-40: #b91c1c;
+  --wa-color-danger-50: #dc2626;
+  --wa-color-danger-60: #ef4444;
+  --wa-color-danger-70: #f87171;
+  --wa-color-danger-80: #fca5a5;
+  --wa-color-danger-90: #fecaca;
+  --wa-color-danger-95: #fee2e2;
 
   --wa-color-surface-default: var(--wa-color-neutral-10);
   --wa-color-surface-lowered: var(--wa-color-neutral-05);
@@ -262,31 +260,28 @@
   --wa-form-control-label-color: var(--bf-text-dim);
 }
 
-/* Кнопки действий — прописные с разрядкой (строки списков и карточки выбора — нет).
- * У залитой — светлый текст на стальном. */
+/* Кнопки действий в стиле shadcn/ui: аккуратный регистр и контрастный primary. */
 wa-button.ds-button::part(label),
 wa-button.ds-icon-button::part(label) {
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-  font-weight: var(--w-semi);
+  font-weight: 500;
 }
-wa-button[variant="brand"]::part(button),
+wa-button[variant="brand"]::part(button) {
+  color: #09090b;
+}
 wa-button[variant="success"]::part(button),
 wa-button[variant="danger"]::part(button),
 wa-button[variant="warning"]::part(button) {
   color: var(--bf-text);
 }
-/* Бейджи: тонированный фон, цветной текст, рамка — не залитая плашка.
- * Web Awesome рисует бейдж на самом элементе (у части badge своей рамки нет). */
+/* Бейджи в стиле shadcn/ui: мягкие пилюли без кричащего капса. */
 wa-badge {
-  border: 1px solid currentColor;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: var(--t-caption);
-  font-weight: var(--w-semi);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-  line-height: 1;
-  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 9999px;
+  font-size: var(--t-small);
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 2px 10px;
 }
 wa-badge[variant="brand"] {
   color: var(--bf-accent);
@@ -359,24 +354,32 @@ button.ds-icon-button {
   height: 44px;
   padding: 0;
   border: 1px solid var(--bf-line);
-  border-radius: 2px;
-  background: rgba(15, 22, 30, 0.85);
+  border-radius: var(--ds-radius);
+  background: var(--bf-surface-glass);
+  backdrop-filter: blur(12px);
   color: var(--bf-text);
   font-size: var(--t-value);
   line-height: 1;
+  box-shadow: var(--bf-shadow);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.1s ease;
 }
 button.ds-icon-button:hover,
 button.ds-icon-button:focus-visible,
 button.ds-icon-button.on {
-  background: var(--bf-accent-dim);
-  border-color: var(--bf-accent);
-  color: var(--bf-accent);
+  background: var(--bf-surface-hover);
+  border-color: var(--bf-line-strong);
+  color: var(--bf-text);
   outline: none;
 }
 button.ds-icon-button:active {
-  background: rgba(111, 195, 232, 0.26);
-  border-color: var(--bf-accent);
+  background: var(--bf-accent-dim);
+  border-color: var(--bf-accent-line);
+  transform: scale(0.96);
 }
 
 /* ---------- Панели и заголовки ---------- */
@@ -778,9 +781,9 @@ wa-button.ds-choice::part(label) {
 :root {
   --ds-pad: 40px;
   --ds-bar-h: 56px;
-  --ds-veil: rgba(5, 8, 12, 0.92);
-  --ds-page-bg: rgba(6, 9, 13, 0.96);
-  --ds-sheet-bg: rgba(9, 13, 19, 0.95);
+  --ds-veil: rgba(9, 9, 11, 0.9);
+  --ds-page-bg: rgba(9, 9, 11, 0.94);
+  --ds-sheet-bg: rgba(9, 9, 11, 0.94);
 }
 
 /* ---------- Хаб ---------- */
@@ -828,34 +831,32 @@ wa-button.ds-choice::part(label) {
   gap: 2px var(--sp-3);
   align-items: center;
   margin-bottom: var(--sp-4);
-  padding: 18px 20px;
+  padding: 16px 20px;
   border: 0;
-  border-radius: 2px;
-  background: var(--wa-color-brand-50, #337fa8);
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
-  color: var(--bf-text);
+  border-radius: 10px;
+  background: #fafafa;
+  color: #09090b;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s;
 }
 .ds-hub-go:hover,
 .ds-hub-go:focus-visible {
-  background: var(--wa-color-brand-60, #4f9ccc);
+  background: #e4e4e7;
   outline: none;
 }
 .ds-hub-go > wa-icon {
   grid-row: 1 / 3;
-  font-size: 28px;
+  font-size: 24px;
 }
 .ds-hub-go b {
-  font-size: var(--t-heading);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-  line-height: 1;
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.1;
 }
 .ds-hub-go span {
   font-size: var(--t-small);
-  color: var(--wa-color-brand-90, #d4eef9);
+  color: #52525b;
   text-wrap: balance;
 }
 .ds-hub-item {
@@ -1075,19 +1076,21 @@ wa-button.ds-choice::part(label) {
   gap: var(--sp-2);
   flex: none;
   height: 36px;
-  padding: 0 12px 0 8px;
+  padding: 0 12px 0 10px;
   border: 1px solid var(--bf-line);
-  border-radius: 2px;
-  background: none;
+  border-radius: 8px;
+  background: var(--bf-surface-subtle);
   color: var(--bf-text);
   cursor: pointer;
   font-size: var(--t-small);
-  font-weight: var(--w-semi);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  font-weight: 500;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 .ds-back:hover,
 .ds-back:focus-visible {
+  background: var(--bf-surface-hover);
   border-color: var(--bf-line-strong);
   outline: none;
 }
@@ -1099,8 +1102,7 @@ wa-button.ds-choice::part(label) {
 }
 .ds-crumbs .up {
   font-size: var(--t-small);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--bf-text-dim);
   white-space: nowrap;
 }
@@ -1108,9 +1110,8 @@ wa-button.ds-choice::part(label) {
   margin: 0;
   min-width: 0;
   font-size: var(--t-title);
-  font-weight: var(--w-bold);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1149,12 +1150,10 @@ wa-button.ds-choice::part(label) {
   border-bottom: 1px solid var(--bf-line);
 }
 .ds-page-body > wa-tab-group.ds-tabs wa-tab::part(tab) {
-  padding: 14px 0 12px;
+  padding: 12px 0;
   margin-right: var(--sp-5);
-  font-size: var(--t-small);
-  font-weight: var(--w-semi);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
+  font-size: var(--t-body);
+  font-weight: 500;
 }
 .ds-page-body > wa-tab-group.ds-tabs wa-tab-panel {
   --padding: var(--sp-5) var(--ds-pad);
@@ -1169,7 +1168,7 @@ wa-button.ds-choice::part(label) {
   gap: var(--sp-3);
   padding: 14px var(--ds-pad);
   border-top: 1px solid var(--bf-line);
-  background: rgba(8, 12, 17, 0.96);
+  background: rgba(9, 9, 11, 0.94);
 }
 .ds-actions-note {
   flex: 1;

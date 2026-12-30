@@ -1,14 +1,16 @@
 /* =========================================================================
- * ЭКОНОМИКА: ДТП
+ * ЭКОНОМИКА: ДТП — REACT + SHADCN/UI
  * -------------------------------------------------------------------------
  * Без заказа ДТП заканчивает заезд. С заказом — выбор: скорая и лекарства
  * за 120 ₽ (заезд и заказ продолжаются) или конец заезда.
  * ========================================================================= */
-
-import { button, callout, chip, note, sheet } from '@bajajgo/design';
+import { AlertTriangle, Cross } from 'lucide-react';
+import { StatChip } from '@/ui/components/StatChip.js';
+import { Button } from '@/ui/components/ui/button.js';
+import { SettingCallout, SettingNote } from '@/ui/settings/shared.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { endSlowMo } from '../effects/slowMo.js';
 import { rubles, shortfall } from '../engine/economy/money.js';
-import { reportDailyQuestAction } from '../dailyQuests.js';
 import { runStream } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
@@ -21,17 +23,13 @@ import { MEDKIT_PRICE } from './catalog.js';
 import { closeOverlayToGame, openModal, showEcoToast } from './overlay.js';
 import { eco, saveEco } from './store.js';
 
-/** Случайность подсистемы «accident»: свой поток от зерна заезда. */
 const accidentRandom = runStream('accident');
-
-/** Машина-виновник, пока открыто окно аварии. */
 let pendingAccidentCar: TrafficCar | null = null;
 
 export function clearAccident(): void {
   pendingAccidentCar = null;
 }
 
-/** Виновник и все, кто стоит вплотную к байку, рождаются заново впереди. */
 function clearAroundBike(): void {
   if (pendingAccidentCar) resetTrafficVehicle(pendingAccidentCar, G.playerS + 120);
   for (const c of G.trafficPool) {
@@ -46,7 +44,6 @@ function clearAroundBike(): void {
 export function handleAccident(car?: TrafficCar | null): void {
   if (G.ended || G.uiModal) return;
   endSlowMo();
-  // Авария сбрасывает no_crash/near_traffic; crashGame повторит для конца заезда — это идемпотентно.
   reportDailyQuestAction('crash');
   const order = eco.order;
   if (!order) {
@@ -60,33 +57,39 @@ export function handleAccident(car?: TrafficCar | null): void {
   const canPay = G.bankPoints >= MEDKIT_PRICE;
 
   openModal(
-    sheet({
+    {
       title: t('accTitle'),
       kicker: t('accKicker', { name: order.restaurant }),
-      icon: 'exclamation-triangle-fill',
+      icon: <AlertTriangle className="size-5" />,
       tone: 'danger',
-      aside: chip({ label: t('balance'), value: rubles(G.bankPoints) }),
-      body: [
-        note(t('accNote')),
-        canPay ? '' : callout(t('notEnough', { amount: rubles(shortfall(MEDKIT_PRICE, G.bankPoints)) }), 'err'),
-      ],
-      actions: [
-        button({
-          id: 'acc-med',
-          variant: 'primary',
-          icon: 'hospital',
-          label: t('accAmbulance', { price: MEDKIT_PRICE }),
-          disabled: !canPay,
-          onClick: payMedics,
-        }),
-        button({ label: t('accEnd'), onClick: () => endRun(impactSpeed) }),
-      ],
-    }),
+      aside: <StatChip label={t('balance')} value={rubles(G.bankPoints)} />,
+      body: (
+        <>
+          <SettingNote>{t('accNote')}</SettingNote>
+          {!canPay ? (
+            <SettingCallout
+              tone="err"
+              message={t('notEnough', { amount: rubles(shortfall(MEDKIT_PRICE, G.bankPoints)) })}
+            />
+          ) : null}
+        </>
+      ),
+      actions: (
+        <>
+          <Button id="acc-med" variant="default" size="lg" className="w-full" disabled={!canPay} onClick={payMedics}>
+            <Cross />
+            <span>{t('accAmbulance', { price: MEDKIT_PRICE })}</span>
+          </Button>
+          <Button variant="secondary" className="w-full" onClick={() => endRun(impactSpeed)}>
+            {t('accEnd')}
+          </Button>
+        </>
+      ),
+    },
     { tone: 'danger' }
   );
 }
 
-/** Скорая оплачена: заезд и заказ продолжаются. */
 function payMedics(): void {
   if (!pay(MEDKIT_PRICE)) return;
   clearAroundBike();

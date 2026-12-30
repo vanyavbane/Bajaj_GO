@@ -93,18 +93,18 @@ function SeasonPassView({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Card className="grid gap-4 p-4 sm:grid-cols-[1fr_minmax(220px,300px)] sm:items-center sm:p-5">
+      <Card className="grid gap-4 p-5 sm:grid-cols-[1fr_minmax(220px,300px)] sm:items-center">
         <div className="flex flex-col gap-2.5">
-          <p className="m-0 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">{t('seasonDistance')}</p>
+          <p className="m-0 text-xs font-medium text-muted-foreground">{t('seasonDistance')}</p>
           <div className="flex items-baseline gap-2">
-            <b className="font-mono text-4xl font-bold leading-none text-foreground">{data.level}</b>
+            <b className="font-mono text-4xl font-semibold leading-none tabular-nums text-foreground">{data.level}</b>
             <span className="text-sm text-muted-foreground">{t('seasonOf', { n: SEASON_PASS_LEVELS })}</span>
           </div>
-          <p className="m-0 font-mono text-sm font-semibold text-primary">{nextText}</p>
+          <p className="m-0 font-mono text-sm font-medium tabular-nums text-foreground">{nextText}</p>
           <div className="flex items-center gap-2.5">
-            <span className="w-7 font-mono text-xs font-bold text-muted-foreground">{leftLabel}</span>
+            <span className="w-7 font-mono text-xs font-medium text-muted-foreground">{leftLabel}</span>
             <Progress value={data.progressPct} tone="signal" ariaLabel={t('seasonProgressAria')} />
-            <span className="w-8 text-right font-mono text-xs font-bold text-muted-foreground">{rightLabel}</span>
+            <span className="w-8 text-right font-mono text-xs font-medium text-muted-foreground">{rightLabel}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-muted-foreground">
             <span>
@@ -170,7 +170,7 @@ function SeasonPassView({ onBack }: { onBack: () => void }) {
               )}
             >
               <header className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="font-mono text-xs font-medium text-muted-foreground">
                   {t('levelN', { n: reward.level })}
                 </span>
                 <Badge variant={claimable ? 'warn' : claimed ? 'good' : 'default'}>{status}</Badge>

@@ -49,12 +49,6 @@ export const WEAR_LABELS: Record<WearPart, Key> = {
   plugs: 'wearPlugs',
   filter: 'wearFilter',
 };
-export const WEAR_ICONS: Record<WearPart, string> = {
-  pads: 'stop-circle',
-  oil: 'droplet',
-  plugs: 'lightning-charge',
-  filter: 'funnel',
-};
 export const SERVICE_BASE_PRICE: Record<WearPart, number> = { pads: 200, oil: 300, plugs: 250, filter: 200 };
 
 /** Универсальные ремонтные запчасти: стоимость одной операции в гараже. */
