@@ -74,6 +74,22 @@ function material(color: number): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
 }
 
+/** Неровная низкополигональная поверхность для непрерывного дальнего грунта. */
+function groundGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(1, 1, 8, 4);
+  geometry.rotateX(-Math.PI / 2);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    const wave = Math.sin(x * 13.7 + z * 8.1) * Math.cos(z * 17.3 - x * 4.9);
+    position.setY(i, wave * 0.018);
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function biomeWeight(mix: { from: number; to: number; t: number }, index: number): number {
   const weight = (mix.from === index ? 1 - mix.t : 0) + (mix.to === index ? mix.t : 0);
   return smooth01((weight - 0.025) / 0.42);
@@ -89,6 +105,16 @@ export function initBackgroundWorld(): void {
   const conifer = new THREE.ConeGeometry(1, 1, 6, 1);
   const massif = ridgeGeometry();
   const snow = new THREE.ConeGeometry(0.52, 1, 5, 1);
+  const ground = groundGeometry();
+  const groundMat = (color: number) =>
+    new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, fog: true });
+
+  // Большие панели перекрываются на 2 м: издалека это единый грунт, а не островки.
+  defineKind('bg:groundCity', ground, groundMat(0x65645f), { max: 900, view: CFG.VIEW });
+  defineKind('bg:groundField', ground, groundMat(0x68764a), { max: 900, view: CFG.VIEW });
+  defineKind('bg:groundForest', ground, groundMat(0x38553a), { max: 900, view: CFG.VIEW });
+  defineKind('bg:groundMountain', ground, groundMat(0x5b625e), { max: 900, view: CFG.VIEW });
+  defineKind('bg:groundBank', ground, groundMat(0x77766b), { max: 420, view: CFG.VIEW });
 
   defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW });
   defineKind('bg:cityBlockWarm', block, material(0x746c68), { max: 650, view: CFG.VIEW });
@@ -131,6 +157,24 @@ export function initBackgroundWorld(): void {
       return true;
     };
 
+    const addGround = (
+      kind: string,
+      s: number,
+      side: -1 | 1,
+      depth: number,
+      width: number,
+      length: number,
+      yaw = 0
+    ): boolean => {
+      const flank = rp.flank(s, side, depth, width * 0.5 + 0.5, length * 0.5 + 0.5);
+      if (!flank) return false;
+      rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat) + 0.015, yaw);
+      dummy.scale.set(width, 1, length);
+      dummy.updateMatrix();
+      put(kind, matrix.copy(dummy.matrix));
+      return true;
+    };
+
     const len = to - from;
     const steps = Math.ceil(len / 10);
     for (let i = 0; i < steps; i++) {
@@ -147,8 +191,25 @@ export function initBackgroundWorld(): void {
       for (const side of [-1, 1] as const) {
         const chance = (salt: number): number => rp.rand(s, side * salt);
 
+        // Единый слой земли под дальним миром. Центр на 70 м, края — примерно 45–95 м.
+        // Водная сторона набережной намеренно остаётся открытой.
+        if (embankment < 0.2 || side < 0) {
+          const groundKind = city > 0.2
+            ? 'bg:groundCity'
+            : mountain > 0.2
+              ? 'bg:groundMountain'
+              : forest > 0.2
+                ? 'bg:groundForest'
+                : field > 0.2
+                  ? 'bg:groundField'
+                  : 'bg:groundBank';
+          if (i % 2 === 0) {
+            addGround(groundKind, s, side, 70 + rng() * 3, 50, 18, (rng() - 0.5) * 0.035);
+          }
+        }
+
         // ГОРОД: за первым рядом домов появляется второй квартал, а за ним — силуэт центра.
-        if (city > 0.02 && i % 3 === 0 && chance(101) < city * 0.94) {
+        if (city > 0.02 && i % 2 === 0 && chance(101) < city * 0.98) {
           const depth = 46 + rng() * 40;
           const h = (13 + rng() * 23) * (0.72 + city * 0.28);
           const w = 10 + rng() * 11;
@@ -163,14 +224,14 @@ export function initBackgroundWorld(): void {
             (rng() - 0.5) * 0.18
           );
         }
-        if (city > 0.18 && i % 9 === 0 && chance(103) < city * 0.9) {
+        if (city > 0.18 && i % 6 === 0 && chance(103) < city * 0.92) {
           const depth = 100 + rng() * 48;
           const h = 38 + rng() * 42;
           add('bg:cityTower', s, side, depth, 15 + rng() * 10, h, 14 + rng() * 8, (rng() - 0.5) * 0.12);
         }
 
         // МКАД: широкие склады и логистические корпуса, за ними — офисные башни.
-        if (rp.mkad(s) > 0.03 && i % 4 === 0 && chance(107) < rp.mkad(s) * 0.96) {
+        if (rp.mkad(s) > 0.03 && i % 2 === 0 && chance(107) < rp.mkad(s) * 0.98) {
           const depth = 48 + rng() * 44;
           add(
             'bg:mkadWarehouse',
@@ -183,26 +244,26 @@ export function initBackgroundWorld(): void {
             (rng() - 0.5) * 0.08
           );
         }
-        if (rp.mkad(s) > 0.16 && i % 10 === 0 && chance(109) < rp.mkad(s) * 0.82) {
+        if (rp.mkad(s) > 0.16 && i % 6 === 0 && chance(109) < rp.mkad(s) * 0.88) {
           const depth = 108 + rng() * 42;
           add('bg:mkadTower', s, side, depth, 18 + rng() * 12, 28 + rng() * 30, 16 + rng() * 12, (rng() - 0.5) * 0.1);
         }
 
         // ПОЛЯ: дальние холмы и лесополосы разрывают плоский горизонт.
-        if (field > 0.03 && i % 7 === 0 && chance(113) < field * 0.9) {
+        if (field > 0.03 && i % 5 === 0 && chance(113) < field * 0.96) {
           const depth = 82 + rng() * 58;
           const w = 20 + rng() * 16;
           const h = 3.5 + rng() * 4;
           add('bg:fieldHill', s, side, depth, w, h, 24 + rng() * 18, rng() * Math.PI, h * 0.5);
         }
-        if (field > 0.03 && i % 2 === 0 && chance(127) < field * 0.78) {
+        if (field > 0.03 && i % 1 === 0 && chance(127) < field * 0.88) {
           const depth = 48 + rng() * 78;
           const h = 8 + rng() * 9;
           add('bg:fieldTrees', s, side, depth, 3.5 + rng() * 3, h, 3.5 + rng() * 3, rng() * Math.PI);
         }
 
         // ЛЕС: второй и третий ярус крон за существующей лесной стеной.
-        if (forest > 0.02 && chance(131) < forest * 0.94) {
+        if (forest > 0.02 && chance(131) < forest * 0.98) {
           const depth = 76 + rng() * 72;
           const h = 4.5 + rng() * 6.5;
           const broad = rng() < 0.48;
@@ -217,10 +278,25 @@ export function initBackgroundWorld(): void {
             rng() * Math.PI,
             broad ? h * 0.5 : 0
           );
+          if (chance(133) < forest * 0.72) {
+            const secondDepth = 58 + rng() * 32;
+            const secondHeight = 5 + rng() * 7;
+            add(
+              rng() < 0.5 ? 'bg:forestBroad' : 'bg:forestConifer',
+              s + (rng() - 0.5) * 6,
+              side,
+              secondDepth,
+              4 + rng() * 4,
+              secondHeight,
+              4 + rng() * 4,
+              rng() * Math.PI,
+              secondHeight * 0.45
+            );
+          }
         }
 
         // ГОРЫ: несколько дальних скальных гряд разной высоты, часть вершин заснежена.
-        if (mountain > 0.02 && i % 4 === 0 && chance(137) < mountain * 0.96) {
+        if (mountain > 0.02 && i % 3 === 0 && chance(137) < mountain * 0.98) {
           const depth = 58 + rng() * 66;
           const h = 42 + rng() * 66;
           const w = 34 + rng() * 42;
@@ -228,6 +304,19 @@ export function initBackgroundWorld(): void {
           const dark = rng() < 0.38;
           const kind = dark ? 'bg:mountainDark' : 'bg:mountainMassif';
           if (add(kind, s, side, depth, w, h, d, (rng() - 0.5) * 0.25)) {
+            // Нижние отдельные скальные выходы связывают большие массивы с землёй.
+            if (chance(139) < 0.82) {
+              add(
+                dark ? 'bg:mountainDark' : 'bg:mountainMassif',
+                s + 5 + rng() * 5,
+                side,
+                48 + rng() * 28,
+                13 + rng() * 15,
+                16 + rng() * 24,
+                12 + rng() * 15,
+                (rng() - 0.5) * 0.3
+              );
+            }
             if (h > 78 && rng() < 0.42) {
               add('bg:mountainSnow', s, side, depth + 0.4, w * 0.2, h * 0.22, d * 0.2, 0, h * 0.76);
             }
