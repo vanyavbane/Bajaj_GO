@@ -368,7 +368,7 @@ export function initEmbankmentDecor(): void {
     new THREE.MeshLambertMaterial({ map: waterTex, color: 0x2a5a8a, transparent: true, opacity: 0.94 }),
     { max: 300, view: FAR_VIEW_M }
   );
-  defineKind('emb:cobble', plane, G.M.sidewalk, { max: 300 });
+  defineKind('emb:cobble', plane, G.M.quayPaving, { max: 300 });
 
   decorBuilders.push(buildEmbankment);
 }
