@@ -47,11 +47,15 @@ function mat(color: number, opacity = 1, extra: THREE.MeshLambertMaterialParamet
 
 function buildMats() {
   const joint = mat(0x161c22, 0.85);
-  const steel = mat(0x6b7882);
-  const steelDark = mat(0x3a4650);
+  const steel = G.M.bridgeSteel.clone() as THREE.MeshStandardMaterial;
+  steel.transparent = true;
+  const steelDark = steel.clone();
+  steelDark.color.set(0x303b47);
   const concrete = mat(0x9aa5ab);
-  const rail = mat(0xcbd5db);
-  const cable = mat(0x9aa8b2);
+  const rail = steel.clone();
+  rail.color.set(0x9aa8b2);
+  const cable = steel.clone();
+  cable.color.set(0x9aa8b2);
   const bank = mat(0x37464b, 0.9);
   return {
     joint,
