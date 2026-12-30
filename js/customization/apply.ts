@@ -21,9 +21,10 @@ export interface PlayerHeadlight {
   intensity: number;
   reach: number;
   beamColor: number;
+  pattern: 'standard' | 'biled';
 }
 
-export let playerHeadlight: PlayerHeadlight = { glow: 1, intensity: 1, reach: 1, beamColor: 0xfff6d6 };
+export let playerHeadlight: PlayerHeadlight = { glow: 1, intensity: 1, reach: 1, beamColor: 0xfff6d6, pattern: 'standard' };
 
 /** Дым из трубы игрока; null — чистый выхлоп. */
 export interface PlayerSmoke {
@@ -50,6 +51,7 @@ function dressBike(bikeId: string, look: Readonly<BikeCustomization>): void {
     intensity: lamp.intensity,
     reach: 1 + (lamp.intensity - 1) * 0.5,
     beamColor: lamp.color,
+    pattern: lamp.beamPattern ?? 'standard',
   };
   setTireMap(getTreadTexture(tireOption(look.tires).tread));
   const pipe = exhaustOption(look.exhaust);
@@ -68,7 +70,7 @@ function dressBike(bikeId: string, look: Readonly<BikeCustomization>): void {
 function undress(): void {
   G.M.headlightMat.color.setHex(0xfff8e1);
   G.M.headlightMat.emissive.setHex(0xfff4d6);
-  playerHeadlight = { glow: 1, intensity: 1, reach: 1, beamColor: 0xfff6d6 };
+  playerHeadlight = { glow: 1, intensity: 1, reach: 1, beamColor: 0xfff6d6, pattern: 'standard' };
   setTireMap(null);
   playerSmoke = null;
   syncStickerGroup(playerStickers, [], G.selectedBikeId);
