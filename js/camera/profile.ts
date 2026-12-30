@@ -50,7 +50,8 @@ export function applyCamProfileToCamera(bike: BikeStats): void {
   const profile = getCamProfile(bike.id);
   const seat = resolveVehicleProfile(bike);
   riderPivot.position.set(0, seat.seatHeightM, seat.seatForwardM);
-  G.camera.position.set(0, profile.height + G.accelPitchOffset * 0.35, 0);
+  const seatX = bike.id.startsWith('qute') ? -0.42 : 0;
+  G.camera.position.set(seatX, profile.height + G.accelPitchOffset * 0.35, 0);
   G.camera.fov = profile.fov;
   G.camera.aspect = innerWidth / innerHeight;
   G.camera.updateProjectionMatrix();

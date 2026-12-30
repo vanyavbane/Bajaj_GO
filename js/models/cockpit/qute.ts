@@ -137,7 +137,9 @@ export function buildQuteCockpit(): THREE.Mesh {
     for (let r = 0; r < 3; r++) addBox(pedal, w * 0.7, 0.012, 0.01, M.metalDark, 0, 0.17 + r * 0.04, 0.056, 0.42);
   }
 
-  put(q, plane(0.52, 0.23), new THREE.MeshBasicMaterial({ map: dashTex }), 0, -0.295, -0.845, -0.22);
+  // Экран на передней плоскости центрального блока: не утапливаем его в корпус.
+  // Размер уменьшен вдвое относительно исходной панели.
+  put(q, plane(0.26, 0.115), new THREE.MeshBasicMaterial({ map: dashTex }), 0, -0.295, -1.207, -0.22);
 
   addBoxes(neon, [
     [1.36, 0.022, 0.025, M.neonCyan, 0, -0.27, -0.74],
