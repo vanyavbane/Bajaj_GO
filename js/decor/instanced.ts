@@ -75,11 +75,11 @@ export function instanceSink(): { out: Map<string, number[]>; put: (kind: string
 export function refreshInstances(chunks: ChunkInstances[]): void {
   const density = decorDensityFactor || 1;
   const far = drawDistanceMeters || Infinity;
-  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
+  // Порядок важен при заполнении ограниченного пула: ближние экземпляры должны выигрывать.
+  const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
+  const next = nearest.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
   if (next === key) return;
   key = next;
-  // Мест в пуле на слабых настройках меньше: не хватить должно дальним кускам, а не тем, что у дороги.
-  const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
   for (const [name, kind] of kinds) {
     const arr = kind.mesh.instanceMatrix.array;
     const max = Math.max(1, Math.floor(kind.max * density));
@@ -91,7 +91,12 @@ export function refreshInstances(chunks: ChunkInstances[]): void {
       if (!list) continue;
       const count = Math.min(list.length / 16, max - n);
       if (count <= 0) break;
-      arr.set(count * 16 === list.length ? list : list.slice(0, count * 16), n * 16);
+      const offset = n * 16;
+      if (count * 16 === list.length) arr.set(list, offset);
+      else {
+        const length = count * 16;
+        for (let i = 0; i < length; i++) arr[offset + i] = list[i] ?? 0;
+      }
       n += count;
     }
     kind.mesh.count = n;
