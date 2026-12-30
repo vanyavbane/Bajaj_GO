@@ -169,6 +169,8 @@ export function initBackgroundWorld(): void {
       const flank = rp.flank(s, side, depth, width * 0.5 + 0.5, length * 0.5 + 0.5);
       if (!flank) return false;
       rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat) + 0.015, yaw);
+      // Плоскость повторяет общий уклон откоса: с обеих сторон земля уходит от дороги вниз.
+      dummy.rotateZ(-side * 0.07);
       dummy.scale.set(width, 1, length);
       dummy.updateMatrix();
       put(kind, matrix.copy(dummy.matrix));
@@ -256,7 +258,7 @@ export function initBackgroundWorld(): void {
           const h = 3.5 + rng() * 4;
           add('bg:fieldHill', s, side, depth, w, h, 24 + rng() * 18, rng() * Math.PI, h * 0.5);
         }
-        if (field > 0.03 && i % 1 === 0 && chance(127) < field * 0.88) {
+        if (field > 0.03 && chance(127) < field * 0.88) {
           const depth = 48 + rng() * 78;
           const h = 8 + rng() * 9;
           add('bg:fieldTrees', s, side, depth, 3.5 + rng() * 3, h, 3.5 + rng() * 3, rng() * Math.PI);
