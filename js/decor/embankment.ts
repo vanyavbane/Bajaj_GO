@@ -323,8 +323,6 @@ export function initEmbankmentDecor(): void {
 
   waterTex = waterTexture('#1d3a5c', '150,200,240', 6, 6);
 
-
-
   /* ---------- Материалы и виды экземпляров ---------- */
   const M = (color: number, extra?: THREE.MeshLambertMaterialParameters) =>
     new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: true, ...extra });
