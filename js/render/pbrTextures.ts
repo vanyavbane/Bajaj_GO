@@ -58,7 +58,7 @@ export function applyPbrMaps(
 ): void {
   const loader = new THREE.TextureLoader();
   const repeat = options.repeat ?? 1;
-  const anisotropy = Math.min(8, 8);
+  const anisotropy = 4;
   const load = (url: string, color = false, assign: (texture: THREE.Texture) => void): void => {
     loader.load(
       url,
