@@ -15,6 +15,7 @@ import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import { hash01, type roadPlace } from './place.js';
 import { makeRandom } from '../engine/random.js';
+import { applyDiffuseMap } from '../render/pbrTextures.js';
 
 type RoadPlace = ReturnType<typeof roadPlace>;
 type PutFn = (
@@ -78,9 +79,11 @@ export function initMountainDecor(): void {
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
   defineKind('mtn:broadTrunk', trunkGeo, lambert(0x5a4630), { castShadow: true, max: 400 });
-  defineKind('mtn:broadCrown', bushGeo, lambert(0x4c8a40), { castShadow: true, max: 600 });
-  defineKind('mtn:bush', bushGeo, lambert(0x3f7440), { max: 1200 });
-  defineKind('mtn:bushLight', bushGeo, lambert(0x6f9a55), { max: 1400 });
+  const leafMat = lambert(0xffffff);
+  applyDiffuseMap(leafMat, new URL('../../assets/textures/forest_leaves/forest_leaves_02_diffuse_1k.jpg', import.meta.url).href, 2);
+  defineKind('mtn:broadCrown', bushGeo, leafMat, { castShadow: true, max: 600 });
+  defineKind('mtn:bush', bushGeo, leafMat, { max: 1200 });
+  defineKind('mtn:bushLight', bushGeo, leafMat, { max: 1400 });
   defineKind('mtn:grass', bushGeo, lambert(0x4a7a3a), { max: 1000 });
   defineKind('mtn:grassDry', bushGeo, lambert(0x9a9450), { max: 1000 });
   for (const [name, color] of CAR_BODIES) defineKind(name, rockGeo, lambert(color), { max: 260 });
