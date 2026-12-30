@@ -244,11 +244,15 @@ export function initScene(): void {
   // Подменяем процедурную заглушку на PBR-карты по мере их загрузки.
   // Normal OpenGL (nor_gl) используется без инверсии зелёного канала.
   const roadMaterial = G.M.road;
-  loadAsphaltMap('asphalt_02_diff_2k.jpg', (texture) => {
-    roadMaterial.map = texture as THREE.Texture;
-    roadMaterial.needsUpdate = true;
-    asphaltMap.dispose();
-  }, true);
+  loadAsphaltMap(
+    'asphalt_02_diff_2k.jpg',
+    (texture) => {
+      roadMaterial.map = texture as THREE.Texture;
+      roadMaterial.needsUpdate = true;
+      asphaltMap.dispose();
+    },
+    true
+  );
   loadAsphaltMap('asphalt_02_nor_gl_2k.png', (texture) => {
     roadMaterial.normalMap = texture as THREE.Texture;
     roadMaterial.normalScale.set(0.65, 0.65);
