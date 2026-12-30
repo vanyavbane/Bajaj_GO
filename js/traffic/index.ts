@@ -49,7 +49,14 @@ import { considerExit, considerMerge, holdForRepair, laneFree, settleCarLane } f
 import { initTrafficExhaust } from './exhaust.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { stepKnockedOver } from './knock.js';
-import { clearOncomingBlinker, poseDoor, setHeadGlow, setOncomingBlinker, showDetail } from './look.js';
+import {
+  clearOncomingBlinker,
+  poseDoor,
+  setHeadGlow,
+  setOncomingBlinker,
+  showDetail,
+  updateCrazyVisual,
+} from './look.js';
 import { stepMotoCrash } from './motoCrash.js';
 import { placeCar } from './place.js';
 import { keepForBiome } from './recycle.js';
@@ -58,22 +65,30 @@ import { hide, lanesOf } from './spawn.js';
 
 export let draftTarget = 0;
 
-/** Ближайшие встречные, которым включено моргание в этом кадре. */
-function flashersOf(playerOnOncoming: boolean): Set<TrafficCar> {
-  const chosen = new Set<TrafficCar>();
-  if (!playerOnOncoming) return chosen;
-  const found: Array<{ car: TrafficCar; ahead: number }> = [];
-  for (const car of G.trafficPool) {
+const flashersSet = new Set<TrafficCar>();
+const flashersBuf: Array<{ car: TrafficCar; ahead: number }> = [];
+
+function isTwoWheeler(type: string): boolean {
+  return isTrafficMoto(type) || isTrafficScooter(type);
+}
+
+/** Ближайшие встречные, которым включено моргание в этом кадре (без покадровых аллокаций). */
+function flashersOf(playerOnOncoming: boolean): ReadonlySet<TrafficCar> {
+  flashersSet.clear();
+  if (!playerOnOncoming) return flashersSet;
+  flashersBuf.length = 0;
+  for (let i = 0; i < G.trafficPool.length; i++) {
+    const car = G.trafficPool[i];
     if (!car.active || car.s == null || car.motoCrash || car.scooterCrash || isKnockedOver(car.oncoming)) continue;
-    const lane = lanesOf(car)[car.laneIdx];
-    if (!lane || lane.direction !== 'against' || Math.cos(car.heading) >= 0) continue;
+    if (Math.cos(car.heading) >= 0) continue;
     const ahead = car.s - G.playerS;
     if (!inFlashRange(ahead)) continue;
-    found.push({ car, ahead });
+    flashersBuf.push({ car, ahead });
   }
-  found.sort((a, b) => a.ahead - b.ahead);
-  for (const entry of found.slice(0, ONCOMING_PARAMS.maxFlashers)) chosen.add(entry.car);
-  return chosen;
+  flashersBuf.sort((a, b) => a.ahead - b.ahead);
+  const count = Math.min(flashersBuf.length, ONCOMING_PARAMS.maxFlashers);
+  for (let i = 0; i < count; i++) flashersSet.add(flashersBuf[i].car);
+  return flashersSet;
 }
 
 /** Один бросок 2% за жизнь машины, в момент входа в зону реакции: уйти от байка в сторону. */
@@ -118,15 +133,13 @@ function isHeavyTraffic(type: string): boolean {
 }
 
 function trafficRampMul(car: TrafficCar): number {
-  if (isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
+  if (isTwoWheeler(car.model.type)) return TRAFFIC_RAMP.MOTO_LAUNCH_MUL;
   if (isHeavyTraffic(car.model.type)) return TRAFFIC_RAMP.HEAVY_LAUNCH_MUL;
   return TRAFFIC_RAMP.CAR_LAUNCH_MUL;
 }
 
 function trafficRampMass(car: TrafficCar): number {
-  return isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)
-    ? TRAFFIC_RAMP.MOTO_MASS_FACTOR
-    : TRAFFIC_RAMP.CAR_MASS_FACTOR;
+  return isTwoWheeler(car.model.type) ? TRAFFIC_RAMP.MOTO_MASS_FACTOR : TRAFFIC_RAMP.CAR_MASS_FACTOR;
 }
 
 /** Упрощённый прыжок трафика на трамплине: взлёт по скорости, баллистика, потолок тоннеля и посадка. */
@@ -140,6 +153,7 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
     return;
   }
 
+  const twoWheel = isTwoWheeler(car.model.type);
   if (car.rampAir) {
     car.rampVy -= GRAVITY * dt;
     car.rampHeight += car.rampVy * dt;
@@ -150,9 +164,8 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
         if (car.rampVy > 0) car.rampVy = -car.rampVy * 0.25;
       }
     }
-    const moto = isTrafficMoto(car.model.type);
-    const targetPitch = moto ? Math.max(-0.18, Math.min(0.22, car.rampVy * 0.012)) : 0;
-    car.rampPitch += (targetPitch - car.rampPitch) * Math.min(1, dt * (moto ? 4 : 8));
+    const targetPitch = twoWheel ? Math.max(-0.18, Math.min(0.22, car.rampVy * 0.012)) : 0;
+    car.rampPitch += (targetPitch - car.rampPitch) * Math.min(1, dt * (twoWheel ? 4 : 8));
     if (car.rampHeight <= 0) {
       car.rampAir = false;
       car.rampHeight = 0;
@@ -190,12 +203,12 @@ function stepTrafficRamp(car: TrafficCar, prevS: number | null, dt: number): voi
     car.rampAir = true;
     car.rampHeight = surface + 0.05;
     car.rampVy = jumpLaunchVy(car.speedKmh, launchPitch, trafficRampMass(car)) * trafficRampMul(car);
-    car.rampPitch = isTrafficMoto(car.model.type) ? launchPitch * 0.7 : launchPitch * 0.15;
+    car.rampPitch = twoWheel ? launchPitch * 0.7 : launchPitch * 0.15;
     return;
   }
 
   const targetH = surface;
-  const targetP = surface > 0.05 ? launchPitch * (isTrafficMoto(car.model.type) ? 0.6 : 0.2) : 0;
+  const targetP = surface > 0.05 ? launchPitch * (twoWheel ? 0.6 : 0.2) : 0;
   const k = Math.min(1, dt * (targetH > car.rampHeight ? 10 : 14));
   car.rampHeight += (targetH - car.rampHeight) * k;
   car.rampPitch += (targetP - car.rampPitch) * Math.min(1, dt * 8);
@@ -221,8 +234,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
 
   // Кувыркающуюся машину не трогает обычная логика полос: она уже вне потока.
   const frozen = isKnockedOver(car.oncoming);
-  // Мотоциклы трафика не уступают дальнему свету игрока.
-  if (isTrafficMoto(car.model.type) && car.flashReactTimer > 0) {
+  // Двухколёсные (мото и самокаты) не уступают дальнему свету игрока.
+  if (isTwoWheeler(car.model.type) && car.flashReactTimer > 0) {
     car.flashReactTimer = 0;
     car.model.alertSprite.visible = false;
     if (car.changingLane) {
@@ -230,8 +243,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
       car.targetLaneIdx = car.laneIdx;
     }
   }
-  const signals = () => car.oncoming.phase === 'maneuver' || hazardLights(car.startle);
-  const blinkerWasOn = signals();
+  const blinkerWasOn =
+    car.oncoming.phase === 'maneuver' || hazardLights(car.startle) || (car.crazy && car.changingLane);
   const lanes = lanesOf(car);
   let squeezed = false;
   if (!frozen) {
@@ -250,9 +263,9 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   if (frame.playerOnOncoming && oncoming) reactToWrongWay(car, lanes, ahead);
 
   const prevS = car.s;
-  let went: Cruise | null = { move: 0, maneuverEnded: false, lanes };
+  let went: Cruise | null;
   if (!frozen) went = cruise(car, lanes, flow, squeezed, frame);
-  else if (!stepKnockedOver(car, flow, dt)) went = null;
+  else went = stepKnockedOver(car, flow, dt) ? { move: 0, maneuverEnded: false, lanes } : null;
   if (!went) return 0;
   const tumbling = isKnockedOver(car.oncoming);
   if (!tumbling) stepTrafficRamp(car, prevS, dt);
@@ -263,7 +276,8 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
     car.rampPitch = 0;
   }
 
-  if (signals()) setOncomingBlinker(car, true, now);
+  const blinkerOn = car.oncoming.phase === 'maneuver' || hazardLights(car.startle) || (car.crazy && car.changingLane);
+  if (blinkerOn) setOncomingBlinker(car, true, now);
   else if ((went.maneuverEnded || blinkerWasOn) && car.flashReactTimer <= 0) clearOncomingBlinker(car);
   if (!tumbling) holdForRepair(car, oncoming, went.lanes);
 
@@ -284,17 +298,18 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
       }
     }
   }
-  placeCar(car, flow, dt);
+  placeCar(car, flow, dt, now);
 
   const at = car.model.root.position;
   // Единая метрика LOD: минимум до фокуса (летящего райдера в ДТП) и до активной камеры.
   const dist = lodDistanceTo(at.x, at.z);
   showDetail(car, dist, went.move, flow, odo == null || oncoming || tumbling);
   poseDoor(car);
+  updateCrazyVisual(car, now);
 
-  // Столкновения и слипстрим — только с машинами на маршруте байка.
+  // Столкновения и слипстрим — только с машинами на маршруте байка (2-колёсные не дают мешок).
   if (odo == null || menuDemo || G.ended) return 0;
-  const draft = isTrafficMoto(car.model.type) || oncoming || tumbling ? 0 : draftBehind(car, odo, lat);
+  const draft = isTwoWheeler(car.model.type) || oncoming || tumbling ? 0 : draftBehind(car, odo, lat);
   meetBike(car, odo, lat, oncoming, frame.playerHalfW, dt);
   return draft;
 }
@@ -317,9 +332,11 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
     flashers: flashersOf(playerOnOncoming),
   };
   let best = 0;
-  G.trafficPool.forEach((car, i) => {
+  const pool = G.trafficPool;
+  for (let i = 0; i < pool.length; i++) {
+    const car = pool[i];
     if (keepForBiome(car, i, mask)) best = Math.max(best, stepCar(car, frame));
-  });
+  }
   draftTarget = best;
 }
 

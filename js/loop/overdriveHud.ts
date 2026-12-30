@@ -1,11 +1,11 @@
-/** Полоски перекрута и нагрева в HUD заезда. Числа — engine/ride/overdrive.ts. */
+/** Полоска распердола в HUD заезда. Числа — engine/ride/overdrive.ts. */
 
-import { OVERDRIVE, type OverdriveState, overdriveResourceRates } from '../engine/ride/overdrive.js';
+import { type OverdriveState, overdriveResourceRates } from '../engine/ride/overdrive.js';
 import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 
 const $ = G.$;
-/** Скорость краснеет, когда она выше лимита на столько км/ч. */
+/** Скорость подсвечивается, когда она выше лимита на столько км/ч. */
 const OVER_LIMIT_KMH = 1.5;
 
 function setText(id: string, text: string): void {
@@ -16,28 +16,32 @@ function setText(id: string, text: string): void {
 export function hideOverdriveHud(): void {
   const box = $('overdrive-live');
   box.hidden = true;
-  box.classList.remove('danger', 'cool');
-  $('tp-speed').classList.remove('overdrive');
+  box.classList.remove('max');
+  const speedEl = $('tp-speed');
+  speedEl.classList.remove('overdrive', 'overdrive-max');
 }
 
 export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed: number): void {
-  $('tp-speed').classList.toggle('overdrive', speed > maxSpeed + OVER_LIMIT_KMH);
+  const speedEl = $('tp-speed');
+  const overLimit = speed > maxSpeed + OVER_LIMIT_KMH;
+  speedEl.classList.toggle('overdrive', overLimit && !state.atMax);
+  speedEl.classList.toggle('overdrive-max', overLimit && state.atMax);
 
   const box = $('overdrive-live');
-  const cooling = state.cooldownS > 0;
-  const visible = state.boost >= 0.03 || state.heat >= 0.14 || cooling;
+  const visible = state.boost >= 0.03;
   if (box.hidden !== !visible) box.hidden = !visible;
   if (!visible) return;
 
-  box.classList.toggle('danger', cooling || state.heat >= OVERDRIVE.HEAT_DANGER);
-  box.classList.toggle('cool', cooling);
+  box.classList.toggle('max', state.atMax);
   box.style.setProperty('--boost', `${(state.boost * 100).toFixed(1)}%`);
-  box.style.setProperty('--heat', `${(state.heat * 100).toFixed(1)}%`);
 
   const extra = Math.max(0, Math.round(speed - maxSpeed));
   const { scoreMult } = overdriveResourceRates(state, false);
   const name = t('odName').toUpperCase();
   const running = extra > 0 ? `${name} +${extra} ${t('hudSpeedUnit')} · ×${scoreMult.toFixed(2)}` : name;
-  setText('overdrive-live-text', cooling ? t('odCooling') : running);
-  setText('overdrive-live-heat', `${Math.round(state.heat * 100)}%`);
+  const meta = state.atMax
+    ? `${t('odMax')} · ${state.maxHoldS.toFixed(1)} ${t('unitSec')}`
+    : `${Math.round(state.boost * 100)}%`;
+  setText('overdrive-live-text', running);
+  setText('overdrive-live-meta', meta);
 }

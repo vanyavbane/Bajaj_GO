@@ -3,6 +3,7 @@
 import { clamp } from '../math.ts';
 import { worldMeters } from '../ride/bike.ts';
 import { besideWithLane, type Lane } from '../road/lanes.ts';
+import { crazyLaneChangeSpeed } from './crazy.ts';
 
 export interface TrafficMotion {
   laneIdx: number;
@@ -12,6 +13,7 @@ export interface TrafficMotion {
   changingLane: boolean;
   flashReactTimer: number;
   steerAngle: number;
+  crazy?: boolean;
 }
 
 export interface TrafficStep {
@@ -49,7 +51,8 @@ export function stepTrafficCar(car: TrafficMotion, dt: number, lanes: readonly L
     } else {
       const target = targetLane.offset;
       const diff = target - lateralOffset;
-      lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), 4.2 * dt);
+      const latSpeed = crazyLaneChangeSpeed(!!car.crazy);
+      lateralOffset += Math.sign(diff) * Math.min(Math.abs(diff), latSpeed * dt);
       steerAngle = clamp(diff * 0.25, -0.35, 0.35);
       if (Math.abs(diff) < 0.06) {
         lateralOffset = target;

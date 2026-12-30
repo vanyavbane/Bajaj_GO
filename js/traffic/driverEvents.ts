@@ -21,6 +21,7 @@ function act(car: TrafficCar): void {
     oncoming,
     aheadM: car.s - G.playerS,
     doorSpeedKmh: car.model.door ? car.speedKmh : undefined,
+    crazy: car.crazy,
   });
   if (action === 'none') return;
   say(car, action);

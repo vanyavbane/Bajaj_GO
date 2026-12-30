@@ -64,6 +64,33 @@ function buildVehicleTypes(): TrafficModel[] {
   return base;
 }
 
+/** Гарантирует долю `want` машин из `candidates` в маске биома, не вытесняя защищённые индексы. */
+function ensureQuota(
+  mask: Uint8Array,
+  order: readonly number[],
+  limit: number,
+  candidates: readonly number[],
+  want: number,
+  protectedIndices: ReadonlySet<number>
+): void {
+  const chosen = new Set<number>();
+  for (const idx of candidates) {
+    if (mask[idx] === 1) chosen.add(idx);
+  }
+  for (const idx of candidates) {
+    if (chosen.size >= want) break;
+    if (chosen.has(idx)) continue;
+    for (let k = limit - 1; k >= 0; k--) {
+      const victim = order[k];
+      if (mask[victim] !== 1 || chosen.has(victim) || protectedIndices.has(victim)) continue;
+      mask[victim] = 0;
+      mask[idx] = 1;
+      chosen.add(idx);
+      break;
+    }
+  }
+}
+
 /** Собирает модели, кладёт машины на парковку и считает маски активности по биомам. */
 export function buildFleet(): void {
   const HEAVY_TYPES = new Set<TrafficModel>(['kamaz', 'truck', 'bus']);
@@ -92,6 +119,10 @@ export function buildFleet(): void {
     if (type === 'qashqai') qashqaiIndices.push(i);
     if (type === 'scooter') scooterIndices.push(i);
   }
+  const heavySet = new Set(heavyIndices);
+  const heavyAndMoto = new Set([...heavyIndices, ...motoIndices]);
+  const reservedForQashqai = new Set([...heavyIndices, ...motoIndices, ...scooterIndices]);
+  const reservedForScooter = new Set([...heavyIndices, ...motoIndices, ...qashqaiIndices]);
 
   /* Какие машины пула работают в каждом биоме. Сначала идут предпочтительные
    * типы (грузовики в полях, легковые в лесу), затем остальные — до лимита. */
@@ -108,78 +139,19 @@ export function buildFleet(): void {
     const limit = Math.min(traffic.count, POOL_SIZE);
     for (let k = 0; k < limit; k++) mask[order[k]] = 1;
 
-    // Хотя бы одна тяжёлая машина на дороге в любом биоме.
-    if (limit >= 3 && heavyIndices.length > 0 && !heavyIndices.some((i) => mask[i] === 1)) {
-      for (let k = limit - 1; k >= 0; k--) {
-        const idx = order[k];
-        if (!heavyIndices.includes(idx)) {
-          mask[idx] = 0;
-          break;
-        }
-      }
-      mask[heavyIndices[0]] = 1;
+    if (limit >= 3 && heavyIndices.length > 0) {
+      ensureQuota(mask, order, limit, heavyIndices, 1, heavySet);
     }
-
-    // Хотя бы один мотоцикл в потоке в любом биоме.
-    if (limit >= 5 && motoIndices.length > 0 && !motoIndices.some((i) => mask[i] === 1)) {
-      for (let k = limit - 1; k >= 0; k--) {
-        const idx = order[k];
-        if (!heavyIndices.includes(idx) && !motoIndices.includes(idx)) {
-          mask[idx] = 0;
-          break;
-        }
-      }
-      mask[motoIndices[0]] = 1;
+    if (limit >= 5 && motoIndices.length > 0) {
+      ensureQuota(mask, order, limit, motoIndices, 1, heavyAndMoto);
     }
-
-    // Держим долю Qashqai в активном потоке каждого биома (10–20%), иначе при большом числе
-    // мотоциклов/седанов в pref кроссоверы не попадут в лимит count.
     if (limit >= 4 && qashqaiIndices.length > 0) {
       const want = Math.min(qashqaiIndices.length, Math.max(1, Math.round(limit * TRAFFIC_QASHQAI_SHARE)));
-      const chosen = new Set(qashqaiIndices.filter((i) => mask[i] === 1));
-      for (const idx of qashqaiIndices) {
-        if (chosen.size >= want) break;
-        if (chosen.has(idx)) continue;
-        let replaced = false;
-        for (let k = limit - 1; k >= 0; k--) {
-          const victim = order[k];
-          if (mask[victim] !== 1 || chosen.has(victim)) continue;
-          if (heavyIndices.includes(victim) || motoIndices.includes(victim) || scooterIndices.includes(victim))
-            continue;
-          mask[victim] = 0;
-          replaced = true;
-          break;
-        }
-        if (replaced) {
-          mask[idx] = 1;
-          chosen.add(idx);
-        }
-      }
+      ensureQuota(mask, order, limit, qashqaiIndices, want, reservedForQashqai);
     }
-
-    // Доля самокатов в активном потоке каждого биома (SCOOTER_SPAWN_SHARE),
-    // иначе вне pref они не попадут в лимит count.
     if (limit >= 3 && scooterIndices.length > 0) {
       const want = Math.min(scooterIndices.length, Math.max(1, Math.round(limit * SCOOTER_SPAWN_SHARE)));
-      const chosen = new Set(scooterIndices.filter((i) => mask[i] === 1));
-      for (const idx of scooterIndices) {
-        if (chosen.size >= want) break;
-        if (chosen.has(idx)) continue;
-        let replaced = false;
-        for (let k = limit - 1; k >= 0; k--) {
-          const victim = order[k];
-          if (mask[victim] !== 1 || chosen.has(victim)) continue;
-          if (heavyIndices.includes(victim) || motoIndices.includes(victim) || scooterIndices.includes(victim))
-            continue;
-          mask[victim] = 0;
-          replaced = true;
-          break;
-        }
-        if (replaced) {
-          mask[idx] = 1;
-          chosen.add(idx);
-        }
-      }
+      ensureQuota(mask, order, limit, scooterIndices, want, reservedForScooter);
     }
     activeMask.push(mask);
   }

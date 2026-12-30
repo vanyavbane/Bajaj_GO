@@ -9,6 +9,7 @@ import { goreOf } from '../engine/road/auxLanes.js';
 import { besideWithLane, sameLaneOffset } from '../engine/road/lanes.js';
 import type { RoadLane } from '../engine/road/road.js';
 import { motoLaneIsFaster } from '../engine/traffic/moto.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.d.ts';
@@ -65,8 +66,19 @@ const MERGE_AHEAD_M = 9;
  * туда. Без проверки машина вталкивалась в соседа и ехала сквозь него.
  */
 export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: readonly RoadLane[]): boolean {
-  for (const other of G.trafficPool) {
-    if (other === car || !other.active || other.roadId !== car.roadId) continue;
+  const pool = G.trafficPool;
+  for (let i = 0; i < pool.length; i++) {
+    const other = pool[i];
+    if (
+      other === car ||
+      !other.active ||
+      other.roadId !== car.roadId ||
+      other.motoCrash ||
+      other.scooterCrash ||
+      isKnockedOver(other.oncoming)
+    ) {
+      continue;
+    }
     const there = Math.abs(other.lateralOffset - lane.offset) < 1.6;
     const target = other.changingLane ? lanes[other.targetLaneIdx] : null;
     const heading = target && Math.abs(target.offset - lane.offset) < 0.5;
@@ -76,6 +88,16 @@ export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: reado
     if (ds > -(reach + MERGE_BEHIND_M) && ds < reach + MERGE_AHEAD_M) return false;
   }
   return true;
+}
+
+/** Крайняя правая основная попутная полоса (без вспомогательных), без аллокации массива. */
+function outerWithLane(lanes: readonly RoadLane[]): RoadLane | null {
+  let outer: RoadLane | null = null;
+  for (let i = 0; i < lanes.length; i++) {
+    const lane = lanes[i];
+    if (lane.direction === 'with' && lane.aux == null) outer = lane;
+  }
+  return outer;
 }
 
 /**
@@ -124,10 +146,15 @@ export function tryMotoOvertake(
  */
 export function considerExit(car: TrafficCar, lanes: readonly RoadLane[]): void {
   if (!car.wantsExit || car.changingLane || car.ambulanceYield) return;
-  const aux = lanes.find((lane) => lane.aux === 'decel');
+  let aux: RoadLane | null = null;
+  for (let i = 0; i < lanes.length; i++) {
+    if (lanes[i].aux === 'decel') {
+      aux = lanes[i];
+      break;
+    }
+  }
   if (!aux) return;
-  const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
-  const outer = core[core.length - 1];
+  const outer = outerWithLane(lanes);
   if (!outer || car.laneIdx !== outer.index) return;
   if (goreOf(G.roads.net.get(car.roadId).section(car.roadS))) return;
   if (!laneFree(car, aux, lanes)) return;
@@ -146,8 +173,7 @@ const MERGE_SQUEEZE_M = 40;
 export function considerMerge(car: TrafficCar, lanes: readonly RoadLane[]): boolean {
   const here = lanes[car.laneIdx];
   if (!here || here.aux !== 'accel' || car.changingLane) return false;
-  const core = lanes.filter((lane) => lane.direction === 'with' && lane.aux == null);
-  const outer = core[core.length - 1];
+  const outer = outerWithLane(lanes);
   if (!outer) return false;
   if (laneFree(car, outer, lanes)) {
     car.targetLaneIdx = outer.index;
@@ -165,11 +191,22 @@ export function holdForRepair(car: TrafficCar, oncoming: boolean, lanes: readonl
   const { site } = repair;
   if (!site || oncoming || car.changingLane) return;
   const { roadId, s: pitS, lat } = site.anchor;
-  const inLane = (c: TrafficCar) => c.roadId === roadId && sameLaneOffset(c.lateralOffset, lat);
-  if (!inLane(car) || car.roadS > pitS + 2 || car.roadS < pitS - 80) return;
+  if (car.roadId !== roadId || !sameLaneOffset(car.lateralOffset, lat) || car.roadS > pitS + 2 || car.roadS < pitS - 80)
+    return;
   let rank = 0;
-  for (const other of G.trafficPool) {
-    if (other !== car && other.active && inLane(other) && other.roadS > car.roadS && other.roadS < pitS) rank++;
+  const pool = G.trafficPool;
+  for (let i = 0; i < pool.length; i++) {
+    const other = pool[i];
+    if (
+      other !== car &&
+      other.active &&
+      other.roadId === roadId &&
+      sameLaneOffset(other.lateralOffset, lat) &&
+      other.roadS > car.roadS &&
+      other.roadS < pitS
+    ) {
+      rank++;
+    }
   }
   const stop = repairStopS(pitS, site.length, rank);
   car.repairQueued = true;
@@ -243,16 +280,40 @@ export function leaderOf(
   look = FOLLOW_LOOK_M,
   counts: (other: TrafficCar) => boolean = () => true
 ): { car: TrafficCar; gap: number } | null {
-  const here = { roadId: me.roadId, s: me.roadS, lat: me.lateralOffset };
-  // Встречные едут против дороги, а её узлы ведут только вперёд: их путь — своя дорога.
-  const path = flow > 0 ? G.roads.net.lookAhead(here, look + LONGEST_PAIR_M) : [{ ...here, at: 0 }];
+  const pool = G.trafficPool;
   let best: TrafficCar | null = null;
   let bestGap = look;
-  for (const other of G.trafficPool) {
+
+  // Встречные едут против дороги, их путь — только своя дорога (без аллокации lookAhead).
+  if (flow < 0) {
+    for (let i = 0; i < pool.length; i++) {
+      const other = pool[i];
+      if (other === me || !other.active || other.roadId !== me.roadId || !counts(other)) continue;
+      if (Math.abs(other.lateralOffset - me.lateralOffset) > SAME_LANE_M) continue;
+      const ahead = me.roadS - other.roadS;
+      if (!(ahead > 0)) continue;
+      const gap = ahead - me.model.halfLength - other.model.halfLength;
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = other;
+      }
+    }
+    return best ? { car: best, gap: bestGap } : null;
+  }
+
+  const path = G.roads.net.lookAhead({ roadId: me.roadId, s: me.roadS, lat: me.lateralOffset }, look + LONGEST_PAIR_M);
+  for (let i = 0; i < pool.length; i++) {
+    const other = pool[i];
     if (other === me || !other.active || !counts(other)) continue;
-    const on = path.find((stretch) => stretch.roadId === other.roadId);
+    let on: (typeof path)[number] | null = null;
+    for (let j = 0; j < path.length; j++) {
+      if (path[j].roadId === other.roadId) {
+        on = path[j];
+        break;
+      }
+    }
     if (!on || Math.abs(other.lateralOffset - on.lat) > SAME_LANE_M) continue;
-    const ahead = on.at + (other.roadS - on.s) * flow;
+    const ahead = on.at + (other.roadS - on.s);
     if (!(ahead > 0)) continue;
     const gap = ahead - me.model.halfLength - other.model.halfLength;
     if (gap < bestGap) {

@@ -13,8 +13,8 @@ export interface Achievement {
   title: string;
   description: string;
   icon: string;
-  /** Единица показа: метры, км/ч или штуки. */
-  unit?: 'm' | 'kmh';
+  /** Единица показа: метры, км/ч, секунды или штуки. */
+  unit?: 'm' | 'kmh' | 's';
   /** Порог каждого уровня по возрастанию. Один порог — достижение без уровней: есть или нет. */
   levels: readonly number[];
   value: (stats: PlayerStats) => number;
@@ -194,6 +194,15 @@ const TABLE = [
     icon: '🪞',
     levels: [10, 50, 100, 250, 500],
     value: (s) => s.chirks,
+  },
+  {
+    id: 'overdriveMaster',
+    title: 'На грани разноса',
+    description: 'Непрерывное удержание распердола на максимуме.',
+    icon: '🔥',
+    unit: 's',
+    levels: [5, 12, 25, 45, 75],
+    value: (s) => s.maxOverdriveHoldS,
   },
   {
     id: 'traveler',

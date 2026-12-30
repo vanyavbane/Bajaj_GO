@@ -23,5 +23,6 @@ export const ACHIEVEMENT_KEYS: Record<AchievementId, { title: Key; description: 
   flipper: { title: 'achFlipper', description: 'achFlipperDesc' },
   worm: { title: 'achWorm', description: 'achWormDesc' },
   mirrorWorld: { title: 'achMirrorWorld', description: 'achMirrorWorldDesc' },
+  overdriveMaster: { title: 'achOverdriveMaster', description: 'achOverdriveMasterDesc' },
   traveler: { title: 'achTraveler', description: 'achTravelerDesc' },
 };

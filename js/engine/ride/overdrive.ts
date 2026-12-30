@@ -1,13 +1,13 @@
 /**
  * Распердоливание (перекрут выше лимита скорости). Без Three.js и DOM.
  *
- * Когда байк разогнался к лимиту (>= 85% maxSpeed), ритмичная раскачка рулём
- * влево↔вправо или ритмичные подгазовки постепенно пробивают лимит до +40%.
- * Механика рассчитана на долгую игру: между сериями качков есть пауза удержания
- * (1.5 с), за которую мотор остывает без потери набранной скорости — перегрев
- * наступает, только если жадно спамить без пауз. Выше лимита байк борется с ветром:
- * напор растёт как квадрат скорости, встречный его добавляет, а фура впереди снимает. Цена — усиленный расход
- * топлива, масла и свечей.
+ * Когда байк разогнался к лимиту (>= 86% maxSpeed), ритмичная раскачка рулём
+ * влево↔вправо или ритмичные подгазовки постепенно пробивают лимит до +30%.
+ * Перегрева и отсечки нет: можно упереться в 100% максимум и держать его
+ * сколько угодно. Цена — «разнос» (strain): чем выше перекрут, тем сильнее
+ * руль и раму начинает водить (shimmy), слегка падает держак и растёт расход
+ * топлива, масла и свечей. Выше лимита байк борется с ветром: напор растёт
+ * как квадрат скорости, встречный его добавляет, а фура впереди снимает.
  */
 
 import { clamp } from '../math.ts';
@@ -17,37 +17,36 @@ export const OVERDRIVE = {
   ENGAGE_FRAC: 0.86,
   /** Максимальная прибавка к лимиту скорости (+30%). */
   MAX_BONUS_FRAC: 0.3,
+  /** Порог буста, с которого считается, что байк упёрся в максимум распердола. */
+  MAX_HOLD_FRAC: 0.95,
+  /** С какой доли буста начинается ощутимый «разнос» (биение руля/нестабильность). */
+  STRAIN_START: 0.45,
   /** Ритмичное окно между качками, с: слишком часто или слишком редко не качает. */
   RHYTHM_MIN_S: 0.14,
   RHYTHM_MAX_S: 0.95,
   /** Порог отклонения руля для засчёта качка стороны. */
   STEER_THRESHOLD: 0.25,
-  /** Прирост буста за качок (~8–9 ритмичных качков до пика). */
-  PUMP_BOOST: 0.17,
-  /** Нагрев за один качок (ощутимый риск перегрева при жадной серии). */
-  PUMP_HEAT: 0.09,
-  /** Пауза после качка, после которой мотор начинает остывать, с. */
-  COOL_AFTER_S: 0.85,
+  /** Прирост буста за качок (~6–7 ритмичных качков до максимума). */
+  PUMP_BOOST: 0.2,
   /** Сколько секунд буст держится без спада после качка. */
-  HOLD_GRACE_S: 1.4,
-  /** Плавный спад буста без качков, 1/с — распердол держится дольше. */
-  DECAY_PER_S: 0.07,
-  /** Опасный порог перегрева (вибрация/предупреждение). */
-  HEAT_DANGER: 0.76,
-  /** Блокировка после отсечки/перегрева, с. */
-  COOLDOWN_S: 2.3,
-  /** Мгновенный износ при отсечке/перегреве (эквивалент пройденных метров). */
-  BLOWOUT_OIL_M: 850,
-  BLOWOUT_PLUGS_M: 1300,
+  HOLD_GRACE_S: 1.35,
+  /** Плавный спад буста без качков, 1/с — распердол держится плавно, без обрыва. */
+  DECAY_PER_S: 0.075,
 } as const;
 
 export interface OverdriveState {
-  /** Текущий перекрут выше лимита, 0…1 (1 = +40% к максималке). */
+  /** Текущий перекрут выше лимита, 0…1 (1 = +30% к максималке). */
   boost: number;
-  /** Нагрев двигателя, 0…1 (1 = отсечка/перегрев). */
-  heat: number;
-  /** Оставшаяся блокировка после перегрева, с. */
-  cooldownS: number;
+  /** Нестабильность/«разнос» на высоком перекруте, 0…1 (биение руля, увод, дрожь). */
+  strain: number;
+  /** Детерминированная фаза биения руля, рад. */
+  shimmyPhase: number;
+  /** Мгновенное боковое биение руля от разноса, −1…1. */
+  shimmy: number;
+  /** True, когда буст упёрся в максимум (>= MAX_HOLD_FRAC). */
+  atMax: boolean;
+  /** Сколько секунд подряд байк удерживается в максимуме распердола. */
+  maxHoldS: number;
   /** Последняя сторона качка рулём: −1 лево, 1 право, 0 нет. */
   lastSide: -1 | 0 | 1;
   /** Сколько прошло с последнего засчитанного качка, с. */
@@ -58,8 +57,6 @@ export interface OverdriveState {
   pumps: number;
   /** True только в кадре, когда случился чистый качок. */
   pumped: boolean;
-  /** True только в кадре перегрева (отсечка). */
-  overheated: boolean;
 }
 
 export interface OverdriveInput {
@@ -92,30 +89,32 @@ export interface OverdriveResourceRates {
 export function blankOverdriveState(): OverdriveState {
   return {
     boost: 0,
-    heat: 0,
-    cooldownS: 0,
+    strain: 0,
+    shimmyPhase: 0,
+    shimmy: 0,
+    atMax: false,
+    maxHoldS: 0,
     lastSide: 0,
     sincePumpS: 99,
     prevManualGas: false,
     pumps: 0,
     pumped: false,
-    overheated: false,
   };
 }
 
 /** Множители расхода топлива/деталей и бонус очков от текущего перекрута. */
 export function overdriveResourceRates(
-  state: Pick<OverdriveState, 'boost' | 'heat'>,
+  state: Pick<OverdriveState, 'boost' | 'strain'>,
   brakingAboveLimit: boolean
 ): OverdriveResourceRates {
   const b = clamp(state.boost, 0, 1);
-  const h = clamp(state.heat, 0, 1);
+  const st = clamp(state.strain, 0, 1);
   return {
-    fuel: 1 + 2.0 * b,
+    fuel: 1 + 2.0 * b + 0.4 * st,
     pads: brakingAboveLimit ? 1.85 : 1,
-    oil: 1 + 2.8 * b + 1.4 * h * b,
-    plugs: 1 + 3.6 * b + 1.8 * h * b,
-    scoreMult: 1 + 0.5 * b,
+    oil: 1 + 2.8 * b + 1.2 * st * b,
+    plugs: 1 + 3.6 * b + 1.5 * st * b,
+    scoreMult: 1 + 0.55 * b,
   };
 }
 
@@ -127,23 +126,24 @@ function airPressure(speed: number, maxSpeed: number, headwindMs: number, draft:
 
 export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): OverdriveState {
   const { dt, speed, maxSpeed, steer, manualGas, driveGas, brake, airborne, enabled } = input;
-  const s: OverdriveState = { ...prev, pumped: false, overheated: false, prevManualGas: manualGas };
+  const s: OverdriveState = { ...prev, pumped: false, prevManualGas: manualGas };
 
   if (!enabled || maxSpeed <= 1) {
     s.boost = Math.max(0, s.boost - dt * 2.5);
-    s.heat = Math.max(0, s.heat - dt * 0.45);
-    s.cooldownS = Math.max(0, s.cooldownS - dt);
+    s.strain = Math.max(0, s.strain - dt * 2.2);
+    s.shimmy = 0;
+    s.atMax = false;
+    s.maxHoldS = 0;
     s.pumps = 0;
     s.lastSide = 0;
     return s;
   }
 
   const pressure = airPressure(speed, maxSpeed, input.headwindMs, input.draft);
-  s.cooldownS = Math.max(0, s.cooldownS - dt);
   s.sincePumpS = Math.min(99, s.sincePumpS + dt);
 
   const nearLimit = speed >= maxSpeed * OVERDRIVE.ENGAGE_FRAC;
-  const canPump = nearLimit && driveGas && !brake && !airborne && s.cooldownS <= 0;
+  const canPump = nearLimit && driveGas && !brake && !airborne;
 
   if (canPump) {
     let trigger = false;
@@ -177,43 +177,44 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
       s.pumped = true;
       s.pumps += 1;
       s.sincePumpS = 0;
-      // Бодрый подхват с плавным докрутом до +30%.
-      const gain = (OVERDRIVE.PUMP_BOOST * (1 - 0.38 * s.boost)) / clamp(pressure, 0.8, 1.5);
+      // Бодрый подхват с уверенным докрутом до упора в 1.0 (MAX).
+      const gain = (OVERDRIVE.PUMP_BOOST * (1 - 0.3 * s.boost)) / clamp(pressure, 0.8, 1.45);
       s.boost = clamp(s.boost + gain, 0, 1);
-      s.heat = clamp(s.heat + OVERDRIVE.PUMP_HEAT * (0.7 + 0.65 * s.boost), 0, 1);
     }
   } else if (brake || !nearLimit) {
     s.lastSide = 0;
     s.pumps = 0;
   }
 
-  // Спад перекрута: при торможении сразу, без качков — только после 1.5 с удержания, и плавно.
-  if (brake || !driveGas || s.cooldownS > 0) {
+  // Спад перекрута: при торможении сразу, без качков — только после паузы удержания, и плавно.
+  if (brake || !driveGas) {
     s.boost = Math.max(0, s.boost - dt * (brake ? 2.2 : 0.7));
   } else if (s.sincePumpS > OVERDRIVE.HOLD_GRACE_S) {
     s.boost = Math.max(0, s.boost - dt * OVERDRIVE.DECAY_PER_S * pressure);
     if (s.boost <= 0.01) s.pumps = 0;
   }
 
-  // Нагрев и охлаждение: при активной раскачке и высоком перекруте (>65%) мотор
-  // быстро перегревается; чтобы остудить, нужно реально дать передышку или притормозить.
-  const activelyPumping = s.boost > 0.08 && s.sincePumpS < OVERDRIVE.COOL_AFTER_S && s.cooldownS <= 0 && !brake;
-  if (activelyPumping) {
-    s.heat = clamp(s.heat + (0.035 + 0.12 * s.boost * s.boost) * dt, 0, 1);
-  } else if (s.boost > 0.72 && s.cooldownS <= 0 && !brake) {
-    s.heat = clamp(s.heat + 0.032 * s.boost * dt, 0, 1);
-  } else {
-    const coolRate = brake ? 0.46 : s.cooldownS > 0 ? 0.42 : 0.21;
-    s.heat = Math.max(0, s.heat - coolRate * dt);
-  }
+  // Упор в максимум и таймер непрерывного удержания (для цвета карточки и достижения).
+  s.atMax = s.boost >= OVERDRIVE.MAX_HOLD_FRAC && driveGas && !brake && !airborne;
+  s.maxHoldS = s.atMax ? s.maxHoldS + dt : 0;
 
-  // Перегрев → отсечка!
-  if (s.heat >= 1 && s.cooldownS <= 0) {
-    s.overheated = true;
-    s.boost = 0;
-    s.pumps = 0;
-    s.lastSide = 0;
-    s.cooldownS = OVERDRIVE.COOLDOWN_S;
+  // «Разнос» (strain): нарастает на высоком бусте и на максимуме, но никогда не отключает байк.
+  const targetStrain =
+    brake || !driveGas
+      ? 0
+      : clamp((s.boost - OVERDRIVE.STRAIN_START) / (1 - OVERDRIVE.STRAIN_START), 0, 1) *
+        (0.75 + 0.25 * clamp(s.maxHoldS / 6, 0, 1));
+  const rate = targetStrain > s.strain ? 1.4 : 2.6;
+  s.strain = clamp(s.strain + (targetStrain - s.strain) * Math.min(1, dt * rate), 0, 1);
+
+  // Живое непериодичное биение руля: неудобно, требует подлавливать траекторию, но не выкидывает.
+  if (s.strain > 0.02 && !airborne) {
+    const freq = 9 + 7 * s.strain;
+    s.shimmyPhase = (s.shimmyPhase + dt * freq) % (Math.PI * 200);
+    const wave = 0.62 * Math.sin(s.shimmyPhase) + 0.38 * Math.sin(s.shimmyPhase * 2.37 + 0.9);
+    s.shimmy = clamp(wave * s.strain, -1, 1);
+  } else {
+    s.shimmy = 0;
   }
 
   return s;

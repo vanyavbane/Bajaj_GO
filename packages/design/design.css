@@ -83,6 +83,10 @@ wa-icon {
   --bf-signal: #f59e0b;
   --bf-signal-dim: rgba(245, 158, 11, 0.12);
   --bf-signal-line: rgba(245, 158, 11, 0.34);
+  --bf-overdrive-max: #c084fc;
+  --bf-overdrive-max-bg: rgba(34, 18, 54, 0.92);
+  --bf-overdrive-max-dim: rgba(192, 132, 252, 0.22);
+  --bf-overdrive-max-line: rgba(192, 132, 252, 0.72);
   --bf-danger: #ef4444;
   --bf-ok: #22c55e;
   --bf-text: #fafafa;

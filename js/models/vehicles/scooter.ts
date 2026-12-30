@@ -48,14 +48,14 @@ export function buildTrafficScooter(kit: VehicleKit): ScooterBuildResult {
   hiDetail.add(scooter.scooterGroup);
 
   // Райдер живёт отдельно от кузовной склейки: его выбрасывают из седла при
-  // аварии (traffic/motoCrash.ts), поэтому он прямой ребёнок hiDetail и
-  // склеивается сам в себя.
+  // аварии (traffic/scooterRagdoll.ts). Суставы riderNodes сохраняем в keep,
+  // чтобы процедурная анимация конечностей в полёте реально работала.
   const riderSeatPos = new THREE.Vector3(0, DECK_TOP, 0.06);
   const riderSeatQuat = new THREE.Quaternion();
   hiDetail.add(scooter.riderGroup);
   scooter.riderGroup.position.copy(riderSeatPos);
   scooter.riderGroup.quaternion.copy(riderSeatQuat);
-  mergeStatic(scooter.riderGroup, { palette: 'all' });
+  mergeStatic(scooter.riderGroup, { keep: Object.values(scooter.riderNodes), palette: 'all' });
 
   // Колёса крутятся по x, колонка с рулём поворачивается по y при перестроении.
   for (const wheel of scooter.wheels) wheels.push(wheel);
@@ -69,14 +69,14 @@ export function buildTrafficScooter(kit: VehicleKit): ScooterBuildResult {
   addHeadGlow(hiDetail, 0, 0.97, FRONT_Z - 0.1, 0.5);
   for (const s of [-1, 1]) addBlinker(hiDetail, blinkers, s * 0.1, 0.26, REAR_Z + 0.09, 0.05, 0.05);
 
-  // Дальний LOD: узкий силуэт самоката и райдера, одна фара и один стоп.
+  // Дальний LOD: узкий силуэт самоката и райдера, одна фара и один стоп
+  // (склейку loDetail выполняет createVehicleModel в models/vehicles/index.ts).
   b(loDetail, 0.26, 0.16, 0.82, G.M.mattePlastic, 0, 0.13, 0.02);
   b(loDetail, 0.06, 0.86, 0.06, G.M.metalDark, 0, 0.55, FRONT_Z + 0.12);
   b(loDetail, 0.34, 0.6, 0.24, G.M.mattePlastic, 0, 1.12, 0.08);
   b(loDetail, 0.22, 0.26, 0.26, G.M.metalDark, 0, 1.6, 0.04);
   b(loDetail, 0.16, 0.05, 0.04, headMat, 0, 0.95, FRONT_Z - 0.06);
   b(loDetail, 0.08, 0.05, 0.03, tailMat, 0, 0.24, REAR_Z + 0.07);
-  mergeStatic(loDetail, { palette: 'all' });
 
   const bounds: VehicleBounds = {
     halfWidth: 0.36,

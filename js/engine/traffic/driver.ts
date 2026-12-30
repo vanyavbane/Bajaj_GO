@@ -1,5 +1,6 @@
 /** Водитель машины трафика: одно решение за встречу с байком и дверь. Без Three.js и DOM. */
 import { runStream } from '../random.ts';
+import { CRAZY_PARAMS } from './crazy.ts';
 
 /** Случайность подсистемы «driver»: свой поток от зерна заезда. */
 export const driverRandom = runStream('driver');
@@ -52,18 +53,24 @@ export interface DriverMeeting {
   aheadM: number;
   /** Скорость машины, км/ч, если у неё есть дверь. Без неё дверь не открыть. */
   doorSpeedKmh?: number;
+  /** Неадекватный водитель: выходки происходят заметно чаще. */
+  crazy?: boolean;
 }
 
 function pickAction(meeting: DriverMeeting, roll: number): DriverAction {
   const { kettlebellChance, trashChance, doorChance, doorJamChance, doorJamKmh, doorMinM } = DRIVER_PARAMS;
+  const mult = meeting.crazy ? CRAZY_PARAMS.driverActionMult : 1;
+  const kChance = Math.min(0.25, kettlebellChance * mult);
+  const tChance = Math.min(0.45, trashChance * mult);
   if (meeting.oncoming) {
-    if (roll < kettlebellChance) return 'kettlebell';
-    return roll < kettlebellChance + trashChance ? 'trash' : 'none';
+    if (roll < kChance) return 'kettlebell';
+    return roll < kChance + tChance ? 'trash' : 'none';
   }
-  if (roll < trashChance) return 'trash';
+  if (roll < tChance) return 'trash';
   if (meeting.doorSpeedKmh == null || meeting.aheadM < doorMinM) return 'none';
-  const chance = meeting.doorSpeedKmh < doorJamKmh ? doorJamChance : doorChance;
-  return roll < trashChance + chance ? 'door' : 'none';
+  const baseDoor = meeting.doorSpeedKmh < doorJamKmh ? doorJamChance : doorChance;
+  const dChance = Math.min(0.85 - tChance, baseDoor * mult);
+  return roll < tChance + dChance ? 'door' : 'none';
 }
 
 /** Решение водителя: один раз за встречу, когда машина подошла на видимое расстояние. */

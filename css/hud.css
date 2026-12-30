@@ -525,6 +525,9 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 .tp-speed-val.overdrive {
   color: var(--bf-signal);
 }
+.tp-speed-val.overdrive-max {
+  color: var(--bf-overdrive-max);
+}
 .tp-speed-unit {
   margin-left: 5px;
   font: 600 10px / 1.2 var(--ds-font);
@@ -736,33 +739,42 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 #stunt-live.danger {
   border-color: var(--bf-danger);
 }
-/* Распердоливание: перекрут выше лимита и нагрев мотора, видно только при работе у отсечки. */
+/* Распердоливание: перекрут выше лимита, видно только при работе у отсечки. */
 #overdrive-live {
   position: fixed;
   bottom: 64%;
   left: 50%;
-  width: 216px;
+  min-width: 228px;
+  width: max-content;
+  max-width: min(92vw, 310px);
   transform: translateX(-50%);
   padding: 5px 10px 6px;
   border-color: var(--bf-signal-line);
   background: var(--bf-surface-glass-strong);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
-#overdrive-live.danger {
-  border-color: var(--bf-danger);
+#overdrive-live.max {
+  border-color: var(--bf-overdrive-max-line);
+  background: var(--bf-overdrive-max-bg);
+  box-shadow: 0 0 22px var(--bf-overdrive-max-dim);
 }
 .od-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   margin-bottom: 5px;
   font-size: var(--t-caption);
   font-weight: var(--w-semi);
   letter-spacing: 0;
+  white-space: nowrap;
   color: var(--bf-signal);
 }
-#overdrive-live.danger .od-head {
-  color: var(--bf-danger);
+#overdrive-live.max .od-head {
+  color: var(--bf-overdrive-max);
 }
 .od-head b {
   font-family: var(--bf-mono);
@@ -774,7 +786,7 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   gap: 4px;
 }
 .od-bar {
-  height: 6px;
+  height: 7px;
   border-radius: var(--ds-radius-round);
   background: var(--bf-track-bg);
   overflow: hidden;
@@ -783,18 +795,16 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   display: block;
   height: 100%;
   border-radius: var(--ds-radius-round);
-  transition: width 0.08s linear;
+  transition:
+    width 0.08s linear,
+    background-color 0.16s ease;
 }
 .od-boost i {
   width: var(--boost, 0%);
   background: var(--bf-signal);
 }
-.od-heat i {
-  width: var(--heat, 0%);
-  background: var(--bf-danger);
-}
-#overdrive-live.cool .od-boost i {
-  background: var(--bf-text-mute);
+#overdrive-live.max .od-boost i {
+  background: var(--bf-overdrive-max);
 }
 .jl-title {
   color: var(--bf-accent);

@@ -68,7 +68,7 @@ export function meetBike(
   const kind = classifyCarContact({
     airborne: G.jumpState.airborne,
     height: G.jumpState.height,
-    roofHeight: car.model.roofHeight,
+    roofHeight: car.model.roofHeight + (car.rampHeight ?? 0),
     oncoming,
     alreadyJumped: car.jumpedInCurrentJump,
     dS: Math.abs(odo - G.playerS),
@@ -139,9 +139,8 @@ export function meetFallenMoto(car: TrafficCar, playerHalfW: number): void {
 
   const bp = G.bikeRoot.position;
   const riderPos = state.rider.body.pos;
-  const [bikeDistM, riderDistM] = [state.bike, state.rider].map(({ body, gap }) =>
-    gap.step(body.pos.x - bp.x, body.pos.z - bp.z)
-  );
+  const bikeDistM = state.bike.gap.step(state.bike.body.pos.x - bp.x, state.bike.body.pos.z - bp.z);
+  const riderDistM = state.rider.gap.step(riderPos.x - bp.x, riderPos.z - bp.z);
 
   const kind = classifyFallenMotoHit({
     airborne: G.jumpState.airborne,

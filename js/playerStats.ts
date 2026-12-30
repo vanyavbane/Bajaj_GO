@@ -47,7 +47,7 @@ export function track(counter: Counter, amount = 1): void {
   changed();
 }
 
-export function trackMax(counter: 'maxCombo' | 'maxSpeedKmh', value: number): void {
+export function trackMax(counter: 'maxCombo' | 'maxSpeedKmh' | 'maxOverdriveHoldS', value: number): void {
   if (value <= playerStats[counter]) return;
   playerStats[counter] = value;
   changed();

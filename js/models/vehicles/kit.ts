@@ -48,6 +48,15 @@ export interface DriverDoor {
   top: number;
 }
 
+/** Визуальная маркировка неадекватного водителя: строб-балка и парящий знак «!». */
+export interface CrazyVisual {
+  root: THREE.Group;
+  badge: THREE.Group;
+  leftLamp: THREE.Object3D;
+  rightLamp: THREE.Object3D;
+  badgeBaseY: number;
+}
+
 /** Что получает сборщик каждой машины: куда класть детали и что двигается отдельно. */
 export interface VehicleKit {
   hiDetail: THREE.Object3D;
@@ -155,6 +164,19 @@ const doorReflectorMat = new THREE.MeshStandardMaterial({
   emissiveIntensity: 1.4,
 });
 export const alertMat = new THREE.MeshBasicMaterial({ color: 0xffab00 });
+const crazyFrameMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.75, metalness: 0.25 });
+const crazyRedMat = new THREE.MeshStandardMaterial({
+  color: 0xff2a2a,
+  emissive: 0xff1744,
+  emissiveIntensity: 2.2,
+  roughness: 0.2,
+});
+const crazyAmberMat = new THREE.MeshStandardMaterial({
+  color: 0xff9100,
+  emissive: 0xff6d00,
+  emissiveIntensity: 2.0,
+  roughness: 0.2,
+});
 export const taxiSignMat = new THREE.MeshStandardMaterial({
   color: 0xffeb3b,
   emissive: 0xffa000,
@@ -734,4 +756,44 @@ export function addLetters(
     }
     col += glyph[0]!.length + 1;
   }
+}
+
+/**
+ * Визуальный комплект неадекватного водителя: чередующаяся красно-оранжевая
+ * строб-балка и парящий двусторонний воксельный знак «!» над транспортом.
+ * Скрыт у обычных водителей (0 draw calls); у активных склеен через mergeStatic.
+ */
+export function buildCrazyVisual(bounds: VehicleBounds, isTwoWheeler: boolean): CrazyVisual {
+  const root = new THREE.Group();
+  root.name = 'crazyVisual';
+  root.visible = false;
+
+  const barY = bounds.roofHeight + (isTwoWheeler ? 0.14 : 0.06);
+  const barW = isTwoWheeler ? 0.44 : Math.min(0.96, bounds.halfWidth * 1.12);
+  const lampW = barW * 0.38;
+  const lampX = barW * 0.27;
+
+  // Основание строб-балки на крыше (для машин/грузовиков) или компактная перемычка (для мото/самоката).
+  b(root, barW, 0.08, 0.18, crazyFrameMat, 0, barY, 0);
+
+  // Чередующиеся огни строба: левый — алый, правый — огненно-оранжевый.
+  const leftLamp = b(root, lampW, 0.12, 0.2, crazyRedMat, -lampX, barY + 0.07, 0);
+  const rightLamp = b(root, lampW, 0.12, 0.2, crazyAmberMat, lampX, barY + 0.07, 0);
+
+  // Парящий двусторонний знак «!» в тёмной рамке — читается и днём, и ночью, и на LOD.
+  const badgeBaseY = bounds.roofHeight + (isTwoWheeler ? 0.54 : 0.62);
+  const badge = new THREE.Group();
+  badge.position.set(0, badgeBaseY, 0);
+  b(badge, 0.44, 0.54, 0.09, crazyFrameMat, 0, 0, 0);
+  b(badge, 0.48, 0.05, 0.07, crazyRedMat, 0, 0.27, 0);
+  b(badge, 0.48, 0.05, 0.07, crazyRedMat, 0, -0.27, 0);
+  for (const side of [-1, 1]) {
+    const z = side * 0.055;
+    b(badge, 0.11, 0.25, 0.03, crazyAmberMat, 0, 0.07, z);
+    b(badge, 0.11, 0.1, 0.03, crazyRedMat, 0, -0.15, z);
+  }
+  mergeStatic(badge, { palette: 'all' });
+  root.add(badge);
+
+  return { root, badge, leftLamp, rightLamp, badgeBaseY };
 }

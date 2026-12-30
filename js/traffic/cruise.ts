@@ -1,6 +1,7 @@
 /** Обычная езда машины трафика: скорость за лидером, обгон, стыки дорог, уход из вида. */
 
 import type { RoadLane } from '../engine/road/road.js';
+import { CRAZY_PARAMS, crazySpeedBonus, crazyWantsCutIn, crazyWantsOvertake } from '../engine/traffic/crazy.js';
 import {
   isTrafficMoto,
   MOTO_LANE_HOLD_S,
@@ -52,17 +53,66 @@ export interface Cruise {
 
 type Leader = NonNullable<ReturnType<typeof leaderOf>>;
 
+/** Живой участник потока: не кувыркается и не лежит после падения (мото/самокат). */
+function isUpright(other: TrafficCar): boolean {
+  return !isKnockedOver(other.oncoming) && !other.motoCrash && !other.scooterCrash;
+}
+
 function distToBike(car: TrafficCar, frame: TrafficFrame): number {
   const at = G.roads.net.get(car.roadId).pose(car.roadS);
   return Math.hypot(at.x - frame.bikeX, at.z - frame.bikeZ);
 }
 
+function targetSpeedForLane(car: TrafficCar, laneKmh: number): number {
+  let base: number;
+  if (car.model.type === 'qute_traffic') base = QUTE_TRAFFIC_SPEED;
+  else if (isTrafficScooter(car.model.type)) base = scooterSpeed(car.scooterKind ?? 'basic', laneKmh);
+  else if (isTrafficMoto(car.model.type)) base = trafficMotoSpeed(laneKmh);
+  else base = laneKmh;
+  if (!car.crazy) return base;
+  return isTrafficScooter(car.model.type)
+    ? Math.max(base, laneKmh + crazySpeedBonus(car.model.type))
+    : base + crazySpeedBonus(car.model.type);
+}
+
 function laneSpeedOf(car: TrafficCar, lanes: readonly RoadLane[]): number {
-  if (car.model.type === 'qute_traffic') return QUTE_TRAFFIC_SPEED;
   const lane = lanes[car.laneIdx];
   const speed = lane ? lane.speed : car.speedKmh;
-  if (isTrafficScooter(car.model.type)) return scooterSpeed(car.scooterKind ?? 'basic', speed);
-  return isTrafficMoto(car.model.type) ? trafficMotoSpeed(speed) : speed;
+  return targetSpeedForLane(car, speed);
+}
+
+/**
+ * Неадекватный водитель любого типа транспорта режет игрока: когда он впереди
+ * в читаемом окне и в соседней попутной полосе, резко уходит в полосу игрока.
+ */
+function stepCrazyCutIn(
+  car: TrafficCar,
+  lanes: readonly RoadLane[],
+  flow: 1 | -1,
+  frame: TrafficFrame,
+  dt: number
+): void {
+  car.crazyCutCooldown = Math.max(0, car.crazyCutCooldown - dt);
+  if (!car.crazy || flow < 0 || frame.menuDemo || car.changingLane || car.repairQueued || car.ambulanceYield) return;
+  if (car.s == null) return;
+  const aheadM = car.s - frame.focusS;
+  if (!crazyWantsCutIn(aheadM, car.crazyCutCooldown)) return;
+  let target: RoadLane | null = null;
+  let bestDist = Infinity;
+  for (const lane of lanes) {
+    if (lane.direction !== 'with' || lane.aux != null) continue;
+    const d = Math.abs(lane.offset - G.laneOffset);
+    if (d < bestDist) {
+      bestDist = d;
+      target = lane;
+    }
+  }
+  if (!target || target.index === car.laneIdx) return;
+  if (!laneFree(car, target, lanes)) return;
+  car.targetLaneIdx = target.index;
+  car.changingLane = true;
+  car.motoLaneHold = CRAZY_PARAMS.laneHoldS;
+  car.crazyCutCooldown = CRAZY_PARAMS.cutInCooldownS;
 }
 
 /**
@@ -136,27 +186,35 @@ export function cruise(
   const { dt, now } = frame;
   const laneSpeed = laneSpeedOf(car, lanes);
   // Дистанция до машины впереди в своей полосе: не догонять и не проезжать сквозь.
-  const upright = (other: TrafficCar) => !isKnockedOver(other.oncoming) && !other.motoCrash;
-  const ahead = leaderOf(car, flow, undefined, upright);
+  const ahead = leaderOf(car, flow, undefined, isUpright);
 
   const scooter = isTrafficScooter(car.model.type);
-  if (isTrafficMoto(car.model.type) || scooter) {
+  const moto = isTrafficMoto(car.model.type);
+  if (moto || scooter || car.crazy) {
     car.motoLaneHold = Math.max(0, car.motoLaneHold - dt);
-    // Обгон медленной машины по соседней полосе, иначе тормозит. Самокаты не таранят.
+    // Обгон медленной машины по соседней полосе («шашки» у неадекватов, обгоны у мото/самокатов).
     const free = !car.changingLane && !car.repairQueued && !car.ambulanceYield && car.motoLaneHold === 0;
-    if (ahead && free && shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)) {
+    const wantsOvertake =
+      ahead &&
+      free &&
+      (car.crazy
+        ? crazyWantsOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh)
+        : shouldMotoOvertake(ahead.gap, laneSpeed, ahead.car.speedKmh));
+    if (wantsOvertake && ahead) {
+      const holdS = car.crazy ? CRAZY_PARAMS.laneHoldS : scooter ? SCOOTER_LANE_HOLD_S : MOTO_LANE_HOLD_S;
       tryMotoOvertake(
         car,
         flow,
         lanes,
         ahead.car.speedKmh,
-        upright,
-        scooter ? (laneKmh: number) => scooterSpeed(car.scooterKind ?? 'basic', laneKmh) : trafficMotoSpeed,
-        scooter ? SCOOTER_LANE_HOLD_S : MOTO_LANE_HOLD_S
+        isUpright,
+        (laneKmh: number) => targetSpeedForLane(car, laneKmh),
+        holdS
       );
     }
-    if (!scooter && ahead && crashIntoLeader(car, ahead, flow, frame)) return null;
-    if (scooter) stepScooterCutIn(car, lanes, flow, frame, dt);
+    if (moto && ahead && crashIntoLeader(car, ahead, flow, frame)) return null;
+    if (car.crazy) stepCrazyCutIn(car, lanes, flow, frame, dt);
+    else if (scooter) stepScooterCutIn(car, lanes, flow, frame, dt);
   }
   adjustSpeed(car, laneSpeed, ahead, squeezed, dt);
   stepStartle(car.startle, dt);

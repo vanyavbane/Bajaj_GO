@@ -20,6 +20,7 @@ export const achievementRoman = (level: number): string => ['—', 'I', 'II', 'I
 function valueText({ unit }: Achievement, value: number): string {
   if (unit === 'm') return runDistance(value / 1000);
   if (unit === 'kmh') return `${Math.round(value)} ${t('hudSpeedUnit')}`;
+  if (unit === 's') return `${Math.floor(value)} ${t('unitSec')}`;
   return `${Math.floor(value)}`;
 }
 

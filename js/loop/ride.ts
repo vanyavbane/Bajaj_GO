@@ -146,7 +146,7 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   const stepped = drive(step, contact, od.boost);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
-  steer(step, contact, stepped.accelDelta);
+  steer(step, contact, stepped.accelDelta, od.strain, od.shimmy);
   G.suspension = isWalker
     ? initialSuspensionState()
     : stepSuspension(G.suspension, dt, {
@@ -309,12 +309,23 @@ function stuntSteerScale(): number {
 const DRIFT_PUSH = 252;
 
 /** Руль: физика шасси — 2-колёсная (мото) или 4-колёсная (авто), в пределах кромок. */
-function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: WorldContact, longAccel: number): void {
+function steer(
+  { dt, stats, profile, steer: wanted, brake }: RideStep,
+  contact: WorldContact,
+  longAccel: number,
+  overdriveStrain = 0,
+  overdriveShimmy = 0
+): void {
   // Lane-assist: мягко возвращает байк в попутную полосу, если её кто-то назначил.
   if (G.laneAssistTarget != null && !G.jumpState.airborne) {
     const assist = G.laneAssistTarget - G.laneOffset;
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
+
+  // Разнос на высоком распердоле: байк слегка уводит и «подколбашивает»,
+  // приходится подруливать и ловить полосу, но без обрыва скорости.
+  const steered = clamp(wanted * stuntSteerScale() + overdriveShimmy * 0.22, -1, 1);
+  const strainGrip = 1 - 0.16 * clamp(overdriveStrain, 0, 1);
 
   const {
     wobbleTimer,
@@ -341,7 +352,7 @@ function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: 
     dt,
     runMs,
     {
-      steer: wanted * stuntSteerScale(),
+      steer: steered,
       brake,
       speed: G.speed,
       airborne: G.jumpState.airborne,
@@ -349,7 +360,7 @@ function steer({ dt, stats, profile, steer: wanted, brake }: RideStep, contact: 
       profile,
       wideTires: stats.wideTires,
       upgradedBrakes: stats.upgradedBrakes,
-      tireGrip: stats.tireGripMult * contact.gripMul * loadGrip(motion.load, motion.settleS),
+      tireGrip: stats.tireGripMult * contact.gripMul * loadGrip(motion.load, motion.settleS) * strainGrip,
       wet: contact.wet,
       longAccel,
       crosswindMs: contact.crosswindMs * (1 - 0.7 * motion.draft),

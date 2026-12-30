@@ -6,6 +6,7 @@
  * ========================================================================= */
 import { runStream } from '../engine/random.js';
 import type { Road, RoadLane } from '../engine/road/road.js';
+import { crazySpeedBonus, rollCrazyDriver } from '../engine/traffic/crazy.js';
 import { isTrafficScooter, pickScooterKind, scooterSpeed, type ScooterKind } from '../engine/traffic/scooter.js';
 import { createDriverState } from '../engine/traffic/driver.js';
 import { rollTrafficSmoke } from '../engine/traffic/exhaust.js';
@@ -69,11 +70,9 @@ export function lanesOf(car: TrafficCar): RoadLane[] {
   return G.roads.net.get(car.roadId).section(car.roadS).lanes;
 }
 
-/** Машина едет навстречу дороге. */
+/** Машина едет навстречу дороге (по реальному курсу, согласовано с settleCarLane). */
 export function isCarOncoming(car: TrafficCar): boolean {
-  const lanes = lanesOf(car);
-  const facing = (car.changingLane && lanes[car.targetLaneIdx]) || lanes[car.laneIdx];
-  return facing ? facing.direction === 'against' : Math.cos(car.heading) < 0;
+  return Math.cos(car.heading) < 0;
 }
 
 function quteLane(lanes: readonly RoadLane[]): number {
@@ -113,15 +112,29 @@ function makeTrafficCar(
     const bikeHex = pickMotoColor(trafficRandom());
     applyMotoColors(model, bikeHex, pickRiderPalette(trafficRandom(), bikeHex));
   }
+  const crazy = rollCrazyDriver(model.type, trafficRandom());
+  const crazyPhase = trafficRandom() * Math.PI * 2;
+  const finalKind: ScooterKind | undefined = kind
+    ? crazy
+      ? 'aggressive'
+      : kind === 'aggressive'
+        ? 'basic'
+        : kind
+    : undefined;
   const baseSpeed = lane ? lane.speed : 60;
-  const speedKmh =
+  let speedKmh =
     model.type === 'qute_traffic'
       ? QUTE_TRAFFIC_SPEED
       : isMoto
         ? trafficMotoSpeed(baseSpeed)
-        : kind
-          ? scooterSpeed(kind, baseSpeed)
+        : finalKind
+          ? scooterSpeed(finalKind, baseSpeed)
           : baseSpeed;
+  if (crazy) {
+    speedKmh = finalKind
+      ? Math.max(speedKmh, baseSpeed + crazySpeedBonus(model.type))
+      : speedKmh + crazySpeedBonus(model.type);
+  }
   return {
     model,
     roadId,
@@ -131,8 +144,11 @@ function makeTrafficCar(
     targetLaneIdx: idx,
     lateralOffset: lane ? lane.offset : 0,
     speedKmh,
-    scooterKind: kind,
+    scooterKind: finalKind,
     scooterCutCooldown: 0,
+    crazy,
+    crazyPhase,
+    crazyCutCooldown: 0,
     changingLane: false,
     wantsExit: trafficRandom() < EXIT_SHARE,
     heading: lane && lane.direction === 'against' ? Math.PI : 0,
@@ -291,6 +307,9 @@ export function hide(car: TrafficCar): void {
   car.rampPitch = 0;
   car.jumpedInCurrentJump = false;
   car.model.alertSprite.visible = false;
+  if (car.model.crazyVisual) car.model.crazyVisual.root.visible = false;
+  car.crazy = false;
+  car.crazyCutCooldown = 0;
   clearOncomingBlinker(car);
   resetOncomingState(car.oncoming);
   car.driver = createDriverState(car.model.driverSeat.x);

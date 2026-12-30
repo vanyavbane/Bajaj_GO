@@ -84,6 +84,7 @@ export function prepareReplayTraffic(): void {
     carMotoDetached[i] = false;
     resetMotoCrash(car);
     car.model.alertSprite.visible = false;
+    if (car.model.crazyVisual) car.model.crazyVisual.root.visible = false;
     clearOncomingBlinker(car);
     clearHeadGlow(car);
   }

@@ -30,6 +30,14 @@ assert(decide(same, trashChance).action === 'none', 'попутный: на гр
 assert(decide(facing, 0).action === 'kettlebell', 'встречный изредка бросает гирю');
 assert(decide(facing, kettlebellChance).action === 'trash', 'встречный: выше шанса гири — мусор');
 assert(decide(facing, kettlebellChance + trashChance).action === 'none', 'встречный: выше обоих шансов ничего');
+assert(
+  decide({ ...same, crazy: true }, trashChance + 0.02).action === 'trash',
+  'неадекватный водитель кидает мусор чаще обычного'
+);
+assert(
+  decide({ ...facing, crazy: true }, kettlebellChance * 1.5).action === 'kettlebell',
+  'неадекватный встречный кидает гирю чаще обычного'
+);
 
 /* ---------- Дверь настежь: попутная, издалека, в пробке чаще ---------- */
 const far = { oncoming: false, aheadM: 80 };

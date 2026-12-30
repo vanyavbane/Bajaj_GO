@@ -152,12 +152,6 @@ export function spendDistance(traveled: number, mult?: ResourceMultipliers): voi
   }
 }
 
-/** Мгновенный удар по ресурсу двигателя (перегрев / отсечка). */
-export function damageEngineParts(oilM: number, plugsM: number): void {
-  if (oilM > 0) eco.wear.oil = Math.min(WEAR_LIMITS.oil * WEAR_CAP, eco.wear.oil + oilM);
-  if (plugsM > 0) eco.wear.plugs = Math.min(WEAR_LIMITS.plugs * WEAR_CAP, eco.wear.plugs + plugsM);
-}
-
 /** Полный бак и новые детали. */
 export function restoreAll(): void {
   G.fuelM = FUEL_RANGE_M;

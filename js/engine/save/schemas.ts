@@ -99,6 +99,8 @@ export interface PlayerStats {
   tunnelDistanceM: number;
   maxCombo: number;
   maxSpeedKmh: number;
+  /** Самое долгое непрерывное удержание распердола на максимуме, с. */
+  maxOverdriveHoldS: number;
   stoRepairs: number;
   fuelTowCalls: number;
   fuelTowRefusals: number;
@@ -121,6 +123,7 @@ export const PlayerStatsSave = v.object({
   tunnelDistanceM: counter,
   maxCombo: counter,
   maxSpeedKmh: counter,
+  maxOverdriveHoldS: counter,
   stoRepairs: counter,
   fuelTowCalls: counter,
   fuelTowRefusals: counter,

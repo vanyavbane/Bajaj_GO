@@ -140,6 +140,8 @@ export interface TrafficCar {
     driverSeat: THREE.Vector3;
     /** Водительская дверь; у мотоцикла и автобуса её нет. */
     door: import('./models/vehicles/kit.js').DriverDoor | null;
+    /** Визуальный обвес «ебнутого» водителя: мигающий маячок/маркер над крышей. */
+    crazyVisual?: import('./models/vehicles/kit.js').CrazyVisual;
     /** Детали трафик-мотоцикла: отдельный райдер для ragdoll и меши покраски. */
     riderGroup?: THREE.Group;
     riderSeatPos?: THREE.Vector3;
@@ -203,6 +205,12 @@ export interface TrafficCar {
   scooterCutCooldown?: number;
   /** Состояние падения самоката (ragdoll самоката и райдера); null пока аварии нет. */
   scooterCrash?: import('./traffic/scooterRagdoll.js').ScooterCrashState | null;
+  /** Неадекватный водитель: агрессивные шашки, подрезания, визуальная маркировка. */
+  crazy: boolean;
+  /** Индивидуальная фаза строба и нервного виляния неадеквата, рад. */
+  crazyPhase: number;
+  /** Кулдаун до следующего подрезания игрока неадекватом, с. */
+  crazyCutCooldown: number;
 }
 
 /** Активный участок дорожных работ. */

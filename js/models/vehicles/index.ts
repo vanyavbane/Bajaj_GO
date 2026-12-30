@@ -17,8 +17,8 @@ import { isTrafficModel } from '../../engine/world/biomes.js';
 import type { TrafficModel } from '../../engine/world/biomeTypes.js';
 import { mergeStatic } from '../../mergeStatic.js';
 import { isPlate } from '../plate.js';
-import { addLodLights, alertMat, b, buildDriverDoor, paint } from './kit.js';
-import type { DriverDoor, VehicleBounds, VehicleKit } from './kit.js';
+import { addLodLights, alertMat, b, buildCrazyVisual, buildDriverDoor, paint } from './kit.js';
+import type { CrazyVisual, DriverDoor, VehicleBounds, VehicleKit } from './kit.js';
 import { buildPassenger, PASSENGER_SPECS } from './passenger.js';
 import { buildGazelle } from './gazelle.js';
 import { buildKamaz } from './kamaz.js';
@@ -46,6 +46,7 @@ interface VehicleModel {
   exhaust: THREE.Vector3[];
   driverSeat: THREE.Vector3;
   door: DriverDoor | null;
+  crazyVisual: CrazyVisual;
   type: TrafficModel;
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
@@ -210,6 +211,9 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   const door = bounds.door ? buildDriverDoor(bounds.halfWidth, bounds.door, bodyMat) : null;
   if (door) root.add(door.group);
 
+  const crazyVisual = buildCrazyVisual(bounds, type === 'moto' || type === 'scooter');
+  root.add(crazyVisual.root);
+
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;
 
@@ -266,6 +270,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     exhaust: exhaustPoints(type, bounds),
     driverSeat: driverSeatPoint(type, bounds, extras),
     door,
+    crazyVisual,
     type,
     ...(extras ?? {}),
   };

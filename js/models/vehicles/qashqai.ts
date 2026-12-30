@@ -6,6 +6,7 @@
  * по варианту, чтобы не плодить ресурсы на каждый спавн.
  * ========================================================================= */
 import * as THREE from 'three';
+import { box } from '../../geom.js';
 import { G } from '../../state.js';
 import { beam, profile, type Yz } from '../shapes.js';
 import {
@@ -13,15 +14,18 @@ import {
   addBody,
   addDoor,
   addHeadGlow,
-  cabDoor,
-  addLodLights,
   addMirror,
   addPlate,
   addPlateLight,
   addWheelSet,
+  amberMat,
   b,
+  cabDoor,
   carGlassMat,
   drlMat,
+  headMat,
+  reverseMat,
+  tailMat,
   type VehicleBounds,
   type VehicleKit,
 } from './kit.js';
@@ -238,11 +242,14 @@ function liveryMats(livery: Livery): LiveryMats {
   return out;
 }
 
+let cachedSideGeo: THREE.PlaneGeometry | null = null;
+let cachedRearGeo: THREE.PlaneGeometry | null = null;
+
 function addVGrille(parent: THREE.Object3D, z: number, y: number, w: number): void {
   const dark = G.M.mattePlastic;
   const chrome = G.M.chrome;
   b(parent, w, 0.34, 0.06, dark, 0, y, z);
-  const barGeo = new THREE.BoxGeometry(w * 0.46, 0.035, 0.03);
+  const barGeo = box(w * 0.46, 0.035, 0.03);
   for (const side of [-1, 1]) {
     const bar = new THREE.Mesh(barGeo, chrome);
     bar.position.set(side * w * 0.16, y, z - 0.035);
@@ -250,34 +257,29 @@ function addVGrille(parent: THREE.Object3D, z: number, y: number, w: number): vo
     parent.add(bar);
   }
   b(parent, w * 0.2, 0.03, 0.03, chrome, 0, y - 0.1, z - 0.04);
-  b(parent, w * 0.82, 0.2, 0.03, mat(0x1a1a1a, { rough: 0.8, metal: 0.1 }), 0, y - 0.02, z + 0.005);
+  b(parent, w * 0.82, 0.2, 0.03, G.M.metalDark, 0, y - 0.02, z + 0.005);
 }
 
 function addRearLights(parent: THREE.Object3D, hw: number, y: number, z: number): void {
   const dark = G.M.mattePlastic;
-  const red = mat(0x8a1018, { rough: 0.2, metal: 0.1, emissive: 0xff1a22, emissiveIntensity: 0.55 });
-  const white = mat(0xdedede, { rough: 0.2, metal: 0.1, emissive: 0xfff2cc, emissiveIntensity: 0.35 });
-  const amber = mat(0xd48a1a, { rough: 0.25, metal: 0.1, emissive: 0xffa020, emissiveIntensity: 0.35 });
   for (const side of [-1, 1]) {
     const x = side * (hw * 0.62);
     b(parent, 0.46, 0.18, 0.08, dark, x, y, z + 0.01);
     b(parent, 0.06, 0.18, 0.18, dark, side * (hw - 0.03), y, z + 0.09);
-    b(parent, 0.36, 0.12, 0.05, red, x, y + 0.01, z - 0.02);
-    b(parent, 0.05, 0.12, 0.12, red, side * (hw - 0.04), y + 0.01, z + 0.1);
-    b(parent, 0.1, 0.08, 0.02, white, x - side * 0.08, y - 0.01, z - 0.04);
-    b(parent, 0.08, 0.08, 0.02, amber, x + side * 0.1, y - 0.01, z - 0.04);
+    b(parent, 0.36, 0.12, 0.05, tailMat, x, y + 0.01, z - 0.02);
+    b(parent, 0.05, 0.12, 0.12, tailMat, side * (hw - 0.04), y + 0.01, z + 0.1);
+    b(parent, 0.1, 0.08, 0.02, reverseMat, x - side * 0.08, y - 0.01, z - 0.04);
+    b(parent, 0.08, 0.08, 0.02, amberMat, x + side * 0.1, y - 0.01, z - 0.04);
   }
 }
 
 function addFrontLights(parent: THREE.Object3D, hw: number, y: number, z: number, blinkers: THREE.Object3D[]): void {
   const dark = G.M.mattePlastic;
-  const lens = mat(0xdde8f2, { rough: 0.08, metal: 0.05, emissive: 0xd8f0ff, emissiveIntensity: 0.9 });
-  const inner = mat(0x22262b, { rough: 0.5, metal: 0.25 });
   for (const side of [-1, 1]) {
     const x = side * (hw * 0.66);
     b(parent, 0.5, 0.18, 0.08, dark, x, y, z - 0.01);
-    b(parent, 0.42, 0.12, 0.05, inner, x, y, z - 0.04);
-    b(parent, 0.18, 0.1, 0.03, lens, x - side * 0.06, y, z - 0.06);
+    b(parent, 0.42, 0.12, 0.05, G.M.metalDark, x, y, z - 0.04);
+    b(parent, 0.18, 0.1, 0.03, headMat, x - side * 0.06, y, z - 0.06);
     b(parent, 0.38, 0.025, 0.02, drlMat, x, y - 0.055, z - 0.065);
     addHeadGlow(parent, x, y, z - 0.1, 0.95);
     addBlinker(parent, blinkers, x + side * 0.2, y - 0.01, z - 0.06, 0.08, 0.07);
@@ -346,9 +348,9 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   b(hiDetail, w + 0.02, 0.34, 0.06, lm.accent, 0, belt + 0.2, hl - 0.18);
 
   // Side livery panels (procedural CanvasTexture), thin planes outside body.
-  const sideGeo = new THREE.PlaneGeometry(L * 0.86, 0.72);
+  if (!cachedSideGeo) cachedSideGeo = new THREE.PlaneGeometry(L * 0.86, 0.72);
   for (const side of [-1, 1]) {
-    const panel = new THREE.Mesh(sideGeo, side > 0 ? lm.sideR : lm.sideL);
+    const panel = new THREE.Mesh(cachedSideGeo, side > 0 ? lm.sideR : lm.sideL);
     panel.position.set(side * (hw + 0.015), floor + 0.62, 0.12);
     panel.rotation.y = (side * Math.PI) / 2;
     hiDetail.add(panel);
@@ -361,8 +363,8 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   const hatchDy = hatchTop[0] - hatchBottom[0];
   const hatchDz = hatchTop[1] - hatchBottom[1];
   const hatchLength = Math.hypot(hatchDy, hatchDz);
-  const rearGeo = new THREE.PlaneGeometry(w * 0.78, hatchLength * 0.82);
-  const rearPanel = new THREE.Mesh(rearGeo, lm.rear);
+  if (!cachedRearGeo) cachedRearGeo = new THREE.PlaneGeometry(w * 0.78, hatchLength * 0.82);
+  const rearPanel = new THREE.Mesh(cachedRearGeo, lm.rear);
   rearPanel.position.set(0, (hatchBottom[0] + hatchTop[0]) / 2, (hatchBottom[1] + hatchTop[1]) / 2);
   rearPanel.rotation.x = Math.atan2(hatchDz, hatchDy);
   hiDetail.add(rearPanel);
@@ -404,16 +406,7 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   // Fog lights.
   for (const side of [-1, 1]) {
     b(hiDetail, 0.16, 0.1, 0.06, dark, side * (hw * 0.58), 0.34, -hl - 0.08);
-    b(
-      hiDetail,
-      0.1,
-      0.06,
-      0.03,
-      mat(0xe8f0ff, { rough: 0.2, metal: 0.1, emissive: 0xddeeff, emissiveIntensity: 0.4 }),
-      side * (hw * 0.58),
-      0.34,
-      -hl - 0.11
-    );
+    b(hiDetail, 0.1, 0.06, 0.03, drlMat, side * (hw * 0.58), 0.34, -hl - 0.11);
   }
 
   // Rear.
@@ -421,13 +414,12 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   addPlate(hiDetail, idx, 0, 0.7, hl + 0.16, false);
   addPlateLight(hiDetail, 0, 0.84, hl + 0.15);
   b(hiDetail, w * 0.52, 0.03, 0.02, G.M.paintShadow, 0, 0.92, hl + 0.14);
-  b(hiDetail, w * 0.7, 0.08, 0.9, mat(0x2a2a2a, { rough: 0.9, metal: 0.05 }), 0, belt - 0.18, -0.05);
+  b(hiDetail, w * 0.7, 0.08, 0.9, dark, 0, belt - 0.18, -0.05);
 
-  // LOD.
+  // LOD (огни дальней модели добавляет createVehicleModel в index.ts).
   b(loDetail, w, belt - floor, L, lm.body, 0, floor + (belt - floor) / 2, 0);
   b(loDetail, w - 0.24, roof - belt, L * 0.62, lm.body, 0, belt + (roof - belt) / 2, 0.1);
   b(loDetail, w + 0.04, 0.16, L - 0.2, dark, 0, floor + 0.08, 0);
-  addLodLights(loDetail, hw, hl, 0.82);
 
   return {
     halfWidth: hw,

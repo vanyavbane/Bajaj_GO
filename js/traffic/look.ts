@@ -4,6 +4,7 @@
  * Мигалка и поворотники, пока машина реагирует на дальний свет; LOD вдали;
  * колёса и руль вблизи.
  * ========================================================================= */
+import { crazyStrobe } from '../engine/traffic/crazy.js';
 import { DRIVER_PARAMS } from '../engine/traffic/driver.js';
 import { ONCOMING_PARAMS } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
@@ -99,4 +100,19 @@ export function poseDoor(car: TrafficCar): void {
   const open = car.driver.doorAngle;
   door.group.visible = open > 0;
   door.hinge.rotation.y = -open * DRIVER_PARAMS.doorOpenRad;
+}
+
+/** Визуальная маркировка неадекватного водителя: чередующийся строб и пульсация знака «!». */
+export function updateCrazyVisual(car: TrafficCar, now: number): void {
+  const visual = car.model.crazyVisual;
+  if (!visual) return;
+  const show = car.crazy && car.model.root.visible && !car.motoCrash && !car.scooterCrash;
+  visual.root.visible = show;
+  if (!show) return;
+  const strobe = crazyStrobe(now, car.crazyPhase);
+  visual.leftLamp.visible = strobe.left;
+  visual.rightLamp.visible = strobe.right;
+  const s = 0.94 + strobe.pulse * 0.14;
+  visual.badge.scale.setScalar(s);
+  visual.badge.position.y = visual.badgeBaseY + strobe.pulse * 0.08;
 }
