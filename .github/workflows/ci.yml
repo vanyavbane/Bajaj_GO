@@ -3,7 +3,7 @@ name: CI
 # Сообщает о поломке, но ничего не держит: ни слияние, ни выкладку (pages.yml).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, main-2, integration/main-2-merged]
     paths-ignore:
       - 'docs/**'
       - 'Enhancements/**'
