@@ -9,6 +9,7 @@ import { triggerHighBeam } from '../highbeam.js';
 import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { dom } from './dom.js';
+import { getHandedness } from './handedness.js';
 import { hold, release, releaseAll } from './held.js';
 import { hideTiltHints } from './ui.js';
 
@@ -32,7 +33,9 @@ function pointerDown(e: PointerEvent): void {
   if (!canTiltDrive()) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (interactiveTarget(e.target)) return;
-  hold(`zone:${e.pointerId}`, e.clientX > window.innerWidth / 2 ? 'gas' : 'brake');
+  const isRightHalf = e.clientX > window.innerWidth / 2;
+  const gasOnRight = getHandedness() === 'right';
+  hold(`zone:${e.pointerId}`, isRightHalf === gasOnRight ? 'gas' : 'brake');
   hideTiltHints();
 }
 

@@ -1,9 +1,20 @@
 /** Вкладка «Управление» экрана настроек на React + shadcn/ui. */
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Gamepad2, Lightbulb, Smartphone } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Crosshair,
+  Gamepad2,
+  Hand,
+  Lightbulb,
+  Smartphone,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/ui/components/ui/button.js';
 import { SettingSlider } from '@/ui/components/ui/slider.js';
 import { cn } from '@/ui/lib/cn.js';
+import { getHandedness, setHandedness } from '../../controls/handedness.js';
 import {
   setAutoGas,
   setControlMode,
@@ -93,6 +104,7 @@ function ModeCard({
 export function ControlsTabView({ actions }: { actions: TabActions }) {
   const mode = G.controlMode;
   const available = !!tilt.available;
+  const hand = getHandedness();
 
   return (
     <div className="flex flex-col gap-3">
@@ -144,6 +156,41 @@ export function ControlsTabView({ actions }: { actions: TabActions }) {
         </div>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{t('handedness')}</span>
+        <div className="grid grid-cols-2 gap-2.5">
+          {(
+            [
+              ['left', t('handLeft')],
+              ['right', t('handRight')],
+            ] as const
+          ).map(([value, label]) => {
+            const active = hand === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setHandedness(value);
+                  actions.redraw();
+                }}
+                className={cn(
+                  'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active
+                    ? 'border-primary bg-accent text-foreground'
+                    : 'border-border bg-secondary/70 text-foreground hover:border-border-strong hover:bg-card'
+                )}
+              >
+                <Hand className={cn('size-4', value === 'left' && '-scale-x-100')} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <SettingNote>{t('handHint')}</SettingNote>
+      </div>
+
       <SettingToggle
         label={t('autoGas')}
         on={assist.autoGas}
@@ -183,6 +230,43 @@ export function ControlsTabView({ actions }: { actions: TabActions }) {
             hint={t('ctrlSensitivityHint')}
             onInput={(value) => setTiltSensitivity(value / 100)}
           />
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              {t('handedness')}
+            </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  ['left', t('handLeft')],
+                  ['right', t('handRight')],
+                ] as const
+              ).map(([value, label]) => {
+                const active = hand === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setHandedness(value);
+                      actions.redraw();
+                    }}
+                    className={cn(
+                      'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'border-primary bg-accent text-foreground'
+                        : 'border-border bg-secondary/70 text-foreground hover:border-border-strong hover:bg-card'
+                    )}
+                  >
+                    <Hand className={cn('size-4', value === 'left' && '-scale-x-100')} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <SettingNote>{t('handHint')}</SettingNote>
+          </div>
+
           <SettingToggle
             label={t('ctrlInvert')}
             on={tilt.invert}

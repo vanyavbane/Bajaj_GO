@@ -45,3 +45,24 @@
   --radius-2xl: 16px;
   --radius-full: 9999px;
 }
+
+@keyframes tg-cta-shine {
+  0%,
+  55% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.tg-cta-shine {
+  animation: tg-cta-shine 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-cta-shine {
+    animation: none;
+    display: none;
+  }
+}

@@ -9,8 +9,10 @@ export { readStorage, writeStorage } from '../storage.js';
 
 export type TiltAxis = 'beta' | 'gamma';
 export type ControlMode = 'buttons' | 'stick' | 'tilt';
+export type Handedness = 'right' | 'left';
 
 export const MODE_KEY = 'bajajGO_controlMode';
+export const HANDEDNESS_KEY = 'bajajGO_handedness';
 export const AUTO_GAS_KEY = 'bajajGO_autoGas';
 export const STEER_NONLINEAR_KEY = 'bajajGO_steerNonlinear';
 export const CALIBRATION_KEY = 'bajajGO_tiltCalibration';

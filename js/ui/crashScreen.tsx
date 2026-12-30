@@ -1,6 +1,6 @@
 /** Окно аварии: итоги заезда с графиками на React + shadcn/ui. */
 import * as SliderPrimitive from '@radix-ui/react-slider';
-import { AlertTriangle, ArrowLeftRight, Home, Play, Rocket, Signpost, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ArrowUpRight, Home, Play, Rocket, Send, Signpost, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
@@ -16,6 +16,8 @@ import { renderMainMenu } from './mainMenu.js';
 import { startGame } from './run.js';
 import { onRunCrash } from './runEnd.js';
 import { enterScreen, showReactSheet } from './screen.js';
+
+const TELEGRAM_GROUP_URL = 'https://t.me/bajaj_go_play';
 
 export function initCrashScreen(): void {
   onRunCrash({ enter: () => enterScreen('crash', renderMainMenu), show: showResults });
@@ -127,6 +129,44 @@ function CrashBody({ earned }: { earned: number }) {
           </div>
         </div>
       </div>
+
+      <a
+        id="crash-telegram"
+        href={TELEGRAM_GROUP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group relative flex shrink-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-400 px-3.5 py-2.5 text-white no-underline shadow-[0_12px_30px_-6px_rgba(14,165,233,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.015] hover:shadow-[0_16px_38px_-6px_rgba(56,189,248,0.9)] hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      >
+        <span
+          aria-hidden="true"
+          className="tg-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+        />
+        <span
+          aria-hidden="true"
+          className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-white/35 backdrop-blur-sm transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-6"
+        >
+          <Send className="size-5 fill-current" />
+        </span>
+        <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-white/95 uppercase">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
+              <span className="relative inline-flex size-2 rounded-full bg-white" />
+            </span>
+            <span>{t('crashTgBadge')}</span>
+          </span>
+          <span className="truncate text-[15px] font-bold leading-tight text-white drop-shadow-xs">
+            {t('crashTgTitle')}
+          </span>
+          <span className="text-[11px] font-medium leading-tight text-white/90">{t('crashTgSub')}</span>
+        </span>
+        <span
+          aria-hidden="true"
+          className="relative grid size-8 shrink-0 place-items-center rounded-full bg-white text-sky-600 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+        >
+          <ArrowUpRight className="size-4 stroke-[2.5]" />
+        </span>
+      </a>
     </>
   );
 }

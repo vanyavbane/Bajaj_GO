@@ -44,6 +44,7 @@ import {
   writeStorage,
 } from './axis.js';
 import { bindKeyboard } from './keyboard.js';
+import { initHandedness } from './handedness.js';
 import { assist, tilt } from './state.js';
 import { orientationPermissionRequest, updateTiltOrientation } from './tilt.js';
 import { bindTouch } from './touch.js';
@@ -52,6 +53,7 @@ import { bindZones } from './zones.js';
 
 export function initControls(): void {
   /* ---------- Состояние и загрузка настроек ---------- */
+  initHandedness();
   G.controlMode = 'buttons';
   tilt.orientationAngle = screenOrientationAngle();
   tilt.axis = tiltAxisForAngle(tilt.orientationAngle);

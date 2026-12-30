@@ -1374,12 +1374,17 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
  */
 @media (max-width: 680px) and (orientation: portrait) {
   #hud-frame {
-    --hud-pad: 10px;
-    --hud-pad-y: 8px;
-    --hud-pad-bottom: 12px;
+    --hud-pad: 12px;
+    --hud-pad-y: 10px;
+    --hud-pad-bottom: 18px;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto auto;
     gap: 6px;
+    padding-bottom: max(var(--hud-pad-bottom), calc(env(safe-area-inset-bottom) + 12px));
+  }
+  #hud-top-actions button {
+    min-width: 44px;
+    min-height: 44px;
   }
   #tp-hud {
     grid-area: 1 / 1;
@@ -1486,7 +1491,7 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
     margin-bottom: 76px;
   }
 
-  /* Двуручная раскладка кнопок: руль слева крупно, газ/тормоз справа крупно. */
+  /* Двуручная раскладка кнопок на лопате: руль слева крупно, газ/тормоз справа под дугу правого пальца. */
   #controls {
     grid-area: 8 / 1 / 9 / 3;
     justify-self: stretch;
@@ -1494,52 +1499,59 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
     grid-template-columns: auto 1fr auto;
     grid-template-rows: auto auto;
     align-items: end;
-    gap: 8px;
+    gap: 10px;
   }
   #controls .ctrl-flash {
     grid-area: 1 / 1;
     justify-self: start;
-    width: 52px;
-    height: 46px;
+    width: 54px;
+    height: 48px;
   }
   #controls .ctrl-steer {
     grid-area: 2 / 1;
-    gap: 8px;
+    gap: 10px;
   }
   #controls .ctrl-steer .ctrl {
-    width: 60px;
-    height: 60px;
+    width: 64px;
+    height: 64px;
   }
   #controls .ctrl-pedals {
     grid-area: 1 / 3 / 3 / 4;
     align-items: flex-end;
-    gap: 8px;
+    gap: 10px;
   }
   #controls .ctrl-brake {
-    width: 58px;
-    height: 60px;
+    width: 62px;
+    height: 64px;
   }
   #controls .ctrl-gas {
-    width: 66px;
-    height: 70px;
+    width: 72px;
+    height: 78px;
+    border-color: var(--bf-accent-line);
+    box-shadow: var(--bf-shadow);
+  }
+  #controls .ctrl:active {
+    transform: scale(0.93);
   }
 
-  /* Режим джойстика: слева — кнопка света под левый палец, справа — крупный стик. */
+  /* Режим джойстика (одна правая рука на лопате): стик и кнопка света оба справа под дугой правого пальца. */
   #controls.stick-mode {
-    grid-area: 8 / 1;
+    grid-area: 7 / 2;
     display: flex;
-    justify-self: start;
+    justify-self: end;
     align-self: end;
-    margin-bottom: 0;
+    margin-bottom: 6px;
   }
   #controls.stick-mode .ctrl-flash {
-    width: 54px;
-    height: 54px;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--ds-radius-round);
   }
   #stick {
     grid-area: 8 / 2;
     justify-self: end;
     align-self: end;
+    margin-right: 4px;
   }
 
   /* Шкала баланса вилли/стоппи в свободной зоне дороги. */
@@ -1670,12 +1682,13 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
     height: 50px;
   }
   #controls .ctrl-brake {
-    width: 56px;
-    height: 56px;
+    width: 58px;
+    height: 60px;
   }
   #controls .ctrl-gas {
-    width: 62px;
-    height: 62px;
+    width: 68px;
+    height: 68px;
+    border-color: var(--bf-accent-line);
   }
   /* В режиме стика кнопка света уходит налево вниз, далеко от правого пальца. */
   #controls.stick-mode {
@@ -1697,5 +1710,69 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   }
   #jump-live {
     display: none;
+  }
+}
+
+/* ---------- Режим для левшей (управляется единым атрибутом html[data-hand="left"]) ---------- */
+#controls button,
+#hud-top-actions button {
+  touch-action: manipulation;
+}
+
+html[data-hand="left"] .tilt-zone-gas {
+  left: 0;
+  right: auto;
+}
+html[data-hand="left"] #tilt-zone-brake {
+  right: 0;
+  left: auto;
+}
+html[data-hand="left"] #tilt-overlay button {
+  left: auto;
+  right: 16px;
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  html[data-hand="left"] #stick {
+    grid-area: 8 / 1;
+    justify-self: start;
+    margin-right: 0;
+    margin-left: 4px;
+  }
+  html[data-hand="left"] #controls.stick-mode {
+    grid-area: 7 / 1;
+    justify-self: start;
+  }
+  html[data-hand="left"] #controls .ctrl-pedals {
+    grid-area: 1 / 1 / 3 / 2;
+    flex-direction: row-reverse;
+  }
+  html[data-hand="left"] #controls .ctrl-steer {
+    grid-area: 2 / 3;
+  }
+  html[data-hand="left"] #controls .ctrl-flash {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  html[data-hand="left"] #stick {
+    grid-area: 5 / 1;
+    justify-self: start;
+  }
+  html[data-hand="left"] #controls.stick-mode {
+    grid-area: 5 / 3;
+    justify-self: end;
+  }
+  html[data-hand="left"] #controls {
+    flex-direction: row-reverse;
+  }
+  html[data-hand="left"] #controls .ctrl-pedals {
+    flex-direction: row-reverse;
+  }
+  html[data-hand="left"] #controls .ctrl-flash {
+    margin-right: 0;
+    margin-left: auto;
   }
 }

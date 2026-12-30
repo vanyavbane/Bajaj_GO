@@ -289,6 +289,9 @@ export const ru = {
   crashCombos: 'Комбо',
   crashChirks: 'Чирки',
   crashEarned: 'Заработано',
+  crashTgBadge: 'TELEGRAM · ОТЗЫВ',
+  crashTgTitle: 'Чат с разрабами Bajaj GO',
+  crashTgSub: 'Оставь отзыв и пообщайся с самыми крутыми разработчиками!',
   pauseTitle: 'Пауза',
   pauseKicker: 'Заезд приостановлен · таймеры стоят',
   pauseDistance: 'Пробег',
@@ -857,4 +860,11 @@ export const ru = {
   questsRewardTotal: 'Доступно наград: {n} ₽',
   questsInProgress: 'В процессе',
   garageQuests: 'Задания',
+
+  /* ---------- ведущая рука (эргономика мобильных) ---------- */
+  handedness: 'Ведущая рука',
+  handRight: 'Правша',
+  handLeft: 'Левша',
+  handPrompt: 'Под какую руку настроить интерфейс?',
+  handHint: 'Зеркалит джойстик, педали, свет, зоны наклона и нижнюю кнопку «Назад».',
 } as const;
