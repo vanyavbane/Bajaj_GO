@@ -32,6 +32,7 @@ interface ChunkInstances {
 }
 
 const kinds = new Map<string, KindEntry>();
+const nearest: ChunkInstances[] = [];
 let key = '';
 
 /** Вид экземпляров: геометрия, материал, тени, предел на весь экран. */
@@ -76,7 +77,9 @@ export function refreshInstances(chunks: ChunkInstances[]): void {
   const density = decorDensityFactor || 1;
   const far = drawDistanceMeters || Infinity;
   // Порядок важен при заполнении ограниченного пула: ближние экземпляры должны выигрывать.
-  const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
+  nearest.length = 0;
+  for (const chunk of chunks) nearest.push(chunk);
+  nearest.sort((a, b) => a.dist - b.dist);
   const next = nearest.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
   if (next === key) return;
   key = next;
