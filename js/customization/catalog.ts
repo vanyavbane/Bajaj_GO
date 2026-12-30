@@ -45,6 +45,7 @@ export interface HeadlightOption {
   emissive: number;
   intensity: number;
   glow: number;
+  beamPattern?: 'standard' | 'biled';
   unlock: UnlockRule | null;
 }
 
@@ -192,6 +193,17 @@ export const HEADLIGHT_OPTIONS: readonly HeadlightOption[] = [
     intensity: 1.7,
     glow: 1.25,
     unlock: { achievement: 'mountaineer', level: 1 },
+  },
+  {
+    id: 'biled',
+    name: 'partBiLed',
+    desc: 'partBiLedDesc',
+    color: 0xf5fbff,
+    emissive: 0xe4f5ff,
+    intensity: 1.85,
+    glow: 1.3,
+    beamPattern: 'biled',
+    unlock: null,
   },
 ];
 

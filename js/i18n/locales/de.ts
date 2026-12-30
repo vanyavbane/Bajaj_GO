@@ -633,6 +633,8 @@ export const de: Dict = {
   partHalogenDesc: 'Warmes Licht',
   partLed: 'LED',
   partLedDesc: 'Helles Weiß',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: 'Breiter Lichtkegel mit klarer Hell-Dunkel-Grenze',
   partRoad: 'Straße',
   partRoadDesc: 'Ausgewogen',
   partSportGrip: 'Besser auf Asphalt',

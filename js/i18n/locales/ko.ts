@@ -635,6 +635,8 @@ export const ko: Dict = {
   partHalogenDesc: '따뜻한 빛',
   partLed: 'LED',
   partLedDesc: '밝은 흰색',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: '선명한 수평 컷오프가 있는 넓은 빔',
   partRoad: '로드',
   partRoadDesc: '균형',
   partSportGrip: '아스팔트에 강함',
