@@ -137,9 +137,23 @@ export function buildQuteCockpit(): THREE.Mesh {
     for (let r = 0; r < 3; r++) addBox(pedal, w * 0.7, 0.012, 0.01, M.metalDark, 0, 0.17 + r * 0.04, 0.056, 0.42);
   }
 
-  // Экран на обращённой к водителю грани торпедо (передняя грань корпуса в +Z, без перекрытия торпедо и неоном).
-  // Размер уменьшен вдвое относительно исходной панели.
-  put(q, plane(0.26, 0.115), new THREE.MeshBasicMaterial({ map: dashTex }), 0, -0.34, -0.72, -0.08);
+  // Центральный спидометр вынесен на переднюю грань консоли, ближе к камере.
+  // Отдельная рамка и двусторонний яркий материал не дают экрану потеряться в тёмной торпедо.
+  addBox(q, 0.30, 0.15, 0.025, M.metalDark, 0, -0.26, -0.84);
+  put(
+    q,
+    plane(0.26, 0.115),
+    new THREE.MeshBasicMaterial({
+      map: dashTex,
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    }),
+    0,
+    -0.26,
+    -0.82,
+    -0.08
+  );
 
   addBoxes(neon, [
     [1.36, 0.022, 0.025, M.neonCyan, 0, -0.27, -0.74],
