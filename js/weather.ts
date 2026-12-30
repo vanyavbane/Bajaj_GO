@@ -8,7 +8,7 @@ import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
 import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
-import { initRainEffects, resetRainEffects, updateRainEffects } from './effects/rain.js';
+import { initRainEffects, resetRainEffects, spawnRainImpact, updateRainEffects } from './effects/rain.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -214,7 +214,7 @@ function updateDrops(dt: number): void {
 
   const focus = getRenderFocus();
   const { x: px, y: py, z: pz, fx, fz } = focus;
-    const matrices = rainMesh.instanceMatrix.array;
+  const matrices = rainMesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
     dropX[i] += dropVX[i] * dt;
@@ -228,7 +228,16 @@ function updateDrops(dt: number): void {
     const across = wrapBy(dz * fx - dx * fz, -RAIN_WIDTH_M / 2, RAIN_WIDTH_M);
     dropX[i] += along * fx - across * fz;
     dropZ[i] += along * fz + across * fx;
+    const previousY = dropY[i];
     dropY[i] += wrapBy(dropY[i], py + RAIN_FLOOR_M, RAIN_HEIGHT_M);
+    // Только капли над дорожным коридором создают контактные всплески.
+    if (i % 3 === 0 && Math.abs(along) < 42 && Math.abs(across) < 6.2) {
+      const roadPoint = G.roads.embed(focus.s + along, across);
+      if (previousY > roadPoint.y && dropY[i] <= roadPoint.y && dropY[i] > roadPoint.y - 1.1) {
+        spawnRainImpact(roadPoint.x, roadPoint.y + 0.025, roadPoint.z);
+      }
+    }
+
     // Капля не поворачивается: в матрице меняются только длина и место.
     const at = i * 16;
     matrices[at + 5] = dropLen[i];

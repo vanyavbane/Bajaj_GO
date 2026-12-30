@@ -363,11 +363,7 @@ export function buildQashqai({ hiDetail, loDetail, wheels, frontPivots, blinkers
   const hatchLength = Math.hypot(hatchDy, hatchDz);
   const rearGeo = new THREE.PlaneGeometry(w * 0.78, hatchLength * 0.82);
   const rearPanel = new THREE.Mesh(rearGeo, lm.rear);
-  rearPanel.position.set(
-    0,
-    (hatchBottom[0] + hatchTop[0]) / 2,
-    (hatchBottom[1] + hatchTop[1]) / 2
-  );
+  rearPanel.position.set(0, (hatchBottom[0] + hatchTop[0]) / 2, (hatchBottom[1] + hatchTop[1]) / 2);
   rearPanel.rotation.x = Math.atan2(hatchDz, hatchDy);
   hiDetail.add(rearPanel);
 
