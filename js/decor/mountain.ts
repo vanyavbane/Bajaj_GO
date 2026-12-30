@@ -32,12 +32,15 @@ type PutFn = (
 ) => void;
 
 const MOUNTAIN_CFG = {
-  WALL_STEP: 7,
+  WALL_STEP: 10,
+  RIDGE_STEP: 28,
   WALL_AHEAD: 520,
   WALL_BEHIND: 100,
   ROAD_MARGIN: 4.6,
-  ROCK_MIN_H: 7,
-  ROCK_MAX_H: 21,
+  ROCK_MIN_H: 10,
+  ROCK_MAX_H: 26,
+  RIDGE_MIN_H: 42,
+  RIDGE_MAX_H: 92,
   WALL_H: 2.8,
   VEG_DENSITY: 0.62,
   VEG_DEPTH: 72,
@@ -57,6 +60,52 @@ const CAR_BODIES: ReadonlyArray<readonly [string, number]> = [
 const SIDES: ReadonlyArray<-1 | 1> = [-1, 1];
 const MOUNTAIN = biomeIndexOf('mountain');
 
+
+/**
+ * Гранёный массив с несколькими пиками. Ломаные уступы и острые вершины
+ * сохраняют воксельный язык игры, но дают силуэт настоящего горного хребта.
+ */
+function mountainMassifGeometry(seed: number): THREE.BufferGeometry {
+  const segments = 10;
+  const jitter = (i: number, salt: number): number =>
+    0.88 + 0.12 * Math.abs(Math.sin((i + 1) * 12.9898 + seed * 0.017 + salt * 78.233));
+  const ring = (radius: number, y: number, salt: number): THREE.Vector3[] =>
+    Array.from({ length: segments }, (_, i) => {
+      const a = (i / segments) * Math.PI * 2;
+      const r = radius * jitter(i, salt);
+      return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    });
+  const base = ring(0.5, 0, 1);
+  const shoulder = ring(0.43, 0.34, 2);
+  const upper = ring(0.25, 0.7, 3);
+  const peaks = [
+    new THREE.Vector3(-0.2, 1, -0.08),
+    new THREE.Vector3(0.12, 0.91, 0.13),
+    new THREE.Vector3(0.3, 0.84, -0.2),
+  ];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3): void => {
+    for (const p of [a, b, d]) {
+      positions.push(p.x, p.y, p.z);
+      uvs.push(p.x + 0.5, p.z + 0.5);
+    }
+  };
+  for (let i = 0; i < segments; i++) {
+    const n = (i + 1) % segments;
+    tri(base[i]!, shoulder[n]!, base[n]!);
+    tri(base[i]!, shoulder[i]!, shoulder[n]!);
+    tri(shoulder[i]!, upper[n]!, shoulder[n]!);
+    tri(shoulder[i]!, upper[i]!, upper[n]!);
+    tri(upper[i]!, upper[n]!, peaks[Math.floor((i / segments) * peaks.length)]!);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function mountainK(rp: RoadPlace, s: number): number {
   if (MOUNTAIN < 0) return 0;
   const mix = rp.mix(s);
@@ -67,7 +116,10 @@ function mountainK(rp: RoadPlace, s: number): number {
 export function initMountainDecor(): void {
   const CFG = MOUNTAIN_CFG;
   const lambert = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
-  const rockGeo = box(1, 1, 1);
+  const carGeo = box(1, 1, 1);
+  const rockGeo = mountainMassifGeometry(11);
+  const darkRockGeo = mountainMassifGeometry(37);
+  const wallGeo = box(1, 1, 1);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -79,8 +131,8 @@ export function initMountainDecor(): void {
   applyPbrMaps(darkRockMat, MOUNTAIN_PBR.rockDark, { repeat: 1.5, normalScale: 0.7 });
   applyPbrMaps(cliffMat, MOUNTAIN_PBR.cliff, { repeat: 1.5, normalScale: 0.7 });
   defineKind('mtn:rock', rockGeo, rockMat, { castShadow: true, max: 1600 });
-  defineKind('mtn:rockDark', rockGeo, darkRockMat, { castShadow: true, max: 1000 });
-  defineKind('mtn:wall', rockGeo, cliffMat, { castShadow: true, max: 1000 });
+  defineKind('mtn:rockDark', darkRockGeo, darkRockMat, { castShadow: true, max: 1000 });
+  defineKind('mtn:wall', wallGeo, cliffMat, { castShadow: true, max: 1000 });
   defineKind('mtn:pineTrunk', trunkGeo, lambert(0x4b382a), { castShadow: true, max: 700 });
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
@@ -96,8 +148,8 @@ export function initMountainDecor(): void {
   defineKind('mtn:bushLight', bushGeo, leafMat, { max: 1400 });
   defineKind('mtn:grass', bushGeo, lambert(0x4a7a3a), { max: 1000 });
   defineKind('mtn:grassDry', bushGeo, lambert(0x9a9450), { max: 1000 });
-  for (const [name, color] of CAR_BODIES) defineKind(name, rockGeo, lambert(color), { max: 260 });
-  defineKind('mtn:carGlass', rockGeo, lambert(0x2a3a4a), { max: 420 });
+  for (const [name, color] of CAR_BODIES) defineKind(name, carGeo, lambert(color), { max: 260 });
+  defineKind('mtn:carGlass', carGeo, lambert(0x2a3a4a), { max: 420 });
   defineKind('mtn:carWheel', wheelGeo, lambert(0x14151a), { max: 1680 });
 
   const dummy = new THREE.Object3D();
@@ -226,6 +278,54 @@ export function initMountainDecor(): void {
             if (drop) {
               const h2 = h * 1.6;
               put('mtn:rockDark', rp, s + 3, drop.lat, h2 * 0.5, 6 * k, h2, 5 * k, rng() * Math.PI);
+            }
+          }
+        }
+      }
+    }
+  }
+
+
+  /**
+   * Дальние и средние хребты Кавказского типа. Несколько массивов
+   * перекрываются по силуэту, формируя непрерывную гряду с высокими вершинами.
+   */
+  function* buildRidges(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): Steps<void> {
+    for (let d = 0; d < len; d += CFG.RIDGE_STEP) {
+      yield;
+      const s = startS + d + (rng() - 0.5) * 9;
+      const k = mountainK(rp, s);
+      if (k < 0.08) continue;
+      for (const side of SIDES) {
+        if (rng() < 0.12) continue;
+        const height = (CFG.RIDGE_MIN_H + rng() * (CFG.RIDGE_MAX_H - CFG.RIDGE_MIN_H)) * k;
+        const width = (25 + rng() * 22) * k;
+        const depthSize = (18 + rng() * 15) * k;
+        const depth = CFG.ROAD_MARGIN + 18 + rng() * 24;
+        if (!rp.decorWild(s, side, depth)) continue;
+        const flank = rp.flank(s, side, depth, depthSize * 0.28, width * 0.28);
+        if (!flank) continue;
+        const yaw = (rng() - 0.5) * 0.7;
+        put('mtn:rock', rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
+        if (rng() < 0.78) {
+          const s2 = s + (rng() - 0.5) * width * 0.42;
+          const depth2 = depth + depthSize * (0.18 + rng() * 0.25);
+          if (rp.decorWild(s2, side, depth2)) {
+            const flank2 = rp.flank(s2, side, depth2, depthSize * 0.18, width * 0.18);
+            if (flank2) {
+              const h2 = height * (0.48 + rng() * 0.34);
+              put('mtn:rockDark', rp, s2, flank2.lat, h2 * 0.5, width * 0.62, h2, depthSize * 0.72, yaw + 0.55);
+            }
+          }
+        }
+        if (rng() < 0.72) {
+          const s3 = s + (rng() - 0.5) * width * 0.6;
+          const depth3 = depth - depthSize * 0.28;
+          if (rp.decorWild(s3, side, depth3)) {
+            const flank3 = rp.flank(s3, side, depth3, 1.8, 3.5);
+            if (flank3) {
+              const h3 = height * (0.2 + rng() * 0.18);
+              put('mtn:rockDark', rp, s3, flank3.lat, h3 * 0.5, width * 0.48, h3, depthSize * 0.46, yaw - 0.35);
             }
           }
         }
@@ -385,6 +485,7 @@ export function initMountainDecor(): void {
     const seed = Math.floor(hash01(Math.round(start.x), Math.round(start.z), 0x6d) * 4294967296);
     const put = placer(sink);
     const len = to - from;
+    yield* buildRidges(rp, from, len, makeRandom(seed ^ 0x4c3a9b17), put);
     yield* buildWalls(rp, from, len, makeRandom(seed ^ 0x27d4eb2f), put);
     yield* buildVeg(rp, from, len, makeRandom(seed ^ 0x7654321), put);
     buildCars(rp, from, len, makeRandom(seed ^ 0x1234567), put);
