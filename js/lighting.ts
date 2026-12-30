@@ -130,8 +130,7 @@ function applyHeadlights(nightGlow: number): void {
   const high = highOn ? 3.8 : 1;
   const distance = (highOn ? 135 : 92) * reach;
   const biled = pattern === 'biled';
-  for (let i = 0; i < bikeSpotLights.length; i++) {
-    const sp = bikeSpotLights[i];
+  bikeSpotLights.forEach((sp, i) => {
     if (biled) {
       // Для Bi-LED используем один центральный широкий проектор вместо двух круглых конусов.
       sp.position.x = 0;
@@ -162,7 +161,7 @@ function applyHeadlights(nightGlow: number): void {
     sp.intensity = biled && i > 0 ? 0 : beam * wetBoost * high * BEAM_SCALE * intensity;
     sp.distance = distance;
     sp.color.setHex(beamColor);
-  }
+  });
 }
 
 function snapShadowFocus(): void {
