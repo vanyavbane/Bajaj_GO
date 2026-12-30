@@ -142,6 +142,11 @@ function afterLoad(key: string): void {
   for (const fn of loadedListeners) fn(key);
 }
 
+/** Готовит процедурный дождевой буфер заранее, пока игрок ещё не едет. */
+export function prepareRainNoise(): void {
+  if (st.ctx) getRainNoise(st.ctx);
+}
+
 export function getNoise(): AudioBuffer | null {
   if (st.noiseBuffer || !st.ctx) return st.noiseBuffer;
   const length = Math.floor(st.ctx.sampleRate * 4);
