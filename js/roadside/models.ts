@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
+import { box } from '../geom.js';
 
 export let windowLitMat: THREE.MeshStandardMaterial;
 
@@ -22,6 +23,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     roughness: 0.3,
   });
   const windowOffMat = new THREE.MeshStandardMaterial({ color: 0x2c3847, roughness: 0.25, metalness: 0.6 });
+  const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0x777d82, roughness: 0.82 });
   lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb74d, emissiveIntensity: 1.5 });
 
   const roofMat = G.M.metalRoof;
@@ -54,22 +56,21 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
     };
 
     // Фундамент, цоколь и основной объём.
-    add(new THREE.BoxGeometry(w + 1.4, 0.5, d + 1.4), G.M.concrete, 0, 0.25, 0);
-    add(new THREE.BoxGeometry(w + 0.25, 0.65, d + 0.25), trimMat, 0, 0.7, 0);
-    add(new THREE.BoxGeometry(w, h, d), facade, 0, h / 2 + 0.95, 0);
+    add(box(w + 1.4, 0.5, d + 1.4), G.M.concrete, 0, 0.25, 0);
+    add(box(w + 0.25, 0.65, d + 0.25), trimMat, 0, 0.7, 0);
+    add(box(w, h, d), facade, 0, h / 2 + 0.95, 0);
 
     // Угловые вертикальные пилястры и горизонтальные пояса этажей.
     for (const x of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, d / 2 + 0.04);
-      add(new THREE.BoxGeometry(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, -d / 2 - 0.04);
+      add(box(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, d / 2 + 0.04);
+      add(box(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, -d / 2 - 0.04);
     }
     for (let floor = 1; floor < floors; floor++) {
       const y = 0.95 + floor * (h / floors);
-      add(new THREE.BoxGeometry(w + 0.18, 0.16, 0.18), trimMat, 0, y, d / 2 + 0.08, false);
+      add(box(w + 0.18, 0.16, 0.18), trimMat, 0, y, d / 2 + 0.08, false);
     }
 
     // Окна с глубокими рамами, подоконниками и центральным импостом.
-    const windowFrame = new THREE.MeshStandardMaterial({ color: 0x777d82, roughness: 0.82 });
     for (const side of [-1, 1]) {
       for (let floor = 0; floor < floors; floor++) {
         const y = 2.0 + floor * (h / floors);
@@ -77,10 +78,11 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
           const z = (col - 1) * Math.min(2.35, d * 0.27);
           const x = side * (w / 2 + 0.075);
           const lit = (seed + floor * 7 + col * 3 + side) % 5 !== 0;
-          add(new THREE.BoxGeometry(0.18, 1.42, 1.16), windowFrame, x, y, z, false);
-          add(new THREE.BoxGeometry(0.2, 1.08, 0.82), lit ? windowLitMat : windowOffMat, x + side * 0.075, y + 0.02, z, false);
-          add(new THREE.BoxGeometry(0.22, 0.09, 0.9), trimMat, x + side * 0.08, y - 0.61, z, false);
-          add(new THREE.BoxGeometry(0.22, 0.08, 0.82), windowFrame, x + side * 0.09, y + 0.02, z, false);
+          add(box(0.18, 1.42, 1.16), windowFrameMat, x, y, z, false);
+          add(box(0.2, 1.08, 0.82), lit ? windowLitMat : windowOffMat, x + side * 0.075, y + 0.02, z, false);
+          add(box(0.08, 1.08, 0.08), windowFrameMat, x + side * 0.19, y + 0.02, z, false);
+          add(box(0.22, 0.09, 0.9), trimMat, x + side * 0.08, y - 0.61, z, false);
+          add(box(0.22, 0.08, 0.82), windowFrameMat, x + side * 0.09, y + 0.02, z, false);
         }
       }
     }
@@ -90,28 +92,28 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
       for (const z of [-d * 0.25, d * 0.25]) {
         const y = 1.45 + floor * (h / floors);
         const x = w / 2 + 0.62;
-        add(new THREE.BoxGeometry(1.25, 0.14, 2.0), trimMat, x, y, z);
-        add(new THREE.BoxGeometry(0.12, 0.72, 2.0), G.M.metalDark, x + 0.58, y + 0.4, z, false);
-        add(new THREE.BoxGeometry(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z - 0.92, false);
-        add(new THREE.BoxGeometry(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z + 0.92, false);
-        add(new THREE.BoxGeometry(0.14, 0.12, 2.0), G.M.chrome, x + 0.58, y + 0.78, z, false);
+        add(box(1.25, 0.14, 2.0), trimMat, x, y, z);
+        add(box(0.12, 0.72, 2.0), G.M.metalDark, x + 0.58, y + 0.4, z, false);
+        add(box(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z - 0.92, false);
+        add(box(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z + 0.92, false);
+        add(box(0.14, 0.12, 2.0), G.M.chrome, x + 0.58, y + 0.78, z, false);
       }
     }
 
     // Выступающий эркер на одном из торцов.
-    const bay = add(new THREE.BoxGeometry(bayW, h * 0.62, Math.min(4.0, d * 0.46)), facade, -w / 2 - bayW / 2 + 0.05, h * 0.42 + 0.95, 0);
+    const bay = add(box(bayW, h * 0.62, Math.min(4.0, d * 0.46)), facade, -w / 2 - bayW / 2 + 0.05, h * 0.42 + 0.95, 0);
     bay.castShadow = true;
     for (let y = 3.2; y < h * 0.62; y += 2.6) {
-      add(new THREE.BoxGeometry(0.14, 1.0, 0.88), windowLitMat, -w / 2 - bayW - 0.02, y, 0, false);
+      add(box(0.14, 1.0, 0.88), windowLitMat, -w / 2 - bayW - 0.02, y, 0, false);
     }
 
     // Входная группа, козырёк и широкая витрина на первом этаже.
-    add(new THREE.BoxGeometry(0.18, 2.45, 1.55), windowOffMat, w / 2 + 0.05, 1.9, -d * 0.2, false);
-    add(new THREE.BoxGeometry(1.25, 0.16, 2.25), roofMat, w / 2 + 0.48, 3.15, -d * 0.2);
-    add(new THREE.BoxGeometry(0.18, 1.7, 2.6), windowOffMat, -w / 2 - 0.06, 1.85, 0, false);
+    add(box(0.18, 2.45, 1.55), windowOffMat, w / 2 + 0.05, 1.9, -d * 0.2, false);
+    add(box(1.25, 0.16, 2.25), roofMat, w / 2 + 0.48, 3.15, -d * 0.2);
+    add(box(0.18, 1.7, 2.6), windowOffMat, -w / 2 - 0.06, 1.85, 0, false);
     if (style === 2) {
-      add(new THREE.BoxGeometry(0.55, 0.55, d + 0.45), roofMat, 0, 3.8, d / 2 + 0.16);
-      add(new THREE.BoxGeometry(0.18, 0.18, d + 0.55), G.M.metalDark, 0, 3.48, d / 2 + 0.18);
+      add(box(0.55, 0.55, d + 0.45), roofMat, 0, 3.8, d / 2 + 0.16);
+      add(box(0.18, 0.18, d + 0.55), G.M.metalDark, 0, 3.48, d / 2 + 0.18);
     }
 
     // Крыша: часть домов со скатами, часть — с плоской кровлей и парапетом.
@@ -120,29 +122,29 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
       const slope = Math.atan2(rise, w / 2);
       const panelLength = Math.sqrt((w / 2) ** 2 + rise ** 2) + 0.25;
       for (const side of [-1, 1]) {
-        const panel = add(new THREE.BoxGeometry(panelLength, 0.3, d + 0.8), roofMat, side * w * 0.25, h + 0.95 + rise * 0.5, 0);
+        const panel = add(box(panelLength, 0.3, d + 0.8), roofMat, side * w * 0.25, h + 0.95 + rise * 0.5, 0);
         panel.rotation.z = side < 0 ? slope : -slope;
       }
-      add(new THREE.BoxGeometry(0.38, 0.32, d + 1.0), trimMat, 0, h + 0.95 + rise, 0);
+      add(box(0.38, 0.32, d + 1.0), trimMat, 0, h + 0.95 + rise, 0);
       // Дымоход и небольшой слуховой фонарь на скате.
-      add(new THREE.BoxGeometry(0.72, 1.15, 0.72), trimMat, -w * 0.28, h + 1.25, -d * 0.22);
-      add(new THREE.BoxGeometry(1.65, 1.05, 1.25), facade, w * 0.18, h + 1.15, d * 0.2);
-      add(new THREE.BoxGeometry(1.82, 0.18, 1.42), roofMat, w * 0.18, h + 1.72, d * 0.2);
+      add(box(0.72, 1.15, 0.72), trimMat, -w * 0.28, h + 1.25, -d * 0.22);
+      add(box(1.65, 1.05, 1.25), facade, w * 0.18, h + 1.15, d * 0.2);
+      add(box(1.82, 0.18, 1.42), roofMat, w * 0.18, h + 1.72, d * 0.2);
     } else {
-      add(new THREE.BoxGeometry(w + 0.65, 0.45, d + 0.65), roofMat, 0, h + 1.2, 0);
-      add(new THREE.BoxGeometry(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, d / 2 + 0.18);
-      add(new THREE.BoxGeometry(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, -d / 2 - 0.18);
-      add(new THREE.BoxGeometry(1.2, 1.8, 1.1), trimMat, -w * 0.22, h + 2.1, -d * 0.18);
+      add(box(w + 0.65, 0.45, d + 0.65), roofMat, 0, h + 1.2, 0);
+      add(box(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, d / 2 + 0.18);
+      add(box(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, -d / 2 - 0.18);
+      add(box(1.2, 1.8, 1.1), trimMat, -w * 0.22, h + 2.1, -d * 0.18);
       if (style === 1) {
         for (const z of [-d * 0.28, d * 0.28]) {
-          add(new THREE.BoxGeometry(1.8, 0.16, 0.18), G.M.metalDark, 0, h + 2.15, z, false);
+          add(box(1.8, 0.16, 0.18), G.M.metalDark, 0, h + 2.15, z, false);
         }
       }
     }
 
     // Водостоки по углам фасада.
     for (const side of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.16, h + 0.6, 0.16), G.M.metalDark, side * (w / 2 + 0.12), h / 2 + 0.95, d / 2 + 0.16, false);
+      add(box(0.16, h + 0.6, 0.16), G.M.metalDark, side * (w / 2 + 0.12), h / 2 + 0.95, d / 2 + 0.16, false);
     }
 
     // Все неподвижные детали сводятся в несколько общих мешей по материалам.
