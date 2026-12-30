@@ -8,6 +8,7 @@ import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
 import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
+import { initRainEffects, resetRainEffects, updateRainEffects } from './effects/rain.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -253,6 +254,7 @@ export function resetWeather(): void {
   flashEl.style.opacity = '0';
   rainMesh.count = 0;
   rainMesh.visible = false;
+  resetRainEffects();
   stormCloudGroup.visible = false;
   stormCloudMat.opacity = 0;
   applyRoadWetness();
@@ -280,6 +282,7 @@ function applyWeatherHold(): boolean {
 /** Обновляет только визуал дождя и мокрого асфальта без расписания и звука (для реплея). */
 export function syncWeatherVisuals(dt: number): void {
   updateDrops(dt);
+  updateRainEffects(dt);
   applyRoadWetness();
 }
 
@@ -334,6 +337,7 @@ export function updateWeather(dt: number): void {
 /** Капли в сцене, первое расписание дождя. Порядок вызовов случайности — как раньше. */
 export function initWeather(): void {
   G.scene.add(rainMesh);
+  initRainEffects();
   seedDrops();
   flashEl = G.$('lightning-flash');
   roadDryState.roughness = G.M.road.roughness;

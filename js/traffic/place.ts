@@ -6,6 +6,8 @@ import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
+import { weather } from '../weather.js';
+import { spawnTrafficWaterSpray } from '../effects/rain.js';
 
 /** Ставит модель на дорогу по состоянию машины. */
 export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
@@ -43,4 +45,5 @@ export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
     car.oncoming.roll + (leans ? car.motoLean : 0) + swayRoll
   );
   car.model.root.visible = true;
+  spawnTrafficWaterSpray(car, weather.rain, dt);
 }
