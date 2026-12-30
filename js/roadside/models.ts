@@ -153,15 +153,14 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   }
 
   /**
-   * Билборд: два столба позади щита. Рекламный блок глубже столбов и выдвинут
-   * вперёд, поэтому столбы не перекрывают картинку.
+   * Билборд: две опоры вынесены за боковые края увеличенного щита, чтобы не перекрывать рекламное полотно.
    */
   function createBillboardMesh(
     texIndex: number,
     withSpotlights: boolean
   ): { group: THREE.Group; faceMat: THREE.MeshStandardMaterial } {
     const g = new THREE.Group();
-    for (const px of [-2.7, 2.7]) {
+    for (const px of [-5.35, 5.35]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 9.0, 8), G.M.metalDark);
       // Метр уходит в землю: щит стоит поперёк откоса, и одна опора иначе висела бы.
       post.position.set(px, 3.5, -0.55);
@@ -169,7 +168,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
       g.add(post);
     }
 
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.7, 0.5), G.M.metalDark);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(10.2, 4.0, 0.5), G.M.metalDark);
     frame.position.set(0, 8.4, -0.15);
     frame.castShadow = true;
     g.add(frame);
@@ -179,7 +178,7 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
       roughness: 0.4,
       emissive: withSpotlights ? 0x222222 : 0x000000,
     });
-    const face = new THREE.Mesh(new THREE.BoxGeometry(8.9, 3.3, 0.9), faceMat);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(9.7, 3.6, 0.9), faceMat);
     face.position.set(0, 8.4, 0.28);
     g.add(face);
 
