@@ -196,15 +196,16 @@ export function initBackgroundWorld(): void {
         // Единый слой земли под дальним миром. Центр на 70 м, края — примерно 45–95 м.
         // Водная сторона набережной намеренно остаётся открытой.
         if (embankment < 0.2 || side < 0) {
-          const groundKind = city > 0.2
-            ? 'bg:groundCity'
-            : mountain > 0.2
-              ? 'bg:groundMountain'
-              : forest > 0.2
-                ? 'bg:groundForest'
-                : field > 0.2
-                  ? 'bg:groundField'
-                  : 'bg:groundBank';
+          const groundKind =
+            city > 0.2
+              ? 'bg:groundCity'
+              : mountain > 0.2
+                ? 'bg:groundMountain'
+                : forest > 0.2
+                  ? 'bg:groundForest'
+                  : field > 0.2
+                    ? 'bg:groundField'
+                    : 'bg:groundBank';
           if (i % 2 === 0) {
             addGround(groundKind, s, side, 70 + rng() * 3, 50, 18, (rng() - 0.5) * 0.035);
           }

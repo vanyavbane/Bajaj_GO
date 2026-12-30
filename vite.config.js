@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -185,7 +187,14 @@ export default defineConfig(({ command, mode }) => {
       // bajaj-go.html живёт рядом с папкой sounds/, куда MP3 добавляют без сборки: там список неизвестен.
       __SOUND_FILES__: JSON.stringify(command === 'build' && !isWeb ? null : soundFiles()),
     },
+    resolve: {
+      alias: {
+        '@': resolve(repoDir, 'js'),
+      },
+    },
     plugins: [
+      react(),
+      tailwindcss(),
       !isWeb && viteSingleFile({ useRecommendedBuildConfig: true, outputFileName: 'bajaj-go.html' }),
       copySounds(),
     ].filter(Boolean),
@@ -208,6 +217,7 @@ export default defineConfig(({ command, mode }) => {
             output: {
               manualChunks(id) {
                 if (id.includes('node_modules/three/')) return 'three';
+                if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) return 'react';
                 if (id.includes('node_modules/@awesome.me/')) return 'webawesome';
               },
             },

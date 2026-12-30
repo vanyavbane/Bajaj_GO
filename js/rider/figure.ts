@@ -55,9 +55,8 @@ type Mat = THREE.Material;
 function box(p: Parent, mat: Mat, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, rz = 0) {
   const smallest = Math.min(w, h, d);
   const largest = Math.max(w, h, d);
-  const geometry = smallest >= 0.035 && largest >= 0.16
-    ? roundedBox(w, h, d, Math.min(0.022, smallest * 0.2), 2)
-    : sharedBox(w, h, d);
+  const geometry =
+    smallest >= 0.035 && largest >= 0.16 ? roundedBox(w, h, d, Math.min(0.022, smallest * 0.2), 2) : sharedBox(w, h, d);
   mesh(p, mat, geometry, x, y, z, rx, 0, rz);
 }
 

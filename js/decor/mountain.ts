@@ -293,7 +293,17 @@ export function initMountainDecor(): void {
             const th = (2.6 + rng() * 3.2) * k;
             const cr = (1.5 + rng() * 1.1) * k;
             const dark = rng() < 0.5;
-            put('mtn:pineTrunk', rp, plantS, plantLat, topY + th * 0.4 - 0.18, k * 0.55, th * 0.8, k * 0.55, rng() * Math.PI);
+            put(
+              'mtn:pineTrunk',
+              rp,
+              plantS,
+              plantLat,
+              topY + th * 0.4 - 0.18,
+              k * 0.55,
+              th * 0.8,
+              k * 0.55,
+              rng() * Math.PI
+            );
             put(
               dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
               rp,
@@ -437,17 +447,7 @@ export function initMountainDecor(): void {
             const rootSink = Math.min(0.28, h * 0.025);
             const dark = rng() < 0.48;
             const crownKind = dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown';
-            put(
-              'mtn:pineTrunk',
-              rp,
-              s,
-              flank.lat,
-              h * 0.5 - rootSink,
-              k * 0.9,
-              h,
-              k * 0.9,
-              rng() * Math.PI
-            );
+            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5 - rootSink, k * 0.9, h, k * 0.9, rng() * Math.PI);
             const cr = (2.3 + rng() * 1.3) * k;
             put(crownKind, rp, s, flank.lat, h * 0.84, cr, h * 0.52, cr, rng() * Math.PI);
             if (rng() < 0.55) {
@@ -548,35 +548,25 @@ export function initMountainDecor(): void {
             if (!rp.decorWild(bushS, side, bushDepth)) continue;
             const bushFlank = rp.flank(bushS, side, bushDepth);
             if (!bushFlank) continue;
-            put(
-              'mtn:bushLight',
-              rp,
-              bushS,
-              bushFlank.lat,
-              sc * 0.42,
-              sc * 1.55,
-              sc * 0.9,
-              sc * 1.45,
-              rng() * Math.PI
-            );
+            put('mtn:bushLight', rp, bushS, bushFlank.lat, sc * 0.42, sc * 1.55, sc * 0.9, sc * 1.45, rng() * Math.PI);
           }
         }
         if (rng() < 0.28) {
           const h = (4.2 + rng() * 3.2) * k;
           const cr = (1.7 + rng() * 0.9) * k;
           const dark = rng() < 0.55;
+          put('mtn:pineTrunk', rp, s, flank.lat, h * 0.48 - 0.18, k * 0.72, h, k * 0.72, rng() * Math.PI);
           put(
-            'mtn:pineTrunk',
+            dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
             rp,
             s,
             flank.lat,
-            h * 0.48 - 0.18,
-            k * 0.72,
-            h,
-            k * 0.72,
+            h * 0.82,
+            cr,
+            h * 0.58,
+            cr,
             rng() * Math.PI
           );
-          put(dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown', rp, s, flank.lat, h * 0.82, cr, h * 0.58, cr, rng() * Math.PI);
         }
       }
     }

@@ -10,9 +10,12 @@
  * экран говорит, куда ведёт «Назад»: туда же ведёт Escape (js/controls/keyboard.ts).
  * ========================================================================= */
 import { type Html, nothing, type PageOptions, page, render } from '@bajajgo/design';
+import type * as React from 'react';
 import type { ScreenId } from '../game-state.d.ts';
 import { onLocaleChange, t } from '../i18n/index.js';
 import { G } from '../state.js';
+import { PageShell } from './components/PageShell.js';
+import { mountReactScreen, unmountReactScreen } from './react/mount.js';
 import { captureMorphSnapshot, clearScreenTransition, playScreenTransition } from './screenTransition.js';
 
 type ScreenKind = 'main' | 'page' | 'sheet';
@@ -68,8 +71,52 @@ export function showScreen(id: ScreenId, kind: ScreenKind, view: Html, opts: Sho
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
+  unmountReactScreen();
   render(view, overlay);
   playScreenTransition(prev, prevKind, id, snapshot, kind, morphCaptures);
+}
+
+function showReactScreen(id: ScreenId, kind: ScreenKind, view: React.ReactNode, opts: ShowScreenOptions = {}): void {
+  const prev = G.currentScreen;
+  const prevKind = currentKind;
+  const snapshot = overlaySnapshot();
+  const morphCaptures = captureMorphSnapshot(prev, id);
+  enterScreen(id, opts.onBack);
+  currentKind = kind;
+  const overlay = G.$('overlay');
+  overlay.style.display = 'block';
+  overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
+  render(nothing, overlay);
+  mountReactScreen(overlay, view);
+  playScreenTransition(prev, prevKind, id, snapshot, kind, morphCaptures);
+}
+
+interface ReactScreenPage {
+  title: string;
+  onBack: () => void;
+  crumb?: string;
+  aside?: React.ReactNode;
+  note?: string;
+  actions?: React.ReactNode;
+  pad?: boolean;
+  body: React.ReactNode;
+  onRefresh?: () => void;
+}
+
+/** Страница раздела на React + shadcn/ui (поэтапная замена showPage). */
+export function showReactPage(
+  id: ScreenId,
+  { title, onBack, crumb = t('menu'), aside, note, actions, pad, body, onRefresh }: ReactScreenPage
+): void {
+  showReactScreen(
+    id,
+    'page',
+    PageShell({ title, crumb, backLabel: t('back'), onBack, aside, note, actions, pad, children: body }),
+    {
+      onBack,
+    }
+  );
+  refresh = onRefresh;
 }
 
 /** Клон содержимого оверлея для слайд-перехода; null, если экран ещё пуст. */
@@ -102,5 +149,6 @@ export function hideScreen(): void {
   enterScreen('playing');
   const overlay = G.$('overlay');
   overlay.style.display = 'none';
+  unmountReactScreen();
   render(nothing, overlay);
 }

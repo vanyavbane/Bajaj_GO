@@ -11,8 +11,12 @@
     "noUnusedParameters": true,
     "noImplicitOverride": true,
     "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./js/*"]
+    },
     "types": ["vite/client"]
   },
-  "include": ["js/**/*.ts", "packages/design/**/*.ts"],
+  "include": ["js/**/*.ts", "js/**/*.tsx", "packages/design/**/*.ts"],
   "exclude": ["js/**/*.check.ts"]
 }

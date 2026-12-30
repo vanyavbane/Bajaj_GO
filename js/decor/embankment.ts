@@ -105,7 +105,16 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     sink(kind, m.copy(dummy.matrix));
   };
   /** Береговые объекты опираются на профиль земли, а не на отметку мостового полотна. */
-  const putGround = (kind: string, s: number, lat: number, yOff: number, sx: number, sy: number, sz: number, yaw = 0) => {
+  const putGround = (
+    kind: string,
+    s: number,
+    lat: number,
+    yOff: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    yaw = 0
+  ) => {
     put(kind, s, lat, rp.ground(s, lat) + yOff, sx, sy, sz, yaw);
   };
 

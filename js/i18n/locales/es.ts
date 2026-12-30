@@ -711,7 +711,8 @@ export const es: Dict = {
   creditsVanyaRole: 'Jugabilidad, repeticiones, tráfico, localización y biomas',
   creditsAntigravityRole: 'Asistente de desarrollo, auditoría de código, UI y esta página',
   creditsClaudeRole: 'Física, refactorización, gráficos, tráfico y más de 120 commits conjuntos',
-  creditsChatGPT6Role: 'Integración de texturas PBR para carreteras, ciudad, naturaleza y montañas; ajustes de materiales e iluminación, optimización de farolas y cambios en GitHub',
+  creditsChatGPT6Role:
+    'Integración de texturas PBR para carreteras, ciudad, naturaleza y montañas; ajustes de materiales e iluminación, optimización de farolas y cambios en GitHub',
   creditsBigPickleRole:
     'Todos los biomas excepto la ciudad: MKAD, campos, bosque, montañas, malecón, puente atirantado y túnel; no estoy seguro de cuántos commits — más de 30',
   creditsDeepSeekRole: 'Consultoría en salidas suaves y transiciones de biomas',

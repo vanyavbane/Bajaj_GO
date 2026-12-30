@@ -3,11 +3,11 @@
   "workspaces": {
     ".": {
       "entry": ["js/main.ts", "js/engine/**/*.check.ts", "scripts/*.mjs"],
-      "project": ["js/**/*.{js,ts}", "scripts/**/*.mjs"]
+      "project": ["js/**/*.{js,ts,tsx}", "scripts/**/*.mjs"]
     },
     "packages/design": {
       "project": ["**/*.ts"]
     }
   },
-  "ignoreDependencies": ["bootstrap-icons", "@fontsource/fira-sans-condensed"]
+  "ignoreDependencies": ["bootstrap-icons", "@fontsource/fira-sans-condensed", "tailwindcss"]
 }

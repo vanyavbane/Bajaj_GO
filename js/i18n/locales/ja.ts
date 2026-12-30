@@ -711,7 +711,8 @@ export const ja: Dict = {
   creditsVanyaRole: 'ゲームプレイ、リプレイ、交通、多言語化、バイオーム',
   creditsAntigravityRole: '開発アシスタント、コード監査、UI、この開発者ページ',
   creditsClaudeRole: '物理、リファクタリング、描画、交通、120件以上の共同コミット',
-  creditsChatGPT6Role: '道路・都市・自然・山岳のPBRテクスチャを統合。マテリアルとライティングを調整し、街灯を最適化、GitHubでの変更を実施',
+  creditsChatGPT6Role:
+    '道路・都市・自然・山岳のPBRテクスチャを統合。マテリアルとライティングを調整し、街灯を最適化、GitHubでの変更を実施',
   creditsBigPickleRole:
     '都市以外のすべてのバイオーム：MKAD、畑、森、山、河岸、斜張橋、トンネル；コミット数は正確には不明 — 30 以上',
   creditsDeepSeekRole: '滑らかな分岐とバイオーム遷移の助言',

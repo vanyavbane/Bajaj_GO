@@ -1,0 +1,44 @@
+/* =========================================================================
+ * TAILWIND V4 + SHADCN/UI: ТЕМА BF3 (BAJAJ_GO)
+ * -------------------------------------------------------------------------
+ * Подключает только theme + utilities (без preflight-сброса), чтобы старые
+ * экраны и HUD на 60 FPS не ломались во время поэтапной миграции на React.
+ * Все цвета и радиусы привязаны к единым токенам packages/design/design.css.
+ * ========================================================================= */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-background: var(--bf-bg-panel);
+  --color-foreground: var(--bf-text);
+  --color-card: var(--bf-surface-card);
+  --color-card-foreground: var(--bf-text);
+  --color-popover: var(--bf-surface-glass-strong);
+  --color-popover-foreground: var(--bf-text);
+  --color-primary: var(--bf-accent);
+  --color-primary-foreground: var(--bf-bg-panel);
+  --color-secondary: var(--bf-surface-subtle);
+  --color-secondary-foreground: var(--bf-text);
+  --color-muted: var(--bf-surface-inset);
+  --color-muted-foreground: var(--bf-text-dim);
+  --color-accent: var(--bf-accent-dim);
+  --color-accent-foreground: var(--bf-accent);
+  --color-destructive: var(--bf-danger);
+  --color-destructive-foreground: var(--bf-text);
+  --color-signal: var(--bf-signal);
+  --color-signal-dim: var(--bf-signal-dim);
+  --color-signal-line: var(--bf-signal-line);
+  --color-ok: var(--bf-ok);
+  --color-border: var(--bf-line);
+  --color-border-strong: var(--bf-line-strong);
+  --color-input: var(--bf-line);
+  --color-ring: var(--bf-accent-line);
+
+  --font-sans: var(--ds-font);
+  --font-mono: var(--bf-mono);
+
+  --radius-sm: var(--ds-radius-xs);
+  --radius-md: var(--ds-radius);
+  --radius-lg: var(--ds-radius);
+  --radius-full: var(--ds-radius-round);
+}

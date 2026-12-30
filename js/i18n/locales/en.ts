@@ -709,7 +709,8 @@ export const en: Dict = {
   creditsVanyaRole: 'Gameplay, replay system, traffic, localization, and biomes',
   creditsAntigravityRole: 'Development assistant, code audit, UI, and this credits page',
   creditsClaudeRole: 'Physics, refactoring, graphics, traffic, and 120+ co-authored commits',
-  creditsChatGPT6Role: 'Integrated PBR textures for roads, city, nature and mountain rocks; tuned materials and lighting, optimized street lamps, and worked on GitHub changes',
+  creditsChatGPT6Role:
+    'Integrated PBR textures for roads, city, nature and mountain rocks; tuned materials and lighting, optimized street lamps, and worked on GitHub changes',
   creditsBigPickleRole:
     'All biomes except the city: MKAD, fields, forest, mountains, embankment, cable bridge and tunnel; not sure how many commits — more than 30',
   creditsDeepSeekRole: 'Advice on smooth ramps and biome transitions',

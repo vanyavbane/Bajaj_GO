@@ -1,5 +1,7 @@
-/** Вкладки «Графика» и «Освещение» экрана настроек. */
-import { button, field, type Html, inline, more, note, slider } from '@bajajgo/design';
+/** Вкладки «Графика» и «Освещение» экрана настроек на React + shadcn/ui. */
+import { ChevronRight } from 'lucide-react';
+import { Button } from '@/ui/components/ui/button.js';
+import { SettingSlider } from '@/ui/components/ui/slider.js';
 import { meters } from '../../engine/economy/money.js';
 import type { GraphicsSettings } from '../../engine/graphics/quality.js';
 import { chooseGraphics, setGraphicsValue } from '../../graphics.js';
@@ -8,7 +10,14 @@ import { visual } from '../../postfx/visual.js';
 import { presetName } from '../../render/graphicsLabel.js';
 import { G } from '../../state.js';
 import { renderGodRaysSettings, renderMotionBlurSettings } from './effects.js';
-import { onOff, type TabActions } from './shared.js';
+import {
+  ExpandableSection,
+  SettingChoiceField,
+  SettingNote,
+  SettingRow,
+  SettingToggle,
+  type TabActions,
+} from './shared.js';
 
 type GfxControl =
   | { kind: 'choice'; key: keyof GraphicsSettings; label: string; options: [string | number | boolean, string][] }
@@ -32,7 +41,6 @@ type GfxControl =
     }
   | { kind: 'note'; text: string };
 
-/** Видно сразу. */
 const graphicsMain = (): GfxControl[] => [
   {
     kind: 'choice',
@@ -70,7 +78,6 @@ const graphicsMain = (): GfxControl[] => [
   },
 ];
 
-/** Остальное — за «Тонкой настройкой»: большинству хватает качества. */
 const graphicsFine = (): GfxControl[] => [
   {
     kind: 'choice',
@@ -291,62 +298,101 @@ const lightingControls = (): GfxControl[] => [
   },
 ];
 
-function graphicsControls(list: readonly GfxControl[], redraw: () => void): Html {
+function GraphicsControlList({ list, redraw }: { list: readonly GfxControl[]; redraw: () => void }) {
   const g = G.graphics;
   const choose = (key: keyof GraphicsSettings, value: string | number | boolean) => () => {
     chooseGraphics(key, String(value));
     redraw();
   };
-  return list.map((item) => {
-    if (item.kind === 'note') return note(item.text);
-    if (item.kind === 'toggle') {
-      const on = item.defaultOn ? g[item.key] !== false : !!g[item.key];
-      return onOff(item.label, on, choose(item.key, !on), item.disabled?.(g));
-    }
-    if (item.kind === 'range') {
-      const raw = g[item.key];
-      return slider({
-        ...item,
-        value: typeof raw === 'number' ? raw : item.fallback,
-        onInput: (value) => setGraphicsValue(item.key, value),
-      });
-    }
-    const chosen = (value: string | number | boolean) =>
-      item.key !== 'preset' ? g[item.key] === value : value === 'auto' ? g.auto : !g.auto && g.preset === value;
-    return field(
-      item.label,
-      item.options.map(([value, label]) =>
-        button({ variant: 'choice', label, pressed: chosen(value), onClick: choose(item.key, value) })
-      )
-    );
-  });
+
+  return (
+    <>
+      {list.map((item) => {
+        if (item.kind === 'note') return <SettingNote key={`note-${item.text}`}>{item.text}</SettingNote>;
+        if (item.kind === 'toggle') {
+          const on = item.defaultOn ? g[item.key] !== false : !!g[item.key];
+          return (
+            <SettingToggle
+              key={item.key}
+              label={item.label}
+              on={on}
+              disabled={item.disabled?.(g)}
+              onToggle={choose(item.key, !on)}
+            />
+          );
+        }
+        if (item.kind === 'range') {
+          const raw = g[item.key];
+          return (
+            <SettingSlider
+              key={item.key}
+              label={item.label}
+              min={item.min}
+              max={item.max}
+              step={item.step}
+              reset={item.reset}
+              hint={item.hint}
+              value={typeof raw === 'number' ? raw : item.fallback}
+              onInput={(value) => setGraphicsValue(item.key, value)}
+            />
+          );
+        }
+        const chosen = (value: string | number | boolean) =>
+          item.key !== 'preset' ? g[item.key] === value : value === 'auto' ? g.auto : !g.auto && g.preset === value;
+        return (
+          <SettingChoiceField
+            key={item.key}
+            label={item.label}
+            options={item.options.map(([value, label]) => ({
+              key: String(value),
+              label,
+              active: chosen(value),
+              onClick: choose(item.key, value),
+            }))}
+          />
+        );
+      })}
+    </>
+  );
 }
 
-export function graphicsTab({ redraw }: TabActions): Html {
+export function GraphicsTabView({ actions }: { actions: TabActions }) {
   const g = G.graphics;
-  return [
-    note(t(g.auto ? 'presetNowAuto' : 'presetNow', { preset: presetName() })),
-    graphicsControls(graphicsMain(), redraw),
-    more(t('fineTuning'), graphicsControls(graphicsFine(), redraw)),
-  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <SettingNote>{t(g.auto ? 'presetNowAuto' : 'presetNow', { preset: presetName() })}</SettingNote>
+      <GraphicsControlList list={graphicsMain()} redraw={actions.redraw} />
+      <ExpandableSection label={t('fineTuning')}>
+        <GraphicsControlList list={graphicsFine()} redraw={actions.redraw} />
+      </ExpandableSection>
+    </div>
+  );
 }
 
-export function lightingTab({ redraw, reopen, resume }: TabActions): Html {
-  const openEffect = (label: string, on: boolean, open: (back: () => void, resume?: () => void) => void) =>
-    inline(
-      label,
-      button({
-        variant: 'compact',
-        label: `${on ? t('on') : t('gReflectionsOff')} ›`,
-        pressed: on,
-        title: t('configure'),
-        onClick: () => open(reopen, resume),
-      })
-    );
-  return [
-    graphicsControls(lightingControls(), redraw),
-    openEffect('Motion blur', visual.motionBlur, renderMotionBlurSettings),
-    openEffect(t('extGodRays'), visual.godRays, renderGodRaysSettings),
-    note(t('effectsNote')),
-  ];
+export function LightingTabView({ actions }: { actions: TabActions }) {
+  const openEffect = (label: string, on: boolean, open: (back: () => void, resume?: () => void) => void) => (
+    <SettingRow
+      label={label}
+      control={
+        <Button
+          size="sm"
+          variant={on ? 'default' : 'secondary'}
+          title={t('configure')}
+          onClick={() => open(actions.reopen, actions.resume)}
+        >
+          <span>{on ? t('on') : t('gReflectionsOff')}</span>
+          <ChevronRight />
+        </Button>
+      }
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <GraphicsControlList list={lightingControls()} redraw={actions.redraw} />
+      {openEffect('Motion blur', visual.motionBlur, renderMotionBlurSettings)}
+      {openEffect(t('extGodRays'), visual.godRays, renderGodRaysSettings)}
+      <SettingNote>{t('effectsNote')}</SettingNote>
+    </div>
+  );
 }

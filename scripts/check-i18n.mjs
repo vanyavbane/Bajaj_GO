@@ -13,11 +13,11 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const sources = ['js', 'packages'].flatMap((dir) =>
   readdirSync(join(root, dir), { recursive: true })
     .map((name) => join(root, dir, String(name)))
-    .filter((f) => f.endsWith('.ts') && !f.includes('node_modules'))
+    .filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('node_modules'))
     .filter((f) => !f.startsWith(join(i18n, 'locales')) && f !== join(i18n, 'ru.ts'))
 );
 const code = sources.map((f) => readFileSync(f, 'utf8')).join('\n');
-const inCode = new Set([...code.matchAll(/'(\w+)'/g)].map((m) => m[1]));
+const inCode = new Set([...code.matchAll(/['"](\w+)['"]/g)].map((m) => m[1]));
 const inHtml = new Set([...html.matchAll(/data-i18n(?:-title|-aria)?="(\w+)"/g)].map((m) => m[1]));
 
 const errors = [];

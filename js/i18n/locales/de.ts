@@ -710,7 +710,8 @@ export const de: Dict = {
   creditsVanyaRole: 'Gameplay, Replay-System, Verkehr, Lokalisierung und Biome',
   creditsAntigravityRole: 'Entwicklungsassistent, Code-Audit, UI und diese Seite',
   creditsClaudeRole: 'Physik, Refactoring, Grafik, Verkehr und über 120 Co-Commits',
-  creditsChatGPT6Role: 'PBR-Texturen für Straßen, Stadt, Natur und Felsen eingebunden; Materialien und Beleuchtung angepasst, Straßenlaternen optimiert und GitHub-Änderungen umgesetzt',
+  creditsChatGPT6Role:
+    'PBR-Texturen für Straßen, Stadt, Natur und Felsen eingebunden; Materialien und Beleuchtung angepasst, Straßenlaternen optimiert und GitHub-Änderungen umgesetzt',
   creditsBigPickleRole:
     'Alle Biome außer Stadt: MKAD, Felder, Wald, Berge, Uferpromenade, Schrägseilbrücke und Tunnel; genau weiß ich nicht, wie viele Commits — über 30',
   creditsDeepSeekRole: 'Beratung zu sanften Ausfahrten und Biom-Übergängen',

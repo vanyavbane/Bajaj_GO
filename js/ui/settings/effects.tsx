@@ -1,10 +1,14 @@
-/** Подэкраны Motion Blur и лучей от солнца. */
-
-import { button, check, type Html, html, inline, slider } from '@bajajgo/design';
+/** Подэкраны Motion Blur и лучей от солнца на React + shadcn/ui. */
+import { Play, RotateCcw } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/ui/components/ui/button.js';
+import { SettingSlider } from '@/ui/components/ui/slider.js';
+import { SettingSwitch } from '@/ui/components/ui/switch.js';
 import type { VisualSettings } from '../../game-state.d.ts';
 import { t } from '../../i18n/index.js';
 import { saveVisualSettings, visual } from '../../postfx/visual.js';
-import { showPage } from '../screen.js';
+import { registerScreenRedraw, showReactPage } from '../screen.js';
+import { SettingToggle } from './shared.js';
 
 interface EffectPage {
   title: string;
@@ -12,10 +16,11 @@ interface EffectPage {
   toggle: 'motionBlur' | 'godRays';
   defaults: () => Partial<VisualSettings>;
   sliders: { key: 'motionBlurIntensity' | 'godRaysIntensity' | 'godRaysLength'; label: string; hint?: string }[];
-  extra?: (set: (patch: Partial<VisualSettings>) => void) => Html;
+  extra?: (set: (patch: Partial<VisualSettings>) => void) => ReactNode;
 }
 
 function renderEffectPage(spec: EffectPage, back: () => void, resume?: () => void): void {
+  registerScreenRedraw(() => renderEffectPage(spec, back, resume));
   const v = visual;
   const on = v[spec.toggle];
   const save = (patch: Partial<VisualSettings>) => {
@@ -27,38 +32,43 @@ function renderEffectPage(spec: EffectPage, back: () => void, resume?: () => voi
     renderEffectPage(spec, back, resume);
   };
 
-  showPage('effect', {
+  showReactPage('effect', {
     title: spec.title,
     crumb: t('settings'),
     onBack: back,
     note: spec.note,
-    actions: [
-      button({ icon: 'arrow-counterclockwise', label: t('reset'), onClick: () => set(spec.defaults()) }),
-      resume ? button({ variant: 'primary', icon: 'play-fill', label: t('continue'), onClick: resume }) : '',
-    ],
-    body: html`<div class="ds-narrow">
-        ${inline(
-          t('extEnable'),
-          button({
-            variant: 'compact',
-            label: on ? t('on') : t('off'),
-            pressed: on,
-            onClick: () => set({ [spec.toggle]: !on }),
-          })
-        )}
-        ${spec.sliders.map((s) =>
-          slider({
-            label: s.label,
-            hint: s.hint,
-            min: 0,
-            max: 100,
-            suffix: '%',
-            value: v[s.key],
-            onInput: (value) => save({ [s.key]: value }),
-          })
-        )}
-        ${spec.extra?.(set)}
-      </div>`,
+    actions: (
+      <>
+        <Button variant="secondary" size="sm" onClick={() => set(spec.defaults())}>
+          <RotateCcw />
+          <span>{t('reset')}</span>
+        </Button>
+        {resume ? (
+          <Button variant="default" size="sm" onClick={resume}>
+            <Play />
+            <span>{t('continue')}</span>
+          </Button>
+        ) : null}
+      </>
+    ),
+    body: (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+        <SettingToggle label={t('extEnable')} on={on} onToggle={() => set({ [spec.toggle]: !on })} />
+        {spec.sliders.map((s) => (
+          <SettingSlider
+            key={s.key}
+            label={s.label}
+            hint={s.hint}
+            min={0}
+            max={100}
+            suffix="%"
+            value={v[s.key]}
+            onInput={(value) => save({ [s.key]: value })}
+          />
+        ))}
+        {spec.extra?.(set)}
+      </div>
+    ),
   });
 }
 
@@ -74,12 +84,13 @@ export function renderMotionBlurSettings(back: () => void, resume?: () => void):
         motionBlurComfort: false,
       }),
       sliders: [{ key: 'motionBlurIntensity', label: t('extIntensity'), hint: t('extFromSpeed') }],
-      extra: (set) =>
-        check({
-          label: t('extReduceMotion'),
-          checked: visual.motionBlurComfort,
-          onChange: (motionBlurComfort) => set({ motionBlurComfort }),
-        }),
+      extra: (set) => (
+        <SettingSwitch
+          label={t('extReduceMotion')}
+          checked={visual.motionBlurComfort}
+          onCheckedChange={(motionBlurComfort) => set({ motionBlurComfort })}
+        />
+      ),
     },
     back,
     resume

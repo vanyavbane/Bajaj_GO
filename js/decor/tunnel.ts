@@ -254,7 +254,12 @@ export function initTunnelDecor(): void {
     sign: mat(0xdde3ea, { roughness: 0.6, metalness: 0.1 }),
     signRed: mat(0xd84535, { roughness: 0.6 }),
     marker: mat(0x303b43, { roughness: 0.7, metalness: 0.35 }),
-    markerLight: new THREE.MeshStandardMaterial({ color: 0xffd66b, emissive: 0xff9a22, emissiveIntensity: 1.5, roughness: 0.4 }),
+    markerLight: new THREE.MeshStandardMaterial({
+      color: 0xffd66b,
+      emissive: 0xff9a22,
+      emissiveIntensity: 1.5,
+      roughness: 0.4,
+    }),
     chevron: mat(0xe4e8e9, { roughness: 0.65 }),
   };
 

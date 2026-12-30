@@ -67,7 +67,7 @@ function walkJs(dir) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
       walkJs(full);
-    } else if (/\.(?:js|ts)$/.test(ent.name) && !ent.name.endsWith('.d.ts') && !ent.name.endsWith('.check.ts')) {
+    } else if (/\.(?:js|ts|tsx)$/.test(ent.name) && !ent.name.endsWith('.d.ts') && !ent.name.endsWith('.check.ts')) {
       const rel = path.relative(root, full).replace(/\\/g, '/');
       const src = fs.readFileSync(full, 'utf8');
       src.split(/\r?\n/).forEach((line, i) => {
