@@ -18,7 +18,7 @@ const timers = new WeakMap<TrafficCar, number>();
 let cursor = 0;
 let points: THREE.Points | null = null;
 let geometry: THREE.BufferGeometry | null = null;
-let pixelScale = { value: 800 };
+const pixelScale = { value: 800 };
 
 function ensureSystem(): void {
   if (points || !G.scene) return;
@@ -104,13 +104,17 @@ export function spawnRainImpact(x: number, y: number, z: number): void {
     const angle = fxRandom() * Math.PI * 2;
     const speed = 0.65 + fxRandom() * 1.65;
     emit(
-      x, y + 0.025, z,
+      x,
+      y + 0.025,
+      z,
       Math.cos(angle) * speed,
       0.45 + fxRandom() * 1.35,
       Math.sin(angle) * speed,
       0.055 + fxRandom() * 0.045,
       0.58 + fxRandom() * 0.2,
-      0.68, 0.82, 0.94,
+      0.68,
+      0.82,
+      0.94,
       0.16 + fxRandom() * 0.13
     );
   }
@@ -120,7 +124,7 @@ export function spawnRainImpact(x: number, y: number, z: number): void {
 export function spawnTrafficWaterSpray(car: TrafficCar, rain: number, dt: number): void {
   if (!points || rain < 0.18 || !car.active || car.rampAir || car.speedKmh < 22) return;
   if (car.motoCrash || car.scooterCrash) return;
-  let timer = (timers.get(car) ?? 0) - dt;
+  const timer = (timers.get(car) ?? 0) - dt;
   if (timer > 0) {
     timers.set(car, timer);
     return;
@@ -144,13 +148,17 @@ export function spawnTrafficWaterSpray(car: TrafficCar, rain: number, dt: number
     const z = root.position.z + backZ * car.model.halfLength * 0.72 + sideZ * side;
     const drift = 2.1 + speed * 2.8 + fxRandom() * 1.2;
     emit(
-      x, y, z,
+      x,
+      y,
+      z,
       backX * drift + sideX * (fxRandom() - 0.5) * 1.5,
       0.18 + fxRandom() * 0.75,
       backZ * drift + sideZ * (fxRandom() - 0.5) * 1.5,
       (heavy ? 0.28 : 0.19) + fxRandom() * 0.16,
       (0.12 + fxRandom() * 0.08) * rain,
-      0.62, 0.72, 0.8,
+      0.62,
+      0.72,
+      0.8,
       0.42 + fxRandom() * 0.42
     );
   }
