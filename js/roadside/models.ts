@@ -14,7 +14,7 @@ export let lampHeadMat: THREE.MeshStandardMaterial;
 
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
 export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
-  const buildingMats = [G.M.brick, G.M.brickAlt, G.M.brick, G.M.brickAlt];
+  const buildingMats = [G.M.brick, G.M.brickAlt, G.M.plaster, G.M.plaster];
   windowLitMat = new THREE.MeshStandardMaterial({
     color: 0xffe082,
     emissive: 0xffb300,
