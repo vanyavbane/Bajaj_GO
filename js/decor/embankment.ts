@@ -137,7 +137,7 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     const kind = roll < 0.4 ? 'emb:turq' : roll < 0.75 ? 'emb:beige' : 'emb:yellow';
     const flank = rp.flank(s, -1, CFG.FACADE_DEPTH, dep * 0.5 + 2.0, w * 0.5);
     if (flank) {
-      put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
+      put(kind, s, flank.lat, rp.ground(s, flank.lat) + h * 0.5, w, h, dep, yaw);
       // Выступающий цоколь, верхний карниз и вертикальные лопатки дробят фасад.
       put('emb:facadeBase', s, flank.lat, 0.55 * k, w + 0.45 * k, 1.1 * k, dep + 0.3 * k, yaw);
       put('emb:facadeCornice', s, flank.lat, h - 0.35 * k, w + 0.8 * k, 0.7 * k, dep + 0.65 * k, yaw);
@@ -251,7 +251,7 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     const w = 16 + rng() * 14;
     // Дальний берег — фон: рядом с другой дорогой развязки это была бы глухая коробка у обочины.
     const flank = rp.flank(s, 1, depth, BANK_CLEAR_M, w / 2);
-    if (flank) put('emb:bank', s, flank.lat, h * 0.5 - 2, w, h, 14);
+    if (flank) put('emb:bank', s, flank.lat, rp.ground(s, flank.lat) + h * 0.5 - 2, w, h, 14);
   }
 
   // Река и брусчатка: по сегменту на полкуска, внахлёст.
