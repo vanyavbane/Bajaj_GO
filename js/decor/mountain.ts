@@ -119,7 +119,9 @@ export function initMountainDecor(): void {
   const rockGeo = mountainMassifGeometry(11);
   const darkRockGeo = mountainMassifGeometry(37);
   const alternateRockGeo = mountainMassifGeometry(83);
-  const snowGeo = new THREE.ConeGeometry(1, 1, 7);
+  // Шапка центрируется точно над главным пиком (-0.2, 0.5, -0.08) массива.
+  const snowGeo = new THREE.ConeGeometry(1, 0.14, 7);
+  snowGeo.translate(-0.2, 0.43, -0.08);
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xdce5ec, roughness: 0.96, metalness: 0 });
   const wallGeo = mountainMassifGeometry(119);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
@@ -225,7 +227,7 @@ export function initMountainDecor(): void {
             const th = (2.6 + rng() * 3.2) * k;
             const cr = (1.5 + rng() * 1.1) * k;
             const dark = rng() < 0.5;
-            put('mtn:pineTrunk', rp, plantS, plantLat, topY + th * 0.4, k * 0.55, th * 0.8, k * 0.55, rng() * Math.PI);
+            put('mtn:pineTrunk', rp, plantS, plantLat, topY + th * 0.4 - 0.18, k * 0.55, th * 0.8, k * 0.55, rng() * Math.PI);
             put(
               dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
               rp,
@@ -311,7 +313,7 @@ export function initMountainDecor(): void {
         const ridgeKind = rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt';
         put(ridgeKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
         if (height > 68 * k && rng() < 0.34) {
-          put('mtn:snowCap', rp, s, flank.lat, height * 0.91, width * 0.22, height * 0.23, depthSize * 0.22, yaw);
+          put('mtn:snowCap', rp, s, flank.lat, height * 0.5, width * 0.22, height, depthSize * 0.22, yaw);
         }
         if (rng() < 0.78) {
           const s2 = s + (rng() - 0.5) * width * 0.42;
@@ -357,25 +359,34 @@ export function initMountainDecor(): void {
           if (!rp.decorWild(s, side, depth)) continue;
           const flank = rp.flank(s, side, depth);
           if (!flank) continue;
-          const steep = Math.min(1, Math.abs(rp.road.pose(s).curvature) * 240);
           const roll = rng();
           if (roll < 0.34) {
-            // Хвойная ель/сосна: тёмно-зелёная хвоя двух оттенков, на крутых
-            // склонах ствол слегка наклонён.
+            // Хвойная ель/сосна: тёмно-зелёная хвоя двух оттенков.
             const h = (6.5 + rng() * 7.5) * k;
-            const tilt = (rng() - 0.5) * (0.08 + steep * 0.3);
+            // Ствол вертикальный, корень слегка утоплен в склон.
+            const rootSink = Math.min(0.28, h * 0.025);
             const dark = rng() < 0.48;
             const crownKind = dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown';
-            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5, k * 0.9, h, k * 0.9, rng() * Math.PI, tilt);
+            put(
+              'mtn:pineTrunk',
+              rp,
+              s,
+              flank.lat,
+              h * 0.5 - rootSink,
+              k * 0.9,
+              h,
+              k * 0.9,
+              rng() * Math.PI
+            );
             const cr = (2.3 + rng() * 1.3) * k;
-            put(crownKind, rp, s, flank.lat, h * 0.84, cr, h * 0.52, cr, rng() * Math.PI, tilt * 0.5);
+            put(crownKind, rp, s, flank.lat, h * 0.84, cr, h * 0.52, cr, rng() * Math.PI);
             if (rng() < 0.55) {
-              put(crownKind, rp, s, flank.lat, h * 1.06, cr * 0.66, h * 0.4, cr * 0.66, rng() * Math.PI, tilt * 0.5);
+              put(crownKind, rp, s, flank.lat, h * 1.06, cr * 0.66, h * 0.4, cr * 0.66, rng() * Math.PI);
             }
           } else if (roll < 0.5) {
             // Широколиственное дерево: светлее ели, округлая крона.
             const h = (4.5 + rng() * 4) * k;
-            put('mtn:broadTrunk', rp, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, (rng() - 0.5) * 0.14);
+            put('mtn:broadTrunk', rp, s, flank.lat, h * 0.5 - 0.18, k, h, k, rng() * Math.PI);
             const cr = (1.8 + rng() * 1.2) * k;
             put('mtn:broadCrown', rp, s, flank.lat, h * 0.88, cr, cr * 0.8, cr, rng() * Math.PI);
             if (rng() < 0.5) {
@@ -429,7 +440,7 @@ export function initMountainDecor(): void {
             // Одиночная тёмная ель как акцент силуэта.
             const h = (8 + rng() * 6) * k;
             const dark = rng() < 0.7;
-            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5, k, h, k, rng() * Math.PI, (rng() - 0.5) * 0.1);
+            put('mtn:pineTrunk', rp, s, flank.lat, h * 0.5 - 0.18, k, h, k, rng() * Math.PI);
             const cr = (2.6 + rng() * 1.4) * k;
             put(
               dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown',
@@ -443,6 +454,59 @@ export function initMountainDecor(): void {
               rng() * Math.PI
             );
           }
+        }
+      }
+    }
+
+    // Отдельная придорожная полоса: кусты и небольшие деревья ближе к асфальту.
+    for (const side of SIDES) {
+      for (let d = 3.5; d < len; d += 6.5) {
+        yield;
+        const s = startS + d + (rng() - 0.5) * 2.2;
+        const k = mountainK(rp, s);
+        if (k < 0.08) continue;
+        const depth = CFG.ROAD_MARGIN + 2.4 + rng() * 7.5;
+        if (!rp.decorWild(s, side, depth)) continue;
+        const flank = rp.flank(s, side, depth);
+        if (!flank) continue;
+        if (rng() < 0.72) {
+          const count = 1 + Math.floor(rng() * 2);
+          for (let n = 0; n < count; n++) {
+            const sc = (0.85 + rng() * 0.85) * k;
+            const bushS = s + (rng() - 0.5) * 2.8;
+            const bushDepth = depth + (rng() - 0.5) * 2.4;
+            if (!rp.decorWild(bushS, side, bushDepth)) continue;
+            const bushFlank = rp.flank(bushS, side, bushDepth);
+            if (!bushFlank) continue;
+            put(
+              'mtn:bushLight',
+              rp,
+              bushS,
+              bushFlank.lat,
+              sc * 0.42,
+              sc * 1.55,
+              sc * 0.9,
+              sc * 1.45,
+              rng() * Math.PI
+            );
+          }
+        }
+        if (rng() < 0.28) {
+          const h = (4.2 + rng() * 3.2) * k;
+          const cr = (1.7 + rng() * 0.9) * k;
+          const dark = rng() < 0.55;
+          put(
+            'mtn:pineTrunk',
+            rp,
+            s,
+            flank.lat,
+            h * 0.48 - 0.18,
+            k * 0.72,
+            h,
+            k * 0.72,
+            rng() * Math.PI
+          );
+          put(dark ? 'mtn:pineCrownDark' : 'mtn:pineCrown', rp, s, flank.lat, h * 0.82, cr, h * 0.58, cr, rng() * Math.PI);
         }
       }
     }
