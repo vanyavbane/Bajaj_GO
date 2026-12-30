@@ -26,7 +26,7 @@ import { getRenderFocus } from '../render/focus.js';
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
 /** Фонарь освещает дорогу, если его голова не дальше этого от байка. */
-const LAMP_VIEW_M = 95;
+const LAMP_VIEW_M = 350;
 
 let art: ReturnType<typeof buildRoadsideTextures>;
 
@@ -150,8 +150,8 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
 /** Свет — у ближайших голов фонарей: сами фонари стоят в кусках дорог (js/decor/city.ts). */
 function lightNearestLamps(focusX: number, focusZ: number, focusS: number): void {
   const lamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
-  // Бюджет: 4 источника вне МКАД, до 6 на МКАД, но не больше настройки.
-  const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget, G.roads.mkadWeight(focusS) > 0.5 ? 6 : 4);
+  // Экспериментальный бюджет: до 50 одновременно активных источников.
+  const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget);
   const intensity = nightGlowLevel > 0.04 ? 42 * (1 + 0.55 * weather.wet) * nightGlowLevel : 0;
   lampLights.forEach((light, i) => {
     const lamp = i < budget ? lamps[i] : undefined;
