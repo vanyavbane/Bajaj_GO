@@ -711,6 +711,7 @@ export const ko: Dict = {
   creditsVanyaRole: '게임플레이, 리플레이, 트래픽, 다국어화 및 바이옴',
   creditsAntigravityRole: '개발 어시스턴트, 코드 감사, UI 및 이 개발자 페이지',
   creditsClaudeRole: '물리, 리팩터링, 그래픽, 트래픽 및 120개 이상의 공동 커밋',
+  creditsChatGPT6Role: '도로·도시·자연·산악 PBR 텍스처 적용, 머티리얼과 조명 조정, 가로등 최적화 및 GitHub 변경 작업',
   creditsBigPickleRole:
     '도시를 제외한 모든 바이오움: MKAD, 들판, 숲, 산, 강변, 사장교, 터널; 커밋 수는 정확히 모름 — 30개 이상',
   creditsDeepSeekRole: '부드러운 진입로 및 바이옴 전환 자문',
