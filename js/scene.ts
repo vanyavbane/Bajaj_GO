@@ -148,6 +148,7 @@ export function initScene(): void {
     }),
     sidewalk: new THREE.MeshStandardMaterial({ map: sidewalkMap, roughness: 0.92, metalness: 0.02 }),
     grass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 }),
+    forestGround: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98 }),
     dirt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98 }),
     curbWhite: new THREE.MeshStandardMaterial({ color: 0xdadce0, roughness: 0.7, metalness: 0.03 }),
     lineWhite: new THREE.MeshStandardMaterial({
@@ -278,6 +279,11 @@ export function initScene(): void {
   applyPbrMaps(G.M.brick3 as THREE.MeshStandardMaterial, CITY_PBR.brick3, { repeat: 4, normalScale: 0.5, fallbackColor: 0xb5a184 });
   applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, { repeat: 3, normalScale: 0.5, fallbackColor: 0x806044 });
   applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, { repeat: 4, normalScale: 0.55, fallbackColor: 0x456b36 });
+  applyPbrMaps(G.M.forestGround as THREE.MeshStandardMaterial, CITY_PBR.forestGround, {
+    repeat: 4,
+    normalScale: 0.55,
+    fallbackColor: 0x354b2b,
+  });
   applyPbrMaps(G.M.plaster as THREE.MeshStandardMaterial, CITY_PBR.concrete, { repeat: 2.5, normalScale: 0.28, fallbackColor: 0xc3b59f });
   applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, { repeat: 3, normalScale: 0.45, fallbackColor: 0x4c535b });
   applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 3, normalScale: 0.6 });

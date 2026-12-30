@@ -56,6 +56,11 @@ export const CITY_PBR = {
     normalMap: new URL('../../assets/textures/grass_ground/grass_ground_nor_gl_1k.png', import.meta.url).href,
     roughnessMap: new URL('../../assets/textures/grass_ground/grass_ground_rough_1k.png', import.meta.url).href,
   },
+  forestGround: {
+    map: new URL('../../assets/textures/forest_leaves/forest_leaves_02_diffuse_1k.jpg', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/forest_leaves/forest_leaves_02_nor_gl_1k.png', import.meta.url).href,
+    roughnessMap: new URL('../../assets/textures/forest_leaves/forest_leaves_02_rough_1k.jpg', import.meta.url).href,
+  },
   brickAlt: {
     map: new URL('../../assets/textures/brick_building_2/brick_wall_07_diff_1k.jpg', import.meta.url).href,
     normalMap: new URL('../../assets/textures/brick_building_2/brick_wall_07_nor_gl_1k.png', import.meta.url).href,
