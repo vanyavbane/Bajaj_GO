@@ -203,7 +203,6 @@ export interface TrafficCar {
   scooterCutCooldown?: number;
   /** Состояние падения самоката (ragdoll самоката и райдера); null пока аварии нет. */
   scooterCrash?: import('./traffic/scooterRagdoll.js').ScooterCrashState | null;
-
 }
 
 /** Активный участок дорожных работ. */
