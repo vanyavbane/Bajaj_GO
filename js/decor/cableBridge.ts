@@ -204,6 +204,24 @@ const buildBridge: DecorBuilder = ({ rp, from, to, put: sink }) => {
     }
   }
 
+  // Въезд и выезд: отдельные портальные устои и поперечная балка на границе полного пролёта.
+  const addApproach = (s: number): void => {
+    for (const side of [-1, 1] as const) {
+      put('abutment', s, side * (DECK_HALF + 2.2), 2.1, 2.4, 4.2, 5.2);
+      put('approachRail', s + side * 0.0, side * (DECK_HALF + 3.2), 1.05, 0.22, 2.1, 18);
+    }
+    put('portalBeam', s, 0, 7.6, DECK_HALF * 2 + 8.0, 1.0, 2.0);
+    for (const side of [-1, 1] as const) {
+      put('approachLight', s, side * (DECK_HALF + 2.2), 4.5, 0.5, 0.5, 0.5);
+    }
+  };
+  let previous = weightAt(from - 10);
+  for (let s = Math.ceil(from / 10) * 10; s < to; s += 10) {
+    const current = weightAt(s);
+    if (current >= 0.9 && previous < 0.9) addApproach(s);
+    if (previous >= 0.9 && current < 0.9) addApproach(s - 10);
+    previous = current;
+  }
   for (let start = from; start < to; start += CHUNK_M) buildPiece(start, Math.min(to, start + CHUNK_M));
 };
 
@@ -226,6 +244,10 @@ export function initCableBridgeDecor(): void {
   kind('lampPole', unitCyl, mats.steelDark, 160);
   kind('lampHead', unitBox, mats.lamp, 160);
   kind('bank', unitBox, mats.bank, 128);
+  kind('abutment', unitBox, mats.concrete, 64);
+  kind('approachRail', unitBox, mats.rail, 64);
+  kind('portalBeam', unitBox, mats.concrete, 32);
+  kind('approachLight', unitBox, mats.lamp, 32);
 
   water = new THREE.Mesh(new THREE.PlaneGeometry(620, 1500), mats.water);
   water.rotation.order = 'YXZ';

@@ -110,6 +110,17 @@ function addPortal(put: SinkFn, rp: RoadPlace, s: number, det: number): void {
   placeBox(put, 'sign', rp, signS, eR + 2.0, 2.2, 0.14, 0.9, 0.75);
   placeBox(put, 'rockDark', rp, signS, eR + 2.0, 1.0, 0.12, 2.0, 0.12);
 
+  // Подъездные маркеры ставятся с обеих сторон портала: их видно и при въезде, и при выезде.
+  for (const offset of [-26, 26]) {
+    const at = s + offset;
+    for (const side of [-1, 1] as const) {
+      const edge = rp.edge(at, side);
+      placeBox(put, 'marker', rp, at, edge + side * 1.15, 1.15, 0.22, 2.3, 0.22);
+      placeBox(put, 'markerLight', rp, at, edge + side * 1.15, 2.45, 0.32, 0.24, 0.24);
+      placeBox(put, 'chevron', rp, at, edge + side * 1.4, 1.35, 0.08, 0.7, 0.5);
+    }
+  }
+
   if (det >= 2) {
     // extra rock rubble / slope hints
     placeBox(put, 'rockDark', rp, s + 2, l0 - 4.2, 0.7, 2.2, 1.4, 3.2, 0.2);
@@ -242,6 +253,9 @@ export function initTunnelDecor(): void {
     grass: mat(0x4f7a3a, { roughness: 1.0 }),
     sign: mat(0xdde3ea, { roughness: 0.6, metalness: 0.1 }),
     signRed: mat(0xd84535, { roughness: 0.6 }),
+    marker: mat(0x303b43, { roughness: 0.7, metalness: 0.35 }),
+    markerLight: new THREE.MeshStandardMaterial({ color: 0xffd66b, emissive: 0xff9a22, emissiveIntensity: 1.5, roughness: 0.4 }),
+    chevron: mat(0xe4e8e9, { roughness: 0.65 }),
   };
 
   const unitBox = box(1, 1, 1);
@@ -265,6 +279,9 @@ export function initTunnelDecor(): void {
   kind('grass', mats.grass, 160);
   kind('sign', mats.sign, 60);
   kind('signRed', mats.signRed, 60);
+  kind('marker', mats.marker, 180);
+  kind('markerLight', mats.markerLight, 180);
+  kind('chevron', mats.chevron, 180);
 
   decorBuilders.push(buildTunnel);
 }
