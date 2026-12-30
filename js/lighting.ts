@@ -30,6 +30,42 @@ const BEAM_NIGHT = 4.8;
 const BEAM_TUNNEL = 5.2;
 const BEAM_SCALE = 6;
 
+// Cookie-проекция Bi-LED: верхняя кромка маски — ровная СТГ,
+// ниже неё остаётся широкая световая зона с мягким затуханием по краям.
+function createBiLedCookie(): THREE.DataTexture {
+  const width = 256;
+  const height = 128;
+  const pixels = new Uint8Array(width * height * 4);
+  const smooth = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    for (let x = 0; x < width; x++) {
+      const u = (x / (width - 1)) * 2 - 1;
+      const edgeFade = smooth(0.78, 0.99, Math.abs(u));
+      const lowerFade = 1 - smooth(0.015, 0.12, v);
+      // В верхней части маска полностью закрыта: получается чёткая горизонтальная граница.
+      const cutoff = v > 0.56 ? 1 : 0;
+      const mask = Math.max(cutoff, edgeFade, lowerFade);
+      const i = (y * width + x) * 4;
+      pixels[i] = 0;
+      pixels[i + 1] = 0;
+      pixels[i + 2] = 0;
+      pixels[i + 3] = Math.round(mask * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const biLedCookie = createBiLedCookie();
+
 function fadeEmissive(mat: THREE.Material | null | undefined, day: number, night: number, glow: number): void {
   if (mat && 'emissiveIntensity' in mat && typeof mat.emissiveIntensity === 'number') {
     mat.emissiveIntensity = day + (night - day) * glow;
@@ -87,13 +123,42 @@ function applyHeadlights(nightGlow: number): void {
   beamHigh = highOn;
   beamTunnel = inTunnel;
   beamLamp = playerHeadlight;
-  const { intensity, reach, beamColor } = playerHeadlight;
+  const { intensity, reach, beamColor, pattern } = playerHeadlight;
   const beam = inTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * nightGlow;
   const wetBoost = 1 + 0.45 * wet * nightGlow;
   const high = highOn ? 3.8 : 1;
   const distance = (highOn ? 135 : 92) * reach;
-  for (const sp of bikeSpotLights) {
-    sp.intensity = beam * wetBoost * high * BEAM_SCALE * intensity;
+  const biled = pattern === 'biled';
+  for (let i = 0; i < bikeSpotLights.length; i++) {
+    const sp = bikeSpotLights[i];
+    if (biled) {
+      // Для Bi-LED используем один центральный широкий проектор вместо двух круглых конусов.
+      sp.position.x = 0;
+      sp.target.position.x = 0;
+      sp.angle = 0.68;
+      sp.penumbra = 0.18;
+      sp.map = i === 0 ? biLedCookie : null;
+      sp.castShadow = i === 0;
+      if (i === 0) {
+        // Нулевая интенсивность собственно теней оставляет cookie-маску,
+        // не добавляя тёмные силуэты объектов и тяжёлые тени на дороге.
+        sp.shadow.intensity = 0;
+        sp.shadow.mapSize.set(128, 128);
+        sp.shadow.camera.near = 0.1;
+        sp.shadow.camera.far = distance;
+        sp.shadow.camera.fov = (sp.angle * 360) / Math.PI;
+        sp.shadow.camera.updateProjectionMatrix();
+      }
+    } else {
+      const lx = i === 0 ? -0.28 : 0.28;
+      sp.position.x = lx;
+      sp.target.position.x = lx * 1.5;
+      sp.angle = Math.PI / 5;
+      sp.penumbra = 0.62;
+      sp.map = null;
+      sp.castShadow = false;
+    }
+    sp.intensity = biled && i > 0 ? 0 : beam * wetBoost * high * BEAM_SCALE * intensity;
     sp.distance = distance;
     sp.color.setHex(beamColor);
   }
