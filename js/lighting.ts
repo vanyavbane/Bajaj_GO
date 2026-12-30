@@ -50,10 +50,11 @@ function createBiLedCookie(): THREE.DataTexture {
       const cutoff = v > 0.56 ? 1 : 0;
       const mask = Math.max(cutoff, edgeFade, lowerFade);
       const i = (y * width + x) * 4;
-      pixels[i] = 0;
-      pixels[i + 1] = 0;
-      pixels[i + 2] = 0;
-      pixels[i + 3] = Math.round(mask * 255);
+      const lightTransmission = 255 - Math.round(mask * 255);
+      pixels[i] = lightTransmission;
+      pixels[i + 1] = lightTransmission;
+      pixels[i + 2] = lightTransmission;
+      pixels[i + 3] = 255;
     }
   }
   const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
