@@ -29,71 +29,125 @@ export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
 
   function createBuildingGroup(seed: number): { group: THREE.Group; reach: number; along: number } {
     const g = new THREE.Group();
-    const w = 8 + (seed % 5) * 1.4;
-    const h = 12 + (seed % 7) * 3.2;
-    const d = 8 + (seed % 3) * 1.6;
+    const style = seed % 4;
+    const w = 9 + (seed % 5) * 1.25;
+    const h = (style === 0 ? 8 : style === 2 ? 9 : 12) + (seed % 4) * (style === 1 ? 2.4 : 1.25);
+    const d = 8 + (seed % 3) * 1.5;
     const facade = buildingMats[seed % buildingMats.length];
+    const floors = Math.max(2, Math.floor(h / 2.8));
+    const bayW = style === 1 ? 1.15 : 0.8;
 
-    // Фундамент и бетонная плита вокруг здания.
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.55, d + 1.6), G.M.concrete);
-    slab.position.y = 0.28;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    g.add(slab);
+    const add = (
+      geometry: THREE.BufferGeometry,
+      material: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      shadow = true
+    ): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+      return mesh;
+    };
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), facade);
-    body.position.y = h / 2 + 0.4;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
+    // Фундамент, цоколь и основной объём.
+    add(new THREE.BoxGeometry(w + 1.4, 0.5, d + 1.4), G.M.concrete, 0, 0.25, 0);
+    add(new THREE.BoxGeometry(w + 0.25, 0.65, d + 0.25), trimMat, 0, 0.7, 0);
+    add(new THREE.BoxGeometry(w, h, d), facade, 0, h / 2 + 0.95, 0);
 
-    // Парапет крыши и техническая надстройка.
-    const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.55, d + 0.5), roofMat);
-    parapet.position.y = h + 0.55;
-    parapet.castShadow = true;
-    g.add(parapet);
-    const roofBox = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, 1.2, d * 0.3), trimMat);
-    roofBox.position.set(w * 0.16, h + 1.4, -d * 0.12);
-    g.add(roofBox);
-
-    // Эркер на одном из фасадов: выступающий объём со своими окнами.
-    const bayW = 1.5;
-    const bay = new THREE.Mesh(new THREE.BoxGeometry(bayW, h * 0.58, Math.min(4.2, d * 0.48)), facade);
-    bay.position.set(-w / 2 - bayW / 2 + 0.05, h * 0.42, 0);
-    bay.castShadow = true;
-    g.add(bay);
-    for (let y = 3.2; y < h * 0.62; y += 2.6) {
-      const bayWin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 1.0, 0.85),
-        (seed + Math.floor(y)) % 3 ? windowLitMat : windowOffMat
-      );
-      bayWin.position.set(-w / 2 - bayW + 0.02, y, 0);
-      g.add(bayWin);
+    // Угловые вертикальные пилястры и горизонтальные пояса этажей.
+    for (const x of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, d / 2 + 0.04);
+      add(new THREE.BoxGeometry(0.28, h + 0.15, 0.32), trimMat, x * (w / 2 - 0.18), h / 2 + 0.95, -d / 2 - 0.04);
+    }
+    for (let floor = 1; floor < floors; floor++) {
+      const y = 0.95 + floor * (h / floors);
+      add(new THREE.BoxGeometry(w + 0.18, 0.16, 0.18), trimMat, 0, y, d / 2 + 0.08, false);
     }
 
-    for (let y = 2.5; y < h - 1.5; y += 2.6) {
-      for (let z = -d / 2 + 1.4; z <= d / 2 - 1.4; z += 2.1) {
-        const lit = Math.floor(y * 3 + z * 7 + seed) % 5 !== 0;
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.9), lit ? windowLitMat : windowOffMat);
-        win.position.set(-w / 2 - 0.03, y, z);
-        g.add(win);
-        const win2 = win.clone();
-        win2.position.x = w / 2 + 0.03;
-        g.add(win2);
+    // Окна с глубокими рамами, подоконниками и центральным импостом.
+    const windowFrame = new THREE.MeshStandardMaterial({ color: 0x777d82, roughness: 0.82 });
+    for (const side of [-1, 1]) {
+      for (let floor = 0; floor < floors; floor++) {
+        const y = 2.0 + floor * (h / floors);
+        for (let col = 0; col < 3; col++) {
+          const z = (col - 1) * Math.min(2.35, d * 0.27);
+          const x = side * (w / 2 + 0.075);
+          const lit = (seed + floor * 7 + col * 3 + side) % 5 !== 0;
+          add(new THREE.BoxGeometry(0.18, 1.42, 1.16), windowFrame, x, y, z, false);
+          add(new THREE.BoxGeometry(0.2, 1.08, 0.82), lit ? windowLitMat : windowOffMat, x + side * 0.075, y + 0.02, z, false);
+          add(new THREE.BoxGeometry(0.22, 0.09, 0.9), trimMat, x + side * 0.08, y - 0.61, z, false);
+          add(new THREE.BoxGeometry(0.22, 0.08, 0.82), windowFrame, x + side * 0.09, y + 0.02, z, false);
+        }
       }
     }
 
-    // Вход: тёмный проём с козырьком на противоположном фасаде.
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 1.9), windowOffMat);
-    door.position.set(w / 2 + 0.05, 1.6, -d * 0.18);
-    g.add(door);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 2.6), trimMat);
-    canopy.position.set(w / 2 + 0.4, 2.95, -d * 0.18);
-    g.add(canopy);
-    // Дом неподвижен: ~70 коробок склеиваются в меш на материал.
+    // Балконы с плитами и ограждениями на главном фасаде.
+    for (let floor = 1; floor < floors; floor += 2) {
+      for (const z of [-d * 0.25, d * 0.25]) {
+        const y = 1.45 + floor * (h / floors);
+        const x = w / 2 + 0.62;
+        add(new THREE.BoxGeometry(1.25, 0.14, 2.0), trimMat, x, y, z);
+        add(new THREE.BoxGeometry(0.12, 0.72, 2.0), G.M.metalDark, x + 0.58, y + 0.4, z, false);
+        add(new THREE.BoxGeometry(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z - 0.92, false);
+        add(new THREE.BoxGeometry(0.12, 0.72, 0.12), G.M.metalDark, x + 0.12, y + 0.4, z + 0.92, false);
+        add(new THREE.BoxGeometry(0.14, 0.12, 2.0), G.M.chrome, x + 0.58, y + 0.78, z, false);
+      }
+    }
+
+    // Выступающий эркер на одном из торцов.
+    const bay = add(new THREE.BoxGeometry(bayW, h * 0.62, Math.min(4.0, d * 0.46)), facade, -w / 2 - bayW / 2 + 0.05, h * 0.42 + 0.95, 0);
+    bay.castShadow = true;
+    for (let y = 3.2; y < h * 0.62; y += 2.6) {
+      add(new THREE.BoxGeometry(0.14, 1.0, 0.88), windowLitMat, -w / 2 - bayW - 0.02, y, 0, false);
+    }
+
+    // Входная группа, козырёк и широкая витрина на первом этаже.
+    add(new THREE.BoxGeometry(0.18, 2.45, 1.55), windowOffMat, w / 2 + 0.05, 1.9, -d * 0.2, false);
+    add(new THREE.BoxGeometry(1.25, 0.16, 2.25), roofMat, w / 2 + 0.48, 3.15, -d * 0.2);
+    add(new THREE.BoxGeometry(0.18, 1.7, 2.6), windowOffMat, -w / 2 - 0.06, 1.85, 0, false);
+    if (style === 2) {
+      add(new THREE.BoxGeometry(0.55, 0.55, d + 0.45), roofMat, 0, 3.8, d / 2 + 0.16);
+      add(new THREE.BoxGeometry(0.18, 0.18, d + 0.55), G.M.metalDark, 0, 3.48, d / 2 + 0.18);
+    }
+
+    // Крыша: часть домов со скатами, часть — с плоской кровлей и парапетом.
+    if (style === 0 || style === 3) {
+      const rise = style === 0 ? 2.5 : 3.1;
+      const slope = Math.atan2(rise, w / 2);
+      const panelLength = Math.sqrt((w / 2) ** 2 + rise ** 2) + 0.25;
+      for (const side of [-1, 1]) {
+        const panel = add(new THREE.BoxGeometry(panelLength, 0.3, d + 0.8), roofMat, side * w * 0.25, h + 0.95 + rise * 0.5, 0);
+        panel.rotation.z = side < 0 ? slope : -slope;
+      }
+      add(new THREE.BoxGeometry(0.38, 0.32, d + 1.0), trimMat, 0, h + 0.95 + rise, 0);
+      // Дымоход и небольшой слуховой фонарь на скате.
+      add(new THREE.BoxGeometry(0.72, 1.15, 0.72), trimMat, -w * 0.28, h + 1.25, -d * 0.22);
+      add(new THREE.BoxGeometry(1.65, 1.05, 1.25), facade, w * 0.18, h + 1.15, d * 0.2);
+      add(new THREE.BoxGeometry(1.82, 0.18, 1.42), roofMat, w * 0.18, h + 1.72, d * 0.2);
+    } else {
+      add(new THREE.BoxGeometry(w + 0.65, 0.45, d + 0.65), roofMat, 0, h + 1.2, 0);
+      add(new THREE.BoxGeometry(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, d / 2 + 0.18);
+      add(new THREE.BoxGeometry(w + 0.85, 0.7, 0.28), trimMat, 0, h + 1.45, -d / 2 - 0.18);
+      add(new THREE.BoxGeometry(1.2, 1.8, 1.1), trimMat, -w * 0.22, h + 2.1, -d * 0.18);
+      if (style === 1) {
+        for (const z of [-d * 0.28, d * 0.28]) {
+          add(new THREE.BoxGeometry(1.8, 0.16, 0.18), G.M.metalDark, 0, h + 2.15, z, false);
+        }
+      }
+    }
+
+    // Водостоки по углам фасада.
+    for (const side of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.16, h + 0.6, 0.16), G.M.metalDark, side * (w / 2 + 0.12), h / 2 + 0.95, d / 2 + 0.16, false);
+    }
+
+    // Все неподвижные детали сводятся в несколько общих мешей по материалам.
     mergeStatic(g);
-    // За фасад торчат козырёк и эркер, эркер дальше.
-    return { group: g, reach: w / 2 + bayW, along: d / 2 + 0.8 };
+    return { group: g, reach: w / 2 + bayW + 0.9, along: d / 2 + 1.2 };
   }
 
   /**
