@@ -8,6 +8,7 @@
  * предпочтительные типы, затем остальные до лимита. Тяжёлые машины и
  * мотоциклы гарантированно есть в каждом биоме.
  * ========================================================================= */
+import { SCOOTER_SPAWN_SHARE } from '../engine/traffic/scooter.js';
 import type { TrafficModel } from '../engine/world/biomes.js';
 import { BIOMES } from '../engine/world/biomes.js';
 import { createVehicleModel } from '../models/vehicles/index.js';
@@ -17,12 +18,14 @@ import { parkedTraffic } from './spawn.js';
 export const activeMask: Uint8Array[] = [];
 
 /** Создаёт модели, кладёт машины на маршрут и считает маски биомов. */
-export function buildFleet(): void {
-  const HEAVY_TYPES = new Set<TrafficModel>(['kamaz', 'truck', 'bus']);
-  G.trafficPool = [];
-  const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
-  // 4 из 20 = 20% мотоциклов (TRAFFIC_MOTO_SHARE), распределены равномерно по пулу.
-  const vehicleTypes: TrafficModel[] = [
+/** Доля Qashqai среди машинных слотов пула (10–20% от машин). */
+const TRAFFIC_QASHQAI_SHARE = 0.15;
+
+/** Формирует пул типов. Qashqai вставляются вместо части легковых слотов. */
+function buildVehicleTypes(): TrafficModel[] {
+  // 4 из 20 = 20% мото (TRAFFIC_MOTO_SHARE), 2 из 20 = 10% самокатов
+  // (SCOOTER_SPAWN_SHARE), qute оставляем отдельным слотом.
+  const base: TrafficModel[] = [
     'sedan',
     'moto',
     'sedan',
@@ -40,10 +43,33 @@ export function buildFleet(): void {
     'crossover',
     'taxi',
     'moto',
+    'scooter',
     'truck',
+    'scooter',
     'bus',
     'qute_traffic',
   ];
+  // Самокаты не «машинные слоты»: Qashqai их не замещает.
+  const carSlots = base
+    .map((t, i) => ({ t, i }))
+    .filter(
+      ({ t }) =>
+        t !== 'moto' && t !== 'qute_traffic' && t !== 'scooter' && t !== 'kamaz' && t !== 'truck' && t !== 'bus'
+    );
+  const target = Math.max(1, Math.round(carSlots.length * TRAFFIC_QASHQAI_SHARE));
+  for (let n = 0; n < target && n < carSlots.length; n++) {
+    const pick = carSlots[Math.floor((n * carSlots.length) / target)];
+    if (pick) base[pick.i] = 'qashqai';
+  }
+  return base;
+}
+
+/** Собирает модели, кладёт машины на парковку и считает маски активности по биомам. */
+export function buildFleet(): void {
+  const HEAVY_TYPES = new Set<TrafficModel>(['kamaz', 'truck', 'bus']);
+  G.trafficPool = [];
+  const vehicleColors = [0xd8dee9, 0xb71c1c, 0x1565c0, 0x2e7d32, 0x455a64, 0x6d4c41, 0x37474f, 0xf5f5f5];
+  const vehicleTypes = buildVehicleTypes();
   const POOL_SIZE = Math.max(...BIOMES.map((biome) => biome.traffic.count));
 
   for (let i = 0; i < POOL_SIZE; i++) {
@@ -57,10 +83,14 @@ export function buildFleet(): void {
 
   const heavyIndices: number[] = [];
   const motoIndices: number[] = [];
+  const qashqaiIndices: number[] = [];
+  const scooterIndices: number[] = [];
   for (let i = 0; i < POOL_SIZE; i++) {
     const type = G.trafficPool[i].model.type;
     if (HEAVY_TYPES.has(type)) heavyIndices.push(i);
     if (type === 'moto') motoIndices.push(i);
+    if (type === 'qashqai') qashqaiIndices.push(i);
+    if (type === 'scooter') scooterIndices.push(i);
   }
 
   /* Какие машины пула работают в каждом биоме. Сначала идут предпочтительные
@@ -100,6 +130,56 @@ export function buildFleet(): void {
         }
       }
       mask[motoIndices[0]] = 1;
+    }
+
+    // Держим долю Qashqai в активном потоке каждого биома (10–20%), иначе при большом числе
+    // мотоциклов/седанов в pref кроссоверы не попадут в лимит count.
+    if (limit >= 4 && qashqaiIndices.length > 0) {
+      const want = Math.min(qashqaiIndices.length, Math.max(1, Math.round(limit * TRAFFIC_QASHQAI_SHARE)));
+      const chosen = new Set(qashqaiIndices.filter((i) => mask[i] === 1));
+      for (const idx of qashqaiIndices) {
+        if (chosen.size >= want) break;
+        if (chosen.has(idx)) continue;
+        let replaced = false;
+        for (let k = limit - 1; k >= 0; k--) {
+          const victim = order[k];
+          if (mask[victim] !== 1 || chosen.has(victim)) continue;
+          if (heavyIndices.includes(victim) || motoIndices.includes(victim) || scooterIndices.includes(victim))
+            continue;
+          mask[victim] = 0;
+          replaced = true;
+          break;
+        }
+        if (replaced) {
+          mask[idx] = 1;
+          chosen.add(idx);
+        }
+      }
+    }
+
+    // Доля самокатов в активном потоке каждого биома (SCOOTER_SPAWN_SHARE),
+    // иначе вне pref они не попадут в лимит count.
+    if (limit >= 3 && scooterIndices.length > 0) {
+      const want = Math.min(scooterIndices.length, Math.max(1, Math.round(limit * SCOOTER_SPAWN_SHARE)));
+      const chosen = new Set(scooterIndices.filter((i) => mask[i] === 1));
+      for (const idx of scooterIndices) {
+        if (chosen.size >= want) break;
+        if (chosen.has(idx)) continue;
+        let replaced = false;
+        for (let k = limit - 1; k >= 0; k--) {
+          const victim = order[k];
+          if (mask[victim] !== 1 || chosen.has(victim)) continue;
+          if (heavyIndices.includes(victim) || motoIndices.includes(victim) || scooterIndices.includes(victim))
+            continue;
+          mask[victim] = 0;
+          replaced = true;
+          break;
+        }
+        if (replaced) {
+          mask[idx] = 1;
+          chosen.add(idx);
+        }
+      }
     }
     activeMask.push(mask);
   }

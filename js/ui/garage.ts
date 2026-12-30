@@ -17,6 +17,7 @@ import {
   selectedBike,
 } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
+import { getDailyQuestsState, reportDailyQuestAction } from '../dailyQuests.js';
 import { WEAR_ICONS, WEAR_LABELS, WEAR_PARTS, type WearPart } from '../economy/catalog.js';
 import { rubles } from '../engine/economy/money.js';
 import {
@@ -40,6 +41,7 @@ import { openShopPreview, setPreviewBike } from '../shopPreview.js';
 import { G } from '../state.js';
 import { renderBikeCustomization } from './customizeBike.js';
 import { stashBody } from './garageStash.js';
+import { renderQuests } from './quests.js';
 import { registerScreenRedraw, showPage } from './screen.js';
 
 type GarageTab = 'repair' | 'tuning' | 'stash' | 'customize';
@@ -132,6 +134,7 @@ function tuningBody(bikeId: string, redraw: () => void): Html {
           silent: true,
           onClick: () => {
             if (!installUpgrade(bike, upg).ok) return;
+            reportDailyQuestAction('installUpgrade');
             playSfx('repair');
             syncVehicleAndCameraVisibility(true);
             setPreviewBike(bikeId);
@@ -229,7 +232,15 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
     onBack: leave,
     pad: false,
     className: 'garage-page',
-    aside: html`<span class="ds-chip"><span>${t('garageParts')}</span><b>${getRepairParts()}</b></span>
+    aside: html`<button
+        type="button"
+        class="ds-chip"
+        @click=${() => renderQuests(() => renderGarage(onBack))}
+      >
+        <span>${t('garageQuests')}</span>
+        <b>${getDailyQuestsState().quests.filter((q) => q.completed).length}/3 · ${t('questsStreak')} ${getDailyQuestsState().streak}</b>
+      </button>
+      <span class="ds-chip"><span>${t('garageParts')}</span><b>${getRepairParts()}</b></span>
       <span class="ds-chip"><b>${rubles(G.bankPoints)}</b></span>`,
     body: html`<div class="garage-grid">
       <div class="garage-stage">

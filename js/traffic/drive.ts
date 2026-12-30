@@ -8,7 +8,7 @@
 import { goreOf } from '../engine/road/auxLanes.js';
 import { besideWithLane, sameLaneOffset } from '../engine/road/lanes.js';
 import type { RoadLane } from '../engine/road/road.js';
-import { MOTO_LANE_HOLD_S, motoLaneIsFaster, trafficMotoSpeed } from '../engine/traffic/moto.js';
+import { motoLaneIsFaster } from '../engine/traffic/moto.js';
 import { FOLLOW_LOOK_M } from '../engine/traffic/traffic.js';
 import { repairStopS } from '../engine/world/repair.js';
 import type { TrafficCar } from '../game-state.d.ts';
@@ -79,15 +79,19 @@ export function laneFree(car: TrafficCar, lane: { offset: number }, lanes: reado
 }
 
 /**
- * Обгон мотоцикла трафика по соседней полосе своего направления (сначала левее —
- * быстрее, затем правее), если там свободно и правда быстрее. На встречку не выезжает.
+ * Обгон по соседней полосе своего направления (сначала левее — быстрее, затем правее),
+ * если там свободно и правда быстрее. На встречку не выезжает.
+ * `speedOf` — целевая скорость в полосе для этой машины (мото/самокат), `holdS` —
+ * сколько секунд держать новую полосу после перестроения.
  */
 export function tryMotoOvertake(
   car: TrafficCar,
   flow: 1 | -1,
   lanes: readonly RoadLane[],
   leaderKmh: number,
-  counts: (other: TrafficCar) => boolean
+  counts: (other: TrafficCar) => boolean,
+  speedOf: (laneSpeedKmh: number) => number,
+  holdS: number
 ): boolean {
   const dir = flow < 0 ? 'against' : 'with';
   const core = lanes.filter((lane) => lane.direction === dir && lane.aux == null);
@@ -104,10 +108,10 @@ export function tryMotoOvertake(
       undefined,
       (other) => other !== car && counts(other)
     );
-    if (!motoLaneIsFaster(trafficMotoSpeed(alt.speed), there?.car.speedKmh ?? null, leaderKmh)) continue;
+    if (!motoLaneIsFaster(speedOf(alt.speed), there?.car.speedKmh ?? null, leaderKmh)) continue;
     car.targetLaneIdx = alt.index;
     car.changingLane = true;
-    car.motoLaneHold = MOTO_LANE_HOLD_S;
+    car.motoLaneHold = holdS;
     return true;
   }
   return false;

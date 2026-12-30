@@ -134,6 +134,43 @@ function migrateTuning(store: SaveStore): void {
 }
 
 /**
+ * Ежедневные задания появились позже остальных сохранений: ключа нет вообще.
+ * Засеваем пустое сохранение v1, чтобы readSave() в js/dailyQuests.ts не
+ * ловил «битый» ключ на первом запуске.
+ */
+function seedDailyQuests(store: SaveStore): void {
+  const raw = store.read('bajajGO_dailyQuests');
+  if (raw != null) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return;
+    } catch {
+      // Битый ключ — перезаписываем чистым v1.
+    }
+  }
+  store.write(
+    'bajajGO_dailyQuests',
+    JSON.stringify({
+      progress: {},
+      claimed: {},
+      streak: 0,
+      streakDate: '',
+      loginStreak: 0,
+      lastLoginDate: '',
+      loginBonusClaimed: '',
+      weekDays: [],
+      weeklyKey: '',
+      maxSpeedToday: 0,
+      distanceToday: 0,
+      bestDistanceM: 0,
+      bestSpeedKmh: 0,
+      bestRampHeightM: 0,
+      bestRampDistanceM: 0,
+    })
+  );
+}
+
+/**
  * Миграции по порядку. Версия 1 — точка отсчёта: сохранения до неё уже в
  * текущем формате, менять нечего. Новая миграция: { to: N, what, run }.
  */
@@ -143,6 +180,7 @@ const MIGRATIONS: Migration[] = [
   { to: 3, what: 'статистика: съезды и покупки из старых полей', run: fillOldStats },
   { to: 4, what: 'наклейки: один список купленных, сезон без старых полей', run: mergeStickers },
   { to: 5, what: 'тюнинг: счётчики покупок и отдельная установка в гараже', run: migrateTuning },
+  { to: 6, what: 'ежедневные задания: пустое сохранение bajajGO_dailyQuests v1', run: seedDailyQuests },
 ];
 
 export const CURRENT_SAVE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

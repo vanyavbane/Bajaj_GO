@@ -8,6 +8,7 @@
 import { button, callout, chip, note, sheet } from '@bajajgo/design';
 import { endSlowMo } from '../effects/slowMo.js';
 import { rubles, shortfall } from '../engine/economy/money.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { runStream } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
@@ -45,6 +46,8 @@ function clearAroundBike(): void {
 export function handleAccident(car?: TrafficCar | null): void {
   if (G.ended || G.uiModal) return;
   endSlowMo();
+  // Авария сбрасывает no_crash/near_traffic; crashGame повторит для конца заезда — это идемпотентно.
+  reportDailyQuestAction('crash');
   const order = eco.order;
   if (!order) {
     crashGame(G.speed);

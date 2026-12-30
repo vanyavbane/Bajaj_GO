@@ -6,6 +6,7 @@
  * ========================================================================= */
 
 import { playSfx } from '../audio/sfx.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { type BikeCustomization, CustomizationSave, defaultLook } from '../engine/save/schemas.js';
@@ -70,6 +71,7 @@ export function getBikeCustomization(bikeId: string): Readonly<BikeCustomization
 export function setBikeCustomization(bikeId: string, patch: Partial<BikeCustomization>): void {
   customization.bikes[bikeId] = { ...getBikeCustomization(bikeId), ...patch };
   saveBikeCustomization();
+  reportDailyQuestAction('customChange');
 }
 
 function saveBikeCustomization(): void {

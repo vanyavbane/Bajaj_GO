@@ -47,6 +47,14 @@ import { renderFocusSnapshot } from './render/focus.js';
 import { getReplayDiagnostics } from './replay/playback.js';
 import { visual } from './postfx/visual.js';
 import { customization } from './customization/state.js';
+import {
+  claimDailyLoginBonus,
+  claimDailyQuest,
+  getDailyQuestsState,
+  reportDailyQuestAction,
+  resetDailyQuestRunMemory,
+  updateDailyQuestProgress,
+} from './dailyQuests.js';
 
 type KeyName = 'left' | 'right' | 'gas' | 'brake';
 
@@ -333,6 +341,13 @@ function debugApi() {
     pushEvent,
     /** Живое состояние погоды: проверки ставят влажность напрямую. */
     weather,
+    /** Ежедневные задания: снимок для UI и действия для сценариев проверок. */
+    dailyQuests: () => getDailyQuestsState(),
+    claimDailyQuest,
+    claimDailyLoginBonus,
+    reportDailyQuestAction,
+    updateDailyQuestProgress,
+    resetDailyQuestRunMemory,
     BIOMES,
     tilt,
     holdTimeOfDay,

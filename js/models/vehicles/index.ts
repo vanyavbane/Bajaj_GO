@@ -25,6 +25,8 @@ import { buildKamaz } from './kamaz.js';
 import { buildTruck } from './truck.js';
 import { buildBus } from './bus.js';
 import { buildMoto, type MotoExtras } from './moto.js';
+import { buildQashqai } from './qashqai.js';
+import { buildTrafficScooter } from './scooter.js';
 
 interface VehicleModel {
   root: THREE.Group;
@@ -48,6 +50,8 @@ interface VehicleModel {
   riderGroup?: THREE.Group;
   riderSeatPos?: THREE.Vector3;
   riderSeatQuat?: THREE.Quaternion;
+  /** Пивоты суставов райдера для регдолл-анимации (у самоката есть). */
+  riderNodes?: import('../scooter/scooterRider.js').RiderNodes;
   painted?: THREE.Mesh[];
 }
 
@@ -63,6 +67,9 @@ function pickColor(type: TrafficModel, fallbackHex: number, variant: number): nu
       return [0x1a1a1a, 0xe8e8e8, 0x6e7a86, 0x3a5a3a][v % 4]!;
     case 'crossover':
       return [0x8a8f98, 0x2f3a4a, 0xc7c2b6, 0x3d5a4a][v % 4]!;
+    case 'qashqai':
+      // Base white; branded livery is applied procedurally in buildQashqai.
+      return 0xf2f2ef;
     case 'hatchback':
       return [0xf0d000, 0x2e6b3a, 0x8a8f98, 0xa02020][v % 4]!;
     case 'gazelle_flatbed':
@@ -106,6 +113,9 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
       return [v(-hw + 0.14, 0.26, hl + 0.03)];
     case 'moto':
       return [v(0.32, 0.42, hl - 0.18)];
+    case 'scooter':
+      // Электрический: выхлопа нет.
+      return [];
     default:
       return [v(-hw + 0.22, 0.28, hl - 0.04)];
   }
@@ -116,14 +126,17 @@ function exhaustPoints(type: TrafficModel, bounds: VehicleBounds): THREE.Vector3
  * У мотоцикла — фактическая точка седла райдера, у закрытых кузовов —
  * водительское место в кабине относительно габаритов модели.
  */
-function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, moto?: MotoExtras): THREE.Vector3 {
-  if (moto?.riderSeatPos) return moto.riderSeatPos.clone();
+function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, extras?: MotoExtras): THREE.Vector3 {
+  if (extras?.riderSeatPos) return extras.riderSeatPos.clone();
   const hw = bounds.halfWidth;
   const hl = bounds.halfLength;
   const rh = bounds.roofHeight;
   switch (type) {
     case 'moto':
       return new THREE.Vector3(0, rh * 0.55, 0.1);
+    case 'scooter':
+      // Запасной вариант, если extras не пришёл: точка у центра деки.
+      return new THREE.Vector3(0, bounds.wheelRadius * 0.95, 0.06);
     case 'qute_traffic':
       return new THREE.Vector3(-hw * 0.42, rh * 0.52, -0.18);
     case 'gazelle_flatbed':
@@ -140,7 +153,7 @@ function driverSeatPoint(type: TrafficModel, bounds: VehicleBounds, moto?: MotoE
   }
 }
 
-function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; moto?: MotoExtras } {
+function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; extras?: MotoExtras } {
   switch (type) {
     case 'gazelle_flatbed':
     case 'gazelle_van':
@@ -151,9 +164,15 @@ function build(type: TrafficModel, kit: VehicleKit): { bounds: VehicleBounds; mo
       return { bounds: buildTruck(kit, paint(trailerColor(kit.idx))) };
     case 'bus':
       return { bounds: buildBus(kit) };
+    case 'qashqai':
+      return { bounds: buildQashqai(kit) };
     case 'moto': {
       const built = buildMoto(kit);
-      return { bounds: built.bounds, moto: built.extras };
+      return { bounds: built.bounds, extras: built.extras };
+    }
+    case 'scooter': {
+      const built = buildTrafficScooter(kit);
+      return { bounds: built.bounds, extras: built.extras };
     }
     default:
       return { bounds: buildPassenger(kit, PASSENGER_SPECS[type]) };
@@ -181,8 +200,9 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
   const blinkers: THREE.Object3D[] = [];
   const idx = Math.abs(variant | 0);
 
-  const { bounds, moto } = build(type, { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx });
-  if (type !== 'moto') {
+  const { bounds, extras } = build(type, { hiDetail, loDetail, bodyMat, wheels, frontPivots, blinkers, idx });
+  // У мото и самоката свой дальний силуэт (loDetail), общие LOD-огни не нужны.
+  if (type !== 'moto' && type !== 'scooter') {
     const lodLightY = Math.min(1.05, Math.max(0.72, bounds.wheelRadius * 2.1));
     addLodLights(loDetail, bounds.halfWidth, bounds.halfLength, lodLightY);
   }
@@ -212,7 +232,7 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     blinkers.push(blinkGroup);
   }
   const moving: THREE.Object3D[] = [...wheels, ...frontPivots, ...blinkers, alertSprite];
-  if (moto) moving.push(moto.riderGroup, ...moto.painted);
+  if (extras) moving.push(extras.riderGroup, ...extras.painted);
   // Вся непрозрачная часть машины — один меш: цвет, блеск и свечение в вершинах.
   // Фары, габариты и стопы — общие материалы, их яркость одна на все машины
   // (lighting.ts), в вершине лежит канал яркости. Отдельно — стёкла и номера.
@@ -244,9 +264,9 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
     roofHeight: bounds.roofHeight,
     wheelRadius: bounds.wheelRadius,
     exhaust: exhaustPoints(type, bounds),
-    driverSeat: driverSeatPoint(type, bounds, moto),
+    driverSeat: driverSeatPoint(type, bounds, extras),
     door,
     type,
-    ...(moto ?? {}),
+    ...(extras ?? {}),
   };
 }

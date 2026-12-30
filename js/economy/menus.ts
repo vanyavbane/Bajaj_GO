@@ -19,6 +19,7 @@ import {
 } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { releaseAll } from '../controls/held.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { meters, rubles, shortfall } from '../engine/economy/money.js';
 import type { BikeStats, TuningUpgrade } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
@@ -77,6 +78,7 @@ function renderFuelMenu(opts: FuelMenuOptions = {}): void {
     G.limpMode = false;
     playSfx('refuel');
     saveEco();
+    reportDailyQuestAction('refuel');
     renderFuelMenu({ message: t('stopFilled') });
   };
   const leave = () => {

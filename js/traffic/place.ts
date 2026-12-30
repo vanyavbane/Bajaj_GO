@@ -1,6 +1,7 @@
 /** Поза машины трафика: место на дороге, поворот, крен, кувырок и виляние после удара. */
 import { worldMeters } from '../engine/ride/bike.js';
 import { isTrafficMoto, stepMotoLean } from '../engine/traffic/moto.js';
+import { isTrafficScooter, SCOOTER_LEAN_RATE, SCOOTER_MAX_LEAN_RAD } from '../engine/traffic/scooter.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { placeOnNetwork } from '../road.js';
@@ -10,10 +11,20 @@ import { G } from '../state.js';
 export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number): void {
   const road = G.roads.net.get(car.roadId);
   const steer = flow * car.steerAngle;
-  const leans = isTrafficMoto(car.model.type) && !isKnockedOver(car.oncoming);
+  const scooter = isTrafficScooter(car.model.type);
+  const leans = (isTrafficMoto(car.model.type) || scooter) && !isKnockedOver(car.oncoming);
   if (leans) {
     const curvature = road.pose(car.roadS).curvature;
-    car.motoLean = stepMotoLean(car.motoLean ?? 0, car.steerAngle, curvature, car.speedKmh, flow, dt);
+    car.motoLean = stepMotoLean(
+      car.motoLean ?? 0,
+      car.steerAngle,
+      curvature,
+      car.speedKmh,
+      flow,
+      dt,
+      scooter ? SCOOTER_MAX_LEAN_RAD : undefined,
+      scooter ? SCOOTER_LEAN_RATE : undefined
+    );
   } else {
     car.motoLean = 0;
   }
