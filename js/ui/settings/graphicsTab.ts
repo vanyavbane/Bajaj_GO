@@ -204,15 +204,15 @@ const graphicsFine = (): GfxControl[] => [
   },
   { kind: 'note', text: t('planarNote') },
   {
-    kind: 'choice',
+    kind: 'range',
     key: 'lamps',
     label: t('gLamps'),
-    options: [
-      [0, '0'],
-      [2, '2'],
-      [4, '4'],
-      [6, '6'],
-    ],
+    min: 0,
+    max: 25,
+    step: 1,
+    reset: 6,
+    fallback: 6,
+    hint: t('gLamps'),
   },
   {
     kind: 'choice',

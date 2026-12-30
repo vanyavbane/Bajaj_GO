@@ -23,6 +23,7 @@ assert(low.shadows === 'off' && low.drawDistance === 300, 'низкий прес
 assert(medium.shadows === 'low' && medium.pixelRatio === 1.5, 'средний пресет включает лёгкие тени');
 assert(high.reflectionMode === 'pmrem' && high.shadowSize === 2048, 'высокий пресет включает PMREM');
 assert(ultra.shadowSize === 4096 && ultra.drawDistance === 1500, 'ультра получает максимум');
+assert(low.lamps === 6 && medium.lamps === 6 && high.lamps === 6, 'пресеты начинают с умеренного бюджета фонарей');
 assert(
   high.drawDistance > medium.drawDistance && medium.drawDistance > low.drawDistance,
   'дальность растёт по пресетам'
@@ -49,6 +50,11 @@ assert(sanitizeGraphics({ preset: 'dlss' }).preset === 'high', 'dlss — ста�
 assert(sanitizeGraphics({ drawDistance: 999 }).drawDistance === 600, 'неизвестная дальность отбрасывается');
 assert(sanitizeGraphics({ shadowSize: 777 }).shadowSize === 1024, 'неизвестный размер карты отбрасывается');
 assert(SHADOW_SIZES.includes(4096) && DRAW_DISTANCES.includes(1500), 'новые значения доступны в UI');
+const lampSettings = copyPreset('low');
+assert(applyGraphicsValue(lampSettings, 'lamps', 0) && lampSettings.lamps === 0, 'фонари можно полностью отключить');
+assert(applyGraphicsValue(lampSettings, 'lamps', 17) && lampSettings.lamps === 17, 'бюджет фонарей принимает целые значения 0–25');
+assert(applyGraphicsValue(lampSettings, 'lamps', 99) && lampSettings.lamps === 25, 'бюджет фонарей ограничен 25');
+assert(sanitizeGraphics({ lamps: 50 }).lamps === 6, 'старое значение 50 мигрирует в максимум 25');
 
 const s = copyPreset('ultra');
 assert(applyGraphicsValue(s, 'preset', 'auto'), 'авто меняет настройки');

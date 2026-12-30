@@ -67,7 +67,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     lodDistance: 110,
     density: 'low',
     pixelRatio: 1,
-    lamps: 50,
+    lamps: 6,
     exposure: 1,
     hdrPlus: false,
     sharpness: 0,
@@ -99,7 +99,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     lodDistance: 145,
     density: 'medium',
     pixelRatio: 1.5,
-    lamps: 50,
+    lamps: 6,
     exposure: 1,
     hdrPlus: false,
     sharpness: 0,
@@ -131,7 +131,7 @@ const PRESET_DEFS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'auto'>>
     lodDistance: 200,
     density: 'high',
     pixelRatio: 2,
-    lamps: 50,
+    lamps: 6,
     exposure: 1.18,
     hdrPlus: false,
     sharpness: 0,
@@ -238,7 +238,8 @@ type RangeKey =
   | 'envIntensity'
   | 'fogDensity'
   | 'reflectionStrength'
-  | 'puddleRipple';
+  | 'puddleRipple'
+  | 'lamps';
 const RANGE_RULES: Record<RangeKey, readonly [number, number]> = {
   shadowDistance: [30, 300],
   lodDistance: [60, 320],
@@ -250,6 +251,7 @@ const RANGE_RULES: Record<RangeKey, readonly [number, number]> = {
   fogDensity: [50, 200],
   reflectionStrength: [0, 100],
   puddleRipple: [0, 100],
+  lamps: [0, 25],
 };
 
 type EnumKey =
@@ -260,7 +262,6 @@ type EnumKey =
   | 'shadowSize'
   | 'drawDistance'
   | 'pixelRatio'
-  | 'lamps'
   | 'exposure'
   | 'reflectionEvery';
 const ENUM_RULES: { [K in EnumKey]: { list: readonly GraphicsSettings[K][]; numeric?: boolean } } = {
@@ -271,7 +272,6 @@ const ENUM_RULES: { [K in EnumKey]: { list: readonly GraphicsSettings[K][]; nume
   shadowSize: { list: SHADOW_SIZES, numeric: true },
   drawDistance: { list: DRAW_DISTANCES, numeric: true },
   pixelRatio: { list: [1, 1.5, 2], numeric: true },
-  lamps: { list: [0, 2, 4, 6, 50], numeric: true },
   exposure: { list: [1, 1.18], numeric: true },
   reflectionEvery: { list: [1, 2, 3], numeric: true },
 };
@@ -348,7 +348,7 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
   for (const key of Object.keys(out)) {
     if (key === 'preset' || key === 'auto' || src[key] === undefined) continue;
     if (key === 'reflections') out.reflections = bool(src.reflections);
-    else setField(out, key, src[key]);
+    else setField(out, key, key === 'lamps' && Number(src[key]) === 50 ? 6 : src[key]);
   }
   const legacyPixel = legacyScaleToPixel(src.scale);
   if (legacyPixel != null) setField(out, 'pixelRatio', legacyPixel);
