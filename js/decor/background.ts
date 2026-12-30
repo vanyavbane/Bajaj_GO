@@ -74,10 +74,7 @@ function material(color: number): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
 }
 
-function biomeWeight(
-  mix: { from: number; to: number; t: number },
-  index: number
-): number {
+function biomeWeight(mix: { from: number; to: number; t: number }, index: number): number {
   const weight = (mix.from === index ? 1 - mix.t : 0) + (mix.to === index ? mix.t : 0);
   return smooth01((weight - 0.025) / 0.42);
 }
@@ -155,7 +152,16 @@ export function initBackgroundWorld(): void {
           const depth = 46 + rng() * 40;
           const h = (13 + rng() * 23) * (0.72 + city * 0.28);
           const w = 10 + rng() * 11;
-          add(rng() < 0.52 ? 'bg:cityBlock' : 'bg:cityBlockWarm', s, side, depth, w, h, 9 + rng() * 8, (rng() - 0.5) * 0.18);
+          add(
+            rng() < 0.52 ? 'bg:cityBlock' : 'bg:cityBlockWarm',
+            s,
+            side,
+            depth,
+            w,
+            h,
+            9 + rng() * 8,
+            (rng() - 0.5) * 0.18
+          );
         }
         if (city > 0.18 && i % 9 === 0 && chance(103) < city * 0.9) {
           const depth = 100 + rng() * 48;
@@ -166,7 +172,16 @@ export function initBackgroundWorld(): void {
         // МКАД: широкие склады и логистические корпуса, за ними — офисные башни.
         if (rp.mkad(s) > 0.03 && i % 4 === 0 && chance(107) < rp.mkad(s) * 0.96) {
           const depth = 48 + rng() * 44;
-          add('bg:mkadWarehouse', s, side, depth, 24 + rng() * 24, 8 + rng() * 7, 16 + rng() * 12, (rng() - 0.5) * 0.08);
+          add(
+            'bg:mkadWarehouse',
+            s,
+            side,
+            depth,
+            24 + rng() * 24,
+            8 + rng() * 7,
+            16 + rng() * 12,
+            (rng() - 0.5) * 0.08
+          );
         }
         if (rp.mkad(s) > 0.16 && i % 10 === 0 && chance(109) < rp.mkad(s) * 0.82) {
           const depth = 108 + rng() * 42;
