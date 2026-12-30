@@ -76,7 +76,7 @@ function material(color: number): THREE.MeshLambertMaterial {
 
 /** Неровная низкополигональная поверхность для непрерывного дальнего грунта. */
 function groundGeometry(): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(1, 1, 8, 4);
+  const geometry = new THREE.PlaneGeometry(1, 1, 4, 2);
   geometry.rotateX(-Math.PI / 2);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
@@ -100,14 +100,13 @@ export function initBackgroundWorld(): void {
   const block = new THREE.BoxGeometry(1, 1, 1);
   const tower = new THREE.CylinderGeometry(0.42, 0.58, 1, 7, 1);
   const warehouse = new THREE.BoxGeometry(1, 1, 1);
-  const hill = new THREE.DodecahedronGeometry(1, 1);
+  const hill = new THREE.DodecahedronGeometry(1, 0);
   const broadTree = new THREE.IcosahedronGeometry(1, 0);
   const conifer = new THREE.ConeGeometry(1, 1, 6, 1);
   const massif = ridgeGeometry();
   const snow = new THREE.ConeGeometry(0.52, 1, 5, 1);
   const ground = groundGeometry();
-  const groundMat = (color: number) =>
-    new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, fog: true });
+  const groundMat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
 
   // Большие панели перекрываются на 2 м: издалека это единый грунт, а не островки.
   defineKind('bg:groundCity', ground, groundMat(0x65645f), { max: 900, view: CFG.VIEW });

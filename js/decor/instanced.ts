@@ -16,6 +16,8 @@ interface KindEntry {
   mesh: THREE.InstancedMesh;
   max: number;
   view: number;
+  /** Ключ последнего загруженного набора чанков для этого вида: не грузим GPU впустую. */
+  lastKey: string;
 }
 
 interface DefineKindOptions {
@@ -49,7 +51,7 @@ export function defineKind(
   mesh.count = 0;
   mesh.visible = false;
   G.scene.add(mesh);
-  kinds.set(name, { mesh, max, view });
+  kinds.set(name, { mesh, max, view, lastKey: '' });
 }
 
 /** Буфер экземпляров куска: kind → массив чисел (по 16 на матрицу). */
@@ -81,13 +83,29 @@ export function refreshInstances(chunks: ChunkInstances[]): void {
   // Мест в пуле на слабых настройках меньше: не хватить должно дальним кускам, а не тем, что у дороги.
   const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
   for (const [name, kind] of kinds) {
-    const arr = kind.mesh.instanceMatrix.array;
     const max = Math.max(1, Math.floor(kind.max * density));
     const view = Math.min(kind.view, far);
+    let kindKey = `${max}:`;
+    let hasAny = false;
+    for (const c of nearest) {
+      if (c.dist > view) continue;
+      if (c.instances?.has(name)) {
+        kindKey += `${c.id},`;
+        hasAny = true;
+      }
+    }
+    if (kindKey === kind.lastKey) continue;
+    kind.lastKey = kindKey;
+    if (!hasAny) {
+      kind.mesh.count = 0;
+      kind.mesh.visible = false;
+      continue;
+    }
+    const arr = kind.mesh.instanceMatrix.array;
     let n = 0;
     for (const c of nearest) {
       if (c.dist > view) continue;
-      const list = c.instances && c.instances.get(name);
+      const list = c.instances?.get(name);
       if (!list) continue;
       const count = Math.min(list.length / 16, max - n);
       if (count <= 0) break;
@@ -96,6 +114,6 @@ export function refreshInstances(chunks: ChunkInstances[]): void {
     }
     kind.mesh.count = n;
     kind.mesh.visible = n > 0;
-    kind.mesh.instanceMatrix.needsUpdate = true;
+    if (n > 0) kind.mesh.instanceMatrix.needsUpdate = true;
   }
 }
