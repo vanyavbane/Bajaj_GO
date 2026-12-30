@@ -17,6 +17,8 @@ import { decorBuilders } from './builders.js';
 const VARIANTS = 24;
 const HOUSE_WANT_M = 12;
 const LAMP_GAP_M = 0.8;
+/** Небольшое заглубление фундамента убирает щель на стыке с поверхностью откоса. */
+const HOUSE_GROUND_EMBED_M = 0.18;
 /** Дерево — посередине промежутка между домами. */
 const TREE_GAP_M = ROADSIDE_STEP_M / 2;
 
@@ -122,7 +124,7 @@ export function initCityDecor(models: CityModels, treeMats: THREE.Material[]): v
         if (side < 0 && variant % 2 === 0) prop.add(tree.clone(true));
         // Небоскрёбы МКАД: те же дома, вытянутые по высоте.
         prop.scale.y = 1 + 0.75 * mw;
-        rp.place(prop, s, lat, rp.ground(s, lat));
+        rp.place(prop, s, lat, rp.ground(s, lat) - HOUSE_GROUND_EMBED_M);
         group.add(prop);
       }
     }
