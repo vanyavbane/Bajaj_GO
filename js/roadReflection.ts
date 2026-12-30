@@ -42,6 +42,17 @@ float rr_noise(vec2 p){
   return mix(rr_hash(i), rr_hash(i+vec2(1.0,0.0)), u.x)
     + (rr_hash(i+vec2(0.0,1.0)) - rr_hash(i)) * u.y * (1.0 - u.x)
     + (rr_hash(i+vec2(1.0,1.0)) - rr_hash(i+vec2(1.0,0.0))) * u.x * u.y;
+}
+float rr_fbm(vec2 p){
+  float value = 0.0;
+  float amplitude = 0.5;
+  mat2 turn = mat2(1.6, 1.2, -1.2, 1.6);
+  for(int i = 0; i < 4; i++){
+    value += rr_noise(p) * amplitude;
+    p = turn * p * 2.03;
+    amplitude *= 0.5;
+  }
+  return value / 0.9375;
 }`;
 
 const FRAGMENT_EMISSIVE_PATCH = `#include <emissivemap_fragment>
@@ -49,10 +60,24 @@ const FRAGMENT_EMISSIVE_PATCH = `#include <emissivemap_fragment>
   float wet = clamp(uWetness, 0.0, 1.0);
   if (wet > 0.001) {
     vec2 wxz = vRoadWorldPos.xz;
-    float puddle = (rr_noise(wxz * 0.045) + rr_noise(wxz * 0.12 + 7.3) * 0.5) / 1.5;
-    float puddleMask = smoothstep(0.38, 0.68, puddle) * wet;
-    diffuseColor.rgb *= mix(1.0, 0.88, puddleMask);
-    roughnessFactor = mix(roughnessFactor, 0.04, puddleMask * 0.9);
+    // Неровные водяные пятна: крупные формы искажены средним шумом,
+    // мелкий слой разбивает их края, чтобы лужи не выглядели повторяющейся сеткой.
+    vec2 puddleUv = wxz;
+    vec2 warp = vec2(
+      rr_noise(wxz * 0.052 + vec2(3.7, 8.1)),
+      rr_noise(wxz * 0.052 + vec2(11.2, 2.4))
+    ) - 0.5;
+    puddleUv += warp * 4.2;
+    float puddle = rr_fbm(puddleUv * 0.105);
+    float breakup = rr_noise(wxz * 0.62 + 19.4);
+    float puddleMask = smoothstep(0.49, 0.67, puddle) * wet;
+    puddleMask *= mix(0.88, 1.0, breakup);
+    float puddleEdge = smoothstep(0.37, 0.45, puddle)
+      * (1.0 - smoothstep(0.51, 0.59, puddle)) * wet;
+    // Вода темнее асфальта, а у кромки остаётся тонкий влажный ореол.
+    diffuseColor.rgb *= 1.0 - puddleMask * 0.15 - puddleEdge * 0.035;
+    roughnessFactor = mix(roughnessFactor, 0.028, puddleMask * 0.96);
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.16), puddleEdge * 0.3);
 
     if (uHasReflection > 0.5 && uReflectionStrength > 0.001) {
       float distFade = 1.0 - smoothstep(35.0, 110.0, distance(wxz, uCamPos.xz));
@@ -62,7 +87,7 @@ const FRAGMENT_EMISSIVE_PATCH = `#include <emissivemap_fragment>
         ripple = (sin(wxz.x * 1.6 + t * 2.4) * sin(wxz.y * 1.3 + t * 2.0)
           + sin(wxz.x * 3.1 - t * 1.7) * sin(wxz.y * 2.7 + t * 1.3) * 0.6
           + sin((wxz.x + wxz.y) * 2.2 + t * 2.8) * 0.35)
-          * 0.005 * uRippleStrength * mix(0.05, 1.0, puddleMask) * (0.5 + 0.5 * distFade);
+          * 0.007 * uRippleStrength * puddleMask * (0.5 + 0.5 * distFade);
       }
       vec4 rcp = uReflectionMatrix * vec4(vRoadWorldPos, 1.0);
       vec2 ruv = clamp((rcp.xy / max(0.0001, rcp.w)) * 0.5 + 0.5 + vec2(ripple, ripple * 0.7), 0.002, 0.998);
@@ -82,9 +107,12 @@ const FRAGMENT_EMISSIVE_PATCH = `#include <emissivemap_fragment>
       float rawLuma = dot(refl, vec3(0.2126, 0.7152, 0.0722));
       float boost = 1.0 + pow(clamp(rawLuma, 0.0, 1.0), 0.5) * 1.25 + smoothstep(0.35, 0.9, rawLuma) * 1.8;
       refl = refl * 1.25 + skyRefl * (1.0 - smoothstep(0.0, 0.28, rawLuma));
+      // Плёнка даёт слабый общий блик, а лужи получают основную чёткость отражения.
+      float puddleReflectivity = mix(0.14, 1.0, puddleMask);
       float reflMask = (1.0 - roughnessFactor) * uReflectionStrength * wet * distFade * boost
-        * mix(0.28, 1.0, fresnel) * mix(0.75, 1.0, puddleMask);
+        * mix(0.28, 1.0, fresnel) * puddleReflectivity;
       totalEmissiveRadiance += refl * reflMask;
+      totalEmissiveRadiance += vec3(0.018, 0.024, 0.03) * puddleEdge * uReflectionStrength * distFade;
     }
   }
 }`;
