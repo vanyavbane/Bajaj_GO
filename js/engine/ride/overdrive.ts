@@ -20,7 +20,7 @@ export const OVERDRIVE = {
   /** Порог буста, с которого считается, что байк упёрся в максимум распердола. */
   MAX_HOLD_FRAC: 0.95,
   /** С какой доли буста начинается ощутимый «разнос» (биение руля/нестабильность). */
-  STRAIN_START: 0.45,
+  STRAIN_START: 0.3,
   /** Ритмичное окно между качками, с: слишком часто или слишком редко не качает. */
   RHYTHM_MIN_S: 0.14,
   RHYTHM_MAX_S: 0.95,
@@ -203,15 +203,16 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
     brake || !driveGas
       ? 0
       : clamp((s.boost - OVERDRIVE.STRAIN_START) / (1 - OVERDRIVE.STRAIN_START), 0, 1) *
-        (0.75 + 0.25 * clamp(s.maxHoldS / 6, 0, 1));
-  const rate = targetStrain > s.strain ? 1.4 : 2.6;
+        (0.7 + 0.3 * clamp(s.maxHoldS / 4, 0, 1));
+  const rate = targetStrain > s.strain ? 2.2 : 2.8;
   s.strain = clamp(s.strain + (targetStrain - s.strain) * Math.min(1, dt * rate), 0, 1);
 
-  // Живое непериодичное биение руля: неудобно, требует подлавливать траекторию, но не выкидывает.
+  // Живое низкочастотное гуляние + нервное биение руля: реально таскает байк по полосе,
+  // вынуждает постоянно ловить траекторию, но не отбирает скорость и управление.
   if (s.strain > 0.02 && !airborne) {
-    const freq = 9 + 7 * s.strain;
+    const freq = 2.8 + 2.4 * s.strain;
     s.shimmyPhase = (s.shimmyPhase + dt * freq) % (Math.PI * 200);
-    const wave = 0.62 * Math.sin(s.shimmyPhase) + 0.38 * Math.sin(s.shimmyPhase * 2.37 + 0.9);
+    const wave = 0.72 * Math.sin(s.shimmyPhase) + 0.28 * Math.sin(s.shimmyPhase * 2.73 + 0.9);
     s.shimmy = clamp(wave * s.strain, -1, 1);
   } else {
     s.shimmy = 0;
