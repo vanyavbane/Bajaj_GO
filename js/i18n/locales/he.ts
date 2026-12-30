@@ -630,6 +630,8 @@ export const he: Dict = {
   partHalogenDesc: 'אור חם',
   partLed: 'LED',
   partLedDesc: 'לבן בהיר',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: 'אלומת אור רחבה עם גבול אופקי חד',
   partRoad: 'כביש',
   partRoadDesc: 'מאוזן',
   partSportGrip: 'טוב יותר על אספלט',
