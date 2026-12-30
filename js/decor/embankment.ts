@@ -104,6 +104,11 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     dummy.updateMatrix();
     sink(kind, m.copy(dummy.matrix));
   };
+  /** Береговые объекты опираются на профиль земли, а не на отметку мостового полотна. */
+  const putGround = (kind: string, s: number, lat: number, yOff: number, sx: number, sy: number, sz: number, yaw = 0) => {
+    put(kind, s, lat, rp.ground(s, lat) + yOff, sx, sy, sz, yaw);
+  };
+
   const putFlat = (kind: string, s: number, depth: number, y: number, width: number, length: number) => {
     const flank = rp.flank(s, 1, depth);
     if (!flank) return;
@@ -154,7 +159,7 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     const k = embK(rp, s);
     if (k < 0.03) continue;
     const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.5, 4);
-    if (flank) put('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
+    if (flank) putGround('emb:parapet', s, flank.lat, 0.55 * k, 8, 1.1 * k, 0.7 * k);
   }
   for (let d = 0; d < len; d += 16) {
     yield;
@@ -163,7 +168,7 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     if (k < 0.03) continue;
     for (let step = 0; step < 5; step++) {
       const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
-      if (flank) put('emb:ramp', s, flank.lat, (-0.4 - step * 1.1) * k, 4, 0.5, 1.6);
+      if (flank) putGround('emb:ramp', s, flank.lat, (-0.4 - step * 1.1) * k, 4, 0.5, 1.6);
     }
   }
 
@@ -175,8 +180,8 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     if (k < 0.03) continue;
     const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.2, 1.8);
     if (!flank) continue;
-    put('emb:railPost', s, flank.lat, 1.25 * k, 0.48 * k, 1.9 * k, 0.48 * k);
-    put('emb:railCap', s, flank.lat, 1.98 * k, 4.2 * k, 0.24 * k, 1.0 * k);
+    putGround('emb:railPost', s, flank.lat, 1.25 * k, 0.48 * k, 1.9 * k, 0.48 * k);
+    putGround('emb:railCap', s, flank.lat, 1.98 * k, 4.2 * k, 0.24 * k, 1.0 * k);
   }
 
   // Фонари вдоль набережной.
@@ -198,8 +203,8 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     if (k < 0.03) continue;
     const flank = rp.flank(s, 1, 13 * k);
     if (!flank) continue;
-    put('emb:signPole', s, flank.lat, 1.4 * k, k, 2.8 * k, k);
-    put('emb:signBoard', s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k);
+    putGround('emb:signPole', s, flank.lat, 1.4 * k, k, 2.8 * k, k);
+    putGround('emb:signBoard', s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k);
   }
 
   // Скамейки на прогулочной полосе: сиденье, спинка и ножки — общие пулы.
@@ -210,10 +215,10 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     if (k < 0.05) continue;
     const flank = rp.flank(s, 1, 10.5);
     if (!flank) continue;
-    put('emb:benchSeat', s, flank.lat, 0.62 * k, 2.4 * k, 0.18 * k, 0.62 * k);
-    put('emb:benchBack', s, flank.lat, 1.12 * k, 2.4 * k, 0.82 * k, 0.16 * k);
+    putGround('emb:benchSeat', s, flank.lat, 0.62 * k, 2.4 * k, 0.18 * k, 0.62 * k);
+    putGround('emb:benchBack', s, flank.lat, 1.12 * k, 2.4 * k, 0.82 * k, 0.16 * k);
     for (const x of [-0.88, 0.88]) {
-      put('emb:benchLeg', s + x * k, flank.lat, 0.3 * k, 0.16 * k, 0.6 * k, 0.52 * k);
+      putGround('emb:benchLeg', s + x * k, flank.lat, 0.3 * k, 0.16 * k, 0.6 * k, 0.52 * k);
     }
   }
 
@@ -237,7 +242,7 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     const k = embK(rp, s);
     if (k < 0.03) continue;
     const flank = rp.flank(s, 1, 14.5);
-    if (flank) put('emb:quayBollard', s, flank.lat, 0.55 * k, 0.34 * k, 1.1 * k, 0.34 * k);
+    if (flank) putGround('emb:quayBollard', s, flank.lat, 0.55 * k, 0.34 * k, 1.1 * k, 0.34 * k);
   }
 
   // Силуэты противоположного берега.
