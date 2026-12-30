@@ -16,7 +16,7 @@ import {
   syncCloudInstances,
 } from './clouds.js';
 import { junctionView } from './biomeState.js';
-import { fogEnabled, fogRangeScale } from './render/graphicsState.js';
+import { drawDistanceMeters, fogEnabled, fogRangeScale } from './render/graphicsState.js';
 import { setPlayerInTunnel } from './roads/roof.js';
 import { hemiLight, moonBody, skyDomeMat, sunBody, sunLight, skyDome, updateSkyVisuals } from './sky.js';
 import { megaStructures } from './structures.js';
@@ -346,7 +346,8 @@ function paintSky(storm: number): void {
   sky.botColor.value.copy(skyBot);
   sky.fogColor.value.copy(fogCol);
   sky.fogDensity.value = fogEnabled ? fog.density : 0;
-  G.scene.environmentIntensity = G.graphics.envIntensity / 100;
+  // При выключенных отражениях гасим IBL через environmentIntensity (без пересборки шейдеров).
+  G.scene.environmentIntensity = G.graphics.reflectionMode === 'off' ? 0 : G.graphics.envIntensity / 100;
 }
 
 function paintLight(storm: number, shade: number): void {
@@ -374,9 +375,12 @@ function moveSunAndMoon(px: number, pz: number, hidden: boolean): void {
   const angle = (todCycleTime + 0.115) * Math.PI * 2;
   const sunLift = Math.sin(angle) * 140 + 35;
   const moonLift = -Math.sin(angle) * 140 + 35;
-  sunBody.position.set(px + Math.cos(angle) * 180, sunLift, pz - 260);
+  // На малой дальности прорисовки (Low = 300 м) притягиваем светила внутрь купола и camera.far,
+  // сохраняя sunLift/moonLift для порогов nightGlow и лучей.
+  const horizScale = drawDistanceMeters > 0 ? Math.min(1, (drawDistanceMeters * 0.72) / 260) : 1;
+  sunBody.position.set(px + Math.cos(angle) * 180 * horizScale, sunLift, pz - 260 * horizScale);
   sunBody.visible = sunLift > -10 && !hidden;
-  moonBody.position.set(px - Math.cos(angle) * 180, moonLift, pz - 260);
+  moonBody.position.set(px - Math.cos(angle) * 180 * horizScale, moonLift, pz - 260 * horizScale);
   moonBody.visible = moonLift > -10 && !hidden;
 }
 

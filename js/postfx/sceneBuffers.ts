@@ -68,15 +68,19 @@ export class SceneBuffers {
   }
 
   setSize(width: number, height: number): void {
+    const w = Math.max(1, Math.floor(width));
+    const h = Math.max(1, Math.floor(height));
     const { scene, mask } = this;
-    const sameDepth = scene.width === width && scene.height === height && scene.depthTexture;
-    scene.setSize(width, height);
-    mask.setSize(width, height);
+    const sameDepth = scene.width === w && scene.height === h && scene.depthTexture;
+    scene.setSize(w, h);
+    mask.setSize(w, h);
     if (sameDepth) return;
-    const depth = new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type);
+    const prevDepth = scene.depthTexture;
+    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
     depth.format = THREE.DepthStencilFormat;
     scene.depthTexture = depth;
     mask.depthTexture = depth;
+    prevDepth?.dispose();
   }
 
   /** Мир (слой 0) и байк (слой 1) одним проходом. Тени обновляются только здесь. */

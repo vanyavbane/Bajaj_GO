@@ -45,7 +45,7 @@ const FRAGMENT = /* glsl */ `
     col += grain;
 
     col = mix(src.rgb, col, uStrength);
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), src.a);
+    gl_FragColor = vec4(max(col, 0.0), src.a);
   }
 `;
 

@@ -215,7 +215,7 @@ function ensureRenderer(): THREE.WebGLRenderer | null {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'pan-y';
     canvas.addEventListener('pointerdown', onPointerDown);

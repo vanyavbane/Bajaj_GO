@@ -34,6 +34,7 @@ export class PassChain {
   private readonly source: THREE.WebGLRenderTarget;
   private readonly buffers = [makeBuffer('BajajPostA'), makeBuffer('BajajPostB')] as const;
   private readonly copy = new ScreenPass(COPY_FRAGMENT, { tDiffuse: { value: null } }, true);
+  private readonly active: Pass[] = [];
 
   constructor(source: THREE.WebGLRenderTarget, passes: readonly Pass[]) {
     this.source = source;
@@ -47,14 +48,21 @@ export class PassChain {
 
   /** Кадр сцены через включённые проходы на экран. */
   render(renderer: THREE.WebGLRenderer): void {
-    const active = this.passes.filter((pass) => pass.enabled);
-    const last = active.at(-1);
+    const active = this.active;
+    active.length = 0;
+    for (let i = 0; i < this.passes.length; i++) {
+      const pass = this.passes[i];
+      if (pass.enabled) active.push(pass);
+    }
+    const last = active.length > 0 ? active[active.length - 1] : undefined;
     // Выводит последний эффект, а если он не может или эффектов нет — копия.
     if (!last || drawsOverInput(last)) active.push(this.copy);
     let read = this.source;
-    for (const [i, pass] of active.entries()) {
+    const end = active.length - 1;
+    for (let i = 0; i <= end; i++) {
+      const pass = active[i];
       if (drawsOverInput(pass) && read === this.source) read = this.run(renderer, this.copy, read);
-      if (i === active.length - 1) this.run(renderer, pass, read, true);
+      if (i === end) this.run(renderer, pass, read, true);
       else read = this.run(renderer, pass, read);
     }
     renderer.setRenderTarget(null);

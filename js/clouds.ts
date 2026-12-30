@@ -122,8 +122,10 @@ function syncLayer(layer: CloudLayer): void {
     }
   }
   layer.mesh.count = n;
-  layer.mesh.instanceMatrix.needsUpdate = true;
-  if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
+  if (n > 0) {
+    layer.mesh.instanceMatrix.needsUpdate = true;
+    if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
+  }
 }
 
 /** Слои облаков; создаёт initClouds. */

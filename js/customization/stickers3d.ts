@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { StickerPlacement } from '../engine/save/schemas.js';
 import { bikeChassisGroup } from '../models/motorcycle/index.js';
 import { tankOf } from '../models/motorcycle/specs.js';
+import { markBikePixels } from '../postfx/sceneBuffers.js';
 import { makeStickerTexture } from './textures.js';
 
 /** Наклейки на мотоцикле игрока. */
@@ -96,6 +97,10 @@ export function syncStickerGroup(
       mesh = new THREE.Mesh(getStickerGeometry(), material);
       mesh.userData.stickerUid = p.uid;
       mesh.renderOrder = 30;
+      if (group === playerStickers) {
+        mesh.layers.set(1);
+        markBikePixels(mesh);
+      }
       group.add(mesh);
     }
     spare.delete(p.uid);

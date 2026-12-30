@@ -7,7 +7,7 @@ import { playThunder, setRain } from './audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
-import { wetAsphalt } from './roadSurface/materials.js';
+import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -164,32 +164,37 @@ function updateFlash(dt: number): void {
 }
 
 /* ---------- Дорога: влажный асфальт ---------- */
-/** Сухие образцы асфальта и тротуара. */
-let dryRoad!: THREE.MeshStandardMaterial;
-let dryWalk!: THREE.MeshStandardMaterial;
+/** Сухие базовые значения асфальта и тротуара (без клонирования материалов и удержания старых текстур). */
+let dryRoadMetalness = 0.04;
+const dryRoadColor = new THREE.Color(0xffffff);
+let dryWalkRoughness = 0.92;
+const dryWalkColor = new THREE.Color(0xffffff);
 /** Отражение неба на сухом асфальте: зависит от графики. */
 let dryRoadEnv = 0;
 let paintedWet = Number.NaN;
+let paintedDryVersion = -1;
 
-/** Мочит все дороги и тротуар; материалы трогает, только когда влажность изменилась. */
+/** Мочит все дороги и тротуар; материалы трогает, только когда влажность или базовый roughness изменились. */
 function applyRoadWetness(): void {
   const w = state.wet;
-  if (w === paintedWet) return;
+  if (w === paintedWet && roadDryState.version === paintedDryVersion) return;
   paintedWet = w;
+  paintedDryVersion = roadDryState.version;
+  const baseRoughness = roadDryState.roughness;
   for (const mat of wetAsphalt) {
-    mat.roughness = dryRoad.roughness - 0.44 * w;
-    mat.metalness = dryRoad.metalness + 0.22 * w;
+    mat.roughness = Math.max(0.08, baseRoughness - 0.44 * w);
+    mat.metalness = dryRoadMetalness + 0.22 * w;
     // Еле заметное отражение неба: умеренный буст плюс затемнение цвета,
     // иначе полотно просто белеет.
     mat.envMapIntensity = dryRoadEnv * (1 + 0.45 * w);
-    mat.color.copy(dryRoad.color).multiplyScalar(1 - 0.35 * w);
+    mat.color.copy(dryRoadColor).multiplyScalar(1 - 0.35 * w);
   }
   const { sidewalk } = G.M;
   // На слабой графике тротуар — Lambert: он только темнеет.
   if (sidewalk instanceof THREE.MeshStandardMaterial) {
-    sidewalk.roughness = dryWalk.roughness - (dryWalk.roughness - 0.45) * w * 0.7;
+    sidewalk.roughness = dryWalkRoughness - (dryWalkRoughness - 0.45) * w * 0.7;
   }
-  sidewalk.color.copy(dryWalk.color).multiplyScalar(1 - 0.12 * w);
+  sidewalk.color.copy(dryWalkColor).multiplyScalar(1 - 0.12 * w);
 }
 
 /** Настройки графики сменили силу отражений: влажность накладывается поверх новой. */
@@ -330,7 +335,10 @@ export function initWeather(): void {
   G.scene.add(rainMesh);
   seedDrops();
   flashEl = G.$('lightning-flash');
-  dryRoad = G.M.road.clone();
-  dryWalk = G.M.sidewalk.clone() as THREE.MeshStandardMaterial;
+  roadDryState.roughness = G.M.road.roughness;
+  dryRoadMetalness = G.M.road.metalness;
+  dryRoadColor.copy(G.M.road.color);
+  if (G.M.sidewalk instanceof THREE.MeshStandardMaterial) dryWalkRoughness = G.M.sidewalk.roughness;
+  dryWalkColor.copy(G.M.sidewalk.color);
   scheduleFirst();
 }

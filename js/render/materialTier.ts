@@ -35,7 +35,9 @@ function liteOf(std: THREE.MeshStandardMaterial): THREE.MeshLambertMaterial {
 
 const toLite = new Map<THREE.Material, THREE.Material>();
 const toPbr = new Map<THREE.Material, THREE.Material>();
-const pairs: Record<string, { pbr: THREE.MeshStandardMaterial; lite: THREE.MeshLambertMaterial }> = {};
+type TierPair = { pbr: THREE.MeshStandardMaterial; lite: THREE.MeshLambertMaterial };
+const pairs: Record<string, TierPair> = {};
+const clonesByKey: Record<string, TierPair[]> = {};
 let tier: MaterialTier = 'pbr';
 
 function pair(pbr: THREE.MeshStandardMaterial): THREE.MeshLambertMaterial {
@@ -59,17 +61,53 @@ export function tierClone(key: string, patch?: (m: THREE.Material) => void): THR
   if (patch) patch(pbr);
   const lite = pair(pbr);
   if (patch) patch(lite);
+  (clonesByKey[key] ??= []).push({ pbr, lite });
   return tier === 'lite' ? lite : pbr;
 }
 
+function syncLiteMaps(lite: THREE.MeshLambertMaterial, pbr: THREE.MeshStandardMaterial): void {
+  const changed =
+    lite.map !== pbr.map ||
+    lite.normalMap !== pbr.normalMap ||
+    lite.aoMap !== pbr.aoMap ||
+    lite.emissiveMap !== pbr.emissiveMap;
+  lite.map = pbr.map;
+  lite.normalMap = pbr.normalMap;
+  lite.normalScale.copy(pbr.normalScale);
+  lite.aoMap = pbr.aoMap;
+  lite.aoMapIntensity = pbr.aoMapIntensity;
+  lite.emissiveMap = pbr.emissiveMap;
+  if (changed) lite.needsUpdate = true;
+}
+
+function syncPbrMaps(dst: THREE.MeshStandardMaterial, src: THREE.MeshStandardMaterial): void {
+  const changed =
+    dst.map !== src.map ||
+    dst.normalMap !== src.normalMap ||
+    dst.roughnessMap !== src.roughnessMap ||
+    dst.metalnessMap !== src.metalnessMap ||
+    dst.aoMap !== src.aoMap ||
+    dst.emissiveMap !== src.emissiveMap;
+  dst.map = src.map;
+  dst.normalMap = src.normalMap;
+  dst.normalScale.copy(src.normalScale);
+  dst.roughnessMap = src.roughnessMap;
+  dst.metalnessMap = src.metalnessMap;
+  dst.aoMap = src.aoMap;
+  dst.aoMapIntensity = src.aoMapIntensity;
+  dst.emissiveMap = src.emissiveMap;
+  if (changed) dst.needsUpdate = true;
+}
+
 export function refreshMaterialTierMaps(): void {
-  for (const p of Object.values(pairs)) {
-    p.lite.map = p.pbr.map;
-    p.lite.normalMap = p.pbr.normalMap;
-    p.lite.normalScale.copy(p.pbr.normalScale);
-    p.lite.aoMap = p.pbr.aoMap;
-    p.lite.aoMapIntensity = p.pbr.aoMapIntensity;
-    p.lite.emissiveMap = p.pbr.emissiveMap;
+  for (const [key, p] of Object.entries(pairs)) {
+    syncLiteMaps(p.lite, p.pbr);
+    const clones = clonesByKey[key];
+    if (!clones) continue;
+    for (const c of clones) {
+      syncPbrMaps(c.pbr, p.pbr);
+      syncLiteMaps(c.lite, c.pbr);
+    }
   }
 }
 

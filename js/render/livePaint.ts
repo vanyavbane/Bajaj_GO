@@ -76,8 +76,15 @@ vPaintGlow = paintGlow[int(paintSlot + 0.5)];`
       const source = sources[i];
       const paint = swap?.get(source) ?? source;
       const { color, emissive, emissiveIntensity: k } = paint;
-      base.value.set([color.r, color.g, color.b, paint.roughness], i * 4);
-      glow.value.set([emissive.r * k, emissive.g * k, emissive.b * k, paint.metalness], i * 4);
+      const o = i * 4;
+      base.value[o] = color.r;
+      base.value[o + 1] = color.g;
+      base.value[o + 2] = color.b;
+      base.value[o + 3] = paint.roughness;
+      glow.value[o] = emissive.r * k;
+      glow.value[o + 1] = emissive.g * k;
+      glow.value[o + 2] = emissive.b * k;
+      glow.value[o + 3] = paint.metalness;
     }
   };
   return mat;

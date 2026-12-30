@@ -35,7 +35,8 @@ const BRIGHTNESS_FRAGMENT = /* glsl */ `
       float vig = smoothstep(0.85, 0.2, dot(p, p) * 1.8);
       col *= mix(1.0 - uVignette * 0.55, 1.0, vig);
     }
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+    // Сохраняем HDR-диапазон выше 1.0 для HDR+, Bloom и ACES Filmic.
+    gl_FragColor = vec4(max(col, 0.0), c.a);
   }
 `;
 

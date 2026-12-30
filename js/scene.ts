@@ -3,6 +3,7 @@ import { devToolsEnabled } from './dev-flag.js';
 import { initEnvironment } from './render/environment.js';
 import { initMaterialTier, refreshMaterialTierMaps } from './render/materialTier.js';
 import { applyPbrMaps, CITY_PBR } from './render/pbrTextures.js';
+import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
 import { G } from './state.js';
 import { createCanvasTexture } from './render/canvasTexture.js';
 import { fxRandom } from './engine/random.js';
@@ -20,9 +21,10 @@ export function initScene(): void {
   G.camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 560);
 
   try {
-    const dpr = window.devicePixelRatio || 1;
+    // Весь 3D-рендер идёт в offscreen SceneBuffers.scene, на экран рисуется один полноэкранный квад —
+    // MSAA дефолтного бэкбуфера не нужен и только тратит память и пропускную способность.
     G.renderer = new THREE.WebGLRenderer({
-      antialias: dpr < 1.5,
+      antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
       preserveDrawingBuffer: devToolsEnabled(),
@@ -253,90 +255,122 @@ export function initScene(): void {
 
   // PBR-карты городской инфраструктуры: базовые цвета, OpenGL normal и roughness.
   const refreshLiteMaps = () => refreshMaterialTierMaps();
+  const cityAniso = Math.min(4, G.renderer.capabilities.getMaxAnisotropy());
   applyPbrMaps(G.M.sidewalk as THREE.MeshStandardMaterial, CITY_PBR.paving, {
     repeat: [1, 40],
     normalScale: 0.55,
+    anisotropy: cityAniso,
     onUpdate: refreshLiteMaps,
+    onDiffuseLoad: () => sidewalkMap.dispose(),
   });
-  applyPbrMaps(G.M.quayPaving as THREE.MeshStandardMaterial, CITY_PBR.paving, { repeat: 4, normalScale: 0.55 });
+  applyPbrMaps(G.M.quayPaving as THREE.MeshStandardMaterial, CITY_PBR.paving, {
+    repeat: 4,
+    normalScale: 0.55,
+    anisotropy: cityAniso,
+  });
   applyPbrMaps(G.M.curbWhite as THREE.MeshStandardMaterial, CITY_PBR.curb, {
     repeat: [1, 40],
     normalScale: 0.45,
+    anisotropy: cityAniso,
     onUpdate: refreshLiteMaps,
   });
   applyPbrMaps(G.M.concrete as THREE.MeshStandardMaterial, CITY_PBR.concrete, {
     repeat: 1.8,
     normalScale: 0.5,
+    anisotropy: cityAniso,
     onUpdate: refreshLiteMaps,
   });
   applyPbrMaps(G.M.bridgeSteel as THREE.MeshStandardMaterial, CITY_PBR.bridgeMetal, {
     repeat: 4,
     normalScale: 0.55,
+    anisotropy: cityAniso,
     onUpdate: refreshLiteMaps,
   });
   applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, {
     repeat: 4,
     normalScale: 0.5,
+    anisotropy: cityAniso,
     fallbackColor: 0x985b49,
   });
   applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, {
     repeat: 4,
     normalScale: 0.5,
+    anisotropy: cityAniso,
     fallbackColor: 0x776052,
   });
   applyPbrMaps(G.M.brick3 as THREE.MeshStandardMaterial, CITY_PBR.brick3, {
     repeat: 4,
     normalScale: 0.5,
+    anisotropy: cityAniso,
     fallbackColor: 0xb5a184,
   });
   applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, {
     repeat: 3,
     normalScale: 0.5,
+    anisotropy: cityAniso,
     fallbackColor: 0x806044,
   });
   applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, {
     repeat: 4,
     normalScale: 0.55,
+    anisotropy: cityAniso,
     fallbackColor: 0x456b36,
   });
   applyPbrMaps(G.M.forestGround as THREE.MeshStandardMaterial, CITY_PBR.forestGround, {
     repeat: 4,
     normalScale: 0.55,
+    anisotropy: cityAniso,
     fallbackColor: 0x354b2b,
   });
   applyPbrMaps(G.M.plaster as THREE.MeshStandardMaterial, CITY_PBR.concrete, {
     repeat: 2.5,
     normalScale: 0.28,
+    anisotropy: cityAniso,
     fallbackColor: 0xc3b59f,
   });
   applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, {
     repeat: 3,
     normalScale: 0.45,
+    anisotropy: cityAniso,
     fallbackColor: 0x4c535b,
   });
-  applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 3, normalScale: 0.6 });
+  applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, {
+    repeat: 3,
+    normalScale: 0.6,
+    anisotropy: cityAniso,
+  });
 
-  // Подменяем процедурную заглушку на PBR-карты по мере их загрузки.
+  // Подменяем процедурную заглушку на PBR-карты по мере их загрузки —
+  // синхронно для всех полотен асфальта (шоссе + съезды из wetAsphalt).
   // Normal OpenGL (nor_gl) используется без инверсии зелёного канала.
   const roadMaterial = G.M.road;
+  const roadTargets = (): THREE.MeshStandardMaterial[] => (wetAsphalt.length > 0 ? wetAsphalt : [roadMaterial]);
   loadAsphaltMap(
     'asphalt_02_diff_2k.jpg',
     (texture) => {
-      roadMaterial.map = texture as THREE.Texture;
-      roadMaterial.needsUpdate = true;
+      for (const mat of roadTargets()) {
+        mat.map = texture;
+        mat.needsUpdate = true;
+      }
       asphaltMap.dispose();
     },
     true
   );
   loadAsphaltMap('asphalt_02_nor_gl_2k.png', (texture) => {
-    roadMaterial.normalMap = texture as THREE.Texture;
-    roadMaterial.normalScale.set(0.65, 0.65);
-    roadMaterial.needsUpdate = true;
+    for (const mat of roadTargets()) {
+      mat.normalMap = texture;
+      mat.normalScale.set(0.65, 0.65);
+      mat.needsUpdate = true;
+    }
   });
   loadAsphaltMap('asphalt_02_rough_2k.jpg', (texture) => {
-    roadMaterial.roughnessMap = texture as THREE.Texture;
-    roadMaterial.roughness = 1;
-    roadMaterial.needsUpdate = true;
+    roadDryState.roughness = 1;
+    roadDryState.version += 1;
+    for (const mat of roadTargets()) {
+      mat.roughnessMap = texture;
+      mat.roughness = 1;
+      mat.needsUpdate = true;
+    }
   });
 
   // Пары PBR/Lambert для дорожного окружения (render/materialTier.ts).

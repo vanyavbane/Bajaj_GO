@@ -16,6 +16,7 @@ import { visual } from './visual.js';
 
 const sunWorld = new THREE.Vector3();
 const sunNdc = new THREE.Vector3();
+const camWorld = new THREE.Vector3();
 const camDir = new THREE.Vector3();
 const sunDir = new THREE.Vector3();
 let shown = 0;
@@ -32,8 +33,10 @@ export function updateSunRays(pass: GodRaysPass, dt: number, postfxOn: boolean):
   const { camera } = G;
   sunBody.getWorldPosition(sunWorld);
   sunNdc.copy(sunWorld).project(camera);
+  // Мировая позиция камеры: в кокпите camera.position локальна относительно riderPivot.
+  camera.getWorldPosition(camWorld);
   camera.getWorldDirection(camDir);
-  const inFront = sunDir.copy(sunWorld).sub(camera.position).dot(camDir) > 0;
+  const inFront = sunDir.copy(sunWorld).sub(camWorld).dot(camDir) > 0;
   const onScreen = inFront && sunNdc.z < 1 && Math.abs(sunNdc.x) <= 1.5 && Math.abs(sunNdc.y) <= 1.5;
 
   const wanted = visual.godRays && visual.godRaysIntensity > 0.01;

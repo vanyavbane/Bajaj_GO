@@ -38,62 +38,99 @@ const AO_FRAGMENT = /* glsl */ `
     return texture2D(tDepth, uv).x;
   }
 
+  // Линейная глубина в view-пространстве (отрицательная: -uNear .. -uFar)
+  // для стандартной перспективной проекции OpenGL/Three.js (depth в [0, 1]).
+  float viewZFromDepth(float depth01) {
+    return (uNear * uFar) / ((uFar - uNear) * depth01 - uFar);
+  }
+
   float viewZAt(vec2 uv) {
-    float z = depthAt(uv) * 2.0 - 1.0;
-    return (uNear * uFar) / ((uNear - uFar) * z - uNear);
+    return viewZFromDepth(depthAt(uv));
   }
 
   // Позиция в view-пространстве из NDC и viewZ. clip.w = -viewZ, поэтому
-  // P^{-1} * (ndc.xy, ndc.z, 1) даёт точку в view-пространстве без деления.
-  vec3 viewPosAt(vec2 uv, float viewZ, float ndcZ) {
-    vec4 clip = uProjectionInverse * vec4(uv * 2.0 - 1.0, ndcZ, 1.0);
+  // P^{-1} * (ndc.xy, ndc.z, 1) * (-viewZ) даёт точную точку в view-пространстве.
+  vec3 viewPosAt(vec2 uv, float viewZ, float depth01) {
+    vec4 clip = uProjectionInverse * vec4(uv * 2.0 - 1.0, depth01 * 2.0 - 1.0, 1.0);
     return clip.xyz * -viewZ;
   }
 
   void main() {
+    vec4 src = texture2D(tDiffuse, vUv);
     float z01 = depthAt(vUv);
-    float viewZ = viewZAt(vUv);
-    vec3 viewPos = viewPosAt(vUv, viewZ, z01 * 2.0 - 1.0);
+    if (z01 >= 0.9999) {
+      gl_FragColor = src;
+      return;
+    }
+    float viewZ = viewZFromDepth(z01);
+    float dist = -viewZ;
+    if (dist >= uMaxDistance) {
+      gl_FragColor = src;
+      return;
+    }
+    vec3 viewPos = viewPosAt(vUv, viewZ, z01);
 
-    // Нормаль из конечных разностей глубины по экрану.
+    // Нормаль из конечных разностей глубины по экрану (берём ближайшую сторону,
+    // чтобы не искажать нормаль на силуэтных краях).
     vec2 offX = vec2(1.0 / uResolution.x, 0.0);
     vec2 offY = vec2(0.0, 1.0 / uResolution.y);
-    vec3 dx = viewPosAt(vUv + offX, viewZAt(vUv + offX), depthAt(vUv + offX) * 2.0 - 1.0) - viewPos;
-    vec3 dy = viewPosAt(vUv + offY, viewZAt(vUv + offY), depthAt(vUv + offY) * 2.0 - 1.0) - viewPos;
-    vec3 normal = normalize(cross(dx, dy));
+    float dR = depthAt(vUv + offX);
+    float dL = depthAt(vUv - offX);
+    float dU = depthAt(vUv + offY);
+    float dD = depthAt(vUv - offY);
+    vec3 dx = abs(dR - z01) < abs(z01 - dL)
+      ? viewPosAt(vUv + offX, viewZFromDepth(dR), dR) - viewPos
+      : viewPos - viewPosAt(vUv - offX, viewZFromDepth(dL), dL);
+    vec3 dy = abs(dU - z01) < abs(z01 - dD)
+      ? viewPosAt(vUv + offY, viewZFromDepth(dU), dU) - viewPos
+      : viewPos - viewPosAt(vUv - offY, viewZFromDepth(dD), dD);
+    vec3 rawNormal = cross(dx, dy);
+    float nLenSq = dot(rawNormal, rawNormal);
+    if (nLenSq < 1e-10) {
+      gl_FragColor = src;
+      return;
+    }
+    vec3 normal = rawNormal * inversesqrt(nLenSq);
     if (dot(normal, viewPos) > 0.0) normal = -normal;
 
-    vec3 tangent = normalize(cross(normal, vec3(0.0, 1.0, 0.0)));
+    // Безопасный базис на горизонтальных поверхностях (асфальт), где normal ≈ (0, 1, 0).
+    vec3 refUp = abs(normal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(normal, refUp));
     vec3 bitangent = cross(normal, tangent);
 
+    float sampleCount = max(float(uSamples), 1.0);
     float occ = 0.0;
     for (int i = 0; i < ${MAX_SAMPLES}; i++) {
       if (i >= uSamples) break;
       float fi = float(i) + 0.5;
-      float t = fi / float(${MAX_SAMPLES});
-      // Золотой угол: равномерное покрытие полусферы без шумовой текстуры.
+      float t = fi / sampleCount;
+      // Золотой угол: равномерное покрытие всей полусферы при любом uSamples.
       float ang = fi * 2.39996323;
       float ring = sqrt(t);
       float up = sqrt(max(1.0 - t, 0.0001));
       vec3 dir = tangent * (ring * cos(ang)) + bitangent * (ring * sin(ang)) + normal * up;
-      vec3 samplePos = viewPos + dir * uRadius;
+      // Распределяем радиус по объёму полусферы, а не только по её оболочке.
+      float rScale = mix(0.25, 1.0, t);
+      vec3 samplePos = viewPos + dir * (uRadius * rScale);
 
       vec4 clip = uProjection * vec4(samplePos, 1.0);
       if (clip.w <= 0.0) continue;
       vec2 suv = clip.xy / clip.w * 0.5 + 0.5;
       if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
 
-      // Образец за видимой поверхностью — затенён; малый сдвиг гасит само-
-      // затенение плоскостей.
-      float delta = viewZAt(suv) - samplePos.z;
-      occ += clamp((delta - 0.015) / (uRadius * 0.5), 0.0, 1.0);
+      // Образец за видимой поверхностью — затенён; range check гасит ореолы
+      // от далёкого фона за передними объектами (байк, трафик).
+      float sampleDepthZ = viewZAt(suv);
+      float delta = sampleDepthZ - samplePos.z;
+      float rangeCheck = smoothstep(uRadius * 2.0, uRadius * 0.35, abs(viewZ - sampleDepthZ));
+      occ += clamp((delta - 0.02) / (uRadius * 0.5), 0.0, 1.0) * rangeCheck;
     }
-    float ao = 1.0 - clamp(occ / max(float(uSamples), 1.0), 0.0, 1.0) * uIntensity;
+    float ao = 1.0 - clamp(occ / sampleCount, 0.0, 1.0) * uIntensity;
 
     // Плавный обрыв по дальности: горизонт и дальние объекты не мерцают.
-    ao = mix(ao, 1.0, smoothstep(uMaxDistance * 0.6, uMaxDistance, -viewZ));
+    ao = mix(ao, 1.0, smoothstep(uMaxDistance * 0.6, uMaxDistance, dist));
 
-    gl_FragColor = vec4(clamp(texture2D(tDiffuse, vUv).rgb * ao, 0.0, 4.0), 1.0);
+    gl_FragColor = vec4(src.rgb * ao, src.a);
   }
 `;
 
@@ -110,9 +147,8 @@ export interface AoUniforms extends ScreenPassUniforms {
   uResolution: THREE.IUniform<THREE.Vector2>;
 }
 
-/** Образцы на пиксель: 16 — среднее качество, 32 — высокое. */
-export const AO_SAMPLES_MEDIUM = 16;
-export const AO_SAMPLES_HIGH = 32;
+/** Образцы на пиксель по умолчанию (актуальное значение задаёт aoSamplesFor). */
+const AO_SAMPLES_DEFAULT = 16;
 
 export class AoPass extends ScreenPass<AoUniforms> {
   constructor() {
@@ -124,7 +160,7 @@ export class AoPass extends ScreenPass<AoUniforms> {
       uRadius: { value: 0.6 },
       uIntensity: { value: 0.85 },
       uMaxDistance: { value: 24 },
-      uSamples: { value: AO_SAMPLES_MEDIUM },
+      uSamples: { value: AO_SAMPLES_DEFAULT },
       uNear: { value: 0.1 },
       uFar: { value: 560 },
       uProjection: { value: new THREE.Matrix4() },

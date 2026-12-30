@@ -43,6 +43,7 @@ import { reportFrame } from '../perf/meter.js';
 import { postFx } from '../postfx/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { renderFrame } from '../render/frame.js';
+import { effectiveDraw } from '../render/graphicsState.js';
 import { updateRepair } from '../repair/index.js';
 import { updateSparePart } from '../spareParts/index.js';
 import { updateReplayCamera } from '../replay/cameras.js';
@@ -238,6 +239,8 @@ export function initLoop(): void {
   addEventListener('resize', () => {
     G.camera.aspect = innerWidth / innerHeight;
     G.camera.updateProjectionMatrix();
+    const maxPr = effectiveDraw?.pixelRatio ?? G.graphics.pixelRatio;
+    G.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPr));
     G.renderer.setSize(innerWidth, innerHeight);
     postFx.applySize();
   });

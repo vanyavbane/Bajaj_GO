@@ -18,8 +18,8 @@ export let lampLights: THREE.PointLight[];
 
 export let hemiLight: THREE.HemisphereLight;
 
-/** Экспериментальный пул: до 50 одновременно активных фонарей. */
-export const MAX_ACTIVE_LAMPS = 50;
+/** Пул фонарей уличного освещения (совпадает с верхним пределом lamps в quality.ts). */
+export const MAX_ACTIVE_LAMPS = 25;
 
 /** Уровень ночной подсветки (0 — день, 1 — ночь или тоннель; пишет lighting.ts). */
 export let nightGlowLevel = 0;
@@ -174,6 +174,9 @@ export function initSky(): void {
   lampLights = [];
   for (let i = 0; i < MAX_ACTIVE_LAMPS; i++) {
     const pl = new THREE.PointLight(0xffb74d, 0, 28, 1.7);
+    // Активное число источников задаёт applyGraphics() (до прогрева шейдеров),
+    // чтобы не гонять лишние итерации PointLight в каждом фрагментном шейдере.
+    pl.visible = false;
     G.scene.add(pl);
     lampLights.push(pl);
   }

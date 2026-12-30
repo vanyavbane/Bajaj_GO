@@ -17,13 +17,14 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { selectedBike } from '../catalog.js';
+import { aoSamplesFor } from '../engine/graphics/quality.js';
 import { clamp } from '../engine/math.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { frameStats } from '../loop/state.js';
 import { bodycamSettings, loadLevel } from '../render/graphicsState.js';
 import { sunLight } from '../sky.js';
 import { G } from '../state.js';
-import { AoPass, AO_SAMPLES_HIGH, AO_SAMPLES_MEDIUM } from './ao.js';
+import { AoPass } from './ao.js';
 import { BodycamPass } from './bodycam.js';
 import { BrightnessPass } from './brightness.js';
 import { PassChain } from './chain.js';
@@ -74,6 +75,8 @@ class PostFx {
     this.fxaaPass,
   ]);
   private readonly sizeScratch = new THREE.Vector2();
+  private lastWidth = 0;
+  private lastHeight = 0;
   /** В буфере сцены есть кадр: на паузе его можно не перерисовывать. */
   private sceneReady = false;
   /** Замер (js/perf/): кадр без единого эффекта, шейдеры при этом те же. */
@@ -97,12 +100,23 @@ class PostFx {
     return this.chain.passes;
   }
 
+  /** Сбрасывает кэш паузы: следующий кадр перерисует сцену в буфер. */
+  invalidateScene(): void {
+    this.sceneReady = false;
+  }
+
   /** Буферы и пасы под новый размер окна и DPR. */
   applySize(): void {
     this.sceneReady = false;
-    const { x: width, y: height } = G.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.buffers.setSize(width, height);
-    this.chain.setSize(width, height);
+    const { x: width, y: height } = G.renderer.getDrawingBufferSize(this.sizeScratch);
+    const w = Math.max(1, Math.floor(width));
+    const h = Math.max(1, Math.floor(height));
+    if (w === this.lastWidth && h === this.lastHeight) return;
+    this.lastWidth = w;
+    this.lastHeight = h;
+    this.buffers.setSize(w, h);
+    this.chain.setSize(w, h);
+    this.aoPass.setDepth(this.buffers.scene.depthTexture);
   }
 
   /** Уровень регулятора 1 / 0.5 / 0 (render/governor.ts) смягчает дорогие эффекты. */
@@ -132,8 +146,7 @@ class PostFx {
     const on = postfxOn && G.graphics.ao && loadLevel >= 0.5 && depth != null;
     this.aoPass.enabled = on;
     if (!on) return;
-    const high = G.graphics.preset === 'high' || G.graphics.preset === 'ultra';
-    this.aoPass.uniforms.uSamples.value = high ? AO_SAMPLES_HIGH : AO_SAMPLES_MEDIUM;
+    this.aoPass.uniforms.uSamples.value = aoSamplesFor(G.graphics);
     const size = G.renderer.getDrawingBufferSize(this.sizeScratch);
     this.aoPass.updateCamera(G.camera, size.x, size.y);
     this.aoPass.setDepth(depth);

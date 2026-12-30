@@ -17,6 +17,7 @@ export let fogRangeScale: number;
 export let fogEnabled: boolean;
 export let decorDensityFactor: number;
 export let drawDistanceMeters: number;
+export let effectiveDraw: Readonly<GraphicsSettings> | null = null;
 
 export let bodycamSettings: BodycamSettings = { ...BODYCAM_DEFAULTS };
 
@@ -37,6 +38,7 @@ export function saveBodycam(): void {
 
 /** Производные значения нужны декору, туману и LOD даже до создания рендерера. */
 export function publishGraphicsDerived(draw: GraphicsSettings): void {
+  effectiveDraw = draw;
   shadowQuality = draw.shadows;
   activeLampBudget = draw.lamps;
   trafficLodDistance = draw.lodDistance;

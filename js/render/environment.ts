@@ -14,7 +14,7 @@ const ENV_STEP = 48;
 
 const q = (v: number): number => Math.round(v * ENV_STEP);
 
-type EnvironmentMode = 'pmrem' | 'static';
+type EnvironmentMode = 'off' | 'static' | 'pmrem';
 
 export interface EnvironmentStats {
   repaints: number;
@@ -86,11 +86,13 @@ function apply(): void {
 }
 
 function flush(now = performance.now() / 1000, force = false): void {
+  // В режимах off и static (где Three.js кэширует equirect один раз) лишние 2D-перерисовки не нужны.
+  if (mode !== 'pmrem') return;
   if (hold.key !== hold.painted && (force || now - lastRepaint >= ENV_REPAINT_S)) {
     lastRepaint = now;
     repaint();
   }
-  if (mode === 'pmrem' && (!pmrem || (pmremKey !== hold.painted && (force || now - lastPmrem >= ENV_PMREM_S)))) {
+  if (!pmrem || (pmremKey !== hold.painted && (force || now - lastPmrem >= ENV_PMREM_S))) {
     lastPmrem = now;
     const had = Boolean(pmrem);
     buildPmrem();
@@ -113,7 +115,7 @@ export function paintEnvironment(top?: THREE.Color, mid?: THREE.Color, bot?: THR
 }
 
 export function setEnvironmentMode(next: string): void {
-  const want: EnvironmentMode = next === 'pmrem' ? 'pmrem' : 'static';
+  const want: EnvironmentMode = next === 'pmrem' ? 'pmrem' : next === 'off' ? 'off' : 'static';
   if (want === mode && (want !== 'pmrem' || pmrem)) return;
   mode = want;
   if (mode === 'pmrem') flush(performance.now() / 1000, true);

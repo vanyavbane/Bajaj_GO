@@ -23,12 +23,16 @@ import {
 } from './render/graphicsState.js';
 import { applyMaterialTier } from './render/materialTier.js';
 import { warmShaders } from './render/warmup.js';
-import { skyDome, sunLight } from './sky.js';
+import { chunkMats } from './roadSurface/materials.js';
+import { lampLights, skyDome, sunLight } from './sky.js';
 import { G } from './state.js';
 import { readStorage as readStored, writeJsonStorage } from './storage.js';
 import { setDryRoadEnv } from './weather.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
+/** Ключи, меняющие набор директив/программ WebGL (требуют пересборки шейдеров в меню). */
+const SHADER_KEYS = new Set(['preset', 'shadows', 'reflectionMode', 'reflections', 'fog', 'toneMapping', 'lamps']);
+const rendererSizeScratch = new THREE.Vector2();
 
 function deviceHint(): DeviceHint {
   return {
@@ -52,12 +56,13 @@ function loadGraphics(): GraphicsSettings {
 }
 
 let shadowKey = '';
+let activeLampCount = -1;
 
 export function setBodycamValue(key: string, value: unknown): void {
   if (!applyBodycamValue(bodycamSettings, key, value)) return;
   saveBodycam();
   syncVehicleAndCameraVisibility(!G.started || G.ended);
-  if (key === 'enabled') applyGraphics();
+  if (key === 'enabled') postFx.invalidateScene();
 }
 
 export function applyGraphics(): void {
@@ -65,8 +70,14 @@ export function applyGraphics(): void {
   publishGraphicsDerived(draw);
 
   const dpr = window.devicePixelRatio || 1;
-  G.renderer.setPixelRatio(Math.min(dpr, draw.pixelRatio));
-  G.renderer.setSize(innerWidth, innerHeight);
+  const targetPixelRatio = Math.min(dpr, draw.pixelRatio);
+  const size = G.renderer.getSize(rendererSizeScratch);
+  const needResize =
+    Math.abs(G.renderer.getPixelRatio() - targetPixelRatio) > 0.001 || size.x !== innerWidth || size.y !== innerHeight;
+  if (needResize) {
+    G.renderer.setPixelRatio(targetPixelRatio);
+    G.renderer.setSize(innerWidth, innerHeight);
+  }
 
   // Тонмаппинг/экспозиция (задача 26).
   const tone = draw.toneMapping || 'aces';
@@ -74,6 +85,17 @@ export function applyGraphics(): void {
     tone === 'linear' ? THREE.LinearToneMapping : tone === 'off' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   if (G.renderer.toneMapping !== toneMap) G.renderer.toneMapping = toneMap;
   G.renderer.toneMappingExposure = G.graphics.exposure;
+
+  // Число видимых PointLight синхронизируется только из настроек (регулятор lamps не трогает).
+  const wantLamps = Math.max(0, Math.min(lampLights.length, draw.lamps));
+  if (wantLamps !== activeLampCount) {
+    activeLampCount = wantLamps;
+    for (let i = 0; i < lampLights.length; i++) {
+      const visible = i < wantLamps;
+      lampLights[i].visible = visible;
+      if (!visible) lampLights[i].intensity = 0;
+    }
+  }
 
   const shadowsOn = draw.shadows !== 'off';
   G.renderer.shadowMap.enabled = shadowsOn;
@@ -111,7 +133,9 @@ export function applyGraphics(): void {
   const envMul = Math.max(0, (draw.envIntensity ?? 100) / 100);
   const roadEnv = (G.graphics.reflections ? (crisp ? 1.15 : 0.7) * boost : 0.45) * envMul;
   setDryRoadEnv(roadEnv);
-  G.M.chrome.envMapIntensity = (G.graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8) * envMul;
+  const chromeEnv = (G.graphics.reflections ? (crisp ? 1.65 : 1.1) * boost : 0.8) * envMul;
+  G.M.chrome.envMapIntensity = chromeEnv;
+  if (chunkMats.guard instanceof THREE.MeshStandardMaterial) chunkMats.guard.envMapIntensity = chromeEnv;
   G.M.glass.envMapIntensity = (G.graphics.reflections ? (crisp ? 1.75 : 1.2) * boost : 0.85) * envMul;
 
   // Composer и буферы пост-эффектов должны совпадать с новым размером/DPR.
@@ -136,14 +160,15 @@ export function chooseGraphics(key: string, raw?: unknown): void {
   const changed = applyGraphicsValue(G.graphics, key, raw, deviceHint());
   if (!changed && key !== 'preset') return;
   applyGraphics();
-  // Новые тени/окружение — новые варианты шейдеров: собрать сейчас, в меню.
-  warmShaders();
+  // Пересборка шейдеров нужна только для параметров, меняющих WebGL-программы.
+  if (SHADER_KEYS.has(key)) warmShaders();
   writeJsonStorage(GRAPHICS_KEY, G.graphics);
 }
 
 export function setGraphicsValue(key: string, value: unknown): void {
   if (!applyGraphicsValue(G.graphics, key, value, deviceHint())) return;
   applyGraphics();
+  if (SHADER_KEYS.has(key)) warmShaders();
   writeJsonStorage(GRAPHICS_KEY, G.graphics);
 }
 

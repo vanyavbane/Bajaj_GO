@@ -49,14 +49,22 @@ function compileScene(asyncMode: boolean): unknown {
 }
 
 let warming = false;
+let warmQueued = false;
 /** После смены настроек графики: сцена асинхронно, пока игрок в меню. Проходы — сразу: их мало. */
 export function warmShaders(): void {
   // Тональная кривая зашита в шейдер прохода, который пишет на экран.
   postFx.warmUp();
-  if (warming) return;
+  if (warming) {
+    warmQueued = true;
+    return;
+  }
   warming = true;
   void Promise.resolve(compileScene(true)).finally(() => {
     warming = false;
+    if (warmQueued) {
+      warmQueued = false;
+      warmShaders();
+    }
   });
 }
 

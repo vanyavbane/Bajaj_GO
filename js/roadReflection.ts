@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { effectiveGraphics } from './engine/graphics/quality.js';
+import { getRenderFocus } from './render/focus.js';
+import { effectiveDraw, loadLevel } from './render/graphicsState.js';
+import { wetAsphalt } from './roadSurface/materials.js';
 import { G } from './state.js';
 import { rainMesh, weather } from './weather.js';
-import { getRenderFocus } from './render/focus.js';
-import { loadLevel } from './render/graphicsState.js';
-import { wetAsphalt } from './roadSurface/materials.js';
 
 /* =========================================================================
  * ПЛАНАРНЫЕ ОТРАЖЕНИЯ МОКРОЙ ДОРОГИ (без ray tracing)
@@ -140,7 +140,8 @@ function applyObliqueClip(mirrorCamera: THREE.Camera): void {
   p[2] = _clipC.x;
   p[6] = _clipC.y;
   p[10] = _clipC.z + 1;
-  p[14] = _clipPlane.constant * scale - 1;
+  // Для перспективной камеры M4.w = 0 (в отличие от ортографической), поэтому без «- 1».
+  p[14] = _clipPlane.constant * scale;
 }
 
 function placeRoadPlane(): void {
@@ -191,20 +192,30 @@ function fitTarget(sharp: boolean): void {
   uniforms.uReflectionTexel.value.set(1 / rt.width, 1 / rt.height);
 }
 
-/** Прячет полотно и разметку: дорога не отражает саму себя. Возвращает спрятанное. */
-function hideRoads(): THREE.Object3D[] {
-  const mats = new Set<THREE.Material>([...wetAsphalt, G.M.lineWhite, G.M.lineYellow]);
-  const hidden: THREE.Object3D[] = [];
+/** Прячет полотно и разметку: дорога не отражает саму себя (без аллокаций на кадр). */
+const hiddenRoads: THREE.Object3D[] = [];
+
+function isRoadSurfaceMaterial(mat: THREE.Material): boolean {
+  if (mat === G.M.lineWhite || mat === G.M.lineYellow) return true;
+  for (let i = 0; i < wetAsphalt.length; i++) {
+    if (wetAsphalt[i] === mat) return true;
+  }
+  return false;
+}
+
+function hideRoads(): void {
+  hiddenRoads.length = 0;
   G.roadChunks.group.traverseVisible((obj) => {
-    if (obj instanceof THREE.Mesh && mats.has(obj.material as THREE.Material)) hidden.push(obj);
+    if (obj instanceof THREE.Mesh && !Array.isArray(obj.material) && isRoadSurfaceMaterial(obj.material)) {
+      hiddenRoads.push(obj);
+    }
   });
-  for (const obj of hidden) obj.visible = false;
-  return hidden;
+  for (let i = 0; i < hiddenRoads.length; i++) hiddenRoads[i].visible = false;
 }
 
 /** Зеркало мокрой дороги: свой рендер-таргет до основного кадра. */
 export function updateRoadReflection(dt: number): void {
-  const draw = effectiveGraphics(G.graphics, loadLevel);
+  const draw = effectiveDraw ?? effectiveGraphics(G.graphics, loadLevel);
   const strength = draw.reflectionStrength / 100;
   const { wet } = weather;
   const want =
@@ -221,6 +232,8 @@ export function updateRoadReflection(dt: number): void {
     frame = 0;
     return;
   }
+  // На паузе и в модалках основной буфер сцены не перерисовывается — зеркальный проход тоже пропускаем.
+  if (G.paused || G.uiModal) return;
   // Матрица меняется вместе с картинкой: новая матрица на старой картинке дрожит.
   if (frame++ % draw.reflectionEvery !== 0) return;
   fitTarget(draw.reflectionEvery === 1);
@@ -231,14 +244,15 @@ export function updateRoadReflection(dt: number): void {
   const rainVisible = rainMesh.visible;
   renderer.shadowMap.autoUpdate = false;
   rainMesh.visible = false;
-  const hidden = hideRoads();
+  hideRoads();
 
   renderer.setRenderTarget(rt);
   renderer.clear();
   renderer.render(G.scene, mirrorCamera);
   renderer.setRenderTarget(null);
 
-  for (const obj of hidden) obj.visible = true;
+  for (let i = 0; i < hiddenRoads.length; i++) hiddenRoads[i].visible = true;
+  hiddenRoads.length = 0;
   rainMesh.visible = rainVisible;
   renderer.shadowMap.autoUpdate = prevShadowAuto;
 }

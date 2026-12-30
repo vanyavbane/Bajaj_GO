@@ -82,7 +82,6 @@ export const CITY_PBR = {
   },
 } satisfies Record<string, PbrTextureSet>;
 
-
 /** PBR-поверхности скал и камня для горного биома. */
 export const MOUNTAIN_PBR = {
   rock: {
@@ -102,25 +101,66 @@ export const MOUNTAIN_PBR = {
   },
 } satisfies Record<string, PbrTextureSet>;
 
+const sharedLoader = new THREE.TextureLoader();
+const baseTextureCache = new Map<string, Promise<THREE.Texture>>();
+const configuredTextureCache = new Map<string, Promise<THREE.Texture>>();
+
+function configureTexture(
+  texture: THREE.Texture,
+  repeatX: number,
+  repeatY: number,
+  color: boolean,
+  anisotropy: number
+): THREE.Texture {
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = anisotropy;
+  texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return texture;
+}
+
+function loadCachedTexture(
+  url: string,
+  repeatX: number,
+  repeatY: number,
+  color: boolean,
+  anisotropy: number
+): Promise<THREE.Texture> {
+  const variantKey = `${url}|${color ? 1 : 0}|${repeatX}|${repeatY}|${anisotropy}`;
+  const cachedVariant = configuredTextureCache.get(variantKey);
+  if (cachedVariant) return cachedVariant;
+
+  let basePromise = baseTextureCache.get(url);
+  if (!basePromise) {
+    basePromise = new Promise<THREE.Texture>((resolve, reject) => {
+      sharedLoader.load(url, resolve, undefined, reject);
+    });
+    baseTextureCache.set(url, basePromise);
+  }
+
+  const variantPromise = basePromise.then((base) => {
+    const tex = base.clone();
+    tex.needsUpdate = true;
+    return configureTexture(tex, repeatX, repeatY, color, anisotropy);
+  });
+  configuredTextureCache.set(variantKey, variantPromise);
+  return variantPromise;
+}
+
 export function applyDiffuseMap(
   material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial,
   url: string,
   repeat = 1
 ): void {
-  new THREE.TextureLoader().load(
-    url,
+  loadCachedTexture(url, repeat, repeat, true, 4).then(
     (texture) => {
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(repeat, repeat);
-      texture.generateMipmaps = true;
-      texture.minFilter = THREE.LinearMipmapLinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.colorSpace = THREE.SRGBColorSpace;
       material.map = texture;
       material.needsUpdate = true;
     },
-    undefined,
     (error) => console.warn('[Bajaj GO] Не удалось загрузить diffuse-карту листвы:', url, error)
   );
 }
@@ -131,41 +171,38 @@ export function applyPbrMaps(
   options: {
     repeat?: number | [number, number];
     normalScale?: number;
+    anisotropy?: number;
     onUpdate?: () => void;
+    onDiffuseLoad?: () => void;
     fallbackColor?: number;
   } = {}
 ): void {
-  const loader = new THREE.TextureLoader();
   if (options.fallbackColor != null) material.color.setHex(options.fallbackColor);
   const repeat = options.repeat ?? 1;
   const repeatX = Array.isArray(repeat) ? repeat[0] : repeat;
   const repeatY = Array.isArray(repeat) ? repeat[1] : repeat;
-  const anisotropy = 4;
-  const load = (url: string, color = false, assign: (texture: THREE.Texture) => void): void => {
-    loader.load(
-      url,
+  const anisotropy = options.anisotropy ?? 4;
+  const load = (url: string, color: boolean, assign: (texture: THREE.Texture) => void, onDone?: () => void): void => {
+    loadCachedTexture(url, repeatX, repeatY, color, anisotropy).then(
       (texture) => {
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(repeatX, repeatY);
-        texture.generateMipmaps = true;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.anisotropy = anisotropy;
-        texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         assign(texture);
         material.needsUpdate = true;
         options.onUpdate?.();
+        onDone?.();
       },
-      undefined,
       (error) => console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', url, error)
     );
   };
 
-  load(maps.map, true, (texture) => {
-    material.map = texture;
-    if (options.fallbackColor != null) material.color.setHex(0xffffff);
-  });
+  load(
+    maps.map,
+    true,
+    (texture) => {
+      material.map = texture;
+      if (options.fallbackColor != null) material.color.setHex(0xffffff);
+    },
+    options.onDiffuseLoad
+  );
   load(maps.normalMap, false, (texture) => {
     material.normalMap = texture;
     material.normalScale.setScalar(options.normalScale ?? 0.65);

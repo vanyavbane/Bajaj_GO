@@ -16,6 +16,6 @@ export class FxaaPass extends ScreenPass<FxaaUniforms> {
   }
 
   override setSize(width: number, height: number): void {
-    this.uniforms.resolution.value.set(1 / width, 1 / height);
+    this.uniforms.resolution.value.set(1 / Math.max(1, width), 1 / Math.max(1, height));
   }
 }

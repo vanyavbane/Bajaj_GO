@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bikeSpotLights } from './bike.js';
 import { type PlayerHeadlight, playerHeadlight } from './customization/apply.js';
 import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
+import { shadowHalfWidth } from './engine/graphics/quality.js';
 import { smoothstep } from './engine/math.js';
 import { highBeamOn } from './highbeam.js';
 import { motion } from './loop/state.js';
@@ -37,6 +38,7 @@ function fadeEmissive(mat: THREE.Material | null | undefined, day: number, night
 
 const sunFocus = new THREE.Vector3();
 const sunDir = new THREE.Vector3();
+const lastCelestialDir = new THREE.Vector3(-16, 42, -12).normalize();
 const shadowRight = new THREE.Vector3();
 const shadowUp = new THREE.Vector3();
 let shadowFit = '';
@@ -121,21 +123,25 @@ function snapShadowFocus(): void {
 
 function aimSunAtPlayer(): void {
   const focus = getRenderFocus();
-  if (focus.isRiderDetached) {
-    sunDir.set(focus.fx, 0, focus.fz);
-  } else {
-    G.bikeRoot.getWorldDirection(sunDir);
-  }
+  // Направление дороги вперёд (фокус всегда смотрит по курсу, без +Z разворота bikeRoot и без клевков на вилли).
+  sunDir.set(focus.fx, 0, focus.fz);
   if (sunDir.lengthSq() < 1e-6) sunDir.set(0, 0, -1);
   sunFocus.set(focus.x, focus.y, focus.z).addScaledVector(sunDir, 16);
 
   const sun = sunBody;
   const moon = moonBody;
   const body = sun.visible && sun.position.y > 4 ? sun : moon.visible && moon.position.y > 4 ? moon : null;
-  if (body) sunDir.copy(body.position).sub(sunFocus);
-  else sunDir.set(-16, 42, -12);
-  if (sunDir.lengthSq() < 1) sunDir.set(-16, 42, -12);
-  sunDir.normalize();
+  if (body) {
+    sunDir.copy(body.position).sub(sunFocus);
+    if (sunDir.lengthSq() < 1) sunDir.copy(lastCelestialDir);
+    else {
+      sunDir.normalize();
+      lastCelestialDir.copy(sunDir);
+    }
+  } else {
+    // В тоннеле светила скрыты — держим последнее направление, чтобы тень не прыгала на портале.
+    sunDir.copy(lastCelestialDir);
+  }
   if (sunDir.y < 0.18) {
     sunDir.y = 0.18;
     sunDir.normalize();
@@ -143,18 +149,21 @@ function aimSunAtPlayer(): void {
 
   const quality =
     shadowQuality === 'off' ? 'off' : shadowQuality === 'high' || shadowQuality === 'ultra' ? 'high' : 'low';
-  const distance = quality === 'high' ? 72 : 56;
+  // Покрытие ортокамеры теней следует за настройкой shadowDistance (60…200 м):
+  // low 60 м → ±24 м, medium 90 м → ±31 м, high 140 м → ±48 м, ultra 200 м → ±66 м.
+  const shadowDist = G.graphics.shadowDistance || 90;
+  const halfW = shadowHalfWidth(shadowDist);
+  const halfH = halfW * 0.75;
+  const distance = Math.max(quality === 'high' ? 72 : 56, halfW * 1.45);
   sunLight.position.copy(sunFocus).addScaledVector(sunDir, distance);
   sunLight.target.position.copy(sunFocus);
 
-  const fitKey = quality + ':' + G.graphics.shadowDistance;
+  const fitKey = `${quality}:${shadowDist}`;
   if (quality !== 'off' && fitKey !== shadowFit) {
     shadowFit = fitKey;
     const cam = sunLight.shadow.camera;
-    const halfW = quality === 'high' ? 48 : 32;
-    const halfH = quality === 'high' ? 36 : 24;
     cam.near = 4;
-    cam.far = Math.max(120, G.graphics.shadowDistance * 1.6);
+    cam.far = Math.max(120, distance + halfW * 1.6, shadowDist * 1.6);
     cam.left = -halfW;
     cam.right = halfW;
     cam.top = halfH;

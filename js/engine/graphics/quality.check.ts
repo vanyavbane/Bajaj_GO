@@ -1,6 +1,7 @@
 import { assert } from '../check.ts';
 /** Проверки пресетов графики: миграция, авто, адаптивное качество. */
 import {
+  aoSamplesFor,
   applyGraphicsValue,
   copyPreset,
   createGovernor,
@@ -11,6 +12,7 @@ import {
   materialTier,
   SHADOW_SIZES,
   sanitizeGraphics,
+  shadowHalfWidth,
   stepGovernor,
 } from './quality.ts';
 
@@ -153,3 +155,22 @@ assert(materialTier({ ...copyPreset('low'), shadows: 'low' }) === 'pbr', 'сво
 for (const lvl of [0.5, 0]) {
   assert(materialTier(effectiveGraphics(copyPreset('high'), lvl)) === 'pbr', 'регулятор не меняет ярус материалов');
 }
+
+// Число образцов AO и покрытие ортокамеры теней.
+assert(aoSamplesFor(medium) === 16, 'на среднем пресете 16 образцов AO');
+assert(aoSamplesFor(high) === 32 && aoSamplesFor(ultra) === 32, 'на высоком и ультра 32 образца AO');
+assert(
+  aoSamplesFor({ ...ultra, preset: 'custom', drawDistance: 600 }) === 32,
+  'custom на базе ультра не роняет качество AO до 16'
+);
+assert(
+  aoSamplesFor({ ...medium, preset: 'custom', drawDistance: 300 }) === 16,
+  'custom на базе среднего держит 16 образцов AO'
+);
+assert(
+  shadowHalfWidth(60) < shadowHalfWidth(90) &&
+    shadowHalfWidth(90) < shadowHalfWidth(140) &&
+    shadowHalfWidth(140) < shadowHalfWidth(200),
+  'shadowDistance монотонно расширяет область теней солнца'
+);
+assert(shadowHalfWidth(0) === shadowHalfWidth(90), 'некорректная дальность теней падает на 90 м');

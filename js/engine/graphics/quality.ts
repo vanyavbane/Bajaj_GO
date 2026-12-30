@@ -418,6 +418,21 @@ export function materialTier(s: GraphicsSettings): MaterialTier {
   return s.shadows === 'off' && s.reflectionMode !== 'pmrem' ? 'lite' : 'pbr';
 }
 
+/** Число образцов SSAO: 32 для High/Ultra (и custom с high/ultra тенями или PMREM), 16 для Medium. */
+export function aoSamplesFor(s: GraphicsSettings): 16 | 32 {
+  if (s.preset === 'high' || s.preset === 'ultra') return 32;
+  if (s.preset === 'custom' && (s.shadows === 'high' || s.shadows === 'ultra' || s.reflectionMode === 'pmrem')) {
+    return 32;
+  }
+  return 16;
+}
+
+/** Полуширина ортокамеры теней солнца по настройке shadowDistance (60…200 м). */
+export function shadowHalfWidth(shadowDistance: number): number {
+  const dist = Number.isFinite(shadowDistance) && shadowDistance > 0 ? shadowDistance : 90;
+  return Math.min(68, Math.max(24, dist * 0.34));
+}
+
 /* ---------- Регулятор нагрузки (автокачество) ---------- */
 
 const GOVERNOR_WINDOW_S = 2;
