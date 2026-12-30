@@ -53,22 +53,17 @@ jobs:
         working-directory: source-main
         run: |
           npm ci --prefer-offline --no-audit --no-fund
-          npm run build:web -- --outDir "$GITHUB_WORKSPACE/site"
-          if [ -d dist/AdManager ]; then
-            mkdir -p "$GITHUB_WORKSPACE/site/AdManager"
-            cp -a dist/AdManager/. "$GITHUB_WORKSPACE/site/AdManager/"
-          fi
+          npm run build:web
+          mkdir -p "$GITHUB_WORKSPACE/site"
+          cp -a dist/. "$GITHUB_WORKSPACE/site/"
 
       - name: Build main-2 into /main-2/
         working-directory: source-main-2
         run: |
           npm ci --prefer-offline --no-audit --no-fund
           mkdir -p "$GITHUB_WORKSPACE/site/main-2"
-          npm run build:web -- --outDir "$GITHUB_WORKSPACE/site/main-2"
-          if [ -d dist/AdManager ]; then
-            mkdir -p "$GITHUB_WORKSPACE/site/main-2/AdManager"
-            cp -a dist/AdManager/. "$GITHUB_WORKSPACE/site/main-2/AdManager/"
-          fi
+          npm run build:web
+          cp -a dist/. "$GITHUB_WORKSPACE/site/main-2/"
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
