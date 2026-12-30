@@ -15,7 +15,7 @@ import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import { hash01, type roadPlace } from './place.js';
 import { makeRandom } from '../engine/random.js';
-import { applyDiffuseMap } from '../render/pbrTextures.js';
+import { applyDiffuseMap, applyPbrMaps, MOUNTAIN_PBR } from '../render/pbrTextures.js';
 
 type RoadPlace = ReturnType<typeof roadPlace>;
 type PutFn = (
@@ -72,9 +72,15 @@ export function initMountainDecor(): void {
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
   const bushGeo = new THREE.IcosahedronGeometry(1, 0);
   const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateX(Math.PI / 2);
-  defineKind('mtn:rock', rockGeo, lambert(0x6d7078), { castShadow: true, max: 1600 });
-  defineKind('mtn:rockDark', rockGeo, lambert(0x525761), { castShadow: true, max: 1000 });
-  defineKind('mtn:wall', rockGeo, lambert(0x7d848d), { castShadow: true, max: 1000 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  const darkRockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  const cliffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  applyPbrMaps(rockMat, MOUNTAIN_PBR.rock, { repeat: 1.5, normalScale: 0.7 });
+  applyPbrMaps(darkRockMat, MOUNTAIN_PBR.rockDark, { repeat: 1.5, normalScale: 0.7 });
+  applyPbrMaps(cliffMat, MOUNTAIN_PBR.cliff, { repeat: 1.5, normalScale: 0.7 });
+  defineKind('mtn:rock', rockGeo, rockMat, { castShadow: true, max: 1600 });
+  defineKind('mtn:rockDark', rockGeo, darkRockMat, { castShadow: true, max: 1000 });
+  defineKind('mtn:wall', rockGeo, cliffMat, { castShadow: true, max: 1000 });
   defineKind('mtn:pineTrunk', trunkGeo, lambert(0x4b382a), { castShadow: true, max: 700 });
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
