@@ -8,7 +8,7 @@ import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from './render/focus.js';
 import { playerInTunnel } from './roads/roof.js';
 import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
-import { initRainEffects, resetRainEffects, spawnRainImpact, updateRainEffects } from './effects/rain.js';
+import { initRainEffects, resetRainEffects, updateRainEffects } from './effects/rain.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');
@@ -103,8 +103,6 @@ function seedDrops(): void {
 const wrapBy = (v: number, from: number, size: number): number => -Math.floor((v - from) / size) * size;
 
 let flashEl!: HTMLElement;
-let impactRoadY = 0;
-let impactRoadSampleAt = 0;
 
 /* ---------- Расписание дождя ---------- */
 function scheduleFirst(): void {
@@ -216,13 +214,7 @@ function updateDrops(dt: number): void {
 
   const focus = getRenderFocus();
   const { x: px, y: py, z: pz, fx, fz } = focus;
-  // Sample road height at low frequency, never once per rain particle.
-  impactRoadSampleAt -= dt;
-  if (impactRoadSampleAt <= 0) {
-    impactRoadY = G.roads.embed(focus.s, 0).y;
-    impactRoadSampleAt = 0.2;
-  }
-  const matrices = rainMesh.instanceMatrix.array;
+    const matrices = rainMesh.instanceMatrix.array;
 
   for (let i = 0; i < active; i++) {
     dropX[i] += dropVX[i] * dt;
@@ -236,15 +228,7 @@ function updateDrops(dt: number): void {
     const across = wrapBy(dz * fx - dx * fz, -RAIN_WIDTH_M / 2, RAIN_WIDTH_M);
     dropX[i] += along * fx - across * fz;
     dropZ[i] += along * fz + across * fx;
-    const previousY = dropY[i];
     dropY[i] += wrapBy(dropY[i], py + RAIN_FLOOR_M, RAIN_HEIGHT_M);
-    // Только редкая доля капель проверяется; высота дороги берётся из кеша.
-    if (i % 12 === 0 && Math.abs(along) < 42 && Math.abs(across) < 6.2) {
-      if (previousY > impactRoadY && dropY[i] <= impactRoadY && dropY[i] > impactRoadY - 1.1) {
-        spawnRainImpact(dropX[i], impactRoadY + 0.025, dropZ[i]);
-      }
-    }
-
     // Капля не поворачивается: в матрице меняются только длина и место.
     const at = i * 16;
     matrices[at + 5] = dropLen[i];
