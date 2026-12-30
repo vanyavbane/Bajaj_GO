@@ -101,9 +101,10 @@ export function applyDiffuseMap(
 export function applyPbrMaps(
   material: THREE.MeshStandardMaterial,
   maps: PbrTextureSet,
-  options: { repeat?: number | [number, number]; normalScale?: number; onUpdate?: () => void } = {}
+  options: { repeat?: number | [number, number]; normalScale?: number; onUpdate?: () => void; fallbackColor?: number } = {}
 ): void {
   const loader = new THREE.TextureLoader();
+  if (options.fallbackColor != null) material.color.setHex(options.fallbackColor);
   const repeat = options.repeat ?? 1;
   const repeatX = Array.isArray(repeat) ? repeat[0] : repeat;
   const repeatY = Array.isArray(repeat) ? repeat[1] : repeat;
@@ -131,6 +132,7 @@ export function applyPbrMaps(
 
   load(maps.map, true, (texture) => {
     material.map = texture;
+    if (options.fallbackColor != null) material.color.setHex(0xffffff);
   });
   load(maps.normalMap, false, (texture) => {
     material.normalMap = texture;
