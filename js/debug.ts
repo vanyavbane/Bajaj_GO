@@ -19,7 +19,7 @@ import { startGame } from './ui/run.js';
 import { renderMainMenu } from './ui/mainMenu.js';
 import { onAchievementUnlock } from './ui/toast.js';
 import { showEcoToast } from './economy/overlay.js';
-import { handleAccident } from './economy/accident.js';
+import { handleAccident } from './ui/runEnd.js';
 import { togglePause } from './economy/pause.js';
 import { openStopMenu } from './economy/menus.js';
 import { createOrder } from './economy/orders.js';

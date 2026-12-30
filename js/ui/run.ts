@@ -5,15 +5,12 @@
  * ========================================================================= */
 
 import { resetAmbulance } from '../ambulance/index.js';
-import { todCycleTime } from '../atmosphere.js';
-import { startRunSound } from '../audio/index.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
 import { endCrashCamera } from '../camera/crash.js';
-import { startRunIntro, syncVehicleAndCameraVisibility } from '../camera/follow.js';
+import { startRunIntro } from '../camera/follow.js';
 import { selectedBike } from '../catalog.js';
 import { releaseAll } from '../controls/held.js';
-import { startTiltSession } from '../controls/mode.js';
-import { showStartHelp, syncControlUi } from '../controls/ui.js';
+import { showStartHelp } from '../controls/ui.js';
 import { resetCrash } from '../crash/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
 import { clearFeed } from '../effects/feed.js';
@@ -21,7 +18,6 @@ import { freshSeed, seedRun } from '../engine/random.js';
 import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { resetRun } from '../engine/ride/rules.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
-import { isNightish } from '../engine/sound/audio.js';
 import { resetHighBeam } from '../highbeam.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { resetRide } from '../loop/ride.js';
@@ -40,10 +36,8 @@ import { resetMegaStructures, resetRamps } from '../structures.js';
 import { resetDriverEvents } from '../traffic/driverEvents.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { resetSpeech } from '../traffic/speech.js';
-import { keepAwake } from '../wakeLock.js';
 import { resetWeather } from '../weather.js';
-import { clearRunEffects } from './runEnd.js';
-import { hideScreen } from './screen.js';
+import { activateRunSystems, clearRunEffects } from './runEnd.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
 const HINT_RUNS = 3;
@@ -78,7 +72,6 @@ export function startGame(): void {
   G.ended = false;
   G.gearbox = initialGearboxState();
   resetRide(isWalkerBike(selectedBike()));
-  startRunSound(selectedBike(), isNightish(todCycleTime));
   clearRunEffects();
   resetWeather();
   resetAmbulance();
@@ -131,12 +124,7 @@ export function startGame(): void {
     veil.style.transition = '';
     veil.style.opacity = '0';
   }
-  hideScreen();
-  $('hud').hidden = false;
-  startTiltSession();
-  void keepAwake();
-  syncControlUi();
-  syncVehicleAndCameraVisibility(false);
+  activateRunSystems();
 
   // Подсказки управления — только первые заезды: дальше игрок их знает.
   const hint = $('hint');

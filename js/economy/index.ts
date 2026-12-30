@@ -6,7 +6,6 @@ import { isWalkerBike } from '../engine/ride/walker.js';
 import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 import { resetRunEarnings } from '../wallet.js';
-import { clearAccident } from './accident.js';
 import { formatClock, isHospitalExit, isRestaurantExit, WEAR_PARTS } from './catalog.js';
 import { openFuelEmpty, openStopMenu } from './menus.js';
 import { buildDeliveryMarker, placeOrderForRun } from './orders.js';
@@ -40,7 +39,6 @@ export function prepareRunEconomy(): void {
   G.paused = false;
   G.uiModal = false;
   G.accidentCooldown = 0;
-  clearAccident();
   resetAmbulance();
   resetRunEarnings();
   hideEcoToast();

@@ -39,7 +39,7 @@ export function registerScreenRedraw(fn: () => void): void {
   redraw = fn;
 }
 
-export function enterScreen(id: ScreenId, onBack?: () => void): void {
+function enterScreen(id: ScreenId, onBack?: () => void): void {
   G.currentScreen = id;
   back = onBack;
   refresh = undefined;
@@ -84,8 +84,8 @@ interface ReactScreenPage {
 }
 
 /** Главный экран (хаб поверх живой 3D-сцены) на React + shadcn/ui. */
-export function showReactMain(id: ScreenId, view: React.ReactNode): void {
-  showReactScreen(id, 'main', view);
+export function showReactMain(id: ScreenId, view: React.ReactNode, opts: ShowScreenOptions = {}): void {
+  showReactScreen(id, 'main', view, opts);
   refresh = undefined;
 }
 

@@ -1,5 +1,5 @@
 import { selectedBike } from '../catalog.js';
-import { handleAccident } from '../economy/accident.js';
+import { handleAccident } from '../ui/runEnd.js';
 import { exitPool } from '../economy/stops/models.js';
 import { pushEvent } from '../effects/feed.js';
 import { runStream } from '../engine/random.js';

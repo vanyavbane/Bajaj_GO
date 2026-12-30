@@ -1,11 +1,27 @@
-/** Окно аварии: итоги заезда с графиками на React + shadcn/ui. */
+/** Окно аварии: полётная шкала каличности и итоги заезда на React + shadcn/ui. */
 import * as SliderPrimitive from '@radix-ui/react-slider';
-import { AlertTriangle, ArrowLeftRight, ArrowUpRight, Home, Play, Rocket, Send, Signpost, Zap } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Cross,
+  Home,
+  Play,
+  Rocket,
+  Send,
+  Signpost,
+  Zap,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Badge } from '@/ui/components/ui/badge.js';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { biomeDominant } from '../biomeState.js';
-import { rubles, runDistance } from '../engine/economy/money.js';
+import { crash } from '../crash/state.js';
+import { MEDKIT_PRICE } from '../economy/catalog.js';
+import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
+import { canCallAmbulance, INJURY } from '../engine/ride/injury.js';
 import type { RunCounters } from '../engine/ride/runHistory.js';
 import { BIOMES, biomeRewardMultiplier } from '../engine/world/biomes.js';
 import { type Key, t } from '../i18n/index.js';
@@ -14,13 +30,13 @@ import { runTimeline } from '../runStats.js';
 import { G } from '../state.js';
 import { renderMainMenu } from './mainMenu.js';
 import { startGame } from './run.js';
-import { onRunCrash } from './runEnd.js';
-import { enterScreen, showReactSheet } from './screen.js';
+import { onRunCrash, resumeAfterAmbulance } from './runEnd.js';
+import { showReactMain, showReactSheet } from './screen.js';
 
 const TELEGRAM_GROUP_URL = 'https://t.me/bajaj_go_play';
 
 export function initCrashScreen(): void {
-  onRunCrash({ enter: () => enterScreen('crash', renderMainMenu), show: showResults });
+  onRunCrash({ enter: showFlightControls, show: showResults });
 }
 
 function clock(seconds: number): string {
@@ -41,6 +57,87 @@ const TRENDS: readonly TrendSpec[] = [
   { id: 'combos', icon: <Zap className="size-3.5" />, label: 'crashCombos', text: String },
   { id: 'chirks', icon: <ArrowLeftRight className="size-3.5" />, label: 'crashChirks', text: String },
 ];
+
+function injurySummary(injury: number): { pct: number; survivable: boolean; text: string } {
+  const pct = Math.min(INJURY.MAX, Math.round(injury));
+  const survivable = canCallAmbulance(injury);
+  return { pct, survivable, text: `${pct}%${survivable ? '' : ` · ${t('crashWrecked')}`}` };
+}
+
+function RestartMenuButtons({ primary = false, size }: { primary?: boolean; size?: 'sm' | 'lg' }) {
+  return (
+    <div className="grid w-full grid-cols-2 gap-2">
+      <Button
+        id="crash-restart"
+        variant={primary ? 'default' : 'secondary'}
+        size={size}
+        className="w-full"
+        onClick={startGame}
+      >
+        <Play className="fill-current" />
+        <span>{t('playAgain')}</span>
+      </Button>
+      <Button variant="secondary" size={size} className="w-full" onClick={renderMainMenu}>
+        <Home />
+        <span>{t('mainMenu')}</span>
+      </Button>
+    </div>
+  );
+}
+
+/** Компактная нижняя панель во время 3-секундного полёта: шкала каличности + мгновенный рестарт/меню. */
+function CrashFlightOverlay() {
+  const [snap, setSnap] = useState(() => ({ injury: crash.injury, left: crash.evalLeftS }));
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = (): void => {
+      setSnap({ injury: crash.injury, left: crash.evalLeftS });
+      if (crash.phase === 'crash') raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const { pct, survivable, text } = injurySummary(snap.injury);
+  const barColor = !survivable ? 'bg-destructive' : pct >= 70 ? 'bg-signal' : 'bg-ok';
+
+  return (
+    <div className="pointer-events-none box-border flex h-full w-full items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-auto flex w-full max-w-md flex-col gap-2.5 rounded-2xl border border-border/80 bg-background/88 p-3 text-foreground shadow-2xl backdrop-blur-md">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <Activity className={!survivable ? 'size-3.5 text-destructive' : 'size-3.5 text-signal'} />
+              <span>{t('crashInjury')}</span>
+              <span
+                className={
+                  !survivable
+                    ? 'font-mono font-bold tabular-nums text-destructive'
+                    : 'font-mono font-semibold tabular-nums text-foreground'
+                }
+              >
+                {text}
+              </span>
+            </span>
+            <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+              {snap.left.toFixed(1)} {t('unitSec')}
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <div className={`h-full transition-[width] duration-75 ${barColor}`} style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+
+        <RestartMenuButtons primary size="sm" />
+      </div>
+    </div>
+  );
+}
+
+function showFlightControls(): void {
+  showReactMain('crash', <CrashFlightOverlay />, { live: true, onBack: renderMainMenu });
+}
 
 function Sparkline({ values, at }: { values: readonly number[]; at: number }) {
   const max = Math.max(1e-6, ...values);
@@ -192,15 +289,46 @@ function CrashBody({ earned }: { earned: number }) {
 function showResults(earned: number): void {
   const biome = BIOMES[biomeDominant] ?? BIOMES[0];
   const mult = biomeRewardMultiplier(biome.difficulty);
+  const { survivable, text } = injurySummary(crash.injury);
+  const canPay = G.bankPoints >= MEDKIT_PRICE;
+  const missing = shortfall(MEDKIT_PRICE, G.bankPoints);
+
   showReactSheet(
     'crash',
     {
       title: t('crashTitle'),
       kicker: `${biomeTitle(biome)} · ${biome.difficulty}% ${difficultyTier(biome.difficulty)} · ×${mult.toFixed(2)}`,
       icon: <AlertTriangle className="size-5" />,
+      aside: (
+        <Badge variant={survivable ? 'warm' : 'warn'}>
+          {t('crashInjury')} {text}
+        </Badge>
+      ),
       tone: 'danger',
       body: <CrashBody earned={earned} />,
-      actions: (
+      actions: survivable ? (
+        <>
+          <Button
+            id="crash-ambulance"
+            variant="default"
+            size="lg"
+            className="w-full"
+            disabled={!canPay}
+            title={!canPay ? t('notEnough', { amount: rubles(missing) }) : undefined}
+            onClick={() => {
+              resumeAfterAmbulance();
+            }}
+          >
+            <Cross />
+            <span>
+              {canPay
+                ? t('accAmbulance', { price: MEDKIT_PRICE })
+                : `${t('accAmbulance', { price: MEDKIT_PRICE })} (${t('notEnough', { amount: rubles(missing) })})`}
+            </span>
+          </Button>
+          <RestartMenuButtons />
+        </>
+      ) : (
         <>
           <Button id="crash-restart" variant="default" size="lg" className="w-full" onClick={startGame}>
             <Play className="fill-current" />

@@ -6,7 +6,7 @@
  * ========================================================================= */
 
 import { playSfx } from '../audio/sfx.js';
-import { handleAccident } from '../economy/accident.js';
+import { handleAccident } from '../ui/runEnd.js';
 import { pushEvent } from '../effects/feed.js';
 import { spawnOverflyParticles } from '../effects/particles.js';
 import { triggerSlowMo } from '../effects/slowMo.js';

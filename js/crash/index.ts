@@ -15,6 +15,7 @@ import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
 import { fxRandom } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
+import { INJURY, initialInjury, stepInjury } from '../engine/ride/injury.js';
 import {
   type BodySpec,
   bodyClearance,
@@ -36,8 +37,8 @@ import { G } from '../state.js';
 import { dropBody, type FallenBody, stepFallen } from './fallenBody.js';
 import { crash } from './state.js';
 
-/** Столько секунд падение видно без окна итогов. */
-const SHEET_DELAY_S = 1.1;
+/** Столько секунд падение оценивается на каличность без окна итогов. */
+const SHEET_DELAY_S = INJURY.EVAL_WINDOW_S;
 /** Машины дальше этого от тела не проверяются. */
 const CAR_NEAR_M = 16;
 /** Докуда тело долетает за кромку: обочина и тротуар или стена тоннеля и перила моста. */
@@ -175,6 +176,8 @@ export function startCrash(speedKmh: number, onSheet: () => void): void {
   Object.assign(crash, {
     phase: 'crash',
     time: 0,
+    injury: initialInjury(speedKmh),
+    evalLeftS: SHEET_DELAY_S,
     dirX: at.fx,
     dirZ: at.fz,
     rider: riderActor.body,
@@ -185,7 +188,7 @@ export function startCrash(speedKmh: number, onSheet: () => void): void {
 /** Обратно к езде: гонщик снова на байке, от аварии ничего не осталось. */
 export function resetCrash(): void {
   if (crash.phase === 'ride') return;
-  Object.assign(crash, { phase: 'ride', time: 0, rider: null, bike: null });
+  Object.assign(crash, { phase: 'ride', time: 0, injury: 0, evalLeftS: 0, rider: null, bike: null });
   actors = [];
   openSheet = null;
   resetDriftSmoke();
@@ -335,9 +338,23 @@ export function stepCrash(dt: number): void {
   const spin = crash.rider ? Math.hypot(crash.rider.spin.x, crash.rider.spin.y, crash.rider.spin.z) : 0;
   bikeThirdPersonRig.limp(Math.min(1, crash.time / 0.25), crash.time, clamp(spin / 8, 0, 1));
 
-  if (crash.phase === 'crash' && crash.time >= SHEET_DELAY_S) {
-    crash.phase = 'dead';
-    openSheet?.();
-    openSheet = null;
+  if (crash.phase === 'crash') {
+    if (crash.rider) {
+      crash.injury = stepInjury(crash.injury, {
+        dt,
+        impact: crash.rider.impact,
+        hitByCar: crash.rider.hitBy >= 0,
+        grounded: crash.rider.grounded,
+        speedMs: Math.hypot(crash.rider.vel.x, crash.rider.vel.z),
+        spinRadS: spin,
+      });
+    }
+    crash.evalLeftS = Math.max(0, SHEET_DELAY_S - crash.time);
+    if (crash.time >= SHEET_DELAY_S) {
+      crash.phase = 'dead';
+      crash.evalLeftS = 0;
+      openSheet?.();
+      openSheet = null;
+    }
   }
 }
