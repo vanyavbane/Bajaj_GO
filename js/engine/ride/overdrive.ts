@@ -19,8 +19,11 @@ export const OVERDRIVE = {
   MAX_BONUS_FRAC: 0.3,
   /** Порог буста, с которого считается, что байк упёрся в максимум распердола. */
   MAX_HOLD_FRAC: 0.95,
-  /** С какой доли буста начинается ощутимый «разнос» (биение руля/нестабильность). */
-  STRAIN_START: 0.3,
+  /** Свитспот распердола: оптимальная зона (высокая скорость + бонус очков, ноль разноса). */
+  SWEET_MIN: 0.55,
+  SWEET_MAX: 0.82,
+  /** С какой доли буста начинается ощутимый «разнос» (сразу за верхней границей свитспота). */
+  STRAIN_START: 0.82,
   /** Ритмичное окно между качками, с: слишком часто или слишком редко не качает. */
   RHYTHM_MIN_S: 0.14,
   RHYTHM_MAX_S: 0.95,
@@ -43,6 +46,8 @@ export interface OverdriveState {
   shimmyPhase: number;
   /** Мгновенное боковое биение руля от разноса, −1…1. */
   shimmy: number;
+  /** True, когда буст находится в свитспоте (SWEET_MIN…SWEET_MAX): максимум пользы без разноса. */
+  inSweet: boolean;
   /** True, когда буст упёрся в максимум (>= MAX_HOLD_FRAC). */
   atMax: boolean;
   /** Сколько секунд подряд байк удерживается в максимуме распердола. */
@@ -92,6 +97,7 @@ export function blankOverdriveState(): OverdriveState {
     strain: 0,
     shimmyPhase: 0,
     shimmy: 0,
+    inSweet: false,
     atMax: false,
     maxHoldS: 0,
     lastSide: 0,
@@ -104,17 +110,18 @@ export function blankOverdriveState(): OverdriveState {
 
 /** Множители расхода топлива/деталей и бонус очков от текущего перекрута. */
 export function overdriveResourceRates(
-  state: Pick<OverdriveState, 'boost' | 'strain'>,
+  state: Pick<OverdriveState, 'boost' | 'strain'> & { inSweet?: boolean },
   brakingAboveLimit: boolean
 ): OverdriveResourceRates {
   const b = clamp(state.boost, 0, 1);
   const st = clamp(state.strain, 0, 1);
+  const sweet = state.inSweet ?? (b >= OVERDRIVE.SWEET_MIN && b <= OVERDRIVE.SWEET_MAX);
   return {
     fuel: 1 + 2.0 * b + 0.4 * st,
     pads: brakingAboveLimit ? 1.85 : 1,
     oil: 1 + 2.8 * b + 1.2 * st * b,
     plugs: 1 + 3.6 * b + 1.5 * st * b,
-    scoreMult: 1 + 0.55 * b,
+    scoreMult: 1 + 0.55 * b + (sweet ? 0.2 : 0),
   };
 }
 
@@ -132,6 +139,7 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
     s.boost = Math.max(0, s.boost - dt * 2.5);
     s.strain = Math.max(0, s.strain - dt * 2.2);
     s.shimmy = 0;
+    s.inSweet = false;
     s.atMax = false;
     s.maxHoldS = 0;
     s.pumps = 0;
@@ -186,16 +194,21 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
     s.pumps = 0;
   }
 
-  // Спад перекрута: при торможении сразу, без качков — только после паузы удержания, и плавно.
+  // Спад перекрута: при торможении сразу, без качков — только после паузы удержания.
+  // Внутри свитспота буст держится заметно стабильнее, чтобы зону было приятно ловить.
   if (brake || !driveGas) {
     s.boost = Math.max(0, s.boost - dt * (brake ? 2.2 : 0.7));
   } else if (s.sincePumpS > OVERDRIVE.HOLD_GRACE_S) {
-    s.boost = Math.max(0, s.boost - dt * OVERDRIVE.DECAY_PER_S * pressure);
+    const inSweetBand = s.boost >= OVERDRIVE.SWEET_MIN && s.boost <= OVERDRIVE.SWEET_MAX;
+    const decayMul = inSweetBand ? 0.62 : 1;
+    s.boost = Math.max(0, s.boost - dt * OVERDRIVE.DECAY_PER_S * decayMul * pressure);
     if (s.boost <= 0.01) s.pumps = 0;
   }
 
-  // Упор в максимум и таймер непрерывного удержания (для цвета карточки и достижения).
-  s.atMax = s.boost >= OVERDRIVE.MAX_HOLD_FRAC && driveGas && !brake && !airborne;
+  // Свитспот, упор в максимум и таймер непрерывного удержания.
+  const activeDrive = driveGas && !brake && !airborne;
+  s.inSweet = activeDrive && s.boost >= OVERDRIVE.SWEET_MIN && s.boost <= OVERDRIVE.SWEET_MAX;
+  s.atMax = activeDrive && s.boost >= OVERDRIVE.MAX_HOLD_FRAC;
   s.maxHoldS = s.atMax ? s.maxHoldS + dt : 0;
 
   // «Разнос» (strain): нарастает на высоком бусте и на максимуме, но никогда не отключает байк.
