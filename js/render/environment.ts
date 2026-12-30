@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { G } from '../state.js';
 
 const ENV_REPAINT_S = 0.5;
-const ENV_PMREM_S = 2;
+const ENV_PMREM_S = 4;
+const ENV_PMREM_MIN_FRAMES = 120;
 const ENV_STEP = 48;
 
 const q = (v: number): number => Math.round(v * ENV_STEP);
@@ -49,6 +50,7 @@ let pmrem: THREE.WebGLCubeRenderTarget | null = null;
 let pmremKey = '';
 let lastRepaint = -Infinity;
 let lastPmrem = -Infinity;
+let lastPmremFrame = -Infinity;
 /** Сколько раз перерисовано окружение и пересобран PMREM — для npm run frames. */
 export const environmentStats: EnvironmentStats = { repaints: 0, pmremBuilds: 0 };
 const stats = environmentStats;
@@ -92,8 +94,14 @@ function flush(now = performance.now() / 1000, force = false): void {
     lastRepaint = now;
     repaint();
   }
-  if (!pmrem || (pmremKey !== hold.painted && (force || now - lastPmrem >= ENV_PMREM_S))) {
+  const frame = G.renderer?.info.render.frame ?? 0;
+  if (
+    !pmrem ||
+    (pmremKey !== hold.painted &&
+      (force || (now - lastPmrem >= ENV_PMREM_S && frame - lastPmremFrame >= ENV_PMREM_MIN_FRAMES)))
+  ) {
     lastPmrem = now;
+    lastPmremFrame = frame;
     const had = Boolean(pmrem);
     buildPmrem();
     if (!had) apply();

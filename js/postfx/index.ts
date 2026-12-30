@@ -146,7 +146,7 @@ class PostFx {
     const on = postfxOn && G.graphics.ao && loadLevel >= 0.5 && depth != null;
     this.aoPass.enabled = on;
     if (!on) return;
-    this.aoPass.uniforms.uSamples.value = aoSamplesFor(G.graphics);
+    this.aoPass.uniforms.uSamples.value = loadLevel < 1 ? 16 : aoSamplesFor(G.graphics);
     const size = G.renderer.getDrawingBufferSize(this.sizeScratch);
     this.aoPass.updateCamera(G.camera, size.x, size.y);
     this.aoPass.setDepth(depth);

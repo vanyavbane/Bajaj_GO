@@ -18,15 +18,16 @@ import { type PaletteLook, paletteMaterial } from './palette.js';
 const PALETTE_LOOKS: readonly PaletteLook[] = ['matte', 'gloss', 'metal', 'glow', 'lambert', 'lambertFlat'];
 
 /**
- * Временная группа с по-одному треугольнику на каждый материал палитры,
- * чтобы compileScene прогрел palette:lambert / lambertFlat / metal до выезда,
- * даже если на стартовом участке трассы таких мешей ещё нет.
+ * Временная группа с по-одному треугольнику на каждый материал палитры и
+ * текстурированные PBR-варианты (map + normalMap + roughnessMap [+ metalnessMap]),
+ * чтобы compileScene прогрел все шейдеры до выезда.
  */
-function buildPaletteWarmupGroup(): THREE.Group {
+function buildWarmupGroup(): { group: THREE.Group; dispose: () => void } {
   const group = new THREE.Group();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0]), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1]), 2));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([1, 1, 1, 1, 1, 1, 1, 1, 1]), 3));
   geo.setAttribute('glowColor', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]), 3));
   geo.setAttribute('glowCh', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 1));
@@ -36,7 +37,27 @@ function buildPaletteWarmupGroup(): THREE.Group {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
-  return group;
+  const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  tex.needsUpdate = true;
+  const pbrMats = [
+    new THREE.MeshStandardMaterial({ map: tex }),
+    new THREE.MeshStandardMaterial({ map: tex, normalMap: tex, roughnessMap: tex }),
+    new THREE.MeshStandardMaterial({ map: tex, normalMap: tex, roughnessMap: tex, metalnessMap: tex }),
+    new THREE.MeshLambertMaterial({ map: tex }),
+  ];
+  for (const mat of pbrMats) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  return {
+    group,
+    dispose: () => {
+      geo.dispose();
+      tex.dispose();
+      for (const mat of pbrMats) mat.dispose();
+    },
+  };
 }
 
 function revealHidden(scene: THREE.Scene): () => void {
@@ -63,14 +84,14 @@ function compileScene(asyncMode: boolean): unknown {
   G.camera.layers.set(0);
   G.camera.layers.enable(1);
   const restore = revealHidden(G.scene);
-  const warmup = buildPaletteWarmupGroup();
-  G.scene.add(warmup);
+  const warmup = buildWarmupGroup();
+  G.scene.add(warmup.group);
   r.setRenderTarget(postFx.sceneRT);
   try {
     return asyncMode ? r.compileAsync(G.scene, G.camera) : r.compile(G.scene, G.camera);
   } finally {
-    G.scene.remove(warmup);
-    (warmup.children[0] as THREE.Mesh | undefined)?.geometry.dispose();
+    G.scene.remove(warmup.group);
+    warmup.dispose();
     r.setRenderTarget(prevTarget);
     restore();
     G.camera.layers.mask = prevLayers;

@@ -178,36 +178,65 @@ export function applyPbrMaps(
   const repeatX = Array.isArray(repeat) ? repeat[0] : repeat;
   const repeatY = Array.isArray(repeat) ? repeat[1] : repeat;
   const anisotropy = options.anisotropy ?? 4;
-  const load = (url: string, color: boolean, assign: (texture: THREE.Texture) => void, onDone?: () => void): void => {
-    loadPbrTexture(url, repeatX, repeatY, color, anisotropy).then(
-      (texture) => {
-        assign(texture);
-        material.needsUpdate = true;
-        options.onUpdate?.();
-        onDone?.();
-      },
-      (error) => console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', url, error)
-    );
-  };
 
-  load(
-    maps.map,
-    true,
-    (texture) => {
-      material.map = texture;
-      if (options.fallbackColor != null) material.color.setHex(0xffffff);
-    },
-    options.onDiffuseLoad
-  );
-  load(maps.normalMap, false, (texture) => {
-    material.normalMap = texture;
-    material.normalScale.setScalar(options.normalScale ?? 0.65);
+  // Загружаем все карты набора параллельно и применяем одним пакетом:
+  // вместо 3–4 перекомпиляций шейдера на материал — максимум одна.
+  const tasks: Array<Promise<(() => void) | null>> = [
+    loadPbrTexture(maps.map, repeatX, repeatY, true, anisotropy).then(
+      (texture) => () => {
+        material.map = texture;
+        if (options.fallbackColor != null) material.color.setHex(0xffffff);
+        options.onDiffuseLoad?.();
+      },
+      (error) => {
+        console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', maps.map, error);
+        return null;
+      }
+    ),
+    loadPbrTexture(maps.normalMap, repeatX, repeatY, false, anisotropy).then(
+      (texture) => () => {
+        material.normalMap = texture;
+        material.normalScale.setScalar(options.normalScale ?? 0.65);
+      },
+      (error) => {
+        console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', maps.normalMap, error);
+        return null;
+      }
+    ),
+    loadPbrTexture(maps.roughnessMap, repeatX, repeatY, false, anisotropy).then(
+      (texture) => () => {
+        material.roughnessMap = texture;
+      },
+      (error) => {
+        console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', maps.roughnessMap, error);
+        return null;
+      }
+    ),
+  ];
+  if (maps.metalnessMap) {
+    const metalUrl = maps.metalnessMap;
+    tasks.push(
+      loadPbrTexture(metalUrl, repeatX, repeatY, false, anisotropy).then(
+        (texture) => () => {
+          material.metalnessMap = texture;
+        },
+        (error) => {
+          console.warn('[Bajaj GO] Не удалось загрузить PBR-карту:', metalUrl, error);
+          return null;
+        }
+      )
+    );
+  }
+
+  void Promise.all(tasks).then((appliers) => {
+    let applied = false;
+    for (const apply of appliers) {
+      if (!apply) continue;
+      apply();
+      applied = true;
+    }
+    if (!applied) return;
+    material.needsUpdate = true;
+    options.onUpdate?.();
   });
-  load(maps.roughnessMap, false, (texture) => {
-    material.roughnessMap = texture;
-  });
-  if (maps.metalnessMap)
-    load(maps.metalnessMap, false, (texture) => {
-      material.metalnessMap = texture;
-    });
 }
