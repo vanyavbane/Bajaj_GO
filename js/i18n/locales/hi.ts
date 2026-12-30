@@ -630,6 +630,8 @@ export const hi: Dict = {
   partHalogenDesc: 'गर्म रोशनी',
   partLed: 'LED',
   partLedDesc: 'चमकीला सफ़ेद',
+  partBiLed: 'Bi-LED',
+  partBiLedDesc: 'साफ़ क्षैतिज कटऑफ के साथ चौड़ी रोशनी',
   partRoad: 'रोड',
   partRoadDesc: 'संतुलित',
   partSportGrip: 'डामर पर बेहतर',
