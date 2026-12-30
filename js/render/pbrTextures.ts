@@ -36,8 +36,10 @@ export const CITY_PBR = {
   },
   brick: {
     map: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_rough_1k.png', import.meta.url).href,
+    normalMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_nor_gl_1k.png', import.meta.url)
+      .href,
+    roughnessMap: new URL('../../assets/textures/brick_building_1/patterned_brick_wall_rough_1k.png', import.meta.url)
+      .href,
   },
   brickAlt: {
     map: new URL('../../assets/textures/brick_building_2/brick_wall_07_diff_1k.jpg', import.meta.url).href,
@@ -45,9 +47,16 @@ export const CITY_PBR = {
     roughnessMap: new URL('../../assets/textures/brick_building_2/brick_wall_07_rough_1k.png', import.meta.url).href,
   },
   roofMetal: {
-    map: new URL('../../assets/textures/metal roof of a house/box_profile_metal_sheet_diff_1k.jpg', import.meta.url).href,
-    normalMap: new URL('../../assets/textures/metal roof of a house/box_profile_metal_sheet_nor_gl_1k.png', import.meta.url).href,
-    roughnessMap: new URL('../../assets/textures/metal roof of a house/box_profile_metal_sheet_rough_1k.png', import.meta.url).href,
+    map: new URL('../../assets/textures/metal roof of a house/box_profile_metal_sheet_diff_1k.jpg', import.meta.url)
+      .href,
+    normalMap: new URL(
+      '../../assets/textures/metal roof of a house/box_profile_metal_sheet_nor_gl_1k.png',
+      import.meta.url
+    ).href,
+    roughnessMap: new URL(
+      '../../assets/textures/metal roof of a house/box_profile_metal_sheet_rough_1k.png',
+      import.meta.url
+    ).href,
   },
 } satisfies Record<string, PbrTextureSet>;
 
@@ -82,11 +91,18 @@ export function applyPbrMaps(
     );
   };
 
-  load(maps.map, true, (texture) => { material.map = texture; });
+  load(maps.map, true, (texture) => {
+    material.map = texture;
+  });
   load(maps.normalMap, false, (texture) => {
     material.normalMap = texture;
     material.normalScale.setScalar(options.normalScale ?? 0.65);
   });
-  load(maps.roughnessMap, false, (texture) => { material.roughnessMap = texture; });
-  if (maps.metalnessMap) load(maps.metalnessMap, false, (texture) => { material.metalnessMap = texture; });
+  load(maps.roughnessMap, false, (texture) => {
+    material.roughnessMap = texture;
+  });
+  if (maps.metalnessMap)
+    load(maps.metalnessMap, false, (texture) => {
+      material.metalnessMap = texture;
+    });
 }
