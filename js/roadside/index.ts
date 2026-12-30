@@ -26,7 +26,7 @@ import { getRenderFocus } from '../render/focus.js';
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
 /** Фонарь освещает дорогу, если его голова не дальше этого от байка. */
-const LAMP_VIEW_M = 350;
+const LAMP_VIEW_M = 95;
 
 let art: ReturnType<typeof buildRoadsideTextures>;
 
