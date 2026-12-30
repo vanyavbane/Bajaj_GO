@@ -67,8 +67,9 @@ export function buildRoadsideSlots(
         map: citySigns[Math.floor(i / 6) % citySigns.length],
         roughness: 0.45,
       });
-      const board = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.4, 0.22), boardMat);
-      board.position.set(0, 7.1, 0);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(10.2, 2.6, 0.22), boardMat);
+      // Полотно вынесено перед поперечной балкой: балка и опоры остаются за рекламой.
+      board.position.set(0, 7.1, 0.32);
       pg.add(pL, pR, beam, board);
       slot.portal = { group: pg, boardMat, biome: -1, texIndex: 0, adVersion: -1, banner: null };
       G.scene.add(pg);

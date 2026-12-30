@@ -114,6 +114,8 @@ export function attachGarageBillboard(room: THREE.Group): void {
   glow.position.set(0, centerY, WALL_Z + 0.55);
   group.add(glow);
 
+  // Выносим панель перед настенной проводкой/стойками, чтобы они не проходили по полотну.
+  group.position.z = 0.2;
   room.add(group);
   refreshGarageBillboard();
 }
