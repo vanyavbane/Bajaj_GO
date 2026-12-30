@@ -136,7 +136,15 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     const roll = rng();
     const kind = roll < 0.4 ? 'emb:turq' : roll < 0.75 ? 'emb:beige' : 'emb:yellow';
     const flank = rp.flank(s, -1, CFG.FACADE_DEPTH, dep * 0.5 + 2.0, w * 0.5);
-    if (flank) put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
+    if (flank) {
+      put(kind, s, flank.lat, h * 0.5, w, h, dep, yaw);
+      // Выступающий цоколь, верхний карниз и вертикальные лопатки дробят фасад.
+      put('emb:facadeBase', s, flank.lat, 0.55 * k, w + 0.45 * k, 1.1 * k, dep + 0.3 * k, yaw);
+      put('emb:facadeCornice', s, flank.lat, h - 0.35 * k, w + 0.8 * k, 0.7 * k, dep + 0.65 * k, yaw);
+      for (const x of [-0.42, -0.21, 0, 0.21, 0.42]) {
+        put('emb:facadePilaster', s + x * w, flank.lat, h * 0.52, 0.34 * k, h * 0.88, dep + 0.18 * k, yaw);
+      }
+    }
   }
 
   // Парапет и пандус справа.
@@ -157,6 +165,18 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
       const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH + 1 + step * 1.6);
       if (flank) put('emb:ramp', s, flank.lat, (-0.4 - step * 1.1) * k, 4, 0.5, 1.6);
     }
+  }
+
+  // Каменные стойки и широкая накрывная плита делают парапет гранитным.
+  for (let d = 0; d < len; d += 4) {
+    yield;
+    const s = from + d + 2;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const flank = rp.flank(s, 1, CFG.PARAPET_DEPTH, 1.2, 1.8);
+    if (!flank) continue;
+    put('emb:railPost', s, flank.lat, 1.25 * k, 0.48 * k, 1.9 * k, 0.48 * k);
+    put('emb:railCap', s, flank.lat, 1.98 * k, 4.2 * k, 0.24 * k, 1.0 * k);
   }
 
   // Фонари вдоль набережной.
@@ -180,6 +200,44 @@ const buildEmbankment: DecorBuilder = function* ({ rp, from, to, put: sink }) {
     if (!flank) continue;
     put('emb:signPole', s, flank.lat, 1.4 * k, k, 2.8 * k, k);
     put('emb:signBoard', s, flank.lat, 2.9 * k, 1.2 * k, 0.8 * k, 0.1 * k);
+  }
+
+  // Скамейки на прогулочной полосе: сиденье, спинка и ножки — общие пулы.
+  for (let d = 18; d < len; d += 36) {
+    yield;
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.05) continue;
+    const flank = rp.flank(s, 1, 10.5);
+    if (!flank) continue;
+    put('emb:benchSeat', s, flank.lat, 0.62 * k, 2.4 * k, 0.18 * k, 0.62 * k);
+    put('emb:benchBack', s, flank.lat, 1.12 * k, 2.4 * k, 0.82 * k, 0.16 * k);
+    for (const x of [-0.88, 0.88]) {
+      put('emb:benchLeg', s + x * k, flank.lat, 0.3 * k, 0.16 * k, 0.6 * k, 0.52 * k);
+    }
+  }
+
+  // Каменные вазоны с небольшими деревьями вдоль фасадной стороны.
+  for (let d = 24; d < len; d += 48) {
+    yield;
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.05) continue;
+    const flank = rp.flank(s, -1, 9.5);
+    if (!flank) continue;
+    put('emb:planter', s, flank.lat, 0.42 * k, 2.2 * k, 0.84 * k, 1.8 * k);
+    put('emb:treeTrunk', s, flank.lat, 2.1 * k, 0.24 * k, 3.2 * k, 0.24 * k);
+    put('emb:treeCrown', s, flank.lat, 4.0 * k, 2.0 * k, 2.2 * k, 2.0 * k);
+  }
+
+  // Низкие чугунные тумбы вдоль прогулочной зоны.
+  for (let d = 10; d < len; d += 8) {
+    yield;
+    const s = from + d;
+    const k = embK(rp, s);
+    if (k < 0.03) continue;
+    const flank = rp.flank(s, 1, 14.5);
+    if (flank) put('emb:quayBollard', s, flank.lat, 0.55 * k, 0.34 * k, 1.1 * k, 0.34 * k);
   }
 
   // Силуэты противоположного берега.
@@ -349,6 +407,18 @@ export function initEmbankmentDecor(): void {
   defineKind('emb:yellow', unitBox, mats.yellow, { castShadow: true, max: 400 });
   defineKind('emb:parapet', unitBox, G.M.concrete, { max: 1400 });
   defineKind('emb:ramp', unitBox, G.M.concrete, { max: 800 });
+  defineKind('emb:facadeBase', unitBox, M(0xd0c8b7), { max: 1200 });
+  defineKind('emb:facadeCornice', unitBox, M(0xe4ddce), { max: 1200 });
+  defineKind('emb:facadePilaster', unitBox, M(0xe1d9ca), { max: 1800 });
+  defineKind('emb:railPost', unitBox, M(0x858b8e), { max: 1400 });
+  defineKind('emb:railCap', unitBox, M(0x9a9da0), { max: 1400 });
+  defineKind('emb:benchSeat', unitBox, M(0x49372c), { max: 180 });
+  defineKind('emb:benchBack', unitBox, M(0x5a4030), { max: 180 });
+  defineKind('emb:benchLeg', unitBox, M(0x252a30), { max: 360 });
+  defineKind('emb:planter', unitBox, M(0x777a76), { max: 120 });
+  defineKind('emb:treeTrunk', cylinder(0.1, 0.16, 1, 6), M(0x554536), { max: 120 });
+  defineKind('emb:treeCrown', new THREE.IcosahedronGeometry(1, 1), M(0x3f694b), { max: 120 });
+  defineKind('emb:quayBollard', cylinder(0.12, 0.16, 1, 8), M(0x292d32), { max: 420 });
   defineKind('emb:lampPole', cylinder(0.09, 0.13, 1, 6), M(0x1c2026), { castShadow: true, max: 1000 });
   defineKind('emb:lampArm', unitBox, M(0x1c2026), { max: 1000 });
   defineKind('emb:lampHead', new THREE.IcosahedronGeometry(0.28, 0), quayLampMat, { max: 1000 });
