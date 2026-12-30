@@ -45,6 +45,7 @@ const MOUNTAIN_CFG = {
   VEG_DENSITY: 0.62,
   VEG_DEPTH: 72,
   VEG_CELL: 4.2,
+  ROAD_BUSH_STEP: 2.4,
   CAR_STEP: 70,
 };
 
@@ -59,6 +60,43 @@ const CAR_BODIES: ReadonlyArray<readonly [string, number]> = [
 
 const SIDES: ReadonlyArray<-1 | 1> = [-1, 1];
 const MOUNTAIN = biomeIndexOf('mountain');
+
+/**
+ * Снежные пятна строятся прямо по верхним треугольным граням массива.
+ * Граница каждого пятна повторяет скальный силуэт, а не образует конус.
+ */
+function mountainSnowGeometry(seed: number): THREE.BufferGeometry {
+  const segments = 10;
+  const jitter = (i: number, salt: number): number =>
+    0.88 + 0.12 * Math.abs(Math.sin((i + 1) * 12.9898 + seed * 0.017 + salt * 78.233));
+  const upper = Array.from({ length: segments }, (_, i) => {
+    const a = (i / segments) * Math.PI * 2;
+    const r = 0.25 * jitter(i, 3);
+    return new THREE.Vector3(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+  });
+  const peaks = [
+    new THREE.Vector3(-0.2, 0.5, -0.08),
+    new THREE.Vector3(0.12, 0.41, 0.13),
+    new THREE.Vector3(0.3, 0.34, -0.2),
+  ];
+  const positions: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const peak = peaks[Math.floor((i / segments) * peaks.length)]!;
+    const a = peak.clone();
+    const b = peak.clone().lerp(upper[i]!, 0.64);
+    const c = peak.clone().lerp(upper[(i + 1) % segments]!, 0.64);
+    const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+    if (normal.y < 0) normal.negate();
+    for (const point of [a, b, c]) {
+      point.addScaledVector(normal, 0.004);
+      positions.push(point.x, point.y, point.z);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
 
 /**
  * Гранёный массив с несколькими пиками. Ломаные уступы и острые вершины
@@ -119,10 +157,15 @@ export function initMountainDecor(): void {
   const rockGeo = mountainMassifGeometry(11);
   const darkRockGeo = mountainMassifGeometry(37);
   const alternateRockGeo = mountainMassifGeometry(83);
-  // Шапка центрируется точно над главным пиком (-0.2, 0.5, -0.08) массива.
-  const snowGeo = new THREE.ConeGeometry(1, 0.14, 7);
-  snowGeo.translate(-0.2, 0.43, -0.08);
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xdce5ec, roughness: 0.96, metalness: 0 });
+  // Снег повторяет верхние грани конкретного массива, а не накрывает его отдельным конусом.
+  const snowGeo = mountainSnowGeometry(11);
+  const snowAltGeo = mountainSnowGeometry(83);
+  const snowMat = new THREE.MeshStandardMaterial({
+    color: 0xdce5ec,
+    roughness: 0.96,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  });
   const wallGeo = mountainMassifGeometry(119);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
   const crownGeo = new THREE.ConeGeometry(1, 1, 7);
@@ -138,6 +181,7 @@ export function initMountainDecor(): void {
   defineKind('mtn:rockDark', darkRockGeo, darkRockMat, { castShadow: true, max: 1000 });
   defineKind('mtn:rockAlt', alternateRockGeo, rockMat, { castShadow: true, max: 700 });
   defineKind('mtn:snowCap', snowGeo, snowMat, { castShadow: true, max: 360 });
+  defineKind('mtn:snowCapAlt', snowAltGeo, snowMat, { castShadow: true, max: 360 });
   defineKind('mtn:wall', wallGeo, cliffMat, { castShadow: true, max: 1000 });
   defineKind('mtn:pineTrunk', trunkGeo, lambert(0x4b382a), { castShadow: true, max: 700 });
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
@@ -310,10 +354,12 @@ export function initMountainDecor(): void {
         const flank = rp.flank(s, side, depth, depthSize * 0.28, width * 0.28);
         if (!flank) continue;
         const yaw = (rng() - 0.5) * 0.7;
-        const ridgeKind = rng() < 0.5 ? 'mtn:rock' : 'mtn:rockAlt';
+        const useAlternateRidge = rng() < 0.5;
+        const ridgeKind = useAlternateRidge ? 'mtn:rockAlt' : 'mtn:rock';
         put(ridgeKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
         if (height > 68 * k && rng() < 0.34) {
-          put('mtn:snowCap', rp, s, flank.lat, height * 0.5, width * 0.22, height, depthSize * 0.22, yaw);
+          const snowKind = useAlternateRidge ? 'mtn:snowCapAlt' : 'mtn:snowCap';
+          put(snowKind, rp, s, flank.lat, height * 0.5, width, height, depthSize, yaw);
         }
         if (rng() < 0.78) {
           const s2 = s + (rng() - 0.5) * width * 0.42;
@@ -460,7 +506,7 @@ export function initMountainDecor(): void {
 
     // Отдельная придорожная полоса: кусты и небольшие деревья ближе к асфальту.
     for (const side of SIDES) {
-      for (let d = 3.5; d < len; d += 6.5) {
+      for (let d = 2.4; d < len; d += CFG.ROAD_BUSH_STEP) {
         yield;
         const s = startS + d + (rng() - 0.5) * 2.2;
         const k = mountainK(rp, s);
@@ -469,8 +515,8 @@ export function initMountainDecor(): void {
         if (!rp.decorWild(s, side, depth)) continue;
         const flank = rp.flank(s, side, depth);
         if (!flank) continue;
-        if (rng() < 0.72) {
-          const count = 1 + Math.floor(rng() * 2);
+        if (rng() < 0.9) {
+          const count = 2 + Math.floor(rng() * 3);
           for (let n = 0; n < count; n++) {
             const sc = (0.85 + rng() * 0.85) * k;
             const bushS = s + (rng() - 0.5) * 2.8;
