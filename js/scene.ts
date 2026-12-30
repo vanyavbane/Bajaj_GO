@@ -219,6 +219,7 @@ export function initScene(): void {
     plateMat: new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.58, metalness: 0.08 }),
     concrete: new THREE.MeshStandardMaterial({ color: 0x737b88, roughness: 0.88, metalness: 0.04 }),
     bridgeSteel: new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.42, metalness: 0.72 }),
+    quayPaving: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.02 }),
     brick: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
     brickAlt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
     metalRoof: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.72 }),
@@ -248,14 +249,15 @@ export function initScene(): void {
 
   // PBR-карты городской инфраструктуры: базовые цвета, OpenGL normal и roughness.
   const refreshLiteMaps = () => refreshMaterialTierMaps();
-  applyPbrMaps(G.M.sidewalk as THREE.MeshStandardMaterial, CITY_PBR.paving, { repeat: 1.6, normalScale: 0.55, onUpdate: refreshLiteMaps });
-  applyPbrMaps(G.M.curbWhite as THREE.MeshStandardMaterial, CITY_PBR.curb, { repeat: 1.2, normalScale: 0.45, onUpdate: refreshLiteMaps });
+  applyPbrMaps(G.M.sidewalk as THREE.MeshStandardMaterial, CITY_PBR.paving, { repeat: [1, 40], normalScale: 0.55, onUpdate: refreshLiteMaps });
+  applyPbrMaps(G.M.quayPaving as THREE.MeshStandardMaterial, CITY_PBR.paving, { repeat: 4, normalScale: 0.55 });
+  applyPbrMaps(G.M.curbWhite as THREE.MeshStandardMaterial, CITY_PBR.curb, { repeat: [1, 40], normalScale: 0.45, onUpdate: refreshLiteMaps });
   applyPbrMaps(G.M.concrete as THREE.MeshStandardMaterial, CITY_PBR.concrete, { repeat: 1.8, normalScale: 0.5, onUpdate: refreshLiteMaps });
-  applyPbrMaps(G.M.bridgeSteel as THREE.MeshStandardMaterial, CITY_PBR.bridgeMetal, { repeat: 1.4, normalScale: 0.55, onUpdate: refreshLiteMaps });
-  applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, { repeat: 1.0, normalScale: 0.5 });
-  applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, { repeat: 1.0, normalScale: 0.5 });
-  applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, { repeat: 1.0, normalScale: 0.45 });
-  applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 1.5, normalScale: 0.6 });
+  applyPbrMaps(G.M.bridgeSteel as THREE.MeshStandardMaterial, CITY_PBR.bridgeMetal, { repeat: 4, normalScale: 0.55, onUpdate: refreshLiteMaps });
+  applyPbrMaps(G.M.brick as THREE.MeshStandardMaterial, CITY_PBR.brick, { repeat: 4, normalScale: 0.5 });
+  applyPbrMaps(G.M.brickAlt as THREE.MeshStandardMaterial, CITY_PBR.brickAlt, { repeat: 4, normalScale: 0.5 });
+  applyPbrMaps(G.M.metalRoof as THREE.MeshStandardMaterial, CITY_PBR.roofMetal, { repeat: 3, normalScale: 0.45 });
+  applyPbrMaps(G.M.rustedMetal as THREE.MeshStandardMaterial, CITY_PBR.rustedMetal, { repeat: 3, normalScale: 0.6 });
 
   // Подменяем процедурную заглушку на PBR-карты по мере их загрузки.
   // Normal OpenGL (nor_gl) используется без инверсии зелёного канала.
