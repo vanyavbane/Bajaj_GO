@@ -287,7 +287,6 @@ export function updateWeather(dt: number): void {
   // Отладочная страница выбирает погоду сама и не отдаёт её расписанию.
   if (applyWeatherHold()) {
     updateDrops(dt);
-    updateRainEffects(dt);
     applyRoadWetness();
     setRain(state.rain);
     return;
@@ -324,7 +323,6 @@ export function updateWeather(dt: number): void {
   state.wet = approach(state.wet, target, wetStep);
 
   updateDrops(dt);
-  updateRainEffects(dt);
   updateFlash(dt);
   applyRoadWetness();
 
