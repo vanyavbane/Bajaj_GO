@@ -117,10 +117,10 @@ export function spawnRainImpact(x: number, y: number, z: number): void {
 }
 
 /** Вызывается после постановки машины на дорожную сеть; таймер хранится без изменения TrafficCar. */
-export function spawnTrafficWaterSpray(car: TrafficCar, rain: number): void {
+export function spawnTrafficWaterSpray(car: TrafficCar, rain: number, dt: number): void {
   if (!points || rain < 0.18 || !car.active || car.rampAir || car.speedKmh < 22) return;
   if (car.motoCrash || car.scooterCrash) return;
-  let timer = (timers.get(car) ?? 0) - 1 / 60;
+  let timer = (timers.get(car) ?? 0) - dt;
   if (timer > 0) {
     timers.set(car, timer);
     return;
