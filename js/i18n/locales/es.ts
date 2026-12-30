@@ -716,7 +716,7 @@ export const es: Dict = {
   creditsDeepSeekRole: 'Consultoría en salidas suaves y transiciones de biomas',
   creditsQwenRole: 'Flujo del glosario (GLOSSARY/) — aislado en cuarentena con manifiesto de atribución',
   creditsQwen4Role:
-    'Repetici?n (grabaci?n, c?maras y reproducci?n de carreras), modelo 3D del garaje, reparaci?n, tuning',
+    'Repetición (grabación, cámaras y reproducción de carreras), modelo 3D del garaje, reparación, tuning',
   creditsFooterNote:
     'Creado conjuntamente por humanos e IA. Todos los flujos de IA quedan registrados con atribución explícita en el historial.',
   ctrlNonlinear: 'No linealidad de dirección',
