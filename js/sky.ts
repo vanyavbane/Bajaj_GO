@@ -18,8 +18,8 @@ export let lampLights: THREE.PointLight[];
 
 export let hemiLight: THREE.HemisphereLight;
 
-/** Пул фонарей рассчитан на МКАД: шесть ближайших источников, вне его бюджет урезается настройками графики. */
-export const MAX_ACTIVE_LAMPS = 6;
+/** Экспериментальный пул: до 50 одновременно активных фонарей. */
+export const MAX_ACTIVE_LAMPS = 50;
 
 /** Уровень ночной подсветки (0 — день, 1 — ночь или тоннель; пишет lighting.ts). */
 export let nightGlowLevel = 0;
