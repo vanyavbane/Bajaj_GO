@@ -6,6 +6,7 @@ import { initAudio } from './audio/index.js';
 import { initBike } from './bike.js';
 import { initBikeCustomization } from './customization/apply.js';
 import { initBiome } from './biome.js';
+import { initBackgroundWorld } from './decor/background.js';
 import { initLiveDecor } from './decor/live.js';
 import { initSceneryDecor } from './decor/scenery.js';
 import { initCamera } from './camera/index.js';
@@ -70,6 +71,9 @@ function boot(): void {
   initEmbankmentDecor();
   initCableBridgeDecor();
   initTunnelDecor();
+  // Фоновый мир регистрируется последним: он дополняет все основные биомы,
+  // не меняя ближние модели и пользуясь общей системой InstancedMesh.
+  initBackgroundWorld();
   initSky();
   initWeather();
   initRoadSurface();
