@@ -16,6 +16,9 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { type ChunkDecor, buildDecor } from '../decor/builders.js';
+import { roadPlace } from '../decor/place.js';
+import { HOUSES_PRESENT } from '../engine/world/decor.js';
+import { ROADSIDE_STEP_M } from '../engine/world/overpass.js';
 import { refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road, Span } from '../engine/road/road.js';
@@ -53,6 +56,29 @@ const queue = new BuildQueue();
 const chunks = new Map<string, Chunk>();
 let decorsBuilt = 0;
 
+/**
+ * Лёгкий список координат голов фонарей. Считается при создании дорожного куска,
+ * отдельно от тяжёлой сборки домов/деревьев/склеенных мешей декора.
+ */
+function buildLampPoints(road: Road, from: number, to: number): THREE.Vector3[] {
+  const rp = roadPlace(road);
+  const marker = new THREE.Object3D();
+  const points: THREE.Vector3[] = [];
+  for (let k = Math.ceil(from / ROADSIDE_STEP_M); k * ROADSIDE_STEP_M < to; k++) {
+    const s = k * ROADSIDE_STEP_M;
+    const infra = Math.max(rp.city(s), rp.mkad(s));
+    if (infra <= HOUSES_PRESENT) continue;
+    for (const side of [-1, 1] as const) {
+      if (rp.rand(s, side * 11) >= infra || !rp.decorLamp(s, side)) continue;
+      marker.scale.setScalar(1 + 0.18 * rp.mkad(s));
+      rp.place(marker, s, rp.edge(s, side) + side * 0.8, 0);
+      marker.updateMatrixWorld(true);
+      points.push(marker.localToWorld(new THREE.Vector3(-side * 1.45, 6.05, 0)));
+    }
+  }
+  return points;
+}
+
 class Chunk {
   /** Метров от байка до края куска. */
   dist = Infinity;
@@ -62,6 +88,8 @@ class Chunk {
   readonly decor = new Decor(this);
   private readonly box;
   private readonly center;
+  /** Координаты голов фонарей доступны до завершения полной сборки декора. */
+  readonly lampPoints: THREE.Vector3[];
 
   constructor(
     readonly road: Road,
@@ -70,6 +98,7 @@ class Chunk {
   ) {
     this.box = boundsOf(road, from, to);
     this.center = road.pose((from + to) / 2);
+    this.lampPoints = buildLampPoints(road, from, to);
   }
 
   /** Кусок той же дороги на том же месте. Дорога с тем же id после нового заезда — другая. */
@@ -260,8 +289,7 @@ export function initChunks(): (playerS: number) => void {
     queue,
     drawn: () =>
       [...chunks.values()].filter((c) => c.asphalt.mesh).map(({ road, from, to }) => ({ roadId: road.id, from, to })),
-    lampsNear: (x, z, r) =>
-      [...chunks.values()].flatMap((c) => (c.dist <= DECOR_VIEW_M ? near(c.decor.content?.lamps ?? [], x, z, r) : [])),
+    lampsNear: (x, z, r) => [...chunks.values()].flatMap((c) => near(c.lampPoints, x, z, r)),
     sitesNear: (x, z, r) => [...chunks.values()].flatMap((c) => near(c.decor.content?.sites ?? [], x, z, r)),
   };
   return updateChunks;
