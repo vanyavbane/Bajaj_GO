@@ -112,7 +112,7 @@ export function updateVolumetricBeams(nightGlow: number, wetLevel: number, cloud
   if (!beamMeshes.length) return;
 
   const enabled = G.graphics.preset !== 'low' && G.graphics.postfx && loadLevel > 0;
-  const maxBeams = !enabled ? 0 : loadLevel < 1 || G.graphics.reflectionMode !== 'pmrem' ? 1 : 2;
+  const maxBeams = !enabled ? 0 : loadLevel < 1 || G.graphics.preset === 'medium' ? 1 : 2;
   const wet = THREE.MathUtils.clamp(wetLevel, 0, 1);
   const cloud = THREE.MathUtils.clamp(cloudLevel, 0, 1);
   const night = THREE.MathUtils.clamp(nightGlow, 0, 1);
@@ -155,7 +155,8 @@ export function updateVolumetricBeams(nightGlow: number, wetLevel: number, cloud
     direction.normalize();
     mesh.quaternion.setFromUnitVectors(FORWARD, direction);
     const distance = Math.max(12, Math.min(140, light.distance || 90));
-    mesh.scale.setScalar(distance);
+    const coneScale = Math.tan(light.angle) / Math.tan(BEAM_HALF_ANGLE);
+    mesh.scale.set(distance * coneScale, distance * coneScale, distance);
     material.uniforms.uIntensity.value =
       THREE.MathUtils.clamp(beamIntensity / 4.8, 0, 1.25) * scattering * (loadLevel < 1 ? 0.7 : 1);
   }
