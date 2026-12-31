@@ -1,0 +1,179 @@
+/**
+ * Дешёвое освещение дороги фарами трафика.
+ * Один общий InstancedMesh с мягкой текстурой вместо SpotLight на каждую машину.
+ */
+import * as THREE from 'three';
+import { smoothstep } from '../engine/math.js';
+import type { TrafficCar } from '../game-state.d.ts';
+import { loadLevel } from '../render/graphicsState.js';
+import { getRenderFocus } from '../render/focus.js';
+import { isKnockedOver } from '../engine/traffic/oncoming.js';
+import { G } from '../state.js';
+import { sunBody } from '../sky.js';
+import { playerInTunnel } from '../roads/roof.js';
+
+const MAX_INSTANCES = 6;
+const MAX_DISTANCE = 135;
+const BEAM_LENGTH = 22;
+
+const selected: Array<TrafficCar | null> = Array.from({ length: MAX_INSTANCES }, () => null);
+const distances = new Float64Array(MAX_INSTANCES);
+const forward = new THREE.Vector3(0, 0, -1);
+const up = new THREE.Vector3(0, 1, 0);
+const dummy = new THREE.Object3D();
+const tint = new THREE.Color();
+
+let beams: THREE.InstancedMesh | null = null;
+let beamMaterial: THREE.MeshBasicMaterial | null = null;
+
+function makeBeamTexture(): THREE.DataTexture {
+  const width = 64;
+  const height = 128;
+  const pixels = new Uint8Array(width * height * 4);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    const longitudinal = smoothstep(0.015, 0.12, v) * (1 - smoothstep(0.82, 1, v));
+    const spread = 0.2 + 0.8 * v;
+    for (let x = 0; x < width; x++) {
+      const u = Math.abs((x / (width - 1)) * 2 - 1);
+      const lateral = 1 - smoothstep(spread * 0.55, spread, u);
+      const alpha = Math.round(255 * longitudinal * lateral * 0.82);
+      const i = (y * width + x) * 4;
+      pixels[i] = 255;
+      pixels[i + 1] = 255;
+      pixels[i + 2] = 255;
+      pixels[i + 3] = alpha;
+    }
+  }
+
+  const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Вызывается один раз при сборке пула трафика; один материал и один draw call. */
+export function initTrafficHeadlights(): void {
+  if (beams) return;
+
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  // Плоскость лежит на дороге; её локальная ось Y направлена вперёд (-Z).
+  geometry.rotateX(-Math.PI / 2);
+  beamMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffe8c8,
+    map: makeBeamTexture(),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  beams = new THREE.InstancedMesh(geometry, beamMaterial, MAX_INSTANCES);
+  beams.name = 'TrafficRoadHeadlightPool';
+  beams.count = 0;
+  beams.frustumCulled = false;
+  beams.castShadow = false;
+  beams.receiveShadow = false;
+  beams.renderOrder = 1;
+  G.scene.add(beams);
+}
+
+/** Вызывать после расстановки трафика в кадре. Выбирает только ближайшие видимые машины. */
+export function updateTrafficHeadlights(): void {
+  if (!beams || !beamMaterial) return;
+
+  const night = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
+  if (night < 0.08) {
+    beams.visible = false;
+    beams.count = 0;
+    beamMaterial.opacity = 0;
+    return;
+  }
+
+  let budget = G.graphics.preset === 'low' ? 2 : G.graphics.preset === 'medium' ? 4 : MAX_INSTANCES;
+  if (loadLevel <= 0) budget = Math.min(budget, 2);
+  else if (loadLevel < 1) budget = Math.min(budget, 3);
+
+  for (let i = 0; i < MAX_INSTANCES; i++) {
+    selected[i] = null;
+    distances[i] = Number.POSITIVE_INFINITY;
+  }
+
+  const focus = getRenderFocus();
+  const maxDistanceSq = MAX_DISTANCE * MAX_DISTANCE;
+  const pool = G.trafficPool;
+
+  for (let i = 0; i < pool.length; i++) {
+    const car = pool[i];
+    const root = car.model.root;
+    if (
+      !car.active ||
+      !root.visible ||
+      car.motoCrash ||
+      car.scooterCrash ||
+      car.rampAir ||
+      isKnockedOver(car.oncoming)
+    ) {
+      continue;
+    }
+
+    const dx = root.position.x - focus.x;
+    const dz = root.position.z - focus.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > maxDistanceSq || d2 >= distances[MAX_INSTANCES - 1]) continue;
+
+    let slot = MAX_INSTANCES - 1;
+    while (slot > 0 && d2 < distances[slot - 1]) {
+      distances[slot] = distances[slot - 1];
+      selected[slot] = selected[slot - 1];
+      slot--;
+    }
+    distances[slot] = d2;
+    selected[slot] = car;
+  }
+
+  let count = 0;
+  for (let i = 0; i < budget; i++) {
+    const car = selected[i];
+    if (!car) break;
+
+    const root = car.model.root;
+    const distance = Math.sqrt(distances[i]);
+    const distanceFade = 1 - smoothstep(75, MAX_DISTANCE, distance);
+    if (distanceFade <= 0.01) continue;
+
+    forward.set(0, 0, -1).applyQuaternion(root.quaternion).normalize();
+    up.set(0, 1, 0).applyQuaternion(root.quaternion).normalize();
+
+    const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
+    const width = twoWheel ? 2.4 : Math.max(3.6, Math.min(5.8, car.model.halfWidth * 2.2));
+    const length = twoWheel ? 15 : BEAM_LENGTH;
+
+    dummy.position
+      .copy(root.position)
+      .addScaledVector(forward, length * 0.5 + car.model.halfLength * 0.45)
+      .addScaledVector(up, 0.035);
+    dummy.quaternion.copy(root.quaternion);
+    dummy.scale.set(width, length, 1);
+    dummy.updateMatrix();
+
+    beams.setMatrixAt(count, dummy.matrix);
+    tint.setScalar(distanceFade);
+    beams.setColorAt(count, tint);
+    count++;
+  }
+
+  beams.count = count;
+  beams.visible = count > 0;
+  beams.instanceMatrix.needsUpdate = count > 0;
+  if (beams.instanceColor) beams.instanceColor.needsUpdate = count > 0;
+  beamMaterial.opacity = 0.3 * night;
+}
