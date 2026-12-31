@@ -78,11 +78,7 @@ export class SoftParticlesPass extends Pass {
     renderer.setRenderTarget(this.target);
     renderer.setClearColor(0x000000, 0);
     renderer.clear(true, true, true);
-    renderer.render(scene, camera);
-
-    // Every layer-2 particle shader samples the opaque scene depth, never its
-    // own transparent layer. This keeps the soft fade independent of draw order.
-    const depth = G.renderer.getRenderTarget() === this.target ? null : null;
+    // Bind the opaque depth before drawing any transparent particle.
     scene.traverse((object) => {
       if (!object.layers.isEnabled(2)) return;
       const materials = object instanceof THREE.Mesh || object instanceof THREE.Points
@@ -97,6 +93,7 @@ export class SoftParticlesPass extends Pass {
         if (uniforms.uResolution) uniforms.uResolution.value.set(this.target.width, this.target.height);
       }
     });
+    renderer.render(scene, camera);
 
     camera.layers.mask = previousLayerMask;
     renderer.setClearColor(this.clearColor, previousAlpha);
