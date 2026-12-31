@@ -34,7 +34,6 @@ import { HDRPlusPass } from './hdr.js';
 import { MotionBlurPass } from './motionBlur.js';
 import { SceneBuffers, markBikePixels } from './sceneBuffers.js';
 import { SharpenPass } from './sharpen.js';
-import { SoftParticlesPass } from './softParticles.js';
 import { updateSunRays } from './sunRays.js';
 import { detectWeakDevice, loadVisualSettings, visual } from './visual.js';
 
@@ -59,14 +58,12 @@ class PostFx {
   readonly hdrPlusPass = new HDRPlusPass();
   readonly sharpenPass = new SharpenPass();
   private readonly buffers = new SceneBuffers();
-  private readonly softParticlesPass = new SoftParticlesPass();
   private readonly bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.26, 0.55, 0.82);
   private readonly godRaysPass = new GodRaysPass();
   private readonly motionBlurPass = new MotionBlurPass();
   private readonly bodycamPass = new BodycamPass();
   private readonly fxaaPass = new FxaaPass();
   private readonly chain = new PassChain(this.buffers.scene, [
-    this.softParticlesPass,
     this.aoPass,
     this.brightnessPass,
     this.hdrPlusPass,
@@ -131,9 +128,6 @@ class PostFx {
   updatePasses(dt: number): void {
     const { postfx, bloom, fxaa } = G.graphics;
     updateSunRays(this.godRaysPass, dt, postfx);
-    this.softParticlesPass.enabled = G.scene.children.some(
-      (object) => object.visible && object.layers.isEnabled(2)
-    );
     this.updateMotionBlur(postfx);
     this.updateBodycam(dt, postfx);
     this.bloomPass.enabled = postfx && bloom && loadLevel >= 1;
