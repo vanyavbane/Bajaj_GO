@@ -260,10 +260,22 @@ function gatherChunks(here: { x: number; z: number }, now: number): void {
 
 /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас есть. */
 function refreshDecorInstances(now: number): void {
-  const list = [];
+  const list: Array<{
+    id: string;
+    instances: Map<string, number[]>;
+    dist: number;
+    revealAt: (view: number, time: number) => number;
+  }> = [];
   for (const [key, { decor, dist }] of chunks) {
     const instances = decor.content?.instances;
-    if (instances?.size) list.push({ id: `${key}#${decor.serial}`, instances, dist, revealAt: (view, time) => decor.revealAt(view, time) });
+    if (instances?.size) {
+      list.push({
+        id: `${key}#${decor.serial}`,
+        instances,
+        dist,
+        revealAt: (view, time) => decor.revealAt(view, time),
+      });
+    }
   }
   refreshInstances(list, now);
 }
