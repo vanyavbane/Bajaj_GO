@@ -146,7 +146,11 @@ export function initBackgroundWorld(): void {
       lift = 0
     ): boolean => {
       if (depth < CFG.MIN_DEPTH || depth > CFG.MAX_DEPTH || !rp.decorWild(s, side, depth)) return false;
-      const flank = rp.flank(s, side, depth, Math.max(1.2, Math.min(sx, sz) * 0.22));
+      // Берём описывающую окружность полного footprint: объект может быть повёрнут
+      // относительно дороги, поэтому проверка только короткой стороны пропускает
+      // выступающие на полотно углы широких зданий и горных массивов.
+      const footprintRadius = Math.hypot(sx, sz) * 0.5 + 2;
+      const flank = rp.flank(s, side, depth, footprintRadius, footprintRadius);
       if (!flank) return false;
       rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat), yaw);
       dummy.position.y += sy * 0.5 + lift;
