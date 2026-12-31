@@ -5,8 +5,9 @@
  * фар читает lighting.ts, дым — traffic/exhaust.ts.
  * ========================================================================= */
 import { selectedBike } from '../catalog.js';
+import { bikePaint } from '../engine/ride/vehicle.js';
 import type { BikeCustomization } from '../engine/save/schemas.js';
-import { playerTireMat, playerTreadMat } from '../models/playerMaterials.js';
+import { accentMat, playerTireMat, playerTreadMat, tankMat } from '../models/playerMaterials.js';
 import { G } from '../state.js';
 import { exhaustOption, headlightOption, smokeColorOption, tireOption } from './catalog.js';
 import { initPlayerStickers, playerStickers, syncStickerGroup } from './stickers3d.js';
@@ -85,6 +86,9 @@ function undress(): void {
 /** Вид выбранного мотоцикла — на модель игрока. */
 export function applyBikeCustomization(): void {
   const bike = selectedBike();
+  // Окраска общая для внешнего кузова и кокпита всех моделей игрока.
+  tankMat.color.setHex(bikePaint(bike, getBikeCustomization(bike.id)));
+  accentMat.color.setHex(bike.accent);
   if (canCustomizeBike(bike)) dressBike(bike.id, getBikeCustomization(bike.id));
   else undress();
 }
