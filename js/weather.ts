@@ -54,60 +54,15 @@ const state = weather;
 /* ---------- Voxel-капли: один InstancedMesh на весь дождь ---------- */
 const dropGeo = new THREE.BoxGeometry(0.05, 1.15, 0.05);
 dropGeo.rotateX(0.13); // наклон по ветру: он в мире один и тот же, куда бы ни повернула дорога
-const rainMat = new THREE.ShaderMaterial({
-  uniforms: {
-    uColor: { value: new THREE.Color(0xbfdcff) },
-    uOpacity: { value: 0.55 },
-    tDepth: { value: null },
-    uNear: { value: 0.1 },
-    uFar: { value: 560 },
-    uResolution: { value: new THREE.Vector2(1, 1) },
-    uSoftDistance: { value: 0.7 },
-  },
-  vertexShader: `
-    varying float vViewDepth;
-    #include <fog_pars_vertex>
-    void main() {
-      vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      vViewDepth = -mvPosition.z;
-      gl_Position = projectionMatrix * mvPosition;
-      #include <fog_vertex>
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 uColor;
-    uniform float uOpacity;
-    uniform sampler2D tDepth;
-    uniform float uNear;
-    uniform float uFar;
-    uniform vec2 uResolution;
-    uniform float uSoftDistance;
-    varying float vViewDepth;
-    #include <fog_pars_fragment>
-    float linearDepth(float depth01) {
-      return (uNear * uFar) / (uFar - (uFar - uNear) * depth01);
-    }
-    void main() {
-      vec2 uv = gl_FragCoord.xy / uResolution;
-      float sceneDepth = linearDepth(texture2D(tDepth, uv).x);
-      float softFade = clamp((sceneDepth - vViewDepth) / max(0.001, uSoftDistance), 0.0, 1.0);
-      float alpha = uOpacity * softFade;
-      if (alpha < 0.003) discard;
-      gl_FragColor = vec4(uColor, alpha);
-      #include <fog_fragment>
-      gl_FragColor.rgb *= alpha;
-    }
-  `,
+const rainMat = new THREE.MeshBasicMaterial({
+  color: 0xbfdcff,
   transparent: true,
-  premultipliedAlpha: true,
+  opacity: 0.55,
   depthWrite: false,
-  depthTest: false,
   fog: true,
-  toneMapped: false,
 });
 export const rainMesh = new THREE.InstancedMesh(dropGeo, rainMat, MAX_DROPS);
 rainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-rainMesh.layers.set(2);
 rainMesh.frustumCulled = false;
 rainMesh.castShadow = false;
 rainMesh.receiveShadow = false;
