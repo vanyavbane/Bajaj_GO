@@ -7,6 +7,7 @@
  * снимок окружения; после успешной сборки активный target атомарно меняется.
  * ========================================================================= */
 import * as THREE from 'three';
+import { beginEnvironmentBlend, finishEnvironmentBlend, updateEnvironmentBlend } from './iblBlend.js';
 import { G } from '../state.js';
 
 const ENV_REPAINT_S = 0.5;
@@ -71,7 +72,7 @@ function repaint(): void {
   stats.repaints += 1;
 }
 
-function buildPmrem(): void {
+function buildPmrem(now: number): void {
   try {
     if (!generator) {
       generator = new THREE.PMREMGenerator(G.renderer);
@@ -79,10 +80,12 @@ function buildPmrem(): void {
     }
     // Не перезаписываем текстуру, которую прямо сейчас читает сцена.
     // Два target создаются по требованию и затем переиспользуются по очереди.
+    const previous = activePmrem >= 0 ? (pmremTargets[activePmrem]?.texture ?? null) : null;
     const writeIndex = activePmrem === 0 ? 1 : 0;
     const target = generator.fromEquirectangular(equirect, pmremTargets[writeIndex]);
     pmremTargets[writeIndex] = target;
     activePmrem = writeIndex;
+    beginEnvironmentBlend(previous, target.texture, now);
     pmremKey = hold.painted;
     stats.pmremBuilds += 1;
     apply();
@@ -98,6 +101,7 @@ function apply(): void {
 }
 
 function flush(now = performance.now() / 1000, force = false): void {
+  updateEnvironmentBlend(now);
   // В режимах off и static (где Three.js кэширует equirect один раз) лишние 2D-перерисовки не нужны.
   if (mode !== 'pmrem') return;
   if (hold.key !== hold.painted && (force || now - lastRepaint >= ENV_REPAINT_S)) {
@@ -113,7 +117,7 @@ function flush(now = performance.now() / 1000, force = false): void {
   ) {
     lastPmrem = now;
     lastPmremFrame = frame;
-    buildPmrem();
+    buildPmrem(now);
   }
 }
 
@@ -136,11 +140,13 @@ export function setEnvironmentMode(next: string): void {
   if (want === mode && (want !== 'pmrem' || (activePmrem >= 0 && pmremTargets[activePmrem]))) return;
   mode = want;
   if (mode === 'pmrem') flush(performance.now() / 1000, true);
+  else finishEnvironmentBlend(activePmrem >= 0 ? (pmremTargets[activePmrem]?.texture ?? null) : null);
   apply();
 }
 
 /** Окружение сцены — ночное небо до первого кадра атмосферы. */
 export function initEnvironment(): void {
+  finishEnvironmentBlend(null);
   G.scene.environment = equirect;
   hold.top.set(0x121a30);
   hold.mid.set(0x1e2a44);
