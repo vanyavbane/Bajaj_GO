@@ -21,7 +21,9 @@ export default async function settings(t) {
     slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     await sleep(30);
     if (changed() === before) issues.push(`настройки: ползунок «${name}» ничего не меняет`);
-    slider.dispatchEvent(new KeyboardEvent('keydown', { key: key === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight', bubbles: true }));
+    slider.dispatchEvent(
+      new KeyboardEvent('keydown', { key: key === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight', bubbles: true })
+    );
     await sleep(20);
   };
 
