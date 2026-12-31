@@ -37,7 +37,7 @@ function addFragments(owner: THREE.Object3D, kind: 'portal' | 'overpass', impact
       if (i < 4) {
         x = i < 2 ? -10.3 : 10.3;
         y = 1.0 + (i % 2) * 2.8;
-        z = (i % 3 - 1) * 0.14;
+        z = ((i % 3) - 1) * 0.14;
       } else if (i < 8) {
         x = (i - 5.5) * 4.7;
         y = 7.3 + (i % 2) * 0.18;
@@ -50,7 +50,7 @@ function addFragments(owner: THREE.Object3D, kind: 'portal' | 'overpass', impact
     } else {
       x = ((i % 8) - 3.5) * 4.6;
       y = i < 12 ? 9.1 : 7.9;
-      z = i < 12 ? ((i % 3) - 1) * 3.2 : (i % 2 ? -5.2 : 5.2);
+      z = i < 12 ? ((i % 3) - 1) * 3.2 : i % 2 ? -5.2 : 5.2;
     }
     points.push(new THREE.Vector3(x, y, z));
   }
@@ -78,7 +78,11 @@ function addFragments(owner: THREE.Object3D, kind: 'portal' | 'overpass', impact
     G.scene.add(mesh);
     debris.push({
       mesh,
-      velocity: new THREE.Vector3((dx / length) * strength + Math.sin(i * 7.1) * 1.8, 2.2 + (i % 4) * 1.15, (dz / length) * strength + Math.cos(i * 4.3) * 1.8),
+      velocity: new THREE.Vector3(
+        (dx / length) * strength + Math.sin(i * 7.1) * 1.8,
+        2.2 + (i % 4) * 1.15,
+        (dz / length) * strength + Math.cos(i * 4.3) * 1.8
+      ),
       spin: new THREE.Vector3(1.5 + (i % 3), 0.8 + (i % 5) * 0.35, 1.1 + (i % 4) * 0.4),
       age: 0,
       life: DEBRIS_LIFE_S,
@@ -130,7 +134,11 @@ export function checkAirborneStructureContact(): boolean {
     owner.updateMatrixWorld(true);
     _local.copy(_world);
     owner.worldToLocal(_local);
-    const support = [-14.2, -10.3, 10.3, 14.2].some((x) => Math.abs(_local.x - x) < 1.45) && _local.y > 0.1 && _local.y < 9.0 && Math.abs(_local.z) < 1.9;
+    const support =
+      [-14.2, -10.3, 10.3, 14.2].some((x) => Math.abs(_local.x - x) < 1.45) &&
+      _local.y > 0.1 &&
+      _local.y < 9.0 &&
+      Math.abs(_local.z) < 1.9;
     const deck = Math.abs(_local.x) < 22.2 && _local.y > 7.45 && _local.y < 12.3 && Math.abs(_local.z) < 6.4;
     if (!support && !deck) continue;
     return breakStructure(owner, 'overpass', _world);
