@@ -21,8 +21,6 @@ import {
 } from './models/cockpit/bikes.js';
 import { buildCockpits } from './models/cockpit/index.js';
 import { getBikeTuningRecord, selectedBike } from './catalog.js';
-import { bikePaint } from './engine/ride/vehicle.js';
-import { getBikeCustomization } from './customization/store.js';
 import { accentMat, initPlayerMaterials, tankMat } from './models/playerMaterials.js';
 
 export let yuraUnderGlowLight: THREE.PointLight;
@@ -66,7 +64,7 @@ export function initBike(): void {
 export function dressPlayerVehicle(bike: BikeStats = selectedBike()): void {
   // Кузов и кокпит используют общий материал: красим его при каждом выборе техники.
   // Иначе все версии остаются в базовом светло-сером цвете tankMat.
-  tankMat.color.setHex(bikePaint(bike, getBikeCustomization(bike.id)));
+  tankMat.color.setHex(bike.color);
   accentMat.color.setHex(bike.accent);
   const isWalker = isWalkerBike(bike);
   for (const light of bikeSpotLights) light.visible = !isWalker;
