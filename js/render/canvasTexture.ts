@@ -22,7 +22,8 @@ export function createCanvasTexture(
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = G.renderer?.capabilities?.getMaxAnisotropy?.() ?? 1;
+  tex.anisotropy = Math.min(8, maxAniso);
   if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
   if (repeatX !== 1 || repeatY !== 1) {
     tex.wrapS = THREE.RepeatWrapping;

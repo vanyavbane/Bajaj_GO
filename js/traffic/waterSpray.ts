@@ -61,9 +61,10 @@ function makeSprayTexture(): THREE.CanvasTexture {
   );
 }
 
-const material = new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: makeSprayTexture() }, uPixelScale: { value: 800 } },
-  vertexShader: `
+function createSprayMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: makeSprayTexture() }, uPixelScale: { value: 800 } },
+    vertexShader: `
     attribute float aSize;
     attribute float aOpacity;
     uniform float uPixelScale;
@@ -75,7 +76,7 @@ const material = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * mv;
     }
   `,
-  fragmentShader: `
+    fragmentShader: `
     uniform sampler2D uMap;
     varying float vOpacity;
     void main() {
@@ -85,17 +86,16 @@ const material = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }
   `,
-  transparent: true,
-  depthWrite: false,
-  depthTest: true,
-  blending: THREE.NormalBlending,
-  toneMapped: false,
-});
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.NormalBlending,
+    toneMapped: false,
+  });
+}
 
-const points = new THREE.Points(geometry, material);
-points.frustumCulled = false;
-points.renderOrder = 3;
-points.visible = false;
+let material: THREE.ShaderMaterial | null = null;
+let points: THREE.Points | null = null;
 let initialized = false;
 let cursor = 0;
 const timers = new WeakMap<TrafficCar, number>();
@@ -105,7 +105,12 @@ const _back = new THREE.Vector3();
 const _side = new THREE.Vector3();
 
 function ensureSystem(): void {
-  if (initialized || !G.scene) return;
+  if (initialized || !G.scene || !G.renderer) return;
+  material = createSprayMaterial();
+  points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.renderOrder = 3;
+  points.visible = false;
   G.scene.add(points);
   for (let i = 0; i < MAX_PARTICLES; i++) {
     particles.push({
@@ -231,14 +236,14 @@ function writeAttributes(): number {
     geometry.attributes.aSize.needsUpdate = true;
     geometry.attributes.aOpacity.needsUpdate = true;
   }
-  points.visible = live > 0;
+  if (points) points.visible = live > 0;
   return live;
 }
 
 /** Влажная дорога + скорость + близость к игроку — обязательные условия эффекта. */
 export function updateTrafficWaterSpray(dt: number): void {
   ensureSystem();
-  if (!initialized) return;
+  if (!initialized || !material) return;
 
   const renderer = G.renderer;
   const camera = G.camera;
