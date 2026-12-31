@@ -59,7 +59,7 @@ export function renderSettings(origin: SettingsOrigin, tab: SettingsTab = 'graph
         >
           <TabsList>
             {tabItems.map(([id, label]) => (
-              <TabsTrigger key={id} value={id}>
+              <TabsTrigger key={id} value={id} data-smoke-tab={id}>
                 {label}
               </TabsTrigger>
             ))}
