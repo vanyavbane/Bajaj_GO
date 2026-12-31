@@ -37,6 +37,7 @@ import { guardPosts, guardRail } from './guard.js';
 import { brokenLines, solidLines } from './lines.js';
 import { chunkMats } from './materials.js';
 import { above, Strips } from './ribbon.js';
+import { terrainDisplacement, terrainMask } from './displacement.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
@@ -44,6 +45,7 @@ const ROW_M = 2;
 const EMBANKMENT = biomeIndexOf('embankment');
 const FIELD = biomeIndexOf('field');
 const FOREST = biomeIndexOf('forest');
+const MOUNTAIN = biomeIndexOf('mountain');
 
 /** Одна сторона дороги в одном ряду. */
 interface Verge {
@@ -85,7 +87,16 @@ function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge):
   const slope = flat
     ? levelled(natural, road.pose(s).y, half + free)
     : foldSlope(natural, foldOf(road, s, side, natural));
-  const [lip, berm, far] = slope.map(({ lat, y }) => above(road, s, side * lat, y));
+  const field = mixWeight(mix, FIELD);
+  const forest = mixWeight(mix, FOREST);
+  const mountain = mixWeight(mix, MOUNTAIN);
+  const city = cityWeightOf(mix);
+  const amplitude = 0.025 + field * 0.055 + forest * 0.1 + mountain * 0.18 + city * 0.02 + quay * 0.025;
+  const [lip, berm, far] = slope.map(({ lat, y }) => {
+    const point = above(road, s, side * lat, y);
+    point.y += terrainDisplacement(point.x, point.z, amplitude) * terrainMask(lat, slope);
+    return point;
+  });
   // На полях — открытый грунт, в лесу — лесная подстилка, в остальных биомах — трава.
   const groundMat =
     mixWeight(mix, FIELD) > 0.55 ? G.M.dirt : mixWeight(mix, FOREST) > 0.55 ? G.M.forestGround : G.M.grass;

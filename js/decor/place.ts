@@ -20,9 +20,13 @@ import { decorBand, decorBehindHouses, decorClosed, decorFree, fitDecor, spotsOv
 import { placeOnNetwork } from '../road.js';
 import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
+import { terrainDisplacement, terrainMask } from '../roadSurface/displacement.js';
 
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
+const FIELD = biomeIndexOf('field');
+const FOREST = biomeIndexOf('forest');
+const MOUNTAIN = biomeIndexOf('mountain');
 
 /** Между кромками шоссе и съезда уже этого — островок: фонари шоссе туда не ставятся, м. */
 const LAMP_ISLAND_M = 14;
@@ -229,11 +233,20 @@ export function roadPlace(road: Road) {
     ground(s: number, lat: number): number {
       if (road.bridgeWeight(s) > 0) return 0;
       const side = lat >= 0 ? 1 : -1;
-      const height = slopeHeight(Math.abs(lat), slopeAt(s, side));
-      if (height >= 0 && !net.inJunction(road, s, JUNCTION_FLAT_M)) return height;
+      const slope = slopeAt(s, side);
+      const height = slopeHeight(Math.abs(lat), slope);
       const p = road.embed(s, lat);
+      const here = mix(s);
+      const field = mixWeight(here, FIELD);
+      const forest = mixWeight(here, FOREST);
+      const mountain = mixWeight(here, MOUNTAIN);
+      const cityWeight = cityWeightOf(here);
+      const quay = side > 0 ? quayWeight(embankment(s)) : 0;
+      const amplitude = 0.025 + field * 0.055 + forest * 0.1 + mountain * 0.18 + cityWeight * 0.02 + quay * 0.025;
+      const displaced = height + terrainDisplacement(p.x, p.z, amplitude) * terrainMask(Math.abs(lat), slope);
+      if (displaced >= 0 && !net.inJunction(road, s, JUNCTION_FLAT_M)) return displaced;
       const flat = onSquare(p.x, p.z);
-      return flat == null ? height : Math.max(height, flat - road.pose(s).y);
+      return flat == null ? displaced : Math.max(displaced, flat - road.pose(s).y);
     },
 
     /** Объект сбоку от дороги: нос вдоль курса, тангаж по уклону. */
