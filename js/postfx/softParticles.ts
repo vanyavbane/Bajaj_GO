@@ -58,11 +58,11 @@ export class SoftParticlesPass extends Pass {
     this.target.texture.name = 'BajajSoftParticles';
   }
 
-  setSize(width: number, height: number): void {
+  override setSize(width: number, height: number): void {
     this.target.setSize(Math.max(1, width), Math.max(1, height));
   }
 
-  render(
+  override render(
     renderer: THREE.WebGLRenderer,
     writeBuffer: THREE.WebGLRenderTarget,
     readBuffer: THREE.WebGLRenderTarget
@@ -74,37 +74,50 @@ export class SoftParticlesPass extends Pass {
     renderer.getClearColor(this.clearColor);
     const previousAlpha = renderer.getClearAlpha();
 
-    // Only objects explicitly assigned to layer 2 enter this pass.
-    camera.layers.set(2);
-    renderer.autoClear = false;
-    renderer.setRenderTarget(this.target);
-    renderer.setClearColor(0x000000, 0);
-    renderer.clear(true, true, true);
-    // Bind the opaque depth before drawing any transparent particle.
-    scene.traverse((object) => {
-      if (!object.layers.isEnabled(2)) return;
-      const materials = object instanceof THREE.Mesh || object instanceof THREE.Points
-        ? (Array.isArray(object.material) ? object.material : [object.material])
-        : [];
-      for (const candidate of materials) {
-        if (!(candidate instanceof THREE.ShaderMaterial)) continue;
-        const uniforms = candidate.uniforms;
-        if (uniforms.tDepth) uniforms.tDepth.value = readBuffer.depthTexture;
-        if (uniforms.uNear) uniforms.uNear.value = camera.near;
-        if (uniforms.uFar) uniforms.uFar.value = camera.far;
-        if (uniforms.uResolution) uniforms.uResolution.value.set(this.target.width, this.target.height);
-      }
-    });
-    renderer.render(scene, camera);
+    try {
+      // Only objects explicitly assigned to layer 2 enter this pass.
+      camera.layers.set(2);
+      renderer.autoClear = false;
+      renderer.setRenderTarget(this.target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, true, true);
 
-    camera.layers.mask = previousLayerMask;
-    renderer.setClearColor(this.clearColor, previousAlpha);
-    renderer.autoClear = previousAutoClear;
+      // Bind the opaque depth before drawing any transparent particle.
+      scene.traverse((object) => {
+        if (!object.layers.isEnabled(2)) return;
+        const materials =
+          object instanceof THREE.Mesh || object instanceof THREE.Points
+            ? Array.isArray(object.material)
+              ? object.material
+              : [object.material]
+            : [];
+        for (const candidate of materials) {
+          if (!(candidate instanceof THREE.ShaderMaterial)) continue;
+          const uniforms = candidate.uniforms;
+          if (uniforms.tDepth) uniforms.tDepth.value = readBuffer.depthTexture;
+          if (uniforms.uNear) uniforms.uNear.value = camera.near;
+          if (uniforms.uFar) uniforms.uFar.value = camera.far;
+          if (uniforms.uResolution) {
+            uniforms.uResolution.value.set(this.target.width, this.target.height);
+          }
+        }
+      });
+      renderer.render(scene, camera);
+    } finally {
+      // Restore global renderer state even if a particle shader/render fails.
+      camera.layers.mask = previousLayerMask;
+      renderer.setClearColor(this.clearColor, previousAlpha);
+      renderer.autoClear = previousAutoClear;
+      renderer.setRenderTarget(previousTarget);
+    }
 
     this.material.uniforms.tDiffuse.value = readBuffer.texture;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-    this.quad.render(renderer);
-    renderer.setRenderTarget(previousTarget);
+    try {
+      renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+      this.quad.render(renderer);
+    } finally {
+      renderer.setRenderTarget(previousTarget);
+    }
   }
 
   override dispose(): void {
