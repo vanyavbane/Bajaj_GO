@@ -19,8 +19,6 @@ import { bx, cl } from './kit.js';
 import {
   BARS_Z,
   ENGINE_SHIFT_Z,
-  WHEEL_STYLES,
-  type BikeSpec,
   buildBars,
   buildEngine,
   buildFork,
@@ -30,6 +28,7 @@ import {
   buildSeatTail,
   buildWheelStyle,
 } from './parts.js';
+import { type BikeSpec, WHEEL_STYLES } from './types.js';
 import { buildSideFairing, buildTank } from './body.js';
 import { BIKE_SPECS } from './specs.js';
 import { seatOnBike } from './seat.js';

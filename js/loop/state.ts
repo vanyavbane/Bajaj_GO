@@ -31,6 +31,14 @@ export interface MotionState {
   settleS: number;
   /** Куда дует ветер в этом заезде, рад (engine/world/wind.ts). */
   windBase: number;
+  /** Телеметрия распердола («пихания мотика») для камеры, позы и звука. */
+  overdriveBoost: number;
+  overdriveTuck: number;
+  overdriveRock: number;
+  overdriveStrain: number;
+  overdriveShimmy: number;
+  /** Окно после мягкого приземления для бонусного памп-толчка, с. */
+  justLandedS: number;
   /** Физический контакт с миром (биом, уклон, обочина, ветер, влажность). */
   worldContact?: WorldContact;
 }
@@ -48,6 +56,12 @@ const REST: Readonly<MotionState> = {
   load: 1,
   settleS: 0,
   windBase: 0,
+  overdriveBoost: 0,
+  overdriveTuck: 0,
+  overdriveRock: 0,
+  overdriveStrain: 0,
+  overdriveShimmy: 0,
+  justLandedS: 0,
 };
 
 export const motion: MotionState = { ...REST };

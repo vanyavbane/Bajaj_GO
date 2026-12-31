@@ -1,87 +1,17 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
-import {
-  AXLE_Y,
-  type BarsKind,
-  type BikeFrame,
-  ENGINE_FRONT_Z,
-  HEAD_Y,
-  barsZ,
-  forkZ,
-} from '../../engine/ride/bikeFrame.js';
+import { AXLE_Y, type BikeFrame, ENGINE_FRONT_Z, HEAD_Y, barsZ, forkZ } from '../../engine/ride/bikeFrame.js';
 import { SIDES, type Yz, beam, profile, tube } from '../shapes.js';
 import { buildHeadlight } from './body.js';
 import { arcFender, bx, cl, torus } from './kit.js';
 import { plateFor } from '../plate.js';
 import { accentMat, tailLightBrakeMat, tankMat } from '../playerMaterials.js';
+import type { BikeSpec, WheelStyleOpts } from './types.js';
 
 /**
  * Рама, мотор, вилка, бак, сиденье и руль одной версии. Всё, что крепится к
  * осям и колонке, строится от BikeFrame: своих координат колёс здесь нет.
  */
-
-export interface WheelStyleOpts {
-  spokes?: number;
-  spokeW?: number;
-  spokeD?: number;
-  spokeMat?: THREE.Material;
-  whitewall?: boolean;
-  disc?: boolean;
-  perf?: boolean;
-  drum?: boolean;
-}
-
-/** Стили колёс: спицы у Boxer, литые у Pulsar и Dominar, круизерные у Avenger. */
-export const WHEEL_STYLES = {
-  spokedDrum: { spokes: 6, spokeW: 0.032, spokeD: 0.045, drum: true },
-  spokedDisc: { spokes: 6, spokeW: 0.032, spokeD: 0.045, disc: true, drum: true },
-  alloy5: { spokes: 5, spokeW: 0.055, spokeD: 0.12, disc: true },
-  alloyPerf: { spokes: 5, spokeW: 0.058, spokeD: 0.13, disc: true, perf: true },
-  cruiser5: { spokes: 5, spokeW: 0.075, spokeD: 0.15, disc: true, perf: true, whitewall: true },
-} satisfies Record<string, WheelStyleOpts>;
-
-export type TankKind = 'plain' | 'clinch' | 'muscular' | 'sport' | 'teardrop';
-
-export interface BikeSpec {
-  id?: string;
-  family: import('../../game-state.js').BikeVariant;
-  style: keyof typeof WHEEL_STYLES;
-  tank: { kind: TankKind; w: number; h: number };
-  headlight: 'round' | 'square' | 'cruiser' | 'wolf' | 'projector' | 'led' | 'twin';
-  seat: { kind: 'flat' | 'step' | 'cruiser'; leather?: boolean; stripe?: boolean };
-  tail: 'flat' | 'long' | 'sharp' | 'x';
-  bars: BarsKind;
-  /**
-   * Выхлоп: `long` — труба вдоль колеса, `belly` — под мотором с коротким концом,
-   * `stub` — короткая бочка, `twin` — задранная бочка с двумя концами.
-   */
-  exhaust: 'long' | 'belly' | 'stub' | 'twin';
-  dualExhaust?: boolean;
-  darkExhaust?: boolean;
-  /** Один амортизатор под седлом вместо двух по бокам. */
-  mono?: boolean;
-  goldShocks?: boolean;
-  /** Толстые верхние трубы вилки: золотые или чёрные. */
-  usdFork?: 'gold' | 'dark';
-  darkFork?: boolean;
-  forkGaiters?: boolean;
-  fenderKind?: 'plain' | 'accent' | 'cruiser';
-  caliperGold?: boolean;
-  liquid?: boolean;
-  fins?: number;
-  radiator?: boolean;
-  oilCooler?: boolean;
-  sideVents?: boolean;
-  chainGuard?: boolean;
-  /** Поддон под мотором, дуги перед ним, багажник за седлом. */
-  bellyPan?: boolean;
-  crashBars?: boolean;
-  carrier?: boolean;
-  windscreen?: boolean;
-  spoiler?: boolean;
-  roundDash?: boolean;
-  twinGauges?: boolean;
-}
 
 function radial(count: number, r: number, fn: (a: number, y: number, z: number) => void, phase = 0): void {
   for (let i = 0; i < count; i++) {

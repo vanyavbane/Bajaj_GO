@@ -1,20 +1,20 @@
 import * as THREE from 'three';
-import { bikeSpotLights } from './bike.js';
-import { type PlayerHeadlight, playerHeadlight } from './customization/apply.js';
-import { mkadGlassMat, mkadLightMat } from './decor/scenery.js';
-import { shadowHalfWidth } from './engine/graphics/quality.js';
-import { smoothstep } from './engine/math.js';
-import { highBeamOn } from './highbeam.js';
-import { motion } from './loop/state.js';
-import { tailLightBrakeMat } from './models/playerMaterials.js';
-import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from './models/vehicles/kit.js';
-import { getRenderFocus } from './render/focus.js';
-import { shadowQuality } from './render/graphicsState.js';
-import { updateVolumetricBeams } from './render/volumetricBeams.js';
-import { playerInTunnel } from './roads/roof.js';
-import { lampHeadMat, windowLitMat } from './roadside/models.js';
+import { bikeSpotLights } from '../bike.js';
+import { type PlayerHeadlight, playerHeadlight } from '../customization/apply.js';
+import { mkadGlassMat, mkadLightMat } from '../decor/scenery.js';
+import { shadowHalfWidth } from '../engine/graphics/quality.js';
+import { smoothstep } from '../engine/math.js';
+import { highBeamOn } from '../highbeam.js';
+import { motion } from '../loop/state.js';
+import { tailLightBrakeMat } from '../models/playerMaterials.js';
+import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from '../models/vehicles/kit.js';
+import { getRenderFocus } from '../render/focus.js';
+import { shadowQuality } from '../render/graphicsState.js';
+import { updateVolumetricBeams } from '../render/volumetricBeams.js';
+import { playerInTunnel } from '../roads/roof.js';
+import { lampHeadMat, windowLitMat } from '../roadside/models.js';
 import { moonBody, setNightGlowLevel, sunBody, sunLight } from './sky.js';
-import { G } from './state.js';
+import { G } from '../state.js';
 import { weather } from './weather.js';
 
 /* =========================================================================

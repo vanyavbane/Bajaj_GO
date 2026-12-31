@@ -113,9 +113,9 @@ export function meetBike(
   } else if (kind === 'near') {
     car.nearMissAwarded = true;
     say(car, 'close');
-    playSfx('near_miss');
     const combo = extendCombo();
     const pts = nearMissPoints(combo, G.roads.directionAt(G.playerS, G.laneOffset));
+    playSfx('near_miss', { rate: sfxRate(combo) * (oncoming ? 1.12 : 1) });
     G.score += pts;
     // Одна плашка на всю серию: «×5» растёт на месте, а не копится стопкой.
     pushEvent({

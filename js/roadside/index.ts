@@ -17,12 +17,12 @@ import { G } from '../state.js';
 import { buildRoadsideModels } from './models.js';
 import { buildRoadsideSlots, roadsideSlots } from './slots.js';
 import { buildRoadsideTextures } from './textures.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 import { activeLampBudget } from '../render/graphicsState.js';
-import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../sky.js';
+import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../environment/sky.js';
 import { AdManager } from '../ads/index.js';
 import { getRenderFocus } from '../render/focus.js';
-import { clearStructureDebris } from '../structure-destruction.js';
+import { clearStructureDebris } from '../structures/destruction.js';
 
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;

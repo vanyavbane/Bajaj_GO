@@ -5,7 +5,18 @@
  * (плитки навигации, панель утилит, прогресс-чипы, карточка байка, выбор
  * руки) вынесены в js/ui/mainMenuParts.tsx.
  * ========================================================================= */
-import { ChevronRight, Film, Play, RotateCcw, Shirt, SlidersHorizontal, Trophy, Wallet, Wrench } from 'lucide-react';
+import {
+  ChevronRight,
+  Film,
+  Play,
+  RotateCcw,
+  Shirt,
+  SlidersHorizontal,
+  Snowflake,
+  Trophy,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { resetAmbulance } from '../ambulance/index.js';
@@ -23,9 +34,11 @@ import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
+import { canClaimNewYearBonus, countUniqueNewYear, NEW_YEAR_TREATS } from '../engine/world/newYear.js';
 import { formatBuildDate, t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
 import { getBikeMileage } from '../mileage.js';
+import { getNewYearBag } from '../newYear/store.js';
 import { openAchievements } from '../playerStats.js';
 import { graphicsLabel } from '../render/graphicsLabel.js';
 import { hasReplay } from '../replay/record.js';
@@ -34,11 +47,12 @@ import { listSavedReplays, onReplayStoreChange } from '../replay/store.js';
 import { getSeasonPass } from '../seasonPass.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
-import { resetWeather } from '../weather.js';
+import { resetWeather } from '../environment/weather.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { renderGarage } from './garage.js';
 import { HandednessPrompt, HubBikeCard, HubProgressButtons, HubUtilityBar, NavTile } from './mainMenuParts.js';
 import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
+import { renderNewYearScreen } from './newYearScreen.js';
 import { timeToMidnight } from './quests.js';
 import { openReplay } from './replayScreen.js';
 import { startGame } from './run.js';
@@ -71,6 +85,9 @@ function MainMenuView() {
   const builtAt = buildStamp();
   const hand = getHandedness();
   const showHandPrompt = !hasHandednessChoice();
+  const nyBag = getNewYearBag();
+  const nyUnique = countUniqueNewYear(nyBag);
+  const nyCanClaim = canClaimNewYearBonus(nyBag);
 
   const questTitle = `${t('questsToday')}: ${questsDone}/3 · ${t('questsStreak')}: ${quests.streak} · ${timeToMidnight()}`;
   const seasonTitle = `${t('seasonPass')} ${season.level}/${SEASON_PASS_LEVELS} — ${t('seasonTooltip')}`;
@@ -78,7 +95,30 @@ function MainMenuView() {
   const shortTimer = timeToMidnight().slice(0, 5);
 
   return (
-    <div className="box-border flex h-full w-full flex-col justify-between gap-3 overflow-y-auto bg-gradient-to-t from-background/90 via-background/20 to-background/60 px-3.5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground sm:gap-4 sm:bg-gradient-to-r sm:from-background/80 sm:via-background/25 sm:to-transparent sm:p-6">
+    <div className="box-border relative flex h-full w-full flex-col justify-between gap-3 overflow-y-auto bg-gradient-to-t from-background/90 via-background/20 to-background/60 px-3.5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground sm:gap-4 sm:bg-gradient-to-r sm:from-background/80 sm:via-background/25 sm:to-transparent sm:p-6">
+      {nyBag.enabled ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 flex justify-around px-4 pt-1 opacity-85"
+        >
+          {(
+            [
+              ['g1', 'bg-amber-300', 0.95],
+              ['g2', 'bg-rose-400', 0.72],
+              ['g3', 'bg-sky-300', 0.95],
+              ['g4', 'bg-emerald-400', 0.72],
+              ['g5', 'bg-amber-200', 0.95],
+              ['g6', 'bg-rose-300', 0.72],
+              ['g7', 'bg-sky-300', 0.95],
+              ['g8', 'bg-amber-300', 0.72],
+              ['g9', 'bg-emerald-300', 0.95],
+              ['g10', 'bg-rose-400', 0.72],
+            ] as const
+          ).map(([id, cls, op]) => (
+            <span key={id} className={`size-2 rounded-full shadow-sm ${cls}`} style={{ opacity: op }} />
+          ))}
+        </div>
+      ) : null}
       <header className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-1.5">
@@ -99,6 +139,22 @@ function MainMenuView() {
               {rubles(G.bankPoints)}
             </strong>
           </div>
+
+          <Button
+            id="mm-newyear"
+            variant="outline"
+            size="sm"
+            title={t('nyEventTitle')}
+            onClick={() => renderNewYearScreen(renderMainMenu)}
+            className="h-9 gap-1.5 border-amber-400/40 bg-card/88 px-2.5 text-xs backdrop-blur-xl hover:border-amber-300/70"
+          >
+            <Snowflake className="size-3.5 text-sky-300" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('nyMenuBtn')}</span>
+            <span className="font-mono font-semibold tabular-nums text-amber-300">
+              {nyUnique}/{NEW_YEAR_TREATS.length}
+            </span>
+            {nyCanClaim ? <span className="size-2 rounded-full bg-amber-300" aria-hidden="true" /> : null}
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">

@@ -11,7 +11,7 @@ import { worldMeters } from '../engine/ride/bike.js';
 import { jumpLaunchVy, rampPitch, rampUnderBike, stepJump } from '../engine/ride/jump.js';
 import { defaultRunOffset } from '../engine/road/lanes.js';
 import { G } from '../state.js';
-import { rampsPool } from '../structures.js';
+import { rampsPool } from '../structures/index.js';
 import { spinOwnWheels } from './pose.js';
 
 // Меню едет медленнее всех попутных полос (минимум 50–55 км/ч в биомах),

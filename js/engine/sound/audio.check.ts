@@ -6,31 +6,40 @@ import { assert, assertNear, log } from '../check.ts';
 import {
   AUDIO_BUS_KEYS,
   AUDIO_FILES,
+  type AudioSettings,
+  type AudioStorage,
+  allowSfx,
+  clampPlaybackRate,
+  clampSfxVolume,
   DEFAULT_AUDIO_SETTINGS,
   ENGINE_IDS,
   ENGINE_RATE_MAX,
   ENGINE_RATE_MIN,
   ENGINE_VOICES,
-  LEGACY_MUTED_KEY,
-  SFX_KEYS,
-  SOUND_ON_KEY,
-  VOLUME_STORAGE_PREFIX,
-  allowSfx,
   engineGain,
   engineRate,
   isNightish,
+  LEGACY_MUTED_KEY,
+  overdriveEngineRate,
   parseSoundOn,
   rainSoundGain,
   readAudioSettings,
+  SFX_KEYS,
+  SFX_TONES,
+  SOUND_ON_KEY,
+  sanitizeToneParams,
   saveAudioSettings,
   settingsToStorage,
+  sfxBusOf,
   sfxRate,
+  shoulderRumbleGain,
+  skidAudioTarget,
   thunderDelay,
   thunderFile,
   thunderRate,
+  tunnelWindGain,
+  VOLUME_STORAGE_PREFIX,
   windGain,
-  type AudioSettings,
-  type AudioStorage,
 } from './audio.ts';
 
 /* ---------- Настройки ---------- */
@@ -100,7 +109,18 @@ for (const id of ENGINE_IDS) {
 assert(ENGINE_VOICES.qute_yura.electricHz === 720, 'электрический слой Qute Юры задан');
 for (const key of SFX_KEYS) {
   assert(AUDIO_FILES[`sfx:${key}`] === `sounds/sfx/${key}.mp3`, `файл SFX ${key}`);
+  const tones = SFX_TONES[key];
+  assert(Array.isArray(tones) && tones.length > 0, `процедурный фолбэк задан для SFX ${key}`);
+  for (const tone of tones) {
+    const safe = sanitizeToneParams(tone, 1);
+    assert(
+      Number.isFinite(safe.freq) && safe.freq >= 20 && safe.freq <= 18000 && safe.dur >= 0.01 && safe.level >= 0.0002,
+      `валидные параметры тона для ${key}`
+    );
+  }
 }
+assert(sfxBusOf('click') === 'ui', 'клик интерфейса идёт в шину ui');
+assert(sfxBusOf('crash') === 'sfx' && sfxBusOf('near_miss') === 'sfx', 'игровые SFX идут в шину sfx');
 for (const key of ['city_day', 'city_night', 'wind_high_speed'] as const) {
   assert(AUDIO_FILES[`ambient:${key}`] === `sounds/ambient/${key}.mp3`, `файл окружения ${key}`);
 }
@@ -152,5 +172,49 @@ assert(allowSfx('near_miss', 1100, last), 'после 90 мс пролёт сн�
 assert(allowSfx('click', 1100, last), 'другой тип звука не зависит от предыдущего');
 assert(!allowSfx('click', 1105, last), 'клики не сливаются в кашу');
 assert(allowSfx('jump_overfly', 2000, last), 'перелёт не блокируется кликом');
+assert(allowSfx('gear_shift', 3000, last) && !allowSfx('gear_shift', 3050, last), 'переключение передач не дребезжит');
+assert(allowSfx('gear_shift', 3160, last), 'после 140 мс переключение снова звучит');
+
+/* ---------- Безопасность параметров, тоннель, занос и обочина ---------- */
+
+assertNear(clampPlaybackRate(Number.NaN, 1), 1, 'NaN rate → 1');
+assertNear(clampPlaybackRate(10, 1), 2, 'слишком высокий rate обрезается до 2');
+assertNear(clampPlaybackRate(0.05, 0.5), 0.25, 'слишком низкий rate обрезается до 0.25');
+assertNear(clampSfxVolume(-5), 0, 'отрицательная громкость → 0');
+assertNear(clampSfxVolume(99), 2, 'слишком высокая громкость → 2');
+assertNear(clampSfxVolume(Number.NaN), 1, 'NaN volume → 1');
+
+const badTone = sanitizeToneParams(
+  { freq: Number.NaN, sweepTo: -50, dur: 0, level: -1, delay: -2, filterFrom: 99999, filterTo: Number.NaN },
+  0.1
+);
+assert(
+  badTone.freq >= 20 &&
+    badTone.freq <= 18000 &&
+    badTone.sweepTo === 0 &&
+    badTone.dur >= 0.01 &&
+    badTone.level >= 0.0002 &&
+    badTone.delay === 0 &&
+    badTone.filterFrom <= 18000 &&
+    badTone.filterTo === 0,
+  'sanitizeToneParams защищает WebAudio от битых/экстремальных параметров'
+);
+
+assert(tunnelWindGain(180, 1) < windGain(180) * 0.5, 'в тоннеле ветер заметно тише');
+assertNear(tunnelWindGain(180, 0), windGain(180), 'снаружи тоннеля ветер штатный');
+assert(
+  overdriveEngineRate(1, true, 1, 1) > overdriveEngineRate(1, true, 0, 0) * 1.18,
+  'распердол и толчок повышают тон мотора'
+);
+
+const drySkid = skidAudioTarget(0.7, 90, false, 0);
+const wetSkid = skidAudioTarget(0.7, 90, false, 1);
+const airSkid = skidAudioTarget(0.9, 140, true, 0);
+assert(drySkid.gain > 0.05 && wetSkid.gain > 0 && wetSkid.freqHz < drySkid.freqHz, 'мокрый занос мягче и ниже сухого');
+assert(airSkid.gain === 0 && skidAudioTarget(0.1, 120, false, 0).gain === 0, 'без заноса и в полёте шины молчат');
+
+assert(shoulderRumbleGain(true, 90, false) > 0.05, 'обочина на скорости гудит');
+assert(shoulderRumbleGain(false, 90, false) === 0, 'на асфальте гула обочины нет');
+assert(shoulderRumbleGain(true, 90, true) === 0, 'в полёте обочина не гудит');
 
 log('audio.check: ok');

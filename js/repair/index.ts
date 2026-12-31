@@ -19,7 +19,7 @@ import { t } from '../i18n/index.js';
 import { lodDistanceTo } from '../render/focus.js';
 import { trackAnchor } from '../roads/anchor.js';
 import { G } from '../state.js';
-import { megaStructures, rampsPool } from '../structures.js';
+import { megaStructures, rampsPool } from '../structures/index.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { repairModel } from './site.js';
 import { repair } from './state.js';

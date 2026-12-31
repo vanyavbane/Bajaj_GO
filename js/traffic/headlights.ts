@@ -11,9 +11,9 @@ import { createCanvasTexture } from '../render/canvasTexture.js';
 import { getRenderFocus } from '../render/focus.js';
 import { loadLevel } from '../render/graphicsState.js';
 import { playerInTunnel } from '../roads/roof.js';
-import { sunBody } from '../sky.js';
+import { sunBody } from '../environment/sky.js';
 import { G } from '../state.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 
 const MAX_LIT_VEHICLES = 8;
 const MAX_DISTANCE = 135;

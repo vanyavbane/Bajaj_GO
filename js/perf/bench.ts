@@ -22,7 +22,7 @@ import {
 } from '../engine/graphics/perfReport.js';
 import { applyGraphics } from '../graphics.js';
 import { postFx } from '../postfx/index.js';
-import { sunLight } from '../sky.js';
+import { sunLight } from '../environment/sky.js';
 import { G } from '../state.js';
 
 /** Замеры одного кадра, мс. */

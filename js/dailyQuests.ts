@@ -23,7 +23,7 @@ import { world } from './roads/world.js';
 import { G } from './state.js';
 import { readSave, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
-import { weather } from './weather.js';
+import { weather } from './environment/weather.js';
 
 const SAVE_KEY = 'bajajGO_dailyQuests';
 const SAVE_THROTTLE_MS = 1000;

@@ -5,7 +5,7 @@
  * и рэгдолла ДТП, держит единый фокус рендера/LOD на райдере и отдаёт
  * явную диагностику. Снимок мира — snapshot.ts, трафик и LOD — traffic.ts.
  * ========================================================================= */
-import { holdTimeOfDay } from '../atmosphere.js';
+import { holdTimeOfDay } from '../environment/atmosphere.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { selectedBike } from '../catalog.js';
 import { applyReplayCrashPose, endReplayCrashPose } from '../crash/index.js';
@@ -22,18 +22,12 @@ import {
   setReplayFocus,
 } from '../render/focus.js';
 import { G } from '../state.js';
-import { resetStructureDebris } from '../structure-destruction.js';
+import { resetStructureDebris } from '../structures/destruction.js';
 import { resetTrafficWaterSpray } from '../traffic/waterSpray.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 import { getReplayCameraMode, type ReplayCameraMode } from './cameras.js';
-import {
-  getReplayData,
-  hasReplay,
-  REPLAY_FRAME_STEP,
-  type ReplayFrame,
-  type ReplayPlayer,
-  type ReplayRun,
-} from './record.js';
+import { getReplayData, hasReplay, REPLAY_FRAME_STEP } from './record.js';
+import type { ReplayFrame, ReplayPlayer, ReplayRun } from './types.js';
 import { openRoads } from './roads.js';
 import { applyScenery } from './scenery.js';
 import { isReplayAutoSaveEnabled } from './settings.js';

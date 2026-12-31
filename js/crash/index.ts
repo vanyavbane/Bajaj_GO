@@ -36,7 +36,7 @@ import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
 import { dropBody, type FallenBody, stepFallen } from './fallenBody.js';
 import { crash } from './state.js';
-import { checkCrashPortalContact } from '../structure-destruction.js';
+import { checkCrashPortalContact } from '../structures/destruction.js';
 
 /** Столько секунд падение оценивается на каличность без окна итогов. */
 const SHEET_DELAY_S = INJURY.EVAL_WINDOW_S;

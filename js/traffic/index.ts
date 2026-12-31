@@ -42,13 +42,14 @@ import type { TrafficCar } from '../game-state.d.ts';
 import { riderDirection } from '../loop/state.js';
 import { G } from '../state.js';
 import { getRenderFocus, lodDistanceTo } from '../render/focus.js';
-import { rampsPool } from '../structures.js';
+import { rampsPool } from '../structures/index.js';
 import { meetBike, meetFallenMoto } from './contact.js';
 import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
 import { considerExit, considerMerge, holdForRepair, laneFree, settleCarLane } from './drive.js';
-import { initTrafficExhaust } from './exhaust.js';
+import { resetDriverEvents, updateDriverEvents } from './driverEvents.js';
+import { initTrafficExhaust, updateTrafficExhaust } from './exhaust.js';
 import { initTrafficHeadlights, updateTrafficHeadlights } from './headlights.js';
-import { initTrafficWaterSpray } from './waterSpray.js';
+import { initTrafficWaterSpray, resetTrafficWaterSpray, updateTrafficWaterSpray } from './waterSpray.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { stepKnockedOver } from './knock.js';
 import {
@@ -63,6 +64,8 @@ import { stepMotoCrash } from './motoCrash.js';
 import { placeCar } from './place.js';
 import { keepForBiome } from './recycle.js';
 import { stepScooterCrash } from './scooterRagdoll.js';
+import { resetTrafficVehicle } from './spawn.js';
+import { resetSpeech, updateSpeech } from './speech.js';
 import { hide, lanesOf } from './spawn.js';
 
 export let draftTarget = 0;
@@ -316,7 +319,7 @@ function stepCar(car: TrafficCar, frame: TrafficFrame): number {
   return draft;
 }
 
-export function updateTraffic(dt: number, now: number, playerHalfW: number): void {
+function updateTraffic(dt: number, now: number, playerHalfW: number): void {
   const focus = getRenderFocus();
   const mask = activeMask[G.roads.dominant(focus.s + 240)] || activeMask[0];
 
@@ -348,4 +351,26 @@ export function initTraffic(): void {
   initTrafficExhaust();
   initTrafficWaterSpray();
   initTrafficHeadlights();
+}
+
+/** Полный сброс трафика и его эффектов (брызги, события, реплики, пул машин) на старте заезда. */
+export function resetTraffic(): void {
+  resetTrafficWaterSpray();
+  resetDriverEvents();
+  resetSpeech();
+  // Сначала все машины с дороги: иначе проверка «место занято» при расстановке
+  // видит машины, ещё стоящие там, где их оставило меню, и ломает детерминизм по seed.
+  for (const car of G.trafficPool) car.active = false;
+  for (let i = 0; i < G.trafficPool.length; i++) {
+    resetTrafficVehicle(G.trafficPool[i], 38 + i * 24);
+  }
+}
+
+/** Единый шаг кадра для всех подсистем трафика в правильном порядке. */
+export function stepTrafficFrame(dt: number, now: number, playerHalfW: number): void {
+  updateTraffic(dt, now, playerHalfW);
+  updateTrafficWaterSpray(dt);
+  updateDriverEvents(dt, playerHalfW);
+  updateSpeech(dt);
+  updateTrafficExhaust(dt, now);
 }

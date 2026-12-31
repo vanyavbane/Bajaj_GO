@@ -9,11 +9,20 @@ import { toggleCameraMode } from '../camera/follow.js';
 import { setLookBack } from '../camera/index.js';
 import { togglePause } from '../economy/pause.js';
 import { triggerHighBeam } from '../highbeam.js';
-import { DRIVE_KEYS, isCameraKey, isHighBeamKey, isHornKey, isLookBackKey, isPauseKey } from '../shortcuts.js';
+import {
+  DRIVE_KEYS,
+  isCameraKey,
+  isHighBeamKey,
+  isHornKey,
+  isLookBackKey,
+  isPauseKey,
+  isPumpKey,
+} from '../shortcuts.js';
 import { G } from '../state.js';
 import { startGame } from '../ui/run.js';
 import { goBack } from '../ui/screen.js';
 import { hold, release, releaseKind } from './held.js';
+import { pump } from './state.js';
 
 const sourceOf = (e: KeyboardEvent): string => `key:${e.code || e.key}`;
 
@@ -40,6 +49,10 @@ function runCommand(e: KeyboardEvent, driving: boolean): boolean {
   }
   if (driving && isLookBackKey(e)) {
     setLookBack(true);
+    return true;
+  }
+  if (driving && isPumpKey(e)) {
+    pump.held = true;
     return true;
   }
   if ((G.currentScreen === 'playing' || G.currentScreen === 'main') && isCameraKey(e)) {
@@ -70,11 +83,13 @@ function keyDown(e: KeyboardEvent): void {
 function keyUp(e: KeyboardEvent): void {
   if (isHornKey(e)) setHorn(false);
   if (isLookBackKey(e)) setLookBack(false);
+  if (isPumpKey(e)) pump.held = false;
   // macOS не присылает keyup клавиш, отпущенных под Cmd: иначе газ залипал.
   if (e.key === 'Meta') {
     releaseKind('key:');
     setHorn(false);
     setLookBack(false);
+    pump.held = false;
   } else if (release(sourceOf(e))) e.preventDefault();
 }
 

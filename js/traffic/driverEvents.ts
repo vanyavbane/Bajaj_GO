@@ -5,6 +5,7 @@
  * (engine/traffic/driver.ts). Полёт — thrown.ts, визор — visor.ts, дверь — look.ts
  * и contact.ts, реплика — speech.ts.
  * ========================================================================= */
+import { playDoorOpen } from '../audio/foley.js';
 import { decideDriverAction } from '../engine/traffic/driver.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
@@ -25,7 +26,8 @@ function act(car: TrafficCar): void {
   });
   if (action === 'none') return;
   say(car, action);
-  if (action !== 'door') throwFromCar(car, car.s, action, oncoming);
+  if (action === 'door') playDoorOpen();
+  else throwFromCar(car, car.s, action, oncoming);
 }
 
 export function resetDriverEvents(): void {

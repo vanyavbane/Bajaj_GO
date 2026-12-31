@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { fxRandom, runStream } from './engine/random.js';
-import { thunderDelay } from './engine/sound/audio.js';
-import type { WeatherState } from './game-state.d.ts';
-import { G } from './state.js';
-import { playThunder, setRain } from './audio/weather.js';
+import { fxRandom, runStream } from '../engine/random.js';
+import { thunderDelay } from '../engine/sound/audio.js';
+import type { WeatherState } from '../game-state.d.ts';
+import { G } from '../state.js';
+import { playThunder, setRain } from '../audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
-import { getRenderFocus } from './render/focus.js';
-import { playerInTunnel } from './roads/roof.js';
-import { roadDryState, wetAsphalt } from './roadSurface/materials.js';
+import { getRenderFocus } from '../render/focus.js';
+import { playerInTunnel } from '../roads/roof.js';
+import { roadDryState, wetAsphalt } from '../roadSurface/materials.js';
 
 /** Случайность подсистемы «weather»: свой поток от зерна заезда. */
 const weatherRandom = runStream('weather');

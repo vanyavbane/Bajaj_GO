@@ -1,14 +1,16 @@
+/** Проверки механики распердоливания («пихание мотика»): резонанс качелей, внатяг, рельеф, разнос и расход. */
 import { assert, log } from '../check.ts';
 import { stepSpeed } from './bike.ts';
-/** Проверки механики распердоливания: ритм-раскачка, упор в максимум, разнос (shimmy) и расход ресурсов. */
 import { TWO_WHEEL_PROFILE } from './chassis.ts';
 import {
   blankOverdriveState,
   OVERDRIVE,
   type OverdriveState,
+  overdriveCycleS,
   overdriveResourceRates,
   stepOverdrive,
 } from './overdrive.ts';
+import { impulsePump, initialSuspensionState } from './suspension.ts';
 
 const DT = 1 / 60;
 
@@ -26,6 +28,7 @@ function advance(
       steer: 0,
       manualGas: false,
       driveGas: true,
+      pumpPress: false,
       brake: false,
       airborne: false,
       headwindMs: 0,
@@ -37,17 +40,125 @@ function advance(
   return s;
 }
 
-// Ниже 86% максималки раскачка не включает перекрут.
-let low = blankOverdriveState();
-low = advance(low, 0.25, { speed: 90, steer: -0.6 });
-low = advance(low, 0.25, { speed: 90, steer: 0.6 });
-assert(low.boost === 0 && low.strain === 0, 'ниже порога скорости распердоливание не включается');
+/** Один чёткий импульс кнопкой пихания (Shift / стик вверх). */
+function tapPump(state: OverdriveState, opts: Partial<Parameters<typeof stepOverdrive>[1]> = {}): OverdriveState {
+  let s = stepOverdrive(state, {
+    dt: DT,
+    speed: 145,
+    maxSpeed: 150,
+    steer: 0,
+    manualGas: false,
+    driveGas: true,
+    pumpPress: true,
+    brake: false,
+    airborne: false,
+    headwindMs: 0,
+    draft: 0,
+    enabled: true,
+    ...opts,
+  });
+  s = stepOverdrive(s, {
+    dt: DT,
+    speed: 145,
+    maxSpeed: 150,
+    steer: 0,
+    manualGas: false,
+    driveGas: true,
+    pumpPress: false,
+    brake: false,
+    airborne: false,
+    headwindMs: 0,
+    draft: 0,
+    enabled: true,
+    ...opts,
+  });
+  return s;
+}
 
-// Ритмичная раскачка влево↔вправо у лимита растит boost.
+// Ниже PULL_FRAC (25%) пихание не срабатывает.
+const crawl = tapPump(blankOverdriveState(), { speed: 20, maxSpeed: 150 });
+assert(crawl.boost === 0 && crawl.surge === 0 && crawl.rock === 0, 'ниже 25% скорости пихание не включается');
+
+// Внатяг (25–84%): пихание даёт физический толчок (rock, surge, tuck) и ускоряет разгон, но не пробивает потолок.
+const pull = tapPump(blankOverdriveState(), { speed: 80, maxSpeed: 150 });
+assert(
+  pull.boost === 0 && pull.surge > 0.4 && pull.rock > 0.5 && pull.tuck > 0,
+  'пихание внатяг даёт импульс ускорения, толчок и пригибание к баку'
+);
+const baseAccel = stepSpeed(80, 0.35, {
+  gas: true,
+  brake: false,
+  maxSpeed: 150,
+  accel: 32,
+  brakeDecel: 60,
+  profile: TWO_WHEEL_PROFILE,
+  overdriveSurge: 0,
+}).speed;
+const pumpedAccel = stepSpeed(80, 0.35, {
+  gas: true,
+  brake: false,
+  maxSpeed: 150,
+  accel: 32,
+  brakeDecel: 60,
+  profile: TWO_WHEEL_PROFILE,
+  overdriveSurge: pull.surge,
+}).speed;
+assert(pumpedAccel > baseAccel + 0.5, 'пинок качка заметно помогает разгону внатяг');
+
+// Ритмичная раскачка рулём влево↔вправо у лимита по-прежнему включает распердол.
 let rocked = blankOverdriveState();
-rocked = advance(rocked, 0.22, { steer: -0.5 });
-rocked = advance(rocked, 0.22, { steer: 0.5 });
+rocked = advance(rocked, 0.35, { steer: -0.5 });
+rocked = advance(rocked, 0.35, { steer: 0.5 });
 assert(rocked.boost > 0.1, 'ритмичная раскачка рулём включает распердоливание');
+
+// Попадание в такт качелей копит резонанс и серию, а спам быстрее RHYTHM_MIN_S даёт misfire.
+let res = tapPump(blankOverdriveState());
+res = advance(res, overdriveCycleS(res.boost));
+res = tapPump(res);
+assert(res.resonance > 0.25 && res.streak >= 1, 'попадание в такт маятника копит резонанс и серию');
+const spammed = stepOverdrive(res, {
+  dt: DT,
+  speed: 145,
+  maxSpeed: 150,
+  steer: 0,
+  manualGas: false,
+  driveGas: true,
+  pumpPress: true,
+  brake: false,
+  airborne: false,
+  headwindMs: 0,
+  draft: 0,
+  enabled: true,
+});
+assert(
+  spammed.pumpKind === 'misfire' && spammed.resonance < res.resonance && spammed.streak === 0,
+  'спам быстрее окна ритма даёт misfire и сбивает резонанс'
+);
+
+// Памп-трек по рельефу / на посадке («Продавил!») усиливает качок.
+const flatPump = tapPump(blankOverdriveState());
+const downhillPump = tapPump(blankOverdriveState(), { grade: -0.06 });
+const landedPump = tapPump(blankOverdriveState(), { justLanded: true });
+assert(
+  downhillPump.boost > flatPump.boost * 1.3 && landedPump.boost > flatPump.boost * 1.3,
+  'качок на спуске и после приземления даёт усиленный прирост буста'
+);
+const landedFrame = stepOverdrive(blankOverdriveState(), {
+  dt: DT,
+  speed: 145,
+  maxSpeed: 150,
+  steer: 0,
+  manualGas: false,
+  driveGas: true,
+  pumpPress: true,
+  brake: false,
+  airborne: false,
+  headwindMs: 0,
+  draft: 0,
+  justLanded: true,
+  enabled: true,
+});
+assert(landedFrame.pumpKind === 'terrain', 'качок на посадке/спуске помечается как terrain');
 
 // stepSpeed с overdrive пробивает базовую максималку.
 const fast = stepSpeed(150, 0.5, {
@@ -61,37 +172,30 @@ const fast = stepSpeed(150, 0.5, {
 });
 assert(fast.speed > 152, 'перекрут разгоняет байк выше лимита maxSpeed');
 
-// Свитспот (SWEET_MIN..SWEET_MAX): нет разноса, бонус к очкам и замедленный спад.
-const sweetState = advance({ ...rocked, boost: 0.68, strain: 0, sincePumpS: 0 }, 0.3, { speed: 175 });
-assert(sweetState.inSweet && sweetState.strain === 0, 'в свитспоте inSweet = true и нулевой разнос');
-const sweetRates = overdriveResourceRates(sweetState, false);
-const belowSweetRates = overdriveResourceRates({ boost: 0.5, strain: 0, inSweet: false }, false);
-assert(sweetRates.scoreMult > belowSweetRates.scoreMult + 0.2, 'свитспот даёт ощутимый бонус множителя очков');
-const decaySweet = advance({ ...rocked, boost: 0.72, strain: 0, sincePumpS: 2 }, 1.5, { speed: 175 }).boost;
-const decayLow = advance({ ...rocked, boost: 0.45, strain: 0, sincePumpS: 2 }, 1.5, { speed: 175 }).boost;
-assert(0.72 - decaySweet < 0.45 - decayLow, 'внутри свитспота буст спадает медленнее');
-
-// Ресурсы тратятся ощутимо сильнее при перекруте.
+// Честная кривая «риск → награда»: красная зона на максимуме платит БОЛЬШЕ, чем умеренный буст.
 const normalRates = overdriveResourceRates(blankOverdriveState(), false);
-const peakRates = overdriveResourceRates({ boost: 1, strain: 0.8 }, false);
+const midRates = overdriveResourceRates({ boost: 0.7, strain: 0, resonance: 0.5 }, false);
+const peakRates = overdriveResourceRates({ boost: 1, strain: 1, resonance: 1 }, false);
 assert(normalRates.fuel === 1 && normalRates.oil === 1 && normalRates.plugs === 1, 'без перекрута расход штатный');
 assert(
-  peakRates.fuel >= 3 && peakRates.oil > 4.5 && peakRates.plugs > 5.5 && peakRates.scoreMult >= 1.5,
-  'на полном распердоле растут расход топлива, масла, свечей и множитель очков'
+  peakRates.scoreMult > midRates.scoreMult + 0.4 && peakRates.scoreMult >= 2.3,
+  'красная зона с резонансом даёт максимальный множитель очков'
+);
+assert(
+  peakRates.fuel >= 3 && peakRates.oil > 4.5 && peakRates.plugs > 5.5,
+  'на полном распердоле растут расход топлива, масла и свечей'
 );
 
 // Ритмичными качками можно уверенно упереться в максимум (1.0) и удерживать его без отсечки.
-let maxed = rocked;
-for (let i = 0; i < 36; i++) {
-  maxed = advance(maxed, 0.24, {
-    speed: 185,
-    maxSpeed: 150,
-    steer: i % 2 === 0 ? -0.6 : 0.6,
-  });
+let maxed = blankOverdriveState();
+for (let i = 0; i < 18; i++) {
+  maxed = tapPump(maxed, { speed: 185, maxSpeed: 150 });
+  maxed = advance(maxed, overdriveCycleS(maxed.boost), { speed: 185, maxSpeed: 150 });
 }
-assert(maxed.boost >= OVERDRIVE.MAX_HOLD_FRAC && maxed.atMax, 'ритмичной раскачкой можно упереться в максимум');
-assert(maxed.maxHoldS > 4, `долгое удержание максимума копит maxHoldS (${maxed.maxHoldS.toFixed(1)} с)`);
+assert(maxed.boost >= OVERDRIVE.MAX_HOLD_FRAC && maxed.atMax, 'ритмичными качками можно упереться в максимум');
+assert(maxed.maxHoldS > 3, `долгое удержание максимума копит maxHoldS (${maxed.maxHoldS.toFixed(1)} с)`);
 assert(maxed.strain > 0.6, 'на максимуме ощущается разнос (strain)');
+assert(maxed.tuck > 0.7, 'на высоком распердоле гонщик пригнут к баку (tuck)');
 
 // На разносе появляется ненулевое биение руля (shimmy).
 let sawShimmy = false;
@@ -114,9 +218,10 @@ for (let i = 0; i < 20; i++) {
 }
 assert(sawShimmy, 'при разносе появляется биение руля (shimmy)');
 
-// Торможение быстро сбрасывает буст, убирает разнос и обнуляет таймер удержания максимума.
+// Торможение быстро сбрасывает буст, распрямляет посадку и обнуляет таймер максимума.
 const braked = advance(maxed, 0.5, { brake: true, driveGas: false });
 assert(braked.boost < 0.2 && !braked.atMax && braked.maxHoldS === 0, 'тормоз сбрасывает распердол и таймер максимума');
+assert(braked.tuck < maxed.tuck * 0.5, 'при торможении гонщик распрямляется с бака');
 
 // Ветер: встречный съедает буст быстрее, фура впереди его бережёт.
 const held = (wind: { headwindMs?: number; draft?: number }): number =>
@@ -124,6 +229,10 @@ const held = (wind: { headwindMs?: number; draft?: number }): number =>
 assert(held({ headwindMs: 8 }) < held({}) - 0.03, 'встречный ветер быстрее гасит распердол');
 assert(held({ headwindMs: -8 }) > held({}) + 0.03, 'попутный ветер помогает держать распердол');
 assert(held({ draft: 0.8 }) > held({}) + 0.03, 'за фурой распердол держится дольше');
+
+// Импульс подвески от пихания сжимает вилку и задаёт клевок.
+const susp = impulsePump(initialSuspensionState(), 1);
+assert(susp.heaveVel < -0.3 && susp.pitchVel < -0.4 && susp.frontComp > 0.25, 'пихание сжимает подвеску и клюёт носом');
 
 assert(OVERDRIVE.MAX_BONUS_FRAC === 0.3, 'бонус лимита скорости +30%');
 

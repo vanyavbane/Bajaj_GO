@@ -525,8 +525,8 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 .tp-speed-val.overdrive {
   color: var(--bf-signal);
 }
-.tp-speed-val.overdrive-sweet {
-  color: var(--bf-ok);
+.tp-speed-val.overdrive-strain {
+  color: var(--bf-danger);
 }
 .tp-speed-val.overdrive-max {
   color: var(--bf-overdrive-max);
@@ -742,7 +742,7 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 #stunt-live.danger {
   border-color: var(--bf-danger);
 }
-/* Распердоливание: перекрут выше лимита, видно только при работе у отсечки. */
+/* Распердоливание: физическое «пихание» мотика и перекрут выше лимита. */
 #overdrive-live {
   position: fixed;
   bottom: 64%;
@@ -759,9 +759,12 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
     background-color 0.16s ease,
     box-shadow 0.16s ease;
 }
-#overdrive-live.sweet {
+#overdrive-live.pull {
+  border-color: var(--bf-line-strong);
+}
+#overdrive-live.terrain {
   border-color: var(--bf-ok);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--bf-ok) 26%, transparent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--bf-ok) 32%, transparent);
 }
 #overdrive-live.strain {
   border-color: var(--bf-danger);
@@ -771,6 +774,9 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   border-color: var(--bf-overdrive-max-line);
   background: var(--bf-overdrive-max-bg);
   box-shadow: 0 0 22px var(--bf-overdrive-max-dim);
+}
+#overdrive-live.misfire {
+  border-color: var(--bf-danger);
 }
 .od-head {
   display: flex;
@@ -784,7 +790,10 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   white-space: nowrap;
   color: var(--bf-signal);
 }
-#overdrive-live.sweet .od-head {
+#overdrive-live.pull .od-head {
+  color: var(--bf-text-dim);
+}
+#overdrive-live.terrain .od-head {
   color: var(--bf-ok);
 }
 #overdrive-live.strain .od-head {
@@ -816,17 +825,11 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   pointer-events: none;
   z-index: 2;
 }
-.od-sweet {
-  left: var(--sweet-min, 55%);
-  width: calc(var(--sweet-max, 82%) - var(--sweet-min, 55%));
-  background: color-mix(in srgb, var(--bf-ok) 22%, transparent);
-  border-left: 2px solid var(--bf-ok);
-  border-right: 2px solid var(--bf-danger);
-}
 .od-red {
-  left: var(--sweet-max, 82%);
+  left: var(--strain-start, 78%);
   right: 0;
-  background: color-mix(in srgb, var(--bf-danger) 18%, transparent);
+  background: color-mix(in srgb, var(--bf-danger) 20%, transparent);
+  border-left: 2px solid var(--bf-danger);
 }
 .od-bar i {
   position: relative;
@@ -842,7 +845,10 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   width: var(--boost, 0%);
   background: var(--bf-signal);
 }
-#overdrive-live.sweet .od-boost i {
+#overdrive-live.pull .od-boost i {
+  background: var(--bf-accent);
+}
+#overdrive-live.terrain .od-boost i {
   background: var(--bf-ok);
 }
 #overdrive-live.strain .od-boost i {
@@ -850,6 +856,41 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 }
 #overdrive-live.max .od-boost i {
   background: var(--bf-overdrive-max);
+}
+/* Полоска такта качелей: маркер бежит слева направо в окно резонанса. */
+.od-rhythm {
+  height: 4px;
+}
+.od-beat-win {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--beat-lo, 51%);
+  right: calc(100% - var(--beat-hi, 91%));
+  background: color-mix(in srgb, var(--bf-ok) 28%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--bf-ok) 65%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--bf-ok) 65%, transparent);
+  z-index: 1;
+}
+#overdrive-live.in-beat .od-beat-win {
+  background: color-mix(in srgb, var(--bf-ok) 62%, transparent);
+}
+.od-rhythm i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--beat, 0%);
+  width: 6px;
+  transform: translateX(-50%);
+  background: var(--bf-text-dim);
+  z-index: 2;
+  transition: background-color 0.1s ease;
+}
+#overdrive-live.in-beat .od-rhythm i {
+  background: var(--bf-ok);
+}
+#overdrive-live.misfire .od-rhythm i {
+  background: var(--bf-danger);
 }
 .jl-title {
   color: var(--bf-accent);

@@ -4,7 +4,7 @@ import { getRenderFocus } from './render/focus.js';
 import { effectiveDraw, loadLevel } from './render/graphicsState.js';
 import { wetAsphalt } from './roadSurface/materials.js';
 import { G } from './state.js';
-import { rainMesh, weather } from './weather.js';
+import { rainMesh, weather } from './environment/weather.js';
 
 /* =========================================================================
  * ПЛАНАРНЫЕ ОТРАЖЕНИЯ МОКРОЙ ДОРОГИ (без ray tracing)

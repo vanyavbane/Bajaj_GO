@@ -629,4 +629,5 @@ export type ScreenId =
   | 'seasonPass'
   | 'credits'
   | 'changelog'
+  | 'newYear'
   | 'replay';

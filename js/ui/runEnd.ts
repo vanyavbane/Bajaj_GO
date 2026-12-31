@@ -5,7 +5,7 @@
  * каличности) и продолжения пути после вызова скорой (если каличность < 100%).
  * ========================================================================= */
 
-import { todCycleTime } from '../atmosphere.js';
+import { todCycleTime } from '../environment/atmosphere.js';
 import { startRunSound, stopRunSound } from '../audio/index.js';
 import { playSfx } from '../audio/sfx.js';
 import { beginCrashCamera, endCrashCamera } from '../camera/crash.js';

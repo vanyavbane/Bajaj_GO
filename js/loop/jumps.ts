@@ -28,7 +28,7 @@ import { t } from '../i18n/index.js';
 import { track } from '../playerStats.js';
 import { noteJump } from '../runStats.js';
 import { G } from '../state.js';
-import { rampsPool } from '../structures.js';
+import { rampsPool } from '../structures/index.js';
 import { crashGame } from '../ui/runEnd.js';
 import { hintTrick } from './hints.js';
 import { motion } from './state.js';
@@ -76,6 +76,7 @@ function finishJumpLanding(impact: number): void {
   const { keep, settleS, wobbleS } = touchdownOf(landing, impact, G.lateralVelocity);
   G.speed *= keep;
   motion.settleS = settleS;
+  if (!hardPitch) motion.justLandedS = 0.45;
   G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, wobbleS);
   if (hardPitch) buzz(45);
   else buzz(landing.how === 'perfect' ? [10, 30, 10] : 14);

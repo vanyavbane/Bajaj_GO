@@ -53,8 +53,10 @@ export interface SpeedSpec {
   engineBrake?: number;
   /** Слипстрим в воздушном мешке за трафиком, 0…1 (снижает сопротивление и даёт прибавку к скорости). */
   draft?: number;
-  /** Распердоливание (перекрут выше лимита), 0…1 (до +25% максималки за счёт ресурса). */
+  /** Распердоливание (перекрут выше лимита), 0…1 (до +30% максималки за счёт ресурса). */
   overdrive?: number;
+  /** Моментальный пинок ускорения от качка/пихания мотика, 0…1 (работает и внатяг). */
+  overdriveSurge?: number;
   /** Множитель сопротивления качению покрытия из WorldContact (1 — сухой асфальт). */
   rollMul?: number;
   /** Встречный ветер, м/с: плюс — в лицо, минус — в спину. */
@@ -85,6 +87,11 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
     0,
     1
   );
+  const overdriveSurge = clamp(
+    typeof spec.overdriveSurge === 'number' && Number.isFinite(spec.overdriveSurge) ? spec.overdriveSurge : 0,
+    0,
+    1
+  );
   const rollMul = clamp(typeof spec.rollMul === 'number' && Number.isFinite(spec.rollMul) ? spec.rollMul : 1, 0.5, 4);
   // В воздушном мешке (+8%) и на распердоле (до +25%) байк пробивает штатный лимит.
   // Встречный ветер тот же лимит опускает; за фурой его почти не слышно.
@@ -100,7 +107,10 @@ export function stepSpeed(speed: number, dt: number, spec: SpeedSpec): SpeedStep
   if (gas && !brake) {
     const speedRatio = speed / Math.max(1, effMax);
     const accelCurve =
-      accel * torqueMult * (1 + 0.18 * draft + 0.35 * overdrive) * (1.05 - 0.65 * speedRatio * speedRatio);
+      accel *
+      torqueMult *
+      (1 + 0.18 * draft + 0.35 * overdrive + 0.42 * overdriveSurge) *
+      (1.05 - 0.65 * speedRatio * speedRatio);
     next = Math.min(effMax, speed + accelCurve * dt);
   } else {
     // Физическое сопротивление: качение покрытия + квадратичная аэродинамика (v²), снижаемая в слипстриме.

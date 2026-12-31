@@ -9,7 +9,7 @@ import { setHorn } from '../audio/sfx.js';
 import { setLookBack } from '../camera/index.js';
 import type { DriveKey } from '../shortcuts.js';
 import { G } from '../state.js';
-import { stick } from './state.js';
+import { pump, stick } from './state.js';
 import { drawStickAtRest } from './stickView.js';
 
 const held = new Map<string, DriveKey>();
@@ -51,5 +51,6 @@ export function releaseAll(): void {
   held.clear();
   setHorn(false);
   setLookBack(false);
+  pump.held = false;
   Object.assign(G.keys, { left: false, right: false, gas: false, brake: false });
 }

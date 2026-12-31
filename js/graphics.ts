@@ -24,10 +24,10 @@ import {
 import { applyMaterialTier } from './render/materialTier.js';
 import { warmShaders } from './render/warmup.js';
 import { chunkMats } from './roadSurface/materials.js';
-import { lampLights, skyDome, sunLight } from './sky.js';
+import { lampLights, skyDome, sunLight } from './environment/sky.js';
 import { G } from './state.js';
 import { readStorage as readStored, writeJsonStorage } from './storage.js';
-import { setDryRoadEnv } from './weather.js';
+import { setDryRoadEnv } from './environment/weather.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
 /** Ключи, меняющие набор директив/программ WebGL (требуют пересборки шейдеров в меню). */

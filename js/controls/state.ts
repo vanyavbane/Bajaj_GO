@@ -84,3 +84,8 @@ export const assist = {
   autoGas: false,
   steerNonlinear: STEER_NONLINEAR_DEFAULT,
 };
+
+/** Удерживается ли клавиша физического «пихания» мотика (Shift). */
+export const pump = {
+  held: false,
+};

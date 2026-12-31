@@ -5,7 +5,7 @@ import { G } from '../../state.js';
 import { accentMat, tankMat } from '../playerMaterials.js';
 import { SIDES, type Yz, beam, profile } from '../shapes.js';
 import { bx, cl, torus } from './kit.js';
-import type { BikeSpec, TankKind } from './parts.js';
+import type { BikeSpec, TankKind } from './types.js';
 import { tankBox } from './specs.js';
 
 /** Контур бака в долях: высота снизу вверх, длина спереди назад. */

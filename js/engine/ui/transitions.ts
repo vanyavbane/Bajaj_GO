@@ -39,7 +39,14 @@ const PARENT_SCREEN: Readonly<Record<string, string>> = {
 };
 
 /** Экраны-витрины: открываются классическими створками от центра (Split Out). */
-const SHOWCASE_SCREENS: ReadonlySet<string> = new Set(['shop', 'outfit', 'seasonPass', 'achievements', 'quests']);
+const SHOWCASE_SCREENS: ReadonlySet<string> = new Set([
+  'shop',
+  'outfit',
+  'seasonPass',
+  'achievements',
+  'quests',
+  'newYear',
+]);
 
 /** Системные и справочные экраны: открываются шторкой-сканером слева направо (Wipe Right). */
 const UTILITY_SCREENS: ReadonlySet<string> = new Set(['settings', 'changelog', 'credits', 'camsettings']);

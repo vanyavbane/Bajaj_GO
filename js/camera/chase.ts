@@ -1,6 +1,7 @@
 /** Камера от третьего лица: едет позади байка по дороге и плавно догоняет его. */
 import { clamp, lerp } from '../engine/math.js';
 import { type ChaseLat, chasePoint, stepChaseLat } from '../engine/ride/chaseLat.js';
+import { motion } from '../loop/state.js';
 import { G } from '../state.js';
 import { camLookSmooth, camPosSmooth, lookBackActive } from './index.js';
 import { setFov } from './profile.js';
@@ -46,8 +47,9 @@ function walkerFraming(menu: boolean, pullback: number): Omit<Framing, 'latShare
 function bikeFraming(menu: boolean, pullback: number, intro: number): Omit<Framing, 'latShare' | 'latShift'> {
   const { airborne, height } = G.jumpState;
   const jumpPullback = airborne ? clamp(height * 0.55, 0, 2.2) : 0;
+  const odPull = !menu ? motion.overdriveBoost * 0.48 + motion.overdriveRock * 0.14 : 0;
   return {
-    behind: (menu ? 6.6 : 6.1 + pullback + jumpPullback) + intro * 2.6,
+    behind: (menu ? 6.6 : 6.1 + pullback + jumpPullback + odPull) + intro * 2.6,
     above: (menu ? 3.35 : 3.05 + height * 0.72 + clamp(G.speed / 320, 0, 0.45)) + intro * 1.15,
     clearance: 1.85,
     lookAhead: menu ? 42 : 46,
@@ -79,8 +81,9 @@ export function updateChaseCamera(dt: number, { isWalker, roll, intro }: ChaseVi
   let snap = G.camera.parent !== G.scene || back !== prevLookBack;
   prevLookBack = back;
   if (G.camera.parent !== G.scene) G.scene.add(G.camera);
-  // Вид от третьего лица фиксированный — профиль кокпита не применяется.
-  setFov(CHASE_FOV);
+  // Вид от третьего лица фиксированный, но в распердоле слегка раскрывает FOV для ощущения рывка.
+  const odFov = G.started && !G.ended && !isWalker ? motion.overdriveBoost * 5.5 + motion.overdriveRock * 1.2 : 0;
+  setFov(CHASE_FOV + odFov);
 
   snap ||= camPosSmooth.distanceToSquared(G.bikeRoot.position) > SNAP_M * SNAP_M;
   if (snap) {

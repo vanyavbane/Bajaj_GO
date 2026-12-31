@@ -23,6 +23,7 @@ import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { resetRide } from '../loop/ride.js';
 import { resetPedestrians } from '../pedestrians.js';
 import { resetProgress, saveProgress } from '../progress.js';
+import { resetNewYear } from '../newYear/index.js';
 import { resetRepair } from '../repair/index.js';
 import { resetSparePart } from '../spareParts/index.js';
 import { startRecording } from '../replay/record.js';
@@ -32,12 +33,9 @@ import { resetRunStats } from '../runStats.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
 import { readStorage, writeStorage } from '../storage.js';
-import { resetMegaStructures, resetRamps } from '../structures.js';
-import { resetDriverEvents } from '../traffic/driverEvents.js';
-import { resetTrafficVehicle } from '../traffic/spawn.js';
-import { resetSpeech } from '../traffic/speech.js';
-import { resetTrafficWaterSpray } from '../traffic/waterSpray.js';
-import { resetWeather } from '../weather.js';
+import { resetStructures } from '../structures/index.js';
+import { resetTraffic } from '../traffic/index.js';
+import { resetEnvironment } from '../environment/index.js';
 import { activateRunSystems, clearRunEffects } from './runEnd.js';
 
 /** Сколько первых заездов показывать подсказки управления. */
@@ -74,7 +72,7 @@ export function startGame(): void {
   G.gearbox = initialGearboxState();
   resetRide(isWalkerBike(selectedBike()));
   clearRunEffects();
-  resetWeather();
+  resetEnvironment();
   resetAmbulance();
   // Рестарт посреди заезда: метры прошлого — в счётчики, пока сеть дорог и G.distance ещё его.
   saveProgress();
@@ -83,7 +81,6 @@ export function startGame(): void {
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
   resetDriftSmoke();
-  resetTrafficWaterSpray();
   releaseAll();
   resetRun(G, START_LANE);
   resetProgress();
@@ -97,24 +94,14 @@ export function startGame(): void {
 
   resetRoadsideSlots();
   // Трамплины и конструкции встают на дороги нового заезда (якоря).
-  resetMegaStructures();
-  resetRamps();
+  resetStructures();
   resetPedestrians();
-  resetDriverEvents();
-  resetSpeech();
-  // Сначала все машины с дороги: иначе проверка «место занято» при расстановке
-  // видит машины, ещё стоящие там, где их оставило меню (реальное время), и
-  // заезд с тем же seed начинался бы с другим трафиком.
-  for (const car of G.trafficPool) car.active = false;
-  for (let i = 0; i < G.trafficPool.length; i++) {
-    // Полосу выбирает пул под текущий биом; жёсткий i % 4 оставлял
-    // машины вне массива полос на горной дороге и на МКАД.
-    resetTrafficVehicle(G.trafficPool[i], 38 + i * 24);
-  }
+  resetTraffic();
 
   prepareRunEconomy();
   resetRepair();
   resetSparePart();
+  resetNewYear();
 
   // Меню гаснет под вуалью, экспозиция и камера догоняют уже в заезде.
   startRunIntro();

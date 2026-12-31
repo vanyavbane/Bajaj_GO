@@ -31,6 +31,7 @@ import { initPerf } from './perf/index.js';
 import { initPostFx } from './postfx/index.js';
 import { initGovernor } from './render/governor.js';
 import { warmAll } from './render/warmup.js';
+import { initNewYear } from './newYear/index.js';
 import { initRepair } from './repair/index.js';
 import { initSparePart } from './spareParts/index.js';
 import { initReplayStore } from './replay/store.js';
@@ -39,13 +40,12 @@ import { initRoadside } from './roadside/index.js';
 import { initRoadSurface } from './roadSurface/index.js';
 import { initScene } from './scene.js';
 import { initSeasonPass } from './seasonPass.js';
-import { initSky } from './sky.js';
-import { initStructures } from './structures.js';
+import { initEnvironmentSystems } from './environment/index.js';
+import { initStructures } from './structures/index.js';
 import { initTraffic } from './traffic/index.js';
 import { initThrown } from './traffic/thrownPool.js';
 import { initUi } from './ui/index.js';
 import { renderMainMenu } from './ui/mainMenu.js';
-import { initWeather } from './weather.js';
 import { initRoadReflection } from './roadReflection.js';
 
 /** Запуск игры. Ждёт шрифт интерфейса: надписи на текстурах рисуются один раз. */
@@ -74,8 +74,7 @@ function boot(): void {
   // Фоновый мир регистрируется последним: он дополняет все основные биомы,
   // не меняя ближние модели и пользуясь общей системой InstancedMesh.
   initBackgroundWorld();
-  initSky();
-  initWeather();
+  initEnvironmentSystems();
   initRoadSurface();
   initRoadReflection();
   // Реклама стартует до roadside: модуль уже существует, а файлы догружаются
@@ -106,6 +105,7 @@ function boot(): void {
   initEconomy();
   initRepair();
   initSparePart();
+  initNewYear();
   initReplayStore();
   initLoop();
   initProgress();

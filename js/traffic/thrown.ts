@@ -6,7 +6,7 @@
  * ========================================================================= */
 
 import * as THREE from 'three';
-import { playSfx } from '../audio/sfx.js';
+import { playVisorSplat } from '../audio/foley.js';
 import { pushEvent } from '../effects/feed.js';
 import { spawnImpactParticles } from '../effects/particles.js';
 import { clamp } from '../engine/math.js';
@@ -110,7 +110,7 @@ function hitByTrash(item: Thrown, variant: number): void {
   item.vel.x = (item.pos.x >= G.bikeRoot.position.x ? 1 : -1) * 4.5;
   G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer || 0, 0.35);
   splatVisor(variant);
-  playSfx('scrape');
+  playVisorSplat();
   pushEvent({ kind: 'info', key: 'driver_trash', value: t('feedTrash'), label: t('feedTrashLabel'), level: 1 });
 }
 

@@ -79,6 +79,21 @@ export function impulseLanding(
   return s;
 }
 
+/**
+ * Импульс «пихания / раскачки» мотика корпусом: вилка и шасси слегка приседают,
+ * а байк делает живой клевок вперёд, возвращаясь на пружинах в такт качелей.
+ */
+export function impulsePump(prev: SuspensionState | null | undefined, strength: number): SuspensionState {
+  const s = prev ? { ...prev } : initialSuspensionState();
+  const k = clamp(strength, 0, 1.4);
+  if (k <= 0.01) return s;
+  s.heaveVel = clamp(s.heaveVel - 0.48 * k, -MAX_HEAVE_VEL, MAX_HEAVE_VEL);
+  s.pitchVel = clamp(s.pitchVel - 0.62 * k, -3.5, 3.5);
+  s.frontComp = clamp(s.frontComp + 0.11 * k, 0, 1);
+  s.rearComp = clamp(s.rearComp + 0.07 * k, 0, 1);
+  return s;
+}
+
 export function stepSuspension(
   prev: SuspensionState | null | undefined,
   dt: number,

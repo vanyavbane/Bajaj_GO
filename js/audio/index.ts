@@ -13,15 +13,16 @@ import {
   clampPercent,
   DEFAULT_AUDIO_SETTINGS,
   engineGain,
-  engineRate,
+  overdriveEngineRate,
   readAudioSettings,
-  windGain,
+  tunnelWindGain,
 } from '../engine/sound/audio.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { readStorage } from '../storage.js';
 import { refreshAmbient, stopAmbient } from './ambient.js';
 import { applySettings, ensureContext, load, onBufferLoaded, persist, smoothParam } from './core.js';
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
+import { muteSurfaceLoops, playGearShift, stopSurfaceLoops, updateSurfaceLoops } from './foley.js';
 import { playSfx, setHorn } from './sfx.js';
 import { st } from './state.js';
 import { prepareRainNoise, refreshRain, setRain } from './weather.js';
@@ -31,7 +32,10 @@ const MODULATE_EVERY_MS = 33;
 
 /** Слышен ли заезд: на паузе, в окнах и в меню двигатель, город и погода молчат. */
 export function setRideSound(active: boolean): void {
-  if (!active) setHorn(false);
+  if (!active) {
+    setHorn(false);
+    muteSurfaceLoops();
+  }
   if (st.active === active) return;
   st.active = active;
   if (!st.gameplayGain) return;
@@ -64,6 +68,7 @@ export function stopRunSound(): void {
   setRideSound(false);
   stopEngine(0.4);
   stopAmbient();
+  stopSurfaceLoops();
   setRain(0);
 }
 
@@ -75,18 +80,54 @@ export function updateRunSound(ride: {
   night: boolean;
   rpmFrac: number;
   gear: number;
+  /** Перекрут выше лимита (0…1) и импульс качка (0…1): повышают тон и надрыв мотора. */
+  overdriveBoost?: number;
+  overdriveRock?: number;
+  /** Доля перекрытия сводом тоннеля (0…1): усиливает гул выхлопа и глушит внешний ветер. */
+  tunnel?: number;
+  /** Поверхность под колёсами: срыв шин в заносе, скорость, полёт, мокрота и обочина. */
+  tireSlip?: number;
+  speed?: number;
+  airborne?: boolean;
+  wet?: number;
+  onShoulder?: boolean;
 }): void {
   const nowMs = performance.now();
   if (!st.ctx || nowMs - st.lastModAt < MODULATE_EVERY_MS) return;
   st.lastModAt = nowMs;
+  const prevGear = st.lastGear;
+  const prevRpm = st.lastRpmFrac;
   st.lastSpeed = ride.airKmh;
   st.lastRpmFrac = ride.rpmFrac;
   st.lastGear = ride.gear;
   if (ride.gas && !st.lastGas) st.boostUntil = nowMs + 100;
   st.lastGas = ride.gas;
-  const boost = ride.gas || nowMs < st.boostUntil ? 1.08 : 1;
-  if (st.engineId) modulateEngine(engineRate(ride.rpmFrac) * boost, engineGain(ride.rpmFrac), ride.gas);
-  if (st.windLoop) st.windLoop.gain.gain.setTargetAtTime(windGain(ride.airKmh), st.ctx.currentTime, 0.12);
+  const odBoost = Math.max(0, Math.min(1, ride.overdriveBoost ?? 0));
+  const odRock = Math.max(0, Math.min(1, ride.overdriveRock ?? 0));
+  const tunnel = Math.max(0, Math.min(1, ride.tunnel ?? 0));
+  if (st.engineId && prevGear > 0 && ride.gear > 0 && ride.gear !== prevGear && !ride.airborne) {
+    playGearShift(ride.gear > prevGear, prevRpm, odBoost);
+  }
+  const gasBoost = ride.gas || nowMs < st.boostUntil;
+  if (st.engineId) {
+    modulateEngine(
+      overdriveEngineRate(ride.rpmFrac, gasBoost, odBoost, odRock),
+      engineGain(ride.rpmFrac),
+      ride.gas,
+      odBoost,
+      tunnel
+    );
+  }
+  if (st.windLoop) {
+    st.windLoop.gain.gain.setTargetAtTime(tunnelWindGain(ride.airKmh, tunnel), st.ctx.currentTime, 0.12);
+  }
+  updateSurfaceLoops({
+    tireSlip: ride.tireSlip ?? 0,
+    speed: ride.speed ?? ride.airKmh,
+    airborne: Boolean(ride.airborne),
+    wet: ride.wet ?? 0,
+    onShoulder: Boolean(ride.onShoulder),
+  });
   if (ride.night !== st.night) {
     st.night = ride.night;
     refreshAmbient();

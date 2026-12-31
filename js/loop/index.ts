@@ -13,7 +13,8 @@
 
 import { AdManager } from '../ads/index.js';
 import { pauseAmbulance, updateAmbulance } from '../ambulance/index.js';
-import { todIsNight, updateAtmosphereAndTimeOfDay } from '../atmosphere.js';
+import { todIsNight } from '../environment/atmosphere.js';
+import { stepEnvironmentLighting, stepReplayEnvironment, updateWeather } from '../environment/index.js';
 import { setRideSound, updateRunSound } from '../audio/index.js';
 import { setRain } from '../audio/weather.js';
 import { syncBiomeVisuals } from '../biome.js';
@@ -37,13 +38,13 @@ import { oncomingMultiplier } from '../engine/ride/rules.js';
 import { blankStuntState } from '../engine/ride/stunts.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { highBeamOn, tickHighBeam } from '../highbeam.js';
-import { updateFrameLighting } from '../lighting.js';
 import { updatePedestrians } from '../pedestrians.js';
 import { reportFrame } from '../perf/meter.js';
 import { postFx } from '../postfx/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { renderFrame } from '../render/frame.js';
 import { effectiveDraw } from '../render/graphicsState.js';
+import { updateNewYear } from '../newYear/index.js';
 import { updateRepair } from '../repair/index.js';
 import { updateSparePart } from '../spareParts/index.js';
 import { updateReplayCamera } from '../replay/cameras.js';
@@ -54,15 +55,9 @@ import { updateRoadSurface } from '../roadSurface/index.js';
 import { updateRoadside } from '../roadside/index.js';
 import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
 import { G } from '../state.js';
-import { recycleRamps, updateMegaStructures } from '../structures.js';
-import { checkAirborneStructureContact, updateStructureDebris } from '../structure-destruction.js';
-import { updateDriverEvents } from '../traffic/driverEvents.js';
-import { updateTrafficExhaust } from '../traffic/exhaust.js';
-import { updateTrafficWaterSpray } from '../traffic/waterSpray.js';
-import { updateTraffic } from '../traffic/index.js';
-import { updateSpeech } from '../traffic/speech.js';
+import { stepStructures } from '../structures/index.js';
+import { stepTrafficFrame } from '../traffic/index.js';
 import { crashGame } from '../ui/runEnd.js';
-import { syncWeatherVisuals, updateWeather } from '../weather.js';
 import { advanceMenuDemo } from './menuDemo.js';
 import { placePlayer } from './pose.js';
 import { simulateRun } from './ride.js';
@@ -170,9 +165,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
     const focus = getRenderFocus();
     syncBiomeVisuals(focus.s, 0, false);
     updateRoadSurface(focus.s, now);
-    syncWeatherVisuals(isPaused() ? 0 : realDt);
-    updateAtmosphereAndTimeOfDay(0, focus.s);
-    updateFrameLighting();
+    stepReplayEnvironment(isPaused() ? 0 : realDt, focus.s);
     updateRoadside();
     updateReplayCamera(realDt, { height: profile.kind === 'four_wheel' ? 1.05 : 1.25 });
     refreshReplayTrafficLod();
@@ -193,6 +186,14 @@ function frame(now: number, realDt: number, draw: boolean): void {
     night: !!todIsNight,
     rpmFrac: G.gearbox.rpmFrac,
     gear: G.gearbox.gear,
+    overdriveBoost: riding ? motion.overdriveBoost : 0,
+    overdriveRock: riding ? motion.overdriveRock : 0,
+    tunnel: riding ? G.roads.roof(G.playerS) : 0,
+    tireSlip: riding && !isWalker ? Math.max(motion.tireSlip, G.stunt.mode === 'drift' ? G.stunt.smoke : 0) : 0,
+    speed: G.speed,
+    airborne: G.jumpState.airborne,
+    wet: motion.worldContact?.wet ?? 0,
+    onShoulder: riding && !isWalker && Boolean(motion.worldContact?.onShoulder),
   });
 
   if (!G.started && !G.ended) advanceMenuDemo(dt, now);
@@ -211,26 +212,19 @@ function frame(now: number, realDt: number, draw: boolean): void {
   // При ДТП визуал биома (мост, набережная, мельницы, трава) следует за летящим райдером.
   if (focus.isRiderDetached) syncBiomeVisuals(focus.s, 0, false);
   updateRoadSurface(focus.s, now);
-  updateAtmosphereAndTimeOfDay(dt, focus.s);
-  updateFrameLighting();
-  recycleRamps();
+  stepEnvironmentLighting(dt, focus.s);
+  stepStructures(dt);
   updateRepair(dt, now);
   updateSparePart(dt, now);
+  updateNewYear(dt, now);
   tickJumpParticles(dt);
   updateRoadside();
   AdManager.update(dt);
-  updateMegaStructures(dt);
-  checkAirborneStructureContact();
-  updateStructureDebris(dt);
   updateStops(dt);
   updateDeliveryMarker();
   updatePedestrians(dt, now);
   if (updateAmbulance(dt)) crashGame(G.speed);
-  updateTraffic(dt, now, profile.hitHalfWidthM);
-  updateTrafficWaterSpray(dt);
-  updateDriverEvents(dt, profile.hitHalfWidthM);
-  updateSpeech(dt);
-  updateTrafficExhaust(dt, now);
+  stepTrafficFrame(dt, now, profile.hitHalfWidthM);
   // Реплей пишет кадр, когда в нём уже всё встало на места: байк, машины, трамплины, пешеходы.
   sampleReplayFrame(dt);
   if (!draw) return;

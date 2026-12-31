@@ -5,6 +5,7 @@
  * баланса, раскачка у предела, очки за чистый трюк, удар колеса и переворот.
  * ========================================================================= */
 
+import { playStuntSfx } from '../audio/foley.js';
 import { playSfx } from '../audio/sfx.js';
 import { pushEvent } from '../effects/feed.js';
 import { meters, rubles } from '../engine/economy/money.js';
@@ -44,8 +45,12 @@ interface StuntControls {
 }
 
 export function advanceStunt(dt: number, controls: StuntControls): void {
-  const before = G.stunt.mode === 'none' ? 0 : G.stunt.meters;
+  const prevMode = G.stunt.mode;
+  const before = prevMode === 'none' ? 0 : G.stunt.meters;
   G.stunt = stepStunt(G.stunt, { dt, speed: G.speed, airborne: G.jumpState.airborne, ...controls });
+  if (G.stunt.mode !== prevMode && (G.stunt.mode === 'wheelie' || G.stunt.mode === 'stoppie')) {
+    playStuntSfx(G.stunt.mode);
+  }
   showBalance();
   if (G.stunt.end) land(G.stunt.end);
   else cheer(before);
@@ -56,6 +61,7 @@ function cheer(before: number): void {
   if (mode !== 'wheelie' && mode !== 'stoppie') return;
   if (!MILESTONES_M.some((m) => before < m && now >= m)) return;
   buzz(15);
+  playStuntSfx('milestone');
   pushEvent({ kind: 'land', value: meters(now), label: t(NAMES[mode]).toLowerCase(), key: 'stunt-meters' });
 }
 
@@ -94,6 +100,7 @@ export function trackSlide(now: Parameters<typeof stepSlide>[1]): void {
   slide = state;
   if (!end) return;
   if (end.how === 'snap') G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, SNAP_WOBBLE_S);
+  else if (end.how === 'caught') playStuntSfx('caught');
   if (end.points < MIN_POINTS) return;
   G.score += end.points;
   pushEvent({
@@ -115,6 +122,8 @@ function land(end: StuntEnd): void {
     G.speed *= saved ? SAVE_KEEP : SLAM_KEEP;
     G.jumpState.wobbleTimer = saved ? SAVE_WOBBLE_S : SLAM_WOBBLE_S;
     playSfx('jump_land');
+  } else if (end.how === 'soft' && end.points >= MIN_POINTS) {
+    playStuntSfx('soft');
   }
   if (!G.jumpState.airborne) G.suspension = impulseLanding(G.suspension, slam ? -8 : -3, slam);
   if (saved) pushEvent({ kind: 'hard', value: t('feedBarely'), label: t('feedBarelyStunt') });

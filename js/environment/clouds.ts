@@ -8,8 +8,8 @@
  * дополнительных проходов; цвет и подсветку времени суток задаёт atmosphere.ts.
  * ========================================================================= */
 import * as THREE from 'three';
-import { fxRandom } from './engine/random.js';
-import { G } from './state.js';
+import { fxRandom } from '../engine/random.js';
+import { G } from '../state.js';
 
 export let cloudNodes: CloudNode[];
 

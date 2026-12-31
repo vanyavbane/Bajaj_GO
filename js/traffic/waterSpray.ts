@@ -14,9 +14,9 @@ import type { TrafficCar } from '../game-state.d.ts';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 import { getRenderFocus } from '../render/focus.js';
 import { playerInTunnel } from '../roads/roof.js';
-import { sunBody } from '../sky.js';
+import { sunBody } from '../environment/sky.js';
 import { G } from '../state.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 
 interface SprayParticle {
   index: number;

@@ -22,7 +22,7 @@ import { clamp } from '../engine/math.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { frameStats } from '../loop/state.js';
 import { bodycamSettings, loadLevel } from '../render/graphicsState.js';
-import { sunLight } from '../sky.js';
+import { sunLight } from '../environment/sky.js';
 import { G } from '../state.js';
 import { AoPass } from './ao.js';
 import { BodycamPass } from './bodycam.js';

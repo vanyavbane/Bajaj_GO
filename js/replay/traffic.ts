@@ -12,7 +12,7 @@ import { lodDistanceTo } from '../render/focus.js';
 import { G } from '../state.js';
 import { clearHeadGlow, clearOncomingBlinker, poseDoor, showDetail } from '../traffic/look.js';
 import { resetMotoCrash } from '../traffic/motoCrash.js';
-import type { ReplayFrame, ReplayTrafficCar } from './record.js';
+import type { ReplayFrame, ReplayTrafficCar } from './types.js';
 import { RESEAT_M } from './scenery.js';
 
 export interface ReplayTrafficStats {

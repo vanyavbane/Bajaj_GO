@@ -6,7 +6,7 @@
  * Также хранит единую функцию копирования полей движения (`copyMotion`).
  * ========================================================================= */
 import type * as THREE from 'three';
-import { holdTimeOfDay } from '../atmosphere.js';
+import { holdTimeOfDay } from '../environment/atmosphere.js';
 import { endReplayCrashPose } from '../crash/index.js';
 import { type CrashState, crash } from '../crash/state.js';
 import type { GearboxState } from '../engine/ride/gearbox.js';
@@ -23,7 +23,7 @@ import { clearReplayFocus } from '../render/focus.js';
 import { world } from '../roads/world.js';
 import { G } from '../state.js';
 import { poseDoor } from '../traffic/look.js';
-import { syncWeatherVisuals, weather } from '../weather.js';
+import { syncWeatherVisuals, weather } from '../environment/weather.js';
 import { applyScenery, captureScenery, type SceneryFrame } from './scenery.js';
 
 export type MotionSnapshot = Omit<MotionState, 'worldContact'>;
@@ -43,6 +43,12 @@ export function copyMotion(src: Readonly<MotionState> = motion): MotionSnapshot 
     load: src.load,
     settleS: src.settleS,
     windBase: src.windBase,
+    overdriveBoost: src.overdriveBoost,
+    overdriveTuck: src.overdriveTuck,
+    overdriveRock: src.overdriveRock,
+    overdriveStrain: src.overdriveStrain,
+    overdriveShimmy: src.overdriveShimmy,
+    justLandedS: src.justLandedS,
   };
 }
 

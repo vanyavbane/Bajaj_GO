@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { clamp, smoothstep } from '../engine/math.js';
 import { loadLevel } from '../render/graphicsState.js';
 import { playerInTunnel } from '../roads/roof.js';
-import { sunBody, sunLight } from '../sky.js';
+import { sunBody, sunLight } from '../environment/sky.js';
 import { G } from '../state.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 import type { GodRaysPass } from './godRays.js';
 import { visual } from './visual.js';
 

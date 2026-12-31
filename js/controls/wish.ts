@@ -6,7 +6,7 @@
  * ========================================================================= */
 import type { StuntAsk } from '../engine/ride/stunts.js';
 import { G } from '../state.js';
-import { assist, stick, tilt } from './state.js';
+import { assist, pump, stick, tilt } from './state.js';
 
 export interface DriveWish {
   /** −1…1. */
@@ -18,6 +18,8 @@ export interface DriveWish {
   brake: boolean;
   /** Жест трюка. У стика это рывок до упора, у клавиш и кнопок — сама педаль. */
   trick: StuntAsk;
+  /** Отдельный жест «пихания / раскачки» мотика (Shift или рывок стика вверх). */
+  pump: boolean;
 }
 
 function steerWish(): number {
@@ -31,5 +33,12 @@ export function driveWish(): DriveWish {
   const trick = stick.held
     ? { up: stick.push === 'up', down: stick.push === 'down', fromStick: true, cancel: stick.push === 'aside' }
     : { up: manualGas, down: brake, fromStick: false, cancel: false };
-  return { steer: steerWish(), gas: manualGas || (assist.autoGas && !brake), manualGas, brake, trick };
+  return {
+    steer: steerWish(),
+    gas: manualGas || (assist.autoGas && !brake),
+    manualGas,
+    brake,
+    trick,
+    pump: pump.held || (stick.held && stick.push === 'up'),
+  };
 }

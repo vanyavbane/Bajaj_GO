@@ -131,9 +131,9 @@ function animateVehicleAssemblies(
   }
 
   // Руль с контррулением при срыве заднего колеса; гонщик свешивается в поворот,
-  // пригибается к баку на скорости, а голову держит ближе к горизонту.
+  // пригибается к баку на скорости и физически качает корпусом при распердоле.
   const steer = -G.steerVisual * (0.28 - clamp(G.speed / 220, 0, 0.16)) - rearSlip * 0.75;
-  const tuck = clamp((G.speed - 75) / 140, 0, 1);
+  const tuck = clamp((G.speed - 75) / 140 + motion.overdriveTuck * 0.65 + motion.overdriveRock * 0.28, 0, 1);
   const riderRoll = G.steerVisual * (0.16 + tuck * 0.14);
   poseBike({
     steer: clamp(steer, -0.52, 0.52),

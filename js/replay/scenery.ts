@@ -11,10 +11,11 @@ import { ambulanceModel } from '../ambulance/model.js';
 import type { ExitType } from '../economy/catalog.js';
 import { exitPool, updateExitSign } from '../economy/stops/models.js';
 import { type ReplayPose, slerpPoseInto } from '../engine/replay/interp.js';
+import { newYearNodes } from '../newYear/index.js';
 import { pedestrians, swingLegs } from '../pedestrians.js';
 import { repairModel } from '../repair/site.js';
 import { sparePartNodes } from '../spareParts/index.js';
-import { megaNodes, rampsPool } from '../structures.js';
+import { megaNodes, rampsPool } from '../structures/index.js';
 import { thrownMeshes } from '../traffic/thrownPool.js';
 
 export interface SceneryFrame {
@@ -44,6 +45,7 @@ function nodes(): THREE.Object3D[] {
       ...thrownMeshes(),
       ambulanceModel().root,
       ...extraParts,
+      ...newYearNodes(),
     ];
   }
   return known;

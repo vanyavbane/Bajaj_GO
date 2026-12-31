@@ -176,6 +176,7 @@ function createEngineSynth(
     detuneOsc,
     noiseFilter,
     noiseGain,
+    bodyEq,
     lp1,
     lp2,
     trim,
@@ -268,29 +269,35 @@ export function refreshEngine(): void {
   level.gain.setTargetAtTime(engineGain(st.lastRpmFrac), st.ctx.currentTime, 0.14);
 }
 
-export function modulateEngine(rate: number, gain: number, gas = st.lastGas): void {
+export function modulateEngine(rate: number, gain: number, gas = st.lastGas, overdrive = 0, tunnel = 0): void {
   st.lastRate = rate;
   if (!st.ctx || !st.engineLevel) return;
   const now = st.ctx.currentTime;
+  const od = Math.max(0, Math.min(1, overdrive));
+  const tun = Math.max(0, Math.min(1, tunnel));
   // setTargetAtTime даёт непрерывную экспоненциальную огибающую без cancel/ramp-щелчков.
-  st.engineLevel.gain.setTargetAtTime(Number.isFinite(gain) ? gain : 0, now, 0.14);
+  st.engineLevel.gain.setTargetAtTime(Number.isFinite(gain) ? gain * (1 + 0.14 * od + 0.12 * tun) : 0, now, 0.14);
   if (st.engineSource) st.engineSource.playbackRate.setTargetAtTime(rate, now, 0.08);
   const synth = st.engineSynth;
   const voice = st.engineVoice;
   if (synth && voice) {
     const rpm = Math.max(0, Math.min(1, st.lastRpmFrac));
-    const throttleCut = gas ? 1.08 : 0.76;
-    const cutoff = Math.max(170, Math.min(860, synth.baseCutoff * rate * throttleCut));
+    const throttleCut = (gas ? 1.08 : 0.76) * (1 + 0.24 * od + 0.12 * tun);
+    const cutoff = Math.max(170, Math.min(1150, synth.baseCutoff * rate * throttleCut));
     synth.subOsc.frequency.setTargetAtTime(voice.baseHz * 0.5 * rate, now, 0.09);
     synth.mainOsc.frequency.setTargetAtTime(voice.baseHz * rate, now, 0.09);
     synth.detuneOsc.frequency.setTargetAtTime(voice.baseHz * rate, now, 0.09);
+    // В тоннеле резонирует мид-бас выхлопа — сразу слышен вход под свод.
+    synth.bodyEq.gain.setTargetAtTime(2.8 + 5.2 * tun, now, 0.18);
     synth.lp1.frequency.setTargetAtTime(cutoff, now, 0.11);
     synth.lp2.frequency.setTargetAtTime(cutoff * 1.35, now, 0.11);
     // Сглаживаем перепад громкости при смене передач, чтобы мотор не проваливался и не «перезапускался».
     const trimTarget = (1.35 - 0.68 * rpm) * (gas ? 1.0 : 0.82);
     synth.trim.gain.setTargetAtTime(trimTarget, now, 0.13);
-    if (synth.noiseFilter) synth.noiseFilter.frequency.setTargetAtTime(220 + 210 * rate, now, 0.1);
-    if (synth.noiseGain) synth.noiseGain.gain.setTargetAtTime((gas ? 0.08 : 0.05) + 0.09 * rpm, now, 0.12);
+    if (synth.noiseFilter) synth.noiseFilter.frequency.setTargetAtTime(220 + 210 * rate + 180 * od, now, 0.1);
+    if (synth.noiseGain) {
+      synth.noiseGain.gain.setTargetAtTime((gas ? 0.08 : 0.05) + 0.09 * rpm + 0.065 * od + 0.03 * tun, now, 0.12);
+    }
   }
   if (st.electricOsc && voice?.electricHz) {
     st.electricOsc.frequency.setTargetAtTime(voice.electricHz * rate, now, 0.09);

@@ -5,7 +5,7 @@
  * (меню, заказ, скорая), решает подписчик onStopEntered.
  * ========================================================================= */
 
-import { todCycleTime } from '../../atmosphere.js';
+import { todCycleTime } from '../../environment/atmosphere.js';
 import { playTone } from '../../audio/sfx.js';
 import { meters } from '../../engine/economy/money.js';
 import { lerp, smoothstep } from '../../engine/math.js';

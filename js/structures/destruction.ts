@@ -4,8 +4,8 @@
  * геометрий/материалов в момент удара и 1 вызов отрисовки.
  */
 import * as THREE from 'three';
-import { roadsideSlots } from './roadside/slots.js';
-import { G } from './state.js';
+import { roadsideSlots } from '../roadside/slots.js';
+import { G } from '../state.js';
 
 interface DebrisSlot {
   active: boolean;

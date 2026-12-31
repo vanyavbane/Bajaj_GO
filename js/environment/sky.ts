@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { initClouds } from './clouds.js';
-import { smoothstep } from './engine/math.js';
-import { G } from './state.js';
-import { glowTex } from './scene.js';
+import { smoothstep } from '../engine/math.js';
+import { G } from '../state.js';
+import { glowTex } from '../scene.js';
 
 export let sunLight: THREE.DirectionalLight;
 

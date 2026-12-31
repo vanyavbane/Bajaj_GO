@@ -9,7 +9,7 @@ import { t } from './i18n/index.js';
 import { biomeTitle, difficultyTier } from './i18n/world.js';
 import { trackBiomeVisit } from './playerStats.js';
 import { G } from './state.js';
-import { resetMegaStructures } from './structures.js';
+import { resetMegaStructures } from './structures/index.js';
 
 /* =========================================================================
  * БИОМЫ: ДЕКОР, НЕБО, БАННЕРЫ

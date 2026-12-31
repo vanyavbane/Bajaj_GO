@@ -17,7 +17,7 @@ import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
 import { getRenderFocus } from '../render/focus.js';
-import { nightGlowLevel } from '../sky.js';
+import { nightGlowLevel } from '../environment/sky.js';
 import { biomeIndexOf } from '../engine/world/biomes.js';
 
 const BRIDGE_INDEX = biomeIndexOf('cable_bridge');

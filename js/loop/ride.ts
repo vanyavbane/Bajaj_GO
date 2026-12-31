@@ -5,7 +5,8 @@
  * продвижение по маршруту, экономика, трамплины, медиана и очки.
  * ========================================================================= */
 
-import { playFootstep } from '../audio/sfx.js';
+import { playMedianHit } from '../audio/foley.js';
+import { playFootstep, playSfx } from '../audio/sfx.js';
 import { biomeTransition } from '../biomeState.js';
 import { assist } from '../controls/state.js';
 import { driveWish } from '../controls/wish.js';
@@ -38,7 +39,7 @@ import { roadEdgeMax, roadEdgeMin } from '../roads/drive.js';
 import { comboCount, noteEdge, tickCombo, tickRunStats } from '../runStats.js';
 import { G } from '../state.js';
 import { draftTarget } from '../traffic/index.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 import { updateDriftSmoke } from './driftSmoke.js';
 import { hintTrick } from './hints.js';
 import { rideRamps, stepAirOrGround } from './jumps.js';
@@ -126,6 +127,10 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
   // Переворот — авария: дальше заезд ведёт js/crash/.
   if (G.ended) return;
 
+  const contact = touchWorld(roof);
+  const roadUp = weighWheels(dt);
+  motion.justLandedS = Math.max(0, motion.justLandedS - dt);
+
   const od = advanceOverdrive({
     dt,
     speed: G.speed,
@@ -133,17 +138,19 @@ export function simulateRun(dt: number, bike: BikeStats, stats: EffectiveStats):
     steer: wish.steer,
     manualGas: wish.manualGas,
     driveGas: wish.gas,
+    pumpPress: wish.pump,
     brake,
     airborne: G.jumpState.airborne,
-    headwindMs: motion.worldContact?.headwindMs ?? 0,
+    headwindMs: contact.headwindMs,
     draft: motion.draft,
+    grade: contact.grade,
+    load: motion.load,
+    justLanded: motion.justLandedS > 0,
     enabled: !isWalker && !limping,
   });
   const odRates = overdriveResourceRates(od, brake && G.speed > stats.maxSpeed + 1);
 
-  const contact = touchWorld(roof);
-  const roadUp = weighWheels(dt);
-  const stepped = drive(step, contact, od.boost);
+  const stepped = drive(step, contact, od.boost, od.surge);
   showRideEffects(step);
   leanOnThrottle((stepped.speed - prevSpeed) / Math.max(dt, 0.001), dt);
   steer(step, contact, stepped.accelDelta, od.strain, od.shimmy);
@@ -227,8 +234,8 @@ function weighWheels(dt: number): number {
   return up;
 }
 
-/** Скорость: газ, тормоз, передача, слипстрим, перекрут, уклон и обочина. */
-function drive(step: RideStep, contact: WorldContact, overdrive: number): ReturnType<typeof stepSpeed> {
+/** Скорость: газ, тормоз, передача, слипстрим, перекрут, пинок качка, уклон и обочина. */
+function drive(step: RideStep, contact: WorldContact, overdrive: number, surge: number): ReturnType<typeof stepSpeed> {
   const { dt, stats, profile, isWalker, gas, brake } = step;
   let brakeDecel = stats.brakeDecel * (1 - 0.15 * contact.wet);
   brakeDecel *= Math.min(1, loadGrip(motion.load, motion.settleS));
@@ -249,6 +256,7 @@ function drive(step: RideStep, contact: WorldContact, overdrive: number): Return
     engineBrake: isWalker || gas ? 0 : engineBrakeDecel(G.gearbox, G.speed, profile),
     draft: motion.draft,
     overdrive: limping ? 0 : overdrive,
+    overdriveSurge: limping ? 0 : surge,
     rollMul: contact.rollMul,
     headwindMs: contact.headwindMs,
     airborne: G.jumpState.airborne,
@@ -381,7 +389,10 @@ function steer(
   G.jumpState.wobbleTimer = wobbleTimer;
   if (G.stunt.mode === 'drift') G.slipDriftVel += G.stunt.slip * (steerVisual || 0.15) * DRIFT_PUSH * dt;
   if (sliding) G.speed = Math.max(0, G.speed - (18 + body.tireSlip * 16) * dt);
-  if (scraped) G.speed = scrapeSpeed(G.speed, dt);
+  if (scraped) {
+    G.speed = scrapeSpeed(G.speed, dt);
+    if (G.speed > 18) playSfx('scrape', { volume: clamp(G.speed / 135, 0.25, 0.85), rate: 0.92 });
+  }
   noteEdge(scraped, dt);
   if (profile.kind !== 'walker') showStickFeel(dt, { wish: wanted, accelKmhS: longAccel, sliding, counterSteer });
   if (profile.kind === 'two_wheel') {
@@ -419,6 +430,7 @@ function stopAtMedian(prevS: number, halfPlayer: number): void {
   }
   if (!hit) return;
   medianCooldown = 1.2;
+  playMedianHit(G.speed);
   G.speed = Math.max(G.speed * 0.55, Math.min(45, G.speed));
   G.lateralVelocity = 0;
   const sign = G.laneOffset <= hit.lat ? -1 : 1;

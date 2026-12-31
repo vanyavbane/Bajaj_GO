@@ -1,5 +1,5 @@
 import { BIKE_FRAMES, type BikeFrame, HEAD_Y, forkZ } from '../../engine/ride/bikeFrame.js';
-import type { BikeSpec } from './parts.js';
+import type { BikeSpec } from './types.js';
 
 /** Пропорции 12 версий. Сборка читает их и не меняет. Оси и посадка — в engine/ride/bikeFrame.ts. Qute и Юра здесь не описаны. */
 export const BIKE_SPECS: Record<string, BikeSpec> = {

@@ -12,7 +12,7 @@ import { motion } from '../loop/state.js';
 import { G } from '../state.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { startGame } from '../ui/run.js';
-import { weather } from '../weather.js';
+import { weather } from '../environment/weather.js';
 
 interface SliderDef {
   key: keyof SteerTuning;

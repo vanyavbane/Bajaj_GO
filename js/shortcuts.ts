@@ -53,3 +53,8 @@ function cameraLetter(e: KeyboardEvent): boolean {
 export function isCameraKey(e: KeyboardEvent): boolean {
   return cameraLetter(e) || e.code === 'KeyT' || e.code === 'KeyC' || e.code === 'KeyV';
 }
+
+/** Shift — «пихнуть / раскачать» мотик корпусом (не мешает рулю и вилли). */
+export function isPumpKey(e: KeyboardEvent): boolean {
+  return e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+}
