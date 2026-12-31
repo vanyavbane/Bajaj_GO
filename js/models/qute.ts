@@ -50,11 +50,11 @@ function buildShell(car: THREE.Group): void {
     wheelW: 0.2,
     trim: M.mattePlastic,
   });
-  addBox(car, 1.36, 0.1, 1.98, tankMat, 0, 1.66, -0.18).castShadow = true;
+  addBox(car, 1.36, 0.1, 1.98, quteBodyMat, 0, 1.66, -0.18).castShadow = true;
   addBoxes(car, [
     // Капот и верхний слой крыши.
-    [1.34, 0.07, 0.62, tankMat, 0, 1.0, -1.44],
-    [1.24, 0.03, 1.86, tankMat, 0, 1.72, -0.18],
+    [1.34, 0.07, 0.62, quteBodyMat, 0, 1.0, -1.44],
+    [1.24, 0.03, 1.86, quteBodyMat, 0, 1.72, -0.18],
   ]);
   // Тонкие продольные штамповки крыши вместо неуместных рейлингов.
   for (const x of [-0.38, 0.38]) addBox(car, 0.025, 0.018, 1.68, accentMat, x, 1.735, -0.18);
@@ -69,9 +69,9 @@ function buildSide(car: THREE.Group, s: -1 | 1): void {
   const frame = s * 0.635;
   addBoxes(car, [
     // Стойки, стекло и его рамка.
-    [0.09, 0.72, 0.1, tankMat, s * 0.65, 1.3, -1.08, 0.14],
+    [0.09, 0.72, 0.1, quteBodyMat, s * 0.65, 1.3, -1.08, 0.14],
     [0.09, 0.7, 0.12, M.mattePlastic, s * 0.66, 1.3, -0.15],
-    [0.1, 0.7, 0.18, tankMat, s * 0.65, 1.3, 0.72],
+    [0.1, 0.7, 0.18, quteBodyMat, s * 0.65, 1.3, 0.72],
     [0.04, 0.56, 1.62, M.glassWindow, s * 0.67, 1.3, -0.16],
     [0.03, 0.025, 1.64, M.mattePlastic, frame, 1.59, -0.16],
     [0.03, 0.025, 1.64, M.mattePlastic, frame, 1.01, -0.16],
@@ -88,7 +88,7 @@ function buildSide(car: THREE.Group, s: -1 | 1): void {
     [0.05, 0.05, 0.05, M.metalDark, s * 0.78, 1.09, -1.0],
     [0.02, 0.03, 0.05, M.amberMat, s * 0.955, 1.08, -1.02],
     // Дверь: полотно, контур, петли, молдинг, замок, ручка.
-    [0.04, 0.58, 0.76, tankMat, door, 0.66, SIDE_Z],
+    [0.04, 0.58, 0.76, quteBodyMat, door, 0.66, SIDE_Z],
     [0.02, 0.025, 0.76, M.mattePlastic, trim, 0.95, SIDE_Z],
     [0.02, 0.025, 0.76, M.mattePlastic, trim, 0.37, SIDE_Z],
     [0.02, 0.58, 0.025, M.mattePlastic, trim, 0.66, SIDE_Z - 0.38],
@@ -136,7 +136,7 @@ function buildFront(car: THREE.Group): void {
       // Поворотник на ножке, клык бампера, подсветка номера.
       [0.02, 0.02, 0.08, M.chrome, s * 0.68, 0.62, -1.78],
       [0.03, 0.05, 0.06, M.amberMat, s * 0.71, 0.62, -1.74],
-      [0.28, 0.2, 0.06, tankMat, s * 0.6, 0.45, -1.88],
+      [0.28, 0.2, 0.06, quteBodyMat, s * 0.6, 0.45, -1.88],
       [0.05, 0.02, 0.02, M.drlMat, s * 0.14, 0.5, -1.9],
     ]);
   }
