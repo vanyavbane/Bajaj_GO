@@ -132,8 +132,17 @@ function seatBillboard(slot: RoadsideSlot, bb: Billboard, site: BillboardSite | 
 }
 
 function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): void {
-  po.group.visible = site != null;
-  if (!site) return;
+  if (!site) {
+    po.group.visible = false;
+    return;
+  }
+  const nextSiteKey = seatKey(site);
+  if (po.siteKey !== nextSiteKey) {
+    po.siteKey = nextSiteKey;
+    po.broken = false;
+    po.group.userData.destructionBroken = false;
+  }
+  po.group.visible = !po.broken;
   po.group.position.set(site.x, site.y, site.z);
   po.group.quaternion.copy(site.quaternion);
   po.group.scale.set(site.scaleX, 1, 1);
