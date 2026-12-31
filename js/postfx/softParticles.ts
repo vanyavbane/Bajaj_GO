@@ -17,6 +17,8 @@ const COMPOSITE_FRAGMENT = /* glsl */ `
     vec4 particles = texture2D(tParticles, vUv);
     // В render target прозрачный слой хранит RGB уже с учётом alpha blending.
     gl_FragColor = vec4(base.rgb * (1.0 - particles.a) + particles.rgb, base.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
