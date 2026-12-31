@@ -14,7 +14,6 @@ import { sunBody } from '../sky.js';
 const MAX_INSTANCES = 6;
 const MAX_DISTANCE = 135;
 const BEAM_LENGTH = 22;
-const BEAM_WIDTH = 5.2;
 
 const selected: Array<TrafficCar | null> = Array.from({ length: MAX_INSTANCES }, () => null);
 const distances = new Float64Array(MAX_INSTANCES);
