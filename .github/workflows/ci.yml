@@ -1,18 +1,9 @@
 name: CI
 
-# Сообщает о поломке, но ничего не держит: ни слияние, ни выкладку (pages.yml).
+# Проверки для PR в main. На push в main те же проверки блокируют деплой в pages.yml.
 on:
   pull_request:
-    branches: [main, main-2, integration/main-2-merged]
-    paths-ignore:
-      - 'docs/**'
-      - 'Enhancements/**'
-      - '.vscode/**'
-      - '.editorconfig'
-      - 'README.md'
-      - '*.txt'
-  push:
-    branches: [main, main-2, integration/main-2-merged]
+    branches: [main]
     paths-ignore:
       - 'docs/**'
       - 'Enhancements/**'
@@ -46,15 +37,15 @@ jobs:
         run: |
           set -u
           declare -A pids
-          npm run typecheck & pids[typecheck]=$!
-          npm run lint      & pids[lint]=$!
+          npm run typecheck    & pids[typecheck]=$!
+          npm run lint         & pids[lint]=$!
           npm run format:check & pids[format]=$!
-          npm run design    & pids[design]=$!
-          npm run api       & pids[api]=$!
-          npm run i18n      & pids[i18n]=$!
-          npm run knip      & pids[knip]=$!
-          npm test          & pids[test]=$!
-          npm run build     & pids[build]=$!
+          npm run design       & pids[design]=$!
+          npm run api          & pids[api]=$!
+          npm run i18n         & pids[i18n]=$!
+          npm run knip         & pids[knip]=$!
+          npm test             & pids[test]=$!
+          npm run build        & pids[build]=$!
           fail=0
           for name in "${!pids[@]}"; do
             if ! wait "${pids[$name]}"; then

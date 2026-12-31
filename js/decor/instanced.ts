@@ -4,13 +4,14 @@
  * Мелкие частые объекты (деревья, кусты, камни) куски дорог не склеивают:
  * кусок записывает только матрицы экземпляров по видам (ctx.put), а здесь
  * один InstancedMesh на вид собирает их со всех кусков, где декор виден.
- * Появление новых экземпляров анимируется в vertex shader — без пересборки
- * матриц и загрузки больших буферов на GPU каждый кадр.
+ * Появление новых экземпляров анимируется в vertex shader через один общий
+ * uniform времени и один InstancedBufferAttribute (start, rise) без клона
+ * материалов и без глубокого копирования вершинных буферов.
  * ========================================================================= */
 import * as THREE from 'three';
+import { decorDensityFactor, drawDistanceMeters } from '../render/graphicsState.js';
 import { G } from '../state.js';
 import { DECOR_NEAR_M } from './limits.js';
-import { decorDensityFactor, drawDistanceMeters } from '../render/graphicsState.js';
 
 const DECOR_REVEAL_DURATION_S = 0.9;
 export const DECOR_GROUP_RISE_M = 24;
@@ -24,11 +25,9 @@ interface KindEntry {
   mesh: THREE.InstancedMesh;
   max: number;
   view: number;
+  rise: number;
   castShadow: boolean;
-  revealStart: THREE.InstancedBufferAttribute;
-  revealRise: THREE.InstancedBufferAttribute;
-  revealNow: { value: number };
-  revealActive: { value: number };
+  revealData: THREE.InstancedBufferAttribute;
   lastKey: string;
 }
 
@@ -38,6 +37,8 @@ interface DefineKindOptions {
   max?: number;
   view?: number;
   rise?: number;
+  /** Постоянный цвет всех экземпляров вида (позволяет делить один материал между видами). */
+  color?: number;
 }
 
 interface ChunkInstances {
@@ -48,32 +49,55 @@ interface ChunkInstances {
 }
 
 const kinds = new Map<string, KindEntry>();
+const patchedMaterials = new WeakSet<THREE.Material>();
+const sharedRevealNow = { value: 0 };
+const _tint = new THREE.Color();
 let key = '';
 
-function installRevealShader(material: THREE.Material, now: { value: number }, active: { value: number }): void {
+/** Подключает vertex-анимацию появления один раз на материал, без клонирования. */
+function installRevealShader(material: THREE.Material): void {
+  if (patchedMaterials.has(material)) return;
+  patchedMaterials.add(material);
   const previousCompile = material.onBeforeCompile;
   const previousKey = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previousCompile.call(material, shader, renderer);
-    shader.uniforms.uDecorRevealNow = now;
-    shader.uniforms.uDecorRevealActive = active;
+    shader.uniforms.uDecorRevealNow = sharedRevealNow;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
-      '#include <common>\nattribute float aDecorRevealStart;\nattribute float aDecorRevealRise;\nuniform float uDecorRevealNow;\nuniform float uDecorRevealActive;'
+      `#include <common>
+#ifdef USE_INSTANCING
+attribute vec2 aDecorReveal;
+uniform float uDecorRevealNow;
+#endif`
     );
     shader.vertexShader = shader.vertexShader.replace(
       'mvPosition = modelViewMatrix * mvPosition;',
       `#ifdef USE_INSTANCING
- if (uDecorRevealActive > 0.5) {
-   float decorRevealT = clamp((uDecorRevealNow - aDecorRevealStart) / ${DECOR_REVEAL_DURATION_S.toFixed(1)}, 0.0, 1.0);
-   float decorRevealEase = 0.5 - 0.5 * cos(3.14159265 * decorRevealT);
-   mvPosition.y -= aDecorRevealRise * (1.0 - decorRevealEase);
+ if (aDecorReveal.y > 0.001) {
+   float decorRevealT = clamp((uDecorRevealNow - aDecorReveal.x) / ${DECOR_REVEAL_DURATION_S.toFixed(1)}, 0.0, 1.0);
+   if (decorRevealT < 1.0) {
+     float decorRevealEase = 0.5 - 0.5 * cos(3.14159265 * decorRevealT);
+     mvPosition.y -= aDecorReveal.y * (1.0 - decorRevealEase);
+   }
  }
 #endif
  mvPosition = modelViewMatrix * mvPosition;`
     );
   };
-  material.customProgramCacheKey = () => previousKey() + '|decor-chunk-reveal-v1';
+  material.customProgramCacheKey = () => `${previousKey()}|decor-chunk-reveal-v2`;
+}
+
+/** Тонкая обёртка над геометрией: делит GPU-буферы вершин и добавляет свой aDecorReveal. */
+function shallowCloneGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  for (const [attrName, attr] of Object.entries(source.attributes)) {
+    geo.setAttribute(attrName, attr);
+  }
+  if (source.index) geo.setIndex(source.index);
+  if (source.boundingBox) geo.boundingBox = source.boundingBox;
+  if (source.boundingSphere) geo.boundingSphere = source.boundingSphere;
+  return geo;
 }
 
 /** Вид экземпляров: геометрия, материал, тени, предел на весь экран. */
@@ -81,30 +105,39 @@ export function defineKind(
   name: string,
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
-  { castShadow = false, receiveShadow = false, max = 2000, view = DECOR_NEAR_M, rise = 14 }: DefineKindOptions = {}
+  {
+    castShadow = false,
+    receiveShadow = false,
+    max = 2000,
+    view = DECOR_NEAR_M,
+    rise = 14,
+    color,
+  }: DefineKindOptions = {}
 ): void {
-  // У каждого пула своя геометрия: InstancedBufferAttribute принадлежит именно этому виду.
-  const meshGeometry = geometry.clone();
-  const revealStart = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-  const revealRise = new THREE.InstancedBufferAttribute(new Float32Array(max).fill(rise), 1).setUsage(
-    THREE.StaticDrawUsage
-  );
-  meshGeometry.setAttribute('aDecorRevealStart', revealStart);
-  meshGeometry.setAttribute('aDecorRevealRise', revealRise);
+  const meshGeometry = shallowCloneGeometry(geometry);
+  const data = new Float32Array(max * 2);
+  for (let i = 0; i < max; i++) {
+    data[i * 2] = -100;
+    data[i * 2 + 1] = rise;
+  }
+  const revealData = new THREE.InstancedBufferAttribute(data, 2).setUsage(THREE.DynamicDrawUsage);
+  meshGeometry.setAttribute('aDecorReveal', revealData);
 
-  const revealNow = { value: 0 };
-  const revealActive = { value: 0 };
-  const revealMaterial = material.clone();
-  installRevealShader(revealMaterial, revealNow, revealActive);
-  const mesh = new THREE.InstancedMesh(meshGeometry, revealMaterial, max);
-  mesh.name = 'decor:' + name;
+  installRevealShader(material);
+  const mesh = new THREE.InstancedMesh(meshGeometry, material, max);
+  mesh.name = `decor:${name}`;
   mesh.frustumCulled = false;
   mesh.castShadow = castShadow;
   mesh.receiveShadow = receiveShadow;
   mesh.count = 0;
   mesh.visible = false;
+  if (color != null) {
+    _tint.setHex(color);
+    for (let i = 0; i < max; i++) mesh.setColorAt(i, _tint);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
   G.scene.add(mesh);
-  kinds.set(name, { mesh, max, view, castShadow, revealStart, revealRise, revealNow, revealActive, lastKey: '' });
+  kinds.set(name, { mesh, max, view, rise, castShadow, revealData, lastKey: '' });
 }
 
 /** Буфер экземпляров куска: kind → массив чисел (по 16 на матрицу). */
@@ -124,18 +157,19 @@ export function instanceSink(): { out: Map<string, number[]>; put: (kind: string
 }
 
 /**
- * Собирает пулы из кусков. Uniform времени обновляется каждый кадр, но матрицы
+ * Собирает пулы из кусков. Общий uniform времени обновляется каждый кадр, но матрицы
  * и per-instance атрибуты загружаются только при изменении набора чанков.
  */
 export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.now()): void {
   const now = nowMs / 1000;
+  sharedRevealNow.value = now;
   const density = decorDensityFactor || 1;
   const far = drawDistanceMeters || Infinity;
-  const next = chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',') + ':' + density + ':' + far;
+  const next = `${chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')}:${density}:${far}`;
   const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
 
   for (const [name, kind] of kinds) {
-    kind.revealNow.value = now;
+    if (!kind.castShadow) continue;
     const view = Math.min(kind.view, far);
     let animating = false;
     for (const c of nearest) {
@@ -146,8 +180,7 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
       }
     }
     // Не оставляем тени на прежней высоте, пока сами экземпляры поднимаются.
-    kind.revealActive.value = animating ? 1 : 0;
-    kind.mesh.castShadow = kind.castShadow && !animating;
+    kind.mesh.castShadow = !animating;
   }
   if (next === key) return;
   key = next;
@@ -172,6 +205,7 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
       continue;
     }
     const arr = kind.mesh.instanceMatrix.array;
+    const revealArr = kind.revealData.array as Float32Array;
     let n = 0;
     for (const c of nearest) {
       if (c.dist > view) continue;
@@ -181,14 +215,18 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
       if (count <= 0) break;
       arr.set(count * 16 === list.length ? list : list.slice(0, count * 16), n * 16);
       const revealStart = c.revealAt(view, now);
-      for (let i = 0; i < count; i++) kind.revealStart.setX(n + i, revealStart);
+      for (let i = 0; i < count; i++) {
+        const idx = (n + i) * 2;
+        revealArr[idx] = revealStart;
+        revealArr[idx + 1] = kind.rise;
+      }
       n += count;
     }
     kind.mesh.count = n;
     kind.mesh.visible = n > 0;
     if (n > 0) {
       kind.mesh.instanceMatrix.needsUpdate = true;
-      kind.revealStart.needsUpdate = true;
+      kind.revealData.needsUpdate = true;
     }
   }
 }

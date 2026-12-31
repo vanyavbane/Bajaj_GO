@@ -23,11 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,8 +35,30 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      # Проверки выкладку не держат: они идут рядом, в ci.yml. Не выложится только то, что не собралось.
-      - run: npm run build:web
+      - name: Full check and web build
+        shell: bash
+        run: |
+          set -u
+          declare -A pids
+          npm run typecheck    & pids[typecheck]=$!
+          npm run lint         & pids[lint]=$!
+          npm run format:check & pids[format]=$!
+          npm run design       & pids[design]=$!
+          npm run api          & pids[api]=$!
+          npm run i18n         & pids[i18n]=$!
+          npm run knip         & pids[knip]=$!
+          npm test             & pids[test]=$!
+          npm run build:web    & pids[build]=$!
+          fail=0
+          for name in "${!pids[@]}"; do
+            if ! wait "${pids[$name]}"; then
+              echo "::error::Step failed: $name"
+              fail=1
+            fi
+          done
+          exit "$fail"
+      - name: Smoke test in headless Chrome
+        run: node scripts/smoke.mjs --no-build
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare Pages artifact
@@ -52,5 +71,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

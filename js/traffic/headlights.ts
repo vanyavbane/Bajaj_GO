@@ -1,89 +1,138 @@
 /**
- * Освещение дороги фарами трафика.
- * Использует настоящие THREE.SpotLight, как фары мотоцикла игрока.
- * Объёмные декоративные лучи и плоские InstancedMesh-пятна трафика не используются.
+ * Световые пятна фар трафика на дороге.
+ * Один аддитивный InstancedMesh вместо реальных THREE.SpotLight:
+ * 0 дополнительных источников света в PBR-шейдерах и 1 вызов отрисовки на весь поток.
  */
 import * as THREE from 'three';
 import { smoothstep } from '../engine/math.js';
-import type { TrafficCar } from '../game-state.d.ts';
-import { loadLevel } from '../render/graphicsState.js';
-import { getRenderFocus } from '../render/focus.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
-import { G } from '../state.js';
-import { sunBody } from '../sky.js';
+import type { TrafficCar } from '../game-state.d.ts';
+import { createCanvasTexture } from '../render/canvasTexture.js';
+import { getRenderFocus } from '../render/focus.js';
+import { loadLevel } from '../render/graphicsState.js';
 import { playerInTunnel } from '../roads/roof.js';
+import { sunBody } from '../sky.js';
+import { G } from '../state.js';
+import { weather } from '../weather.js';
 
-const MAX_LIT_VEHICLES = 3;
-const MAX_DISTANCE = 120;
-const LIGHT_DISTANCE = 92;
-const BEAM_DAY = 0.7;
-const BEAM_NIGHT = 4.8;
-const BEAM_TUNNEL = 5.2;
-const BEAM_SCALE = 6;
-const LIGHT_COLOR = 0xfff6d6;
+const MAX_LIT_VEHICLES = 8;
+const MAX_DISTANCE = 135;
+const MAX_DISTANCE_SQ = MAX_DISTANCE * MAX_DISTANCE;
+const BEAM_LENGTH = 26;
+const BEAM_WIDTH_CAR = 4.6;
+const BEAM_WIDTH_MOTO = 2.6;
+const BEAM_COLOR = new THREE.Color(0xfff1cc);
 
 interface HeadlightSlot {
   car: TrafficCar | null;
   distanceSq: number;
-  lights: [THREE.SpotLight, THREE.SpotLight];
-  localPositions: [THREE.Vector3, THREE.Vector3];
-  localTargets: [THREE.Vector3, THREE.Vector3];
 }
 
 const slots: HeadlightSlot[] = Array.from({ length: MAX_LIT_VEHICLES }, () => ({
   car: null,
   distanceSq: Number.POSITIVE_INFINITY,
-  lights: [0, 1].map(() => {
-    const light = new THREE.SpotLight(LIGHT_COLOR, 0, LIGHT_DISTANCE, Math.PI / 5, 0.62, 1.35);
-    light.castShadow = false;
-    light.visible = true;
-    return light;
-  }) as [THREE.SpotLight, THREE.SpotLight],
-  localPositions: [new THREE.Vector3(), new THREE.Vector3()],
-  localTargets: [new THREE.Vector3(), new THREE.Vector3()],
 }));
 
-const focus = new THREE.Vector3();
+let beamMesh: THREE.InstancedMesh | null = null;
+let beamMat: THREE.MeshBasicMaterial | null = null;
+const _pos = new THREE.Vector3();
+const _forward = new THREE.Vector3();
+const _scale = new THREE.Vector3();
+const _mat = new THREE.Matrix4();
+const _color = new THREE.Color();
 
-function clearLights(): void {
-  for (const slot of slots) {
-    slot.car = null;
-    slot.distanceSq = Number.POSITIVE_INFINITY;
-    slot.lights[0].intensity = 0;
-    slot.lights[1].intensity = 0;
-  }
+function makeBeamTexture(): THREE.CanvasTexture {
+  return createCanvasTexture(
+    128,
+    256,
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      // Два мягких пересекающихся пучка (левая/правая фара), затухающие вперёд и по краям.
+      for (const cx of [w * 0.36, w * 0.64]) {
+        ctx.save();
+        ctx.translate(cx, h * 0.94);
+        ctx.scale(0.55, 1.0);
+        const grad = ctx.createRadialGradient(0, 0, 2, 0, -h * 0.38, h * 0.88);
+        grad.addColorStop(0, 'rgba(255, 248, 224, 0.72)');
+        grad.addColorStop(0.25, 'rgba(255, 242, 206, 0.34)');
+        grad.addColorStop(0.65, 'rgba(255, 236, 190, 0.09)');
+        grad.addColorStop(1, 'rgba(255, 230, 180, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(-w, -h * 1.1, w * 2, h * 1.2);
+        ctx.restore();
+      }
+      // Мягкая маска по бокам и переднему краю, чтобы не было жёстких границ квада.
+      ctx.globalCompositeOperation = 'destination-in';
+      const edge = ctx.createLinearGradient(0, 0, 0, h);
+      edge.addColorStop(0, 'rgba(255,255,255,0)');
+      edge.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+      edge.addColorStop(0.92, 'rgba(255,255,255,1)');
+      edge.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = edge;
+      ctx.fillRect(0, 0, w, h);
+    },
+    1,
+    1,
+    false
+  );
 }
 
-/** Вызывается один раз при сборке пула трафика. Число SpotLight постоянно — без смены вариантов шейдера в заезде. */
+/** Вызывается один раз при сборке пула трафика до warmAll(): один InstancedMesh и 0 источников света. */
 export function initTrafficHeadlights(): void {
-  for (const slot of slots) {
-    for (const light of slot.lights) {
-      G.scene.add(light);
-      G.scene.add(light.target);
-    }
-  }
+  if (beamMesh || !G.scene) return;
+  const geo = new THREE.PlaneGeometry(1, 1);
+  // Лежит на дороге (XZ), локальный -Z направлен вперёд от машины, центр смещён на половину длины пучка.
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, -0.5);
+
+  beamMat = new THREE.MeshBasicMaterial({
+    map: makeBeamTexture(),
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    toneMapped: false,
+  });
+
+  beamMesh = new THREE.InstancedMesh(geo, beamMat, MAX_LIT_VEHICLES);
+  beamMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  beamMesh.frustumCulled = false;
+  beamMesh.renderOrder = 1;
+  beamMesh.count = 0;
+  beamMesh.visible = false;
+  // Инициализируем instanceColor один раз до warmAll(), чтобы шейдер сразу скомпилировался с USE_INSTANCING_COLOR.
+  for (let i = 0; i < MAX_LIT_VEHICLES; i++) beamMesh.setColorAt(i, BEAM_COLOR);
+  if (beamMesh.instanceColor) beamMesh.instanceColor.needsUpdate = true;
+  G.scene.add(beamMesh);
 }
 
-/** Вызывается после расстановки трафика. Освещает только ближайшие машины. */
+/** Вызывается после расстановки трафика. Рисует световые пятна только ближайшим машинам ночью/в тоннеле. */
 export function updateTrafficHeadlights(): void {
+  if (!beamMesh || !beamMat) return;
   const night = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
   if (night < 0.08) {
-    clearLights();
+    beamMesh.count = 0;
+    beamMesh.visible = false;
     return;
   }
 
-  let budget = G.graphics.preset === 'low' ? 1 : G.graphics.preset === 'medium' ? 2 : MAX_LIT_VEHICLES;
-  if (loadLevel <= 0) budget = 1;
-  else if (loadLevel < 1) budget = Math.min(budget, 2);
+  let budget = G.graphics.preset === 'low' ? 3 : G.graphics.preset === 'medium' ? 5 : MAX_LIT_VEHICLES;
+  if (loadLevel <= 0) budget = Math.min(budget, 2);
+  else if (loadLevel < 1) budget = Math.min(budget, 4);
 
-  clearLights();
-  const renderFocus = getRenderFocus();
-  focus.set(renderFocus.x, renderFocus.y, renderFocus.z);
-  const maxDistanceSq = MAX_DISTANCE * MAX_DISTANCE;
+  for (let i = 0; i < MAX_LIT_VEHICLES; i++) {
+    slots[i].car = null;
+    slots[i].distanceSq = Number.POSITIVE_INFINITY;
+  }
 
-  // Вставка в три ближайших слота без сортировки всего пула и без покадровых аллокаций.
-  for (let i = 0; i < G.trafficPool.length; i++) {
-    const car = G.trafficPool[i];
+  const focus = getRenderFocus();
+  const pool = G.trafficPool;
+  for (let i = 0; i < pool.length; i++) {
+    const car = pool[i];
     const root = car.model.root;
     if (
       !car.active ||
@@ -99,7 +148,7 @@ export function updateTrafficHeadlights(): void {
     const dx = root.position.x - focus.x;
     const dz = root.position.z - focus.z;
     const d2 = dx * dx + dz * dz;
-    if (d2 > maxDistanceSq || d2 >= slots[MAX_LIT_VEHICLES - 1].distanceSq) continue;
+    if (d2 > MAX_DISTANCE_SQ || d2 >= slots[MAX_LIT_VEHICLES - 1].distanceSq) continue;
 
     let index = MAX_LIT_VEHICLES - 1;
     while (index > 0 && d2 < slots[index - 1].distanceSq) {
@@ -111,41 +160,44 @@ export function updateTrafficHeadlights(): void {
     slots[index].distanceSq = d2;
   }
 
-  const beam = playerInTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * night;
+  const wetBoost = 1 + weather.wet * 0.25;
+  beamMat.opacity = Math.min(0.62, (playerInTunnel ? 0.52 : 0.44 * night) * wetBoost);
 
+  let drawn = 0;
   for (let i = 0; i < budget; i++) {
     const slot = slots[i];
     const car = slot.car;
     if (!car) continue;
 
-    const root = car.model.root;
     const distance = Math.sqrt(slot.distanceSq);
-    const distanceFade = 1 - smoothstep(72, MAX_DISTANCE, distance);
-    if (distanceFade <= 0.01) continue;
+    const fade = 1 - smoothstep(82, MAX_DISTANCE, distance);
+    if (fade <= 0.02) continue;
 
-    root.updateWorldMatrix(true, false);
+    const root = car.model.root;
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
-    const halfWidth = car.model.halfWidth;
-    const halfLength = car.model.halfLength;
-    const frontZ = -Math.max(0.35, halfLength * 0.82);
-    const height = Math.max(0.58, Math.min(car.model.roofHeight * 0.72, 1.05));
-    const spread = twoWheel ? 0 : Math.max(0.18, Math.min(halfWidth * 0.62, 1.15));
-    const perLight = beam * BEAM_SCALE * distanceFade * (twoWheel ? 0.9 : 0.55);
+    const frontOffset = Math.max(0.4, car.model.halfLength * 0.85);
+    _forward.set(0, 0, -1).applyQuaternion(root.quaternion);
+    _pos.set(
+      root.position.x + _forward.x * frontOffset,
+      root.position.y + 0.07,
+      root.position.z + _forward.z * frontOffset
+    );
+    const width = twoWheel ? BEAM_WIDTH_MOTO : Math.max(BEAM_WIDTH_CAR, car.model.halfWidth * 3.8);
+    const length = twoWheel ? BEAM_LENGTH * 0.72 : BEAM_LENGTH;
+    _scale.set(width, 1, length);
+    _mat.compose(_pos, root.quaternion, _scale);
+    beamMesh.setMatrixAt(drawn, _mat);
 
-    for (let side = 0; side < 2; side++) {
-      const light = slot.lights[side];
-      const active = !twoWheel || side === 0;
-      const x = twoWheel ? 0 : side === 0 ? -spread : spread;
-      const localPosition = slot.localPositions[side].set(x, height, frontZ);
-      const localTarget = slot.localTargets[side].set(x * 1.35, 0.12, frontZ - 36);
+    const strength = fade * (twoWheel ? 0.78 : 1.0);
+    _color.copy(BEAM_COLOR).multiplyScalar(strength);
+    beamMesh.setColorAt(drawn, _color);
+    drawn++;
+  }
 
-      // Свет и цель переводятся из локальных координат кузова в мир:
-      // прожектор поворачивается вместе с машиной, а не вдоль касательной дороги.
-      light.position.copy(root.localToWorld(localPosition));
-      light.target.position.copy(root.localToWorld(localTarget));
-      light.intensity = active ? perLight : 0;
-      light.distance = LIGHT_DISTANCE;
-      light.color.setHex(LIGHT_COLOR);
-    }
+  beamMesh.count = drawn;
+  beamMesh.visible = drawn > 0;
+  if (drawn > 0) {
+    beamMesh.instanceMatrix.needsUpdate = true;
+    if (beamMesh.instanceColor) beamMesh.instanceColor.needsUpdate = true;
   }
 }

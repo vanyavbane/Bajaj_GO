@@ -2,15 +2,19 @@
  * ВОДЯНАЯ ПЫЛЬ ИЗ-ПОД КОЛЁС ТРАФИКА
  * -------------------------------------------------------------------------
  * Один общий GPU-пул мягких точечных частиц на сцену. Частицы появляются
- * только на влажной дороге, наследуют скорость машины и сносятся назад.
+ * только на влажной дороге, наследуют скорость машины, сносятся назад
+ * и темнеют ночью/в тоннеле.
  */
 import * as THREE from 'three';
+import { smoothstep } from '../engine/math.js';
+import { fxRandom } from '../engine/random.js';
 import { isTrafficMoto } from '../engine/traffic/moto.js';
 import { isTrafficScooter } from '../engine/traffic/scooter.js';
-import { fxRandom } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 import { getRenderFocus } from '../render/focus.js';
+import { playerInTunnel } from '../roads/roof.js';
+import { sunBody } from '../sky.js';
 import { G } from '../state.js';
 import { weather } from '../weather.js';
 
@@ -34,6 +38,10 @@ interface SprayParticle {
 const MAX_PARTICLES = 260;
 const MIN_SPEED_KMH = 24;
 const NEAR_PLAYER_M = 145;
+const NEAR_PLAYER_SQ = NEAR_PLAYER_M * NEAR_PLAYER_M;
+const DAY_COLOR = new THREE.Color(0.7, 0.8, 0.86);
+const NIGHT_COLOR = new THREE.Color(0.18, 0.22, 0.28);
+
 const particles: SprayParticle[] = [];
 const sizes = new Float32Array(MAX_PARTICLES);
 const opacities = new Float32Array(MAX_PARTICLES);
@@ -63,7 +71,11 @@ function makeSprayTexture(): THREE.CanvasTexture {
 
 function createSprayMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: makeSprayTexture() }, uPixelScale: { value: 800 } },
+    uniforms: {
+      uMap: { value: makeSprayTexture() },
+      uPixelScale: { value: 800 },
+      uColor: { value: DAY_COLOR.clone() },
+    },
     vertexShader: `
     attribute float aSize;
     attribute float aOpacity;
@@ -78,11 +90,12 @@ function createSprayMaterial(): THREE.ShaderMaterial {
   `,
     fragmentShader: `
     uniform sampler2D uMap;
+    uniform vec3 uColor;
     varying float vOpacity;
     void main() {
       float alpha = texture2D(uMap, gl_PointCoord).a * vOpacity;
       if (alpha < 0.004) discard;
-      gl_FragColor = vec4(0.72, 0.82, 0.88, alpha);
+      gl_FragColor = vec4(uColor, alpha);
       #include <colorspace_fragment>
     }
   `,
@@ -97,6 +110,7 @@ function createSprayMaterial(): THREE.ShaderMaterial {
 let material: THREE.ShaderMaterial | null = null;
 let points: THREE.Points | null = null;
 let initialized = false;
+let hadLive = false;
 let cursor = 0;
 const timers = new WeakMap<TrafficCar, number>();
 const _local = new THREE.Vector3();
@@ -131,6 +145,28 @@ function ensureSystem(): void {
     });
   }
   initialized = true;
+}
+
+/** Инициализация до warmAll(): шейдер брызг прогревается на старте, а не в первый дождь. */
+export function initTrafficWaterSpray(): void {
+  ensureSystem();
+}
+
+/** Сброс всех активных частиц при старте заезда и входе/выходе из реплея. */
+export function resetTrafficWaterSpray(): void {
+  if (!initialized) return;
+  for (const p of particles) {
+    p.active = false;
+    p.size = 0;
+    p.opacity = 0;
+    sizes[p.index] = 0;
+    opacities[p.index] = 0;
+  }
+  cursor = 0;
+  hadLive = false;
+  geometry.attributes.aSize.needsUpdate = true;
+  geometry.attributes.aOpacity.needsUpdate = true;
+  if (points) points.visible = false;
 }
 
 function claimParticle(): SprayParticle {
@@ -231,12 +267,15 @@ function writeAttributes(): number {
       opacities[i] = 0;
     }
   }
-  if (live) {
-    posAttr.needsUpdate = true;
-    geometry.attributes.aSize.needsUpdate = true;
-    geometry.attributes.aOpacity.needsUpdate = true;
+  if (live === 0 && !hadLive) {
+    if (points) points.visible = false;
+    return 0;
   }
-  if (points) points.visible = live > 0;
+  hadLive = live > 0;
+  posAttr.needsUpdate = true;
+  geometry.attributes.aSize.needsUpdate = true;
+  geometry.attributes.aOpacity.needsUpdate = true;
+  if (points) points.visible = hadLive;
   return live;
 }
 
@@ -252,6 +291,8 @@ export function updateTrafficWaterSpray(dt: number): void {
     const fov = Math.max(1, camera.fov || 70);
     material.uniforms.uPixelScale.value = h / (2 * Math.tan((fov * Math.PI) / 360));
   }
+  const day = playerInTunnel ? 0 : smoothstep(8, 70, sunBody.position.y);
+  (material.uniforms.uColor.value as THREE.Color).lerpColors(NIGHT_COLOR, DAY_COLOR, day);
 
   for (const p of particles) updateParticle(p, dt);
 
@@ -262,7 +303,10 @@ export function updateTrafficWaterSpray(dt: number): void {
     for (const car of G.trafficPool) {
       if (!car.active || car.motoCrash || car.scooterCrash || car.speedKmh < MIN_SPEED_KMH) continue;
       const root = car.model.root;
-      if (!root.visible || Math.hypot(root.position.x - focus.x, root.position.z - focus.z) > NEAR_PLAYER_M) continue;
+      if (!root.visible) continue;
+      const dx = root.position.x - focus.x;
+      const dz = root.position.z - focus.z;
+      if (dx * dx + dz * dz > NEAR_PLAYER_SQ) continue;
 
       let timer = (timers.get(car) ?? 0) - dt;
       if (timer <= 0) {

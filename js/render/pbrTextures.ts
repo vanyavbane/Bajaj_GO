@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { G } from '../state.js';
 
 export type PbrTextureSet = {
   map: string;
@@ -100,6 +101,7 @@ export const MOUNTAIN_PBR = {
 const sharedLoader = new THREE.TextureLoader();
 const baseTextureCache = new Map<string, Promise<THREE.Texture>>();
 const configuredTextureCache = new Map<string, Promise<THREE.Texture>>();
+const claimedBaseUrls = new Set<string>();
 
 function configureTexture(
   texture: THREE.Texture,
@@ -108,13 +110,14 @@ function configureTexture(
   color: boolean,
   anisotropy: number
 ): THREE.Texture {
+  const maxAniso = G.renderer?.capabilities?.getMaxAnisotropy?.() ?? 4;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.anisotropy = anisotropy;
+  texture.anisotropy = Math.min(anisotropy, maxAniso);
   texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   return texture;
 }
@@ -138,9 +141,13 @@ export function loadPbrTexture(
     baseTextureCache.set(url, basePromise);
   }
 
+  // Первый вариант использует саму загруженную текстуру; последующие клоны делят
+  // общий texture.source без повторного tex.needsUpdate = true (без дубля загрузки в VRAM).
+  const isFirstVariant = !claimedBaseUrls.has(url);
+  if (isFirstVariant) claimedBaseUrls.add(url);
+
   const variantPromise = basePromise.then((base) => {
-    const tex = base.clone();
-    tex.needsUpdate = true;
+    const tex = isFirstVariant ? base : base.clone();
     return configureTexture(tex, repeatX, repeatY, color, anisotropy);
   });
   configuredTextureCache.set(variantKey, variantPromise);

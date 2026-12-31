@@ -36,6 +36,7 @@ import { resetMegaStructures, resetRamps } from '../structures.js';
 import { resetDriverEvents } from '../traffic/driverEvents.js';
 import { resetTrafficVehicle } from '../traffic/spawn.js';
 import { resetSpeech } from '../traffic/speech.js';
+import { resetTrafficWaterSpray } from '../traffic/waterSpray.js';
 import { resetWeather } from '../weather.js';
 import { activateRunSystems, clearRunEffects } from './runEnd.js';
 
@@ -82,6 +83,7 @@ export function startGame(): void {
   // на полосы текущего биома (у горного их две, у МКАД — восемь).
   resetBiomeRun();
   resetDriftSmoke();
+  resetTrafficWaterSpray();
   releaseAll();
   resetRun(G, START_LANE);
   resetProgress();

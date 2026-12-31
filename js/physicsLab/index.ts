@@ -6,7 +6,6 @@
  * попадает (динамический импорт под import.meta.env.DEV в js/main.ts).
  * ========================================================================= */
 
-import { html, live, render } from '@bajajgo/design';
 import type { SteerTuning } from '../engine/ride/steer.js';
 import { DEFAULT_STEER_TUNING, STEER_TUNING } from '../engine/ride/steer.js';
 import { motion } from '../loop/state.js';
@@ -96,6 +95,17 @@ function telemetry(): string {
   );
 }
 
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
 export function initPhysicsLab(): void {
   if (document.getElementById('plab-panel')) return;
 
@@ -131,60 +141,89 @@ export function initPhysicsLab(): void {
       copied = false;
     }, 1000);
   };
-  const hide = () => {
+
+  // Заголовок.
+  const head = el('div', 'plab-head');
+  head.append(el('span', 'plab-title', 'PHYSICS LAB (Shift+P)'));
+  const closeBtn = el('button', 'plab-close', '×');
+  closeBtn.type = 'button';
+  closeBtn.addEventListener('click', () => {
     panel.hidden = true;
+  });
+  head.append(closeBtn);
+  panel.append(head);
+
+  // Телеметрия и шкала Kamm.
+  const telEl = el('div', 'plab-tel');
+  const kammRow = el('div', 'plab-lbl');
+  const kammPct = el('span', undefined, '0%');
+  kammRow.append(el('span', undefined, 'Загрузка сцепления (Kamm)'), kammPct);
+  const barWrap = el('div', 'plab-bar-wrap');
+  const barEl = el('div', 'plab-bar');
+  barWrap.append(barEl);
+  panel.append(telEl, kammRow, barWrap);
+
+  // Ползунки тюнинга.
+  const sliderRefs = SLIDERS.map((def) => {
+    const fmt = def.fmt ?? ((v: number) => v.toFixed(1));
+    const row = el('div', 'plab-row');
+    const lbl = el('div', 'plab-lbl');
+    const valEl = el('span', undefined, fmt(STEER_TUNING[def.key]));
+    lbl.append(el('span', undefined, def.label), valEl);
+
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(def.min);
+    input.max = String(def.max);
+    input.step = String(def.step);
+    input.value = String(STEER_TUNING[def.key]);
+    input.addEventListener('input', () => {
+      STEER_TUNING[def.key] = input.valueAsNumber;
+    });
+    // Стрелки на ползунке не должны рулить байком.
+    input.addEventListener('keydown', (event) => event.stopPropagation());
+
+    row.append(lbl, input);
+    panel.append(row);
+    return { def, fmt, valEl, input };
+  });
+
+  // Кнопки быстрых действий.
+  const btnsWrap = el('div', 'plab-btns');
+  const makeBtn = (label: string, onClick: () => void): HTMLButtonElement => {
+    const btn = el('button', 'plab-btn', label);
+    btn.type = 'button';
+    btn.addEventListener('click', onClick);
+    btnsWrap.append(btn);
+    return btn;
   };
+  const dryBtn = makeBtn('Сухо', () => setWet(0));
+  const wetBtn = makeBtn('Дождь (wet=1)', () => setWet(1));
+  const noTrafficBtn = makeBtn('Без трафика', () => {
+    noTraffic = !noTraffic;
+  });
+  makeBtn('К развилке', toFork);
+  makeBtn('Сброс', () => Object.assign(STEER_TUNING, DEFAULT_STEER_TUNING));
+  const copyBtn = makeBtn('Copy JSON', copy);
+  panel.append(btnsWrap);
 
-  const action = (label: string, onClick: () => void, on = false) =>
-    html`<button type="button" class="plab-btn ${on ? 'active' : ''}" @click=${onClick}>${label}</button>`;
-
-  /** Стрелки на ползунке не должны рулить байком. */
-  const keepKeys = (event: Event) => event.stopPropagation();
-  const tuningRow = ({ key, label, min, max, step, fmt = (v) => v.toFixed(1) }: SliderDef) => {
-    const tune = (event: Event) => {
-      if (event.currentTarget instanceof HTMLInputElement) STEER_TUNING[key] = event.currentTarget.valueAsNumber;
-    };
-    return html`<div class="plab-row">
-      <div class="plab-lbl"><span>${label}</span><span>${fmt(STEER_TUNING[key])}</span></div>
-      <input
-        type="range" min=${min} max=${max} step=${step}
-        .value=${live(String(STEER_TUNING[key]))} @input=${tune} @keydown=${keepKeys}
-      />
-    </div>`;
-  };
-
-  /** Панель перерисовывается каждый кадр: lit трогает только то, что изменилось. */
   const draw = () => {
     const tr = motion.tractionRatio || 0;
     const color = tr > STEER_TUNING.slideThreshold ? '#ef4444' : tr > 0.72 ? '#f59e0b' : '#22c55e';
     const percent = Math.round(tr * 100);
-    render(
-      html`<div class="plab-head">
-          <span class="plab-title">PHYSICS LAB (Shift+P)</span>
-          <button type="button" class="plab-close" @click=${hide}>×</button>
-        </div>
-        <div class="plab-tel">${telemetry()}</div>
-        <div class="plab-lbl"><span>Загрузка сцепления (Kamm)</span><span>${percent}%</span></div>
-        <div class="plab-bar-wrap">
-          <div class="plab-bar" style="width:${Math.min(100, percent)}%;background:${color}"></div>
-        </div>
-        ${SLIDERS.map(tuningRow)}
-        <div class="plab-btns">
-          ${action('Сухо', () => setWet(0), weather.wet < 0.5)}
-          ${action('Дождь (wet=1)', () => setWet(1), weather.wet >= 0.5)}
-          ${action(
-            'Без трафика',
-            () => {
-              noTraffic = !noTraffic;
-            },
-            noTraffic
-          )}
-          ${action('К развилке', toFork)}
-          ${action('Сброс', () => Object.assign(STEER_TUNING, DEFAULT_STEER_TUNING))}
-          ${action(copied ? 'Скопировано!' : 'Copy JSON', copy)}
-        </div>`,
-      panel
-    );
+    telEl.textContent = telemetry();
+    kammPct.textContent = `${percent}%`;
+    barEl.style.width = `${Math.min(100, percent)}%`;
+    barEl.style.background = color;
+    for (const s of sliderRefs) {
+      const val = STEER_TUNING[s.def.key];
+      s.valEl.textContent = s.fmt(val);
+      if (document.activeElement !== s.input) s.input.value = String(val);
+    }
+    dryBtn.classList.toggle('active', weather.wet < 0.5);
+    wetBtn.classList.toggle('active', weather.wet >= 0.5);
+    noTrafficBtn.classList.toggle('active', noTraffic);
+    copyBtn.textContent = copied ? 'Скопировано!' : 'Copy JSON';
   };
 
   window.addEventListener('keydown', (e) => {

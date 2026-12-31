@@ -70,10 +70,6 @@ function ridgeGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
-function material(color: number): THREE.MeshLambertMaterial {
-  return new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
-}
-
 /** Неровная низкополигональная поверхность для непрерывного дальнего грунта. */
 function groundGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(1, 1, 4, 2);
@@ -97,37 +93,37 @@ function biomeWeight(mix: { from: number; to: number; t: number }, index: number
 
 export function initBackgroundWorld(): void {
   // Дальний город — разные высоты и силуэты, без оконной геометрии на этой дистанции.
+  // Все 18 дальних пулов делят один MeshLambertMaterial через instanceColor (1 шейдерная программа).
+  const sharedMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, fog: true });
   const block = new THREE.BoxGeometry(1, 1, 1);
   const tower = new THREE.CylinderGeometry(0.42, 0.58, 1, 7, 1);
-  const warehouse = new THREE.BoxGeometry(1, 1, 1);
   const hill = new THREE.DodecahedronGeometry(1, 0);
   const broadTree = new THREE.IcosahedronGeometry(1, 0);
   const conifer = new THREE.ConeGeometry(1, 1, 6, 1);
   const massif = ridgeGeometry();
   const snow = new THREE.ConeGeometry(0.52, 1, 5, 1);
   const ground = groundGeometry();
-  const groundMat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
 
   // Большие панели перекрываются на 2 м: издалека это единый грунт, а не островки.
-  defineKind('bg:groundCity', ground, groundMat(0x65645f), { max: 900, view: CFG.VIEW, rise: 3 });
-  defineKind('bg:groundField', ground, groundMat(0x68764a), { max: 900, view: CFG.VIEW, rise: 3 });
-  defineKind('bg:groundForest', ground, groundMat(0x38553a), { max: 900, view: CFG.VIEW, rise: 3 });
-  defineKind('bg:groundMountain', ground, groundMat(0x5b625e), { max: 900, view: CFG.VIEW, rise: 3 });
-  defineKind('bg:groundBank', ground, groundMat(0x77766b), { max: 420, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundCity', ground, sharedMat, { color: 0x65645f, max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundField', ground, sharedMat, { color: 0x68764a, max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundForest', ground, sharedMat, { color: 0x38553a, max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundMountain', ground, sharedMat, { color: 0x5b625e, max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundBank', ground, sharedMat, { color: 0x77766b, max: 420, view: CFG.VIEW, rise: 3 });
 
-  defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW, rise: 40 });
-  defineKind('bg:cityBlockWarm', block, material(0x746c68), { max: 650, view: CFG.VIEW, rise: 40 });
-  defineKind('bg:cityTower', tower, material(0x485563), { max: 220, view: CFG.VIEW, rise: 52 });
-  defineKind('bg:mkadWarehouse', warehouse, material(0x56616a), { max: 500, view: CFG.VIEW });
-  defineKind('bg:mkadTower', block, material(0x46525e), { max: 240, view: CFG.VIEW, rise: 48 });
-  defineKind('bg:fieldHill', hill, material(0x77734b), { max: 180, view: CFG.VIEW });
-  defineKind('bg:fieldTrees', conifer, material(0x526849), { max: 900, view: CFG.VIEW });
-  defineKind('bg:forestBroad', broadTree, material(0x315b3b), { max: 1800, view: CFG.VIEW });
-  defineKind('bg:forestConifer', conifer, material(0x244b35), { max: 1800, view: CFG.VIEW });
-  defineKind('bg:mountainMassif', massif, material(0x626a70), { max: 420, view: CFG.VIEW, rise: 65 });
-  defineKind('bg:mountainDark', massif, material(0x454e56), { max: 280, view: CFG.VIEW, rise: 65 });
-  defineKind('bg:mountainSnow', snow, material(0xe0e7eb), { max: 160, view: CFG.VIEW, rise: 65 });
-  defineKind('bg:embankmentBlock', block, material(0x777b80), { max: 240, view: CFG.VIEW, rise: 40 });
+  defineKind('bg:cityBlock', block, sharedMat, { color: 0x596574, max: 900, view: CFG.VIEW, rise: 40 });
+  defineKind('bg:cityBlockWarm', block, sharedMat, { color: 0x746c68, max: 650, view: CFG.VIEW, rise: 40 });
+  defineKind('bg:cityTower', tower, sharedMat, { color: 0x485563, max: 220, view: CFG.VIEW, rise: 52 });
+  defineKind('bg:mkadWarehouse', block, sharedMat, { color: 0x56616a, max: 500, view: CFG.VIEW });
+  defineKind('bg:mkadTower', block, sharedMat, { color: 0x46525e, max: 240, view: CFG.VIEW, rise: 48 });
+  defineKind('bg:fieldHill', hill, sharedMat, { color: 0x77734b, max: 180, view: CFG.VIEW });
+  defineKind('bg:fieldTrees', conifer, sharedMat, { color: 0x526849, max: 900, view: CFG.VIEW });
+  defineKind('bg:forestBroad', broadTree, sharedMat, { color: 0x315b3b, max: 1800, view: CFG.VIEW });
+  defineKind('bg:forestConifer', conifer, sharedMat, { color: 0x244b35, max: 1800, view: CFG.VIEW });
+  defineKind('bg:mountainMassif', massif, sharedMat, { color: 0x626a70, max: 420, view: CFG.VIEW, rise: 65 });
+  defineKind('bg:mountainDark', massif, sharedMat, { color: 0x454e56, max: 280, view: CFG.VIEW, rise: 65 });
+  defineKind('bg:mountainSnow', snow, sharedMat, { color: 0xe0e7eb, max: 160, view: CFG.VIEW, rise: 65 });
+  defineKind('bg:embankmentBlock', block, sharedMat, { color: 0x777b80, max: 240, view: CFG.VIEW, rise: 40 });
 
   decorBuilders.push(function* ({ rp, from, to, put }) {
     const start = rp.road.pose(from);

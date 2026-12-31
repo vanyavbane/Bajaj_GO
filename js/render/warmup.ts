@@ -12,7 +12,6 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { postFx } from '../postfx/index.js';
-import { installEnvironmentBlend } from './iblBlend.js';
 import { G } from '../state.js';
 import { type PaletteLook, paletteMaterial } from './palette.js';
 
@@ -121,7 +120,6 @@ export function warmShaders(): void {
 
 /** Конец загрузки: вся сцена со скрытыми шаблонами и пасы, синхронно. */
 export function warmAll(): void {
-  installEnvironmentBlend();
   compileScene(false);
   for (const program of G.renderer.info.programs ?? []) program.getUniforms();
   postFx.warmUp();

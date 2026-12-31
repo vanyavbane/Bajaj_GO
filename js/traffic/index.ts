@@ -48,6 +48,7 @@ import { type Cruise, cruise, type TrafficFrame } from './cruise.js';
 import { considerExit, considerMerge, holdForRepair, laneFree, settleCarLane } from './drive.js';
 import { initTrafficExhaust } from './exhaust.js';
 import { initTrafficHeadlights, updateTrafficHeadlights } from './headlights.js';
+import { initTrafficWaterSpray } from './waterSpray.js';
 import { activeMask, buildFleet } from './fleet.js';
 import { stepKnockedOver } from './knock.js';
 import {
@@ -345,5 +346,6 @@ export function updateTraffic(dt: number, now: number, playerHalfW: number): voi
 export function initTraffic(): void {
   buildFleet();
   initTrafficExhaust();
+  initTrafficWaterSpray();
   initTrafficHeadlights();
 }

@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { runStream } from './engine/random.js';
 import { overpassFrom, overpassKind, overpassS } from './engine/world/overpass.js';
 import type { RampItem, RoadAnchor } from './game-state.js';
+import { box } from './geom.js';
 import { mergeStatic } from './mergeStatic.js';
 import { createCanvasTexture } from './render/canvasTexture.js';
 import { trackAnchor } from './roads/anchor.js';
 import { overpassAt } from './roads/overpass.js';
 import { G } from './state.js';
-import { clearStructureDebris } from './structure-destruction.js';
+import { clearStructureDebris, initStructureDebris, resetStructureDebris } from './structure-destruction.js';
 
 /** Случайность подсистемы «structures»: свой поток от зерна заезда. */
 const structuresRandom = runStream('structures');
@@ -54,7 +55,7 @@ function addBox(
   rx = 0,
   ry = 0
 ): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(box(w, h, d), mat);
   m.position.set(x, y, z);
   if (rx || ry) m.rotation.set(rx, ry, 0);
   if (shadow) m.castShadow = true;
@@ -65,6 +66,30 @@ function addBox(
 
 let overpassHeightSignMaterial: THREE.MeshStandardMaterial | null = null;
 let overpassClearanceMaterial: THREE.MeshStandardMaterial | null = null;
+let overpassMarkingsMaterial: THREE.MeshStandardMaterial | null = null;
+let overpassAmberMaterial: THREE.MeshStandardMaterial | null = null;
+let overpassDecoCarMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] | null = null;
+let tunnelBulbMaterial: THREE.MeshStandardMaterial | null = null;
+
+function sharedOverpassMats(): {
+  markings: THREE.MeshStandardMaterial;
+  amber: THREE.MeshStandardMaterial;
+  decoCars: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+} {
+  if (!overpassMarkingsMaterial) {
+    overpassMarkingsMaterial = new THREE.MeshStandardMaterial({ color: 0xd8d9d4, roughness: 0.82 });
+  }
+  if (!overpassAmberMaterial) {
+    overpassAmberMaterial = new THREE.MeshStandardMaterial({ color: 0xa77b35, roughness: 0.7, metalness: 0.18 });
+  }
+  if (!overpassDecoCarMats) {
+    overpassDecoCarMats = [
+      new THREE.MeshStandardMaterial({ color: 0x9b713b, roughness: 0.48, metalness: 0.28 }),
+      new THREE.MeshStandardMaterial({ color: 0x496b83, roughness: 0.48, metalness: 0.28 }),
+    ];
+  }
+  return { markings: overpassMarkingsMaterial, amber: overpassAmberMaterial, decoCars: overpassDecoCarMats };
+}
 
 function heightSignMaterial(): THREE.MeshStandardMaterial {
   if (!overpassHeightSignMaterial) {
@@ -128,8 +153,7 @@ function createOverpassStructure(): THREE.Group {
   const steel = G.M.bridgeSteel;
   const road = G.M.road;
   const chrome = G.M.chrome;
-  const markings = new THREE.MeshStandardMaterial({ color: 0xd8d9d4, roughness: 0.82 });
-  const amber = new THREE.MeshStandardMaterial({ color: 0xa77b35, roughness: 0.7, metalness: 0.18 });
+  const { markings, amber, decoCars: decoCarMats } = sharedOverpassMats();
   const signMat = heightSignMaterial();
   const clearanceMat = clearanceBarMaterial();
 
@@ -215,11 +239,7 @@ function createOverpassStructure(): THREE.Group {
   // Пара небольших машин на верхнем полотне остаётся анимируемой, как и раньше.
   const decoCars: DecoCar[] = ([0, 1] as const).map((c) => {
     const dc = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: c === 0 ? 0x9b713b : 0x496b83,
-      roughness: 0.48,
-      metalness: 0.28,
-    });
+    const bodyMat = decoCarMats[c];
     addBox(dc, bodyMat, 3.8, 1.1, 1.9, 0, 0.65, 0);
     addBox(dc, G.M.glass, 2.0, 0.7, 1.55, 0.05, 1.48, 0);
     addBox(dc, bodyMat, 1.55, 0.14, 1.65, 0.05, 1.9, 0);
@@ -252,7 +272,14 @@ function createShortTunnelStructure(): THREE.Group {
   for (const sx of [-13.4, 13.4]) addBox(g, G.M.concrete, 1.6, 8.6, len, sx, 4.3, 0, 'cast');
   addBox(g, G.M.concrete, 28.4, 1.5, len, 0, 8.9, 0, 'both');
 
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe57f, emissive: 0xffab00, emissiveIntensity: 2.2 });
+  if (!tunnelBulbMaterial) {
+    tunnelBulbMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffe57f,
+      emissive: 0xffab00,
+      emissiveIntensity: 2.2,
+    });
+  }
+  const bulbMat = tunnelBulbMaterial;
   for (let z = -len / 2 + 4; z <= len / 2 - 4; z += 7) {
     for (const lx of [-4.5, 4.5]) addBox(g, bulbMat, 0.9, 0.18, 1.8, lx, 8.05, z);
   }
@@ -488,6 +515,7 @@ export function updateMegaStructures(dt: number): void {
 }
 
 export function resetMegaStructures(): void {
+  resetStructureDebris();
   megaStructures.forEach(unseatMega);
   megaStructures.forEach(seatMega);
 }
@@ -501,6 +529,7 @@ export function initStructures(): void {
     G.scene.add(mesh);
     megaStructures.push(mesh);
   }
+  initStructureDebris(megaStructures);
 
   // ПУЛ VOXEL-ТРАМПЛИНОВ НА ПОПУТНЫХ ПОЛОСАХ (3 и 4)
   const rampStripeTex = createCanvasTexture(128, 256, (ctx, w, h) => {

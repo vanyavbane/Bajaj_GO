@@ -22,6 +22,8 @@ import {
   setReplayFocus,
 } from '../render/focus.js';
 import { G } from '../state.js';
+import { resetStructureDebris } from '../structure-destruction.js';
+import { resetTrafficWaterSpray } from '../traffic/waterSpray.js';
 import { weather } from '../weather.js';
 import { getReplayCameraMode, type ReplayCameraMode } from './cameras.js';
 import {
@@ -117,12 +119,16 @@ export function startReplay(customRun?: ReplayRun | null): boolean {
     // Переключение на другой сохранённый реплей без выхода в меню: сбрасываем текущую сцену реплея.
     endReplayCrashPose();
     resetReplayTraffic();
+    resetTrafficWaterSpray();
+    resetStructureDebris();
     restoreWorldSnapshot(savedWorld);
   }
   replay = source;
   const last = replay.frames[replay.frames.length - 1];
   openRoads(replay.roads, { whole: replay.frames[0].roadOps, ride: last.ride, odo: last.player.playerS });
   prepareReplayTraffic();
+  resetTrafficWaterSpray();
+  resetStructureDebris();
 
   // Открепляем камеру от riderPivot в мировую сцену, чтобы мировые координаты камер работали всегда.
   if (G.camera.parent !== G.scene) G.scene.add(G.camera);
@@ -144,6 +150,8 @@ export function stopReplay(): void {
   currentTime = 0;
   replay = null;
   resetReplayTraffic();
+  resetTrafficWaterSpray();
+  resetStructureDebris();
   if (savedWorld) {
     restoreWorldSnapshot(savedWorld);
     savedWorld = null;
