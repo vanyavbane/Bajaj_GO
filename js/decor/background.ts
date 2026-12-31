@@ -109,23 +109,23 @@ export function initBackgroundWorld(): void {
   const groundMat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true, fog: true });
 
   // Большие панели перекрываются на 2 м: издалека это единый грунт, а не островки.
-  defineKind('bg:groundCity', ground, groundMat(0x65645f), { max: 900, view: CFG.VIEW });
-  defineKind('bg:groundField', ground, groundMat(0x68764a), { max: 900, view: CFG.VIEW });
-  defineKind('bg:groundForest', ground, groundMat(0x38553a), { max: 900, view: CFG.VIEW });
-  defineKind('bg:groundMountain', ground, groundMat(0x5b625e), { max: 900, view: CFG.VIEW });
-  defineKind('bg:groundBank', ground, groundMat(0x77766b), { max: 420, view: CFG.VIEW });
+  defineKind('bg:groundCity', ground, groundMat(0x65645f), { max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundField', ground, groundMat(0x68764a), { max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundForest', ground, groundMat(0x38553a), { max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundMountain', ground, groundMat(0x5b625e), { max: 900, view: CFG.VIEW, rise: 3 });
+  defineKind('bg:groundBank', ground, groundMat(0x77766b), { max: 420, view: CFG.VIEW, rise: 3 });
 
   defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW });
   defineKind('bg:cityBlockWarm', block, material(0x746c68), { max: 650, view: CFG.VIEW });
-  defineKind('bg:cityTower', tower, material(0x485563), { max: 220, view: CFG.VIEW });
+  defineKind('bg:cityTower', tower, material(0x485563), { max: 220, view: CFG.VIEW, rise: 52 });
   defineKind('bg:mkadWarehouse', warehouse, material(0x56616a), { max: 500, view: CFG.VIEW });
-  defineKind('bg:mkadTower', block, material(0x46525e), { max: 240, view: CFG.VIEW });
+  defineKind('bg:mkadTower', block, material(0x46525e), { max: 240, view: CFG.VIEW, rise: 48 });
   defineKind('bg:fieldHill', hill, material(0x77734b), { max: 180, view: CFG.VIEW });
   defineKind('bg:fieldTrees', conifer, material(0x526849), { max: 900, view: CFG.VIEW });
   defineKind('bg:forestBroad', broadTree, material(0x315b3b), { max: 1800, view: CFG.VIEW });
   defineKind('bg:forestConifer', conifer, material(0x244b35), { max: 1800, view: CFG.VIEW });
-  defineKind('bg:mountainMassif', massif, material(0x626a70), { max: 420, view: CFG.VIEW });
-  defineKind('bg:mountainDark', massif, material(0x454e56), { max: 280, view: CFG.VIEW });
+  defineKind('bg:mountainMassif', massif, material(0x626a70), { max: 420, view: CFG.VIEW, rise: 65 });
+  defineKind('bg:mountainDark', massif, material(0x454e56), { max: 280, view: CFG.VIEW, rise: 65 });
   defineKind('bg:mountainSnow', snow, material(0xe0e7eb), { max: 160, view: CFG.VIEW });
   defineKind('bg:embankmentBlock', block, material(0x777b80), { max: 240, view: CFG.VIEW });
 
