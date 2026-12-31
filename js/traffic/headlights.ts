@@ -156,7 +156,7 @@ export function updateTrafficHeadlights(): void {
 
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
     // Ширина пучка лишь немного больше габарита машины (примерно +16%).
-    // Дальность остаётся большой: сужаем только поперечный размер, не длину.
+    // Ширина остаётся близкой к габариту транспорта, длина пятна фиксирована.
     const width = Math.max(twoWheel ? 1.0 : 2.1, Math.min(twoWheel ? 1.8 : 4.0, car.model.halfWidth * 2.32));
     const length = BEAM_LENGTH;
 
