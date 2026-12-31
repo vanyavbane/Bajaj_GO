@@ -96,7 +96,6 @@ const rainMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(uColor, alpha);
       #include <fog_fragment>
       gl_FragColor.rgb *= alpha;
-      #include <colorspace_fragment>
     }
   `,
   transparent: true,
