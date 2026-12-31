@@ -11,6 +11,7 @@ import { G } from '../state.js';
 const ENV_REPAINT_S = 0.5;
 const ENV_PMREM_S = 4;
 const ENV_PMREM_MIN_FRAMES = 120;
+const ENV_PMREM_RETRY_S = 10;
 const ENV_STEP = 48;
 
 const q = (v: number): number => Math.round(v * ENV_STEP);
@@ -20,6 +21,9 @@ type EnvironmentMode = 'off' | 'static' | 'pmrem';
 export interface EnvironmentStats {
   repaints: number;
   pmremBuilds: number;
+  pmremFailures: number;
+  pmremLastMs: number;
+  pmremMaxMs: number;
 }
 
 function context2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -47,12 +51,19 @@ const hold = {
 let mode: EnvironmentMode = 'static';
 let generator: THREE.PMREMGenerator | null = null;
 let pmrem: THREE.WebGLCubeRenderTarget | null = null;
+let pmremStaging: THREE.WebGLCubeRenderTarget | null = null;
 let pmremKey = '';
 let lastRepaint = -Infinity;
 let lastPmrem = -Infinity;
 let lastPmremFrame = -Infinity;
 /** Сколько раз перерисовано окружение и пересобран PMREM — для npm run frames. */
-export const environmentStats: EnvironmentStats = { repaints: 0, pmremBuilds: 0 };
+export const environmentStats: EnvironmentStats = {
+  repaints: 0,
+  pmremBuilds: 0,
+  pmremFailures: 0,
+  pmremLastMs: 0,
+  pmremMaxMs: 0,
+};
 const stats = environmentStats;
 
 function repaint(): void {
@@ -69,17 +80,32 @@ function repaint(): void {
   stats.repaints += 1;
 }
 
-function buildPmrem(): void {
+function buildPmrem(): boolean {
+  const started = performance.now();
   try {
     if (!generator) {
       generator = new THREE.PMREMGenerator(G.renderer);
       generator.compileEquirectangularShader();
     }
-    pmrem = generator.fromEquirectangular(equirect, pmrem);
+    // Never write into the texture currently sampled by scene.environment.
+    // After the second successful build, the two targets alternate as
+    // active/staging buffers without allocating a render target every update.
+    const previous = pmrem;
+    const next = generator.fromEquirectangular(equirect, pmremStaging ?? undefined);
+    pmrem = next;
+    pmremStaging = previous;
     pmremKey = hold.painted;
     stats.pmremBuilds += 1;
+    return true;
   } catch {
-    pmrem = null;
+    // Keep the last known-good PMREM if a rebuild fails (for example during
+    // a transient WebGL allocation/context issue). The next scheduled update retries.
+    stats.pmremFailures += 1;
+    return false;
+  } finally {
+    const elapsed = performance.now() - started;
+    stats.pmremLastMs = elapsed;
+    stats.pmremMaxMs = Math.max(stats.pmremMaxMs, elapsed);
   }
 }
 
@@ -95,16 +121,17 @@ function flush(now = performance.now() / 1000, force = false): void {
     repaint();
   }
   const frame = G.renderer?.info.render.frame ?? 0;
+  const retryReady = Boolean(pmrem) || now - lastPmrem >= ENV_PMREM_RETRY_S;
   if (
-    !pmrem ||
+    (!pmrem && retryReady) ||
     (pmremKey !== hold.painted &&
       (force || (now - lastPmrem >= ENV_PMREM_S && frame - lastPmremFrame >= ENV_PMREM_MIN_FRAMES)))
   ) {
     lastPmrem = now;
     lastPmremFrame = frame;
     const had = Boolean(pmrem);
-    buildPmrem();
-    if (!had) apply();
+    const built = buildPmrem();
+    if (built && !had) apply();
   }
 }
 
