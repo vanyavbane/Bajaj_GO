@@ -10,6 +10,7 @@ import { getRenderFocus } from '../render/focus.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import { G } from '../state.js';
 import { sunBody } from '../sky.js';
+import { playerInTunnel } from '../roads/roof.js';
 
 const MAX_INSTANCES = 6;
 const MAX_DISTANCE = 135;
@@ -89,7 +90,7 @@ export function initTrafficHeadlights(): void {
 export function updateTrafficHeadlights(): void {
   if (!beams || !beamMaterial) return;
 
-  const night = 1 - smoothstep(20, 100, sunBody.position.y);
+  const night = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
   if (night < 0.08) {
     beams.visible = false;
     beams.count = 0;
