@@ -21,8 +21,10 @@ export default async function crash(t) {
       issues.push(name + 'падение не началось: ' + B.crash.phase);
       continue;
     }
-    if (document.getElementById('overlay').style.display !== 'none')
-      issues.push(name + 'окно открылось сразу, падения не видно');
+    const overlay = document.getElementById('overlay');
+    if (overlay.style.display === 'none' || !overlay.querySelector('[data-crash-flight]'))
+      issues.push(name + 'не показана полётная панель аварии');
+    if (overlay.querySelector('[data-crash-body]')) issues.push(name + 'итоги показаны до завершения падения');
     let lowest = Infinity;
     for (let i = 0; i < 300; i++) {
       B.fastForward(1 / 60);
@@ -40,7 +42,10 @@ export default async function crash(t) {
     if (apart < 0.5) issues.push(name + 'гонщик не отделился от байка: ' + apart.toFixed(2) + ' м');
     if (lowest < -3) issues.push(name + 'гонщик провалился под дорогу: ' + lowest.toFixed(1) + ' м');
     if (G.camera.parent !== G.scene) issues.push(name + 'камера осталась на байке');
-    const charts = document.querySelectorAll('#overlay .ds-trend').length;
+    // UI — React: дождаться commit после синхронного fastForward и считать
+    // четыре карточки внутри актуального контейнера графиков, а не старый .ds-trend.
+    await t.sleep(50);
+    const charts = document.querySelectorAll('#overlay [data-crash-trends] > *').length;
     if (B.crash.phase !== 'dead' || charts !== 4)
       issues.push(name + 'в окне итогов графиков: ' + charts + ', фаза ' + B.crash.phase);
     // Не click(): у wa-button он работает только после первой отрисовки.
