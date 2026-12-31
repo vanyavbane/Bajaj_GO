@@ -10,6 +10,7 @@ import { interpolatePoseInto, lerpNum, type ReplayPose, slerpPoseInto } from '..
 import type { TrafficCar } from '../game-state.d.ts';
 import { lodDistanceTo } from '../render/focus.js';
 import { G } from '../state.js';
+import { updateTrafficHeadlights } from '../traffic/headlights.js';
 import { clearHeadGlow, clearOncomingBlinker, poseDoor, showDetail } from '../traffic/look.js';
 import { resetMotoCrash } from '../traffic/motoCrash.js';
 import type { ReplayFrame, ReplayTrafficCar } from './types.js';
@@ -185,6 +186,7 @@ export function refreshReplayTrafficLod(): void {
     else if (car.model.hiDetail.visible) stats.hiDetail += 1;
     else stats.loDetail += 1;
   }
+  updateTrafficHeadlights(true);
 }
 
 /** Копия счётчиков трафика и LOD для диагностики реплея. */

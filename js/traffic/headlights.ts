@@ -1,203 +1,208 @@
 /**
- * Световые пятна фар трафика на дороге.
- * Один аддитивный InstancedMesh вместо реальных THREE.SpotLight:
- * 0 дополнительных источников света в PBR-шейдерах и 1 вызов отрисовки на весь поток.
+ * Фары трафика — настоящие THREE.SpotLight, настроенные под ширину полосы и рельеф дороги.
+ *
+ * 1 SpotLight на машину (2/3/4 слота для Low/Medium/High+, бюджет синхронизируется
+ * в applyGraphics() до warmAll() без пересборки шейдеров в заезде).
+ *
+ * Ключевые инварианты:
+ * - Источник вынесен строго перед передним бампером (`-halfLength - 0.14`) на высоте фар.
+ * - Цель ведётся по реальному полотну дороги впереди машины (`road.embed`), поэтому луч
+ *   не уходит вбок на поворотах и не проваливается под асфальт на подъёмах/спусках.
+ * - В слоты попадают только машины на текущем маршруте и на одном уровне высоты с игроком
+ *   впереди камеры — машины под эстакадой/на поперечном шоссе B не просвечивают сквозь полотно.
  */
 import * as THREE from 'three';
 import { smoothstep } from '../engine/math.js';
 import { isKnockedOver } from '../engine/traffic/oncoming.js';
+import { sunBody } from '../environment/sky.js';
+import { weather } from '../environment/weather.js';
 import type { TrafficCar } from '../game-state.d.ts';
-import { createCanvasTexture } from '../render/canvasTexture.js';
 import { getRenderFocus } from '../render/focus.js';
 import { loadLevel } from '../render/graphicsState.js';
 import { playerInTunnel } from '../roads/roof.js';
-import { sunBody } from '../environment/sky.js';
 import { G } from '../state.js';
-import { weather } from '../environment/weather.js';
 
-const MAX_LIT_VEHICLES = 8;
-const MAX_DISTANCE = 135;
+const MAX_LIT_VEHICLES = 4;
+const MAX_DISTANCE = 115;
 const MAX_DISTANCE_SQ = MAX_DISTANCE * MAX_DISTANCE;
-const BEAM_LENGTH = 26;
-const BEAM_WIDTH_CAR = 4.6;
-const BEAM_WIDTH_MOTO = 2.6;
-const BEAM_COLOR = new THREE.Color(0xfff1cc);
+const MAX_ELEVATION_DIFF = 3.5;
+const LIGHT_DISTANCE = 62;
+const LIGHT_ANGLE = 0.44;
+const LIGHT_PENUMBRA = 0.62;
+const LIGHT_DECAY = 1.35;
+const AIM_DISTANCE = 18;
+const BEAM_DAY = 0.7;
+const BEAM_NIGHT = 4.8;
+const BEAM_TUNNEL = 5.2;
+const BEAM_SCALE = 6;
+const LIGHT_COLOR = 0xfff6d6;
 
 interface HeadlightSlot {
   car: TrafficCar | null;
+  score: number;
   distanceSq: number;
+  light: THREE.SpotLight;
 }
 
-const slots: HeadlightSlot[] = Array.from({ length: MAX_LIT_VEHICLES }, () => ({
-  car: null,
-  distanceSq: Number.POSITIVE_INFINITY,
-}));
+const slots: HeadlightSlot[] = [];
+let activeSlotLimit = MAX_LIT_VEHICLES;
+let initialized = false;
 
-let beamMesh: THREE.InstancedMesh | null = null;
-let beamMat: THREE.MeshBasicMaterial | null = null;
 const _pos = new THREE.Vector3();
-const _forward = new THREE.Vector3();
-const _scale = new THREE.Vector3();
-const _mat = new THREE.Matrix4();
-const _color = new THREE.Color();
+const _target = new THREE.Vector3();
 
-function makeBeamTexture(): THREE.CanvasTexture {
-  return createCanvasTexture(
-    128,
-    256,
-    (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      // Два мягких пересекающихся пучка (левая/правая фара), затухающие вперёд и по краям.
-      for (const cx of [w * 0.36, w * 0.64]) {
-        ctx.save();
-        ctx.translate(cx, h * 0.94);
-        ctx.scale(0.55, 1.0);
-        const grad = ctx.createRadialGradient(0, 0, 2, 0, -h * 0.38, h * 0.88);
-        grad.addColorStop(0, 'rgba(255, 248, 224, 0.72)');
-        grad.addColorStop(0.25, 'rgba(255, 242, 206, 0.34)');
-        grad.addColorStop(0.65, 'rgba(255, 236, 190, 0.09)');
-        grad.addColorStop(1, 'rgba(255, 230, 180, 0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-w, -h * 1.1, w * 2, h * 1.2);
-        ctx.restore();
-      }
-      // Мягкая маска по бокам и переднему краю, чтобы не было жёстких границ квада.
-      ctx.globalCompositeOperation = 'destination-in';
-      const edge = ctx.createLinearGradient(0, 0, 0, h);
-      edge.addColorStop(0, 'rgba(255,255,255,0)');
-      edge.addColorStop(0.22, 'rgba(255,255,255,0.85)');
-      edge.addColorStop(0.92, 'rgba(255,255,255,1)');
-      edge.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = edge;
-      ctx.fillRect(0, 0, w, h);
-    },
-    1,
-    1,
-    false
-  );
+function clearSlots(): void {
+  for (const slot of slots) {
+    slot.car = null;
+    slot.score = Number.POSITIVE_INFINITY;
+    slot.distanceSq = Number.POSITIVE_INFINITY;
+    slot.light.intensity = 0;
+  }
 }
 
-/** Вызывается один раз при сборке пула трафика до warmAll(): один InstancedMesh и 0 источников света. */
+/** Синхронизирует число видимых SpotLight трафика по пресету до warmAll() / при смене настроек. */
+export function syncTrafficHeadlightBudget(preset: string): void {
+  const want = preset === 'low' ? 2 : preset === 'medium' ? 3 : MAX_LIT_VEHICLES;
+  activeSlotLimit = want;
+  for (let i = 0; i < slots.length; i++) {
+    const enabled = i < want;
+    slots[i]!.light.visible = enabled;
+    if (!enabled) slots[i]!.light.intensity = 0;
+  }
+}
+
+/** Вызывается один раз при сборке пула трафика до applyGraphics() и warmAll(). */
 export function initTrafficHeadlights(): void {
-  if (beamMesh || !G.scene) return;
-  const geo = new THREE.PlaneGeometry(1, 1);
-  // Лежит на дороге (XZ), локальный -Z направлен вперёд от машины, центр смещён на половину длины пучка.
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, -0.5);
+  if (initialized || !G.scene) return;
+  initialized = true;
 
-  beamMat = new THREE.MeshBasicMaterial({
-    map: makeBeamTexture(),
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-    toneMapped: false,
-  });
+  for (let i = 0; i < MAX_LIT_VEHICLES; i++) {
+    const light = new THREE.SpotLight(LIGHT_COLOR, 0, LIGHT_DISTANCE, LIGHT_ANGLE, LIGHT_PENUMBRA, LIGHT_DECAY);
+    light.castShadow = false;
+    light.visible = i < activeSlotLimit;
+    G.scene.add(light);
+    G.scene.add(light.target);
 
-  beamMesh = new THREE.InstancedMesh(geo, beamMat, MAX_LIT_VEHICLES);
-  beamMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  beamMesh.frustumCulled = false;
-  beamMesh.renderOrder = 1;
-  beamMesh.count = 0;
-  beamMesh.visible = false;
-  // Инициализируем instanceColor один раз до warmAll(), чтобы шейдер сразу скомпилировался с USE_INSTANCING_COLOR.
-  for (let i = 0; i < MAX_LIT_VEHICLES; i++) beamMesh.setColorAt(i, BEAM_COLOR);
-  if (beamMesh.instanceColor) beamMesh.instanceColor.needsUpdate = true;
-  G.scene.add(beamMesh);
+    slots.push({
+      car: null,
+      score: Number.POSITIVE_INFINITY,
+      distanceSq: Number.POSITIVE_INFINITY,
+      light,
+    });
+  }
 }
 
-/** Вызывается после расстановки трафика. Рисует световые пятна только ближайшим машинам ночью/в тоннеле. */
-export function updateTrafficHeadlights(): void {
-  if (!beamMesh || !beamMat) return;
+/** Точка прицела фары на реальном полотне впереди машины (по кривой и высоте дороги). */
+function computeTarget(car: TrafficCar, frontZ: number, ignoreActive: boolean): void {
+  const root = car.model.root;
+  if (!ignoreActive && G.roads.net.has(car.roadId)) {
+    const road = G.roads.net.get(car.roadId);
+    const flow = Math.cos(car.heading) < 0 ? -1 : 1;
+    const rawAimS = car.roadS + flow * (car.model.halfLength + AIM_DISTANCE);
+    const aimS = Math.max(road.from, Math.min(road.to, rawAimS));
+    if (Math.abs(aimS - car.roadS) >= car.model.halfLength + 6) {
+      const lat = car.lateralOffset + car.oncoming.lateral + car.startle.lateral;
+      const onRoad = road.embed(aimS, lat);
+      _target.set(onRoad.x, onRoad.y + 0.05, onRoad.z);
+      return;
+    }
+  }
+  _target
+    .set(0, 0.05, frontZ - AIM_DISTANCE)
+    .applyQuaternion(root.quaternion)
+    .add(root.position);
+}
+
+/** Вызывается после расстановки трафика (в заезде, меню и реплее). Освещает ближайшие машины впереди игрока. */
+export function updateTrafficHeadlights(ignoreActive = false): void {
+  if (!initialized) return;
   const night = playerInTunnel ? 1 : 1 - smoothstep(20, 100, sunBody.position.y);
   if (night < 0.08) {
-    beamMesh.count = 0;
-    beamMesh.visible = false;
+    clearSlots();
     return;
   }
 
-  let budget = G.graphics.preset === 'low' ? 3 : G.graphics.preset === 'medium' ? 5 : MAX_LIT_VEHICLES;
+  let budget = Math.min(activeSlotLimit, slots.length);
   if (loadLevel <= 0) budget = Math.min(budget, 2);
-  else if (loadLevel < 1) budget = Math.min(budget, 4);
-
-  for (let i = 0; i < MAX_LIT_VEHICLES; i++) {
-    slots[i].car = null;
-    slots[i].distanceSq = Number.POSITIVE_INFINITY;
+  else if (loadLevel < 1) budget = Math.min(budget, 3);
+  if (budget <= 0) {
+    clearSlots();
+    return;
   }
 
+  clearSlots();
   const focus = getRenderFocus();
+  const fx = focus.fx || 0;
+  const fz = focus.fz || -1;
   const pool = G.trafficPool;
+
+  // Отбираем ближайшие машины впереди игрока на его маршруте и уровне высоты.
   for (let i = 0; i < pool.length; i++) {
-    const car = pool[i];
+    const car = pool[i]!;
     const root = car.model.root;
     if (
-      !car.active ||
+      (!ignoreActive && (!car.active || car.s == null)) ||
       !root.visible ||
-      car.motoCrash ||
-      car.scooterCrash ||
-      car.rampAir ||
-      isKnockedOver(car.oncoming)
+      (!ignoreActive && (car.motoCrash || car.scooterCrash || car.rampAir || isKnockedOver(car.oncoming)))
     ) {
       continue;
     }
 
+    if (Math.abs(root.position.y - focus.y) > MAX_ELEVATION_DIFF) continue;
+
     const dx = root.position.x - focus.x;
     const dz = root.position.z - focus.z;
-    const d2 = dx * dx + dz * dz;
-    if (d2 > MAX_DISTANCE_SQ || d2 >= slots[MAX_LIT_VEHICLES - 1].distanceSq) continue;
+    const along = dx * fx + dz * fz;
+    // Пропускаем машины, уже уехавшие за спину игрока (их световое пятно позади камеры).
+    if (along < -4) continue;
 
-    let index = MAX_LIT_VEHICLES - 1;
-    while (index > 0 && d2 < slots[index - 1].distanceSq) {
-      slots[index].car = slots[index - 1].car;
-      slots[index].distanceSq = slots[index - 1].distanceSq;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > MAX_DISTANCE_SQ) continue;
+
+    const score = d2;
+    if (score >= slots[budget - 1]!.score) continue;
+
+    let index = budget - 1;
+    while (index > 0 && score < slots[index - 1]!.score) {
+      slots[index]!.car = slots[index - 1]!.car;
+      slots[index]!.score = slots[index - 1]!.score;
+      slots[index]!.distanceSq = slots[index - 1]!.distanceSq;
       index--;
     }
-    slots[index].car = car;
-    slots[index].distanceSq = d2;
+    slots[index]!.car = car;
+    slots[index]!.score = score;
+    slots[index]!.distanceSq = d2;
   }
 
-  const wetBoost = 1 + weather.wet * 0.25;
-  beamMat.opacity = Math.min(0.62, (playerInTunnel ? 0.52 : 0.44 * night) * wetBoost);
+  const wet = Math.min(1, Math.max(0, weather.wet));
+  const beam = playerInTunnel ? BEAM_TUNNEL : BEAM_DAY + (BEAM_NIGHT - BEAM_DAY) * night;
+  const wetBoost = 1 + 0.45 * wet * night;
 
-  let drawn = 0;
   for (let i = 0; i < budget; i++) {
-    const slot = slots[i];
+    const slot = slots[i]!;
     const car = slot.car;
     if (!car) continue;
 
-    const distance = Math.sqrt(slot.distanceSq);
-    const fade = 1 - smoothstep(82, MAX_DISTANCE, distance);
-    if (fade <= 0.02) continue;
-
     const root = car.model.root;
+    const distance = Math.sqrt(slot.distanceSq);
+    const fade = 1 - smoothstep(78, MAX_DISTANCE, distance);
+    if (fade <= 0.01) continue;
+
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
-    const frontOffset = Math.max(0.4, car.model.halfLength * 0.85);
-    _forward.set(0, 0, -1).applyQuaternion(root.quaternion);
-    _pos.set(
-      root.position.x + _forward.x * frontOffset,
-      root.position.y + 0.07,
-      root.position.z + _forward.z * frontOffset
-    );
-    const width = twoWheel ? BEAM_WIDTH_MOTO : Math.max(BEAM_WIDTH_CAR, car.model.halfWidth * 3.8);
-    const length = twoWheel ? BEAM_LENGTH * 0.72 : BEAM_LENGTH;
-    _scale.set(width, 1, length);
-    _mat.compose(_pos, root.quaternion, _scale);
-    beamMesh.setMatrixAt(drawn, _mat);
+    const frontZ = -car.model.halfLength - 0.14;
+    const height = twoWheel ? 0.82 : Math.max(0.64, Math.min(car.model.roofHeight * 0.44, 0.94));
 
-    const strength = fade * (twoWheel ? 0.78 : 1.0);
-    _color.copy(BEAM_COLOR).multiplyScalar(strength);
-    beamMesh.setColorAt(drawn, _color);
-    drawn++;
-  }
+    _pos.set(0, height, frontZ).applyQuaternion(root.quaternion).add(root.position);
+    computeTarget(car, frontZ, ignoreActive);
 
-  beamMesh.count = drawn;
-  beamMesh.visible = drawn > 0;
-  if (drawn > 0) {
-    beamMesh.instanceMatrix.needsUpdate = true;
-    if (beamMesh.instanceColor) beamMesh.instanceColor.needsUpdate = true;
+    const light = slot.light;
+    light.position.copy(_pos);
+    light.target.position.copy(_target);
+    light.angle = LIGHT_ANGLE;
+    light.penumbra = LIGHT_PENUMBRA;
+    light.distance = LIGHT_DISTANCE;
+    light.intensity = beam * wetBoost * BEAM_SCALE * fade * (twoWheel ? 1.2 : 1.85);
+    light.updateMatrixWorld();
+    light.target.updateMatrixWorld();
   }
 }

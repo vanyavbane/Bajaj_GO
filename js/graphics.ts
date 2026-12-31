@@ -27,6 +27,7 @@ import { chunkMats } from './roadSurface/materials.js';
 import { lampLights, skyDome, sunLight } from './environment/sky.js';
 import { G } from './state.js';
 import { readStorage as readStored, writeJsonStorage } from './storage.js';
+import { syncTrafficHeadlightBudget } from './traffic/headlights.js';
 import { setDryRoadEnv } from './environment/weather.js';
 
 const GRAPHICS_KEY = 'bajajGO_lighting';
@@ -86,7 +87,8 @@ export function applyGraphics(): void {
   if (G.renderer.toneMapping !== toneMap) G.renderer.toneMapping = toneMap;
   G.renderer.toneMappingExposure = G.graphics.exposure;
 
-  // Число видимых PointLight синхронизируется только из настроек (регулятор lamps не трогает).
+  // Число видимых PointLight и SpotLight трафика синхронизируется только из настроек.
+  syncTrafficHeadlightBudget(G.graphics.preset);
   const wantLamps = Math.max(0, Math.min(lampLights.length, draw.lamps));
   if (wantLamps !== activeLampCount) {
     activeLampCount = wantLamps;
