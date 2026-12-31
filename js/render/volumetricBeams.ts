@@ -33,8 +33,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     float radialFade = 1.0 - smoothstep(0.42, 1.0, vBeamUv.x);
     float startFade = smoothstep(0.0, 0.06, vBeamUv.y);
     float endFade = 1.0 - smoothstep(0.82, 1.0, vBeamUv.y);
-    float alpha = radialFade * startFade * endFade * uIntensity * 0.012;
+    float alpha = radialFade * startFade * endFade * uIntensity * 0.016;
     gl_FragColor = vec4(uColor, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
