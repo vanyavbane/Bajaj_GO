@@ -525,9 +525,6 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 .tp-speed-val.overdrive {
   color: var(--bf-signal);
 }
-.tp-speed-val.overdrive-strain {
-  color: var(--bf-danger);
-}
 .tp-speed-val.overdrive-max {
   color: var(--bf-overdrive-max);
 }
@@ -766,10 +763,6 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   border-color: var(--bf-ok);
   box-shadow: 0 0 20px color-mix(in srgb, var(--bf-ok) 32%, transparent);
 }
-#overdrive-live.strain {
-  border-color: var(--bf-danger);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--bf-danger) 28%, transparent);
-}
 #overdrive-live.max {
   border-color: var(--bf-overdrive-max-line);
   background: var(--bf-overdrive-max-bg);
@@ -796,9 +789,6 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 #overdrive-live.terrain .od-head {
   color: var(--bf-ok);
 }
-#overdrive-live.strain .od-head {
-  color: var(--bf-danger);
-}
 #overdrive-live.max .od-head {
   color: var(--bf-overdrive-max);
 }
@@ -817,19 +807,6 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
   border-radius: var(--ds-radius-round);
   background: var(--bf-track-bg);
   overflow: hidden;
-}
-.od-zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 2;
-}
-.od-red {
-  left: var(--strain-start, 78%);
-  right: 0;
-  background: color-mix(in srgb, var(--bf-danger) 20%, transparent);
-  border-left: 2px solid var(--bf-danger);
 }
 .od-bar i {
   position: relative;
@@ -850,9 +827,6 @@ body:has(#overlay.mode-sheet[style*="block"]) #hud-frame {
 }
 #overdrive-live.terrain .od-boost i {
   background: var(--bf-ok);
-}
-#overdrive-live.strain .od-boost i {
-  background: var(--bf-danger);
 }
 #overdrive-live.max .od-boost i {
   background: var(--bf-overdrive-max);

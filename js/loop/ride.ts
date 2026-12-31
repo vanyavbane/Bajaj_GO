@@ -330,15 +330,13 @@ function steer(
     G.lateralVelocity = lerp(G.lateralVelocity, clamp(assist * 2.6, -5.5, 5.5), dt * 2.6);
   }
 
-  // Разнос на высоком распердоле: байк реально водит по полосе, руль бьёт и держак проседает —
-  // приходится активно ловить траекторию, но скорость и управление не обрубаются.
+  // На высоком распердоле байк слегка «дышит» и подрагивает на скорости, не швыряя в трафик.
   const strain = clamp(overdriveStrain, 0, 1);
-  if (strain > 0.05 && !G.jumpState.airborne) {
-    G.lateralVelocity += overdriveShimmy * strain * 3.8 * dt;
-    if (strain > 0.65) G.jumpState.wobbleTimer = Math.max(G.jumpState.wobbleTimer, 0.12);
+  if (strain > 0.12 && !G.jumpState.airborne) {
+    G.lateralVelocity += overdriveShimmy * strain * 1.8 * dt;
   }
-  const steered = clamp(wanted * stuntSteerScale() + overdriveShimmy * 0.22, -1, 1);
-  const strainGrip = 1 - 0.14 * strain;
+  const steered = clamp(wanted * stuntSteerScale() + overdriveShimmy * 0.1, -1, 1);
+  const strainGrip = 1 - 0.06 * strain;
 
   const {
     wobbleTimer,

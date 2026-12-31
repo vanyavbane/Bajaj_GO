@@ -1,7 +1,7 @@
 /** Полоска распердола и ритма раскачки в HUD заезда. Числа — engine/ride/overdrive.ts. */
 
 import { clamp } from '../engine/math.js';
-import { OVERDRIVE, type OverdriveState, overdriveResourceRates } from '../engine/ride/overdrive.js';
+import { type OverdriveState, overdriveResourceRates } from '../engine/ride/overdrive.js';
 import { t } from '../i18n/index.js';
 import { G } from '../state.js';
 
@@ -24,9 +24,9 @@ export function hideOverdriveHud(): void {
   misfireFlashS = 0;
   const box = $('overdrive-live');
   box.hidden = true;
-  box.classList.remove('strain', 'max', 'in-beat', 'terrain', 'misfire', 'pull');
+  box.classList.remove('max', 'in-beat', 'terrain', 'misfire', 'pull');
   const speedEl = $('tp-speed');
-  speedEl.classList.remove('overdrive', 'overdrive-strain', 'overdrive-max');
+  speedEl.classList.remove('overdrive', 'overdrive-max');
 }
 
 export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed: number, dt = 0): void {
@@ -37,9 +37,7 @@ export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed:
 
   const speedEl = $('tp-speed');
   const overLimit = speed > maxSpeed + OVER_LIMIT_KMH;
-  const inStrain = !state.atMax && state.boost >= OVERDRIVE.STRAIN_START;
-  speedEl.classList.toggle('overdrive', overLimit && !inStrain && !state.atMax);
-  speedEl.classList.toggle('overdrive-strain', overLimit && inStrain);
+  speedEl.classList.toggle('overdrive', overLimit && !state.atMax);
   speedEl.classList.toggle('overdrive-max', overLimit && state.atMax);
 
   const box = $('overdrive-live');
@@ -49,7 +47,6 @@ export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed:
   if (!visible) return;
 
   if (!zonesBound) {
-    box.style.setProperty('--strain-start', `${(OVERDRIVE.STRAIN_START * 100).toFixed(1)}%`);
     // Окно идеального такта (вокруг phase = 1.0 на шкале 0…1.4).
     box.style.setProperty('--beat-lo', `${((0.72 / RHYTHM_MAX_PHASE) * 100).toFixed(1)}%`);
     box.style.setProperty('--beat-hi', `${((1.28 / RHYTHM_MAX_PHASE) * 100).toFixed(1)}%`);
@@ -57,7 +54,6 @@ export function showOverdriveHud(state: OverdriveState, speed: number, maxSpeed:
   }
 
   box.classList.toggle('pull', pulling);
-  box.classList.toggle('strain', inStrain);
   box.classList.toggle('max', state.atMax);
   box.classList.toggle('in-beat', state.inBeat);
   box.classList.toggle('terrain', terrainFlashS > 0);

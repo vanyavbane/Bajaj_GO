@@ -6,11 +6,12 @@
  * к баку (tuck):
  * - Внатяг (25–84% максималки): каждый качок даёт ощутимый импульс тяги
  *   (помогает слабым байкам и на подъёмах).
- * - У лимита (>= 84%): попадание в такт маятника копит резонанс и пробивает
- *   потолок скорости до +30%. Качок на спуске, в ложбине или сразу после
- *   приземления («продавил») даёт усиленный пинок.
- * - Выше 78% начинается красная зона «разноса»: растёт биение руля (shimmy),
- *   расход топлива/масла/свечей — и одновременно максимальный множитель очков.
+ * - У лимита (>= 84%): попадание в такт маятника копит резонанс и постепенно
+ *   раскачивает байк выше лимита скорости до +30% (до 100% МАКС нужно ~7–9 с
+ *   ровной раскачки). Качок на спуске, в ложбине или сразу после приземления
+ *   («продавил») ускоряет набор.
+ * - Без искусственной «красной зоны»: по мере роста скорости плавно нарастает
+ *   живая дрожь рамы/руля, расход топлива/масла/свечей и множитель очков (до ×2.3).
  *   Спам не в такт сбивает резонанс, а на пике вызывает короткий срыв руля.
  */
 
@@ -26,9 +27,7 @@ export const OVERDRIVE = {
   /** Максимальная прибавка к лимиту скорости (+30%). */
   MAX_BONUS_FRAC: 0.3,
   /** Порог буста, с которого считается, что байк упёрся в максимум распердола. */
-  MAX_HOLD_FRAC: 0.92,
-  /** С какой доли буста начинается красная зона разноса (shimmy + пик награды). */
-  STRAIN_START: 0.78,
+  MAX_HOLD_FRAC: 0.95,
   /** Идеальный период маятника раскачки: внизу медленнее, на пике быстрее, с. */
   CYCLE_BASE_S: 0.56,
   CYCLE_FAST_S: 0.38,
@@ -40,12 +39,12 @@ export const OVERDRIVE = {
   RHYTHM_MAX_S: 1.15,
   /** Порог отклонения руля для засчёта качка стороны. */
   STEER_THRESHOLD: 0.28,
-  /** Базовый прирост буста за чистый качок (усиливается резонансом и рельефом). */
-  PUMP_BOOST: 0.17,
+  /** Базовый прирост буста за чистый качок (~15–18 ритмичных качков до максимума). */
+  PUMP_BOOST: 0.068,
   /** Сколько секунд буст держится без спада после качка. */
-  HOLD_GRACE_S: 0.9,
+  HOLD_GRACE_S: 1.05,
   /** Плавный спад буста без качков, 1/с (зависит от напора воздуха). */
-  DECAY_PER_S: 0.105,
+  DECAY_PER_S: 0.08,
 } as const;
 
 type PumpKind = 'none' | 'normal' | 'resonance' | 'terrain' | 'misfire';
@@ -158,7 +157,7 @@ export function blankOverdriveState(): OverdriveState {
 
 /**
  * Множители расхода топлива/деталей и бонус очков от текущего перекрута.
- * Честная кривая «риск → награда»: чем выше буст, резонанс и разнос, тем выше множитель (до ×2.35).
+ * Плавный рост без скачков: чем выше буст и резонанс, тем выше множитель (до ×2.30).
  */
 export function overdriveResourceRates(
   state: Pick<OverdriveState, 'boost' | 'strain'> & { resonance?: number },
@@ -172,7 +171,7 @@ export function overdriveResourceRates(
     pads: brakingAboveLimit ? 1.85 : 1,
     oil: 1 + 2.8 * b + 1.2 * st * b,
     plugs: 1 + 3.6 * b + 1.5 * st * b,
-    scoreMult: 1 + 0.75 * b + 0.25 * res * b + 0.35 * st,
+    scoreMult: 1 + 1.0 * b + 0.3 * res * b,
   };
 }
 
@@ -297,7 +296,7 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
         s.sincePumpS = 0;
         s.pumpKind = terrain ? 'terrain' : inResonance ? 'resonance' : 'normal';
 
-        const resMul = 1 + 0.55 * s.resonance;
+        const resMul = 1 + 0.45 * s.resonance;
         const terrainMul = terrain ? 1.5 : 1;
         const steerScale = viaSteer ? 0.88 : 1;
 
@@ -305,10 +304,10 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
         s.rock = clamp(0.65 + 0.25 * s.resonance + (terrain ? 0.2 : 0), 0, 1);
         s.surge = clamp(0.55 * resMul * (terrain ? 1.3 : 1) * steerScale, 0, 1);
 
-        // Пробитие потолка скорости включается ближе к лимиту.
+        // Пробитие потолка скорости включается ближе к лимиту; последние проценты даются с усилием.
         if (nearLimit) {
           const gain =
-            (OVERDRIVE.PUMP_BOOST * resMul * terrainMul * steerScale * (1 - 0.24 * s.boost)) /
+            (OVERDRIVE.PUMP_BOOST * resMul * terrainMul * steerScale * (1 - 0.32 * s.boost)) /
             clamp(pressure, 0.78, 1.45);
           s.boost = clamp(s.boost + gain, 0, 1);
         }
@@ -353,18 +352,15 @@ export function stepOverdrive(prev: OverdriveState, input: OverdriveInput): Over
   s.atMax = activeDrive && s.boost >= OVERDRIVE.MAX_HOLD_FRAC;
   s.maxHoldS = s.atMax ? s.maxHoldS + dt : 0;
 
-  // Красная зона «разноса» (strain): нарастает выше STRAIN_START (78%), никогда не отключает байк.
+  // Плавная механическая нагруженность на высокой скорости (без красной зоны).
   const targetStrain =
-    brake || !driveGas
-      ? 0
-      : clamp((s.boost - OVERDRIVE.STRAIN_START) / (1 - OVERDRIVE.STRAIN_START), 0, 1) *
-        (0.72 + 0.28 * clamp(s.maxHoldS / 4, 0, 1));
-  const rate = targetStrain > s.strain ? 2.2 : 2.8;
+    brake || !driveGas ? 0 : clamp(s.boost * s.boost * (0.75 + 0.25 * clamp(s.maxHoldS / 4, 0, 1)), 0, 1);
+  const rate = targetStrain > s.strain ? 2.0 : 2.8;
   s.strain = clamp(s.strain + (targetStrain - s.strain) * Math.min(1, dt * rate), 0, 1);
 
-  // Низкочастотное гуляние + нервное биение руля на красной зоне.
-  if (s.strain > 0.02 && !airborne) {
-    const freq = 3.0 + 2.6 * s.strain;
+  // Лёгкое живое подрагивание руля на высокой скорости (без агрессивного швыряния).
+  if (s.strain > 0.08 && !airborne) {
+    const freq = 3.0 + 2.2 * s.strain;
     s.shimmyPhase = (s.shimmyPhase + dt * freq) % (Math.PI * 200);
     const wave = 0.72 * Math.sin(s.shimmyPhase) + 0.28 * Math.sin(s.shimmyPhase * 2.73 + 0.9);
     s.shimmy = clamp(wave * s.strain, -1, 1);
