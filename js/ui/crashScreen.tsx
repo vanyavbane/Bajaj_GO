@@ -103,7 +103,7 @@ function CrashFlightOverlay() {
   const barColor = !survivable ? 'bg-destructive' : pct >= 70 ? 'bg-signal' : 'bg-ok';
 
   return (
-    <div className="pointer-events-none box-border flex h-full w-full items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div data-crash-flight="" className="pointer-events-none box-border flex h-full w-full items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-auto flex w-full max-w-md flex-col gap-2.5 rounded-2xl border border-border/80 bg-background/88 p-3 text-foreground shadow-2xl backdrop-blur-md">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2 text-xs">

@@ -320,7 +320,7 @@ function renderReplayOverlay(): void {
               <EyeOff />
               <span>{t('replayHideUi')}</span>
             </Button>
-            <Button variant="secondary" onClick={exitReplay}>
+            <Button id="replay-exit" variant="secondary" onClick={exitReplay}>
               <X />
               <span>{t('replayExit')}</span>
             </Button>

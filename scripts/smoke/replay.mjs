@@ -87,7 +87,12 @@ export default async function replay(t) {
   if (worst.bike > 1.5) issues.push('в реплее байк не на своём пути: ' + worst.bike.toFixed(1) + ' м');
 
   step('реплей: назад в меню');
-  [...document.querySelectorAll('#overlay wa-button')].at(-1).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const exitButton = document.getElementById('replay-exit');
+  if (!exitButton) {
+    issues.push('реплей: кнопка выхода в меню не найдена');
+    return;
+  }
+  exitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await play(500);
   if (B.replay().active || G.currentScreen !== 'main') issues.push('из реплея не вышли в меню: ' + G.currentScreen);
 }

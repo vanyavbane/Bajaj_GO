@@ -88,6 +88,9 @@ export default async function gore(t) {
     const track = [];
     for (let i = 0; i < 84; i++) {
       await play(1000 / 60);
+      // fastForward не вызывает renderer: обновляем мировые матрицы явно,
+      // иначе smoke сравнивает байк с камерой из прошлого отрисованного кадра.
+      G.scene.updateMatrixWorld(true);
       const bike = G.bikeRoot.matrixWorld.elements;
       const cam = G.camera.matrixWorld.elements;
       const yaw = Math.atan2(-bike[8], bike[10]);
