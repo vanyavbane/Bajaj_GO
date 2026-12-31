@@ -118,16 +118,36 @@ export function updateVolumetricBeams(nightGlow: number, wetLevel: number, cloud
   const night = THREE.MathUtils.clamp(nightGlow, 0, 1);
   const scattering = 0.08 + wet * 0.45 + cloud * 0.22 + night * 0.25;
 
+  const combinePair =
+    maxBeams === 1 &&
+    beamLights.length > 1 &&
+    beamLights[0].visible &&
+    beamLights[1].visible &&
+    beamLights[0].intensity > 0.05 &&
+    beamLights[1].intensity > 0.05;
+
   for (let i = 0; i < beamMeshes.length; i++) {
     const mesh = beamMeshes[i];
     const light = beamLights[i];
     const material = beamMaterials[i];
-    const active = i < maxBeams && light.visible && light.intensity > 0.05;
+    const combined = i === 0 && combinePair;
+    const active = i < maxBeams && (combined || (light.visible && light.intensity > 0.05));
     mesh.visible = active;
     if (!active) continue;
 
-    mesh.position.copy(light.position);
-    direction.copy(light.target.position).sub(light.position);
+    let beamIntensity = light.intensity;
+    if (combined) {
+      const other = beamLights[1];
+      mesh.position.copy(light.position).add(other.position).multiplyScalar(0.5);
+      direction.copy(light.target.position).add(other.target.position).multiplyScalar(0.5).sub(mesh.position);
+      material.uniforms.uColor.value.copy(light.color).lerp(other.color, 0.5);
+      beamIntensity = Math.max(light.intensity, other.intensity);
+    } else {
+      mesh.position.copy(light.position);
+      direction.copy(light.target.position).sub(light.position);
+      material.uniforms.uColor.value.copy(light.color);
+    }
+
     if (direction.lengthSq() < 1e-8) {
       mesh.visible = false;
       continue;
@@ -136,9 +156,7 @@ export function updateVolumetricBeams(nightGlow: number, wetLevel: number, cloud
     mesh.quaternion.setFromUnitVectors(FORWARD, direction);
     const distance = Math.max(12, Math.min(140, light.distance || 90));
     mesh.scale.setScalar(distance);
-
-    material.uniforms.uColor.value.copy(light.color);
     material.uniforms.uIntensity.value =
-      THREE.MathUtils.clamp(light.intensity / 4.8, 0, 1.25) * scattering * (loadLevel < 1 ? 0.7 : 1);
+      THREE.MathUtils.clamp(beamIntensity / 4.8, 0, 1.25) * scattering * (loadLevel < 1 ? 0.7 : 1);
   }
 }
