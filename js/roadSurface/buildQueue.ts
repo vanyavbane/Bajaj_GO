@@ -3,7 +3,8 @@
  * -------------------------------------------------------------------------
  * Каждый кадр ей дают весь список устаревшего, ближнее первым. Срочные куски
  * получают приоритет, но тоже строятся по шагам в пределах бюджета кадра.
- * Начатое продолжается в следующем кадре, если его ещё ждут в том же виде.
+ * Прогресс незавершённых задач сохраняется в Map, поэтому срочный кусок
+ * не сбрасывает уже проделанную работу над фоновым.
  * ========================================================================= */
 import type { Steps } from '../engine/steps.js';
 
@@ -28,43 +29,68 @@ export interface Buildable {
   build(): Steps<() => void>;
 }
 
+interface BuildJob {
+  wanted: string;
+  steps: Steps<() => void>;
+}
+
 export class BuildQueue {
-  private current: { target: Buildable; wanted: string; steps: Steps<() => void> } | null = null;
+  private readonly jobs = new Map<Buildable, BuildJob>();
 
   /** Сколько осталось после последнего кадра. */
   pending = 0;
 
   run(targets: Buildable[], budgetMs: number): void {
-    const { current } = this;
-    if (current && !(targets.includes(current.target) && current.target.wanted() === current.wanted)) {
-      this.current = null;
+    const active = new Set(targets);
+    for (const [target, job] of this.jobs) {
+      if (!active.has(target) || target.wanted() !== job.wanted) {
+        this.jobs.delete(target);
+      }
     }
-    const left = new Set(targets);
+
+    const completed = new Set<Buildable>();
     const deadline = performance.now() + budgetMs;
-    do {
-      // Срочные куски идут первыми, но не обходят бюджет кадра.
-      const next =
-        this.current?.target ??
-        [...left].find((target) => target.urgent() && target.ready()) ??
-        [...left].find((target) => target.ready());
-      if (!next) break;
-      const job = this.take(next);
+
+    // Срочные куски идут первыми, но тоже в рамках бюджета кадра.
+    for (const target of targets) {
+      if (!target.urgent() || !target.ready()) continue;
+      const job = this.take(target);
       const done = advance(job.steps, deadline);
       if (!done) {
-        this.current = job;
+        this.jobs.set(target, job);
+        this.pending = targets.length - completed.size;
+        return;
+      }
+      done.value();
+      this.jobs.delete(target);
+      completed.add(target);
+      if (performance.now() >= deadline) {
+        this.pending = targets.length - completed.size;
+        return;
+      }
+    }
+
+    for (const target of targets) {
+      if (target.urgent() || !target.ready()) continue;
+      const job = this.take(target);
+      const done = advance(job.steps, deadline);
+      if (!done) {
+        this.jobs.set(target, job);
         break;
       }
       done.value();
-      left.delete(next);
-    } while (performance.now() < deadline);
-    this.pending = left.size;
+      this.jobs.delete(target);
+      completed.add(target);
+      if (performance.now() >= deadline) break;
+    }
+
+    this.pending = targets.length - completed.size;
   }
 
   /** Забрать начатую сборку или начать новую. */
-  private take(target: Buildable) {
-    const { current } = this;
-    if (current?.target !== target) return { target, wanted: target.wanted(), steps: target.build() };
-    this.current = null;
-    return current;
+  private take(target: Buildable): BuildJob {
+    const current = this.jobs.get(target);
+    if (current && current.wanted === target.wanted()) return current;
+    return { wanted: target.wanted(), steps: target.build() };
   }
 }

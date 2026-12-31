@@ -51,6 +51,7 @@ interface ChunkInstances {
 const kinds = new Map<string, KindEntry>();
 const patchedMaterials = new WeakSet<THREE.Material>();
 const sharedRevealNow = { value: 0 };
+const nearest: ChunkInstances[] = [];
 const _tint = new THREE.Color();
 let key = '';
 
@@ -165,8 +166,10 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
   sharedRevealNow.value = now;
   const density = decorDensityFactor || 1;
   const far = drawDistanceMeters || Infinity;
-  const next = `${chunks.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')}:${density}:${far}`;
-  const nearest = [...chunks].sort((a, b) => a.dist - b.dist);
+  nearest.length = 0;
+  for (const chunk of chunks) nearest.push(chunk);
+  nearest.sort((a, b) => a.dist - b.dist);
+  const next = `${nearest.map((c) => c.id + (c.dist <= DECOR_NEAR_M ? 'n' : 'f')).join(',')}:${density}:${far}`;
 
   for (const [name, kind] of kinds) {
     if (!kind.castShadow) continue;
@@ -213,7 +216,12 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
       if (!list) continue;
       const count = Math.min(list.length / 16, max - n);
       if (count <= 0) break;
-      arr.set(count * 16 === list.length ? list : list.slice(0, count * 16), n * 16);
+      const offset = n * 16;
+      const length = count * 16;
+      if (length === list.length) arr.set(list, offset);
+      else {
+        for (let i = 0; i < length; i++) arr[offset + i] = list[i] ?? 0;
+      }
       const revealStart = c.revealAt(view, now);
       for (let i = 0; i < count; i++) {
         const idx = (n + i) * 2;

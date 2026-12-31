@@ -13,7 +13,6 @@
  *   - инстансы, спрайты, свет, меши с массивом материалов или со своими детьми.
  * ========================================================================= */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Steps, finish } from './engine/steps.js';
 import { livePaint, paintSlot, paintSlots } from './render/livePaint.js';
 import { type PaintZones, STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
@@ -124,6 +123,67 @@ function sourcesOf(root: THREE.Object3D, opts: MergeOptions): THREE.Mesh[] {
   return out;
 }
 
+/** Склеить геометрии с yield между источниками, не блокируя кадр одной большой копией. */
+function* mergeGeometrySteps(geos: THREE.BufferGeometry[], names: readonly string[]): Steps<THREE.BufferGeometry> {
+  const first = geos[0];
+  if (!first) return new THREE.BufferGeometry();
+
+  const vertexOffsets = new Uint32Array(geos.length + 1);
+  let indexCount = 0;
+  let bounds: THREE.Sphere | null = null;
+  for (let i = 0; i < geos.length; i++) {
+    const geo = geos[i]!;
+    vertexOffsets[i + 1] = vertexOffsets[i]! + geo.getAttribute('position').count;
+    indexCount += geo.index?.count ?? geo.getAttribute('position').count;
+    geo.computeBoundingSphere();
+    if (geo.boundingSphere) {
+      if (bounds) bounds.union(geo.boundingSphere);
+      else bounds = geo.boundingSphere.clone();
+    }
+    yield;
+  }
+
+  const merged = new THREE.BufferGeometry();
+  for (const name of names) {
+    const source = first.getAttribute(name) as THREE.BufferAttribute;
+    let totalLength = 0;
+    for (const geo of geos) totalLength += (geo.getAttribute(name) as THREE.BufferAttribute).array.length;
+    const ArrayType = source.array.constructor as new (length: number) => typeof source.array;
+    const array = new ArrayType(totalLength);
+    let offset = 0;
+    for (const geo of geos) {
+      const attr = geo.getAttribute(name) as THREE.BufferAttribute;
+      array.set(attr.array, offset);
+      offset += attr.array.length;
+      yield;
+    }
+    const attribute = new THREE.BufferAttribute(array, source.itemSize, source.normalized);
+    attribute.name = source.name;
+    attribute.gpuType = source.gpuType;
+    attribute.setUsage(source.usage);
+    merged.setAttribute(name, attribute);
+  }
+
+  const totalVertices = vertexOffsets[geos.length] ?? 0;
+  const index = totalVertices <= 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount);
+  let cursor = 0;
+  for (let i = 0; i < geos.length; i++) {
+    const geo = geos[i]!;
+    const vertexOffset = vertexOffsets[i]!;
+    if (geo.index) {
+      for (let j = 0; j < geo.index.count; j++) index[cursor++] = geo.index.getX(j) + vertexOffset;
+    } else {
+      const count = geo.getAttribute('position').count;
+      for (let j = 0; j < count; j++) index[cursor++] = j + vertexOffset;
+    }
+    yield;
+  }
+
+  merged.setIndex(new THREE.BufferAttribute(index, 1));
+  merged.boundingSphere = bounds;
+  return merged;
+}
+
 /** Та же склейка по шагам: меш за мешем. Показывать `root` можно, только когда шаги кончились. */
 export function* mergeSteps(root: THREE.Object3D, opts: MergeOptions = {}): Steps<MergeCount> {
   root.updateMatrixWorld(true);
@@ -186,13 +246,8 @@ export function* mergeSteps(root: THREE.Object3D, opts: MergeOptions = {}): Step
     // Разный набор атрибутов (у кого-то нет uv) — склеиваем по общему.
     const names = ATTRS.filter((n) => bucket.geos.every((g) => g.getAttribute(n)));
     for (const g of bucket.geos) for (const n of ATTRS) if (!names.includes(n)) g.deleteAttribute(n);
-    const merged = mergeGeometries(bucket.geos, false);
+    const merged = yield* mergeGeometrySteps(bucket.geos, names);
     for (const g of bucket.geos) g.dispose();
-    if (!merged) {
-      after += bucket.sources.length;
-      continue;
-    }
-    merged.computeBoundingSphere();
     const first = bucket.mesh;
     const out = new THREE.Mesh(merged, bucket.shared || first.material);
     out.name = 'merged';

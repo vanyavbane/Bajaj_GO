@@ -24,7 +24,7 @@ import { applySettings, ensureContext, load, onBufferLoaded, persist, smoothPara
 import { modulateEngine, refreshEngine, stopEngine } from './engine.js';
 import { playSfx, setHorn } from './sfx.js';
 import { st } from './state.js';
-import { refreshRain, setRain } from './weather.js';
+import { prepareRainNoise, refreshRain, setRain } from './weather.js';
 
 /** Двигатель и ветер подстраиваются не чаще, мс. */
 const MODULATE_EVERY_MS = 33;
@@ -41,6 +41,7 @@ export function setRideSound(active: boolean): void {
 
 export function startRunSound(bike: BikeStats, nightish: boolean): void {
   ensureContext();
+  prepareRainNoise();
   st.inRun = true;
   st.engineId = isWalkerBike(bike) ? '' : bike.id;
   st.night = nightish;

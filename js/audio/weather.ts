@@ -43,6 +43,11 @@ function cancelPendingRainStop(): void {
   }
 }
 
+/** Готовит процедурный дождевой буфер заранее при старте заезда, а не в кадре первого ливня. */
+export function prepareRainNoise(): void {
+  if (st.ctx) getRainNoise(st.ctx);
+}
+
 /** Мягкий розовый шум без шва на петле и с запасом по уровню (без клиппинга). */
 function getRainNoise(ctx: AudioContext): AudioBuffer {
   const cached = rainNoiseCache.get(ctx);
