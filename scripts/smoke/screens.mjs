@@ -27,9 +27,11 @@ export default async function screens(t) {
     ['#mm-settings', 'settings'],
   ];
   for (const [selector, screen] of pages) {
-    const target = selector === '[data-smoke="season-pass"]'
-      ? [...document.querySelectorAll('#overlay ' + selector)].find((el) => el.getClientRects().length > 0) ?? document.querySelector('#overlay ' + selector)
-      : document.querySelector('#overlay ' + selector);
+    const target =
+      selector === '[data-smoke="season-pass"]'
+        ? ([...document.querySelectorAll('#overlay ' + selector)].find((el) => el.getClientRects().length > 0) ??
+          document.querySelector('#overlay ' + selector))
+        : document.querySelector('#overlay ' + selector);
     await click(target, selector);
     expect(screen, 'нажатие ' + selector);
     pressEscape();
