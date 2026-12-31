@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { loadLevel } from './graphicsState.js';
 import { G } from '../state.js';
-import { weather } from '../weather.js';
 
 const BEAM_HALF_ANGLE = 0.18;
 const RADIAL_SLICES = 20;
@@ -109,13 +108,13 @@ export function initVolumetricBeams(root: THREE.Group, lights: THREE.SpotLight[]
 }
 
 /** Вызывается после настройки SpotLight в updateFrameLighting. */
-export function updateVolumetricBeams(nightGlow: number): void {
+export function updateVolumetricBeams(nightGlow: number, wetLevel: number, cloudLevel: number): void {
   if (!beamMeshes.length) return;
 
   const enabled = G.graphics.preset !== 'low' && G.graphics.postfx && loadLevel > 0;
   const maxBeams = !enabled ? 0 : loadLevel < 1 || G.graphics.reflectionMode !== 'pmrem' ? 1 : 2;
-  const wet = THREE.MathUtils.clamp(weather.wet, 0, 1);
-  const cloud = THREE.MathUtils.clamp(weather.cloud, 0, 1);
+  const wet = THREE.MathUtils.clamp(wetLevel, 0, 1);
+  const cloud = THREE.MathUtils.clamp(cloudLevel, 0, 1);
   const night = THREE.MathUtils.clamp(nightGlow, 0, 1);
   const scattering = 0.08 + wet * 0.45 + cloud * 0.22 + night * 0.25;
 
