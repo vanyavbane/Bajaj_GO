@@ -77,8 +77,8 @@ export function updateTrafficHeadlights(): void {
   else if (loadLevel < 1) budget = Math.min(budget, 2);
 
   clearLights();
-  getRenderFocus();
-  focus.set(G.bikeRoot.position.x, G.bikeRoot.position.y, G.bikeRoot.position.z);
+  const renderFocus = getRenderFocus();
+  focus.set(renderFocus.x, renderFocus.y, renderFocus.z);
   const maxDistanceSq = MAX_DISTANCE * MAX_DISTANCE;
 
   // Вставка в три ближайших слота без сортировки всего пула и без покадровых аллокаций.
