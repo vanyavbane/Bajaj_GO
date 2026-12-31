@@ -22,6 +22,7 @@ import { activeLampBudget } from '../render/graphicsState.js';
 import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../sky.js';
 import { AdManager } from '../ads/index.js';
 import { getRenderFocus } from '../render/focus.js';
+import { clearStructureDebris } from '../structure-destruction.js';
 
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
@@ -132,8 +133,22 @@ function seatBillboard(slot: RoadsideSlot, bb: Billboard, site: BillboardSite | 
 }
 
 function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): void {
-  po.group.visible = site != null;
-  if (!site) return;
+  if (!site) {
+    if (po.broken || po.siteKey) clearStructureDebris(po.group);
+    po.broken = false;
+    delete po.siteKey;
+    po.group.userData.destructionBroken = false;
+    po.group.visible = false;
+    return;
+  }
+  const nextSiteKey = seatKey(site);
+  if (po.siteKey !== nextSiteKey) {
+    clearStructureDebris(po.group);
+    po.siteKey = nextSiteKey;
+    po.broken = false;
+    po.group.userData.destructionBroken = false;
+  }
+  po.group.visible = !po.broken;
   po.group.position.set(site.x, site.y, site.z);
   po.group.quaternion.copy(site.quaternion);
   po.group.scale.set(site.scaleX, 1, 1);

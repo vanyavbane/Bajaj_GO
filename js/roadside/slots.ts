@@ -73,7 +73,7 @@ export function buildRoadsideSlots(
       board.position.set(0, 7.1, 0.32);
       pg.add(pL, pR, beam, board);
       mergeStatic(pg, { keep: [board] });
-      slot.portal = { group: pg, boardMat, biome: -1, texIndex: 0, adVersion: -1, banner: null };
+      slot.portal = { group: pg, boardMat, biome: -1, texIndex: 0, adVersion: -1, banner: null, broken: false };
       G.scene.add(pg);
     }
 

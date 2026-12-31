@@ -7,6 +7,7 @@ import { createCanvasTexture } from './render/canvasTexture.js';
 import { trackAnchor } from './roads/anchor.js';
 import { overpassAt } from './roads/overpass.js';
 import { G } from './state.js';
+import { clearStructureDebris } from './structure-destruction.js';
 
 /** Случайность подсистемы «structures»: свой поток от зерна заезда. */
 const structuresRandom = runStream('structures');
@@ -442,6 +443,7 @@ function seatMega(ms: THREE.Object3D): void {
     const spot = overpassKind(m) === d.type ? overpassAt(at.road, m) : null;
     if (spot && !megaStructures.some((other) => holds(other, at.road.id, spot.s))) {
       d.anchor = { roadId: at.road.id, s: spot.s, lat: spot.lat };
+      if (d.type === 'bridge') ms.userData.destructionBroken = false;
       d.s = next;
       ms.scale.x = spot.widen;
       ms.visible = true;
@@ -459,8 +461,10 @@ function holds(ms: THREE.Object3D, roadId: string, s: number): boolean {
 
 function unseatMega(ms: THREE.Object3D): void {
   const d = megaData(ms);
+  clearStructureDebris(ms);
   d.anchor = null;
   d.s = NaN;
+  if (d.type === 'bridge') ms.userData.destructionBroken = false;
   ms.visible = false;
 }
 

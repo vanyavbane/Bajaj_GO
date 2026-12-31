@@ -36,6 +36,7 @@ import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
 import { dropBody, type FallenBody, stepFallen } from './fallenBody.js';
 import { crash } from './state.js';
+import { checkCrashPortalContact } from '../structure-destruction.js';
 
 /** Столько секунд падение оценивается на каличность без окна итогов. */
 const SHEET_DELAY_S = INJURY.EVAL_WINDOW_S;
@@ -330,6 +331,7 @@ export function stepCrash(dt: number): void {
     const ground = groundUnder(actor, at);
     const { soft } = ground;
     stepFallen(actor, dt, ground, CAR_NEAR_M);
+    if (actor === actors[0]) checkCrashPortalContact(actor.body.pos);
     showContact(actor, soft);
   }
   updateDriftSmoke(dt, false);

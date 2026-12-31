@@ -55,6 +55,7 @@ import { updateRoadside } from '../roadside/index.js';
 import { renderShopPreview, shopPreviewActive } from '../shopPreview.js';
 import { G } from '../state.js';
 import { recycleRamps, updateMegaStructures } from '../structures.js';
+import { checkAirborneStructureContact, updateStructureDebris } from '../structure-destruction.js';
 import { updateDriverEvents } from '../traffic/driverEvents.js';
 import { updateTrafficExhaust } from '../traffic/exhaust.js';
 import { updateTraffic } from '../traffic/index.js';
@@ -218,6 +219,8 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updateRoadside();
   AdManager.update(dt);
   updateMegaStructures(dt);
+  checkAirborneStructureContact();
+  updateStructureDebris(dt);
   updateStops(dt);
   updateDeliveryMarker();
   updatePedestrians(dt, now);

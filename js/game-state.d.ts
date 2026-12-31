@@ -275,6 +275,9 @@ export interface RoadsideSlot {
     biome: number;
     adVersion: number;
     banner: AdManagerBanner | null;
+    /** Разрушен до пересадки на новую точку. */
+    broken: boolean;
+    siteKey?: string;
   } | null;
 }
 
