@@ -3,10 +3,9 @@
  * -------------------------------------------------------------------------
  * Два слоя: обычные облака и грозовые тучи (проявляются в дождь, weather.ts).
  * Движение — atmosphere.ts (дрейф, курс, видимость по биому), после него
- * syncCloudInstances переносит позы облаков в матрицы коробок. У каждой
- * коробки свой коэффициент яркости (instanceColor): объёмная засветка
- * внутри облака вместо плоского силуэта; цвет состояния суток накладывает
- * atmosphere.ts через material.color и emissive.
+ * syncCloudInstances переносит позы облаков в матрицы мягких сферических
+ * лопастей. Перекрывающиеся эллипсоиды дают слоистый силуэт без raymarch и
+ * дополнительных проходов; цвет и подсветку времени суток задаёт atmosphere.ts.
  * ========================================================================= */
 import * as THREE from 'three';
 import { fxRandom } from './engine/random.js';
@@ -29,8 +28,8 @@ interface CloudDrift {
   driftSpeed: number;
 }
 
-/** Облако: точка трансформации, его дрейф, коробки в локальных координатах
- *  и коэффициент яркости каждой коробки (0.78…1.2). */
+/** Облако: точка трансформации, его дрейф, лопасти в локальных координатах
+ *  и коэффициент яркости каждой лопасти (0.78…1.2). */
 export class CloudNode extends THREE.Group {
   constructor(
     readonly drift: CloudDrift,
@@ -59,22 +58,24 @@ interface CloudLayer {
 }
 
 /*
- * Облака: каждое — 3–7 коробок случайного размера. Раньше облако было
- * отдельным мешем (34 + 26 грозовых — до 60 вызовов отрисовки). Теперь все
- * коробки слоя — один InstancedMesh единичного куба: облака-группы остались
+ * Облака: каждое — 3–7 перекрывающихся эллипсоидных лопастей. Раньше облако
+ * было отдельным мешем (34 + 26 грозовых — до 60 вызовов отрисовки). Теперь
+ * все лопасти слоя — один InstancedMesh общей низкополигональной сферы:
+ * облака-группы остались
  * точками трансформации (их двигает atmosphere.ts, там же c.visible), а
- * syncCloudInstances после атмосферы пишет матрицы видимых коробок.
- * flatShading берёт нормаль из производных экрана — неравномерный масштаб
- * куба на свет не влияет.
+ * syncCloudInstances после атмосферы пишет матрицы видимых лопастей.
+ * Сферическая геометрия сохраняет плавные нормали при неравномерном масштабе;
+ * центральная лопасть шире, соседние смещены по высоте и глубине, чтобы убрать
+ * эффект ровной цепочки одинаковых шаров.
  */
-const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const cloudLobe = new THREE.SphereGeometry(1, 12, 8);
 const _pos = new THREE.Vector3();
 const _scl = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _shade = new THREE.Color();
 
-/** Слой облаков: точки трансформации + один InstancedMesh на все коробки. */
+/** Слой облаков: точки трансформации + один InstancedMesh на все лопасти. */
 function cloudLayer(count: number, material: THREE.Material, shape: (i: number) => CloudShape): CloudLayer {
   const list: CloudNode[] = [];
   let blocks = 0;
@@ -82,22 +83,25 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
     const s = shape(i);
     const local: THREE.Matrix4[] = [];
     for (let b = 0; b < s.blocks; b++) {
+      const along = s.blocks > 1 ? b / (s.blocks - 1) - 0.5 : 0;
+      const centerLobe = b === Math.floor(s.blocks / 2);
       _pos.set(
-        (b - s.blocks / 2) * s.stepX * s.scale,
-        (b % 2) * s.stepY * s.scale,
+        along * s.stepX * s.scale,
+        (Math.sin((along + 0.5) * Math.PI) * 0.34 + (b % 2 ? 0.16 : -0.08)) * s.stepY * s.scale,
         (fxRandom() - 0.5) * s.jitterZ * s.scale
       );
-      _scl.set(s.w() * s.scale, s.h() * s.scale, s.d() * s.scale);
+      const lobeBoost = centerLobe ? 1.28 : 1;
+      _scl.set(s.w() * s.scale * lobeBoost, s.h() * s.scale * (centerLobe ? 1.12 : 1), s.d() * s.scale * lobeBoost);
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
     blocks += local.length;
-    // Коэффициент яркости каждой коробки: разброс внутри облака даёт ему
+    // Коэффициент яркости каждой лопасти: разброс внутри облака даёт ему
     // объём, а не плоский силуэт. Генерируется один раз при инициализации.
     const shades = new Float32Array(s.blocks);
     for (let b = 0; b < s.blocks; b++) shades[b] = 0.78 + fxRandom() * 0.42;
     list.push(new CloudNode({ ...s.drift }, local, shades));
   }
-  const mesh = new THREE.InstancedMesh(unitBox, material, blocks);
+  const mesh = new THREE.InstancedMesh(cloudLobe, material, blocks);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.count = 0;
@@ -115,7 +119,7 @@ function syncLayer(layer: CloudLayer): void {
       layer.mesh.setMatrixAt(n, _m);
       // Цвет пишем вместе с матрицей: укладка коробок меняется вместе с
       // видимостью облаков (поле, тоннель), коэффициент должен следовать
-      // за коробкой, а не за устаревшим номером экземпляра.
+      // за лопастью, а не за устаревшим номером экземпляра.
       layer.mesh.setColorAt(n, _shade.setScalar(c.shades[b]));
       b++;
       n++;
@@ -141,7 +145,7 @@ export function syncCloudInstances(): void {
 export function initClouds(): void {
   const cloudGroup = new THREE.Group();
   G.scene.add(cloudGroup);
-  cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   clouds = cloudLayer(34, cloudMat, (i) => {
     const layer = i % 3;
     return {
@@ -167,7 +171,6 @@ export function initClouds(): void {
   // Грозовой слой: предсозданные voxel-тучи, проявляются только в дождь.
   stormCloudMat = new THREE.MeshLambertMaterial({
     color: 0x2a3140,
-    flatShading: true,
     transparent: true,
     opacity: 0,
     depthWrite: false,
