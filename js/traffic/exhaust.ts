@@ -146,7 +146,7 @@ function ensureSystem(): void {
         float softFade = clamp((sceneDepth - particleDepth) / max(0.001, uSoftDistance), 0.0, 1.0);
         alpha *= softFade;
         if (alpha < 0.004) discard;
-        gl_FragColor = vec4(vColor, alpha);
+        gl_FragColor = vec4(vColor * alpha, alpha);
         #include <colorspace_fragment>
       }
     `,
