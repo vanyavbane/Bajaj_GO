@@ -147,7 +147,6 @@ function ensureSystem(): void {
         alpha *= softFade;
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(vColor * alpha, alpha);
-        #include <colorspace_fragment>
       }
     `,
     transparent: true,
