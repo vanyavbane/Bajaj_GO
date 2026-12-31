@@ -138,17 +138,25 @@ export function checkAirborneStructureContact(): boolean {
   return false;
 }
 
+/** Немедленно удаляет обломки владельца при выгрузке/пересадке объекта из пула. */
+export function clearStructureDebris(owner: THREE.Object3D): void {
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const item = debris[i];
+    if (item.owner !== owner) continue;
+    const material = item.mesh.material as THREE.Material;
+    G.scene.remove(item.mesh);
+    item.mesh.geometry.dispose();
+    debris.splice(i, 1);
+    if (!debris.some((other) => other.owner === owner)) material.dispose();
+  }
+}
+
 /** Шаг и очистка. При переработке владельца в пуле его обломки удаляются немедленно. */
 export function updateStructureDebris(dt: number): void {
   for (let i = debris.length - 1; i >= 0; i--) {
     const item = debris[i];
     if ((!item.owner.visible && !item.owner.userData.destructionBroken) || item.age >= item.life) {
-      const owner = item.owner;
-      const material = item.mesh.material as THREE.Material;
-      G.scene.remove(item.mesh);
-      item.mesh.geometry.dispose();
-      debris.splice(i, 1);
-      if (!debris.some((other) => other.owner === owner)) material.dispose();
+      clearStructureDebris(item.owner);
       continue;
     }
     item.age += dt;
