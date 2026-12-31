@@ -105,11 +105,6 @@ function ensureSystem(): void {
     uniforms: {
       uMap: { value: makeSmokeTexture() },
       uPixelScale,
-      tDepth: { value: null },
-      uNear: { value: 0.1 },
-      uFar: { value: 560 },
-      uResolution: { value: new THREE.Vector2(1, 1) },
-      uSoftDistance: { value: 0.45 },
     },
     vertexShader: `
       attribute float aSize;
@@ -128,38 +123,24 @@ function ensureSystem(): void {
     `,
     fragmentShader: `
       uniform sampler2D uMap;
-      uniform sampler2D tDepth;
-      uniform float uNear;
-      uniform float uFar;
-      uniform vec2 uResolution;
-      uniform float uSoftDistance;
       varying float vOpacity;
       varying vec3 vColor;
-      float linearDepth(float depth01) {
-        return (uNear * uFar) / (uFar - (uFar - uNear) * depth01);
-      }
       void main() {
         float alpha = texture2D(uMap, gl_PointCoord).a * vOpacity;
-        vec2 uv = gl_FragCoord.xy / uResolution;
-        float sceneDepth = linearDepth(texture2D(tDepth, uv).x);
-        float particleDepth = linearDepth(gl_FragCoord.z);
-        float softFade = clamp((sceneDepth - particleDepth) / max(0.001, uSoftDistance), 0.0, 1.0);
-        alpha *= softFade;
         if (alpha < 0.004) discard;
-        gl_FragColor = vec4(vColor * alpha, alpha);
+        gl_FragColor = vec4(vColor, alpha);
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
-    premultipliedAlpha: true,
     depthWrite: false,
-    depthTest: false,
+    depthTest: true,
     blending: THREE.NormalBlending,
     toneMapped: false,
   });
 
   points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
-  points.layers.set(2);
   points.renderOrder = 2;
   points.visible = false;
   G.scene.add(points);
