@@ -58,12 +58,7 @@ function createBeamGeometry(): THREE.BufferGeometry {
       const r0 = radiusAtEnd * z0;
       const r1 = radiusAtEnd * z1;
       const base = positions.length / 3;
-      positions.push(
-        0, 0, -z0,
-        dx * r0, dy * r0, -z0,
-        0, 0, -z1,
-        dx * r1, dy * r1, -z1
-      );
+      positions.push(0, 0, -z0, dx * r0, dy * r0, -z0, 0, 0, -z1, dx * r1, dy * r1, -z1);
       uvs.push(0, z0, 1, z0, 0, z1, 1, z1);
       indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     }
@@ -77,17 +72,17 @@ function createBeamGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
-let beamMeshes: THREE.Mesh[] = [];
-let beamLights: THREE.SpotLight[] = [];
-let beamMaterials: THREE.ShaderMaterial[] = [];
+const beamMeshes: THREE.Mesh[] = [];
+const beamLights: THREE.SpotLight[] = [];
+const beamMaterials: THREE.ShaderMaterial[] = [];
 
 /** Создаётся один раз рядом с фарами игрока; геометрия не пересобирается в заезде. */
 export function initVolumetricBeams(root: THREE.Group, lights: THREE.SpotLight[]): void {
   if (beamMeshes.length) return;
   const geometry = createBeamGeometry();
-  beamLights = lights;
+  beamLights.push(...lights);
 
-  for (const light of lights) {
+  for (let i = 0; i < lights.length; i++) {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color(0xfff0cf) },
@@ -117,10 +112,7 @@ export function initVolumetricBeams(root: THREE.Group, lights: THREE.SpotLight[]
 export function updateVolumetricBeams(nightGlow: number): void {
   if (!beamMeshes.length) return;
 
-  const enabled =
-    G.graphics.preset !== 'low' &&
-    G.graphics.postfx &&
-    loadLevel > 0;
+  const enabled = G.graphics.preset !== 'low' && G.graphics.postfx && loadLevel > 0;
   const maxBeams = !enabled ? 0 : loadLevel < 1 || G.graphics.reflectionMode !== 'pmrem' ? 1 : 2;
   const wet = THREE.MathUtils.clamp(weather.wet, 0, 1);
   const cloud = THREE.MathUtils.clamp(weather.cloud, 0, 1);
