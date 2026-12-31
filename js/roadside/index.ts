@@ -136,7 +136,7 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
   if (!site) {
     if (po.broken || po.siteKey) clearStructureDebris(po.group);
     po.broken = false;
-    po.siteKey = undefined;
+    delete po.siteKey;
     po.group.userData.destructionBroken = false;
     po.group.visible = false;
     return;

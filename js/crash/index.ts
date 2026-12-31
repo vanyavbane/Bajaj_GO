@@ -331,7 +331,7 @@ export function stepCrash(dt: number): void {
     const ground = groundUnder(actor, at);
     const { soft } = ground;
     stepFallen(actor, dt, ground, CAR_NEAR_M);
-    checkCrashPortalContact(actor.body.pos);
+    if (actor === actors[0]) checkCrashPortalContact(actor.body.pos);
     showContact(actor, soft);
   }
   updateDriftSmoke(dt, false);
