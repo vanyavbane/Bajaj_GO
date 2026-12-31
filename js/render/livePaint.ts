@@ -68,7 +68,9 @@ vPaintGlow = paintGlow[int(paintSlot + 0.5)];`
   };
   mat.customProgramCacheKey = () => 'live-paint';
   let synced = -1;
-  mat.onBeforeRender = (renderer) => {
+  // Material не получает onBeforeRender в Three.js — этот callback принадлежит Mesh.
+  // Сохраняем синхронизацию в userData, а mergeStatic подключает её к итоговому Mesh.
+  mat.userData.syncLivePaint = (renderer: THREE.WebGLRenderer): void => {
     const frame = renderer.info.render.frame;
     if (frame === synced) return;
     synced = frame;

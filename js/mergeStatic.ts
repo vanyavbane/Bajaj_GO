@@ -250,6 +250,10 @@ export function* mergeSteps(root: THREE.Object3D, opts: MergeOptions = {}): Step
     for (const g of bucket.geos) g.dispose();
     const first = bucket.mesh;
     const out = new THREE.Mesh(merged, bucket.shared || first.material);
+    const syncLivePaint = bucket.shared?.userData.syncLivePaint;
+    if (typeof syncLivePaint === 'function') {
+      out.onBeforeRender = (renderer) => syncLivePaint(renderer);
+    }
     out.name = 'merged';
     if (bucket.zones.size) out.userData.zones = bucket.zones;
     out.castShadow = bucket.sources.some((m) => m.castShadow);
