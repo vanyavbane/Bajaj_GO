@@ -252,6 +252,6 @@ export function updateFrameLighting(): void {
     applyNightLights(nightGlow);
   }
   applyHeadlights(nightGlow);
-  updateVolumetricBeams(nightGlow);
+  updateVolumetricBeams(nightGlow, weather.wet, weather.cloud);
   aimSunAtPlayer();
 }
