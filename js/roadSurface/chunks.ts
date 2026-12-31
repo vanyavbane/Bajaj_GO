@@ -232,7 +232,7 @@ function networkState(): string {
 let signedFor = '';
 
 /** Держит в `chunks` ровно те куски, что ближе VIEW_M, с дальностью и подписью. */
-function gatherChunks(here: { x: number; z: number }): void {
+function gatherChunks(here: { x: number; z: number }, now: number): void {
   const state = networkState();
   const seen = new Set<string>();
   for (const road of G.roads.net.all()) {
@@ -273,7 +273,7 @@ function updateChunks(playerS: number, now: number): void {
   // Используем реальные мировые координаты фокуса (летящий райдер в ДТП или байк),
   // а не проекцию по старой полосе G.laneOffset.
   const here = Number.isFinite(focus.x) && Number.isFinite(focus.z) ? focus : G.roads.embed(playerS, G.laneOffset);
-  gatherChunks(here);
+  gatherChunks(here, now);
   refreshDecorInstances(now);
   // Сначала асфальт, потом декор: ближние первыми. Декор — на всю дальность кусков:
   // дальние виды (река, берег) видны дальше домов.
@@ -298,7 +298,7 @@ function near<T extends { x: number; z: number }>(
   });
 }
 
-export function initChunks(): (playerS: number) => void {
+export function initChunks(): (playerS: number, now: number) => void {
   G.scene.add(group);
   G.roadChunks = {
     group,
