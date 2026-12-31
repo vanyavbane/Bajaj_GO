@@ -19,7 +19,7 @@ import { type ChunkDecor, buildDecor } from '../decor/builders.js';
 import { roadPlace } from '../decor/place.js';
 import { HOUSES_PRESENT } from '../engine/world/decor.js';
 import { ROADSIDE_STEP_M } from '../engine/world/overpass.js';
-import { refreshInstances } from '../decor/instanced.js';
+import { DECOR_GROUP_RISE_M, decorRevealEase, refreshInstances } from '../decor/instanced.js';
 import { DECOR_NEAR_M } from '../decor/limits.js';
 import type { Road, Span } from '../engine/road/road.js';
 import type { Steps } from '../engine/steps.js';
@@ -106,9 +106,9 @@ class Chunk {
     return this.road === road && this.from === from && this.to === to;
   }
 
-  place(here: { x: number; z: number }): void {
+  place(here: { x: number; z: number }, now: number): void {
     this.dist = distanceTo(this.center, here);
-    this.decor.showNear();
+    this.decor.showNear(now);
   }
 
   sign(): void {
@@ -160,6 +160,7 @@ class Decor implements Buildable {
   content: ChunkDecor | null = null;
   /** Номер сборки: по нему пулы экземпляров видят, что набор сменился. */
   serial = 0;
+  private readonly revealStarts = new Map<number, number>();
 
   constructor(private readonly chunk: Chunk) {}
 
@@ -177,17 +178,32 @@ class Decor implements Buildable {
       this.built = signature;
       this.serial = ++decorsBuilt;
       if (content.group) group.add(content.group);
-      this.showNear();
     };
   }
 
-  showNear(): void {
-    if (this.content?.group) this.content.group.visible = this.chunk.dist <= DECOR_VIEW_M;
+  revealAt(view: number, now: number): number {
+    let start = this.revealStarts.get(view);
+    if (start == null) {
+      start = now;
+      this.revealStarts.set(view, start);
+    }
+    return start;
+  }
+
+  showNear(now: number): void {
+    const mesh = this.content?.group;
+    if (!mesh) return;
+    const visible = this.chunk.dist <= DECOR_VIEW_M;
+    mesh.visible = visible;
+    if (!visible) return;
+    const progress = decorRevealEase(now / 1000, this.revealAt(DECOR_VIEW_M, now / 1000));
+    mesh.position.y = -DECOR_GROUP_RISE_M * (1 - progress);
   }
 
   drop(): void {
     if (this.content?.group) disposeGroup(this.content.group);
     this.content = null;
+    this.revealStarts.clear();
   }
 }
 
@@ -230,7 +246,7 @@ function gatherChunks(here: { x: number; z: number }): void {
         chunk.sign();
         chunks.set(key, chunk);
       } else if (state !== signedFor) chunk.sign();
-      chunk.place(here);
+      chunk.place(here, now);
       if (chunk.dist <= VIEW_M) seen.add(key);
     }
   }
@@ -243,22 +259,22 @@ function gatherChunks(here: { x: number; z: number }): void {
 }
 
 /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас есть. */
-function refreshDecorInstances(): void {
+function refreshDecorInstances(now: number): void {
   const list = [];
   for (const [key, { decor, dist }] of chunks) {
     const instances = decor.content?.instances;
-    if (instances?.size) list.push({ id: `${key}#${decor.serial}`, instances, dist });
+    if (instances?.size) list.push({ id: `${key}#${decor.serial}`, instances, dist, revealAt: (view, time) => decor.revealAt(view, time) });
   }
-  refreshInstances(list);
+  refreshInstances(list, now);
 }
 
-function updateChunks(playerS: number): void {
+function updateChunks(playerS: number, now: number): void {
   const focus = getRenderFocus();
   // Используем реальные мировые координаты фокуса (летящий райдер в ДТП или байк),
   // а не проекцию по старой полосе G.laneOffset.
   const here = Number.isFinite(focus.x) && Number.isFinite(focus.z) ? focus : G.roads.embed(playerS, G.laneOffset);
   gatherChunks(here);
-  refreshDecorInstances();
+  refreshDecorInstances(now);
   // Сначала асфальт, потом декор: ближние первыми. Декор — на всю дальность кусков:
   // дальние виды (река, берег) видны дальше домов.
   const near = [...chunks.values()].sort((a, b) => a.dist - b.dist);
