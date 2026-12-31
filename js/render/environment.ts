@@ -2,8 +2,9 @@
  * РЕНДЕР: ОКРУЖЕНИЕ (ОТРАЖЕНИЯ НЕБА НА МАТЕРИАЛАХ)
  * -------------------------------------------------------------------------
  * Небо рисуется градиентом в маленький equirect-холст (256×128); на High/Ultra
- * из него строится PMREM не чаще ENV_PMREM_S одним генератором и в тот же
- * render target (без выделения памяти и без смены текстуры у материалов).
+ * из него строится PMREM не чаще ENV_PMREM_S одним генератором. Два target
+ * работают попеременно: новый PMREM полностью готовится отдельно и только
+ * затем становится активным, не перезаписывая текстуру текущего кадра.
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
@@ -46,7 +47,8 @@ const hold = {
 };
 let mode: EnvironmentMode = 'static';
 let generator: THREE.PMREMGenerator | null = null;
-let pmrem: THREE.WebGLCubeRenderTarget | null = null;
+let pmremActive: THREE.WebGLCubeRenderTarget | null = null;
+let pmremStaging: THREE.WebGLCubeRenderTarget | null = null;
 let pmremKey = '';
 let lastRepaint = -Infinity;
 let lastPmrem = -Infinity;
@@ -69,22 +71,27 @@ function repaint(): void {
   stats.repaints += 1;
 }
 
-function buildPmrem(): void {
+function buildPmrem(): boolean {
   try {
     if (!generator) {
       generator = new THREE.PMREMGenerator(G.renderer);
       generator.compileEquirectangularShader();
     }
-    pmrem = generator.fromEquirectangular(equirect, pmrem);
+    // Не перезаписываем активную текстуру: сначала собираем staging target,
+    // затем атомарно меняем роли двух буферов.
+    const next = generator.fromEquirectangular(equirect, pmremStaging ?? undefined);
+    pmremStaging = pmremActive;
+    pmremActive = next;
     pmremKey = hold.painted;
     stats.pmremBuilds += 1;
+    return true;
   } catch {
-    pmrem = null;
+    return false;
   }
 }
 
 function apply(): void {
-  G.scene.environment = mode === 'pmrem' && pmrem ? pmrem.texture : equirect;
+  G.scene.environment = mode === 'pmrem' && pmremActive ? pmremActive.texture : equirect;
 }
 
 function flush(now = performance.now() / 1000, force = false): void {
@@ -96,15 +103,13 @@ function flush(now = performance.now() / 1000, force = false): void {
   }
   const frame = G.renderer?.info.render.frame ?? 0;
   if (
-    !pmrem ||
+    !pmremActive ||
     (pmremKey !== hold.painted &&
       (force || (now - lastPmrem >= ENV_PMREM_S && frame - lastPmremFrame >= ENV_PMREM_MIN_FRAMES)))
   ) {
     lastPmrem = now;
     lastPmremFrame = frame;
-    const had = Boolean(pmrem);
-    buildPmrem();
-    if (!had) apply();
+    if (buildPmrem()) apply();
   }
 }
 
@@ -124,7 +129,7 @@ export function paintEnvironment(top?: THREE.Color, mid?: THREE.Color, bot?: THR
 
 export function setEnvironmentMode(next: string): void {
   const want: EnvironmentMode = next === 'pmrem' ? 'pmrem' : next === 'off' ? 'off' : 'static';
-  if (want === mode && (want !== 'pmrem' || pmrem)) return;
+  if (want === mode && (want !== 'pmrem' || pmremActive)) return;
   mode = want;
   if (mode === 'pmrem') flush(performance.now() / 1000, true);
   apply();
