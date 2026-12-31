@@ -14,7 +14,8 @@ import { playerInTunnel } from '../roads/roof.js';
 
 const MAX_INSTANCES = 6;
 const MAX_DISTANCE = 135;
-const BEAM_LENGTH = 22;
+const CAR_BEAM_LENGTH = 62;
+const MOTO_BEAM_LENGTH = 48;
 
 const selected: Array<TrafficCar | null> = Array.from({ length: MAX_INSTANCES }, () => null);
 const distances = new Float64Array(MAX_INSTANCES);
@@ -33,12 +34,14 @@ function makeBeamTexture(): THREE.DataTexture {
 
   for (let y = 0; y < height; y++) {
     const v = y / (height - 1);
-    const longitudinal = smoothstep(0.015, 0.12, v) * (1 - smoothstep(0.82, 1, v));
-    const spread = 0.2 + 0.8 * v;
+    // Свет начинается у фар, быстро набирает ширину и мягко сходит на нет вдали.
+    const longitudinal = smoothstep(0.0, 0.045, v) * (1 - smoothstep(0.88, 1, v));
+    const spread = 0.14 + 0.86 * smoothstep(0.0, 0.78, v);
     for (let x = 0; x < width; x++) {
       const u = Math.abs((x / (width - 1)) * 2 - 1);
-      const lateral = 1 - smoothstep(spread * 0.55, spread, u);
-      const alpha = Math.round(255 * longitudinal * lateral * 0.82);
+      const lateral = 1 - smoothstep(spread * 0.76, spread, u);
+      const center = 0.76 + 0.24 * (1 - smoothstep(0, 0.78, u));
+      const alpha = Math.round(255 * longitudinal * lateral * center * 0.96);
       const i = (y * width + x) * 4;
       pixels[i] = 255;
       pixels[i + 1] = 255;
@@ -154,13 +157,15 @@ export function updateTrafficHeadlights(): void {
     up.set(0, 1, 0).applyQuaternion(root.quaternion).normalize();
 
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
-    const width = twoWheel ? 2.4 : Math.max(3.6, Math.min(5.8, car.model.halfWidth * 2.2));
-    const length = twoWheel ? 15 : BEAM_LENGTH;
+    // Одна плоскость на асфальте, но длиннее и шире прежнего пятна.
+    // Её ближний край начинается у передней части машины, а не под серединой кузова.
+    const width = twoWheel ? 8.5 : Math.max(11, Math.min(15, car.model.halfWidth * 4.8));
+    const length = twoWheel ? MOTO_BEAM_LENGTH : CAR_BEAM_LENGTH;
 
     dummy.position
       .copy(root.position)
-      .addScaledVector(forward, length * 0.5 + car.model.halfLength * 0.45)
-      .addScaledVector(up, 0.035);
+      .addScaledVector(forward, car.model.halfLength + length * 0.5 + 0.12)
+      .addScaledVector(up, 0.055);
     dummy.quaternion.copy(root.quaternion);
     dummy.scale.set(width, length, 1);
     dummy.updateMatrix();
@@ -175,5 +180,5 @@ export function updateTrafficHeadlights(): void {
   beams.visible = count > 0;
   beams.instanceMatrix.needsUpdate = count > 0;
   if (beams.instanceColor) beams.instanceColor.needsUpdate = count > 0;
-  beamMaterial.opacity = 0.3 * night;
+  beamMaterial.opacity = 0.52 * night;
 }
