@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ShaderChunk } from 'three';
 import { G } from '../state.js';
 
-const BLEND_DURATION_S = 4;
+const BLEND_DURATION_S = 2;
 const previousEnvironment = { value: null as THREE.CubeTexture | null };
 const blendAmount = { value: 1 };
 let blendStartedAt = -Infinity;
@@ -77,7 +77,8 @@ export function installEnvironmentBlend(): void {
       if (
         material instanceof THREE.MeshStandardMaterial &&
         material.envMap === null &&
-        material.envMapIntensity > 0
+        material.envMapIntensity > 0.5 &&
+        (material.metalness > 0.08 || material.envMapIntensity > 1.05)
       ) {
         materials.add(material);
       }
