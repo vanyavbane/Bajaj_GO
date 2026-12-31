@@ -157,9 +157,9 @@ export function updateTrafficHeadlights(): void {
     up.set(0, 1, 0).applyQuaternion(root.quaternion).normalize();
 
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
-    // Одна плоскость на асфальте, но длиннее и шире прежнего пятна.
-    // Её ближний край начинается у передней части машины, а не под серединой кузова.
-    const width = twoWheel ? 8.5 : Math.max(11, Math.min(15, car.model.halfWidth * 4.8));
+    // Ширина пучка лишь немного больше габарита машины (примерно +16%).
+    // Дальность остаётся большой: сужаем только поперечный размер, не длину.
+    const width = Math.max(twoWheel ? 1.0 : 2.1, Math.min(twoWheel ? 1.8 : 4.0, car.model.halfWidth * 2.32));
     const length = twoWheel ? MOTO_BEAM_LENGTH : CAR_BEAM_LENGTH;
 
     dummy.position
