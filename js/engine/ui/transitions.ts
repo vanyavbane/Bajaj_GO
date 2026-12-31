@@ -33,12 +33,13 @@ export const TRANSITION_DURATION_MS: Readonly<Record<Exclude<TransitionKind, 'no
 /** Родительские связи для PowerPoint «Трансформация» (Morph) между связанными экранами. */
 const PARENT_SCREEN: Readonly<Record<string, string>> = {
   customize: 'garage',
+  quests: 'garage',
   effect: 'settings',
   camsettings: 'settings',
 };
 
 /** Экраны-витрины: открываются классическими створками от центра (Split Out). */
-const SHOWCASE_SCREENS: ReadonlySet<string> = new Set(['shop', 'outfit', 'seasonPass', 'achievements']);
+const SHOWCASE_SCREENS: ReadonlySet<string> = new Set(['shop', 'outfit', 'seasonPass', 'achievements', 'quests']);
 
 /** Системные и справочные экраны: открываются шторкой-сканером слева направо (Wipe Right). */
 const UTILITY_SCREENS: ReadonlySet<string> = new Set(['settings', 'changelog', 'credits', 'camsettings']);

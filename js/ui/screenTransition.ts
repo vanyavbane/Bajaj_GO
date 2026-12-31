@@ -28,7 +28,7 @@ const MORPH_EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
 const STAGGER_MAX = 8;
 const STAGGER_STEP_MS = 22;
 const DETAIL_ITEM_SELECTOR =
-  '.ds-acts > li, .stash-card, .ds-select-list > li, .changelog-card, .credits-card, .sp-card, .ach-card';
+  '[data-morph="page-body"] [data-slot="card"]:not([data-morph]), [data-morph="shop-list"] > li';
 
 const INCOMING_CLASSES = ['st-in-push-left', 'st-in-reveal'] as const;
 
@@ -203,7 +203,7 @@ function buildMorphGhost(
     return { ghost, hideReal: false };
   }
 
-  // Чипы баланса/запчастей: клон реальных .ds-chip (их стили автономны).
+  // Чипы баланса/запчастей: клон реальных StatChip (их Tailwind-стили автономны).
   if (pair.id === 'aside') {
     ghost.className = 'st-morph-ghost st-morph-chip';
     const clone = target.cloneNode(true) as HTMLElement;

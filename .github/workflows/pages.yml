@@ -1,8 +1,8 @@
-name: Publish both game versions
+name: Publish game
 
 on:
   push:
-    branches: [main, main-2]
+    branches: [main]
     paths-ignore:
       - 'docs/**'
       - 'Enhancements/**'
@@ -29,58 +29,28 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout stable main
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: main
-          path: source-main
           persist-credentials: false
           fetch-depth: 100
-
-      - name: Checkout main-2
-        uses: actions/checkout@v4
-        with:
-          ref: main-2
-          path: source-main-2
-          persist-credentials: false
-          fetch-depth: 100
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Build main into site root
-        working-directory: source-main
-        run: |
-          npm ci --prefer-offline --no-audit --no-fund
-          npm run build:web
-          mkdir -p "$GITHUB_WORKSPACE/site"
-          cp -a dist/. "$GITHUB_WORKSPACE/site/"
-
-      - name: Build main-2 into /main-2/
-        working-directory: source-main-2
-        run: |
-          npm ci --prefer-offline --no-audit --no-fund
-          mkdir -p "$GITHUB_WORKSPACE/site/main-2"
-          npm run build:web
-          cp -a dist/. "$GITHUB_WORKSPACE/site/main-2/"
-
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      # Проверки выкладку не держат: они идут рядом, в ci.yml. Не выложится только то, что не собралось.
+      - run: npm run build:web
       - name: Configure Pages
         uses: actions/configure-pages@v5
-
       - name: Prepare Pages artifact
         run: |
-          touch site/.nojekyll
-          SIZE=$(du -sh site | cut -f1)
-          echo "### Bajaj GO dual deploy" >> "$GITHUB_STEP_SUMMARY"
-          echo "- main: stable root" >> "$GITHUB_STEP_SUMMARY"
-          echo "- main-2: /main-2/" >> "$GITHUB_STEP_SUMMARY"
+          touch dist/.nojekyll
+          SIZE=$(du -sh dist | cut -f1)
+          echo "### Bajaj GO deploy" >> "$GITHUB_STEP_SUMMARY"
           echo "- Commit: \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Artifact size: **${SIZE}**" >> "$GITHUB_STEP_SUMMARY"
-
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
-
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4

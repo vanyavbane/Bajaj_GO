@@ -272,6 +272,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
         <Button
           variant="outline"
           size="sm"
+          data-morph="garage-quests"
           className="hidden h-auto rounded-lg px-3 py-1.5 sm:inline-flex"
           onClick={() => renderQuests(() => renderGarage(onBack))}
         >
@@ -286,7 +287,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
     ),
     body: (
       <div className="garage-grid grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-[minmax(340px,440px)_1fr]">
-        <Card className="garage-panel flex min-h-0 flex-col overflow-hidden p-0">
+        <Card data-morph="garage-panel" className="garage-panel flex min-h-0 flex-col overflow-hidden p-0">
           <Tabs
             value={activeTab}
             onValueChange={(next) => {
@@ -333,7 +334,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
           </Tabs>
         </Card>
 
-        <Card className="relative flex min-h-[260px] flex-col overflow-hidden bg-card/50 p-0">
+        <Card data-morph="garage-stage" className="relative flex min-h-[260px] flex-col overflow-hidden bg-card/50 p-0">
           <div
             id="shop-preview"
             role="img"
@@ -342,6 +343,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
           />
           <Badge
             variant="default"
+            data-morph="garage-note"
             className="pointer-events-none absolute right-3 bottom-3 bg-background/80 backdrop-blur-md"
           >
             {bikeName(bike)} · {eff.maxSpeed} {t('hudSpeedUnit')}

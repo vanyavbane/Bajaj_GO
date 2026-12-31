@@ -175,6 +175,7 @@ function ShopView({
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-[minmax(280px,360px)_1fr]">
       <ul
+        data-morph="shop-list"
         aria-label={t('shopBikesAria')}
         className="m-0 flex list-none flex-col gap-1.5 overflow-y-auto rounded-xl border border-border bg-card/70 p-2"
       >
@@ -220,7 +221,10 @@ function ShopView({
       </ul>
 
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-        <div className="relative min-h-[220px] flex-1 overflow-hidden rounded-xl border border-border bg-card/60">
+        <div
+          data-morph="shop-stage"
+          className="relative min-h-[220px] flex-1 overflow-hidden rounded-xl border border-border bg-card/60"
+        >
           <div
             id="shop-preview"
             role="img"

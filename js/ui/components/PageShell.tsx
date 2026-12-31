@@ -44,15 +44,27 @@ export function PageShell({
             <span>{backLabel}</span>
           </Button>
           <div className="flex min-w-0 items-center gap-1.5 text-sm">
-            <span className="hidden text-muted-foreground sm:inline">{crumb}</span>
+            <span data-morph="page-crumb" className="hidden text-muted-foreground sm:inline">
+              {crumb}
+            </span>
             <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/70 sm:inline" aria-hidden="true" />
-            <h1 className="m-0 truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">{title}</h1>
+            <h1
+              data-morph="page-title"
+              className="m-0 truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+            >
+              {title}
+            </h1>
           </div>
         </div>
-        {aside ? <div className="flex shrink-0 items-center gap-2">{aside}</div> : null}
+        {aside ? (
+          <div data-morph="page-aside" className="flex shrink-0 items-center gap-2">
+            {aside}
+          </div>
+        ) : null}
       </header>
 
       <main
+        data-morph="page-body"
         className={
           pad
             ? 'mx-auto box-border flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-7 sm:py-6'

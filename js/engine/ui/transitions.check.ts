@@ -19,10 +19,12 @@ assert(pickScreenTransition('customize', 'garage', 'page') === 'morph', 'кас�
 assert(pickScreenTransition('garage', 'main', 'main') === 'fall-over', 'гараж → меню — падение листа');
 
 // 4. Витрины и прогресс — створки от центра (Split Out).
-for (const screen of ['shop', 'outfit', 'seasonPass', 'achievements']) {
+for (const screen of ['shop', 'outfit', 'seasonPass', 'achievements', 'quests']) {
   assert(pickScreenTransition('main', screen, 'page') === 'split-out', `вход в ${screen} — створки`);
   assert(pickScreenTransition(screen, 'main', 'main') === 'fall-over', `выход из ${screen} — падение листа`);
 }
+assert(pickScreenTransition('garage', 'quests', 'page') === 'morph', 'гараж → задания — трансформация');
+assert(pickScreenTransition('quests', 'garage', 'page') === 'morph', 'задания → гараж — трансформация');
 
 // 5. Системные/справочные экраны — шторка-сканер (Wipe Right) и вложенность настроек.
 for (const screen of ['settings', 'changelog', 'credits']) {

@@ -43,7 +43,7 @@ function creditDistance(): void {
 
 export function saveProgress(): void {
   creditDistance();
-  updateDailyQuestProgress();
+  updateDailyQuestProgress(true);
   saveMileage();
   savePlayerStats();
   saveSeasonPass();

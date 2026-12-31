@@ -203,7 +203,7 @@ function drawOutfit(onBack: () => void): void {
     ),
     body: (
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-[minmax(320px,440px)_1fr]">
-        <div className="flex flex-col gap-3 overflow-y-auto pr-1">
+        <div data-morph="outfit-panel" className="flex flex-col gap-3 overflow-y-auto pr-1">
           {parts.map(({ id, label, achievement, title }) => (
             <Card key={id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -231,7 +231,10 @@ function drawOutfit(onBack: () => void): void {
           ))}
         </div>
 
-        <Card className="relative flex min-h-[280px] items-center justify-center overflow-hidden bg-card/50 p-0">
+        <Card
+          data-morph="outfit-stage"
+          className="relative flex min-h-[280px] items-center justify-center overflow-hidden bg-card/50 p-0"
+        >
           <canvas id="outfit-preview-canvas" className="h-full w-full cursor-grab active:cursor-grabbing" />
         </Card>
       </div>

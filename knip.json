@@ -9,5 +9,5 @@
       "project": ["**/*.ts"]
     }
   },
-  "ignoreDependencies": ["bootstrap-icons", "@fontsource/fira-sans-condensed", "tailwindcss"]
+  "ignoreDependencies": ["bootstrap-icons", "tailwindcss"]
 }

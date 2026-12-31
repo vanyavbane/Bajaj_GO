@@ -212,7 +212,7 @@ export function renderBikeCustomization(
     ),
     body: (
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-[minmax(340px,440px)_1fr]">
-        <Card className="flex min-h-0 flex-col overflow-hidden p-0">
+        <Card data-morph="customize-panel" className="flex min-h-0 flex-col overflow-hidden p-0">
           <Tabs
             value={activeTab}
             onValueChange={(next) => {
@@ -423,7 +423,10 @@ export function renderBikeCustomization(
           </Tabs>
         </Card>
 
-        <Card className="relative flex min-h-[260px] flex-col overflow-hidden bg-card/50 p-0">
+        <Card
+          data-morph="customize-stage"
+          className="relative flex min-h-[260px] flex-col overflow-hidden bg-card/50 p-0"
+        >
           <div
             id="shop-preview"
             role="img"
@@ -432,6 +435,7 @@ export function renderBikeCustomization(
           />
           <Badge
             variant="default"
+            data-morph="customize-note"
             className="pointer-events-none absolute right-3 bottom-3 bg-background/80 backdrop-blur-md"
           >
             {bikeName(bike)}

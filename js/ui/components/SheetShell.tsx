@@ -20,7 +20,7 @@ export function SheetShell({ title, kicker, icon, aside, tone = 'default', child
     <div className="box-border flex h-full w-full items-end justify-end p-0 sm:items-center sm:p-6">
       <section
         className={cn(
-          'box-border flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-b-0 bg-background/94 text-foreground shadow-2xl backdrop-blur-xl sm:max-h-full sm:rounded-2xl sm:border-b',
+          'ds-sheet box-border flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-b-0 bg-background/94 text-foreground shadow-2xl backdrop-blur-xl sm:max-h-full sm:rounded-2xl sm:border-b',
           tone === 'danger' ? 'border-destructive/50' : 'border-border'
         )}
       >

@@ -36,36 +36,46 @@ assert(
   'вырожденный прямоугольник не анимируется'
 );
 
-// 4. Карта якорей для ключевых маршрутов.
+// 4. Карта data-morph якорей для ключевых маршрутов React+shadcn/ui.
 const g2c = morphAnchorPairs('garage', 'customize');
 assert(
-  g2c.some((p) => p.id === 'stage' && p.from === '.garage-stage' && p.to === '.customize-stage'),
+  g2c.some(
+    (p) => p.id === 'stage' && p.from === '[data-morph="garage-stage"]' && p.to === '[data-morph="customize-stage"]'
+  ),
   'гараж → кастомизация: 3D-сцена трансформируется'
 );
 assert(
-  g2c.some((p) => p.id === 'crumb' && p.from === '.ds-crumbs .here' && p.to === '.ds-crumbs .up'),
+  g2c.some((p) => p.id === 'crumb' && p.from === '[data-morph="page-title"]' && p.to === '[data-morph="page-crumb"]'),
   'гараж → кастомизация: заголовок уходит в хлебные крошки'
 );
 
 const c2g = morphAnchorPairs('customize', 'garage');
 assert(
-  c2g.some((p) => p.id === 'crumb' && p.from === '.ds-crumbs .up' && p.to === '.ds-crumbs .here'),
+  c2g.some((p) => p.id === 'crumb' && p.from === '[data-morph="page-crumb"]' && p.to === '[data-morph="page-title"]'),
   'кастомизация → гараж: крошка возвращается в заголовок'
+);
+
+const g2q = morphAnchorPairs('garage', 'quests');
+assert(
+  g2q.some(
+    (p) => p.id === 'title' && p.from === '[data-morph="garage-quests"]' && p.to === '[data-morph="page-title"]'
+  ),
+  'гараж → задания: кнопка заданий перетекает в заголовок'
 );
 
 const m2g = morphAnchorPairs('main', 'garage');
 assert(
-  m2g.some((p) => p.id === 'title' && p.from === '#mm-garage' && p.to === '.ds-crumbs .here'),
+  m2g.some((p) => p.id === 'title' && p.from === '#mm-garage' && p.to === '[data-morph="page-title"]'),
   'меню → гараж: кнопка меню перетекает в заголовок'
 );
 assert(
-  m2g.some((p) => p.id === 'stage' && p.from === '.ds-hub-bike' && p.to === '.garage-stage'),
+  m2g.some((p) => p.id === 'stage' && p.from === '[data-morph="hub-bike"]' && p.to === '[data-morph="garage-stage"]'),
   'меню → гараж: карточка байка трансформируется в 3D-сцену'
 );
 
 const g2m = morphAnchorPairs('garage', 'main');
 assert(
-  g2m.some((p) => p.id === 'title' && p.from === '.ds-crumbs .here' && p.to === '#mm-garage'),
+  g2m.some((p) => p.id === 'title' && p.from === '[data-morph="page-title"]' && p.to === '#mm-garage'),
   'гараж → меню: обратный морф заголовка в кнопку'
 );
 

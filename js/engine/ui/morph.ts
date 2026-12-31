@@ -1,8 +1,8 @@
 /**
  * Чистая математика и карта якорей для эффекта PowerPoint «Трансформация» (Morph / FLIP).
- * Сопоставляет общие элементы между уходящим и входящим экраном (заголовки, хлебные крошки,
- * чипы баланса, 3D-витрины байка, боковые панели, нажатые пункты меню) и считает
- * безопасные FLIP-дельты без искажения типографики.
+ * Сопоставляет общие элементы между уходящим и входящим React+shadcn/ui экраном
+ * через стабильные атрибуты `data-morph="..."` (не зависящие от CSS-классов)
+ * и считает безопасные FLIP-дельты без искажения типографики.
  *
  * Чистый модуль без DOM — проверяется в Node (`morph.check.ts`).
  */
@@ -44,6 +44,8 @@ export interface MorphAnchorPair {
 const MIN_MOVE_PX = 2;
 const MIN_SCALE_DIFF = 0.02;
 
+const M = (name: string) => `[data-morph="${name}"]`;
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -76,7 +78,6 @@ export function computeMorphDelta(from: RectBox, to: RectBox, mode: MorphScaleMo
     const ratio = clamp(from.height / to.height, 0.55, 1.85);
     sx = ratio;
     sy = ratio;
-    // Центрируем текст/чип по геометрическому центру, чтобы заголовок летел точно из кнопки.
     dx = from.left + from.width / 2 - (to.left + (to.width * ratio) / 2);
     dy = from.top + from.height / 2 - (to.top + (to.height * ratio) / 2);
   } else {
@@ -102,7 +103,8 @@ const HUB_TRIGGER: Readonly<Record<string, string>> = {
   replay: '#mm-replay',
   achievements: '#mm-achievements',
   settings: '#mm-settings',
-  seasonPass: '.mm-season',
+  seasonPass: M('hub-season'),
+  quests: M('hub-quests'),
   shop: '#mm-change-bike',
   camsettings: '#mm-cam-settings',
   changelog: '#mm-changelog',
@@ -111,18 +113,18 @@ const HUB_TRIGGER: Readonly<Record<string, string>> = {
 
 /** Селектор 3D-витрины / сцены предпросмотра для разделов с моделью. */
 const STAGE_SELECTOR: Readonly<Record<string, string>> = {
-  garage: '.garage-stage',
-  customize: '.customize-stage',
-  shop: '.shop-preview-wrap',
-  outfit: '.outfit-right',
+  garage: M('garage-stage'),
+  customize: M('customize-stage'),
+  shop: M('shop-stage'),
+  outfit: M('outfit-stage'),
 };
 
 /** Селектор основной панели управления раздела. */
 const PANEL_SELECTOR: Readonly<Record<string, string>> = {
-  garage: '.garage-panel',
-  customize: '.customize-panel',
-  shop: '.shop-list',
-  outfit: '.outfit-left',
+  garage: M('garage-panel'),
+  customize: M('customize-panel'),
+  shop: M('shop-list'),
+  outfit: M('outfit-panel'),
 };
 
 /**
@@ -132,70 +134,84 @@ const PANEL_SELECTOR: Readonly<Record<string, string>> = {
 export function morphAnchorPairs(prev: string | undefined, next: string): MorphAnchorPair[] {
   if (!prev || prev === next || next === 'playing') return [];
 
-  // 1. Гараж ↔ Кастомизация: полная трансформация 3D-сцены, панели, подписи, крошек и шапки.
+  // 1. Гараж ↔ Кастомизация: трансформация 3D-сцены, панели, подписи, крошек и шапки.
   if (prev === 'garage' && next === 'customize') {
     return [
-      { id: 'stage', from: '.garage-stage', to: '.customize-stage', scale: 'stretch' },
-      { id: 'panel', from: '.garage-panel', to: '.customize-panel', scale: 'stretch' },
-      { id: 'stageNote', from: '.garage-stage-note', to: '.customize-stage-note', scale: 'uniform' },
-      { id: 'crumb', from: '.ds-crumbs .here', to: '.ds-crumbs .up', scale: 'uniform' },
-      { id: 'aside', from: '.ds-topbar-aside', to: '.ds-topbar-aside', scale: 'uniform' },
+      { id: 'stage', from: M('garage-stage'), to: M('customize-stage'), scale: 'stretch' },
+      { id: 'panel', from: M('garage-panel'), to: M('customize-panel'), scale: 'stretch' },
+      { id: 'stageNote', from: M('garage-note'), to: M('customize-note'), scale: 'uniform' },
+      { id: 'crumb', from: M('page-title'), to: M('page-crumb'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
     ];
   }
   if (prev === 'customize' && next === 'garage') {
     return [
-      { id: 'stage', from: '.customize-stage', to: '.garage-stage', scale: 'stretch' },
-      { id: 'panel', from: '.customize-panel', to: '.garage-panel', scale: 'stretch' },
-      { id: 'stageNote', from: '.customize-stage-note', to: '.garage-stage-note', scale: 'uniform' },
-      { id: 'crumb', from: '.ds-crumbs .up', to: '.ds-crumbs .here', scale: 'uniform' },
-      { id: 'aside', from: '.ds-topbar-aside', to: '.ds-topbar-aside', scale: 'uniform' },
+      { id: 'stage', from: M('customize-stage'), to: M('garage-stage'), scale: 'stretch' },
+      { id: 'panel', from: M('customize-panel'), to: M('garage-panel'), scale: 'stretch' },
+      { id: 'stageNote', from: M('customize-note'), to: M('garage-note'), scale: 'uniform' },
+      { id: 'crumb', from: M('page-crumb'), to: M('page-title'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
     ];
   }
 
-  // 2. Настройки ↔ подэкраны (эффект / камера): трансформация крошек, шапки и контента.
+  // 2. Гараж ↔ Ежедневные задания.
+  if (prev === 'garage' && next === 'quests') {
+    return [
+      { id: 'title', from: M('garage-quests'), to: M('page-title'), scale: 'uniform' },
+      { id: 'crumb', from: M('page-title'), to: M('page-crumb'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
+    ];
+  }
+  if (prev === 'quests' && next === 'garage') {
+    return [
+      { id: 'title', from: M('page-title'), to: M('garage-quests'), scale: 'uniform' },
+      { id: 'crumb', from: M('page-crumb'), to: M('page-title'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
+    ];
+  }
+
+  // 3. Настройки ↔ подэкраны (эффект / камера): трансформация крошек, шапки и тела страницы.
   if (prev === 'settings' && (next === 'effect' || next === 'camsettings')) {
     return [
-      { id: 'crumb', from: '.ds-crumbs .here', to: '.ds-crumbs .up', scale: 'uniform' },
-      { id: 'aside', from: '.ds-topbar-aside', to: '.ds-topbar-aside', scale: 'uniform' },
-      { id: 'body', from: '.ds-page-body', to: '.ds-page-body', scale: 'stretch' },
+      { id: 'crumb', from: M('page-title'), to: M('page-crumb'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
+      { id: 'body', from: M('page-body'), to: M('page-body'), scale: 'stretch' },
     ];
   }
   if ((prev === 'effect' || prev === 'camsettings') && next === 'settings') {
     return [
-      { id: 'crumb', from: '.ds-crumbs .up', to: '.ds-crumbs .here', scale: 'uniform' },
-      { id: 'aside', from: '.ds-topbar-aside', to: '.ds-topbar-aside', scale: 'uniform' },
-      { id: 'body', from: '.ds-page-body', to: '.ds-page-body', scale: 'stretch' },
+      { id: 'crumb', from: M('page-crumb'), to: M('page-title'), scale: 'uniform' },
+      { id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' },
+      { id: 'body', from: M('page-body'), to: M('page-body'), scale: 'stretch' },
     ];
   }
 
-  // 3. Главное меню → раздел: кнопка меню перетекает в заголовок, баланс — в шапку, карточка байка — в 3D-витрину.
+  // 4. Главное меню → раздел: кнопка меню перетекает в заголовок, баланс — в шапку, карточка байка — в 3D-витрину.
   if (prev === 'main') {
     const pairs: MorphAnchorPair[] = [];
     const trigger = HUB_TRIGGER[next];
-    if (trigger) pairs.push({ id: 'title', from: trigger, to: '.ds-crumbs .here', scale: 'uniform' });
-    pairs.push({ id: 'aside', from: '.ds-hub-status > .ds-chip', to: '.ds-topbar-aside', scale: 'uniform' });
+    if (trigger) pairs.push({ id: 'title', from: trigger, to: M('page-title'), scale: 'uniform' });
+    pairs.push({ id: 'aside', from: M('hub-status'), to: M('page-aside'), scale: 'uniform' });
     const stage = STAGE_SELECTOR[next];
-    if (stage) pairs.push({ id: 'stage', from: '.ds-hub-bike', to: stage, scale: 'stretch' });
+    if (stage) pairs.push({ id: 'stage', from: M('hub-bike'), to: stage, scale: 'stretch' });
     const panel = PANEL_SELECTOR[next];
-    if (panel) pairs.push({ id: 'panel', from: '.ds-hub-nav', to: panel, scale: 'stretch' });
+    if (panel) pairs.push({ id: 'panel', from: M('hub-nav'), to: panel, scale: 'stretch' });
     return pairs;
   }
 
-  // 4. Раздел → главное меню: обратная трансформация заголовка, баланса и карточки байка.
+  // 5. Раздел → главное меню: обратная трансформация заголовка, баланса и карточки байка.
   if (next === 'main') {
     const pairs: MorphAnchorPair[] = [];
     const trigger = HUB_TRIGGER[prev];
-    if (trigger) pairs.push({ id: 'title', from: '.ds-crumbs .here', to: trigger, scale: 'uniform' });
-    pairs.push({ id: 'aside', from: '.ds-topbar-aside', to: '.ds-hub-status > .ds-chip', scale: 'uniform' });
+    if (trigger) pairs.push({ id: 'title', from: M('page-title'), to: trigger, scale: 'uniform' });
+    pairs.push({ id: 'aside', from: M('page-aside'), to: M('hub-status'), scale: 'uniform' });
     const stage = STAGE_SELECTOR[prev];
-    if (stage) pairs.push({ id: 'stage', from: stage, to: '.ds-hub-bike', scale: 'stretch' });
+    if (stage) pairs.push({ id: 'stage', from: stage, to: M('hub-bike'), scale: 'stretch' });
     return pairs;
   }
 
-  // 5. Переход между двумя полноценными разделами напрямую (например, shop ↔ customize).
-  const pairs: MorphAnchorPair[] = [
-    { id: 'aside', from: '.ds-topbar-aside', to: '.ds-topbar-aside', scale: 'uniform' },
-  ];
+  // 6. Переход между двумя полноценными разделами напрямую.
+  const pairs: MorphAnchorPair[] = [{ id: 'aside', from: M('page-aside'), to: M('page-aside'), scale: 'uniform' }];
   const fromStage = STAGE_SELECTOR[prev];
   const toStage = STAGE_SELECTOR[next];
   if (fromStage && toStage) pairs.push({ id: 'stage', from: fromStage, to: toStage, scale: 'stretch' });
