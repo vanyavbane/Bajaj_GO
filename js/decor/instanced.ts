@@ -12,7 +12,7 @@ import { G } from '../state.js';
 import { DECOR_NEAR_M } from './limits.js';
 import { decorDensityFactor, drawDistanceMeters } from '../render/graphicsState.js';
 
-export const DECOR_REVEAL_DURATION_S = 0.9;
+const DECOR_REVEAL_DURATION_S = 0.9;
 export const DECOR_GROUP_RISE_M = 24;
 
 export function decorRevealEase(now: number, start: number): number {
@@ -86,7 +86,9 @@ export function defineKind(
   // У каждого пула своя геометрия: InstancedBufferAttribute принадлежит именно этому виду.
   const meshGeometry = geometry.clone();
   const revealStart = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-  const revealRise = new THREE.InstancedBufferAttribute(new Float32Array(max).fill(rise), 1).setUsage(THREE.StaticDrawUsage);
+  const revealRise = new THREE.InstancedBufferAttribute(new Float32Array(max).fill(rise), 1).setUsage(
+    THREE.StaticDrawUsage
+  );
   meshGeometry.setAttribute('aDecorRevealStart', revealStart);
   meshGeometry.setAttribute('aDecorRevealRise', revealRise);
 
