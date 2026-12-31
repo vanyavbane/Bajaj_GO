@@ -115,8 +115,8 @@ export function initBackgroundWorld(): void {
   defineKind('bg:groundMountain', ground, groundMat(0x5b625e), { max: 900, view: CFG.VIEW, rise: 3 });
   defineKind('bg:groundBank', ground, groundMat(0x77766b), { max: 420, view: CFG.VIEW, rise: 3 });
 
-  defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW });
-  defineKind('bg:cityBlockWarm', block, material(0x746c68), { max: 650, view: CFG.VIEW });
+  defineKind('bg:cityBlock', block, material(0x596574), { max: 900, view: CFG.VIEW, rise: 40 });
+  defineKind('bg:cityBlockWarm', block, material(0x746c68), { max: 650, view: CFG.VIEW, rise: 40 });
   defineKind('bg:cityTower', tower, material(0x485563), { max: 220, view: CFG.VIEW, rise: 52 });
   defineKind('bg:mkadWarehouse', warehouse, material(0x56616a), { max: 500, view: CFG.VIEW });
   defineKind('bg:mkadTower', block, material(0x46525e), { max: 240, view: CFG.VIEW, rise: 48 });
@@ -126,8 +126,8 @@ export function initBackgroundWorld(): void {
   defineKind('bg:forestConifer', conifer, material(0x244b35), { max: 1800, view: CFG.VIEW });
   defineKind('bg:mountainMassif', massif, material(0x626a70), { max: 420, view: CFG.VIEW, rise: 65 });
   defineKind('bg:mountainDark', massif, material(0x454e56), { max: 280, view: CFG.VIEW, rise: 65 });
-  defineKind('bg:mountainSnow', snow, material(0xe0e7eb), { max: 160, view: CFG.VIEW });
-  defineKind('bg:embankmentBlock', block, material(0x777b80), { max: 240, view: CFG.VIEW });
+  defineKind('bg:mountainSnow', snow, material(0xe0e7eb), { max: 160, view: CFG.VIEW, rise: 65 });
+  defineKind('bg:embankmentBlock', block, material(0x777b80), { max: 240, view: CFG.VIEW, rise: 40 });
 
   decorBuilders.push(function* ({ rp, from, to, put }) {
     const start = rp.road.pose(from);
