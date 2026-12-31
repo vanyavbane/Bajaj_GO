@@ -170,7 +170,7 @@ export function updateTrafficHeadlights(): void {
       road.to - 0.5
     );
     const anchor = road.embed(centerS, car.lateralOffset);
-    dummy.position.set(anchor.x, anchor.y, anchor.z + 0.0).addScaledVector(up, 0.04);
+    dummy.position.set(anchor.x, anchor.y, anchor.z).addScaledVector(up, 0.04);
     dummy.quaternion.copy(root.quaternion);
     // PlaneGeometry после rotateX лежит в XZ: ширина — X, длина — Z.
     dummy.scale.set(width, 1, length);
