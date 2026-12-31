@@ -346,8 +346,14 @@ function paintSky(storm: number): void {
   sky.botColor.value.copy(skyBot);
   sky.fogColor.value.copy(fogCol);
   sky.fogDensity.value = fogEnabled ? fog.density : 0;
-  // При выключенных отражениях гасим IBL через environmentIntensity (без пересборки шейдеров).
-  G.scene.environmentIntensity = G.graphics.reflectionMode === 'off' ? 0 : G.graphics.envIntensity / 100;
+  // Интенсивность IBL плавно следует за временем суток и погодой. Это меняет
+  // только uniform Scene.environmentIntensity: новые варианты шейдеров и проходы
+  // рендера не создаются. Ползунок envIntensity остаётся базовым множителем.
+  const dayNightIbl = 1 - 0.38 * smGlow;
+  const weatherIbl = 1 - 0.12 * storm;
+  const userIbl = G.graphics.envIntensity / 100;
+  G.scene.environmentIntensity =
+    G.graphics.reflectionMode === 'off' ? 0 : userIbl * dayNightIbl * weatherIbl;
 }
 
 function paintLight(storm: number, shade: number): void {
