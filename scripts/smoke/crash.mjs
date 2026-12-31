@@ -56,7 +56,9 @@ export default async function crash(t) {
     if (B.crash.phase !== 'ride' || G.camera.view?.enabled) issues.push(name + 'после рестарта осталась авария');
     if (G.bikeRoot.position.distanceTo(s0) > 400 || Math.abs(G.bikeRoot.rotation.z) > 0.6)
       issues.push(name + 'байк не встал на дорогу');
-    if (G.scene.children.some((o) => o.isSpotLight)) issues.push(name + 'фара не вернулась на байк');
+    const playerLamps = G.bikeRoot.children.filter((o) => o.isSpotLight);
+    if (playerLamps.length !== 2 || playerLamps.some((lamp) => lamp.target.parent !== G.bikeRoot))
+      issues.push(name + 'фары игрока не вернулись на байк');
     if (!riderModel || riderModel.parent === G.scene) issues.push(name + 'гонщик не вернулся на байк');
   }
   G.cameraMode = 'third';
