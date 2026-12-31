@@ -70,7 +70,7 @@ export const BIOMES: readonly BiomeDef[] = [
     signs: RING_SIGNS,
     boards: ALL_BOARDS,
     traffic: {
-      count: 18,
+      count: 25 18,
       pref: [
         'sedan',
         'taxi',
@@ -121,7 +121,7 @@ export const BIOMES: readonly BiomeDef[] = [
     signs: [{ title: 'ПОДМОСКОВНЫЕ ПОЛЯ', subtitle: 'ПШЕНИЦА · ВЕТРЯКИ · АМБАРЫ' }],
     boards: [2, 0, 8],
     traffic: {
-      count: 12,
+      count: 19 12,
       pref: [
         'gazelle_flatbed',
         'gazelle_van',
@@ -172,7 +172,7 @@ export const BIOMES: readonly BiomeDef[] = [
     signs: [{ title: 'ЛЕСНАЯ ДОРОГА', subtitle: 'ЕЛИ · ВАЛУНЫ · ПРОСЕКИ' }],
     boards: [2, 0],
     traffic: {
-      count: 9,
+      count: 18 9,
       pref: [
         'sedan',
         'moto',
@@ -279,7 +279,7 @@ export const BIOMES: readonly BiomeDef[] = [
     signs: RING_SIGNS,
     boards: ALL_BOARDS,
     traffic: {
-      count: 36,
+      count: 44 36,
       pref: [
         'sedan',
         'moto',
