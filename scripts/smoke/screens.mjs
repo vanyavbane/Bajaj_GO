@@ -22,12 +22,15 @@ export default async function screens(t) {
     ['#mm-change-bike', 'shop'],
     ['#mm-outfit', 'outfit'],
     ['#mm-achievements', 'achievements'],
-    ['.mm-season', 'seasonPass'],
+    ['[data-smoke="season-pass"]', 'seasonPass'],
     ['#mm-cam-settings', 'camsettings'],
     ['#mm-settings', 'settings'],
   ];
   for (const [selector, screen] of pages) {
-    await click(document.querySelector('#overlay ' + selector), selector);
+    const target = selector === '[data-smoke="season-pass"]'
+      ? [...document.querySelectorAll('#overlay ' + selector)].find((el) => el.getClientRects().length > 0) ?? document.querySelector('#overlay ' + selector)
+      : document.querySelector('#overlay ' + selector);
+    await click(target, selector);
     expect(screen, 'нажатие ' + selector);
     pressEscape();
     expect('main', 'Escape на ' + screen);
