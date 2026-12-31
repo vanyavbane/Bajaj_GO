@@ -23,15 +23,16 @@ import { initCrossings } from './crossings.js';
 import { initGore } from './gore.js';
 
 type Step = (playerS: number) => void;
+type ChunkStep = (playerS: number, now: number) => void;
 const noop: Step = () => {};
 /** Шаги кадра частей полотна; собираются в initRoadSurface вместе с мешами. */
-let updateChunks: Step = noop;
+let updateChunks: ChunkStep = () => {};
 let updateCrossings: Step = noop;
 let updateGore = (): void => {};
 
 /** Куски дорог, мост и клин подстраиваются под место байка. */
-export function updateRoadSurface(playerS: number): void {
-  updateChunks(playerS);
+export function updateRoadSurface(playerS: number, now = performance.now()): void {
+  updateChunks(playerS, now);
   updateCrossings(playerS);
   updateGore();
 }

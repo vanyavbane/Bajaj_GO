@@ -167,7 +167,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
     stepReplay(realDt);
     const focus = getRenderFocus();
     syncBiomeVisuals(focus.s, 0, false);
-    updateRoadSurface(focus.s);
+    updateRoadSurface(focus.s, now);
     syncWeatherVisuals(isPaused() ? 0 : realDt);
     updateAtmosphereAndTimeOfDay(0, focus.s);
     updateFrameLighting();
@@ -208,7 +208,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   const focus = getRenderFocus();
   // При ДТП визуал биома (мост, набережная, мельницы, трава) следует за летящим райдером.
   if (focus.isRiderDetached) syncBiomeVisuals(focus.s, 0, false);
-  updateRoadSurface(focus.s);
+  updateRoadSurface(focus.s, now);
   updateAtmosphereAndTimeOfDay(dt, focus.s);
   updateFrameLighting();
   recycleRamps();
