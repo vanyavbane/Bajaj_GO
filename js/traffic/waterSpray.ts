@@ -141,26 +141,10 @@ function claimParticle(): SprayParticle {
   return oldest;
 }
 
-/** Колёса заданы в локальных координатах кузова; +Z — задняя часть модели. */
-function wheelAnchors(car: TrafficCar): THREE.Vector3[] {
-  const { halfWidth, halfLength, wheelRadius } = car.model;
-  const x = Math.max(0.28, halfWidth * 0.78);
-  const z = Math.max(0.35, halfLength * 0.72);
-  const y = Math.max(0.08, wheelRadius * 0.55);
-  if (isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)) {
-    return [_local.set(0, y, z).clone(), _local.set(0, y, -z).clone()];
-  }
-  return [
-    _local.set(-x, y, z).clone(),
-    _local.set(x, y, z).clone(),
-    _local.set(-x, y, -z).clone(),
-    _local.set(x, y, -z).clone(),
-  ];
-}
-
-function spawnAtWheel(car: TrafficCar, local: THREE.Vector3): void {
+function spawnAtWheel(car: TrafficCar, x: number, y: number, z: number): void {
   const root = car.model.root;
-  _world.copy(local).applyQuaternion(root.quaternion).add(root.position);
+  _local.set(x, y, z);
+  _world.copy(_local).applyQuaternion(root.quaternion).add(root.position);
   _back.set(0, 0, 1).applyQuaternion(root.quaternion);
   _side.set(1, 0, 0).applyQuaternion(root.quaternion);
 
@@ -186,6 +170,23 @@ function spawnAtWheel(car: TrafficCar, local: THREE.Vector3): void {
   p.size = p.size0;
   p.opacity0 = 0.22 + Math.min(0.2, speed * 0.0015);
   p.opacity = p.opacity0;
+}
+
+/** Две точки у двухколёсного транспорта и четыре у автомобилей/тяжёлой техники. */
+function spawnVehicleSpray(car: TrafficCar): void {
+  const { halfWidth, halfLength, wheelRadius } = car.model;
+  const x = Math.max(0.28, halfWidth * 0.78);
+  const z = Math.max(0.35, halfLength * 0.72);
+  const y = Math.max(0.08, wheelRadius * 0.55);
+  if (isTrafficMoto(car.model.type) || isTrafficScooter(car.model.type)) {
+    spawnAtWheel(car, 0, y, z);
+    spawnAtWheel(car, 0, y, -z);
+    return;
+  }
+  spawnAtWheel(car, -x, y, z);
+  spawnAtWheel(car, x, y, z);
+  spawnAtWheel(car, -x, y, -z);
+  spawnAtWheel(car, x, y, -z);
 }
 
 function updateParticle(p: SprayParticle, dt: number): void {
@@ -261,12 +262,10 @@ export function updateTrafficWaterSpray(dt: number): void {
       let timer = (timers.get(car) ?? 0) - dt;
       if (timer <= 0) {
         const speedFactor = Math.min(1, car.speedKmh / 100);
-        const anchors = wheelAnchors(car);
         const rate = 0.075 + (1 - speedFactor) * 0.055;
-        const count = anchors.length;
         // На высокой скорости распыление чаще; влажность управляет плотностью.
         if (fxRandom() < wetness * (0.62 + speedFactor * 0.38)) {
-          for (let i = 0; i < count; i++) spawnAtWheel(car, anchors[i]);
+          spawnVehicleSpray(car);
         }
         timer = rate;
       }
