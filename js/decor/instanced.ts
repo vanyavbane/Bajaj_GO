@@ -28,6 +28,7 @@ interface KindEntry {
   revealStart: THREE.InstancedBufferAttribute;
   revealRise: THREE.InstancedBufferAttribute;
   revealNow: { value: number };
+  revealActive: { value: number };
   lastKey: string;
 }
 
@@ -49,22 +50,25 @@ interface ChunkInstances {
 const kinds = new Map<string, KindEntry>();
 let key = '';
 
-function installRevealShader(material: THREE.Material, now: { value: number }): void {
+function installRevealShader(material: THREE.Material, now: { value: number }, active: { value: number }): void {
   const previousCompile = material.onBeforeCompile;
   const previousKey = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previousCompile.call(material, shader, renderer);
     shader.uniforms.uDecorRevealNow = now;
+    shader.uniforms.uDecorRevealActive = active;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
-      '#include <common>\nattribute float aDecorRevealStart;\nattribute float aDecorRevealRise;\nuniform float uDecorRevealNow;'
+      '#include <common>\nattribute float aDecorRevealStart;\nattribute float aDecorRevealRise;\nuniform float uDecorRevealNow;\nuniform float uDecorRevealActive;'
     );
     shader.vertexShader = shader.vertexShader.replace(
       'mvPosition = modelViewMatrix * mvPosition;',
       `#ifdef USE_INSTANCING
- float decorRevealT = clamp((uDecorRevealNow - aDecorRevealStart) / ${DECOR_REVEAL_DURATION_S.toFixed(1)}, 0.0, 1.0);
- float decorRevealEase = 0.5 - 0.5 * cos(3.14159265 * decorRevealT);
- mvPosition.y -= aDecorRevealRise * (1.0 - decorRevealEase);
+ if (uDecorRevealActive > 0.5) {
+   float decorRevealT = clamp((uDecorRevealNow - aDecorRevealStart) / ${DECOR_REVEAL_DURATION_S.toFixed(1)}, 0.0, 1.0);
+   float decorRevealEase = 0.5 - 0.5 * cos(3.14159265 * decorRevealT);
+   mvPosition.y -= aDecorRevealRise * (1.0 - decorRevealEase);
+ }
 #endif
  mvPosition = modelViewMatrix * mvPosition;`
     );
@@ -87,8 +91,9 @@ export function defineKind(
   meshGeometry.setAttribute('aDecorRevealRise', revealRise);
 
   const revealNow = { value: 0 };
+  const revealActive = { value: 0 };
   const revealMaterial = material.clone();
-  installRevealShader(revealMaterial, revealNow);
+  installRevealShader(revealMaterial, revealNow, revealActive);
   const mesh = new THREE.InstancedMesh(meshGeometry, revealMaterial, max);
   mesh.name = 'decor:' + name;
   mesh.frustumCulled = false;
@@ -97,7 +102,7 @@ export function defineKind(
   mesh.count = 0;
   mesh.visible = false;
   G.scene.add(mesh);
-  kinds.set(name, { mesh, max, view, castShadow, revealStart, revealRise, revealNow, lastKey: '' });
+  kinds.set(name, { mesh, max, view, castShadow, revealStart, revealRise, revealNow, revealActive, lastKey: '' });
 }
 
 /** Буфер экземпляров куска: kind → массив чисел (по 16 на матрицу). */
@@ -139,6 +144,7 @@ export function refreshInstances(chunks: ChunkInstances[], nowMs = performance.n
       }
     }
     // Не оставляем тени на прежней высоте, пока сами экземпляры поднимаются.
+    kind.revealActive.value = animating ? 1 : 0;
     kind.mesh.castShadow = kind.castShadow && !animating;
   }
   if (next === key) return;
