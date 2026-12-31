@@ -28,8 +28,8 @@ interface CloudDrift {
   driftSpeed: number;
 }
 
-/** Облако: точка трансформации, его дрейф, коробки в локальных координатах
- *  и коэффициент яркости каждой коробки (0.78…1.2). */
+/** Облако: точка трансформации, его дрейф, лопасти в локальных координатах
+ *  и коэффициент яркости каждой лопасти (0.78…1.2). */
 export class CloudNode extends THREE.Group {
   constructor(
     readonly drift: CloudDrift,
@@ -60,9 +60,10 @@ interface CloudLayer {
 /*
  * Облака: каждое — 3–7 перекрывающихся эллипсоидных лопастей. Раньше облако
  * было отдельным мешем (34 + 26 грозовых — до 60 вызовов отрисовки). Теперь
- * все лопасти слоя — один InstancedMesh общей низкополигональной сферы: облака-группы остались
+ * все лопасти слоя — один InstancedMesh общей низкополигональной сферы:
+ * облака-группы остались
  * точками трансформации (их двигает atmosphere.ts, там же c.visible), а
- * syncCloudInstances после атмосферы пишет матрицы видимых коробок.
+ * syncCloudInstances после атмосферы пишет матрицы видимых лопастей.
  * Сферическая геометрия сохраняет плавные нормали при неравномерном масштабе;
  * центральная лопасть шире, соседние смещены по высоте и глубине, чтобы убрать
  * эффект ровной цепочки одинаковых шаров.
@@ -74,7 +75,7 @@ const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _shade = new THREE.Color();
 
-/** Слой облаков: точки трансформации + один InstancedMesh на все коробки. */
+/** Слой облаков: точки трансформации + один InstancedMesh на все лопасти. */
 function cloudLayer(count: number, material: THREE.Material, shape: (i: number) => CloudShape): CloudLayer {
   const list: CloudNode[] = [];
   let blocks = 0;
@@ -94,7 +95,7 @@ function cloudLayer(count: number, material: THREE.Material, shape: (i: number) 
       local.push(new THREE.Matrix4().compose(_pos, _q, _scl));
     }
     blocks += local.length;
-    // Коэффициент яркости каждой коробки: разброс внутри облака даёт ему
+    // Коэффициент яркости каждой лопасти: разброс внутри облака даёт ему
     // объём, а не плоский силуэт. Генерируется один раз при инициализации.
     const shades = new Float32Array(s.blocks);
     for (let b = 0; b < s.blocks; b++) shades[b] = 0.78 + fxRandom() * 0.42;
@@ -118,7 +119,7 @@ function syncLayer(layer: CloudLayer): void {
       layer.mesh.setMatrixAt(n, _m);
       // Цвет пишем вместе с матрицей: укладка коробок меняется вместе с
       // видимостью облаков (поле, тоннель), коэффициент должен следовать
-      // за коробкой, а не за устаревшим номером экземпляра.
+      // за лопастью, а не за устаревшим номером экземпляра.
       layer.mesh.setColorAt(n, _shade.setScalar(c.shades[b]));
       b++;
       n++;
