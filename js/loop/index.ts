@@ -58,6 +58,7 @@ import { recycleRamps, updateMegaStructures } from '../structures.js';
 import { checkAirborneStructureContact, updateStructureDebris } from '../structure-destruction.js';
 import { updateDriverEvents } from '../traffic/driverEvents.js';
 import { updateTrafficExhaust } from '../traffic/exhaust.js';
+import { updateTrafficWaterSpray } from '../traffic/waterSpray.js';
 import { updateTraffic } from '../traffic/index.js';
 import { updateSpeech } from '../traffic/speech.js';
 import { crashGame } from '../ui/runEnd.js';
@@ -226,6 +227,7 @@ function frame(now: number, realDt: number, draw: boolean): void {
   updatePedestrians(dt, now);
   if (updateAmbulance(dt)) crashGame(G.speed);
   updateTraffic(dt, now, profile.hitHalfWidthM);
+  updateTrafficWaterSpray(dt);
   updateDriverEvents(dt, profile.hitHalfWidthM);
   updateSpeech(dt);
   updateTrafficExhaust(dt, now);
