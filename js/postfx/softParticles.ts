@@ -103,9 +103,6 @@ export class SoftParticlesPass extends Pass {
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
     renderer.setRenderTarget(previousTarget);
-    // Keep uniforms available to particle materials without allocating per frame.
-    void near;
-    void far;
   }
 
   override dispose(): void {
