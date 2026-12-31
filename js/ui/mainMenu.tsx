@@ -261,6 +261,7 @@ function MainMenuView() {
               size="sm"
               title={seasonTitle}
               aria-label={seasonTitle}
+              data-smoke="season-pass"
               className="h-9 gap-1.5 rounded-lg border-signal-line/70 bg-card/88 px-3 shadow-sm backdrop-blur-xl hover:border-signal"
               onClick={() => renderSeasonPass(renderMainMenu)}
             >
@@ -464,6 +465,7 @@ function MainMenuView() {
               size="sm"
               title={seasonTitle}
               aria-label={seasonTitle}
+              data-smoke="season-pass"
               className="h-10 justify-between rounded-xl border-signal-line/70 bg-card/86 px-3 shadow-sm backdrop-blur-xl hover:border-signal"
               onClick={() => renderSeasonPass(renderMainMenu)}
             >
