@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isWalkerBike } from './engine/ride/walker.js';
 import type { BikeStats } from './game-state.d.ts';
+import { initVolumetricBeams } from './render/volumetricBeams.js';
 import { G } from './state.js';
 import {
   bikeChassisGroup,
@@ -52,6 +53,7 @@ export function initBike(): void {
     G.bikeRoot.add(sp.target);
     bikeSpotLights.push(sp);
   }
+  initVolumetricBeams(G.bikeRoot, bikeSpotLights);
 
   yuraUnderGlowLight = new THREE.PointLight(0x00e5ff, 0, 9.5, 1.8);
   yuraUnderGlowLight.position.set(0, 0.35, -0.3);

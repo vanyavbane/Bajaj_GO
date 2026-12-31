@@ -10,6 +10,7 @@ import { tailLightBrakeMat } from './models/playerMaterials.js';
 import { amberMat, brakeMat, drlMat, headMat, reverseMat, tailMat, trafficGlowMat } from './models/vehicles/kit.js';
 import { getRenderFocus } from './render/focus.js';
 import { shadowQuality } from './render/graphicsState.js';
+import { updateVolumetricBeams } from './render/volumetricBeams.js';
 import { playerInTunnel } from './roads/roof.js';
 import { lampHeadMat, windowLitMat } from './roadside/models.js';
 import { moonBody, setNightGlowLevel, sunBody, sunLight } from './sky.js';
@@ -251,5 +252,6 @@ export function updateFrameLighting(): void {
     applyNightLights(nightGlow);
   }
   applyHeadlights(nightGlow);
+  updateVolumetricBeams(nightGlow, weather.wet, weather.cloud);
   aimSunAtPlayer();
 }
