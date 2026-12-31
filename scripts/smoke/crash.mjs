@@ -16,6 +16,8 @@ export default async function crash(t) {
     const s0 = G.bikeRoot.position.clone();
     const before = new Set(G.scene.children);
     B.handleAccident();
+    // React монтирует полётную панель асинхронно относительно вызова handleAccident.
+    await t.sleep(50);
     const riderModel = G.scene.children.find((o) => !before.has(o) && o !== G.camera);
     if (B.crash.phase !== 'crash' || !B.crash.rider || !B.crash.bike) {
       issues.push(name + 'падение не началось: ' + B.crash.phase);
