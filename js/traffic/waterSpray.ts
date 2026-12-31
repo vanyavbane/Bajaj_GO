@@ -5,7 +5,8 @@
  * только на влажной дороге, наследуют скорость машины и сносятся назад.
  */
 import * as THREE from 'three';
-import { isTrafficMoto, isTrafficScooter } from '../engine/traffic/moto.js';
+import { isTrafficMoto } from '../engine/traffic/moto.js';
+import { isTrafficScooter } from '../engine/traffic/scooter.js';
 import { fxRandom } from '../engine/random.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { createCanvasTexture } from '../render/canvasTexture.js';
@@ -102,7 +103,6 @@ const _local = new THREE.Vector3();
 const _world = new THREE.Vector3();
 const _back = new THREE.Vector3();
 const _side = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
 
 function ensureSystem(): void {
   if (initialized || !G.scene) return;
