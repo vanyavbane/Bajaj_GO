@@ -19,7 +19,6 @@ const MOTO_BEAM_LENGTH = 48;
 
 const selected: Array<TrafficCar | null> = Array.from({ length: MAX_INSTANCES }, () => null);
 const distances = new Float64Array(MAX_INSTANCES);
-const forward = new THREE.Vector3(0, 0, -1);
 const up = new THREE.Vector3(0, 1, 0);
 const dummy = new THREE.Object3D();
 const tint = new THREE.Color();
@@ -65,7 +64,7 @@ export function initTrafficHeadlights(): void {
   if (beams) return;
 
   const geometry = new THREE.PlaneGeometry(1, 1);
-  // Плоскость лежит на дороге; её локальная ось Y направлена вперёд (-Z).
+  // После поворота исходная ось Y становится локальной Z; нормаль плоскости остаётся Y.
   geometry.rotateX(-Math.PI / 2);
   beamMaterial = new THREE.MeshBasicMaterial({
     color: 0xffe8c8,
@@ -153,7 +152,6 @@ export function updateTrafficHeadlights(): void {
     const distanceFade = 1 - smoothstep(75, MAX_DISTANCE, distance);
     if (distanceFade <= 0.01) continue;
 
-    forward.set(0, 0, -1).applyQuaternion(root.quaternion).normalize();
     up.set(0, 1, 0).applyQuaternion(root.quaternion).normalize();
 
     const twoWheel = car.model.type === 'moto' || car.model.type === 'scooter';
@@ -162,12 +160,20 @@ export function updateTrafficHeadlights(): void {
     const width = Math.max(twoWheel ? 1.0 : 2.1, Math.min(twoWheel ? 1.8 : 4.0, car.model.halfWidth * 2.32));
     const length = twoWheel ? MOTO_BEAM_LENGTH : CAR_BEAM_LENGTH;
 
-    dummy.position
-      .copy(root.position)
-      .addScaledVector(forward, car.model.halfLength + length * 0.5 + 0.12)
-      .addScaledVector(up, 0.055);
+    // Центр проекции берём с поверхности именно этой дороги, а не продолжаем
+    // мировую плоскость от кузова: на горных уклонах это не даёт ей зависать.
+    const road = G.roads.net.get(car.roadId);
+    const direction = Math.cos(car.heading) < 0 ? -1 : 1;
+    const centerS = THREE.MathUtils.clamp(
+      car.roadS + direction * (car.model.halfLength + length * 0.5 + 0.12),
+      road.from + 0.5,
+      road.to - 0.5
+    );
+    const anchor = road.embed(centerS, car.lateralOffset);
+    dummy.position.set(anchor.x, anchor.y, anchor.z).addScaledVector(up, 0.055);
     dummy.quaternion.copy(root.quaternion);
-    dummy.scale.set(width, length, 1);
+    // PlaneGeometry после rotateX лежит в XZ: ширина — X, длина — Z.
+    dummy.scale.set(width, 1, length);
     dummy.updateMatrix();
 
     beams.setMatrixAt(count, dummy.matrix);
