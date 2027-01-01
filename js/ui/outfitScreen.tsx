@@ -24,7 +24,7 @@ import { levelOf } from '../playerStats.js';
 import { createRiderMaterials, playerRiderMaterials } from '../rider/materials.js';
 import { RiderRig } from '../rider/rig.js';
 import { startShowcase } from '../rider/showcase.js';
-import { achievementRoman } from './achievementsScreen.js';
+import { achievementRoman } from '../engine/progress/achievements.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
 
 let stopPreview: (() => void) | null = null;

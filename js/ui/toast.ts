@@ -3,6 +3,7 @@
  * -------------------------------------------------------------------------
  * Компактная плашка сверху по центру: достижение (с фанфарой) или уровень
  * сезонного пропуска. Дорогу не закрывает, плашки ждут друг друга.
+ * Очередь ограничена и отсекает дубликаты подряд.
  * ========================================================================= */
 
 import { playTone } from '../audio/sfx.js';
@@ -15,9 +16,14 @@ interface Toast {
   fanfare?: boolean;
 }
 
+const MAX_TOAST_QUEUE = 8;
+
 const queue: Toast[] = [];
 let el: HTMLElement | null = null;
 let showing = false;
+let activeKey = '';
+
+const toastKey = (item: Toast): string => `${item.kicker}\0${item.title}`;
 
 function playFanfare(): void {
   // Короткая фанфара на «трубах» через шину ui, чтобы слушалась громкость интерфейса.
@@ -65,6 +71,7 @@ function showNext(): void {
   const item = showing ? undefined : queue.shift();
   if (!item) return;
   showing = true;
+  activeKey = toastKey(item);
   if (!el) {
     el = document.createElement('div');
     document.body.appendChild(el);
@@ -82,12 +89,16 @@ function showNext(): void {
   setTimeout(() => {
     toast.className = 'ach-toast';
     showing = false;
+    activeKey = '';
     showNext();
   }, 4500);
 }
 
-/** Каждая плашка ждёт, пока уйдёт предыдущая. */
+/** Каждая плашка ждёт, пока уйдёт предыдущая; дубликаты и переполнение отсекаются. */
 export function showToast(item: Toast): void {
+  const key = toastKey(item);
+  if (key === activeKey || queue.some((queued) => toastKey(queued) === key)) return;
+  if (queue.length >= MAX_TOAST_QUEUE) queue.shift();
   queue.push(item);
   showNext();
 }

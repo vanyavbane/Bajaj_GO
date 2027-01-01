@@ -3,12 +3,13 @@
  * -------------------------------------------------------------------------
  * 21 уровень за суммарный пробег сезона. Каждый уровень набирается с нуля:
  * L1 — 5 000 м, L2 — 5 500 м, ..., L21 — 15 000 м (шаг 500 м).
- * Без DOM, localStorage и G — проверяется в seasonPass.check.ts.
+ * Все переходы состояния (нормализация, начисление метров, смена месяца,
+ * снимок для UI) чистые и не зависят от DOM, localStorage и G.
  * ========================================================================= */
 
-import type { SeasonPassState } from '../save/schemas.ts';
+import { SEASON_MONTH_KEY_RE, SEASON_PASS_MAX_LEVEL, type SeasonPassState } from '../save/schemas.ts';
 
-export const SEASON_PASS_LEVELS = 21;
+export const SEASON_PASS_LEVELS = SEASON_PASS_MAX_LEVEL;
 export const SEASON_PASS_START_M = 5000;
 const SEASON_PASS_STEP_M = 500;
 export const SEASON_PASS_END_M = SEASON_PASS_START_M + (SEASON_PASS_LEVELS - 1) * SEASON_PASS_STEP_M;
@@ -42,14 +43,29 @@ interface SeasonRewardView extends SeasonReward {
 export interface SeasonPassSnapshot {
   level: number;
   nextLevel: number | null;
+  completed: boolean;
   progressM: number;
   levelNeedM: number;
   progressPct: number;
+  /** Текущий месяц сезона в формате YYYY-MM (или пустая строка до старта). */
+  monthKey: string;
+  /** Первый день текущего месяца сезона (для отображения названия сезона). */
+  seasonDate: Date | null;
   /** Когда уровни начнутся с нуля. */
   resetAt: Date | null;
   freeTuningTokens: number;
   towTokens: number;
+  claimableCount: number;
   rewards: SeasonRewardView[];
+}
+
+export interface SeasonRolloverResult {
+  changed: boolean;
+  /** true, если сбросился реальный прогресс прошлого месяца (не первый запуск). */
+  resetPrevious: boolean;
+  state: SeasonPassState;
+  pendingRewards: SeasonReward[];
+  hadProgress: boolean;
 }
 
 const BASE_REWARD_PATTERN = [
@@ -136,49 +152,59 @@ export function currentMonthKey(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function parseMonthKey(key: string): { year: number; month: number } | null {
+  const raw = String(key || '');
+  if (!SEASON_MONTH_KEY_RE.test(raw)) return null;
+  const year = Number(raw.slice(0, 4));
+  const month = Number(raw.slice(5, 7));
+  return { year, month };
+}
+
+/** Индекс месяца в таблице наград 0..11; при битом ключе безопасно возвращает 0. */
 export function monthIndexFromKey(key: string): number {
-  const match = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
-  if (!match) return 0;
-  return (Number(match[1]) * 12 + (Number(match[2]) - 1)) % MONTHS_IN_YEAR;
+  const parsed = parseMonthKey(key);
+  if (!parsed) return 0;
+  const raw = (parsed.year * MONTHS_IN_YEAR + (parsed.month - 1)) % MONTHS_IN_YEAR;
+  return (raw + MONTHS_IN_YEAR) % MONTHS_IN_YEAR;
+}
+
+/** Первый день текущего месяца сезона; null — месяц ещё не записан. */
+function seasonStartDate(monthKey: string): Date | null {
+  const parsed = parseMonthKey(monthKey);
+  return parsed ? new Date(parsed.year, parsed.month - 1, 1) : null;
 }
 
 /** Первый день следующего месяца; null — месяц ещё не записан. */
 function nextReset(monthKey: string): Date | null {
-  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
-  return match ? new Date(Number(match[1]), Number(match[2]), 1) : null;
+  const parsed = parseMonthKey(monthKey);
+  return parsed ? new Date(parsed.year, parsed.month, 1) : null;
 }
 
 function levelNeedM(level: number): number {
   if (level >= SEASON_PASS_LEVELS) return SEASON_PASS_LEVEL_DISTANCES[SEASON_PASS_LEVELS - 1];
-  return SEASON_PASS_LEVEL_DISTANCES[Math.max(0, level)];
+  return SEASON_PASS_LEVEL_DISTANCES[Math.max(0, Math.floor(level))];
 }
 
-/** Прибавляет пройденные метры к прогрессу сезона (чистая функция). */
-export function advanceSeasonMeters(
-  state: SeasonPassState,
-  meters: number
-): { level: number; progressM: number; opened: number } {
-  if (!Number.isFinite(meters) || meters <= 0 || state.level >= SEASON_PASS_LEVELS) {
-    return { level: state.level, progressM: state.progressM, opened: 0 };
-  }
+function safeNonNegativeInt(value: number): number {
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
 
-  let level = state.level;
-  let progressM = state.progressM;
-  let remaining = meters;
-  let opened = 0;
+/**
+ * Приводит состояние пропуска к строгим инвариантам:
+ * - `level` всегда в `0..SEASON_PASS_LEVELS`
+ * - на максимуме `progressM === 0`
+ * - излишек `progressM >= levelNeedM(level)` переносится в уровни без потерь
+ * - `lastResetMonth` либо валидный `YYYY-MM`, либо `''`.
+ */
+export function normalizeSeasonState(state: SeasonPassState): SeasonPassState {
+  let level = Math.min(SEASON_PASS_LEVELS, safeNonNegativeInt(state.level));
+  let progressM = Number.isFinite(state.progressM) && state.progressM > 0 ? state.progressM : 0;
 
-  while (remaining > 0 && level < SEASON_PASS_LEVELS) {
+  while (level < SEASON_PASS_LEVELS) {
     const need = levelNeedM(level);
-    const left = Math.max(0, need - progressM);
-    if (remaining >= left) {
-      remaining -= left;
-      level += 1;
-      progressM = 0;
-      opened += 1;
-    } else {
-      progressM += remaining;
-      remaining = 0;
-    }
+    if (progressM < need) break;
+    progressM -= need;
+    level += 1;
   }
 
   if (level >= SEASON_PASS_LEVELS) {
@@ -186,30 +212,115 @@ export function advanceSeasonMeters(
     progressM = 0;
   }
 
-  return { level, progressM, opened };
+  const lastResetMonth = parseMonthKey(state.lastResetMonth) ? state.lastResetMonth : '';
+  return {
+    level,
+    progressM,
+    lastResetMonth,
+    claimed: { ...state.claimed },
+    freeTuningTokens: safeNonNegativeInt(state.freeTuningTokens),
+    towTokens: safeNonNegativeInt(state.towTokens),
+  };
+}
+
+/** Прибавляет пройденные метры к прогрессу сезона (чистая функция с защитой от переполнения). */
+export function advanceSeasonMeters(
+  state: SeasonPassState,
+  meters: number
+): { level: number; progressM: number; opened: number } {
+  const base = normalizeSeasonState(state);
+  const startLevel = base.level;
+
+  if (!Number.isFinite(meters) || meters <= 0 || base.level >= SEASON_PASS_LEVELS) {
+    return { level: base.level, progressM: base.progressM, opened: 0 };
+  }
+
+  const next = normalizeSeasonState({ ...base, progressM: base.progressM + meters });
+  return {
+    level: next.level,
+    progressM: next.progressM,
+    opened: Math.max(0, next.level - startLevel),
+  };
+}
+
+export function isRewardClaimable(state: Pick<SeasonPassState, 'level' | 'claimed'>, reward: SeasonReward): boolean {
+  return state.level >= reward.level && state.claimed[reward.key] !== true;
+}
+
+/**
+ * Чистый переход на новый календарный месяц.
+ * - Первый запуск (`lastResetMonth === ''`): просто привязывает текущий месяц без сброса прогресса.
+ * - Смена месяца: собирает незабранные награды прошлого сезона и начинает уровни с 0,
+ *   сохраняя жетоны тюнинга и эвакуатора.
+ */
+export function rolloverSeasonMonth(
+  state: SeasonPassState,
+  nowMonthKey: string,
+  rewardsTable: readonly (readonly SeasonReward[])[]
+): SeasonRolloverResult {
+  const normalized = normalizeSeasonState(state);
+  if (!parseMonthKey(nowMonthKey) || normalized.lastResetMonth === nowMonthKey) {
+    return { changed: false, resetPrevious: false, state: normalized, pendingRewards: [], hadProgress: false };
+  }
+
+  if (!normalized.lastResetMonth) {
+    return {
+      changed: true,
+      resetPrevious: false,
+      state: { ...normalized, lastResetMonth: nowMonthKey },
+      pendingRewards: [],
+      hadProgress: false,
+    };
+  }
+
+  const prevMonthRewards = rewardsTable[monthIndexFromKey(normalized.lastResetMonth)] ?? [];
+  const pendingRewards = prevMonthRewards.filter((reward) => isRewardClaimable(normalized, reward));
+  const hadProgress = normalized.level > 0 || normalized.progressM > 0;
+
+  return {
+    changed: true,
+    resetPrevious: true,
+    state: {
+      ...normalized,
+      level: 0,
+      progressM: 0,
+      claimed: {},
+      lastResetMonth: nowMonthKey,
+    },
+    pendingRewards,
+    hadProgress,
+  };
 }
 
 export function seasonPassSnapshot(
   state: SeasonPassState,
   rewardsTable: readonly (readonly SeasonReward[])[]
 ): SeasonPassSnapshot {
-  const { level, claimed } = state;
-  const done = level >= SEASON_PASS_LEVELS;
-  const need = levelNeedM(level);
-  const progressM = done ? need : Math.min(state.progressM, need);
+  const safe = normalizeSeasonState(state);
+  const completed = safe.level >= SEASON_PASS_LEVELS;
+  const need = levelNeedM(safe.level);
+  const progressM = completed ? need : Math.min(safe.progressM, need);
+  const monthRewards = rewardsTable[monthIndexFromKey(safe.lastResetMonth)] ?? [];
+  const rewards: SeasonRewardView[] = monthRewards.map((reward) => ({
+    ...reward,
+    claimed: safe.claimed[reward.key] === true,
+    claimable: isRewardClaimable(safe, reward),
+  }));
+  const claimableCount = rewards.reduce((sum, reward) => sum + (reward.claimable ? 1 : 0), 0);
+
   return {
-    level,
-    nextLevel: done ? null : level + 1,
+    level: safe.level,
+    nextLevel: completed ? null : safe.level + 1,
+    completed,
     progressM,
     levelNeedM: need,
-    progressPct: (progressM / need) * 100,
-    resetAt: nextReset(state.lastResetMonth),
-    freeTuningTokens: state.freeTuningTokens,
-    towTokens: state.towTokens,
-    rewards: rewardsTable[monthIndexFromKey(state.lastResetMonth)].map((reward) => ({
-      ...reward,
-      claimed: claimed[reward.key] === true,
-      claimable: level >= reward.level && !claimed[reward.key],
-    })),
+    progressPct: completed ? 100 : Math.max(0, Math.min(100, (progressM / need) * 100)),
+    monthKey: safe.lastResetMonth,
+    seasonDate: seasonStartDate(safe.lastResetMonth),
+    resetAt: nextReset(safe.lastResetMonth),
+    freeTuningTokens: safe.freeTuningTokens,
+    towTokens: safe.towTokens,
+    claimableCount,
+    rewards,
   };
 }

@@ -1,8 +1,10 @@
 /* =========================================================================
  * СЕЗОННЫЙ ПРОПУСК: СОСТОЯНИЕ, ХРАНЕНИЕ, НАГРАДЫ
  * -------------------------------------------------------------------------
- * Правила уровней и таблица наград — js/engine/economy/seasonPass.ts.
+ * Чистые правила и инварианты — js/engine/economy/seasonPass.ts.
  * Наклейки из наград лежат там же, где купленные: js/customization/store.ts.
+ * Чтение (getSeasonPass) не имеет побочных эффектов; смена календарного
+ * месяца синхронизируется явно через syncSeasonMonth() на старте и в меню.
  * ========================================================================= */
 
 import { ownSticker } from './customization/store.js';
@@ -10,7 +12,10 @@ import {
   advanceSeasonMeters,
   buildSeasonPassRewards,
   currentMonthKey,
+  isRewardClaimable,
   monthIndexFromKey,
+  normalizeSeasonState,
+  rolloverSeasonMonth,
   type SeasonPassSnapshot,
   type SeasonReward,
   seasonPassSnapshot,
@@ -29,12 +34,15 @@ const REPEAT_STICKER_PAY = 100;
 const REWARDS = buildSeasonPassRewards(SEASON_STICKER_IDS);
 
 let state = emptySeason();
+let dirty = false;
+let pendingMonthNotice: { pendingCount: number; hadProgress: boolean } | null = null;
 
 export function saveSeasonPass(): void {
-  writeJsonStorage(STORE_KEY, state);
+  if (!dirty) return;
+  if (writeJsonStorage(STORE_KEY, state)) dirty = false;
 }
 
-function claim(reward: SeasonReward): void {
+function grantReward(reward: SeasonReward): void {
   state.claimed[reward.key] = true;
   for (const item of reward.items) {
     if (item.kind === 'money') earn(item.amount);
@@ -44,46 +52,82 @@ function claim(reward: SeasonReward): void {
   }
 }
 
-const claimable = (reward: SeasonReward): boolean => state.level >= reward.level && !state.claimed[reward.key];
+function monthRewards(): readonly SeasonReward[] {
+  return REWARDS[monthIndexFromKey(state.lastResetMonth)] ?? REWARDS[0];
+}
 
-const monthRewards = (): SeasonReward[] => REWARDS[monthIndexFromKey(state.lastResetMonth)];
+function announceMonthNotice(notice: { pendingCount: number; hadProgress: boolean }): void {
+  if (notice.pendingCount > 0) {
+    showToast({ kicker: t('seasonPass'), title: t('seasonOldRewards', { n: notice.pendingCount }) });
+  } else if (notice.hadProgress) {
+    showToast({ kicker: t('seasonPass'), title: t('seasonNew') });
+  }
+}
+
+/** Показывает отложенное уведомление о смене месяца (если смена случилась при загрузке). */
+export function flushSeasonMonthNotice(): void {
+  if (!pendingMonthNotice) return;
+  const notice = pendingMonthNotice;
+  pendingMonthNotice = null;
+  announceMonthNotice(notice);
+}
+
+/**
+ * Проверяет смену календарного месяца: незабранные награды прошлого сезона
+ * выдаются автоматически, уровни начинаются с 0, наклейки и жетоны остаются.
+ * Вызывается на старте и в меню — не во время рендера React и не посреди заезда.
+ */
+export function syncSeasonMonth(announce = true): boolean {
+  const result = rolloverSeasonMonth(state, currentMonthKey(), REWARDS);
+  if (!result.changed) return false;
+
+  state = result.state;
+  for (const reward of result.pendingRewards) {
+    for (const item of reward.items) {
+      if (item.kind === 'money') earn(item.amount);
+      else if (item.kind === 'tuning') state.freeTuningTokens += item.count;
+      else if (item.kind === 'tow') state.towTokens += item.count;
+      else if (!ownSticker(item.id)) earn(REPEAT_STICKER_PAY);
+    }
+  }
+  dirty = true;
+  saveSeasonPass();
+
+  if (result.resetPrevious && (result.pendingRewards.length > 0 || result.hadProgress)) {
+    const notice = { pendingCount: result.pendingRewards.length, hadProgress: result.hadProgress };
+    if (announce) announceMonthNotice(notice);
+    else pendingMonthNotice = notice;
+  }
+  return true;
+}
 
 /** Забрать награду уровня: игрок нажал на неё. */
 export function claimSeasonReward(level: number): boolean {
-  startNewMonth();
+  syncSeasonMonth();
   const reward = monthRewards()[level - 1];
-  if (!reward || !claimable(reward)) return false;
-  claim(reward);
+  if (!reward || !isRewardClaimable(state, reward)) return false;
+  grantReward(reward);
+  dirty = true;
   saveSeasonPass();
   showToast({ kicker: t('seasonPass'), title: t('seasonLevelGot', { n: reward.level }) });
   return true;
 }
 
-/** Новый месяц: незабранные награды выдаются сами, уровни с нуля. Наклейки и жетоны остаются. */
-function startNewMonth(): void {
-  const now = currentMonthKey();
-  if (state.lastResetMonth === now) return;
-  if (state.lastResetMonth) {
-    const pending = monthRewards().filter(claimable);
-    pending.forEach(claim);
-    if (pending.length) showToast({ kicker: t('seasonPass'), title: t('seasonOldRewards', { n: pending.length }) });
-    else if (state.level > 0 || state.progressM > 0) showToast({ kicker: t('seasonPass'), title: t('seasonNew') });
-  }
-  Object.assign(state, { level: 0, progressM: 0, claimed: {}, lastResetMonth: now });
-  saveSeasonPass();
-}
-
-/** Метры заезда идут в сезон. */
+/** Метры заезда идут в сезон (без сброса месяца посреди активного заезда). */
 export function addSeasonMeters(meters: number): void {
-  startNewMonth();
   const next = advanceSeasonMeters(state, meters);
+  if (next.level === state.level && next.progressM === state.progressM) return;
   state.level = next.level;
   state.progressM = next.progressM;
-  if (next.opened > 0) showToast({ kicker: t('seasonPass'), title: t('seasonLevelOpened', { n: state.level }) });
+  dirty = true;
+  if (next.opened > 0) {
+    saveSeasonPass();
+    showToast({ kicker: t('seasonPass'), title: t('seasonLevelOpened', { n: state.level }) });
+  }
 }
 
+/** Чистый снимок для UI без побочных эффектов. */
 export function getSeasonPass(): SeasonPassSnapshot {
-  startNewMonth();
   return seasonPassSnapshot(state, REWARDS);
 }
 
@@ -92,6 +136,7 @@ type Token = 'freeTuningTokens' | 'towTokens';
 function spend(token: Token): boolean {
   if (state[token] <= 0) return false;
   state[token] -= 1;
+  dirty = true;
   saveSeasonPass();
   return true;
 }
@@ -103,6 +148,8 @@ export const consumeTowToken = (): boolean => spend('towTokens');
 
 /** После кастомизации: награды прошлого месяца дописываются к уже загруженным наклейкам. */
 export function initSeasonPass(): void {
-  state = readSave(STORE_KEY, SeasonPassSave, emptySeason());
-  startNewMonth();
+  state = normalizeSeasonState(readSave(STORE_KEY, SeasonPassSave, emptySeason()));
+  dirty = false;
+  pendingMonthNotice = null;
+  syncSeasonMonth(false);
 }

@@ -233,6 +233,9 @@ export const CustomizationSave = v.object({
 }) as v.GenericSchema<unknown, { bikeCustomization: Record<string, BikeCustomization>; ownedStickers: string[] }>;
 
 /** Сезонный пропуск: уровень и метры внутри него, забранные награды, жетоны. */
+export const SEASON_MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const SEASON_PASS_MAX_LEVEL = 21;
+
 export interface SeasonPassState {
   level: number;
   progressM: number;
@@ -243,10 +246,22 @@ export interface SeasonPassState {
   towTokens: number;
 }
 const whole = v.fallback(v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)), 0), 0);
+const clampedSeasonLevel = v.fallback(
+  v.optional(
+    v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(0),
+      v.transform((n) => Math.min(SEASON_PASS_MAX_LEVEL, n))
+    ),
+    0
+  ),
+  0
+);
 export const SeasonPassSave = v.object({
-  level: whole,
+  level: clampedSeasonLevel,
   progressM: counter,
-  lastResetMonth: v.fallback(v.optional(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}$/)), ''), ''),
+  lastResetMonth: v.fallback(v.optional(v.pipe(v.string(), v.regex(SEASON_MONTH_KEY_RE)), ''), ''),
   claimed: v.fallback(
     v.optional(v.record(v.string(), v.fallback(v.boolean(), false)), () => ({})),
     () => ({})

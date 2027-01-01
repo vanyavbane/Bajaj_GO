@@ -5,6 +5,7 @@
  * следующего. Достигнутые награды забираются вручную нажатием.
  * ========================================================================= */
 import { Truck, Wrench } from 'lucide-react';
+import { useState } from 'react';
 import { RichText } from '@/ui/components/RichText.js';
 import { StatChip } from '@/ui/components/StatChip.js';
 import { Badge } from '@/ui/components/ui/badge.js';
@@ -17,11 +18,12 @@ import { meters, rubles } from '../engine/economy/money.js';
 import {
   SEASON_PASS_LEVEL_DISTANCES,
   SEASON_PASS_LEVELS,
+  type SeasonPassSnapshot,
   type SeasonRewardItem,
 } from '../engine/economy/seasonPass.js';
 import { getLocale, localeInfo, t } from '../i18n/index.js';
 import { getSeasonSticker } from '../seasonCosmetics.js';
-import { claimSeasonReward, getSeasonPass } from '../seasonPass.js';
+import { claimSeasonReward, flushSeasonMonthNotice, getSeasonPass, syncSeasonMonth } from '../seasonPass.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
 
 function RewardItemRow({ item }: { item: SeasonRewardItem }) {
@@ -84,18 +86,36 @@ const resetLabel = (at: Date | null): string =>
   at?.toLocaleDateString(localeInfo(getLocale()).intl, { day: 'numeric', month: 'long', year: 'numeric' }) ??
   t('seasonMonthEnd');
 
-function SeasonPassView({ onBack }: { onBack: () => void }) {
-  const data = getSeasonPass();
-  const nextLevel = data.nextLevel;
-  const nextText = nextLevel == null ? t('maxLevel') : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
+function seasonPeriodLabel(at: Date | null): string | null {
+  if (!at) return null;
+  const raw = at.toLocaleDateString(localeInfo(getLocale()).intl, { month: 'long', year: 'numeric' });
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : null;
+}
+
+function SeasonPassView({ initial }: { initial: SeasonPassSnapshot }) {
+  const [data, setData] = useState<SeasonPassSnapshot>(initial);
+  const period = seasonPeriodLabel(data.seasonDate);
+  const nextText = data.completed ? t('maxLevel') : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
   const leftLabel = String(data.level);
-  const rightLabel = nextLevel == null ? 'MAX' : String(nextLevel);
+  const rightLabel = data.nextLevel == null ? 'MAX' : String(data.nextLevel);
+
+  const handleClaim = (level: number) => {
+    if (claimSeasonReward(level)) setData(getSeasonPass());
+  };
 
   return (
     <div className="flex flex-col gap-5">
       <Card className="grid gap-4 p-5 sm:grid-cols-[1fr_minmax(220px,300px)] sm:items-center">
         <div className="flex flex-col gap-2.5">
-          <p className="m-0 text-xs font-medium text-muted-foreground">{t('seasonDistance')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="m-0 text-xs font-medium text-muted-foreground">{t('seasonDistance')}</p>
+            {period ? <Badge variant="default">{period}</Badge> : null}
+            {data.claimableCount > 0 ? (
+              <Badge variant="warn">
+                {t('claim')}: {data.claimableCount}
+              </Badge>
+            ) : null}
+          </div>
           <div className="flex items-baseline gap-2">
             <b className="font-mono text-4xl font-semibold leading-none tabular-nums text-foreground">{data.level}</b>
             <span className="text-sm text-muted-foreground">{t('seasonOf', { n: SEASON_PASS_LEVELS })}</span>
@@ -136,9 +156,6 @@ function SeasonPassView({ onBack }: { onBack: () => void }) {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(235px,1fr))] gap-3">
         {data.rewards.map((reward) => {
           const { claimable, claimed } = reward;
-          const claim = () => {
-            if (claimSeasonReward(reward.level)) renderSeasonPass(onBack);
-          };
           const status = claimed
             ? t('received')
             : claimable
@@ -151,13 +168,13 @@ function SeasonPassView({ onBack }: { onBack: () => void }) {
               role={claimable ? 'button' : undefined}
               tabIndex={claimable ? 0 : undefined}
               title={claimable ? t('claimTooltip') : undefined}
-              onClick={claimable ? claim : undefined}
+              onClick={claimable ? () => handleClaim(reward.level) : undefined}
               onKeyDown={
                 claimable
                   ? (event) => {
                       if (event.key !== 'Enter' && event.key !== ' ') return;
                       event.preventDefault();
-                      claim();
+                      handleClaim(reward.level);
                     }
                   : undefined
               }
@@ -195,6 +212,8 @@ function SeasonPassView({ onBack }: { onBack: () => void }) {
 }
 
 export function renderSeasonPass(onBack: () => void): void {
+  syncSeasonMonth();
+  flushSeasonMonthNotice();
   registerScreenRedraw(() => renderSeasonPass(onBack));
   const data = getSeasonPass();
   showReactPage('seasonPass', {
@@ -202,6 +221,6 @@ export function renderSeasonPass(onBack: () => void): void {
     crumb: t('season'),
     onBack,
     aside: <StatChip label={t('level')} value={`${data.level} / ${SEASON_PASS_LEVELS}`} />,
-    body: <SeasonPassView onBack={onBack} />,
+    body: <SeasonPassView initial={data} />,
   });
 }

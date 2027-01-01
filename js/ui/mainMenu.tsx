@@ -44,7 +44,7 @@ import { graphicsLabel } from '../render/graphicsLabel.js';
 import { hasReplay } from '../replay/record.js';
 import { isReplayAutoSaveEnabled } from '../replay/settings.js';
 import { listSavedReplays, onReplayStoreChange } from '../replay/store.js';
-import { getSeasonPass } from '../seasonPass.js';
+import { flushSeasonMonthNotice, getSeasonPass, syncSeasonMonth } from '../seasonPass.js';
 import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
 import { resetWeather } from '../environment/weather.js';
@@ -165,6 +165,7 @@ function MainMenuView() {
               shortTimer={shortTimer}
               questTitle={questTitle}
               seasonLevel={season.level}
+              seasonClaimable={season.claimableCount}
               seasonTitle={seasonTitle}
               onReturn={renderMainMenu}
             />
@@ -272,6 +273,7 @@ function MainMenuView() {
               shortTimer={shortTimer}
               questTitle={questTitle}
               seasonLevel={season.level}
+              seasonClaimable={season.claimableCount}
               seasonTitle={seasonTitle}
               onReturn={renderMainMenu}
             />
@@ -316,6 +318,8 @@ export function renderMainMenu(): void {
   G.started = false;
   G.ended = false;
 
+  syncSeasonMonth();
+  flushSeasonMonthNotice();
   showReactMain('main', <MainMenuView />);
   syncVehicleAndCameraVisibility(true);
 }

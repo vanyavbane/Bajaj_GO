@@ -147,6 +147,7 @@ interface HubProgressProps {
   shortTimer: string;
   questTitle: string;
   seasonLevel: number;
+  seasonClaimable?: number;
   seasonTitle: string;
   onReturn: () => void;
 }
@@ -159,6 +160,7 @@ export function HubProgressButtons({
   shortTimer,
   questTitle,
   seasonLevel,
+  seasonClaimable = 0,
   seasonTitle,
   onReturn,
 }: HubProgressProps) {
@@ -215,8 +217,11 @@ export function HubProgressButtons({
           <Sparkles className={compact ? 'size-4 text-signal' : 'size-3.5 text-signal'} aria-hidden="true" />
           {compact ? <span className="truncate text-xs font-medium text-foreground">{t('season')}</span> : null}
         </span>
-        <span className="font-mono text-xs font-semibold tabular-nums text-signal">
-          {seasonLevel}/{SEASON_PASS_LEVELS}
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold tabular-nums text-signal">
+          <span>
+            {seasonLevel}/{SEASON_PASS_LEVELS}
+          </span>
+          {seasonClaimable > 0 ? <span className="size-2 rounded-full bg-signal" aria-hidden="true" /> : null}
         </span>
       </Button>
     </>
