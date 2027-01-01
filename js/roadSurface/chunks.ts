@@ -73,7 +73,11 @@ function buildLampPoints(road: Road, from: number, to: number): THREE.Vector3[] 
       marker.scale.setScalar(1 + 0.18 * rp.mkad(s));
       rp.place(marker, s, rp.edge(s, side) + side * 0.8, 0);
       marker.updateMatrixWorld(true);
-      points.push(marker.localToWorld(new THREE.Vector3(-side * 1.45, 6.05, 0)));
+      const head = marker.localToWorld(new THREE.Vector3(-side * 1.45, 6.05, 0));
+      // Проекция пятна света на полотно: точка смещена от опоры внутрь дороги.
+      const ground = marker.localToWorld(new THREE.Vector3(-side * 4.5, 0.035, 0));
+      Object.assign(head, { ground });
+      points.push(head);
     }
   }
   return points;

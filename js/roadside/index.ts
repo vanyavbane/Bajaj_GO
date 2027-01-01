@@ -191,14 +191,18 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
     if (lamp && intensity > 0) light.position.set(lamp.x, lamp.y, lamp.z);
     const glow = lampGlows[i];
     if (glow) {
-      if (lamp)
-        setLampGlow(
-          glow,
-          lamp.x,
-          Math.max(0.02, lamp.y - 6.0),
-          lamp.z,
-          nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62
-        );
+      if (lamp) {
+        const ground = (lamp as THREE.Vector3 & { ground?: THREE.Vector3 }).ground;
+        if (ground)
+          setLampGlow(
+            glow,
+            ground.x,
+            ground.y,
+            ground.z,
+            nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62
+          );
+        else glow.visible = false;
+      }
       else glow.visible = false;
     }
   });
@@ -213,10 +217,7 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
       return;
     }
     const distanceFade = 1 - lamp.d / LAMP_HALO_VIEW_M;
-    const strength =
-      nightGlowLevel *
-      (1 + 0.45 * weather.wet) *
-      (0.16 + 0.34 * Math.max(0, distanceFade));
+    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.16 + 0.34 * Math.max(0, distanceFade));
     setLampHalo(halo, lamp.x, lamp.y, lamp.z, strength);
   });
 }
