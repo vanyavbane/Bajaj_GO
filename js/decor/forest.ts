@@ -16,6 +16,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { broadleafCanopyGeometry, coniferCrownGeometry, foliageClumpGeometry, shrubGeometry } from './vegetationGeometry.js';
 
 const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72, // деревьев на метр дороги с каждой стороны
@@ -59,8 +60,10 @@ export function initForestDecor(): void {
   );
   const mat = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
-  const crownGeo = new THREE.IcosahedronGeometry(1, 0);
-  const coneGeo = new THREE.ConeGeometry(1, 1, 7);
+  const crownGeo = broadleafCanopyGeometry();
+  const coneGeo = coniferCrownGeometry();
+  const shrubGeo = shrubGeometry();
+  const lowFoliageGeo = foliageClumpGeometry();
   defineKind('birchTrunk', trunkGeo, mat({ map: birchTex }), { castShadow: true, max: 1500 });
   // Листва остаётся процедурно-зелёной; forest_leaves предназначена для грунта биома.
   defineKind('birchCrown', crownGeo, mat({ color: 0x3f7544, flatShading: true }), { castShadow: true, max: 4500 });
@@ -68,8 +71,8 @@ export function initForestDecor(): void {
   defineKind('spruceCone', coneGeo, mat({ color: 0x28593a, flatShading: true }), { castShadow: true, max: 4500 });
   defineKind('pineTrunk', trunkGeo, mat({ color: 0x5a4632, flatShading: true }), { castShadow: true, max: 1500 });
   defineKind('pineCrown', crownGeo, mat({ color: 0x2f6b3a, flatShading: true }), { castShadow: true, max: 3000 });
-  defineKind('bushTall', crownGeo, mat({ color: 0x356b3d, flatShading: true }), { max: 3500 });
-  defineKind('bushLow', crownGeo, mat({ color: 0x427b43, flatShading: true }), { max: 3500 });
+  defineKind('bushTall', shrubGeo, mat({ color: 0x356b3d, flatShading: true }), { max: 3500 });
+  defineKind('bushLow', lowFoliageGeo, mat({ color: 0x427b43, flatShading: true }), { max: 3500 });
 
   const dummy = new THREE.Object3D();
   const m = new THREE.Matrix4();
@@ -147,30 +150,12 @@ export function initForestDecor(): void {
         const H = 11.0 * sc;
         const trunkH = H * 0.35;
         add('spruceTrunk', bx, by + trunkH * 0.5, bz, sc, trunkH, sc);
-        let y = trunkH;
-        const tiers: Array<[number, number]> = [
-          [0.42, 3.0],
-          [0.34, 2.2],
-          [0.24, 1.3],
-        ];
-        for (const [hf, rf] of tiers) {
-          const h = H * hf;
-          const r = rf * sc;
-          y += h * 0.5;
-          add('spruceCone', bx, by + y, bz, r, h, r);
-          y += h * 0.55;
-        }
+        add('spruceCone', bx, by + H * 0.61, bz, 2.65 * sc, H * 0.76, 2.65 * sc);
       } else if (type === 'pine') {
         const H = 12.0 * sc;
         const trunkH = H * 0.75;
         add('pineTrunk', bx, by + trunkH * 0.5, bz, sc, trunkH, sc);
-        const crowns: Array<[number, number, number, number]> = [
-          [0.86, 3.6, 2.0, 3.6],
-          [1.02, 2.4, 1.5, 2.4],
-        ];
-        for (const b of crowns) {
-          add('pineCrown', bx, by + H * b[0], bz, b[1] * sc, b[2] * sc, b[3] * sc);
-        }
+        add('pineCrown', bx, by + H * 0.82, bz, 3.0 * sc, H * 0.78, 3.0 * sc);
       } else if (type === 'bushTall') {
         add('bushTall', bx, by + 0.55 * sc, bz, 1.5 * sc, 1.15 * sc, 1.5 * sc);
       } else {
