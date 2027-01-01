@@ -8,18 +8,42 @@ import * as THREE from 'three';
 import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 import { box } from '../geom.js';
+import { createCanvasTexture } from '../render/canvasTexture.js';
 
 export let windowLitMat: THREE.MeshStandardMaterial;
 
 export let lampHeadMat: THREE.MeshStandardMaterial;
 
+/**
+ * Одна мягкая эмиссивная маска окна. По тому же принципу, что фасады
+ * набережной: чёрный фон не светится, тёплая область окна даёт emissive.
+ * Текстура общая для всех окон — без отдельных материалов и источников света.
+ */
+function createWindowEmissiveTexture(): THREE.CanvasTexture {
+  return createCanvasTexture(64, 64, (ctx) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.shadowColor = '#ffd978';
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = '#ffd978';
+    ctx.fillRect(11, 8, 42, 48);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffd978';
+    ctx.fillRect(14, 11, 36, 42);
+    ctx.fillStyle = 'rgba(255,235,185,0.28)';
+    ctx.fillRect(14, 11, 36, 10);
+  });
+}
+
 /** Материалы и строители моделей. `billboardTextures` — процедурные щиты. */
 export function buildRoadsideModels(billboardTextures: THREE.Texture[]) {
   const buildingMats = [G.M.brick, G.M.brickAlt, G.M.brick3, G.M.plaster];
+  const windowEmissiveMap = createWindowEmissiveTexture();
   windowLitMat = new THREE.MeshStandardMaterial({
-    color: 0xffe082,
-    emissive: 0xffb300,
-    emissiveIntensity: 0.85,
+    color: 0x514638,
+    emissive: 0xffc96b,
+    emissiveMap: windowEmissiveMap,
+    emissiveIntensity: 0,
     roughness: 0.3,
   });
   const windowOffMat = new THREE.MeshStandardMaterial({ color: 0x2c3847, roughness: 0.25, metalness: 0.6 });

@@ -82,7 +82,7 @@ const shadowUp = new THREE.Vector3();
 let shadowFit = '';
 
 function applyNightLights(glow: number): void {
-  fadeEmissive(windowLitMat, 0.04, 0.85, glow);
+  fadeEmissive(windowLitMat, 0, 1.15, glow);
   fadeEmissive(lampHeadMat, 0.05, 1.5, glow);
   fadeEmissive(mkadLightMat, 0.06, 1.8, glow);
   fadeEmissive(mkadGlassMat, 0.04, 0.9, glow);
