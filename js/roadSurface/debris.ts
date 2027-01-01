@@ -101,7 +101,8 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
     const angle = random() * Math.PI;
     const tone = Math.round(125 + random() * 82);
     const alpha = 0.2 + random() * 0.25;
-    wrapped((px, py) => {
+    wrapped(
+      (px, py) => {
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(angle);
@@ -114,7 +115,10 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-    }, x, y);
+      },
+      x,
+      y
+    );
   }
 
   // Сухие листья и небольшие растительные фрагменты.
