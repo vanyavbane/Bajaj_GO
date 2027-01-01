@@ -214,7 +214,10 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
 
   const crazyVisual = buildCrazyVisual(bounds, type === 'moto' || type === 'scooter');
   root.add(crazyVisual.root);
-  const contactShadow = createContactShadow(Math.max(1.25, bounds.halfWidth * 2.25), Math.max(2.2, bounds.halfLength * 2.1));
+  const contactShadow = createContactShadow(
+    Math.max(1.25, bounds.halfWidth * 2.25),
+    Math.max(2.2, bounds.halfLength * 2.1)
+  );
   contactShadow.userData.baseWidth = contactShadow.scale.x;
   contactShadow.userData.baseLength = contactShadow.scale.y;
   root.add(contactShadow);

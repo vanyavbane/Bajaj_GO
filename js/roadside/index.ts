@@ -182,7 +182,14 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
     if (lamp && intensity > 0) light.position.set(lamp.x, lamp.y, lamp.z);
     const glow = lampGlows[i];
     if (glow) {
-      if (lamp) setLampGlow(glow, lamp.x, Math.max(0.02, lamp.y - 6.0), lamp.z, nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62);
+      if (lamp)
+        setLampGlow(
+          glow,
+          lamp.x,
+          Math.max(0.02, lamp.y - 6.0),
+          lamp.z,
+          nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62
+        );
       else glow.visible = false;
     }
   });

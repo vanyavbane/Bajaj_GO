@@ -130,7 +130,14 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
         const edge = side < 0 ? sec.left : sec.right;
         const inner = edge - side * debrisWidth;
         const outer = edge - side * 0.025;
-        strips.add(`roadDebris${side}`, debris, above(road, s, Math.min(inner, outer), 0.024), above(road, s, Math.max(inner, outer), 0.024), false, 'world');
+        strips.add(
+          `roadDebris${side}`,
+          debris,
+          above(road, s, Math.min(inner, outer), 0.024),
+          above(road, s, Math.max(inner, outer), 0.024),
+          false,
+          'world'
+        );
       }
     }
     solidLines(strips, road, s, sec);
