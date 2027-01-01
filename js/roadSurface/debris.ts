@@ -40,6 +40,7 @@ export function createRoadDebrisMaterial(): THREE.MeshBasicMaterial {
     }
   };
 
+  // Частая пылевая фракция и немного более крупных песчинок.
   for (let i = 0; i < 520; i++) {
     const x = random() * size;
     const y = random() * size;
