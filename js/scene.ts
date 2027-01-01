@@ -283,19 +283,19 @@ export function initScene(): void {
     fallbackColor: 0xb5a184,
   });
   applyPbrMaps(G.M.dirt as THREE.MeshStandardMaterial, CITY_PBR.dirt, {
-    repeat: 3,
+    repeat: 1 / 6,
     normalScale: 0.5,
     anisotropy: cityAniso,
     fallbackColor: 0x806044,
   });
   applyPbrMaps(G.M.grass as THREE.MeshStandardMaterial, CITY_PBR.grass, {
-    repeat: 4,
+    repeat: 1 / 6,
     normalScale: 0.55,
     anisotropy: cityAniso,
     fallbackColor: 0x456b36,
   });
   applyPbrMaps(G.M.forestGround as THREE.MeshStandardMaterial, CITY_PBR.forestGround, {
-    repeat: 4,
+    repeat: 1 / 6,
     normalScale: 0.55,
     anisotropy: cityAniso,
     fallbackColor: 0x354b2b,
