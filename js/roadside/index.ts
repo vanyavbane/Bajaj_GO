@@ -23,6 +23,7 @@ import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../environment/sky
 import { AdManager } from '../ads/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { clearStructureDebris } from '../structures/destruction.js';
+import { createLampGlow, setLampGlow } from '../render/sceneAccents.js';
 
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
@@ -30,6 +31,7 @@ const SITE_VIEW_M = 600;
 const LAMP_VIEW_M = 95;
 
 let art: ReturnType<typeof buildRoadsideTextures>;
+const lampGlows: THREE.Mesh[] = [];
 
 export function initRoadside(): void {
   art = buildRoadsideTextures();
@@ -37,6 +39,12 @@ export function initRoadside(): void {
   buildRoadsideSlots(models, art.biomeSignTextures);
   initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
   initSignSites();
+  for (let i = 0; i < MAX_ACTIVE_LAMPS; i++) {
+    const glow = createLampGlow();
+    glow.visible = false;
+    G.scene.add(glow);
+    lampGlows.push(glow);
+  }
 }
 
 type Near<T> = T & { d: number };
@@ -172,6 +180,11 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
     const lamp = i < budget ? lamps[i] : undefined;
     light.intensity = lamp ? intensity : 0;
     if (lamp && intensity > 0) light.position.set(lamp.x, lamp.y, lamp.z);
+    const glow = lampGlows[i];
+    if (glow) {
+      if (lamp) setLampGlow(glow, lamp.x, Math.max(0.02, lamp.y - 6.0), lamp.z, nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62);
+      else glow.visible = false;
+    }
   });
 }
 

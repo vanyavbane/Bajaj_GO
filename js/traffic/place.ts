@@ -1,4 +1,5 @@
 /** Поза машины трафика: место на дороге, поворот, крен, кувырок и виляние после удара. */
+import * as THREE from 'three';
 import { worldMeters } from '../engine/ride/bike.js';
 import { crazyWobble } from '../engine/traffic/crazy.js';
 import { isTrafficMoto, stepMotoLean } from '../engine/traffic/moto.js';
@@ -7,6 +8,7 @@ import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.d.ts';
 import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
+import { updateContactShadow } from '../render/sceneAccents.js';
 
 /** Ставит модель на дорогу по состоянию машины. */
 export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number, nowMs = 0): void {
@@ -50,4 +52,6 @@ export function placeCar(car: TrafficCar, flow: 1 | -1, dt: number, nowMs = 0): 
     car.oncoming.roll + (leans ? car.motoLean : 0) + swayRoll
   );
   car.model.root.visible = true;
+  const shadow = car.model.root.getObjectByName('fake-contact-shadow');
+  if (shadow instanceof THREE.Mesh) updateContactShadow(shadow, car.oncoming.height + (car.rampHeight ?? 0));
 }

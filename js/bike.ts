@@ -22,6 +22,7 @@ import {
 import { buildCockpits } from './models/cockpit/index.js';
 import { getBikeTuningRecord, selectedBike } from './catalog.js';
 import { accentMat, initPlayerMaterials, tankMat } from './models/playerMaterials.js';
+import { createContactShadow } from './render/sceneAccents.js';
 
 export let yuraUnderGlowLight: THREE.PointLight;
 
@@ -39,6 +40,10 @@ export function initBike(): void {
    * ========================================================================= */
   G.bikeRoot = new THREE.Group();
   G.scene.add(G.bikeRoot);
+  const playerShadow = createContactShadow(1.75, 3.25);
+  playerShadow.userData.baseWidth = playerShadow.scale.x;
+  playerShadow.userData.baseLength = playerShadow.scale.y;
+  G.bikeRoot.add(playerShadow);
 
   initPlayerMaterials();
 

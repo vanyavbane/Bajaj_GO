@@ -27,6 +27,7 @@ import { buildBus } from './bus.js';
 import { buildMoto, type MotoExtras } from './moto.js';
 import { buildQashqai } from './qashqai.js';
 import { buildTrafficScooter } from './scooter.js';
+import { createContactShadow } from '../../render/sceneAccents.js';
 
 interface VehicleModel {
   root: THREE.Group;
@@ -213,6 +214,10 @@ export function createVehicleModel(rawType: string, colorHex: number, variant = 
 
   const crazyVisual = buildCrazyVisual(bounds, type === 'moto' || type === 'scooter');
   root.add(crazyVisual.root);
+  const contactShadow = createContactShadow(Math.max(1.25, bounds.halfWidth * 2.25), Math.max(2.2, bounds.halfLength * 2.1));
+  contactShadow.userData.baseWidth = contactShadow.scale.x;
+  contactShadow.userData.baseLength = contactShadow.scale.y;
+  root.add(contactShadow);
 
   const alertSprite = b(root, 0.9, 0.28, 0.12, alertMat, 0, bounds.roofHeight + 0.24, 0);
   alertSprite.visible = false;

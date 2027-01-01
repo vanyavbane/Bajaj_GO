@@ -145,7 +145,7 @@ export function syncCloudInstances(): void {
 export function initClouds(): void {
   const cloudGroup = new THREE.Group();
   G.scene.add(cloudGroup);
-  cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
   clouds = cloudLayer(34, cloudMat, (i) => {
     const layer = i % 3;
     return {
