@@ -103,18 +103,18 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
     const alpha = 0.2 + random() * 0.25;
     wrapped(
       (px, py) => {
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(angle);
-      ctx.fillStyle = `rgba(${tone},${tone - 3},${tone - 12},${alpha})`;
-      ctx.beginPath();
-      ctx.moveTo(-w, -h * 0.55);
-      ctx.lineTo(w * 0.72, -h);
-      ctx.lineTo(w, h * 0.45);
-      ctx.lineTo(-w * 0.55, h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.fillStyle = `rgba(${tone},${tone - 3},${tone - 12},${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(-w, -h * 0.55);
+        ctx.lineTo(w * 0.72, -h);
+        ctx.lineTo(w, h * 0.45);
+        ctx.lineTo(-w * 0.55, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       },
       x,
       y
@@ -131,12 +131,16 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
     const palette = random();
     const color = palette < 0.55 ? '126,112,69' : palette < 0.82 ? '91,111,65' : '151,91,54';
     const alpha = 0.25 + random() * 0.28;
-    wrapped((px, py) => {
-      ctx.fillStyle = `rgba(${color},${alpha})`;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rx, ry, angle, 0, Math.PI * 2);
-      ctx.fill();
-    }, x, y);
+    wrapped(
+      (px, py) => {
+        ctx.fillStyle = `rgba(${color},${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, angle, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      x,
+      y
+    );
   }
 
   // Редкие цветные обрывки упаковки — очень маленькие и приглушённые.
@@ -149,14 +153,18 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
     const angle = random() * Math.PI;
     const color = wrapperColors[Math.floor(random() * wrapperColors.length)]!;
     const alpha = 0.28 + random() * 0.18;
-    wrapped((px, py) => {
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(angle);
-      ctx.fillStyle = `rgba(${color},${alpha})`;
-      ctx.fillRect(-w, -h, w * 2, h * 2);
-      ctx.restore();
-    }, x, y);
+    wrapped(
+      (px, py) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.fillStyle = `rgba(${color},${alpha})`;
+        ctx.fillRect(-w, -h, w * 2, h * 2);
+        ctx.restore();
+      },
+      x,
+      y
+    );
   }
 
   return new THREE.MeshBasicMaterial({
