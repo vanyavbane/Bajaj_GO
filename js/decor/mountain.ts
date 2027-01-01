@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { makeRandom } from '../engine/random.js';
 import type { Steps } from '../engine/steps.js';
 import { box, cylinder } from '../geom.js';
-import { applyDiffuseMap, applyPbrMaps, CITY_PBR, MOUNTAIN_PBR } from '../render/pbrTextures.js';
+import { applyPbrMaps, MOUNTAIN_PBR } from '../render/pbrTextures.js';
 import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import {
@@ -23,6 +23,7 @@ import {
   type RoadPlace,
 } from './mountainGeo.js';
 import { hash01 } from './place.js';
+import { broadleafCanopyGeometry, coniferCrownGeometry, foliageClumpGeometry, shrubGeometry } from './vegetationGeometry.js';
 
 type PutFn = (
   kind: string,
@@ -57,8 +58,10 @@ export function initMountainDecor(): void {
   });
   const wallGeo = mountainMassifGeometry(119);
   const trunkGeo = cylinder(0.1, 0.16, 1, 6);
-  const crownGeo = new THREE.ConeGeometry(1, 1, 7);
-  const bushGeo = new THREE.IcosahedronGeometry(1, 0);
+  const crownGeo = coniferCrownGeometry();
+  const broadleafGeo = broadleafCanopyGeometry();
+  const bushGeo = shrubGeometry();
+  const lightBushGeo = foliageClumpGeometry();
   const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateX(Math.PI / 2);
   const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const darkRockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -76,11 +79,9 @@ export function initMountainDecor(): void {
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
   defineKind('mtn:broadTrunk', trunkGeo, lambert(0x5a4630), { castShadow: true, max: 400 });
-  const leafMat = lambert(0xffffff);
-  applyDiffuseMap(leafMat, CITY_PBR.forestGround.map, 2);
-  defineKind('mtn:broadCrown', bushGeo, leafMat, { castShadow: true, max: 600 });
-  defineKind('mtn:bush', bushGeo, leafMat, { max: 1200 });
-  defineKind('mtn:bushLight', bushGeo, leafMat, { max: 1400 });
+  defineKind('mtn:broadCrown', broadleafGeo, lambert(0x527b43), { castShadow: true, max: 600 });
+  defineKind('mtn:bush', bushGeo, lambert(0x3e713e), { max: 1200 });
+  defineKind('mtn:bushLight', lightBushGeo, lambert(0x6f934c), { max: 1400 });
   defineKind('mtn:grass', bushGeo, lambert(0x4a7a3a), { max: 1000 });
   defineKind('mtn:grassDry', bushGeo, lambert(0x9a9450), { max: 1000 });
   for (const [name, color] of CAR_BODIES) defineKind(name, carGeo, lambert(color), { max: 260 });
