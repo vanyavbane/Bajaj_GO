@@ -216,7 +216,7 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
       return;
     }
     const distanceFade = 1 - lamp.d / LAMP_HALO_VIEW_M;
-    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.10 + 0.22 * Math.max(0, distanceFade));
+    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.1 + 0.22 * Math.max(0, distanceFade));
     setLampHalo(halo, lamp.x, lamp.y, lamp.z, strength);
   });
 }
