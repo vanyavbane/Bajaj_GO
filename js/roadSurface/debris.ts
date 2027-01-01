@@ -143,11 +143,12 @@ export function createRoadLitterMaterial(): THREE.MeshBasicMaterial {
     const h = 1 + random() * 1.8;
     const angle = random() * Math.PI;
     const color = wrapperColors[Math.floor(random() * wrapperColors.length)]!;
+    const alpha = 0.28 + random() * 0.18;
     wrapped((px, py) => {
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(angle);
-      ctx.fillStyle = `rgba(${color},${0.28 + random() * 0.18})`;
+      ctx.fillStyle = `rgba(${color},${alpha})`;
       ctx.fillRect(-w, -h, w * 2, h * 2);
       ctx.restore();
     }, x, y);
