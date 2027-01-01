@@ -71,7 +71,7 @@ export function createLampGlow(): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
   mesh.name = 'fake-lamp-ground-glow';
   mesh.rotation.x = -Math.PI / 2;
-  mesh.scale.set(8.5, 11, 1);
+  mesh.scale.set(6, 8, 1);
   mesh.position.y = 0.018;
   mesh.renderOrder = 2;
   return mesh;
@@ -95,7 +95,7 @@ export function createLampHalo(): THREE.Sprite {
   });
   const sprite = new THREE.Sprite(material);
   sprite.name = 'fake-lamp-distance-halo';
-  sprite.scale.set(9, 9, 1);
+  sprite.scale.set(5.5, 5.5, 1);
   sprite.visible = false;
   return sprite;
 }

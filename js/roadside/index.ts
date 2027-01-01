@@ -29,6 +29,9 @@ import { createLampGlow, createLampHalo, setLampGlow, setLampHalo } from '../ren
 const SITE_VIEW_M = 600;
 /** Фонарь освещает дорогу, если его голова не дальше этого от байка. */
 const LAMP_VIEW_M = 95;
+/** Пятна на асфальте видны на той же дистанции, что и дальние ореолы фонарей. */
+const LAMP_GLOW_VIEW_M = 450;
+const MAX_VISIBLE_LAMP_GLOWS = 64;
 
 let art: ReturnType<typeof buildRoadsideTextures>;
 const lampGlows: THREE.Mesh[] = [];
@@ -43,7 +46,7 @@ export function initRoadside(): void {
   buildRoadsideSlots(models, art.biomeSignTextures);
   initCityDecor(models, [G.M.trunk, G.M.tree1, G.M.tree2]);
   initSignSites();
-  for (let i = 0; i < MAX_ACTIVE_LAMPS; i++) {
+  for (let i = 0; i < MAX_VISIBLE_LAMP_GLOWS; i++) {
     const glow = createLampGlow();
     glow.visible = false;
     G.scene.add(glow);
@@ -182,24 +185,30 @@ function seatPortal(slot: RoadsideSlot, po: Portal, site: PortalSite | null): vo
 /** Свет — у ближайших голов фонарей: сами фонари стоят в кусках дорог (js/decor/city.ts). */
 function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): void {
   const lamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_VIEW_M).sort((a, b) => a.d - b.d);
-  // Экспериментальный бюджет: до 50 одновременно активных источников.
+  // Реальные PointLight ограничены ближайшими фонарями; дальний свет — только спрайты.
   const budget = Math.min(MAX_ACTIVE_LAMPS, activeLampBudget);
   const intensity = nightGlowLevel > 0.04 ? 42 * (1 + 0.55 * weather.wet) * nightGlowLevel : 0;
   lampLights.forEach((light, i) => {
     const lamp = i < budget ? lamps[i] : undefined;
     light.intensity = lamp ? intensity : 0;
     if (lamp && intensity > 0) light.position.set(lamp.x, lamp.y, lamp.z);
-    const glow = lampGlows[i];
-    if (glow) {
-      if (lamp) {
-        setLampGlow(glow, lamp.groundX, lamp.groundY, lamp.groundZ, nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62);
-      } else glow.visible = false;
+  });
+
+  // Пятна света на асфальте: отдельный дешёвый пул, работающий до 450 м.
+  const visibleLamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_GLOW_VIEW_M).sort((a, b) => a.d - b.d);
+  lampGlows.forEach((glow, i) => {
+    const lamp = visibleLamps[i];
+    if (!lamp) {
+      glow.visible = false;
+      return;
     }
+    const distanceFade = 1 - lamp.d / LAMP_GLOW_VIEW_M;
+    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.08 + 0.34 * Math.max(0, distanceFade));
+    setLampGlow(glow, lamp.groundX, lamp.groundY, lamp.groundZ, strength);
   });
 
   // Все фонари в радиусе видимости получают дешёвый спрайтовый ореол.
   // Реальные PointLight остаются только у ближайших фонарей выше.
-  const visibleLamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_HALO_VIEW_M).sort((a, b) => a.d - b.d);
   lampHalos.forEach((halo, i) => {
     const lamp = visibleLamps[i];
     if (!lamp) {
@@ -207,7 +216,7 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
       return;
     }
     const distanceFade = 1 - lamp.d / LAMP_HALO_VIEW_M;
-    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.16 + 0.34 * Math.max(0, distanceFade));
+    const strength = nightGlowLevel * (1 + 0.45 * weather.wet) * (0.10 + 0.22 * Math.max(0, distanceFade));
     setLampHalo(halo, lamp.x, lamp.y, lamp.z, strength);
   });
 }
