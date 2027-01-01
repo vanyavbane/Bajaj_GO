@@ -16,6 +16,7 @@ import { playerInTunnel } from '../roads/roof.js';
 import { G } from '../state.js';
 import { defineKind } from './instanced.js';
 import { waterTexture } from './waterTexture.js';
+import { broadleafCanopyGeometry } from './vegetationGeometry.js';
 
 export const EMBANKMENT = biomeIndexOf('embankment');
 /** Река, дальний берег и мосты видны дальше остального декора. */
@@ -154,7 +155,7 @@ export function registerEmbankmentKinds(): void {
   defineKind('emb:benchLeg', unitBox, sharedMat, { color: 0x252a30, max: 360 });
   defineKind('emb:planter', unitBox, sharedMat, { color: 0x777a76, max: 120 });
   defineKind('emb:treeTrunk', cylinder(0.1, 0.16, 1, 6), sharedMat, { color: 0x554536, max: 120 });
-  defineKind('emb:treeCrown', new THREE.IcosahedronGeometry(1, 1), sharedMat, { color: 0x3f694b, max: 120 });
+  defineKind('emb:treeCrown', broadleafCanopyGeometry(), sharedMat, { color: 0x3f694b, max: 120 });
   defineKind('emb:quayBollard', cylinder(0.12, 0.16, 1, 8), sharedMat, { color: 0x292d32, max: 420 });
   defineKind('emb:lampPole', cylinder(0.09, 0.13, 1, 6), sharedMat, { color: 0x1c2026, castShadow: true, max: 1000 });
   defineKind('emb:lampArm', unitBox, sharedMat, { color: 0x1c2026, max: 1000 });
