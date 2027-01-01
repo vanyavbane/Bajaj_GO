@@ -70,7 +70,7 @@ export function initForestDecor(): void {
   defineKind('spruceTrunk', trunkGeo, mat({ color: 0x4b382a, flatShading: true }), { castShadow: true, max: 1500 });
   defineKind('spruceCone', coneGeo, mat({ color: 0x28593a, flatShading: true }), { castShadow: true, max: 4500 });
   defineKind('pineTrunk', trunkGeo, mat({ color: 0x5a4632, flatShading: true }), { castShadow: true, max: 1500 });
-  defineKind('pineCrown', crownGeo, mat({ color: 0x2f6b3a, flatShading: true }), { castShadow: true, max: 3000 });
+  defineKind('pineCrown', coneGeo, mat({ color: 0x2f6b3a, flatShading: true }), { castShadow: true, max: 3000 });
   defineKind('bushTall', shrubGeo, mat({ color: 0x356b3d, flatShading: true }), { max: 3500 });
   defineKind('bushLow', lowFoliageGeo, mat({ color: 0x427b43, flatShading: true }), { max: 3500 });
 
