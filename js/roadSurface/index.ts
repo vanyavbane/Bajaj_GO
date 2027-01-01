@@ -21,6 +21,7 @@ import { chunkMats, wetAsphalt } from './materials.js';
 import { initChunks } from './chunks.js';
 import { initCrossings } from './crossings.js';
 import { initGore } from './gore.js';
+import { createRoadDebrisMaterial } from './debris.js';
 
 type Step = (playerS: number) => void;
 type ChunkStep = (playerS: number, now: number) => void;
@@ -44,6 +45,7 @@ export function initRoadSurface(): void {
   rampMat.polygonOffsetFactor = 1;
   rampMat.polygonOffsetUnits = 1;
   chunkMats.ramp = rampMat;
+  chunkMats.debris = createRoadDebrisMaterial();
   const guardMat = G.M.chrome.clone();
   guardMat.side = THREE.DoubleSide;
   chunkMats.guard = guardMat;

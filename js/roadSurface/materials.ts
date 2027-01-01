@@ -17,7 +17,10 @@ export const chunkMats: {
   /** Асфальт съезда лежит под асфальтом шоссе: где они касаются, шоссе главнее. */
   ramp: THREE.Material | null;
   guard: THREE.Material | null;
+  /** Полупрозрачная процедурная пыль и песок у кромки асфальта. */
+  debris: THREE.Material | null;
 } = {
   ramp: null,
   guard: null,
+  debris: null,
 };
