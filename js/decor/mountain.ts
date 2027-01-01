@@ -23,7 +23,12 @@ import {
   type RoadPlace,
 } from './mountainGeo.js';
 import { hash01 } from './place.js';
-import { broadleafCanopyGeometry, coniferCrownGeometry, foliageClumpGeometry, shrubGeometry } from './vegetationGeometry.js';
+import {
+  broadleafCanopyGeometry,
+  coniferCrownGeometry,
+  foliageClumpGeometry,
+  shrubGeometry,
+} from './vegetationGeometry.js';
 
 type PutFn = (
   kind: string,
