@@ -105,9 +105,3 @@ export function setLampHalo(sprite: THREE.Sprite, x: number, y: number, z: numbe
   (sprite.material as THREE.SpriteMaterial).opacity = Math.max(0, Math.min(0.42, strength));
   sprite.visible = strength > 0.005;
 }
-
-export function vehicleRoughnessTexture(): THREE.CanvasTexture {
-  const texture = radialTexture('vehicle-roughness', 'rgba(150,150,150,1)', 'rgba(205,205,205,1)');
-  texture.colorSpace = THREE.NoColorSpace;
-  return texture;
-}

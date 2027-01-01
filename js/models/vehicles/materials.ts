@@ -6,7 +6,6 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { glowTex } from '../../scene.js';
-import { vehicleRoughnessTexture } from '../../render/sceneAccents.js';
 
 export let trafficGlowMat: THREE.SpriteMaterial;
 
@@ -70,9 +69,8 @@ export function paint(color: number): THREE.MeshStandardMaterial {
     mat = new THREE.MeshStandardMaterial({
       color,
       roughness: 0.42,
-      roughnessMap: vehicleRoughnessTexture(),
-      metalness: 0.22,
-      envMapIntensity: 1.2,
+      metalness: 0.2,
+      envMapIntensity: 0.95,
     });
     paints.set(color, mat);
   }
