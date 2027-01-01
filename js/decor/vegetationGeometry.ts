@@ -18,12 +18,6 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
   return merged;
 }
 
-function leafLobe(scale: [number, number, number]): THREE.BufferGeometry {
-  const geometry = new THREE.IcosahedronGeometry(1, 1);
-  geometry.scale(scale[0], scale[1], scale[2]);
-  return geometry;
-}
-
 /** Объёмная широколиственная крона из нескольких естественно перекрывающихся ярусов. */
 export function broadleafCanopyGeometry(): THREE.BufferGeometry {
   const sphere = new THREE.IcosahedronGeometry(1, 1);
