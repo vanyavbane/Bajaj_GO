@@ -60,10 +60,12 @@ let decorsBuilt = 0;
  * Лёгкий список координат голов фонарей. Считается при создании дорожного куска,
  * отдельно от тяжёлой сборки домов/деревьев/склеенных мешей декора.
  */
-function buildLampPoints(road: Road, from: number, to: number): THREE.Vector3[] {
+type LampPoint = { x: number; y: number; z: number; groundX: number; groundY: number; groundZ: number };
+
+function buildLampPoints(road: Road, from: number, to: number): LampPoint[] {
   const rp = roadPlace(road);
   const marker = new THREE.Object3D();
-  const points: THREE.Vector3[] = [];
+  const points: LampPoint[] = [];
   for (let k = Math.ceil(from / ROADSIDE_STEP_M); k * ROADSIDE_STEP_M < to; k++) {
     const s = k * ROADSIDE_STEP_M;
     const infra = Math.max(rp.city(s), rp.mkad(s));
@@ -76,8 +78,7 @@ function buildLampPoints(road: Road, from: number, to: number): THREE.Vector3[] 
       const head = marker.localToWorld(new THREE.Vector3(-side * 1.45, 6.05, 0));
       // Проекция пятна света на полотно: точка смещена от опоры внутрь дороги.
       const ground = marker.localToWorld(new THREE.Vector3(-side * 4.5, 0.035, 0));
-      Object.assign(head, { ground });
-      points.push(head);
+      points.push({ x: head.x, y: head.y, z: head.z, groundX: ground.x, groundY: ground.y, groundZ: ground.z });
     }
   }
   return points;
@@ -93,7 +94,7 @@ class Chunk {
   private readonly box;
   private readonly center;
   /** Координаты голов фонарей доступны до завершения полной сборки декора. */
-  readonly lampPoints: THREE.Vector3[];
+  readonly lampPoints: LampPoint[];
 
   constructor(
     readonly road: Road,

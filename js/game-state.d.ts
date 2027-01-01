@@ -250,7 +250,15 @@ export interface RoadChunksApi {
   group: THREE.Group;
   /** Сколько кусков и декора ещё ждут сборки. */
   queue: { readonly pending: number };
-  lampsNear: (x: number, z: number, r: number) => Array<{ x: number; y: number; z: number; d: number }>;
+  lampsNear: (x: number, z: number, r: number) => Array<{
+    x: number;
+    y: number;
+    z: number;
+    d: number;
+    groundX: number;
+    groundY: number;
+    groundZ: number;
+  }>;
   sitesNear: (x: number, z: number, r: number) => Array<DecorSite & { d: number }>;
 }
 
