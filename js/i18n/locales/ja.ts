@@ -458,7 +458,6 @@ export const ja: Dict = {
   garageBuyCounter: '購入 {a}/{b}',
   garageInstallHint: 'ガレージで取り付ける',
   garageBoughtCounter: '「{name}」購入: {a}/{b}',
-  garageInstalledCount: '装着: {n}',
   garageBuyNote: '購入数を集める',
   garageTuningNote: 'チューニング休憩所で購入し、ガレージで取り付けます。',
   wearFilter: 'エアフィルター',

@@ -453,7 +453,6 @@ export const he: Dict = {
   garageBuyCounter: 'נקנה {a}/{b}',
   garageInstallHint: 'התקן במוסך',
   garageBoughtCounter: '«{name}» נקנה: {a}/{b}',
-  garageInstalledCount: 'מותקן: {n}',
   garageBuyNote: 'אסוף רכישות',
   garageTuningNote: 'קנה שדרוגים בעצירת השדרוג והתקן אותם במוסך.',
   wearFilter: 'מסנן אוויר',

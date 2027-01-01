@@ -16,8 +16,8 @@ import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import {
   canInstallUpgrade,
   getBikeEffectiveStats,
-  getUpgradeInstalledCount,
   getUpgradePurchased,
+  hasUpgradeInstalled,
   installUpgrade,
   selectedBike,
 } from '../catalog.js';
@@ -161,29 +161,35 @@ function TuningTabView({ bikeId, redraw }: { bikeId: string; redraw: () => void 
       <div className="flex flex-col gap-2">
         {tuningCatalog.map((upg) => {
           const purchased = getUpgradePurchased(bikeId, upg.id);
-          const installed = getUpgradeInstalledCount(bikeId, upg.id);
+          const installed = hasUpgradeInstalled(bikeId, upg.id);
           const ready = canInstallUpgrade(bikeId, upg);
-          const stashLoot = !ready ? getBestStashLootForUpgrade(bikeId, upg.id) : null;
+          const stashLoot = !installed && !ready ? getBestStashLootForUpgrade(bikeId, upg.id) : null;
           const hint = stashLoot
             ? `${t(upg.desc)} · ${t('garageTuningStashHint', { item: t(stashLoot.nameKey), n: getLootCount(stashLoot.id) })}`
             : t(upg.desc);
 
           return (
-            <Card key={upg.id} className={cn('flex flex-col gap-2.5 p-3.5', installed > 0 && 'border-ok/35')}>
+            <Card key={upg.id} className={cn('flex flex-col gap-2.5 p-3.5', installed && 'border-ok/35')}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-foreground">{t(upg.name)}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {t('garageBuyCounter', { a: purchased, b: upg.neededCount })}
-                  </div>
+                  {!installed ? (
+                    <div className="text-xs text-muted-foreground">
+                      {t('garageBuyCounter', { a: purchased, b: upg.neededCount })}
+                    </div>
+                  ) : null}
                 </div>
-                <Badge variant={installed > 0 ? 'good' : 'default'}>
-                  {installed > 0 ? t('garageInstalledCount', { n: installed }) : t('garageBuyNote')}
+                <Badge variant={installed || ready ? 'good' : 'default'}>
+                  {installed ? t('stopInstalled') : ready ? t('garageInstallReady') : t('garageBuyNote')}
                 </Badge>
               </div>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{hint}</p>
               <div>
-                {ready ? (
+                {installed ? (
+                  <Button size="sm" variant="secondary" disabled>
+                    {t('stopInstalled')}
+                  </Button>
+                ) : ready ? (
                   <Button
                     size="sm"
                     variant="default"

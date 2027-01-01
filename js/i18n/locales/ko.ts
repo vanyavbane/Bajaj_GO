@@ -458,7 +458,6 @@ export const ko: Dict = {
   garageBuyCounter: '구매 {a}/{b}',
   garageInstallHint: '차고에서 장착',
   garageBoughtCounter: '«{name}» 구매: {a}/{b}',
-  garageInstalledCount: '장착: {n}',
   garageBuyNote: '구매 횟수 모으기',
   garageTuningNote: '튜닝 정류장에서 구매하고 차고에서 장착하세요.',
   wearFilter: '에어 필터',

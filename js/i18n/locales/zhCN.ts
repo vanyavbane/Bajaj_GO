@@ -452,7 +452,6 @@ export const zhCN: Dict = {
   garageBuyCounter: '已购买 {a}/{b}',
   garageInstallHint: '在车库安装',
   garageBoughtCounter: '「{name}」已购买：{a}/{b}',
-  garageInstalledCount: '已安装：{n}',
   garageBuyNote: '累积购买次数',
   garageTuningNote: '在改装停靠点购买，在车库安装。',
   wearFilter: '空气滤芯',

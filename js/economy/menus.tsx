@@ -156,17 +156,23 @@ function renderStopTuning(message = '', tone: 'ok' | 'err' = 'ok'): void {
                         {upgradeEffect(upg)} · {rubles(price)}
                       </div>
                     </div>
-                    <Badge variant={ready || installed ? 'good' : 'default'}>
-                      {ready
-                        ? t('garageInstallReady')
-                        : installed
-                          ? t('stopInstalled')
+                    <Badge variant={installed || ready ? 'good' : 'default'}>
+                      {installed
+                        ? t('stopInstalled')
+                        : ready
+                          ? t('garageInstallReady')
                           : t('garageBuyCounter', { a: purchased, b: upg.neededCount })}
                     </Badge>
                   </div>
-                  <p className="m-0 text-xs text-muted-foreground">{ready ? t('garageInstallHint') : t(upg.desc)}</p>
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {!installed && ready ? t('garageInstallHint') : t(upg.desc)}
+                  </p>
                   <div>
-                    {freeTokens > 0 ? (
+                    {installed ? (
+                      <Button size="sm" variant="secondary" disabled>
+                        {t('stopInstalled')}
+                      </Button>
+                    ) : freeTokens > 0 ? (
                       <Button
                         size="sm"
                         variant="default"

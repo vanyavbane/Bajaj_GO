@@ -456,7 +456,6 @@ export const de: Dict = {
   garageBuyCounter: 'Gekauft {a}/{b}',
   garageInstallHint: 'Einbau in der Garage',
   garageBoughtCounter: '„{name}“ gekauft: {a}/{b}',
-  garageInstalledCount: 'Verbaut: {n}',
   garageBuyNote: 'Käufe sammeln',
   garageTuningNote: 'Upgrades an der Tuning-Ausfahrt kaufen und in der Garage einbauen.',
   wearFilter: 'Luftfilter',

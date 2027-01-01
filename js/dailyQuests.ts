@@ -5,7 +5,7 @@
  * js/engine/economy/dailyQuests.ts. Здесь — кэшированное состояние в памяти,
  * снятие дельт из G с реальным троттлингом записи (≤1 раз/с) и выплаты.
  * ========================================================================= */
-import { getUpgradeInstalledCount, selectedBike } from './catalog.js';
+import { hasUpgradeInstalled, selectedBike } from './catalog.js';
 import { tuningCatalog } from './catalogData.js';
 import {
   DAILY_QUEST_REWARDS,
@@ -197,7 +197,7 @@ export function updateDailyQuestProgress(forceSave = false): void {
     if (G.roads.embankmentWeight(G.playerS) > 0) add('embankment', deltaKm);
 
     const bike = selectedBike();
-    if (bike && tuningCatalog.some((upg) => getUpgradeInstalledCount(bike.id, upg.id) > 0)) {
+    if (bike && tuningCatalog.some((upg) => hasUpgradeInstalled(bike.id, upg.id))) {
       add('tuning_exp', deltaKm);
     }
 

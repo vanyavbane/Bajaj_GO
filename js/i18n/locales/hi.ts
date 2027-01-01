@@ -453,7 +453,6 @@ export const hi: Dict = {
   garageBuyCounter: 'खरीदा {a}/{b}',
   garageInstallHint: 'गैराज में लगाएँ',
   garageBoughtCounter: '«{name}» खरीदा: {a}/{b}',
-  garageInstalledCount: 'लगा हुआ: {n}',
   garageBuyNote: 'खरीदारी जमा करें',
   garageTuningNote: 'ट्यूनिंग स्टॉप पर खरीदें और गैराज में लगाएँ।',
   wearFilter: 'एयर फ़िल्टर',

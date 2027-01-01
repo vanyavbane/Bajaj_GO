@@ -10,7 +10,7 @@ import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { cn } from '@/ui/lib/cn.js';
 import { playSfx } from '../audio/sfx.js';
-import { canInstallUpgrade, getUpgradePurchased, selectedBike } from '../catalog.js';
+import { canInstallUpgrade, getUpgradePurchased, hasUpgradeInstalled, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import {
   applyLootToUpgrade,
@@ -74,13 +74,17 @@ function StashEntryCard({ entry, matchesBike, ctx }: { entry: StashEntry; matche
   const { item, count } = entry;
   const bike = selectedBike();
   const rareUpg = item.upgradeId ? tuningCatalog.find((u) => u.id === item.upgradeId) : undefined;
+  const rareInstalled = rareUpg != null && hasUpgradeInstalled(bike.id, rareUpg.id);
   const canDirectApply =
     matchesBike &&
     item.tier === 'rare' &&
     rareUpg != null &&
+    !rareInstalled &&
     getUpgradePurchased(bike.id, rareUpg.id) < rareUpg.neededCount;
+  const hasOpenUpgrade = tuningCatalog.some((u) => !hasUpgradeInstalled(bike.id, u.id));
   const canOpenTuning =
-    matchesBike && (item.tier === 'family' || (rareUpg != null && canInstallUpgrade(bike.id, rareUpg)));
+    matchesBike &&
+    ((item.tier === 'family' && hasOpenUpgrade) || (rareUpg != null && canInstallUpgrade(bike.id, rareUpg)));
 
   return (
     <Card className={cn('flex flex-col gap-3 p-3.5', item.tier === 'rare' && 'border-ok/40 bg-ok/5')}>

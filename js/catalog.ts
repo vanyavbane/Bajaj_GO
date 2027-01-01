@@ -48,16 +48,12 @@ export function getUpgradePurchased(bikeId: string, upgId: string): number {
   return getBikeTuningRecord(bikeId).purchased[upgId] ?? 0;
 }
 
-export function getUpgradeInstalledCount(bikeId: string, upgId: string): number {
-  return getBikeTuningRecord(bikeId).installed[upgId] ?? 0;
-}
-
 export function hasUpgradeInstalled(bikeId: string, upgId: string): boolean {
-  return getUpgradeInstalledCount(bikeId, upgId) > 0;
+  return (getBikeTuningRecord(bikeId).installed[upgId] ?? 0) > 0;
 }
 
 export function canInstallUpgrade(bikeId: string, upg: TuningUpgrade): boolean {
-  return getUpgradePurchased(bikeId, upg.id) >= upg.neededCount;
+  return !hasUpgradeInstalled(bikeId, upg.id) && getUpgradePurchased(bikeId, upg.id) >= upg.neededCount;
 }
 
 /** Покупка одной единицы улучшения в магазине: списывает цену за 1 покупку и двигает счётчик. */
@@ -66,6 +62,7 @@ export function purchaseUpgrade(
   upg: TuningUpgrade,
   consumeFreeToken?: () => boolean
 ): { ok: true; free?: boolean } | { ok: false; missing: number } {
+  if (hasUpgradeInstalled(bike.id, upg.id)) return { ok: false, missing: 0 };
   const rec = getBikeTuningRecord(bike.id);
   if ((rec.purchased[upg.id] ?? 0) >= upg.neededCount) return { ok: false, missing: 0 };
   const free = consumeFreeToken?.() ?? false;
@@ -81,7 +78,7 @@ export function purchaseUpgrade(
 
 /** Добавляет прогресс к счётчику покупок улучшения (например, из найденных на трассе запчастей). */
 export function addUpgradeProgress(bike: BikeStats, upg: TuningUpgrade, amount: number): boolean {
-  if (!(amount > 0)) return false;
+  if (!(amount > 0) || hasUpgradeInstalled(bike.id, upg.id)) return false;
   const rec = getBikeTuningRecord(bike.id);
   const cur = rec.purchased[upg.id] ?? 0;
   if (cur >= upg.neededCount) return false;
@@ -90,12 +87,13 @@ export function addUpgradeProgress(bike: BikeStats, upg: TuningUpgrade, amount: 
   return true;
 }
 
-/** Установка улучшения в гараже: расходует все накопленные покупки и сбрасывает счётчик. */
+/** Установка улучшения в гараже: расходует накопленные покупки и ставит деталь один раз на мотоцикл. */
 export function installUpgrade(bike: BikeStats, upg: TuningUpgrade): { ok: boolean } {
+  if (hasUpgradeInstalled(bike.id, upg.id)) return { ok: false };
   const rec = getBikeTuningRecord(bike.id);
   if ((rec.purchased[upg.id] ?? 0) < upg.neededCount) return { ok: false };
   delete rec.purchased[upg.id];
-  rec.installed[upg.id] = (rec.installed[upg.id] ?? 0) + 1;
+  rec.installed[upg.id] = 1;
   saveGarage();
   return { ok: true };
 }
