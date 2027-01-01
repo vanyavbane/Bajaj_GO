@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-type Part = { geometry: THREE.BufferGeometry; position?: [number, number, number]; scale?: [number, number, number]; rotationY?: number };
+type Part = {
+  geometry: THREE.BufferGeometry;
+  position?: [number, number, number];
+  scale?: [number, number, number];
+  rotationY?: number;
+};
 
 function mergeParts(parts: Part[]): THREE.BufferGeometry {
   const transformed = parts.map(({ geometry, position = [0, 0, 0], scale = [1, 1, 1], rotationY = 0 }) => {
