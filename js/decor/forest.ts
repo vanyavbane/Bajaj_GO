@@ -16,7 +16,12 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
-import { broadleafCanopyGeometry, coniferCrownGeometry, foliageClumpGeometry, shrubGeometry } from './vegetationGeometry.js';
+import {
+  broadleafCanopyGeometry,
+  coniferCrownGeometry,
+  foliageClumpGeometry,
+  shrubGeometry,
+} from './vegetationGeometry.js';
 
 const FOREST_CFG = {
   FOREST_TREE_DENSITY: 0.72, // деревьев на метр дороги с каждой стороны
