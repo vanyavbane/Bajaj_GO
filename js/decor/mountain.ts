@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { makeRandom } from '../engine/random.js';
 import type { Steps } from '../engine/steps.js';
 import { box, cylinder } from '../geom.js';
-import { applyPbrMaps, MOUNTAIN_PBR } from '../render/pbrTextures.js';
+import { applyDiffuseMap, applyPbrMaps, CITY_PBR, MOUNTAIN_PBR } from '../render/pbrTextures.js';
 import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import {
@@ -85,7 +85,9 @@ export function initMountainDecor(): void {
   defineKind('mtn:pineCrown', crownGeo, lambert(0x2f6b3a), { castShadow: true, max: 1400 });
   defineKind('mtn:pineCrownDark', crownGeo, lambert(0x24512f), { castShadow: true, max: 1400 });
   defineKind('mtn:broadTrunk', trunkGeo, lambert(0x5a4630), { castShadow: true, max: 400 });
-  defineKind('mtn:broadCrown', broadleafGeo, lambert(0x527b43), { castShadow: true, max: 600 });
+  const broadLeafMat = lambert(0xffffff);
+  applyDiffuseMap(broadLeafMat, CITY_PBR.forestGround.map, 2);
+  defineKind('mtn:broadCrown', broadleafGeo, broadLeafMat, { castShadow: true, max: 600 });
   defineKind('mtn:bush', bushGeo, lambert(0x3e713e), { max: 1200 });
   defineKind('mtn:bushLight', lightBushGeo, lambert(0x6f934c), { max: 1400 });
   defineKind('mtn:grass', grassGeo, lambert(0x4a7a3a), { max: 1000 });
