@@ -202,8 +202,7 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
             nightGlowLevel * (1 + 0.45 * weather.wet) * 0.62
           );
         else glow.visible = false;
-      }
-      else glow.visible = false;
+      } else glow.visible = false;
     }
   });
 
