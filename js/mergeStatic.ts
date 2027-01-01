@@ -17,7 +17,7 @@ import { type Steps, finish } from './engine/steps.js';
 import { livePaint, paintSlot, paintSlots } from './render/livePaint.js';
 import { type PaintZones, STANDARD_LOOKS, paintVertices, paletteLook, paletteMaterial } from './render/palette.js';
 
-const ATTRS = ['position', 'normal', 'uv', 'color'] as const;
+const ATTRS = ['position', 'normal', 'uv', 'color', 'paintSlot'] as const;
 
 const _m = new THREE.Matrix4();
 
