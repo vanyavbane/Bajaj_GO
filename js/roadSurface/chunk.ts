@@ -126,10 +126,7 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     // Два варианта одного лёгкого roadside overlay: природная крошка или городской мусор.
     // Город, МКАД и набережная считаются урбанизированными; переход переключается
     // на доминирующий биом, как и геометрия полос движения.
-    const urbanWeight = Math.max(
-      cityWeightOf(mix),
-      mixWeight(mix, MKAD), mixWeight(mix, EMBANKMENT)
-    );
+    const urbanWeight = Math.max(cityWeightOf(mix), mixWeight(mix, MKAD), mixWeight(mix, EMBANKMENT));
     const isUrban = urbanWeight >= 0.5;
     const debris = isUrban ? chunkMats.litter : chunkMats.debris;
     if (debris) {
