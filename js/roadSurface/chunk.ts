@@ -103,8 +103,8 @@ function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge):
     mixWeight(mix, FIELD) > 0.55 ? G.M.dirt : mixWeight(mix, FOREST) > 0.55 ? G.M.forestGround : G.M.grass;
   const lay = (key: string, inner: typeof lip, outer: typeof lip) =>
     side < 0
-      ? strips.add(key + side, groundMat, outer, inner, true)
-      : strips.add(key + side, groundMat, inner, outer, true);
+      ? strips.add(key + side, groundMat, outer, inner, true, 'world')
+      : strips.add(key + side, groundMat, inner, outer, true, 'world');
   lay('slopeNear', lip, berm);
   lay('slopeFar', berm, far);
 }
@@ -128,8 +128,7 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     // на доминирующий биом, как и геометрия полос движения.
     const urbanWeight = Math.max(
       cityWeightOf(mix),
-      mixWeight(mix, MKAD),
-      mixWeight(mix, EMBANKMENT)
+      mixWeight(mix, MKAD), mixWeight(mix, EMBANKMENT)
     );
     const isUrban = urbanWeight >= 0.5;
     const debris = isUrban ? chunkMats.litter : chunkMats.debris;
