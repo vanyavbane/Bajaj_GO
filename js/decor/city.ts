@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { HOUSES_PRESENT } from '../engine/world/decor.js';
 import { ROADSIDE_STEP_M } from '../engine/world/overpass.js';
 import { decorBuilders } from './builders.js';
+import { broadleafCanopyGeometry } from './vegetationGeometry.js';
 
 const VARIANTS = 24;
 const HOUSE_WANT_M = 12;
@@ -65,20 +66,19 @@ export function initCityDecor(models: CityModels, treeMats: THREE.Material[]): v
     tree.add(stem);
 
     // Несколько перекрывающихся гранёных крон вместо двух кубов.
-    const crowns = [
-      { x: 0, y: 3.45, z: 0, r: 1.55, mat: crown1 },
-      { x: -0.82, y: 3.85, z: 0.18, r: 1.08, mat: crown2 },
-      { x: 0.78, y: 4.05, z: -0.12, r: 1.12, mat: crown1 },
-      { x: 0.05, y: 4.95, z: 0.08, r: 0.98, mat: crown2 },
-    ];
-    for (const crown of crowns) {
-      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(crown.r, 0), crown.mat);
-      mesh.position.set(crown.x, crown.y, crown.z);
-      mesh.scale.set(1, 1.12, 1);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      tree.add(mesh);
-    }
+    const canopy = broadleafCanopyGeometry();
+    const lower = new THREE.Mesh(canopy, crown1);
+    lower.position.set(0, 4.0, 0);
+    lower.scale.set(2.15, 2.25, 2.1);
+    lower.castShadow = true;
+    lower.receiveShadow = true;
+    tree.add(lower);
+    const upper = new THREE.Mesh(canopy, crown2);
+    upper.position.set(0.08, 5.25, -0.06);
+    upper.scale.set(1.45, 1.5, 1.42);
+    upper.castShadow = true;
+    upper.receiveShadow = true;
+    tree.add(upper);
 
     // Короткие ветви читаются под нижним ярусом кроны.
     for (const side of [-1, 1]) {
