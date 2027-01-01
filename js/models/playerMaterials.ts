@@ -7,6 +7,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { G } from '../state.js';
+import { vehicleRoughnessTexture } from '../render/sceneAccents.js';
 
 export let tankMat: THREE.MeshStandardMaterial;
 export let accentMat: THREE.MeshStandardMaterial;
@@ -18,7 +19,7 @@ export let dashTex: THREE.CanvasTexture;
 
 export function initPlayerMaterials(): void {
   if (tankMat) return;
-  tankMat = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.4 });
+  tankMat = new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.4, roughnessMap: vehicleRoughnessTexture(), metalness: 0.28, envMapIntensity: 1.4 });
   accentMat = new THREE.MeshStandardMaterial({ color: 0xd9363e, roughness: 0.32, metalness: 0.35 });
   tailLightBrakeMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1.4 });
 
