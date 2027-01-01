@@ -83,6 +83,30 @@ export function setLampGlow(mesh: THREE.Mesh, x: number, y: number, z: number, s
   mesh.visible = strength > 0.01;
 }
 
+export function createLampHalo(): THREE.Sprite {
+  const material = new THREE.SpriteMaterial({
+    map: radialTexture('lamp-halo', 'rgba(255,220,165,0.72)', 'rgba(255,155,70,0.24)'),
+    color: 0xffc477,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.name = 'fake-lamp-distance-halo';
+  sprite.scale.set(9, 9, 1);
+  sprite.visible = false;
+  return sprite;
+}
+
+export function setLampHalo(sprite: THREE.Sprite, x: number, y: number, z: number, strength: number): void {
+  sprite.position.set(x, y, z);
+  (sprite.material as THREE.SpriteMaterial).opacity = Math.max(0, Math.min(0.42, strength));
+  sprite.visible = strength > 0.005;
+}
+
+
 export function vehicleRoughnessTexture(): THREE.CanvasTexture {
   const texture = radialTexture('vehicle-roughness', 'rgba(150,150,150,1)', 'rgba(205,205,205,1)');
   texture.colorSpace = THREE.NoColorSpace;

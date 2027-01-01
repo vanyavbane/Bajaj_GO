@@ -23,7 +23,7 @@ import { lampLights, MAX_ACTIVE_LAMPS, nightGlowLevel } from '../environment/sky
 import { AdManager } from '../ads/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { clearStructureDebris } from '../structures/destruction.js';
-import { createLampGlow, setLampGlow } from '../render/sceneAccents.js';
+import { createLampGlow, createLampHalo, setLampGlow, setLampHalo } from '../render/sceneAccents.js';
 
 /** Щиты и порталы ищут точки не дальше этого. */
 const SITE_VIEW_M = 600;
@@ -32,6 +32,10 @@ const LAMP_VIEW_M = 95;
 
 let art: ReturnType<typeof buildRoadsideTextures>;
 const lampGlows: THREE.Mesh[] = [];
+/** Декоративные ореолы у всех видимых фонарей; это спрайты, не источники света. */
+const MAX_VISIBLE_LAMP_HALOS = 64;
+const LAMP_HALO_VIEW_M = 450;
+const lampHalos: THREE.Sprite[] = [];
 
 export function initRoadside(): void {
   art = buildRoadsideTextures();
@@ -44,6 +48,11 @@ export function initRoadside(): void {
     glow.visible = false;
     G.scene.add(glow);
     lampGlows.push(glow);
+  }
+  for (let i = 0; i < MAX_VISIBLE_LAMP_HALOS; i++) {
+    const halo = createLampHalo();
+    G.scene.add(halo);
+    lampHalos.push(halo);
   }
 }
 
@@ -192,6 +201,23 @@ function lightNearestLamps(focusX: number, focusZ: number, _focusS: number): voi
         );
       else glow.visible = false;
     }
+  });
+
+  // Все фонари в радиусе видимости получают дешёвый спрайтовый ореол.
+  // Реальные PointLight остаются только у ближайших фонарей выше.
+  const visibleLamps = G.roadChunks.lampsNear(focusX, focusZ, LAMP_HALO_VIEW_M).sort((a, b) => a.d - b.d);
+  lampHalos.forEach((halo, i) => {
+    const lamp = visibleLamps[i];
+    if (!lamp) {
+      halo.visible = false;
+      return;
+    }
+    const distanceFade = 1 - lamp.d / LAMP_HALO_VIEW_M;
+    const strength =
+      nightGlowLevel *
+      (1 + 0.45 * weather.wet) *
+      (0.16 + 0.34 * Math.max(0, distanceFade));
+    setLampHalo(halo, lamp.x, lamp.y, lamp.z, strength);
   });
 }
 
