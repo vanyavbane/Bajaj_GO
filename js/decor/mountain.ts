@@ -62,6 +62,7 @@ export function initMountainDecor(): void {
   const broadleafGeo = broadleafCanopyGeometry();
   const bushGeo = shrubGeometry();
   const lightBushGeo = foliageClumpGeometry();
+  const grassGeo = new THREE.IcosahedronGeometry(1, 0);
   const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateX(Math.PI / 2);
   const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const darkRockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -82,8 +83,8 @@ export function initMountainDecor(): void {
   defineKind('mtn:broadCrown', broadleafGeo, lambert(0x527b43), { castShadow: true, max: 600 });
   defineKind('mtn:bush', bushGeo, lambert(0x3e713e), { max: 1200 });
   defineKind('mtn:bushLight', lightBushGeo, lambert(0x6f934c), { max: 1400 });
-  defineKind('mtn:grass', bushGeo, lambert(0x4a7a3a), { max: 1000 });
-  defineKind('mtn:grassDry', bushGeo, lambert(0x9a9450), { max: 1000 });
+  defineKind('mtn:grass', grassGeo, lambert(0x4a7a3a), { max: 1000 });
+  defineKind('mtn:grassDry', grassGeo, lambert(0x9a9450), { max: 1000 });
   for (const [name, color] of CAR_BODIES) defineKind(name, carGeo, lambert(color), { max: 260 });
   defineKind('mtn:carGlass', carGeo, lambert(0x2a3a4a), { max: 420 });
   defineKind('mtn:carWheel', wheelGeo, lambert(0x14151a), { max: 1680 });
