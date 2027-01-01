@@ -680,6 +680,7 @@ export const de: Dict = {
   sayHitTrash: 'Igitt, was ist das?!|Du Schwein!|Frisch gewaschen!',
   sayClose: 'Wo willst du hin?!|He, vorsichtig!|Kauf dir Spiegel!|Unsterblich, oder was?|Rollerfahrer!',
   sayBeam: 'Ja, ich seh dich ja!|Blink dich selbst an!|Schon gut, fahr',
+  sayHorn: 'Wen hupst du da an, Kollege?|Wen hupst du an?!|Hör auf zu hupen!|Ruhig, ich fahr ja schon!',
   sayCall:
     "He, heiße Bestellung!|Schnapp's im Fahren, Bruder!|Das Essen wird kalt, gib Gas!|Fertig! Fang die Tüte!|Kurier, schnell abholen!|Frisch und heiß, fang!|Nicht anhalten, zugreifen!|Bestellung brennt, komm!",
   sayGrab:

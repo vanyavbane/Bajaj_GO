@@ -679,6 +679,7 @@ export const en: Dict = {
   sayHitTrash: "Ew, what's that?!|Pig!|I just washed it!",
   sayClose: "Where are you going?!|Hey, careful!|Buy some mirrors!|Think you're immortal?|Scooter boy!",
   sayBeam: 'I see you, I see you!|Flash yourself!|Alright, go ahead',
+  sayHorn: 'Who are you honking at, pal?|Who are you honking at?!|Quit honking!|Relax, I am moving!',
   sayCall:
     "Hey, hot order!|Grab it on the go, bro!|Food's getting cold, hurry!|Ready! Catch the bag!|Courier, pick it up!|Fresh and hot, catch!|Don't stop, just grab!|Order's on fire, come on!",
   sayGrab:

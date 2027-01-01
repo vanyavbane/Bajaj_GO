@@ -19,6 +19,7 @@ import {
   isPumpKey,
 } from '../shortcuts.js';
 import { G } from '../state.js';
+import { reactToHorn } from '../traffic/speech.js';
 import { startGame } from '../ui/run.js';
 import { goBack } from '../ui/screen.js';
 import { hold, release, releaseKind } from './held.js';
@@ -45,6 +46,7 @@ function runCommand(e: KeyboardEvent, driving: boolean): boolean {
   }
   if (driving && isHornKey(e)) {
     setHorn(true);
+    if (!e.repeat) reactToHorn();
     return true;
   }
   if (driving && isLookBackKey(e)) {

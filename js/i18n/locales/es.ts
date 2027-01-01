@@ -681,6 +681,7 @@ export const es: Dict = {
   sayHitTrash: '¡Puaj, qué es esto!|¡Cerdo!|¡Lo acabo de lavar!',
   sayClose: '¿¡Adónde vas!?|¡Eh, cuidado!|¡Cómprate espejos!|¿Eres inmortal?|¡Patinetero!',
   sayBeam: '¡Que ya te veo!|¡Hazte luces a ti mismo!|Vale, pasa, pasa',
+  sayHorn: '¿A quién le pitas, tío?|¿¡A quién le pitas?!|¡Deja de pitar!|¡Tranquilo, ya voy!',
   sayCall:
     '¡Eh, pedido caliente!|¡Agárralo al vuelo, hermano!|¡Se enfría, dale gas!|¡Listo! ¡Atrapa la bolsa!|¡Repartidor, recógelo ya!|¡Recién hecho, toma!|¡Sin parar, agárralo!|¡El pedido quema, ven!',
   sayGrab:
