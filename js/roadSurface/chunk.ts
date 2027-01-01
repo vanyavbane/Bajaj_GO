@@ -46,6 +46,7 @@ const EMBANKMENT = biomeIndexOf('embankment');
 const FIELD = biomeIndexOf('field');
 const FOREST = biomeIndexOf('forest');
 const MOUNTAIN = biomeIndexOf('mountain');
+const MKAD = biomeIndexOf('mkad');
 
 /** Одна сторона дороги в одном ряду. */
 interface Verge {
@@ -97,7 +98,6 @@ function verge(strips: Strips, { road, s, side, edge, mix, flat, free }: Verge):
     point.y += terrainDisplacement(point.x, point.z, amplitude) * terrainMask(lat, slope);
     return point;
   });
-  // На полях — открытый грунт, в лесу — лесная подстилка, в остальных биомах — трава.
   const groundMat =
     mixWeight(mix, FIELD) > 0.55 ? G.M.dirt : mixWeight(mix, FOREST) > 0.55 ? G.M.forestGround : G.M.grass;
   const lay = (key: string, inner: typeof lip, outer: typeof lip) =>
@@ -122,8 +122,15 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     const sec = road.section(s);
     const mix = road.biome(s);
     strips.add('asphalt', asphalt, road.embed(s, sec.left), road.embed(s, sec.right), true, 'world');
-    // Пыль и песок — узкими полосами у обеих кромок, без отдельных Mesh на каждую песчинку.
-    const debris = chunkMats.debris;
+    // Два варианта одного лёгкого roadside overlay: природная крошка или городской мусор.
+    // Город, МКАД и набережная считаются урбанизированными; переход переключается
+    // на доминирующий биом, как и геометрия полос движения.
+    const urbanWeight = Math.max(
+      cityWeightOf(mix),
+      mixWeight(mix, MKAD),
+      mixWeight(mix, EMBANKMENT)
+    );
+    const debris = urbanWeight >= 0.5 ? chunkMats.litter : chunkMats.debris;
     if (debris) {
       const debrisWidth = Math.min(1.05, Math.max(0.55, (sec.right - sec.left) * 0.11));
       for (const side of [-1, 1] as const) {
