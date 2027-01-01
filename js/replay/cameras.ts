@@ -7,6 +7,9 @@
  * в ДТП летят за отцепленным райдером, а не остаются у байка.
  * ========================================================================= */
 import { createFpvCubeState, type FpvCameraPose, type FpvFocusAnchor, stepFpvCube } from '../engine/replay/fpvCube.js';
+import { bikeCockpitGroup } from '../models/cockpit/bikes.js';
+import { quteCockpitGroup } from '../models/cockpit/qute.js';
+import { selectedBike } from '../catalog.js';
 import { riderSeat } from '../models/motorcycle/index.js';
 import { getRenderFocus } from '../render/focus.js';
 import { G } from '../state.js';
@@ -50,6 +53,15 @@ function setCockpitRiderHidden(hide: boolean): void {
     riderSeat.visible = cockpitHidRider;
     cockpitHidRider = null;
   }
+}
+
+/** В реплее кокпит не включается общей синхронизацией вида: там принудительно ставится внешний вид.
+ * Поэтому управляем его видимостью отдельно, не меняя состояние обычного заезда.
+ */
+function setReplayCockpitVisible(visible: boolean): void {
+  const isQute = selectedBike().id.startsWith('qute');
+  bikeCockpitGroup.visible = visible && !isQute;
+  quteCockpitGroup.visible = visible && isQute;
 }
 
 function applyFov(modeDefault: number, profile: ReplayCameraProfile): void {
@@ -171,7 +183,12 @@ export function updateReplayCamera(dt: number, profile: ReplayCameraProfile = {}
   if (profile.distance !== undefined && !distanceTouched) {
     distance = clampDist(profile.distance);
   }
-  if (mode !== 'cockpit') setCockpitRiderHidden(false);
+  if (mode !== 'cockpit') {
+    setCockpitRiderHidden(false);
+    setReplayCockpitVisible(false);
+  } else {
+    setReplayCockpitVisible(true);
+  }
   switch (mode) {
     case 'cockpit':
       updateCockpit(profile);
@@ -201,8 +218,12 @@ export function getReplayCameraMode(): ReplayCameraMode {
 
 export function setReplayCameraMode(next: ReplayCameraMode): void {
   if (mode === 'fpv' && next !== 'fpv') unbindFpvInput();
-  if (mode === 'cockpit' && next !== 'cockpit') setCockpitRiderHidden(false);
+  if (mode === 'cockpit' && next !== 'cockpit') {
+    setCockpitRiderHidden(false);
+    setReplayCockpitVisible(false);
+  }
   mode = next;
+  setReplayCockpitVisible(next === 'cockpit');
   if (next === 'fpv') {
     bindFpvInput();
     fpvState.init = false;
@@ -230,6 +251,7 @@ export { setFpvStickInputs };
 export function resetReplayCameras(): void {
   resetFpvInput();
   setCockpitRiderHidden(false);
+  setReplayCockpitVisible(false);
   mode = 'third';
   distance = DEFAULT_DISTANCE;
   distanceTouched = false;
