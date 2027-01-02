@@ -10,7 +10,7 @@ import type { Road } from '../engine/road/road.js';
 import { pocketWidthAtS, type PocketProfile } from '../engine/road/pocketProfile.js';
 import { freeBeyond } from '../roads/space.js';
 
-export interface RoadPocket extends PocketProfile {
+interface RoadPocket extends PocketProfile {
   side: -1 | 1;
 }
 
