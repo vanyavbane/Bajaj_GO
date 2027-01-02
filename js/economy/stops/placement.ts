@@ -10,6 +10,7 @@ import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
 import { outerLane } from '../../engine/road/lanes.js';
 import { signShift } from '../../engine/world/overpass.js';
 import { G } from '../../state.js';
+import { pocketCenterLat, setRoadPocket } from '../../roadSurface/pockets.js';
 import {
   EXIT_MAX_GAP,
   EXIT_MIN_GAP,
@@ -65,8 +66,13 @@ export function seatStop(e: ExitStop, odo: number): boolean {
     updateExitSign(e);
   }
   const zoneOdo = odo - EXIT_ZONE_OFFSET;
+  // Карман принадлежит этой остановке и строится на той же дороге, что и POI.
+  // Сторона остановок — правая; профиль регистрируется до следующей сборки чанка.
+  setRoadPocket(e, at.road, at.s, 1);
+  const zoneAt = G.roads.locate(zoneOdo);
+  const markerLat = zoneAt.road === at.road ? pocketCenterLat(at.road, zoneAt.s, 1) : stopLane(zoneOdo);
   e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, 1) + 3.1);
-  e.zoneAnchor = G.roads.anchorAt(zoneOdo, stopLane(zoneOdo));
+  e.zoneAnchor = G.roads.anchorAt(zoneOdo, markerLat);
   e.markerLat = e.zoneAnchor.lat;
   e.pendingS = null;
   e.s = odo;
