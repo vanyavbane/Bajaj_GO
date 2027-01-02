@@ -18,6 +18,7 @@ import { placeOnNetwork } from '../road.js';
 import { clear } from '../roads/space.js';
 import { G } from '../state.js';
 import { chunkMats } from './materials.js';
+import { pocketWidthAt } from './pockets.js';
 import { above, type Strips } from './ribbon.js';
 
 type Side = -1 | 1;
@@ -46,7 +47,7 @@ function weightAt(road: Road, s: number, side: Side): number {
 export function guardAt(road: Road, s: number, side: Side): { lat: number; weight: number } | null {
   const ramp = road.kind === 'ramp';
   const weight = weightAt(road, s, side);
-  if (weight <= DRESS_MIN_WEIGHT) return null;
+  if (weight <= DRESS_MIN_WEIGHT || pocketWidthAt(road, s, side) > 0.05) return null;
   const sec = road.section(s);
   const edge = side < 0 ? sec.left : sec.right;
   const lat = guardLat(edge, side);

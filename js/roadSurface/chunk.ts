@@ -38,6 +38,7 @@ import { brokenLines, solidLines } from './lines.js';
 import { chunkMats } from './materials.js';
 import { above, Strips } from './ribbon.js';
 import { terrainDisplacement, terrainMask } from './displacement.js';
+import { pocketWidthAt } from './pockets.js';
 
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
@@ -123,6 +124,29 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     const sec = road.section(s);
     const mix = road.biome(s);
     strips.add('asphalt', asphalt, road.embed(s, sec.left), road.embed(s, sec.right), true, 'world');
+    // Короткое расширение обочины: это тот же асфальт, но вне сечения полос движения.
+    const pocketLeft = pocketWidthAt(road, s, -1);
+    const pocketRight = pocketWidthAt(road, s, 1);
+    if (pocketLeft > 0.001) {
+      strips.add(
+        'pocketAsphalt',
+        asphalt,
+        road.embed(s, sec.left - pocketLeft),
+        road.embed(s, sec.left),
+        true,
+        'world'
+      );
+    }
+    if (pocketRight > 0.001) {
+      strips.add(
+        'pocketAsphalt',
+        asphalt,
+        road.embed(s, sec.right),
+        road.embed(s, sec.right + pocketRight),
+        true,
+        'world'
+      );
+    }
     // Два варианта одного лёгкого roadside overlay: природная крошка или городской мусор.
     // Город, МКАД и набережная считаются урбанизированными; переход переключается
     // на доминирующий биом, как и геометрия полос движения.
@@ -132,7 +156,8 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     if (debris) {
       const debrisWidth = Math.min(1.05, Math.max(0.55, (sec.right - sec.left) * 0.11));
       for (const side of [-1, 1] as const) {
-        const edge = side < 0 ? sec.left : sec.right;
+        const pocket = pocketWidthAt(road, s, side);
+        const edge = (side < 0 ? sec.left : sec.right) + side * pocket;
         const inner = edge - side * debrisWidth;
         const outer = edge - side * 0.025;
         strips.add(

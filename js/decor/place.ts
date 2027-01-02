@@ -21,6 +21,7 @@ import { placeOnNetwork } from '../road.js';
 import { FREE_OPEN_M, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
 import { terrainDisplacement, terrainMask } from '../roadSurface/displacement.js';
+import { pocketWidthAt } from '../roadSurface/pockets.js';
 
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
@@ -62,7 +63,10 @@ export function roadPlace(road: Road) {
   };
   const edge = (s: number, side: number) => {
     const sec = road.section(s);
-    return side < 0 ? sec.left : sec.right;
+    const sign = side < 0 ? -1 : 1;
+    const base = sign < 0 ? sec.left : sec.right;
+    // Декор, фонари и профиль грунта считаются от внешней кромки кармана.
+    return base + sign * pocketWidthAt(road, s, sign);
   };
   const clearAt = (s: number, lat: number, margin: number): boolean => {
     const p = road.embed(s, lat);
