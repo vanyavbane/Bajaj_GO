@@ -3,7 +3,7 @@ import type { Road } from '../engine/road/road.js';
 import { pocketWidthAtS, type PocketProfile } from '../engine/road/pocketProfile.js';
 
 type Side = -1 | 1;
-interface RoadPocket extends PocketProfile { side: Side; owner: object; }
+interface RoadPocket extends PocketProfile { side: Side; }
 const ENTRY_M = 10;
 const EXIT_M = 12;
 const MIN_LENGTH_M = 44;
@@ -32,7 +32,6 @@ export function setRoadPocket(owner: object, road: Road, center: number, side: S
   }
   const length = MIN_LENGTH_M + hash01(center + (side < 0 ? 7919 : 0)) * LENGTH_RANGE_M;
   const pocket: RoadPocket = {
-    owner,
     start: center - length * 0.5,
     end: center + length * 0.5,
     width: WIDTH_M,
@@ -47,17 +46,6 @@ export function setRoadPocket(owner: object, road: Road, center: number, side: S
   }
   list.set(owner, pocket);
   ownerRoad.set(owner, road);
-  revision++;
-}
-
-/** Удаляет привязку, если остановка больше не использует карман. */
-export function clearRoadPocket(owner: object): void {
-  const road = ownerRoad.get(owner);
-  if (!road) return;
-  const list = byRoad.get(road);
-  list?.delete(owner);
-  if (list?.size === 0) byRoad.delete(road);
-  ownerRoad.delete(owner);
   revision++;
 }
 
