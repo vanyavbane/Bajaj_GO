@@ -175,7 +175,8 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     const flat = G.roads.net.inJunction(road, s, JUNCTION_FLAT_M);
     const onBridge = road.overpassAt(s, SPAN_MARGIN_M) != null || road.bridgeWeight(s) > 0;
     for (const side of [-1, 1] as const) {
-      const edge = side < 0 ? sec.left : sec.right;
+      const pocket = pocketWidthAt(road, s, side);
+      const edge = (side < 0 ? sec.left : sec.right) + side * pocket;
       const free = flat ? freeBeyond(road, s, side, edge) : Infinity;
       const here: Verge = { road, s, side, edge, mix, flat, free };
       sidewalk(strips, here);
