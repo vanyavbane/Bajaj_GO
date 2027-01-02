@@ -17,8 +17,8 @@ interface RoadPocket extends PocketProfile {
 const CELL_M = 550;
 /** Независимый разброс центров ±75 м даёт интервалы 400–700 м. */
 const CENTER_JITTER_M = 75;
-const ENTRY_M = 5;
-const EXIT_M = 6;
+const ENTRY_M = 10;
+const EXIT_M = 12;
 const JUNCTION_CLEAR_M = 100;
 const CURVATURE_MAX = 1 / 160;
 const EDGE_CLEARANCE_M = 1.25;
@@ -76,7 +76,7 @@ function pocketsFor(road: Road): RoadPocket[] {
       const b = Math.round(pose.z * 2);
       const jitter = (hash01(a, b, 0x51f3) - 0.5) * CENTER_JITTER_M * 2;
       const center = base + jitter;
-      const length = 22 + hash01(a, b, 0x51f4) * 8;
+      const length = 44 + hash01(a, b, 0x51f4) * 16;
       const width = 3.25 + hash01(a, b, 0x51f5) * 0.25;
       const pocket: RoadPocket = {
         start: center - length * 0.5,
