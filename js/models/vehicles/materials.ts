@@ -9,6 +9,7 @@ import { glowTex } from '../../scene.js';
 import { vehicleRoughnessTexture } from '../../render/sceneAccents.js';
 
 export let trafficGlowMat: THREE.SpriteMaterial;
+export let trafficTailGlowMat: THREE.SpriteMaterial;
 
 export interface VehicleBounds {
   halfWidth: number;
@@ -78,6 +79,15 @@ export function paint(color: number): THREE.MeshStandardMaterial {
   }
   return mat;
 }
+
+export const trafficTailGlowMat = new THREE.SpriteMaterial({
+  map: glowTex,
+  color: 0xff1028,
+  transparent: true,
+  opacity: 0.02,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
 
 export const headMat = new THREE.MeshStandardMaterial({
   color: 0xfff8e1,
