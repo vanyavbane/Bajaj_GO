@@ -12,6 +12,7 @@ import { mergeStatic } from '../../mergeStatic.js';
 import { G } from '../../state.js';
 import { EXIT_COUNT, EXIT_META, type ExitType, isHospitalExit, isRestaurantExit } from '../catalog.js';
 import { buildRestaurant, dressRestaurant, type Restaurant } from './restaurant.js';
+import { buildServiceFacilities, dressServiceFacilities, type ServiceFacilities } from './facilities.js';
 import { stopTextures } from './textures.js';
 
 export interface ExitStop {
@@ -21,8 +22,10 @@ export interface ExitStop {
   zoneMat: THREE.MeshBasicMaterial;
   iconSprite: THREE.Sprite;
   labelSprite: THREE.Sprite;
-  /** Здание стоит у каждой остановки, но видно только у ресторанов. */
+  /** Ресторанная модель с работником; видна только у ресторанных остановок. */
   restaurant: Restaurant;
+  /** Отдельные модели АЗС, СТО и тюнинга; одновременно видна только одна. */
+  facilities: ServiceFacilities;
   s: number;
   type: ExitType;
   used: boolean;
@@ -143,12 +146,14 @@ function createExitObject() {
 
   const restaurant = buildRestaurant(signMat);
   group.add(restaurant.root);
+  const facilities = buildServiceFacilities();
+  group.add(facilities.root);
 
   const markerParts = createExitMarker();
   // Показывает placement.ts, когда съезд встаёт на трассу.
   group.visible = false;
   G.scene.add(group);
-  return { group, signMat, restaurant, ...markerParts };
+  return { group, signMat, restaurant, facilities, ...markerParts };
 }
 
 export function updateExitSign(exit: ExitStop): void {
@@ -176,6 +181,8 @@ export function updateExitSign(exit: ExitStop): void {
   exit.labelSprite.material.needsUpdate = true;
 
   dressRestaurant(exit.restaurant, isFood ? color : null);
+  const serviceType = !isFood && !isHospitalExit(exit.type) ? exit.type : null;
+  dressServiceFacilities(exit.facilities, serviceType);
 }
 
 /** Пул остановок до EXIT_COUNT. Модели создаются один раз и переиспользуются. */
