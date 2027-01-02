@@ -230,10 +230,13 @@ function* piecesOf(road: Road): Generator<Span & { key: string }> {
 
 /** Состояние сети, от которого зависят подписи кусков. */
 function networkState(): string {
-  return `${roadPocketRevision()}|` + G.roads.net
-    .all()
-    .map((road) => `${road.id}:${road.from}:${road.to}:${road.junctions.length}`)
-    .join('|');
+  return (
+    `${roadPocketRevision()}|` +
+    G.roads.net
+      .all()
+      .map((road) => `${road.id}:${road.from}:${road.to}:${road.junctions.length}`)
+      .join('|')
+  );
 }
 let signedFor = '';
 
