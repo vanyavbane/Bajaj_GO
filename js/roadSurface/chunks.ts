@@ -118,7 +118,13 @@ class Chunk {
   }
 
   sign(): void {
-    const parts: (string | number)[] = [slabAt(this.road, Math.max(this.from, this.road.from))?.links ?? 0];
+    // POI-карманы меняют асфальт и полосу декора даже без изменения дорожных узлов.
+    // Версия профилей обязана входить в подпись, иначе уже собранные деревья/дома
+    // останутся на старых местах и визуально перекроют новый съезд.
+    const parts: (string | number)[] = [
+      roadPocketRevision(),
+      slabAt(this.road, Math.max(this.from, this.road.from))?.links ?? 0,
+    ];
     for (const other of G.roads.net.all()) {
       if (other === this.road) continue;
       const beside = slabsNear(other, this.box, NEIGHBOR_M);
