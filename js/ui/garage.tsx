@@ -49,10 +49,11 @@ import { renderBikeCustomization } from './customizeBike.js';
 import { StashTabView } from './garageStash.js';
 import { renderQuests } from './quests.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
+import { GarageBikeDetailsCard, GarageBikesList, garageBikeAction, resolveGaragePreviewBike } from './shop.js';
 
-type GarageTab = 'repair' | 'tuning' | 'stash' | 'customize';
+type GarageTab = 'bikes' | 'repair' | 'tuning' | 'stash' | 'customize';
 
-let activeTab: GarageTab = 'repair';
+let activeTab: GarageTab = 'bikes';
 let message = '';
 
 function WearIcon({ part }: { part: WearPart }) {
@@ -240,16 +241,15 @@ function TuningTabView({ bikeId, redraw }: { bikeId: string; redraw: () => void 
 export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): void {
   const bike = selectedBike();
   const isWalker = isWalkerBike(bike);
-  activeTab = isWalker ? 'stash' : tab;
+  activeTab = isWalker && tab !== 'bikes' && tab !== 'stash' ? 'bikes' : tab;
   const eff = getBikeEffectiveStats(bike.id);
-  setPreviewBike(bike.id);
   const redraw = () => renderGarage(onBack, activeTab);
   const leave = () => {
     message = '';
     onBack();
   };
 
-  if (!isWalker && tab === 'customize') {
+  if (!isWalker && activeTab === 'customize') {
     renderBikeCustomization(
       () => {
         activeTab = 'repair';
@@ -267,14 +267,22 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
 
   registerScreenRedraw(redraw);
 
+  const previewInfo = activeTab === 'bikes' ? resolveGaragePreviewBike() : null;
+  const stageBike = previewInfo ? previewInfo.bike : bike;
+  const stageEff = previewInfo ? getBikeEffectiveStats(stageBike.id) : eff;
+  setPreviewBike(stageBike.id);
+  const footer = previewInfo ? garageBikeAction(previewInfo.bike, previewInfo.reason, redraw) : null;
+
   const quests = getDailyQuestsState();
   const questsDone = quests.quests.filter((q) => q.completed).length;
   const lootTotal = getLootTotal();
 
   showReactPage('garage', {
-    title: t('garageTitle'),
+    title: t('shopTitle'),
     onBack: leave,
     pad: false,
+    note: footer?.status ?? undefined,
+    actions: footer?.action ?? undefined,
     aside: (
       <>
         <Button
@@ -307,6 +315,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
             className="flex min-h-0 flex-1 flex-col"
           >
             <TabsList>
+              <TabsTrigger value="bikes">{t('shopBikesAria')}</TabsTrigger>
               {!isWalker ? <TabsTrigger value="repair">{t('garageRepair')}</TabsTrigger> : null}
               {!isWalker ? <TabsTrigger value="tuning">{t('garageTuning')}</TabsTrigger> : null}
               <TabsTrigger value="stash">
@@ -316,6 +325,11 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
             </TabsList>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <TabsContent value="bikes">
+                {previewInfo ? (
+                  <GarageBikesList bikes={previewInfo.bikes} bike={previewInfo.bike} redraw={redraw} />
+                ) : null}
+              </TabsContent>
               <TabsContent value="repair">
                 <RepairTabView redraw={redraw} />
               </TabsContent>
@@ -342,24 +356,38 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
           </Tabs>
         </Card>
 
-        <Card data-morph="garage-stage" className="relative flex min-h-[260px] flex-col overflow-hidden bg-card/50 p-0">
-          <div
-            id="shop-preview"
-            role="img"
-            aria-label={t('shopPreviewAria', { name: bikeName(bike) })}
-            className="h-full w-full"
-          />
-          <Badge
-            variant="default"
-            data-morph="garage-note"
-            className="pointer-events-none absolute right-3 bottom-3 bg-background/80 backdrop-blur-md"
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+          <Card
+            data-morph="garage-stage"
+            className="relative flex min-h-[240px] flex-1 flex-col overflow-hidden bg-card/50 p-0"
           >
-            {bikeName(bike)} · {eff.maxSpeed} {t('hudSpeedUnit')}
-          </Badge>
-        </Card>
+            <div
+              id="shop-preview"
+              role="img"
+              aria-label={t('shopPreviewAria', { name: bikeName(stageBike) })}
+              className="h-full w-full"
+            />
+            <Badge
+              variant="default"
+              data-morph="garage-note"
+              className="pointer-events-none absolute right-3 bottom-3 bg-background/80 backdrop-blur-md"
+            >
+              {bikeName(stageBike)} · {stageEff.maxSpeed} {t('hudSpeedUnit')}
+            </Badge>
+          </Card>
+
+          {previewInfo ? (
+            <GarageBikeDetailsCard
+              bike={previewInfo.bike}
+              owned={previewInfo.owned}
+              reason={previewInfo.reason}
+              redraw={redraw}
+            />
+          ) : null}
+        </div>
       </div>
     ),
   });
 
-  openShopPreview(bike.id);
+  openShopPreview(stageBike.id);
 }

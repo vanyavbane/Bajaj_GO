@@ -36,9 +36,9 @@ import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
 import { renderChangelog } from './changelogScreen.js';
 import { renderCredits } from './creditsScreen.js';
+import { renderGarage } from './garage.js';
 import { renderQuests } from './quests.js';
 import { renderSeasonPass } from './seasonPassScreen.js';
-import { renderShop } from './shop.js';
 
 function toggleFullscreen(): void {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -346,7 +346,7 @@ export function HubBikeCard({
           className="h-9 shrink-0 gap-1.5 rounded-lg px-2.5 sm:size-8 sm:px-0"
           title={t('changeBike')}
           aria-label={t('changeBike')}
-          onClick={() => renderShop(onReturn)}
+          onClick={() => renderGarage(onReturn, 'bikes')}
         >
           <ArrowLeftRight className="size-3.5" />
           <span className="text-xs font-medium sm:hidden">{t('changeBike')}</span>

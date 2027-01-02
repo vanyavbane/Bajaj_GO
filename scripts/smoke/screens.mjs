@@ -19,7 +19,7 @@ export default async function screens(t) {
   step('экраны: Escape из меню');
   B.renderMainMenu();
   const pages = [
-    ['#mm-change-bike', 'shop'],
+    ['#mm-change-bike', 'garage'],
     ['#mm-outfit', 'outfit'],
     ['#mm-achievements', 'achievements'],
     ['[data-smoke="season-pass"]', 'seasonPass'],
