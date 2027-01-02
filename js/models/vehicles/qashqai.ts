@@ -285,10 +285,12 @@ function addRearLights(parent: THREE.Object3D, hw: number, y: number, z: number)
     const x = side * (hw * 0.62);
     b(parent, 0.46, 0.18, 0.08, dark, x, y, z + 0.01);
     b(parent, 0.06, 0.18, 0.18, dark, side * (hw - 0.03), y, z + 0.09);
-    b(parent, 0.36, 0.12, 0.05, tailMat, x, y + 0.01, z - 0.02);
-    b(parent, 0.05, 0.12, 0.12, tailMat, side * (hw - 0.04), y + 0.01, z + 0.1);
-    b(parent, 0.1, 0.08, 0.02, reverseMat, x - side * 0.08, y - 0.01, z - 0.04);
-    b(parent, 0.08, 0.08, 0.02, amberMat, x + side * 0.1, y - 0.01, z - 0.04);
+    // Красная линза должна лежать СНАРУЖИ чёрной подложки по оси Z:
+    // раньше она была утоплена за подложку, поэтому сзади оставались чёрные «дыры».
+    b(parent, 0.36, 0.12, 0.05, tailMat, x, y + 0.01, z + 0.06);
+    b(parent, 0.05, 0.12, 0.12, tailMat, side * (hw - 0.04), y + 0.01, z + 0.14);
+    b(parent, 0.1, 0.08, 0.02, reverseMat, x - side * 0.08, y - 0.01, z + 0.09);
+    b(parent, 0.08, 0.08, 0.02, amberMat, x + side * 0.1, y - 0.01, z + 0.09);
   }
 }
 
