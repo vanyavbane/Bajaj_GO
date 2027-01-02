@@ -10,7 +10,7 @@ import { EXIT_ZONE_LENGTH, EXIT_ZONE_WIDTH } from '../../engine/ride/rules.js';
 import type { RoadAnchor } from '../../game-state.d.ts';
 import { mergeStatic } from '../../mergeStatic.js';
 import { G } from '../../state.js';
-import { EXIT_COUNT, EXIT_META, type ExitType, isHospitalExit, isRestaurantExit } from '../catalog.js';
+import { EXIT_COUNT, EXIT_META, type ExitType, type ServiceExitType, isHospitalExit, isRestaurantExit } from '../catalog.js';
 import { buildRestaurant, dressRestaurant, type Restaurant } from './restaurant.js';
 import { buildServiceFacilities, dressServiceFacilities, type ServiceFacilities } from './facilities.js';
 import { stopTextures } from './textures.js';
@@ -181,7 +181,8 @@ export function updateExitSign(exit: ExitStop): void {
   exit.labelSprite.material.needsUpdate = true;
 
   dressRestaurant(exit.restaurant, isFood ? color : null);
-  const serviceType = !isFood && !isHospitalExit(exit.type) ? exit.type : null;
+  const serviceType: ServiceExitType | null =
+    exit.type === 'fuel' || exit.type === 'sto' || exit.type === 'tuning' ? exit.type : null;
   dressServiceFacilities(exit.facilities, serviceType);
 }
 
