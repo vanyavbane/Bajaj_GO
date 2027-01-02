@@ -28,7 +28,7 @@ import { boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
 import { BuildQueue, type Buildable } from './buildQueue.js';
 import { buildChunk } from './chunk.js';
-import { invalidatePocketCache } from './pockets.js';
+import { roadPocketRevision } from './pockets.js';
 import { disposeGroup } from './dispose.js';
 
 const CHUNK_M = 100;
@@ -230,7 +230,7 @@ function* piecesOf(road: Road): Generator<Span & { key: string }> {
 
 /** Состояние сети, от которого зависят подписи кусков. */
 function networkState(): string {
-  return G.roads.net
+  return `${roadPocketRevision()}|` + G.roads.net
     .all()
     .map((road) => `${road.id}:${road.from}:${road.to}:${road.junctions.length}`)
     .join('|');
@@ -240,7 +240,6 @@ let signedFor = '';
 /** Держит в `chunks` ровно те куски, что ближе VIEW_M, с дальностью и подписью. */
 function gatherChunks(here: { x: number; z: number }, now: number): void {
   const state = networkState();
-  if (state !== signedFor) invalidatePocketCache();
   const seen = new Set<string>();
   for (const road of G.roads.net.all()) {
     for (const piece of piecesOf(road)) {
