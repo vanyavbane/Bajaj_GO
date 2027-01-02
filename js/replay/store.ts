@@ -10,6 +10,7 @@
  *   тихо деградирует без падений игры; при QuotaExceeded пробует удалить
  *   самый старый реплей и повторить запись.
  * ========================================================================= */
+import { createStoreSignal } from '../engine/store.js';
 import type { ReplayRun } from './types.js';
 
 const DB_NAME = 'bajajGO_replays';
@@ -40,17 +41,16 @@ interface StoredReplayRow {
   run: ReplayRun;
 }
 
+export const replayStoreSignal = createStoreSignal();
+
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 let cachedMeta: SavedReplayMeta[] = [];
-const listeners = new Set<() => void>();
 
 function notify(): void {
-  for (const fn of listeners) {
-    try {
-      fn();
-    } catch {
-      // Слушатель UI не должен ломать запись в хранилище.
-    }
+  try {
+    replayStoreSignal.notify();
+  } catch {
+    // Слушатель UI не должен ломать запись в хранилище.
   }
 }
 
@@ -127,8 +127,7 @@ export function initReplayStore(): void {
 
 /** Подписка на обновление списка сохранённых реплеев (меню, экран реплея). */
 export function onReplayStoreChange(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+  return replayStoreSignal.subscribe(fn);
 }
 
 /** Синхронный доступ к кэшированному списку метаданных (от новых к старым). */

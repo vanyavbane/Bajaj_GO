@@ -14,6 +14,7 @@ import {
   achievementsSummary,
 } from './engine/progress/achievements.js';
 import { emptyStats, type PlayerStats, PlayerStatsSave } from './engine/save/schemas.js';
+import { createStoreSignal } from './engine/store.js';
 import { BIOMES } from './engine/world/biomes.js';
 import { ACHIEVEMENT_KEYS } from './i18n/achievementKeys.js';
 import { t } from './i18n/index.js';
@@ -23,6 +24,8 @@ import { onAchievementUnlock } from './ui/toast.js';
 
 const STATS_KEY = 'bajajGO_playerStats';
 
+export const playerStatsSignal = createStoreSignal();
+
 /** Счётчики. Менять — через track и trackMax: они следят за достижениями. */
 export let playerStats: PlayerStats = emptyStats();
 
@@ -31,8 +34,6 @@ const levels = new Map<AchievementId, number>();
 
 /** Взятый уровень достижения, 0 — закрыто. */
 export const levelOf = (id: AchievementId): number => levels.get(id) ?? 0;
-
-export const openAchievements = (): number => ACHIEVEMENTS.filter(({ id }) => levelOf(id) > 0).length;
 
 export function getAchievementSnapshots(): AchievementSnapshot[] {
   return achievementSnapshots(playerStats);
@@ -54,6 +55,7 @@ function updateLevels(announce: boolean): void {
 function changed(): void {
   dirty = true;
   updateLevels(true);
+  playerStatsSignal.notify();
 }
 
 type Counter = { [K in keyof PlayerStats]: PlayerStats[K] extends number ? K : never }[keyof PlayerStats];
@@ -98,4 +100,5 @@ export function initPlayerStats(): void {
     if (world.plan.visits[i] > 0) playerStats.biomesVisited[id] = true;
   });
   updateLevels(false);
+  playerStatsSignal.notify();
 }

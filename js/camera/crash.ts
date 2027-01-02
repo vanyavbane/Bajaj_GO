@@ -7,6 +7,7 @@
  * ========================================================================= */
 import { crash } from '../crash/state.js';
 import { G } from '../state.js';
+import { onLifecycle } from '../lifecycle.js';
 import { camLookSmooth, camPosSmooth } from './index.js';
 
 const DISTANCE_M = 5;
@@ -43,6 +44,9 @@ export function beginCrashCamera(): void {
 export function endCrashCamera(): void {
   if (G.camera.view?.enabled) G.camera.clearViewOffset();
 }
+
+onLifecycle('enterMenu', endCrashCamera, 'crashCamera:menu');
+onLifecycle('beforeRunStart', endCrashCamera, 'crashCamera:run');
 
 function shiftForSheet(dt: number): void {
   if (crash.phase !== 'dead') return;

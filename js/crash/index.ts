@@ -34,6 +34,7 @@ import { bikeThirdPersonRider, bikeThirdPersonRig } from '../models/motorcycle/i
 import { BARRIER_BLOCK, medianBlocksBike } from '../roadSurface/barrier.js';
 import { guardAt } from '../roadSurface/guard.js';
 import { G } from '../state.js';
+import { onLifecycle } from '../lifecycle.js';
 import { dropBody, type FallenBody, stepFallen } from './fallenBody.js';
 import { crash } from './state.js';
 import { checkCrashPortalContact } from '../structures/destruction.js';
@@ -202,6 +203,9 @@ export function resetCrash(): void {
   else bikeThirdPersonRig.ride();
   seat = null;
 }
+
+onLifecycle('enterMenu', resetCrash, 'crash:menu');
+onLifecycle('beforeRunStart', resetCrash, 'crash:run');
 
 /** Биомы, где сразу за кромкой перила. Стены тоннеля — отдельно, по своду. */
 const WALLED = new Set<string>(['cable_bridge', 'embankment']);

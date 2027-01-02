@@ -1,6 +1,7 @@
 /** Карманы — геометрия, принадлежащая конкретным POI-остановкам. */
 import { type PocketProfile, pocketWidthAtS } from '../engine/road/pocketProfile.js';
 import type { Road } from '../engine/road/road.js';
+import { onLifecycle } from '../lifecycle.js';
 
 type Side = -1 | 1;
 interface RoadPocket extends PocketProfile {
@@ -23,6 +24,18 @@ function hash01(value: number): number {
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
+
+/** Полная очистка всех карманов (на старте нового заезда). */
+function clearAllRoadPockets(): void {
+  if (byRoad.size === 0) return;
+  for (const list of byRoad.values()) {
+    for (const owner of list.keys()) ownerRoad.delete(owner);
+  }
+  byRoad.clear();
+  revision++;
+}
+
+onLifecycle('beforeRunStart', clearAllRoadPockets, 'pockets:clear');
 
 /** Удаляет карман остановки с прежней дороги (при снятии/сбросе POI). */
 export function clearRoadPocket(owner: object): void {

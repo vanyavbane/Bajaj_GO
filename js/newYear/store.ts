@@ -12,10 +12,13 @@ import {
   recordNewYearPickup,
   sanitizeNewYearBag,
 } from '../engine/world/newYear.js';
+import { createStoreSignal } from '../engine/store.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
 import { earn } from '../wallet.js';
 
 const STORAGE_KEY = 'bajajGO_newYear';
+
+export const newYearSignal = createStoreSignal();
 
 let cached: NewYearBagState | null = null;
 
@@ -29,6 +32,7 @@ function load(): NewYearBagState {
 function save(next: NewYearBagState): void {
   cached = next;
   writeJsonStorage(STORAGE_KEY, next);
+  newYearSignal.notify();
 }
 
 export function getNewYearBag(): Readonly<NewYearBagState> {

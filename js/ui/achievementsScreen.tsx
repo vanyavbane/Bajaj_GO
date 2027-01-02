@@ -13,8 +13,9 @@ import { runDistance } from '../engine/economy/money.js';
 import { type AchievementSnapshot, type AchievementUnit, achievementRoman } from '../engine/progress/achievements.js';
 import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
 import { t } from '../i18n/index.js';
-import { getAchievementSnapshots, getAchievementsSummary } from '../playerStats.js';
+import { getAchievementSnapshots, getAchievementsSummary, playerStatsSignal } from '../playerStats.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
+import { useStoreSnapshot } from './useStore.js';
 
 function valueText(unit: AchievementUnit | undefined, value: number): string {
   if (unit === 'm') return runDistance(value / 1000);
@@ -50,7 +51,13 @@ function AchievementProgress({ item }: { item: AchievementSnapshot }) {
   );
 }
 
-function AchievementsView({ items }: { items: readonly AchievementSnapshot[] }) {
+function AchievementsAside() {
+  const summary = useStoreSnapshot(playerStatsSignal, getAchievementsSummary);
+  return <StatChip label={t('achOpened')} value={`${summary.opened} / ${summary.total}`} />;
+}
+
+function AchievementsView() {
+  const items = useStoreSnapshot(playerStatsSignal, getAchievementSnapshots);
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
       {items.map((item) => {
@@ -84,12 +91,10 @@ function AchievementsView({ items }: { items: readonly AchievementSnapshot[] }) 
 
 export function renderAchievements(onBack: () => void): void {
   registerScreenRedraw(() => renderAchievements(onBack));
-  const items = getAchievementSnapshots();
-  const summary = getAchievementsSummary();
   showReactPage('achievements', {
     title: t('achTitle'),
     onBack,
-    aside: <StatChip label={t('achOpened')} value={`${summary.opened} / ${summary.total}`} />,
-    body: <AchievementsView items={items} />,
+    aside: <AchievementsAside />,
+    body: <AchievementsView />,
   });
 }

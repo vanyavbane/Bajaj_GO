@@ -5,7 +5,6 @@
  * следующего. Достигнутые награды забираются вручную нажатием.
  * ========================================================================= */
 import { Truck, Wrench } from 'lucide-react';
-import { useState } from 'react';
 import { RichText } from '@/ui/components/RichText.js';
 import { StatChip } from '@/ui/components/StatChip.js';
 import { Badge } from '@/ui/components/ui/badge.js';
@@ -18,13 +17,19 @@ import { meters, rubles } from '../engine/economy/money.js';
 import {
   SEASON_PASS_LEVEL_DISTANCES,
   SEASON_PASS_LEVELS,
-  type SeasonPassSnapshot,
   type SeasonRewardItem,
 } from '../engine/economy/seasonPass.js';
 import { getLocale, localeInfo, t } from '../i18n/index.js';
 import { getSeasonSticker } from '../seasonCosmetics.js';
-import { claimSeasonReward, flushSeasonMonthNotice, getSeasonPass, syncSeasonMonth } from '../seasonPass.js';
+import {
+  claimSeasonReward,
+  flushSeasonMonthNotice,
+  getSeasonPass,
+  seasonPassSignal,
+  syncSeasonMonth,
+} from '../seasonPass.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
+import { useStoreSnapshot } from './useStore.js';
 
 function RewardItemRow({ item }: { item: SeasonRewardItem }) {
   if (item.kind === 'money') {
@@ -92,15 +97,20 @@ function seasonPeriodLabel(at: Date | null): string | null {
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : null;
 }
 
-function SeasonPassView({ initial }: { initial: SeasonPassSnapshot }) {
-  const [data, setData] = useState<SeasonPassSnapshot>(initial);
+function SeasonPassAside() {
+  const data = useStoreSnapshot(seasonPassSignal, getSeasonPass);
+  return <StatChip label={t('level')} value={`${data.level} / ${SEASON_PASS_LEVELS}`} />;
+}
+
+function SeasonPassView() {
+  const data = useStoreSnapshot(seasonPassSignal, getSeasonPass);
   const period = seasonPeriodLabel(data.seasonDate);
   const nextText = data.completed ? t('maxLevel') : `${meters(data.progressM)} / ${meters(data.levelNeedM)}`;
   const leftLabel = String(data.level);
   const rightLabel = data.nextLevel == null ? 'MAX' : String(data.nextLevel);
 
   const handleClaim = (level: number) => {
-    if (claimSeasonReward(level)) setData(getSeasonPass());
+    claimSeasonReward(level);
   };
 
   return (
@@ -215,12 +225,11 @@ export function renderSeasonPass(onBack: () => void): void {
   syncSeasonMonth();
   flushSeasonMonthNotice();
   registerScreenRedraw(() => renderSeasonPass(onBack));
-  const data = getSeasonPass();
   showReactPage('seasonPass', {
     title: t('seasonPass'),
     crumb: t('season'),
     onBack,
-    aside: <StatChip label={t('level')} value={`${data.level} / ${SEASON_PASS_LEVELS}`} />,
-    body: <SeasonPassView initial={data} />,
+    aside: <SeasonPassAside />,
+    body: <SeasonPassView />,
   });
 }

@@ -4,14 +4,11 @@
  * startGame сбрасывает заезд и показывает HUD. Конец заезда — runEnd.ts.
  * ========================================================================= */
 
-import { resetAmbulance } from '../ambulance/index.js';
 import { resetBiomeRun, updateBiome } from '../biome.js';
-import { endCrashCamera } from '../camera/crash.js';
 import { startRunIntro } from '../camera/follow.js';
 import { selectedBike } from '../catalog.js';
 import { releaseAll } from '../controls/held.js';
 import { showStartHelp } from '../controls/ui.js';
-import { resetCrash } from '../crash/index.js';
 import { prepareRunEconomy } from '../economy/index.js';
 import { clearFeed } from '../effects/feed.js';
 import { freshSeed, seedRun } from '../engine/random.js';
@@ -19,6 +16,7 @@ import { initialGearboxState } from '../engine/ride/gearbox.js';
 import { resetRun } from '../engine/ride/rules.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
 import { resetHighBeam } from '../highbeam.js';
+import { emitLifecycle } from '../lifecycle.js';
 import { resetDriftSmoke } from '../loop/driftSmoke.js';
 import { resetRide } from '../loop/ride.js';
 import { resetPedestrians } from '../pedestrians.js';
@@ -30,7 +28,6 @@ import { startRecording } from '../replay/record.js';
 import { START_LANE } from '../roads/drive.js';
 import { resetRoadsideSlots } from '../roadside/slots.js';
 import { resetRunStats } from '../runStats.js';
-import { closeShopPreview } from '../shopPreview.js';
 import { G } from '../state.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { resetStructures } from '../structures/index.js';
@@ -63,9 +60,7 @@ function nextRunSeed(): number {
 export function startGame(): void {
   const seed = nextRunSeed();
   seedRun(seed);
-  closeShopPreview();
-  resetCrash();
-  endCrashCamera();
+  emitLifecycle('beforeRunStart');
   resetRunStats();
   G.started = true;
   G.ended = false;
@@ -73,7 +68,6 @@ export function startGame(): void {
   resetRide(isWalkerBike(selectedBike()));
   clearRunEffects();
   resetEnvironment();
-  resetAmbulance();
   // Рестарт посреди заезда: метры прошлого — в счётчики, пока сеть дорог и G.distance ещё его.
   saveProgress();
   // Биом продолжается с сохранённого пробега: конфиг полос и профиль

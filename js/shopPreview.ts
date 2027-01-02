@@ -29,6 +29,7 @@ import type { BikeStats } from './game-state.d.ts';
 import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
 import { repaint } from './render/livePaint.js';
 import { G } from './state.js';
+import { onLifecycle } from './lifecycle.js';
 
 export let shopPreviewActive = false;
 
@@ -232,7 +233,7 @@ export function openShopPreview(bikeId: string): void {
   } else showStickers(bike.id);
 }
 
-export function closeShopPreview(): void {
+function closeShopPreview(): void {
   cancelStickerEdit();
   shopPreviewActive = false;
   previewBikeId = null;
@@ -250,6 +251,9 @@ export function closeShopPreview(): void {
   lastInsetLeft = -1;
   renderer?.domElement.parentElement?.removeChild(renderer.domElement);
 }
+
+onLifecycle('enterMenu', closeShopPreview, 'shopPreview:menu');
+onLifecycle('beforeRunStart', closeShopPreview, 'shopPreview:run');
 
 export function renderShopPreview(now: number): void {
   if (!shopPreviewActive) return;

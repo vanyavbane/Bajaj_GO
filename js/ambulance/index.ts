@@ -32,6 +32,7 @@ import { isKnockedOver } from '../engine/traffic/oncoming.js';
 import type { TrafficCar } from '../game-state.js';
 import { placeOnNetwork } from '../road.js';
 import { G } from '../state.js';
+import { onLifecycle } from '../lifecycle.js';
 import { leaderOf, SAME_LANE_M } from '../traffic/drive.js';
 import { knockAside } from '../traffic/knock.js';
 import { type AmbulanceModel, ambulanceModel, setBeaconGlow } from './model.js';
@@ -189,6 +190,9 @@ export function resetAmbulance(): void {
   stopSiren();
   for (const car of G.trafficPool) car.ambulanceYield = false;
 }
+
+onLifecycle('enterMenu', resetAmbulance, 'ambulance:menu');
+onLifecycle('beforeRunStart', resetAmbulance, 'ambulance:run');
 
 export function startAmbulance(): void {
   resetAmbulance();

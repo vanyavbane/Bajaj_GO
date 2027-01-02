@@ -19,6 +19,12 @@ import { type PaintZones, STANDARD_LOOKS, paintVertices, paletteLook, paletteMat
 
 const ATTRS = ['position', 'normal', 'uv', 'color', 'paintSlot'] as const;
 
+/** Помечает общую (кэшированную) геометрию: mergeStatic и disposeGroup не будут её уничтожать. */
+export function markSharedGeometry<T extends THREE.BufferGeometry>(geometry: T): T {
+  geometry.userData.shared = true;
+  return geometry;
+}
+
 const _m = new THREE.Matrix4();
 
 interface MergeOptions {
@@ -262,7 +268,7 @@ export function* mergeSteps(root: THREE.Object3D, opts: MergeOptions = {}): Step
     out.layers.mask = first.layers.mask;
     for (const src of bucket.sources) {
       src.parent?.remove(src);
-      if (opts.disposeSources) src.geometry.dispose();
+      if (opts.disposeSources && !src.geometry.userData?.shared) src.geometry.dispose();
     }
     root.add(out);
     after += 1;

@@ -21,7 +21,9 @@ import {
   seasonPassSnapshot,
 } from './engine/economy/seasonPass.js';
 import { emptySeason, SeasonPassSave } from './engine/save/schemas.js';
+import { createStoreSignal } from './engine/store.js';
 import { t } from './i18n/index.js';
+import { onLifecycle } from './lifecycle.js';
 import { SEASON_STICKER_IDS } from './seasonCosmetics.js';
 import { readSave, writeJsonStorage } from './storage.js';
 import { showToast } from './ui/toast.js';
@@ -32,6 +34,8 @@ const STORE_KEY = 'bajajGO_seasonPass';
 const REPEAT_STICKER_PAY = 100;
 
 const REWARDS = buildSeasonPassRewards(SEASON_STICKER_IDS);
+
+export const seasonPassSignal = createStoreSignal();
 
 let state = emptySeason();
 let dirty = false;
@@ -92,6 +96,7 @@ export function syncSeasonMonth(announce = true): boolean {
   }
   dirty = true;
   saveSeasonPass();
+  seasonPassSignal.notify();
 
   if (result.resetPrevious && (result.pendingRewards.length > 0 || result.hadProgress)) {
     const notice = { pendingCount: result.pendingRewards.length, hadProgress: result.hadProgress };
@@ -109,6 +114,7 @@ export function claimSeasonReward(level: number): boolean {
   grantReward(reward);
   dirty = true;
   saveSeasonPass();
+  seasonPassSignal.notify();
   showToast({ kicker: t('seasonPass'), title: t('seasonLevelGot', { n: reward.level }) });
   return true;
 }
@@ -120,6 +126,7 @@ export function addSeasonMeters(meters: number): void {
   state.level = next.level;
   state.progressM = next.progressM;
   dirty = true;
+  seasonPassSignal.notify();
   if (next.opened > 0) {
     saveSeasonPass();
     showToast({ kicker: t('seasonPass'), title: t('seasonLevelOpened', { n: state.level }) });
@@ -138,6 +145,7 @@ function spend(token: Token): boolean {
   state[token] -= 1;
   dirty = true;
   saveSeasonPass();
+  seasonPassSignal.notify();
   return true;
 }
 
@@ -151,5 +159,14 @@ export function initSeasonPass(): void {
   state = normalizeSeasonState(readSave(STORE_KEY, SeasonPassSave, emptySeason()));
   dirty = false;
   pendingMonthNotice = null;
+  onLifecycle(
+    'enterMenu',
+    () => {
+      syncSeasonMonth();
+      flushSeasonMonthNotice();
+    },
+    'seasonPass:menu'
+  );
   syncSeasonMonth(false);
+  seasonPassSignal.notify();
 }

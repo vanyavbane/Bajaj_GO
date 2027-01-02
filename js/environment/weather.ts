@@ -3,6 +3,7 @@ import { fxRandom, runStream } from '../engine/random.js';
 import { thunderDelay } from '../engine/sound/audio.js';
 import type { WeatherState } from '../game-state.d.ts';
 import { G } from '../state.js';
+import { onLifecycle } from '../lifecycle.js';
 import { playThunder, setRain } from '../audio/weather.js';
 import { stormCloudGroup, stormCloudMat } from './clouds.js';
 import { getRenderFocus } from '../render/focus.js';
@@ -339,5 +340,6 @@ export function initWeather(): void {
   dryRoadColor.copy(G.M.road.color);
   if (G.M.sidewalk instanceof THREE.MeshStandardMaterial) dryWalkRoughness = G.M.sidewalk.roughness;
   dryWalkColor.copy(G.M.sidewalk.color);
+  onLifecycle('enterMenu', resetWeather, 'weather:menu');
   scheduleFirst();
 }

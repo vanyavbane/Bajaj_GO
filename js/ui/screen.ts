@@ -60,15 +60,16 @@ export function goBack(): boolean {
 function showReactScreen(id: ScreenId, kind: ScreenKind, view: React.ReactNode, opts: ShowScreenOptions = {}): void {
   const prev = G.currentScreen;
   const prevKind = currentKind;
-  const snapshot = overlaySnapshot();
-  const morphCaptures = captureMorphSnapshot(prev, id);
+  const sameScreen = prev === id && prevKind === kind;
+  const snapshot = sameScreen ? null : overlaySnapshot();
+  const morphCaptures = sameScreen ? [] : captureMorphSnapshot(prev, id);
   enterScreen(id, opts.onBack);
   currentKind = kind;
   const overlay = G.$('overlay');
   overlay.style.display = 'block';
   overlay.className = `mode-${kind}${opts.tone ? ` tone-${opts.tone}` : ''}${opts.live ? ' live' : ''}`;
   mountReactScreen(overlay, view);
-  playScreenTransition(prev, prevKind, id, snapshot, kind, morphCaptures);
+  if (!sameScreen) playScreenTransition(prev, prevKind, id, snapshot, kind, morphCaptures);
 }
 
 interface ReactScreenPage {

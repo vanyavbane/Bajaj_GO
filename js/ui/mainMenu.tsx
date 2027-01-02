@@ -19,39 +19,35 @@ import {
 } from 'lucide-react';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
-import { resetAmbulance } from '../ambulance/index.js';
 import { biomeRouteText } from '../biome.js';
-import { endCrashCamera } from '../camera/crash.js';
 import { syncVehicleAndCameraVisibility } from '../camera/follow.js';
 import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { getLatestCommit, getUnreadCommitCount } from '../changelog.js';
 import { getHandedness, hasHandednessChoice } from '../controls/handedness.js';
-import { resetCrash } from '../crash/index.js';
-import { getDailyQuestsState, reportDailyQuestAction } from '../dailyQuests.js';
+import { dailyQuestsSignal, getDailyQuestsState, reportDailyQuestAction } from '../dailyQuests.js';
 import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
-import { ACHIEVEMENTS } from '../engine/progress/achievements.js';
 import { canClaimNewYearBonus, countUniqueNewYear, NEW_YEAR_TREATS } from '../engine/world/newYear.js';
 import { formatBuildDate, t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
+import { emitLifecycle } from '../lifecycle.js';
 import { getBikeMileage } from '../mileage.js';
-import { getNewYearBag } from '../newYear/store.js';
-import { openAchievements } from '../playerStats.js';
+import { getNewYearBag, newYearSignal } from '../newYear/store.js';
+import { getAchievementsSummary, playerStatsSignal } from '../playerStats.js';
 import { graphicsLabel } from '../render/graphicsLabel.js';
 import { hasReplay } from '../replay/record.js';
 import { isReplayAutoSaveEnabled } from '../replay/settings.js';
-import { listSavedReplays, onReplayStoreChange } from '../replay/store.js';
-import { flushSeasonMonthNotice, getSeasonPass, syncSeasonMonth } from '../seasonPass.js';
-import { closeShopPreview } from '../shopPreview.js';
+import { listSavedReplays, replayStoreSignal } from '../replay/store.js';
+import { getSeasonPass, seasonPassSignal } from '../seasonPass.js';
 import { G } from '../state.js';
-import { resetWeather } from '../environment/weather.js';
+import { walletSignal } from '../wallet.js';
 import { renderAchievements } from './achievementsScreen.js';
 import { renderGarage } from './garage.js';
 import { HandednessPrompt, HubBikeCard, HubProgressButtons, HubUtilityBar, NavTile } from './mainMenuParts.js';
-import { disposeOutfitPreview, renderOutfit } from './outfitScreen.js';
+import { renderOutfit } from './outfitScreen.js';
 import { renderNewYearScreen } from './newYearScreen.js';
 import { timeToMidnight } from './quests.js';
 import { openReplay } from './replayScreen.js';
@@ -60,10 +56,9 @@ import { leaveRun } from './runEnd.js';
 import { registerScreenRedraw, showReactMain } from './screen.js';
 import { renderSettings } from './settings/index.js';
 import { showToast } from './toast.js';
+import { useStoreSnapshot } from './useStore.js';
 
 declare const __BUILD_TIME__: string | undefined;
-
-let replayStoreBound = false;
 
 function buildStamp(): string {
   const iso = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
@@ -77,15 +72,17 @@ function MainMenuView() {
   const eff = getBikeEffectiveStats(b.id);
   const deltaSign = eff.speedDelta > 0 ? ` (+${eff.speedDelta})` : '';
   const mileage = getBikeMileage(b.id);
-  const season = getSeasonPass();
-  const quests = getDailyQuestsState();
+  const bankPoints = useStoreSnapshot(walletSignal, () => G.bankPoints);
+  const season = useStoreSnapshot(seasonPassSignal, getSeasonPass);
+  const achSummary = useStoreSnapshot(playerStatsSignal, getAchievementsSummary);
+  const quests = useStoreSnapshot(dailyQuestsSignal, getDailyQuestsState);
   const questsDone = quests.quests.filter((q) => q.completed).length;
   const unread = getUnreadCommitCount();
-  const savedReplays = listSavedReplays().length;
+  const savedReplays = useStoreSnapshot(replayStoreSignal, () => listSavedReplays().length);
   const builtAt = buildStamp();
   const hand = getHandedness();
   const showHandPrompt = !hasHandednessChoice();
-  const nyBag = getNewYearBag();
+  const nyBag = useStoreSnapshot(newYearSignal, getNewYearBag);
   const nyUnique = countUniqueNewYear(nyBag);
   const nyCanClaim = canClaimNewYearBonus(nyBag);
 
@@ -136,7 +133,7 @@ function MainMenuView() {
             <Wallet className="size-3.5 text-signal" aria-hidden="true" />
             <span className="sr-only">{t('balance')}</span>
             <strong className="font-mono text-sm font-semibold tabular-nums text-foreground">
-              {rubles(G.bankPoints)}
+              {rubles(bankPoints)}
             </strong>
           </div>
 
@@ -246,7 +243,7 @@ function MainMenuView() {
               id="mm-achievements"
               icon={<Trophy />}
               label={t('achievements')}
-              meta={`${openAchievements()}/${ACHIEVEMENTS.length}`}
+              meta={`${achSummary.opened}/${achSummary.total}`}
               onClick={() => renderAchievements(renderMainMenu)}
             />
             <div className="col-span-2 sm:col-span-1">
@@ -301,25 +298,12 @@ function MainMenuView() {
 }
 
 export function renderMainMenu(): void {
-  if (!replayStoreBound) {
-    replayStoreBound = true;
-    onReplayStoreChange(() => {
-      if (G.currentScreen === 'main') renderMainMenu();
-    });
-  }
   registerScreenRedraw(renderMainMenu);
   leaveRun();
-  resetWeather();
-  resetAmbulance();
-  closeShopPreview();
-  resetCrash();
-  endCrashCamera();
-  disposeOutfitPreview();
   G.started = false;
   G.ended = false;
 
-  syncSeasonMonth();
-  flushSeasonMonthNotice();
+  emitLifecycle('enterMenu');
   showReactMain('main', <MainMenuView />);
   syncVehicleAndCameraVisibility(true);
 }

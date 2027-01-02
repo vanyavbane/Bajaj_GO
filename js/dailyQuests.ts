@@ -18,6 +18,7 @@ import {
   updateStreakAndWeek,
 } from './engine/economy/dailyQuests.js';
 import { type DailyQuestProgressData, DailyQuestsSave, emptyDailyQuestsData } from './engine/save/schemas.js';
+import { createStoreSignal } from './engine/store.js';
 import type { DailyQuestStateEntry, DailyQuestsState } from './game-state.d.ts';
 import { world } from './roads/world.js';
 import { G } from './state.js';
@@ -27,6 +28,8 @@ import { weather } from './environment/weather.js';
 
 const SAVE_KEY = 'bajajGO_dailyQuests';
 const SAVE_THROTTLE_MS = 1000;
+
+export const dailyQuestsSignal = createStoreSignal();
 
 /** Кэш сохранения в памяти: не парсит localStorage и Valibot на каждом тике. */
 let cachedSave: DailyQuestProgressData | null = null;
@@ -46,6 +49,7 @@ function flushState(date: string, force = false): void {
   writeJsonStorage(SAVE_KEY, cachedSave);
   savePending = false;
   lastSaveAt = now;
+  dailyQuestsSignal.notify();
 }
 
 /** Снимок ежедневных заданий для UI. */

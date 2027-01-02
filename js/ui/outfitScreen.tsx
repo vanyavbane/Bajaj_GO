@@ -11,6 +11,7 @@ import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
 import { t } from '../i18n/index.js';
+import { onLifecycle } from '../lifecycle.js';
 import {
   isColorUnlocked,
   OUTFIT_COLORS,
@@ -29,10 +30,12 @@ import { registerScreenRedraw, showReactPage } from './screen.js';
 
 let stopPreview: (() => void) | null = null;
 
-export function disposeOutfitPreview(): void {
+function disposeOutfitPreview(): void {
   stopPreview?.();
   stopPreview = null;
 }
+
+onLifecycle('enterMenu', disposeOutfitPreview, 'outfitPreview:menu');
 
 function startOutfitPreview(canvas: HTMLCanvasElement): void {
   disposeOutfitPreview();

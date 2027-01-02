@@ -5,14 +5,20 @@
  * G.bankPoints, а тратит и получает деньги через pay и earn.
  * ========================================================================= */
 import { creditRun } from './engine/economy/money.js';
+import { createStoreSignal } from './engine/store.js';
 import { G } from './state.js';
 import { readStorage, writeStorage } from './storage.js';
 
 const BANK_KEY = 'bajajGO_bank';
 
+export const walletSignal = createStoreSignal();
+
 /** Баланс — целые рубли, не меньше нуля. */
 function setBalance(amount: number): void {
-  G.bankPoints = Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
+  const next = Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
+  if (next === G.bankPoints) return;
+  G.bankPoints = next;
+  walletSignal.notify();
 }
 
 export function loadWallet(): void {
