@@ -126,7 +126,15 @@ export function initForestDecor(): void {
       // Центр растения отодвигаем на радиус кроны: иначе ствол снаружи,
       // а широкая крона всё равно нависает над асфальтом кармана.
       const radius =
-        type === 'birch' ? 2.7 * scale : type === 'spruce' ? 2.65 * scale : type === 'pine' ? 3.0 * scale : type === 'bushTall' ? 1.5 * scale : 1.7 * scale;
+        type === 'birch'
+          ? 2.7 * scale
+          : type === 'spruce'
+            ? 2.65 * scale
+            : type === 'pine'
+              ? 3.0 * scale
+              : type === 'bushTall'
+                ? 1.5 * scale
+                : 1.7 * scale;
       const safeDepth = depth + radius + 0.8;
       if (!rp.decorWild(s, side, safeDepth)) return;
       const flank = rp.flank(s, side, safeDepth, 1.5, radius);
