@@ -61,12 +61,14 @@ export function roadPlace(road: Road) {
     const m = mix(s);
     return m.t < 0.5 ? m.from : m.to;
   };
-  const edge = (s: number, side: number) => {
+  const baseEdge = (s: number, side: number) => {
     const sec = road.section(s);
+    return side < 0 ? sec.left : sec.right;
+  };
+  const edge = (s: number, side: number) => {
     const sign = side < 0 ? -1 : 1;
-    const base = sign < 0 ? sec.left : sec.right;
     // Декор, фонари и профиль грунта считаются от внешней кромки кармана.
-    return base + sign * pocketWidthAt(road, s, sign);
+    return baseEdge(s, sign) + sign * pocketWidthAt(road, s, sign);
   };
   const clearAt = (s: number, lat: number, margin: number): boolean => {
     const p = road.embed(s, lat);
@@ -220,12 +222,19 @@ export function roadPlace(road: Road) {
     },
 
     /** Точка на depth метров за кромкой, если весь габарит (margin, halfAlong) не залезает на чужой асфальт. */
-    flank(s: number, side: number, depth: number, margin = 1.5, halfAlong = 0): { edge: number; lat: number } | null {
+    flank(
+      s: number,
+      side: number,
+      depth: number,
+      margin = 1.5,
+      halfAlong = 0,
+      ignorePocket = false
+    ): { edge: number; lat: number } | null {
       if (road.crossingAt(s, Math.max(12, halfAlong + 4)) != null) return null;
       // За чужим асфальтом обочина уже не наша: вдоль съезда декор ставит съезд.
       if (room(s, side).free < depth + margin) return null;
       const sign = side < 0 ? -1 : 1;
-      const e = edge(s, sign);
+      const e = ignorePocket ? baseEdge(s, sign) : edge(s, sign);
       const lat = e + sign * Math.max(0, Number.isFinite(depth) ? depth : 0);
       return footprintClear(s, lat, margin, halfAlong) ? { edge: e, lat } : null;
     },

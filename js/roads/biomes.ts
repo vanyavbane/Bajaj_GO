@@ -10,16 +10,12 @@ import { world } from './world.js';
 const CITY = biomeIndexOf('city');
 const MKAD = biomeIndexOf('mkad');
 const EMBANKMENT = biomeIndexOf('embankment');
+const CABLE_BRIDGE = biomeIndexOf('cable_bridge');
 const TUNNEL = biomeIndexOf('tunnel');
 /** Больницу не ставим в полях, горах, на вантовом мосту и в тоннеле. */
-const HOSPITAL_FORBIDDEN = new Set([
-  biomeIndexOf('field'),
-  biomeIndexOf('mountain'),
-  biomeIndexOf('cable_bridge'),
-  TUNNEL,
-]);
-/** В тоннеле нет обочины/места для POI — по умолчанию запрещаем все остановки. */
-const POI_FORBIDDEN = new Set([TUNNEL]);
+const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), CABLE_BRIDGE, TUNNEL]);
+/** В тоннеле и на вантовом мосту нет обочины для POI и карманов — запрещаем все остановки. */
+const POI_FORBIDDEN = new Set([TUNNEL, CABLE_BRIDGE]);
 
 export function weights(s: number): number[] {
   const mix = world.route.biome(s);
@@ -42,9 +38,12 @@ export function dominant(s: number): number {
   return mix.t < 0.5 ? mix.from : mix.to;
 }
 
-/** Можно ли ставить POI/остановки в точке маршрута. */
+/** Можно ли ставить POI/остановки в точке маршрута (включая зоны перехода к мосту и тоннелю). */
 export function poiAllowed(s: number): boolean {
-  return !POI_FORBIDDEN.has(dominant(s));
+  const mix = world.route.biome(s);
+  if (POI_FORBIDDEN.has(mix.from) && mix.t < 0.999) return false;
+  if (POI_FORBIDDEN.has(mix.to) && mix.t > 0.001) return false;
+  return true;
 }
 
 /** Можно ли поставить больницу в точке маршрута. Проверка при выборе места, не в кадре. */

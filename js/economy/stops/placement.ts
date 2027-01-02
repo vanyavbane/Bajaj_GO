@@ -47,6 +47,20 @@ function waitAt(e: ExitStop, odo: number): false {
   return false;
 }
 
+/** Продольный запас под карман (до 60 м), здание и зону въезда: на этом отрезке не должно быть моста/тоннеля. */
+const STOP_CLEAR_OFFSETS = [-45, -20, 0, 20, 45] as const;
+
+function isStopSiteBlocked(odo: number): boolean {
+  for (const offset of STOP_CLEAR_OFFSETS) {
+    const sampleOdo = odo + offset;
+    if (!G.roads.poiAllowed(sampleOdo)) return true;
+    const hit = G.roads.locate(sampleOdo);
+    if (hit.s > hit.road.to) continue;
+    if (hit.road.bridgeWeight(hit.s) > 0) return true;
+  }
+  return false;
+}
+
 /**
  * Ставит остановку на дорогу маршрута в точке odo: щит у обочины и зона в
  * крайней попутной полосе — якоря на дороге (G.roads.anchorAt). Дальше
@@ -59,21 +73,15 @@ export function seatStop(e: ExitStop, odo: number): boolean {
   let placeOdo = odo;
   let at = G.roads.locate(placeOdo);
   if (at.s > at.road.to) return waitAt(e, placeOdo);
-  // На вантовом мосту POI и карманы запрещены. Если кандидат попал на пролёт
-  // или в его переходную зону, переносим его за мост с дополнительным запасом.
-  // Шаги ограничены, чтобы не зациклиться на неожиданной геометрии дороги.
-  for (let i = 0; i < 40 && at.road.bridgeWeight(at.s) > 0; i++) {
-    placeOdo += 20;
+  // На вантовом мосту, эстакаде и в тоннеле POI и карманы запрещены.
+  // Если кандидат (или его карман ±45 м) попадает в запретную зону,
+  // сдвигаем вперёд; если не вышли за пределы шагов — откладываем через waitAt.
+  for (let i = 0; i < 60 && isStopSiteBlocked(placeOdo); i++) {
+    placeOdo += 25;
     at = G.roads.locate(placeOdo);
     if (at.s > at.road.to) return waitAt(e, placeOdo);
   }
-  if (placeOdo !== odo) {
-    placeOdo += 40;
-    at = G.roads.locate(placeOdo);
-    if (at.s > at.road.to) return waitAt(e, placeOdo);
-  }
-  // Тоннель/запрещённые биомы: POI не ставим, откладываем вперёд.
-  if (!G.roads.poiAllowed(placeOdo)) return waitAt(e, placeOdo + 80);
+  if (isStopSiteBlocked(placeOdo)) return waitAt(e, placeOdo + 80);
   // Остановка могла ждать места или переехать вперёд: проверяем биом уже
   // в точке установки, а не только там, где тип выбирали.
   if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(placeOdo)) {

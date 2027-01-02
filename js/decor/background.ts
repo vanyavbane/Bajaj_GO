@@ -146,7 +146,7 @@ export function initBackgroundWorld(): void {
       // относительно дороги, поэтому проверка только короткой стороны пропускает
       // выступающие на полотно углы широких зданий и горных массивов.
       const footprintRadius = Math.hypot(sx, sz) * 0.5 + 2;
-      const flank = rp.flank(s, side, depth, footprintRadius, footprintRadius);
+      const flank = rp.flank(s, side, depth, footprintRadius, footprintRadius, true);
       if (!flank) return false;
       rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat), yaw);
       dummy.position.y += sy * 0.5 + lift;
@@ -165,7 +165,7 @@ export function initBackgroundWorld(): void {
       length: number,
       yaw = 0
     ): boolean => {
-      const flank = rp.flank(s, side, depth, width * 0.5 + 0.5, length * 0.5 + 0.5);
+      const flank = rp.flank(s, side, depth, width * 0.5 + 0.5, length * 0.5 + 0.5, true);
       if (!flank) return false;
       rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat) + 0.015, yaw);
       // Плоскость повторяет общий уклон откоса: с обеих сторон земля уходит от дороги вниз.

@@ -107,10 +107,11 @@ export function hasPocketNear(road: Road, s: number, side: Side, marginM: number
   return false;
 }
 
-/** Ширина дополнительного асфальта в точке дороги. */
+/** Ширина дополнительного асфальта в точке дороги. На вантовом мосту всегда 0. */
 export function pocketWidthAt(road: Road, s: number, side: Side): number {
   const list = byRoad.get(road);
   if (!list || list.size === 0) return 0;
+  if (road.bridgeWeight(s) > 0) return 0;
   let width = 0;
   for (const pocket of list.values()) {
     if (pocket.side === side && s >= pocket.start && s <= pocket.end) {
