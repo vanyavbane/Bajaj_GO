@@ -14,10 +14,10 @@ function smoothstep(t: number): number {
 
 /** Ширина кармана в точке s: ноль на концах, плавный вход и выход. */
 export function pocketWidthAtS(s: number, pocket: PocketProfile): number {
-  if (s <= pocket.start || s >= pocket.end) return 0;
-  const entryEnd = pocket.start + pocket.entry;
-  const exitStart = pocket.end - pocket.exit;
-  if (s < entryEnd) return pocket.width * smoothstep((s - pocket.start) / pocket.entry);
-  if (s <= exitStart) return pocket.width;
+  if (s <= pocket.start || s >= pocket.end || pocket.width <= 0) return 0;
+  const entryEnd = pocket.start + Math.max(0, pocket.entry);
+  const exitStart = pocket.end - Math.max(0, pocket.exit);
+  if (pocket.entry > 0 && s < entryEnd) return pocket.width * smoothstep((s - pocket.start) / pocket.entry);
+  if (s <= exitStart || pocket.exit <= 0) return pocket.width;
   return pocket.width * (1 - smoothstep((s - exitStart) / pocket.exit));
 }

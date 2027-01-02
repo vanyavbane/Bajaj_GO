@@ -29,12 +29,13 @@ export function createRoadDebrisMaterial(): THREE.MeshBasicMaterial {
     return seed / 0x100000000;
   };
   const fleck = (x: number, y: number, rx: number, ry: number, color: string): void => {
+    const angle = random() * Math.PI;
     for (const ox of [-size, 0, size]) {
       for (const oy of [-size, 0, size]) {
         if (x + ox < -rx || x + ox > size + rx || y + oy < -ry || y + oy > size + ry) continue;
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.ellipse(x + ox, y + oy, rx, ry, random() * Math.PI, 0, Math.PI * 2);
+        ctx.ellipse(x + ox, y + oy, rx, ry, angle, 0, Math.PI * 2);
         ctx.fill();
       }
     }

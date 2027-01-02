@@ -16,7 +16,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
-import { pocketWidthAt } from '../roadSurface/pockets.js';
+import { hasPocketNear } from '../roadSurface/pockets.js';
 import {
   broadleafCanopyGeometry,
   coniferCrownGeometry,
@@ -119,8 +119,8 @@ export function initForestDecor(): void {
     ): void => {
       const k = weightAt(s);
       // Кроны и кусты не должны нависать над POI-карманом и закрывать его въезд.
-      // Проверяем весь продольный габарит растения, а не только точку ствола.
-      if ([-8, -6, -4, -2, 0, 2, 4, 6, 8].some((offset) => pocketWidthAt(rp.road, s + offset, side) > 0.02)) return;
+      // Проверяем весь продольный габарит растения без аллокаций.
+      if (hasPocketNear(rp.road, s, side, 8)) return;
       // Опушка редеет и мельчает, но карликов нет.
       if (rng() > k) return;
       // Центр растения отодвигаем на радиус кроны: иначе ствол снаружи,

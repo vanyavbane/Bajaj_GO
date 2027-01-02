@@ -10,7 +10,7 @@ import { EXIT_ZONE_OFFSET } from '../../engine/ride/rules.js';
 import { outerLane } from '../../engine/road/lanes.js';
 import { signShift } from '../../engine/world/overpass.js';
 import { G } from '../../state.js';
-import { pocketCenterLat, setRoadPocket } from '../../roadSurface/pockets.js';
+import { clearRoadPocket, pocketCenterLat, setRoadPocket } from '../../roadSurface/pockets.js';
 import {
   EXIT_MAX_GAP,
   EXIT_MIN_GAP,
@@ -38,6 +38,7 @@ export const OFF_ROUTE_S = -1e9;
 
 /** Остановка ждёт места в точке odo: на дороге её пока нет. */
 function waitAt(e: ExitStop, odo: number): false {
+  clearRoadPocket(e);
   e.anchor = null;
   e.pendingS = odo;
   e.s = OFF_ROUTE_S;
@@ -75,7 +76,7 @@ export function seatStop(e: ExitStop, odo: number): boolean {
   if (!G.roads.poiAllowed(placeOdo)) return waitAt(e, placeOdo + 80);
   // Остановка могла ждать места или переехать вперёд: проверяем биом уже
   // в точке установки, а не только там, где тип выбирали.
-  if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(odo)) {
+  if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(placeOdo)) {
     e.type = randomRestaurantType();
     updateExitSign(e);
   }
@@ -150,6 +151,7 @@ export function chooseExitType(s = G.playerS + 600): ExitType {
 export function resetStops(): void {
   // Места прошлого заезда новым не мешают.
   for (const e of exitPool) {
+    clearRoadPocket(e);
     e.pendingS = null;
     e.s = OFF_ROUTE_S;
   }

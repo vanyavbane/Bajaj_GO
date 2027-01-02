@@ -129,7 +129,7 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     const pocketRight = pocketWidthAt(road, s, 1);
     if (pocketLeft > 0.001) {
       strips.add(
-        'pocketAsphalt',
+        'pocketAsphaltLeft',
         asphalt,
         road.embed(s, sec.left - pocketLeft),
         road.embed(s, sec.left),
@@ -139,7 +139,7 @@ export function* buildChunk(road: Road, from: number, to: number): Steps<THREE.G
     }
     if (pocketRight > 0.001) {
       strips.add(
-        'pocketAsphalt',
+        'pocketAsphaltRight',
         asphalt,
         road.embed(s, sec.right),
         road.embed(s, sec.right + pocketRight),

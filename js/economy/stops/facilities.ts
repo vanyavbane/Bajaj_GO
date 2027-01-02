@@ -34,18 +34,43 @@ function box(
   return mesh;
 }
 
+interface SharedFacilityMaterials {
+  wall: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  concrete: THREE.MeshStandardMaterial;
+  glass: THREE.MeshStandardMaterial;
+  metal: THREE.MeshStandardMaterial;
+  rubber: THREE.MeshStandardMaterial;
+  white: THREE.MeshStandardMaterial;
+}
+
+let sharedBase: SharedFacilityMaterials | null = null;
+let sharedPrototypes: { fuel: THREE.Group; sto: THREE.Group; tuning: THREE.Group } | null = null;
+
+function baseMaterials(): SharedFacilityMaterials {
+  if (!sharedBase) {
+    sharedBase = {
+      wall: new THREE.MeshStandardMaterial({ color: 0x39434b, roughness: 0.86 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x171e27, roughness: 0.78, metalness: 0.18 }),
+      concrete: new THREE.MeshStandardMaterial({ color: 0x59616a, roughness: 0.94 }),
+      glass: new THREE.MeshStandardMaterial({
+        color: 0xffe6b3,
+        emissive: 0xffb74d,
+        emissiveIntensity: 0.85,
+        roughness: 0.22,
+        metalness: 0.05,
+      }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x87919b, roughness: 0.42, metalness: 0.72 }),
+      rubber: new THREE.MeshStandardMaterial({ color: 0x11151a, roughness: 0.92 }),
+      white: new THREE.MeshStandardMaterial({ color: 0xd9e0e5, roughness: 0.62 }),
+    };
+  }
+  return sharedBase;
+}
+
 function materials(accent: number) {
   return {
-    wall: new THREE.MeshStandardMaterial({ color: 0x39434b, roughness: 0.86 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x171e27, roughness: 0.78, metalness: 0.18 }),
-    concrete: new THREE.MeshStandardMaterial({ color: 0x59616a, roughness: 0.94 }),
-    glass: new THREE.MeshStandardMaterial({
-      color: 0xffe6b3,
-      emissive: 0xffb74d,
-      emissiveIntensity: 0.85,
-      roughness: 0.22,
-      metalness: 0.05,
-    }),
+    ...baseMaterials(),
     accent: new THREE.MeshStandardMaterial({
       color: accent,
       emissive: accent,
@@ -53,9 +78,6 @@ function materials(accent: number) {
       roughness: 0.48,
       metalness: 0.12,
     }),
-    metal: new THREE.MeshStandardMaterial({ color: 0x87919b, roughness: 0.42, metalness: 0.72 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x11151a, roughness: 0.92 }),
-    white: new THREE.MeshStandardMaterial({ color: 0xd9e0e5, roughness: 0.62 }),
   };
 }
 
@@ -187,12 +209,22 @@ function buildTuningShop(): THREE.Group {
   return root;
 }
 
-/** Все три здания создаются один раз на остановку и затем только переключаются. */
+/** Все три здания строятся один раз как прототипы и шарят геометрию/материалы между остановками. */
 export function buildServiceFacilities(): ServiceFacilities {
+  if (!sharedPrototypes) {
+    sharedPrototypes = {
+      fuel: buildFuelStation(),
+      sto: buildRepairShop(),
+      tuning: buildTuningShop(),
+    };
+  }
   const root = new THREE.Group();
-  const fuel = buildFuelStation();
-  const sto = buildRepairShop();
-  const tuning = buildTuningShop();
+  const fuel = sharedPrototypes.fuel.clone();
+  const sto = sharedPrototypes.sto.clone();
+  const tuning = sharedPrototypes.tuning.clone();
+  fuel.visible = false;
+  sto.visible = false;
+  tuning.visible = false;
   root.add(fuel, sto, tuning);
   root.visible = true;
   return { root, fuel, sto, tuning };

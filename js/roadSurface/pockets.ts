@@ -1,6 +1,6 @@
 /** Карманы — геометрия, принадлежащая конкретным POI-остановкам. */
+import { type PocketProfile, pocketWidthAtS } from '../engine/road/pocketProfile.js';
 import type { Road } from '../engine/road/road.js';
-import { pocketWidthAtS, type PocketProfile } from '../engine/road/pocketProfile.js';
 
 type Side = -1 | 1;
 interface RoadPocket extends PocketProfile {
@@ -22,6 +22,17 @@ function hash01(value: number): number {
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
+}
+
+/** Удаляет карман остановки с прежней дороги (при снятии/сбросе POI). */
+export function clearRoadPocket(owner: object): void {
+  const previous = ownerRoad.get(owner);
+  if (!previous) return;
+  const old = byRoad.get(previous);
+  old?.delete(owner);
+  if (old?.size === 0) byRoad.delete(previous);
+  ownerRoad.delete(owner);
+  revision++;
 }
 
 /** Привязывает профиль к одной остановке; повторный вызов переносит её карман. */
@@ -53,11 +64,17 @@ export function setRoadPocket(owner: object, road: Road, center: number, side: S
 
 /** Подпись только тех карманов, которые пересекают конкретный чанк дороги. */
 export function roadPocketSignature(road: Road, from: number, to: number): string {
-  return [...(byRoad.get(road)?.values() ?? [])]
-    .filter((pocket) => pocket.end >= from && pocket.start <= to)
-    .map((pocket) => `${pocket.start.toFixed(2)}:${pocket.end.toFixed(2)}:${pocket.width}:${pocket.side}`)
-    .sort()
-    .join(';');
+  const list = byRoad.get(road);
+  if (!list || list.size === 0) return '';
+  const parts: string[] = [];
+  for (const pocket of list.values()) {
+    if (pocket.end >= from && pocket.start <= to) {
+      parts.push(`${pocket.start.toFixed(2)}:${pocket.end.toFixed(2)}:${pocket.width}:${pocket.side}`);
+    }
+  }
+  if (parts.length === 0) return '';
+  parts.sort();
+  return parts.join(';');
 }
 
 /** Изменяется при посадке/переносе POI и запускает проверку подписей чанков. */
@@ -65,10 +82,24 @@ export function roadPocketRevision(): number {
   return revision;
 }
 
+/** Быстрая проверка без аллокаций: есть ли карман на стороне `side` в пределах `±marginM` от `s`. */
+export function hasPocketNear(road: Road, s: number, side: Side, marginM: number): boolean {
+  const list = byRoad.get(road);
+  if (!list || list.size === 0) return false;
+  const minS = s - marginM;
+  const maxS = s + marginM;
+  for (const pocket of list.values()) {
+    if (pocket.side === side && pocket.end >= minS && pocket.start <= maxS) return true;
+  }
+  return false;
+}
+
 /** Ширина дополнительного асфальта в точке дороги. */
 export function pocketWidthAt(road: Road, s: number, side: Side): number {
+  const list = byRoad.get(road);
+  if (!list || list.size === 0) return 0;
   let width = 0;
-  for (const pocket of byRoad.get(road)?.values() ?? []) {
+  for (const pocket of list.values()) {
     if (pocket.side === side && s >= pocket.start && s <= pocket.end) {
       width = Math.max(width, pocketWidthAtS(s, pocket));
     }
