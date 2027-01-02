@@ -177,6 +177,7 @@ export function GarageBikesList({ bikes, bike, redraw }: { bikes: BikeStats[]; b
               type="button"
               onClick={() => {
                 setPreviewBike(b.id);
+                if (isOwned && G.selectedBikeId !== b.id) selectBike(b.id);
                 redraw();
               }}
               className={cn(
