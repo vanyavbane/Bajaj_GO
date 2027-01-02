@@ -531,6 +531,7 @@ export const hi: Dict = {
   odPull: 'खींच',
   odTerrain: 'ज़ोरदार धक्का!',
   unitSec: 'से',
+  unitPts: 'अंक',
   orderLate: 'देर · फिर भी पहुँचाओ',
   orderDone: 'ऑर्डर पहुँचा',
   restored: 'नए जैसा',

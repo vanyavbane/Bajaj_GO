@@ -150,10 +150,16 @@ function NewYearView() {
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t(item.descKey)}</p>
 
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border/50 pt-2 font-mono text-[11px] text-muted-foreground">
-                <span className="text-foreground">+{rubles(item.rewardRubles)}</span>
-                <span>
-                  +{item.scoreBonus}
-                  {item.fuelBonusFrac > 0 ? ` · ⛽ +${Math.round(item.fuelBonusFrac * 100)}%` : ''}
+                <span className="text-foreground" title={t('money')}>
+                  +{rubles(item.rewardRubles)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    +{item.scoreBonus} {t('unitPts')}
+                  </span>
+                  {item.fuelBonusFrac > 0 ? (
+                    <span title={t('hudFuel')}>· ⛽ +{Math.round(item.fuelBonusFrac * 100)}%</span>
+                  ) : null}
                 </span>
               </div>
             </Card>

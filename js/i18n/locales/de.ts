@@ -534,6 +534,7 @@ export const de: Dict = {
   odPull: 'Anschub',
   odTerrain: 'Durchgedrückt!',
   unitSec: 's',
+  unitPts: 'Pkt.',
   orderLate: 'verspätet · trotzdem liefern',
   orderDone: 'Bestellung geliefert',
   restored: 'Wie neu',

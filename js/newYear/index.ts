@@ -110,7 +110,7 @@ function handlePickup(item: NewYearTreatDef): void {
 
   pushEvent({
     kind: item.tier === 'festive' ? 'upgrade' : 'bonus',
-    value: `${item.emoji} +${rubles(item.rewardRubles)}`,
+    value: `${item.emoji} +${rubles(item.rewardRubles)} · +${item.scoreBonus} ${t('unitPts')}`,
     label: isNew ? t('nyPickupNewLabel', { name }) : name,
     long: item.tier === 'festive' || isNew,
   });

@@ -536,6 +536,7 @@ export const ko: Dict = {
   odPull: '펌프 가속',
   odTerrain: '지형 부스트!',
   unitSec: '초',
+  unitPts: '점',
   orderLate: '지연 · 그래도 배달',
   orderDone: '배달 완료',
   restored: '새것처럼',

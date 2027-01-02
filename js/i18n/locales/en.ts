@@ -533,6 +533,7 @@ export const en: Dict = {
   odPull: 'Pump pull',
   odTerrain: 'Pumped!',
   unitSec: 's',
+  unitPts: 'pts',
   orderLate: 'late · deliver it anyway',
   orderDone: 'order delivered',
   restored: 'Good as new',

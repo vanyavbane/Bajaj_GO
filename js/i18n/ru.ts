@@ -536,6 +536,7 @@ export const ru = {
   odPull: 'Внатяг',
   odTerrain: 'Продавил!',
   unitSec: 'с',
+  unitPts: 'очк.',
   orderLate: 'просрочка · всё равно доставь',
   orderDone: 'заказ доставлен',
   restored: 'Как новый',

@@ -529,6 +529,7 @@ export const zhCN: Dict = {
   odPull: '前推提速',
   odTerrain: '压坡加速!',
   unitSec: '秒',
+  unitPts: '分',
   orderLate: '超时 · 仍需送达',
   orderDone: '订单已送达',
   restored: '焕然一新',

@@ -531,6 +531,7 @@ export const he: Dict = {
   odPull: 'דחיפה',
   odTerrain: 'בוסט שטח!',
   unitSec: 'ש׳',
+  unitPts: 'נק׳',
   orderLate: 'באיחור · מסרו בכל זאת',
   orderDone: 'ההזמנה נמסרה',
   restored: 'כמו חדש',

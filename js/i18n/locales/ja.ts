@@ -536,6 +536,7 @@ export const ja: Dict = {
   odPull: 'プッシュ加速',
   odTerrain: '踏み込み!',
   unitSec: '秒',
+  unitPts: 'pt',
   orderLate: '遅延 · それでも届けて',
   orderDone: '配達完了',
   restored: '新品同様',

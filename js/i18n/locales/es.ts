@@ -535,6 +535,7 @@ export const es: Dict = {
   odPull: 'Empuje',
   odTerrain: '¡Impulso!',
   unitSec: 's',
+  unitPts: 'pts',
   orderLate: 'tarde · entrégalo igual',
   orderDone: 'pedido entregado',
   restored: 'Como nuevo',
