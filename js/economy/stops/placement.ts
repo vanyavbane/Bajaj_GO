@@ -55,27 +55,41 @@ function waitAt(e: ExitStop, odo: number): false {
 export function seatStop(e: ExitStop, odo: number): boolean {
   // Сначала — известна ли дорога: за её концом биом ещё не настоящий, и остановка
   // убегала бы от тоннеля на километры вперёд.
-  const at = G.roads.locate(odo);
-  if (at.s > at.road.to) return waitAt(e, odo);
+  let placeOdo = odo;
+  let at = G.roads.locate(placeOdo);
+  if (at.s > at.road.to) return waitAt(e, placeOdo);
+  // На вантовом мосту POI и карманы запрещены. Если кандидат попал на пролёт
+  // или в его переходную зону, переносим его за мост с дополнительным запасом.
+  // Шаги ограничены, чтобы не зациклиться на неожиданной геометрии дороги.
+  for (let i = 0; i < 40 && at.road.bridgeWeight(at.s) > 0; i++) {
+    placeOdo += 20;
+    at = G.roads.locate(placeOdo);
+    if (at.s > at.road.to) return waitAt(e, placeOdo);
+  }
+  if (placeOdo !== odo) {
+    placeOdo += 40;
+    at = G.roads.locate(placeOdo);
+    if (at.s > at.road.to) return waitAt(e, placeOdo);
+  }
   // Тоннель/запрещённые биомы: POI не ставим, откладываем вперёд.
-  if (!G.roads.poiAllowed(odo)) return waitAt(e, odo + 80);
+  if (!G.roads.poiAllowed(placeOdo)) return waitAt(e, placeOdo + 80);
   // Остановка могла ждать места или переехать вперёд: проверяем биом уже
   // в точке установки, а не только там, где тип выбирали.
   if (e.type === HOSPITAL_EXIT_TYPE && !G.roads.hospitalAllowed(odo)) {
     e.type = randomRestaurantType();
     updateExitSign(e);
   }
-  const zoneOdo = odo - EXIT_ZONE_OFFSET;
+  const zoneOdo = placeOdo - EXIT_ZONE_OFFSET;
   // Карман принадлежит этой остановке и строится на той же дороге, что и POI.
   // Сторона остановок — правая; профиль регистрируется до следующей сборки чанка.
   setRoadPocket(e, at.road, at.s, 1);
   const zoneAt = G.roads.locate(zoneOdo);
   const markerLat = zoneAt.road === at.road ? pocketCenterLat(at.road, zoneAt.s, 1) : stopLane(zoneOdo);
-  e.anchor = G.roads.anchorAt(odo, G.roads.edge(odo, 1) + 3.1);
+  e.anchor = G.roads.anchorAt(placeOdo, G.roads.edge(placeOdo, 1) + 3.1);
   e.zoneAnchor = G.roads.anchorAt(zoneOdo, markerLat);
   e.markerLat = e.zoneAnchor.lat;
   e.pendingS = null;
-  e.s = odo;
+  e.s = placeOdo;
   e.group.visible = true;
   G.roads.placeAtAnchor(e.group, e.anchor, 0);
   G.roads.placeAtAnchor(e.marker, e.zoneAnchor, 0.07);
