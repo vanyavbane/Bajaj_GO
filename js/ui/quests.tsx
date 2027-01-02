@@ -11,11 +11,12 @@ import { Badge } from '@/ui/components/ui/badge.js';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { Progress } from '@/ui/components/ui/progress.js';
-import { claimDailyLoginBonus, claimDailyQuest, getDailyQuestsState } from '../dailyQuests.js';
+import { claimDailyLoginBonus, claimDailyQuest, dailyQuestsSignal, getDailyQuestsState } from '../dailyQuests.js';
 import { rubles } from '../engine/economy/money.js';
 import { type Key, t } from '../i18n/index.js';
 import { registerScreenRedraw, showReactPage } from './screen.js';
 import { showToast } from './toast.js';
+import { useStoreSnapshot } from './useStore.js';
 
 /** Время до ближайшей полночи в ЧЧ:ММ:СС. */
 export function timeToMidnight(): string {
@@ -34,15 +35,32 @@ function CategoryIcon({ category }: { category: 'road' | 'garage' | 'surprise' }
   return <ScrollText className="size-4 text-muted-foreground" />;
 }
 
-function QuestsView({ onBack }: { onBack: () => void }) {
+function QuestsAside() {
+  const state = useStoreSnapshot(dailyQuestsSignal, getDailyQuestsState);
+  const done = state.quests.filter((q) => q.completed).length;
+  return (
+    <>
+      <StatChip label={t('questsStreak')} value={String(state.streak)} />
+      <StatChip label={t('questsDone')} value={`${done}/3`} />
+    </>
+  );
+}
+
+function QuestsNote() {
+  const state = useStoreSnapshot(dailyQuestsSignal, getDailyQuestsState);
+  const claimable = state.quests.filter((q) => q.completed && !q.claimed).length;
+  const rewardTotal = state.quests.reduce((sum, q) => sum + (q.claimed ? 0 : q.def.reward), 0);
+  return <>{claimable > 0 ? t('questsClaimableNote', { n: claimable }) : t('questsRewardTotal', { n: rewardTotal })}</>;
+}
+
+function QuestsView() {
   const [clockText, setClockText] = useState(timeToMidnight);
   useEffect(() => {
     const id = window.setInterval(() => setClockText(timeToMidnight()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const state = getDailyQuestsState();
-  const redraw = () => renderQuests(onBack);
+  const state = useStoreSnapshot(dailyQuestsSignal, getDailyQuestsState);
 
   return (
     <div className="flex flex-col gap-5">
@@ -79,7 +97,6 @@ function QuestsView({ onBack }: { onBack: () => void }) {
                     onClick={() => {
                       if (claimDailyQuest(def.id)) {
                         showToast({ kicker: t('questsTitle'), title: t('questsRewardToast', { n: def.reward }) });
-                        redraw();
                       }
                     }}
                   >
@@ -132,7 +149,6 @@ function QuestsView({ onBack }: { onBack: () => void }) {
                     kicker: t('questsLoginBonus'),
                     title: t('questsRewardToast', { n: state.loginBonusToday }),
                   });
-                  redraw();
                 }
               }}
             >
@@ -146,24 +162,14 @@ function QuestsView({ onBack }: { onBack: () => void }) {
 }
 
 export function renderQuests(onBack: () => void): void {
-  const state = getDailyQuestsState();
   registerScreenRedraw(() => renderQuests(onBack));
-
-  const done = state.quests.filter((q) => q.completed).length;
-  const claimable = state.quests.filter((q) => q.completed && !q.claimed).length;
-  const rewardTotal = state.quests.reduce((sum, q) => sum + (q.claimed ? 0 : q.def.reward), 0);
 
   showReactPage('quests', {
     title: t('questsTitle'),
     crumb: t('menu'),
     onBack,
-    aside: (
-      <>
-        <StatChip label={t('questsStreak')} value={String(state.streak)} />
-        <StatChip label={t('questsDone')} value={`${done}/3`} />
-      </>
-    ),
-    body: <QuestsView onBack={onBack} />,
-    note: claimable > 0 ? t('questsClaimableNote', { n: claimable }) : t('questsRewardTotal', { n: rewardTotal }),
+    aside: <QuestsAside />,
+    body: <QuestsView />,
+    note: <QuestsNote />,
   });
 }

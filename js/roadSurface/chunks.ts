@@ -193,14 +193,14 @@ class Decor implements Buildable {
     };
   }
 
-  revealAt(view: number, now: number): number {
+  readonly revealAt = (view: number, now: number): number => {
     let start = this.revealStarts.get(view);
     if (start == null) {
       start = now;
       this.revealStarts.set(view, start);
     }
     return start;
-  }
+  };
 
   showNear(now: number): void {
     const mesh = this.content?.group;
@@ -245,11 +245,20 @@ function networkState(): string {
   );
 }
 let signedFor = '';
+const seenChunkKeys = new Set<string>();
+const decorInstancesList: Array<{
+  id: string;
+  instances: Map<string, number[]>;
+  dist: number;
+  revealAt: (view: number, time: number) => number;
+}> = [];
+const nearChunks: Chunk[] = [];
+const pendingLayers: Buildable[] = [];
 
 /** Держит в `chunks` ровно те куски, что ближе VIEW_M, с дальностью и подписью. */
 function gatherChunks(here: { x: number; z: number }, now: number): void {
   const state = networkState();
-  const seen = new Set<string>();
+  seenChunkKeys.clear();
   for (const road of G.roads.net.all()) {
     for (const piece of piecesOf(road)) {
       const { key, from, to } = piece;
@@ -262,12 +271,12 @@ function gatherChunks(here: { x: number; z: number }, now: number): void {
         chunks.set(key, chunk);
       } else if (state !== signedFor) chunk.sign();
       chunk.place(here, now);
-      if (chunk.dist <= VIEW_M) seen.add(key);
+      if (chunk.dist <= VIEW_M) seenChunkKeys.add(key);
     }
   }
   signedFor = state;
   for (const [key, chunk] of chunks) {
-    if (seen.has(key)) continue;
+    if (seenChunkKeys.has(key)) continue;
     chunk.drop();
     chunks.delete(key);
   }
@@ -275,24 +284,19 @@ function gatherChunks(here: { x: number; z: number }, now: number): void {
 
 /** Экземпляры декора (лес, кусты, камни) — из кусков, где декор сейчас есть. */
 function refreshDecorInstances(now: number): void {
-  const list: Array<{
-    id: string;
-    instances: Map<string, number[]>;
-    dist: number;
-    revealAt: (view: number, time: number) => number;
-  }> = [];
+  decorInstancesList.length = 0;
   for (const [key, { decor, dist }] of chunks) {
     const instances = decor.content?.instances;
     if (instances?.size) {
-      list.push({
+      decorInstancesList.push({
         id: `${key}#${decor.serial}`,
         instances,
         dist,
-        revealAt: (view, time) => decor.revealAt(view, time),
+        revealAt: decor.revealAt,
       });
     }
   }
-  refreshInstances(list, now);
+  refreshInstances(decorInstancesList, now);
 }
 
 function updateChunks(playerS: number, now: number): void {
@@ -304,12 +308,17 @@ function updateChunks(playerS: number, now: number): void {
   refreshDecorInstances(now);
   // Сначала асфальт, потом декор: ближние первыми. Декор — на всю дальность кусков:
   // дальние виды (река, берег) видны дальше домов.
-  const near = [...chunks.values()].sort((a, b) => a.dist - b.dist);
-  const layers = [...near.map((c) => c.asphalt), ...near.map((c) => c.decor)];
-  queue.run(
-    layers.filter((layer) => layer.built !== layer.wanted()),
-    BUILD_MS_PER_FRAME
-  );
+  nearChunks.length = 0;
+  for (const chunk of chunks.values()) nearChunks.push(chunk);
+  nearChunks.sort((a, b) => a.dist - b.dist);
+  pendingLayers.length = 0;
+  for (const chunk of nearChunks) {
+    if (chunk.asphalt.built !== chunk.asphalt.wanted()) pendingLayers.push(chunk.asphalt);
+  }
+  for (const chunk of nearChunks) {
+    if (chunk.decor.built !== chunk.decor.wanted()) pendingLayers.push(chunk.decor);
+  }
+  queue.run(pendingLayers, BUILD_MS_PER_FRAME);
 }
 
 /** Точки кусков ближе r к (x, z), с расстоянием. */
