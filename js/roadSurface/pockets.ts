@@ -3,7 +3,9 @@ import type { Road } from '../engine/road/road.js';
 import { pocketWidthAtS, type PocketProfile } from '../engine/road/pocketProfile.js';
 
 type Side = -1 | 1;
-interface RoadPocket extends PocketProfile { side: Side; }
+interface RoadPocket extends PocketProfile {
+  side: Side;
+}
 const ENTRY_M = 10;
 const EXIT_M = 12;
 const MIN_LENGTH_M = 44;
