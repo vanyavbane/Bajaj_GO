@@ -7,6 +7,7 @@
  * ========================================================================= */
 import * as THREE from 'three';
 import { box, cylinder } from '../geom.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
 import { G } from '../state.js';
 
@@ -192,6 +193,9 @@ function buildRepairModel(): RepairModel {
 
   const workers = [makeWorker(near, -0.7, 0.4, 0.4), makeWorker(near, 0.75, 0.15, -0.8)];
   const boom = makeExcavator(near);
+  // Склеиваем статичные конусы, щиты, яму и корпуса; анимированные головы/руки рабочих и стрелу оставляем в keep.
+  mergeStatic(far);
+  mergeStatic(near, { keep: [boom, ...workers.flatMap((w) => [w.head, w.arm])] });
   group.visible = false;
   G.scene.add(group);
   return { group, near, workers, boom };

@@ -2,6 +2,7 @@
 import { BIKE_FAMILY_META, type LootItemDef } from '../engine/world/loot.js';
 import type { SparePartVariant } from '../engine/world/sparePart.js';
 import { box, cylinder } from '../geom.js';
+import { mergeStatic } from '../mergeStatic.js';
 import { G } from '../state.js';
 
 export interface LootPickupModel {
@@ -147,20 +148,28 @@ function buildRareGroup(bodyMat: THREE.MeshLambertMaterial, trimMat: THREE.MeshL
   return g;
 }
 
+let sharedMetalMat: THREE.MeshLambertMaterial | null = null;
+let sharedRareTrimMat: THREE.MeshLambertMaterial | null = null;
+
+function ensureSharedMats() {
+  sharedMetalMat ??= new THREE.MeshLambertMaterial({ color: 0xc8d4df, emissive: 0x16222c, emissiveIntensity: 0.25 });
+  sharedRareTrimMat ??= new THREE.MeshLambertMaterial({
+    color: RARE_GOLD,
+    emissive: RARE_GOLD,
+    emissiveIntensity: 0.6,
+  });
+  return { metalMat: sharedMetalMat, rareTrimMat: sharedRareTrimMat };
+}
+
 export function buildLootPickupModel(): LootPickupModel {
   const group = new THREE.Group();
   group.visible = false;
 
   const scrapMat = new THREE.MeshLambertMaterial({ color: WEATHER_COLORS.rusty.base });
   const scrapDarkMat = new THREE.MeshLambertMaterial({ color: WEATHER_COLORS.rusty.dark });
-  const metalMat = new THREE.MeshLambertMaterial({ color: 0xc8d4df, emissive: 0x16222c, emissiveIntensity: 0.25 });
+  const { metalMat, rareTrimMat } = ensureSharedMats();
   const accentMat = new THREE.MeshLambertMaterial({ color: 0x6fc3e8, emissive: 0x6fc3e8, emissiveIntensity: 0.35 });
   const rareBodyMat = new THREE.MeshLambertMaterial({ color: 0x1b222c, emissive: 0x261d08, emissiveIntensity: 0.35 });
-  const rareTrimMat = new THREE.MeshLambertMaterial({
-    color: RARE_GOLD,
-    emissive: RARE_GOLD,
-    emissiveIntensity: 0.55,
-  });
 
   const haloMat = new THREE.MeshBasicMaterial({
     color: SCRAP_RING,
@@ -188,6 +197,9 @@ export function buildLootPickupModel(): LootPickupModel {
   const scrapGroup = buildScrapGroup(scrapMat, scrapDarkMat);
   const familyGroup = buildFamilyGroup(metalMat, accentMat);
   const rareGroup = buildRareGroup(rareBodyMat, rareTrimMat);
+  mergeStatic(scrapGroup);
+  mergeStatic(familyGroup);
+  mergeStatic(rareGroup);
   spinGroup.add(scrapGroup, familyGroup, rareGroup);
   group.add(spinGroup);
 
