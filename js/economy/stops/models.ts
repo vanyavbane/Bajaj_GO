@@ -94,12 +94,8 @@ function createExitMarker() {
 function createExitObject() {
   const group = new THREE.Group();
 
-  const spurMat = new THREE.MeshStandardMaterial({ color: 0x1d232e, roughness: 0.95, metalness: 0.05 });
-  const spur = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.14, 30), spurMat);
-  spur.position.y = 0.07;
-  spur.receiveShadow = true;
-  group.add(spur);
-
+  // Карман формируется расширением дорожного полотна; отдельная тёмная
+  // платформа не нужна. Разметка лежит непосредственно на поверхности асфальта.
   const lineMat = new THREE.MeshStandardMaterial({
     color: 0x9a9a8a,
     emissive: 0x2a2a22,
@@ -108,12 +104,12 @@ function createExitObject() {
   });
   for (const off of [-3.25, 3.25]) {
     const ln = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 28), lineMat);
-    ln.position.set(off, 0.16, 0);
+    ln.position.set(off, 0.025, 0);
     group.add(ln);
   }
   for (const z of [-9, 0, 9]) {
     const chev = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.6), lineMat);
-    chev.position.set(0, 0.17, z);
+    chev.position.set(0, 0.025, z);
     group.add(chev);
   }
 
