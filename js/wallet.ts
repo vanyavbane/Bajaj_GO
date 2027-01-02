@@ -5,11 +5,12 @@
  * G.bankPoints, а тратит и получает деньги через pay и earn.
  * ========================================================================= */
 import { creditRun } from './engine/economy/money.js';
+import { SAVE_KEYS } from './engine/save/keys.js';
 import { createStoreSignal } from './engine/store.js';
 import { G } from './state.js';
 import { readStorage, writeStorage } from './storage.js';
 
-const BANK_KEY = 'bajajGO_bank';
+const BANK_KEY = SAVE_KEYS.bank;
 
 export const walletSignal = createStoreSignal();
 

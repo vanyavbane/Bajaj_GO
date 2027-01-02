@@ -18,8 +18,9 @@ import { getBikeEffectiveStats, ownedBikes, saveGarage } from '../catalog.js';
 import { bikeCatalog, tuningCatalog } from '../catalogData.js';
 import { getBikeCustomization, setBikeCustomization } from '../customization/store.js';
 import { rubles, runDistance, shortfall } from '../engine/economy/money.js';
+import { bikeLockReasonKey } from '../engine/progress/unlocks.js';
 import { bikePaint } from '../engine/ride/vehicle.js';
-import { isWalkerBike, WALKER_ID } from '../engine/ride/walker.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
@@ -38,10 +39,8 @@ function shopOrder(): BikeStats[] {
 }
 
 function lockReason(bike: BikeStats): string {
-  if (bike.id === 'dominar1000' && playerStats.maxSpeedKmh < 175) return t('shopLockSpeed');
-  if (bike.id === 'qute_yura' && levelOf('courier') < 4) return t('shopLockCourier');
-  if (bike.id === WALKER_ID && playerStats.fuelTowRefusals < 1) return t('shopLockTow');
-  return '';
+  const key = bikeLockReasonKey(bike.id, playerStats, levelOf);
+  return key ? t(key) : '';
 }
 
 function PriceBadge({ bike, locked, affordable }: { bike: BikeStats; locked: boolean; affordable: boolean }) {
@@ -56,7 +55,7 @@ function selectBike(id: string): void {
 }
 
 function buyBike(bike: BikeStats): void {
-  if (ownedBikes.includes(bike.id) || !pay(bike.price)) return;
+  if (ownedBikes.includes(bike.id) || lockReason(bike) !== '' || !pay(bike.price)) return;
   ownedBikes.push(bike.id);
   playSfx('purchase');
   track('bikesBought');

@@ -13,6 +13,7 @@ import {
   achievementSnapshots,
   achievementsSummary,
 } from './engine/progress/achievements.js';
+import { SAVE_KEYS } from './engine/save/keys.js';
 import { emptyStats, type PlayerStats, PlayerStatsSave } from './engine/save/schemas.js';
 import { createStoreSignal } from './engine/store.js';
 import { BIOMES } from './engine/world/biomes.js';
@@ -22,7 +23,7 @@ import { world } from './roads/world.js';
 import { readSave, writeJsonStorage } from './storage.js';
 import { onAchievementUnlock } from './ui/toast.js';
 
-const STATS_KEY = 'bajajGO_playerStats';
+const STATS_KEY = SAVE_KEYS.playerStats;
 
 export const playerStatsSignal = createStoreSignal();
 

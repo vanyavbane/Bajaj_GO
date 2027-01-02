@@ -9,6 +9,7 @@ import { playSfx } from '../audio/sfx.js';
 import { reportDailyQuestAction } from '../dailyQuests.js';
 import { isQuteBody } from '../engine/ride/vehicle.js';
 import { isWalkerBike } from '../engine/ride/walker.js';
+import { SAVE_KEYS } from '../engine/save/keys.js';
 import { type BikeCustomization, CustomizationSave, defaultLook } from '../engine/save/schemas.js';
 import type { BikeStats } from '../game-state.d.ts';
 import { ACHIEVEMENT_KEYS } from '../i18n/achievementKeys.js';
@@ -20,7 +21,7 @@ import { STICKER_PRICE, STICKERS, type UnlockRule } from './catalog.js';
 import { PLACE_VERSION, upgradePlacement } from './oldSave.js';
 import { customization } from './state.js';
 
-const STORE_KEY = 'bajajGO_customization';
+const STORE_KEY = SAVE_KEYS.customization;
 
 /** Что проверяется на «открыто»: строка любого каталога кастомизации. */
 export interface Unlockable {

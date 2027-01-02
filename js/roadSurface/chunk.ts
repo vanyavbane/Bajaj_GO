@@ -28,7 +28,7 @@ import type { BiomeMix, Road } from '../engine/road/road.js';
 import { chunkSamples } from '../engine/road/samples.js';
 import { JUNCTION_FLAT_M, levelled, quayWeight, slopeOf } from '../engine/road/shoulder.js';
 import type { Steps } from '../engine/steps.js';
-import { biomeIndexOf } from '../engine/world/biomes.js';
+import { BIOME_INDEX } from '../engine/world/biomes.js';
 import { mergeSteps } from '../mergeStatic.js';
 import { clear, freeBeyond } from '../roads/space.js';
 import { G } from '../state.js';
@@ -43,11 +43,7 @@ import { pocketWidthAt } from './pockets.js';
 /** Шаг рядов вдоль дороги, метры. */
 const ROW_M = 2;
 
-const EMBANKMENT = biomeIndexOf('embankment');
-const FIELD = biomeIndexOf('field');
-const FOREST = biomeIndexOf('forest');
-const MOUNTAIN = biomeIndexOf('mountain');
-const MKAD = biomeIndexOf('mkad');
+const { embankment: EMBANKMENT, field: FIELD, forest: FOREST, mountain: MOUNTAIN, mkad: MKAD } = BIOME_INDEX;
 
 /** Одна сторона дороги в одном ряду. */
 interface Verge {

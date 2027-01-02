@@ -574,3 +574,15 @@ export function laneLayoutOf(biome: BiomeDef): LaneLayout {
   }
   return { id: biome.id, ...roadFrom(pieces, biome.laneWidth) };
 }
+
+/** Предвычисленные индексы биомов по имени: единый источник вместо локальных biomeIndexOf(...). */
+export const BIOME_INDEX = {
+  city: biomeIndexOf('city'),
+  mkad: biomeIndexOf('mkad'),
+  embankment: biomeIndexOf('embankment'),
+  field: biomeIndexOf('field'),
+  forest: biomeIndexOf('forest'),
+  mountain: biomeIndexOf('mountain'),
+  cableBridge: biomeIndexOf('cable_bridge'),
+  tunnel: biomeIndexOf('tunnel'),
+} as const;

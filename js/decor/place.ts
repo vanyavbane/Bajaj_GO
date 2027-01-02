@@ -14,7 +14,7 @@ import { cityWeightOf, metroWeightOf, mixWeight } from '../engine/road/dressing.
 import { foldOf, foldSlope } from '../engine/road/fold.js';
 import type { Road } from '../engine/road/road.js';
 import { JUNCTION_FLAT_M, levelled, quayWeight, type Slope, slopeHeight, slopeOf } from '../engine/road/shoulder.js';
-import { biomeIndexOf } from '../engine/world/biomes.js';
+import { BIOME_INDEX } from '../engine/world/biomes.js';
 import type { DecorBox, DecorSide, DecorSpot } from '../engine/world/decor.js';
 import { decorBand, decorBehindHouses, decorClosed, decorFree, fitDecor, spotsOverlap } from '../engine/world/decor.js';
 import { placeOnNetwork } from '../road.js';
@@ -23,11 +23,7 @@ import { G } from '../state.js';
 import { terrainDisplacement, terrainMask } from '../roadSurface/displacement.js';
 import { pocketWidthAt } from '../roadSurface/pockets.js';
 
-const MKAD = biomeIndexOf('mkad');
-const EMBANKMENT = biomeIndexOf('embankment');
-const FIELD = biomeIndexOf('field');
-const FOREST = biomeIndexOf('forest');
-const MOUNTAIN = biomeIndexOf('mountain');
+const { mkad: MKAD, embankment: EMBANKMENT, field: FIELD, forest: FOREST, mountain: MOUNTAIN } = BIOME_INDEX;
 
 /** Между кромками шоссе и съезда уже этого — островок: фонари шоссе туда не ставятся, м. */
 const LAMP_ISLAND_M = 14;

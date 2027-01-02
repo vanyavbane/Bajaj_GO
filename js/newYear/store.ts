@@ -12,11 +12,12 @@ import {
   recordNewYearPickup,
   sanitizeNewYearBag,
 } from '../engine/world/newYear.js';
+import { SAVE_KEYS } from '../engine/save/keys.js';
 import { createStoreSignal } from '../engine/store.js';
 import { readJsonStorage, writeJsonStorage } from '../storage.js';
 import { earn } from '../wallet.js';
 
-const STORAGE_KEY = 'bajajGO_newYear';
+const STORAGE_KEY = SAVE_KEYS.newYear;
 
 export const newYearSignal = createStoreSignal();
 

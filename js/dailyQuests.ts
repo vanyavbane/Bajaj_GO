@@ -17,6 +17,7 @@ import {
   pruneOldQuestDays,
   updateStreakAndWeek,
 } from './engine/economy/dailyQuests.js';
+import { SAVE_KEYS } from './engine/save/keys.js';
 import { type DailyQuestProgressData, DailyQuestsSave, emptyDailyQuestsData } from './engine/save/schemas.js';
 import { createStoreSignal } from './engine/store.js';
 import type { DailyQuestStateEntry, DailyQuestsState } from './game-state.d.ts';
@@ -26,7 +27,7 @@ import { readSave, writeJsonStorage } from './storage.js';
 import { earn } from './wallet.js';
 import { weather } from './environment/weather.js';
 
-const SAVE_KEY = 'bajajGO_dailyQuests';
+const SAVE_KEY = SAVE_KEYS.dailyQuests;
 const SAVE_THROTTLE_MS = 1000;
 
 export const dailyQuestsSignal = createStoreSignal();

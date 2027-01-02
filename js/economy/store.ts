@@ -10,6 +10,7 @@ import { addUpgradeProgress, selectedBike } from '../catalog.js';
 import { reportDailyQuestAction } from '../dailyQuests.js';
 import type { DeliveryOrder } from '../engine/economy/orders.js';
 import { clamp } from '../engine/math.js';
+import { SAVE_KEYS } from '../engine/save/keys.js';
 import { LootStash, Order, RepairParts, Wear } from '../engine/save/schemas.js';
 import {
   bestStashLootForUpgrade,
@@ -63,35 +64,35 @@ export const eco: EconomyState = {
 
 /** Читает сохранение. Битые записи не роняют игру: детали новые, заказа нет. */
 export function loadEco(): void {
-  G.fuelM = clamp(readStoredNumber('bajajGO_fuel', FUEL_RANGE_M), 0, FUEL_RANGE_M);
-  const w = readSave('bajajGO_wear', Wear, { pads: 0, oil: 0, plugs: 0, filter: 0 });
+  G.fuelM = clamp(readStoredNumber(SAVE_KEYS.fuel, FUEL_RANGE_M), 0, FUEL_RANGE_M);
+  const w = readSave(SAVE_KEYS.wear, Wear, { pads: 0, oil: 0, plugs: 0, filter: 0 });
   for (const p of WEAR_PARTS) eco.wear[p] = clamp(w[p], 0, WEAR_LIMITS[p] * WEAR_CAP);
-  eco.repairParts = readSave('bajajGO_repairParts', RepairParts, 0);
-  const savedLoot = readSave('bajajGO_loot', LootStash, {});
+  eco.repairParts = readSave(SAVE_KEYS.repairParts, RepairParts, 0);
+  const savedLoot = readSave(SAVE_KEYS.loot, LootStash, {});
   eco.loot = {};
   for (const [id, count] of Object.entries(savedLoot)) {
     if (count > 0 && lootItemById(id)) eco.loot[id] = Math.floor(count);
   }
 
-  G.limpMode = readStorage('bajajGO_limp') === '1';
-  const o = readSave('bajajGO_order', Order, null);
+  G.limpMode = readStorage(SAVE_KEYS.limp) === '1';
+  const o = readSave(SAVE_KEYS.order, Order, null);
   eco.order = o ? { ...o, targetS: null } : null;
 }
 
 export function saveEco(): void {
-  writeStorage('bajajGO_fuel', String(Math.round(G.fuelM)));
-  writeJsonStorage('bajajGO_wear', {
+  writeStorage(SAVE_KEYS.fuel, String(Math.round(G.fuelM)));
+  writeJsonStorage(SAVE_KEYS.wear, {
     pads: Math.round(eco.wear.pads),
     oil: Math.round(eco.wear.oil),
     plugs: Math.round(eco.wear.plugs),
     filter: Math.round(eco.wear.filter),
   });
-  writeStorage('bajajGO_repairParts', String(eco.repairParts));
-  writeJsonStorage('bajajGO_loot', eco.loot);
-  writeStorage('bajajGO_limp', G.limpMode ? '1' : '0');
+  writeStorage(SAVE_KEYS.repairParts, String(eco.repairParts));
+  writeJsonStorage(SAVE_KEYS.loot, eco.loot);
+  writeStorage(SAVE_KEYS.limp, G.limpMode ? '1' : '0');
   const order = eco.order;
   if (order) {
-    writeJsonStorage('bajajGO_order', {
+    writeJsonStorage(SAVE_KEYS.order, {
       restaurant: order.restaurant,
       remainingM: Math.max(0, Math.round(order.remainingM)),
       timeLimit: order.timeLimit,
@@ -100,7 +101,7 @@ export function saveEco(): void {
       penaltyApplied: order.penaltyApplied,
     });
   } else {
-    removeStorage('bajajGO_order');
+    removeStorage(SAVE_KEYS.order);
   }
 }
 

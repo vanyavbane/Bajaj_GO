@@ -5,6 +5,7 @@ import { shortfall } from './engine/economy/money.js';
 import { resolveVehicleProfile } from './engine/ride/chassis.js';
 import { isQuteBody, isYuraType } from './engine/ride/vehicle.js';
 import { isWalkerBike, WALKER_MAX_SPEED_KMH } from './engine/ride/walker.js';
+import { SAVE_KEYS } from './engine/save/keys.js';
 import { BikeTuning, OwnedBikes } from './engine/save/schemas.js';
 import type { BikeStats, EffectiveStats, TuningRecord, TuningUpgrade } from './game-state.d.ts';
 import { G } from './state.js';
@@ -17,13 +18,13 @@ export function initCatalog(): void {
   // Деньги, гараж и выбранный байк. Старые сохранения со списком ns125 работают как есть.
   loadWallet();
   // Чистим id, которых больше нет в каталоге, и гарантируем хотя бы один доступный байк.
-  ownedBikes = readSave('bajajGO_owned', OwnedBikes, []).filter((id) => bikeCatalog.some((b) => b.id === id));
+  ownedBikes = readSave(SAVE_KEYS.owned, OwnedBikes, []).filter((id) => bikeCatalog.some((b) => b.id === id));
   if (!ownedBikes.length) ownedBikes = [STARTER_BIKE_ID];
-  G.selectedBikeId = readStorage('bajajGO_selected') || STARTER_BIKE_ID;
+  G.selectedBikeId = readStorage(SAVE_KEYS.selected) || STARTER_BIKE_ID;
   if (!ownedBikes.includes(G.selectedBikeId)) G.selectedBikeId = ownedBikes[0];
 
-  Object.assign(bikeTuningData, readSave('bajajGO_tuning', BikeTuning, {}));
-  const savedCamera = readStorage('bajajGO_camera');
+  Object.assign(bikeTuningData, readSave(SAVE_KEYS.tuning, BikeTuning, {}));
+  const savedCamera = readStorage(SAVE_KEYS.camera);
   G.cameraMode = savedCamera === 'third' ? 'third' : 'cockpit';
 }
 
@@ -185,11 +186,11 @@ export function selectedBike(): BikeStats {
 }
 
 export function saveCameraMode(): void {
-  writeStorage('bajajGO_camera', G.cameraMode);
+  writeStorage(SAVE_KEYS.camera, G.cameraMode);
 }
 
 export function saveGarage(): void {
-  writeJsonStorage('bajajGO_owned', ownedBikes);
-  writeStorage('bajajGO_selected', G.selectedBikeId);
-  writeJsonStorage('bajajGO_tuning', bikeTuningData);
+  writeJsonStorage(SAVE_KEYS.owned, ownedBikes);
+  writeStorage(SAVE_KEYS.selected, G.selectedBikeId);
+  writeJsonStorage(SAVE_KEYS.tuning, bikeTuningData);
 }

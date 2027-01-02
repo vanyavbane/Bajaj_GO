@@ -10,7 +10,9 @@
  * словарь в schemas.check.ts).
  * ========================================================================= */
 
-export const SAVE_VERSION_KEY = 'bajajGO_saveVersion';
+import { SAVE_KEYS } from './keys.ts';
+
+export const SAVE_VERSION_KEY = SAVE_KEYS.version;
 
 /** Доступ к хранилищу: в игре — обёртка над хранилищем браузера. */
 export interface SaveStore {
@@ -43,14 +45,14 @@ function readDict(store: SaveStore, key: string): Dict {
  * первом, экран кастомизации мотоциклы — только во втором: у каждого берём свой.
  */
 function moveColors(store: SaveStore): void {
-  const saved = readDict(store, 'bajajGO_customization');
+  const saved = readDict(store, SAVE_KEYS.customization);
   const bikes = { ...(saved.bikeCustomization as Record<string, Dict> | undefined) };
-  for (const [id, color] of Object.entries(readDict(store, 'bajajGO_colors'))) {
+  for (const [id, color] of Object.entries(readDict(store, SAVE_KEYS.legacyColors))) {
     if (typeof color !== 'number') continue;
     if (id.startsWith('qute') || typeof bikes[id]?.color !== 'number') bikes[id] = { ...bikes[id], color };
   }
-  store.write('bajajGO_customization', JSON.stringify({ ...saved, bikeCustomization: bikes }));
-  store.remove('bajajGO_colors');
+  store.write(SAVE_KEYS.customization, JSON.stringify({ ...saved, bikeCustomization: bikes }));
+  store.remove(SAVE_KEYS.legacyColors);
 }
 
 /**
@@ -58,12 +60,12 @@ function moveColors(store: SaveStore): void {
  * считали — их видно по гаражу. Чтобы достижения не потеряли прогресс.
  */
 function fillOldStats(store: SaveStore): void {
-  if (store.read('bajajGO_playerStats') == null) return;
-  const { forkLeftChoices, ...stats } = readDict(store, 'bajajGO_playerStats');
-  const owned = Object.keys(readDict(store, 'bajajGO_owned')).length;
+  if (store.read(SAVE_KEYS.playerStats) == null) return;
+  const { forkLeftChoices, ...stats } = readDict(store, SAVE_KEYS.playerStats);
+  const owned = Object.keys(readDict(store, SAVE_KEYS.owned)).length;
   stats.rampChoices ??= forkLeftChoices;
   stats.bikesBought ??= Math.max(0, owned - 1);
-  store.write('bajajGO_playerStats', JSON.stringify(stats));
+  store.write(SAVE_KEYS.playerStats, JSON.stringify(stats));
 }
 
 /** Первые сезонные пороги считали весь пробег разом: 5000 м — первый уровень, дальше по одному на 500 м. */
@@ -76,20 +78,20 @@ const firstSeasonLevel = (distanceM: number): number =>
  * были бесплатными.
  */
 function mergeStickers(store: SaveStore): void {
-  const { version, distanceM, unlockedCosmetics, ...season } = readDict(store, 'bajajGO_seasonPass');
-  const saved = readDict(store, 'bajajGO_customization');
+  const { version, distanceM, unlockedCosmetics, ...season } = readDict(store, SAVE_KEYS.seasonPass);
+  const saved = readDict(store, SAVE_KEYS.customization);
   const bikes = Object.values((saved.bikeCustomization ?? {}) as Record<string, Dict | null>);
   const glued = bikes.flatMap((bike) =>
     Array.isArray(bike?.stickers) ? bike.stickers.map((s: Dict | null) => s?.id) : [bike?.sticker]
   );
   const lists = [saved.ownedStickers, unlockedCosmetics, glued].flatMap((x) => (Array.isArray(x) ? x : []));
   const owned = [...new Set(lists)].filter((id) => typeof id === 'string' && id !== 'none');
-  if (owned.length) store.write('bajajGO_customization', JSON.stringify({ ...saved, ownedStickers: owned }));
+  if (owned.length) store.write(SAVE_KEYS.customization, JSON.stringify({ ...saved, ownedStickers: owned }));
 
-  if (store.read('bajajGO_seasonPass') == null) return;
+  if (store.read(SAVE_KEYS.seasonPass) == null) return;
   if (version !== 2) Object.assign(season, { level: firstSeasonLevel(Number(distanceM) || 0), progressM: 0 });
   if (Array.isArray(season.claimed)) season.claimed = Object.fromEntries(season.claimed.map((key) => [key, true]));
-  store.write('bajajGO_seasonPass', JSON.stringify(season));
+  store.write(SAVE_KEYS.seasonPass, JSON.stringify(season));
 }
 
 /**
@@ -98,9 +100,9 @@ function mergeStickers(store: SaveStore): void {
  * установленные детали переносим как установленные, купленные — как 1 покупку.
  */
 function migrateTuning(store: SaveStore): void {
-  const raw = store.read('bajajGO_tuning');
+  const raw = store.read(SAVE_KEYS.tuning);
   if (raw == null) return;
-  const old = readDict(store, 'bajajGO_tuning');
+  const old = readDict(store, SAVE_KEYS.tuning);
   const next: Dict = {};
   for (const [bikeId, value] of Object.entries(old)) {
     if (!value || typeof value !== 'object') continue;
@@ -130,7 +132,7 @@ function migrateTuning(store: SaveStore): void {
     }
     next[bikeId] = { purchased, installed: installedMap };
   }
-  store.write('bajajGO_tuning', JSON.stringify(next));
+  store.write(SAVE_KEYS.tuning, JSON.stringify(next));
 }
 
 /**
@@ -139,7 +141,7 @@ function migrateTuning(store: SaveStore): void {
  * ловил «битый» ключ на первом запуске.
  */
 function seedDailyQuests(store: SaveStore): void {
-  const raw = store.read('bajajGO_dailyQuests');
+  const raw = store.read(SAVE_KEYS.dailyQuests);
   if (raw != null) {
     try {
       const parsed: unknown = JSON.parse(raw);
@@ -149,7 +151,7 @@ function seedDailyQuests(store: SaveStore): void {
     }
   }
   store.write(
-    'bajajGO_dailyQuests',
+    SAVE_KEYS.dailyQuests,
     JSON.stringify({
       progress: {},
       claimed: {},

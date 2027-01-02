@@ -20,6 +20,7 @@ import {
   type SeasonReward,
   seasonPassSnapshot,
 } from './engine/economy/seasonPass.js';
+import { SAVE_KEYS } from './engine/save/keys.js';
 import { emptySeason, SeasonPassSave } from './engine/save/schemas.js';
 import { createStoreSignal } from './engine/store.js';
 import { t } from './i18n/index.js';
@@ -29,7 +30,7 @@ import { readSave, writeJsonStorage } from './storage.js';
 import { showToast } from './ui/toast.js';
 import { earn } from './wallet.js';
 
-const STORE_KEY = 'bajajGO_seasonPass';
+const STORE_KEY = SAVE_KEYS.seasonPass;
 /** Наклейка из награды уже есть (год прошёл, таблица повторилась): взамен деньги. */
 const REPEAT_STICKER_PAY = 100;
 

@@ -8,17 +8,13 @@
  */
 import * as THREE from 'three';
 import { smooth01 } from '../engine/road/profile.js';
-import { biomeIndexOf } from '../engine/world/biomes.js';
+import { BIOME_INDEX } from '../engine/world/biomes.js';
 import { makeRandom } from '../engine/random.js';
 import { decorBuilders } from './builders.js';
 import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 
-const CITY = biomeIndexOf('city');
-const FIELD = biomeIndexOf('field');
-const FOREST = biomeIndexOf('forest');
-const MOUNTAIN = biomeIndexOf('mountain');
-const EMBANKMENT = biomeIndexOf('embankment');
+const { city: CITY, field: FIELD, forest: FOREST, mountain: MOUNTAIN, embankment: EMBANKMENT } = BIOME_INDEX;
 
 const CFG = {
   VIEW: 700,

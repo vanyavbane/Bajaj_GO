@@ -4,18 +4,14 @@
  * Смесь двух биомов в точке: у шоссе — смена на BIOME_FADE_M,
  * у съезда — от биома шоссе A к биому шоссе B по доле пройденного съезда.
  * ========================================================================= */
-import { BIOMES, biomeIndexOf } from '../engine/world/biomes.js';
+import { BIOME_INDEX, BIOMES } from '../engine/world/biomes.js';
 import { world } from './world.js';
 
-const CITY = biomeIndexOf('city');
-const MKAD = biomeIndexOf('mkad');
-const EMBANKMENT = biomeIndexOf('embankment');
-const CABLE_BRIDGE = biomeIndexOf('cable_bridge');
-const TUNNEL = biomeIndexOf('tunnel');
+const { city: CITY, mkad: MKAD, embankment: EMBANKMENT, cableBridge: CABLE_BRIDGE, tunnel: TUNNEL } = BIOME_INDEX;
 /** Больницу не ставим в полях, горах, на вантовом мосту и в тоннеле. */
-const HOSPITAL_FORBIDDEN = new Set([biomeIndexOf('field'), biomeIndexOf('mountain'), CABLE_BRIDGE, TUNNEL]);
+const HOSPITAL_FORBIDDEN = new Set<number>([BIOME_INDEX.field, BIOME_INDEX.mountain, CABLE_BRIDGE, TUNNEL]);
 /** В тоннеле и на вантовом мосту нет обочины для POI и карманов — запрещаем все остановки. */
-const POI_FORBIDDEN = new Set([TUNNEL, CABLE_BRIDGE]);
+const POI_FORBIDDEN = new Set<number>([TUNNEL, CABLE_BRIDGE]);
 
 export function weights(s: number): number[] {
   const mix = world.route.biome(s);
