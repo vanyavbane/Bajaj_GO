@@ -47,9 +47,11 @@ function weightAt(road: Road, s: number, side: Side): number {
 export function guardAt(road: Road, s: number, side: Side): { lat: number; weight: number } | null {
   const ramp = road.kind === 'ramp';
   const weight = weightAt(road, s, side);
-  if (weight <= DRESS_MIN_WEIGHT || pocketWidthAt(road, s, side) > 0.05) return null;
+  if (weight <= DRESS_MIN_WEIGHT) return null;
   const sec = road.section(s);
-  const edge = side < 0 ? sec.left : sec.right;
+  // Отбойник следует за внешней кромкой расширения, не обрываясь у кармана.
+  const pocket = pocketWidthAt(road, s, side);
+  const edge = (side < 0 ? sec.left : sec.right) + side * pocket;
   const lat = guardLat(edge, side);
   const free = (at: number) => {
     const p = road.embed(s, at);
