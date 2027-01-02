@@ -57,13 +57,13 @@ export const REPAIR_PART_COST: Record<WearPart, number> = { oil: 10, plugs: 2, p
 export const SELF_REPAIR_LIMIT_PCT = 70;
 
 export const RESTAURANTS: RestaurantInfo[] = [
-  { name: "McDonald's", badge: 'MCD', icon: 'basket', color: '#ffcc00' },
-  { name: 'Вкусно — и точка', badge: 'ВК', icon: 'basket2', color: '#ffcc00' },
-  { name: 'KFC', badge: 'KFC', icon: 'egg-fried', color: '#e4002b' },
-  { name: 'Burger King', badge: 'BK', icon: 'basket', color: '#d62300' },
-  { name: 'Суши Wok', badge: 'WOK', icon: 'cup-hot', color: '#ff6b00' },
-  { name: 'Додо Пицца', badge: 'ДОДО', icon: 'cake2', color: '#ff5a00' },
-  { name: 'Пицца Хат', badge: 'PH', icon: 'cake', color: '#e4002b' },
+  { name: "McDonald's", badge: 'MCD', icon: 'basket', color: '#3ce07d' },
+  { name: 'Вкусно — и точка', badge: 'ВК', icon: 'basket2', color: '#3ce07d' },
+  { name: 'KFC', badge: 'KFC', icon: 'egg-fried', color: '#3ce07d' },
+  { name: 'Burger King', badge: 'BK', icon: 'basket', color: '#3ce07d' },
+  { name: 'Суши Wok', badge: 'WOK', icon: 'cup-hot', color: '#3ce07d' },
+  { name: 'Додо Пицца', badge: 'ДОДО', icon: 'cake2', color: '#3ce07d' },
+  { name: 'Пицца Хат', badge: 'PH', icon: 'cake', color: '#3ce07d' },
 ];
 
 // Каждый ресторан — отдельная остановка со своим типом rest_0…rest_6.
