@@ -51,7 +51,16 @@ export function setRoadPocket(owner: object, road: Road, center: number, side: S
   revision++;
 }
 
-/** Изменяется при посадке/переносе POI и заставляет дорожные чанки пересобраться. */
+/** Подпись только тех карманов, которые пересекают конкретный чанк дороги. */
+export function roadPocketSignature(road: Road, from: number, to: number): string {
+  return [...(byRoad.get(road)?.values() ?? [])]
+    .filter((pocket) => pocket.end >= from && pocket.start <= to)
+    .map((pocket) => `${pocket.start.toFixed(2)}:${pocket.end.toFixed(2)}:${pocket.width}:${pocket.side}`)
+    .sort()
+    .join(';');
+}
+
+/** Изменяется при посадке/переносе POI и запускает проверку подписей чанков. */
 export function roadPocketRevision(): number {
   return revision;
 }
