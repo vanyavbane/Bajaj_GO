@@ -16,6 +16,7 @@ import { defineKind } from './instanced.js';
 import { hash01 } from './place.js';
 import { makeRandom } from '../engine/random.js';
 import { createCanvasTexture } from '../render/canvasTexture.js';
+import { pocketWidthAt } from '../roadSurface/pockets.js';
 import {
   broadleafCanopyGeometry,
   coniferCrownGeometry,
@@ -117,6 +118,9 @@ export function initForestDecor(): void {
       tiltZ: number
     ): void => {
       const k = weightAt(s);
+      // Кроны и кусты не должны нависать над POI-карманом и закрывать его въезд.
+      // Проверяем запас вдоль дороги: крона шире ствола и заходит на асфальт сбоку.
+      if ([-7, 0, 7].some((offset) => pocketWidthAt(rp.road, s + offset, side) > 0.02)) return;
       // Опушка редеет и мельчает, но карликов нет.
       if (rng() > k) return;
       if (!rp.decorWild(s, side, depth)) return;
