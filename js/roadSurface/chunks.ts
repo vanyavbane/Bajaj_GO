@@ -28,7 +28,7 @@ import { boundsOf, slabAt, slabsNear } from '../roads/space.js';
 import { G } from '../state.js';
 import { BuildQueue, type Buildable } from './buildQueue.js';
 import { buildChunk } from './chunk.js';
-import { roadPocketRevision } from './pockets.js';
+import { roadPocketRevision, roadPocketSignature } from './pockets.js';
 import { disposeGroup } from './dispose.js';
 
 const CHUNK_M = 100;
@@ -122,7 +122,7 @@ class Chunk {
     // Версия профилей обязана входить в подпись, иначе уже собранные деревья/дома
     // останутся на старых местах и визуально перекроют новый съезд.
     const parts: (string | number)[] = [
-      roadPocketRevision(),
+      roadPocketSignature(this.road, this.from, this.to),
       slabAt(this.road, Math.max(this.from, this.road.from))?.links ?? 0,
     ];
     for (const other of G.roads.net.all()) {
