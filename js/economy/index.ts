@@ -70,35 +70,41 @@ export function updateEcoHud(now: number): void {
   lastEcoHudDraw = now;
   if (!$('eco-fuel-val')) return;
 
-  const fuelPct = fuelPercent();
-  const fuelLevel = fuelPct < 12 ? 'low' : fuelPct < 32 ? 'mid' : '';
-  $('eco-fuel-val').textContent = `${Math.round(fuelPct)}%`;
-  const fuelBar = $('eco-fuel-bar');
-  fuelBar.style.width = `${fuelPct.toFixed(1)}%`;
-  fuelBar.className = fuelLevel;
-  const fuelRow = document.getElementById('eco-fuel-row');
-  if (fuelRow) fuelRow.className = fuelLevel ? `eco-row ${fuelLevel}` : 'eco-row';
-  const fuelMeter = fuelBar.parentElement;
-  if (fuelMeter) fuelMeter.setAttribute('aria-valuenow', String(Math.round(fuelPct)));
+  const isWalker = isWalkerBike(selectedBike());
+  const ecoHud = $('eco-hud');
+  ecoHud.hidden = isWalker;
 
-  let wearWarn = false;
-  for (const p of WEAR_PARTS) {
-    const left = wearLeftPct(p);
-    if (left < 45) wearWarn = true;
-    const partLevel = left < 20 ? 'low' : left < 45 ? 'mid' : '';
-    const val = document.getElementById(`wear-${p}-val`);
-    const bar = document.getElementById(`wear-${p}-bar`);
-    const cell = document.getElementById(`wear-${p}-cell`);
-    if (val) val.textContent = `${Math.round(left)}%`;
-    if (cell) cell.className = partLevel ? `eco-part ${partLevel}` : 'eco-part';
-    if (bar) {
-      bar.style.width = `${Math.max(2, left).toFixed(0)}%`;
-      bar.className = partLevel;
-      const meter = bar.parentElement;
-      if (meter) meter.setAttribute('aria-valuenow', String(Math.round(left)));
+  if (!isWalker) {
+    const fuelPct = fuelPercent();
+    const fuelLevel = fuelPct < 12 ? 'low' : fuelPct < 32 ? 'mid' : '';
+    $('eco-fuel-val').textContent = `${Math.round(fuelPct)}%`;
+    const fuelBar = $('eco-fuel-bar');
+    fuelBar.style.width = `${fuelPct.toFixed(1)}%`;
+    fuelBar.className = fuelLevel;
+    const fuelRow = document.getElementById('eco-fuel-row');
+    if (fuelRow) fuelRow.className = fuelLevel ? `eco-row ${fuelLevel}` : 'eco-row';
+    const fuelMeter = fuelBar.parentElement;
+    if (fuelMeter) fuelMeter.setAttribute('aria-valuenow', String(Math.round(fuelPct)));
+
+    let wearWarn = false;
+    for (const p of WEAR_PARTS) {
+      const left = wearLeftPct(p);
+      if (left < 45) wearWarn = true;
+      const partLevel = left < 20 ? 'low' : left < 45 ? 'mid' : '';
+      const val = document.getElementById(`wear-${p}-val`);
+      const bar = document.getElementById(`wear-${p}-bar`);
+      const cell = document.getElementById(`wear-${p}-cell`);
+      if (val) val.textContent = `${Math.round(left)}%`;
+      if (cell) cell.className = partLevel ? `eco-part ${partLevel}` : 'eco-part';
+      if (bar) {
+        bar.style.width = `${Math.max(2, left).toFixed(0)}%`;
+        bar.className = partLevel;
+        const meter = bar.parentElement;
+        if (meter) meter.setAttribute('aria-valuenow', String(Math.round(left)));
+      }
     }
+    ecoHud.classList.toggle('wear-warn', wearWarn);
   }
-  $('eco-hud').classList.toggle('wear-warn', wearWarn);
 
   const orderHud = $('order-hud');
   const order = eco.order;

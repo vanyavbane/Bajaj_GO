@@ -101,8 +101,11 @@ function createExitMarker() {
   return { marker, zoneMat, iconSprite: icon, labelSprite: label };
 }
 
-function createExitObject() {
-  const group = new THREE.Group();
+let sharedExitStaticProto: THREE.Group | null = null;
+
+function ensureExitStaticProto(): THREE.Group {
+  if (sharedExitStaticProto) return sharedExitStaticProto;
+  const proto = new THREE.Group();
 
   // Карман формируется расширением дорожного полотна; отдельная тёмная
   // платформа не нужна. Разметка лежит непосредственно на поверхности асфальта.
@@ -115,41 +118,46 @@ function createExitObject() {
   for (const off of [-3.25, 3.25]) {
     const ln = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 28), lineMat);
     ln.position.set(off, 0.025, 0);
-    group.add(ln);
+    proto.add(ln);
   }
   for (const z of [-9, 0, 9]) {
     const chev = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.6), lineMat);
     chev.position.set(0, 0.025, z);
-    group.add(chev);
+    proto.add(chev);
   }
 
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.7, metalness: 0.45 });
   const pole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.22), poleMat);
   pole.position.set(0, 2.2, 5.5);
-  group.add(pole);
+  proto.add(pole);
 
   const back = new THREE.Mesh(
     new THREE.BoxGeometry(6.3, 2.15, 0.14),
     new THREE.MeshStandardMaterial({ color: 0x141a24, roughness: 0.8 })
   );
   back.position.set(0, 4.0, 5.44);
-  group.add(back);
-
-  const signMat = new THREE.MeshBasicMaterial({ map: stopTextures().signs.fuel });
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.95), signMat);
-  sign.position.set(0, 4.0, 5.52);
-  group.add(sign);
+  proto.add(back);
 
   const lamp = new THREE.Mesh(
     new THREE.BoxGeometry(1.6, 0.14, 0.5),
     new THREE.MeshStandardMaterial({ color: 0xc8a05a, emissive: 0x8a6a2a, emissiveIntensity: 0.8 })
   );
   lamp.position.set(0, 5.25, 5.5);
-  group.add(lamp);
+  proto.add(lamp);
 
-  // Полоса, столб и щит неподвижны: палитра + по мешу на остальные материалы
-  // (10 → 6). Табличка (текстура меняется в updateExitSign) остаётся своей.
-  mergeStatic(group, { palette: true });
+  mergeStatic(proto, { palette: true });
+  sharedExitStaticProto = proto;
+  return proto;
+}
+
+function createExitObject() {
+  const group = new THREE.Group();
+  group.add(ensureExitStaticProto().clone());
+
+  const signMat = new THREE.MeshBasicMaterial({ map: stopTextures().signs.fuel });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.95), signMat);
+  sign.position.set(0, 4.0, 5.52);
+  group.add(sign);
 
   const restaurant = buildRestaurant(signMat);
   group.add(restaurant.root);

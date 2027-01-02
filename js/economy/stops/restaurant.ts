@@ -42,12 +42,18 @@ function addBox(
   return m;
 }
 
-/** Большое здание ресторана у обочины + навес выдачи + машущий работник с пакетом и репликой. */
-export function buildRestaurant(signMat: THREE.Material): Restaurant {
-  const scene = new THREE.Group();
-  const staticPart = new THREE.Group();
-  scene.add(staticPart);
+interface SharedRestaurantResources {
+  staticProto: THREE.Group;
+  skinMat: THREE.MeshStandardMaterial;
+  pantsMat: THREE.MeshStandardMaterial;
+  bagMat: THREE.MeshStandardMaterial;
+}
 
+let sharedResources: SharedRestaurantResources | null = null;
+
+function ensureSharedRestaurant(): SharedRestaurantResources {
+  if (sharedResources) return sharedResources;
+  const staticPart = new THREE.Group();
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.85, metalness: 0.08 });
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x22262d, roughness: 0.9, metalness: 0.1 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.8, metalness: 0.2 });
@@ -58,14 +64,6 @@ export function buildRestaurant(signMat: THREE.Material): Restaurant {
     roughness: 0.2,
   });
   const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.65, metalness: 0.4 });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: 0xffca28,
-    emissive: 0x553800,
-    emissiveIntensity: 0.28,
-    roughness: 0.42,
-    metalness: 0.15,
-  });
-  accentMat.userData.noPalette = true;
 
   // Большой двухэтажный корпус ресторана справа от кармана (x = +4.2..+14.2, высота 7.4 м, длина 18 м).
   addBox(staticPart, 10.2, 1.1, 18.4, baseMat, 9.2, 0.55, 0);
@@ -89,6 +87,39 @@ export function buildRestaurant(signMat: THREE.Material): Restaurant {
   addBox(staticPart, 0.24, 3.3, 0.24, pillarMat, 1.4, 1.7, 5.9);
   // Стойка/прилавок выдачи под навесом.
   addBox(staticPart, 1.1, 1.05, 4.4, baseMat, 3.6, 0.52, 2.5);
+  // Подложка крышной вывески.
+  addBox(staticPart, 8.6, 2.5, 0.2, roofMat, 9.2, 9.0, 9.0);
+
+  mergeStatic(staticPart, { palette: true });
+
+  sharedResources = {
+    staticProto: staticPart,
+    skinMat: new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.8 }),
+    pantsMat: new THREE.MeshStandardMaterial({ color: 0x1b212a, roughness: 0.85 }),
+    bagMat: new THREE.MeshStandardMaterial({
+      color: 0xd9a05b,
+      emissive: 0x3a2408,
+      emissiveIntensity: 0.35,
+      roughness: 0.75,
+    }),
+  };
+  return sharedResources;
+}
+
+/** Большое здание ресторана у обочины + навес выдачи + машущий работник с пакетом и репликой. */
+export function buildRestaurant(signMat: THREE.Material): Restaurant {
+  const shared = ensureSharedRestaurant();
+  const scene = new THREE.Group();
+  scene.add(shared.staticProto.clone());
+
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0xffca28,
+    emissive: 0x553800,
+    emissiveIntensity: 0.28,
+    roughness: 0.42,
+    metalness: 0.15,
+  });
+  accentMat.userData.noPalette = true;
 
   // Фирменная цветная полоса по фасаду, козырьку и крыше (перекрашивается под бренд ресторана).
   addBox(scene, 3.35, 0.36, 7.75, accentMat, 2.8, 3.74, 2.5);
@@ -96,8 +127,6 @@ export function buildRestaurant(signMat: THREE.Material): Restaurant {
   addBox(scene, 10.2, 0.55, 0.26, accentMat, 9.2, 7.2, 9.05);
 
   // Крупная фасадная вывеска на крыше лицом к подъезжающему игроку (+Z) и боковая к дороге (-X).
-  const roofSignBack = addBox(staticPart, 8.6, 2.5, 0.2, roofMat, 9.2, 9.0, 9.0);
-  roofSignBack.position.set(9.2, 9.0, 9.0);
   const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 2.25), signMat);
   roofSign.position.set(9.2, 9.0, 9.14);
   scene.add(roofSign);
@@ -107,18 +136,9 @@ export function buildRestaurant(signMat: THREE.Material): Restaurant {
   sideSign.position.set(4.06, 9.0, 0);
   scene.add(sideSign);
 
-  mergeStatic(staticPart, { palette: true });
-
   // Работник ресторана у окна выдачи (x = +1.9, z = +2.5), выглядывает к дороге (-X).
   const uniformMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.72, metalness: 0.05 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.8 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1b212a, roughness: 0.85 });
-  const bagMat = new THREE.MeshStandardMaterial({
-    color: 0xd9a05b,
-    emissive: 0x3a2408,
-    emissiveIntensity: 0.35,
-    roughness: 0.75,
-  });
+  const { skinMat, pantsMat, bagMat } = shared;
 
   const worker = new THREE.Group();
   worker.position.set(1.9, 0, 2.5);

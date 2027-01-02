@@ -60,6 +60,9 @@ export function syncControlUi(): void {
   if (dom.controls.hidden === controlsVisible) dom.controls.hidden = !controlsVisible;
   dom.controlsFlashBtn.hidden = walker;
   dom.flashBtn.hidden = !tiltVisible || walker;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-walker-hide]')) {
+    if (el.hidden !== walker) el.hidden = walker;
+  }
   if (tiltVisible) {
     if (lastOverlayVisible !== true) resetTiltHints();
     lastOverlayVisible = true;
