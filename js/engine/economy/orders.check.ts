@@ -7,7 +7,7 @@ const RIDERS = [
   { maxSpeed: 90, accel: 18, isWalker: false, speed: 40 },
   { maxSpeed: 150, accel: 31, isWalker: false, speed: 110 },
   { maxSpeed: 299, accel: 82, isWalker: false, speed: 0 },
-  { maxSpeed: 12, accel: 6, isWalker: true, speed: 8 },
+  { maxSpeed: 10, accel: 6, isWalker: true, speed: 8 },
 ];
 
 for (const rider of RIDERS) {
@@ -16,8 +16,9 @@ for (const rider of RIDERS) {
   const name = `${rider.maxSpeed} км/ч`;
   assert(far.distM > near.distM && far.baseReward > near.baseReward, `${name}: дальше — дороже`);
   for (const order of [near, far]) {
-    const ideal = order.distM / worldMeters(Math.max(12, rider.maxSpeed), 1);
-    assert(order.timeLimit > ideal, `${name}: ${order.distM} м можно успеть без перекрута`);
+    const cruiseKmh = rider.isWalker ? Math.max(8, rider.maxSpeed - 1) : Math.max(12, rider.maxSpeed);
+    const ideal = order.distM / worldMeters(cruiseKmh, 1);
+    assert(order.timeLimit > ideal, `${name}: ${order.distM} м можно успеть даже в подъём`);
   }
   assert(offerOrder(0.5, rider, 2).baseReward > offerOrder(0.5, rider, 1).baseReward, `${name}: локация повышает цену`);
 }

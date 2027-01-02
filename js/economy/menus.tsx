@@ -24,6 +24,7 @@ import {
 } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { rubles } from '../engine/economy/money.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import type { BikeStats, TuningUpgrade } from '../game-state.d.ts';
 import { t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
@@ -48,6 +49,7 @@ function WearIcon({ part }: { part: WearPart }) {
 }
 
 export function openStopMenu(exit: { type: string }): void {
+  if (isWalkerBike(selectedBike())) return;
   if (exit.type === 'fuel') renderFuelMenu();
   else if (exit.type === 'sto') renderServiceMenu();
   else renderStopTuning();

@@ -7,7 +7,9 @@
 import { setHorn } from '../audio/sfx.js';
 import { toggleCameraMode } from '../camera/follow.js';
 import { setLookBack } from '../camera/index.js';
+import { selectedBike } from '../catalog.js';
 import { togglePause } from '../economy/pause.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import { triggerHighBeam } from '../highbeam.js';
 import {
   DRIVE_KEYS,
@@ -45,6 +47,7 @@ function runCommand(e: KeyboardEvent, driving: boolean): boolean {
     return true;
   }
   if (driving && isHornKey(e)) {
+    if (isWalkerBike(selectedBike())) return true;
     setHorn(true);
     if (!e.repeat) reactToHorn();
     return true;

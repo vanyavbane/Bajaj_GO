@@ -15,6 +15,7 @@ import { rubles } from '../engine/economy/money.js';
 import { runStream } from '../engine/random.js';
 import { worldMeters } from '../engine/ride/bike.js';
 import { resolveVehicleProfile } from '../engine/ride/chassis.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import {
   NEW_YEAR_TREATS,
   type NewYearTreatDef,
@@ -98,9 +99,8 @@ function animateSlot(slot: GiftSlot, now: number): void {
 function handlePickup(item: NewYearTreatDef): void {
   earn(item.rewardRubles);
   G.score += item.scoreBonus;
-  if (item.fuelBonusFrac > 0 && G.fuelM < FUEL_RANGE_M) {
+  if (item.fuelBonusFrac > 0 && !isWalkerBike(selectedBike()) && G.fuelM > 0 && !G.limpMode && G.fuelM < FUEL_RANGE_M) {
     G.fuelM = Math.min(FUEL_RANGE_M, G.fuelM + FUEL_RANGE_M * item.fuelBonusFrac);
-    G.limpMode = false;
     saveEco();
   }
 

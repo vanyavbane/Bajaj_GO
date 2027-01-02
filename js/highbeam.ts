@@ -1,3 +1,5 @@
+import { selectedBike } from './catalog.js';
+import { isWalkerBike } from './engine/ride/walker.js';
 import { isTrafficMoto } from './engine/traffic/moto.js';
 import { isKnockedOver } from './engine/traffic/oncoming.js';
 import { highbeamYieldLane } from './engine/traffic/traffic.js';
@@ -17,6 +19,7 @@ export function highBeamOn(): boolean {
 export function resetHighBeam(): void {
   timer = 0;
   cooldown = 0;
+  G.$('badge-beam').hidden = true;
 }
 
 export function tickHighBeam(dt: number): void {
@@ -31,7 +34,7 @@ export function tickHighBeam(dt: number): void {
  * 13. ДАЛЬНИЙ СВЕТ (КЛАВИША F)
  * ========================================================================= */
 export function triggerHighBeam(): void {
-  if (!G.started || G.ended || G.paused || G.uiModal || cooldown > 0) return;
+  if (!G.started || G.ended || G.paused || G.uiModal || cooldown > 0 || isWalkerBike(selectedBike())) return;
   timer = 0.42;
   cooldown = 0.85;
   playSfx('high_beam');

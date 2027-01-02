@@ -10,6 +10,7 @@ export interface ControlsDom {
   zoneGas: HTMLElement;
   zoneBrake: HTMLElement;
   flashBtn: HTMLElement;
+  controlsFlashBtn: HTMLElement;
   controls: HTMLElement;
   stick: HTMLElement;
 }
@@ -30,6 +31,7 @@ const overlay = byId('tilt-overlay');
 const zoneGas = byId('tilt-zone-gas');
 const zoneBrake = byId('tilt-zone-brake');
 const flashBtn = byId('btn-flash-tilt');
+const controlsFlashBtn = byId('btn-flash');
 const controls = byId('controls');
 const stick = byId('stick');
 
@@ -45,6 +47,9 @@ export const dom: ControlsDom = {
   },
   get flashBtn() {
     return flashBtn();
+  },
+  get controlsFlashBtn() {
+    return controlsFlashBtn();
   },
   get controls() {
     return controls();

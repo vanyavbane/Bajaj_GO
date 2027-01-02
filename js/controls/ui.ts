@@ -4,6 +4,8 @@
  * Что видно на экране в каком режиме: оверлей наклона, кнопки, стик,
  * кнопка сигнала. Подсказки на тач-зонах гаснут через HINT_TIMEOUT.
  * ========================================================================= */
+import { selectedBike } from '../catalog.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import { isRiding } from '../riding.js';
 import { G } from '../state.js';
 import { HINT_TIMEOUT } from './axis.js';
@@ -53,9 +55,11 @@ export function syncControlUi(): void {
   for (const el of [dom.stick, dom.controls, dom.overlay]) el.classList.toggle('auto-gas', assist.autoGas);
   dom.controls.classList.toggle('stick-mode', G.controlMode === 'stick');
   if (!stickVisible && stick.held) releaseStick();
+  const walker = isWalkerBike(selectedBike());
   const controlsVisible = inRun && !tiltVisible;
   if (dom.controls.hidden === controlsVisible) dom.controls.hidden = !controlsVisible;
-  dom.flashBtn.hidden = !tiltVisible;
+  dom.controlsFlashBtn.hidden = walker;
+  dom.flashBtn.hidden = !tiltVisible || walker;
   if (tiltVisible) {
     if (lastOverlayVisible !== true) resetTiltHints();
     lastOverlayVisible = true;

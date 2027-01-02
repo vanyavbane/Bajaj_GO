@@ -30,9 +30,12 @@ const MIN_CRUISE_S = 16;
 const MAX_CRUISE_S = 30;
 const MIN_DIST_M = 120;
 const MIN_SPREAD_M = 120;
+const WALKER_MIN_DIST_M = 80;
+const WALKER_MIN_SPREAD_M = 60;
 /** Запас времени поверх идеального проезда. */
 const RIDER_MARGIN = 1.035;
-const WALKER_MARGIN = 1.12;
+/** У пешего в подъём в горах скорость падает с 10 до 9 км/ч: закладываем честный запас. */
+const WALKER_MARGIN = 1.38;
 /** Средняя тяга разгона — доля от паспортной. */
 const MEAN_ACCEL = 0.78;
 
@@ -43,16 +46,19 @@ const TIGHT_SHARE = 0.5;
 const FULL_PAY_SPARE = 0.25;
 
 /** Самая короткая и самая длинная доставка для байка, метры. */
-function distanceRange(maxSpeed: number): { min: number; max: number } {
-  const perS = Math.max(4, worldMeters(Math.max(12, maxSpeed), 1));
+function distanceRange(maxSpeed: number, isWalker: boolean): { min: number; max: number } {
+  const effectiveSpeed = isWalker ? Math.max(8, maxSpeed) : Math.max(12, maxSpeed);
+  const perS = Math.max(isWalker ? 2.5 : 4, worldMeters(effectiveSpeed, 1));
   const tens = (m: number) => Math.round(m / 10) * 10;
-  const min = Math.max(MIN_DIST_M, tens(perS * MIN_CRUISE_S));
-  return { min, max: Math.max(min + MIN_SPREAD_M, tens(perS * MAX_CRUISE_S)) };
+  const minFloor = isWalker ? WALKER_MIN_DIST_M : MIN_DIST_M;
+  const spreadFloor = isWalker ? WALKER_MIN_SPREAD_M : MIN_SPREAD_M;
+  const min = Math.max(minFloor, tens(perS * MIN_CRUISE_S));
+  return { min, max: Math.max(min + spreadFloor, tens(perS * MAX_CRUISE_S)) };
 }
 
 function timeLimit(distM: number, { maxSpeed, accel, isWalker, speed }: Courier): number {
-  const top = Math.max(12, maxSpeed);
-  const from = Math.min(top, Math.max(25, speed));
+  const top = isWalker ? Math.max(8, maxSpeed) : Math.max(12, maxSpeed);
+  const from = Math.min(top, Math.max(isWalker ? 0 : 25, speed));
   const rampS = (top - from) / Math.max(6, accel * MEAN_ACCEL);
   const rampM = worldMeters((from + top) / 2, rampS);
   const cruiseS = Math.max(0, distM - rampM) / Math.max(1, worldMeters(top, 1));
@@ -66,7 +72,7 @@ export function offerOrder(
   courier: Courier,
   rewardMult: number
 ): { distM: number; timeLimit: number; baseReward: number } {
-  const { min, max } = distanceRange(courier.maxSpeed);
+  const { min, max } = distanceRange(courier.maxSpeed, courier.isWalker);
   const distM = Math.round(min + roll * (max - min));
   const share = (distM - min) / (max - min);
   return {

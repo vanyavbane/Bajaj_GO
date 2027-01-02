@@ -305,6 +305,7 @@ interface HubBikeCardProps {
   deltaSign: string;
   installedCount: number;
   tuningTotal: number;
+  isWalker?: boolean;
   mileage: number;
   hand: Handedness;
   onReturn: () => void;
@@ -317,10 +318,12 @@ export function HubBikeCard({
   deltaSign,
   installedCount,
   tuningTotal,
+  isWalker = false,
   mileage,
   hand,
   onReturn,
 }: HubBikeCardProps) {
+  const tuningValue = isWalker ? '—' : `${installedCount}/${tuningTotal}`;
   return (
     <Card
       data-morph="hub-bike"
@@ -363,14 +366,12 @@ export function HubBikeCard({
           </span>
         </div>
         <div
-          title={`${t('tuning')}: ${installedCount}/${tuningTotal}`}
+          title={`${t('tuning')}: ${tuningValue}`}
           className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/70 px-2 py-1.5"
         >
           <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">{t('tuning')}</span>
-          <span className="truncate font-mono text-xs font-semibold tabular-nums text-foreground">
-            {installedCount}/{tuningTotal}
-          </span>
+          <span className="truncate font-mono text-xs font-semibold tabular-nums text-foreground">{tuningValue}</span>
         </div>
         <div
           title={`${t('mileage')}: ${mileage > 0 ? runDistance(mileage / 1000) : '—'}`}

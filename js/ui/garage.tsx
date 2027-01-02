@@ -40,6 +40,7 @@ import {
   wearLeftPct,
 } from '../economy/store.js';
 import { rubles } from '../engine/economy/money.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import { t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
 import { openShopPreview, setPreviewBike } from '../shopPreview.js';
@@ -237,8 +238,9 @@ function TuningTabView({ bikeId, redraw }: { bikeId: string; redraw: () => void 
 }
 
 export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): void {
-  activeTab = tab;
   const bike = selectedBike();
+  const isWalker = isWalkerBike(bike);
+  activeTab = isWalker ? 'stash' : tab;
   const eff = getBikeEffectiveStats(bike.id);
   setPreviewBike(bike.id);
   const redraw = () => renderGarage(onBack, activeTab);
@@ -247,7 +249,7 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
     onBack();
   };
 
-  if (tab === 'customize') {
+  if (!isWalker && tab === 'customize') {
     renderBikeCustomization(
       () => {
         activeTab = 'repair';
@@ -305,12 +307,12 @@ export function renderGarage(onBack: () => void, tab: GarageTab = activeTab): vo
             className="flex min-h-0 flex-1 flex-col"
           >
             <TabsList>
-              <TabsTrigger value="repair">{t('garageRepair')}</TabsTrigger>
-              <TabsTrigger value="tuning">{t('garageTuning')}</TabsTrigger>
+              {!isWalker ? <TabsTrigger value="repair">{t('garageRepair')}</TabsTrigger> : null}
+              {!isWalker ? <TabsTrigger value="tuning">{t('garageTuning')}</TabsTrigger> : null}
               <TabsTrigger value="stash">
                 {lootTotal > 0 ? t('garageStashCount', { n: lootTotal }) : t('garageStash')}
               </TabsTrigger>
-              <TabsTrigger value="customize">{t('garageCustomize')}</TabsTrigger>
+              {!isWalker ? <TabsTrigger value="customize">{t('garageCustomize')}</TabsTrigger> : null}
             </TabsList>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-4">

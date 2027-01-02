@@ -453,8 +453,16 @@ export function initMountainDecor(): void {
   function buildCars(rp: RoadPlace, startS: number, len: number, rng: () => number, put: PutFn): void {
     const placeCar = (s: number, side: -1 | 1, depth: number, scale: number): void => {
       if (!rp.decorWild(s, side, depth)) return;
-      const flank = rp.flank(s, side, depth);
+      const flank = rp.flank(s, side, depth, 2.2, 2.4);
       if (!flank) return;
+      // Не ставим машинки на крутой склон или внутрь скал (иначе из камня торчит цветной брус).
+      const gCenter = rp.ground(s, flank.lat);
+      const gIn = rp.ground(s, flank.lat - side * 1.4);
+      const gOut = rp.ground(s, flank.lat + side * 1.4);
+      if (Math.abs(gOut - gIn) > 0.55 || Math.abs(gCenter) > 1.8) return;
+      const spot = { s, lat: flank.lat, along: 2.4 * scale, across: 1.4 * scale };
+      if (!rp.vacant(spot)) return;
+      rp.occupy(spot);
       const body = CAR_BODIES[Math.floor(rng() * CAR_BODIES.length)]![0];
       const yaw = (rng() - 0.5) * 0.5 + (side > 0 ? 0 : Math.PI);
       const carLen = 3.6 * scale;

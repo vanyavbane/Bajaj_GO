@@ -30,6 +30,7 @@ import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
+import { isWalkerBike } from '../engine/ride/walker.js';
 import { canClaimNewYearBonus, countUniqueNewYear, NEW_YEAR_TREATS } from '../engine/world/newYear.js';
 import { formatBuildDate, t } from '../i18n/index.js';
 import { bikeName } from '../i18n/world.js';
@@ -282,6 +283,7 @@ function MainMenuView() {
             deltaSign={deltaSign}
             installedCount={eff.installedCount}
             tuningTotal={tuningCatalog.length}
+            isWalker={isWalkerBike(b)}
             mileage={mileage}
             hand={hand}
             onReturn={renderMainMenu}

@@ -5,22 +5,31 @@
  * (меню, заказ, скорая), решает подписчик onStopEntered.
  * ========================================================================= */
 
-import { todCycleTime } from '../../environment/atmosphere.js';
 import { playTone } from '../../audio/sfx.js';
+import { selectedBike } from '../../catalog.js';
 import { meters } from '../../engine/economy/money.js';
 import { lerp, smoothstep } from '../../engine/math.js';
 import { EXIT_ENTER_SPEED, EXIT_ZONE_LENGTH, exitBoxCenter } from '../../engine/ride/rules.js';
+import { isWalkerBike } from '../../engine/ride/walker.js';
+import { todCycleTime } from '../../environment/atmosphere.js';
 import { type Key, t } from '../../i18n/index.js';
 import { isRiding } from '../../riding.js';
 import { G } from '../../state.js';
-import { EXIT_HINT_ICONS, isRestaurantExit, RESTAURANTS, restaurantIndex } from '../catalog.js';
+import { EXIT_HINT_ICONS, isHospitalExit, isRestaurantExit, RESTAURANTS, restaurantIndex } from '../catalog.js';
 import { eco } from '../store.js';
 import { type ExitStop, exitPool } from './models.js';
 
 const $ = G.$;
 
+/** Пешему мотоциклисту доступны только рестораны и больница (без АЗС, СТО и тюнинга). */
+function isStopAvailableForVehicle(type: ExitStop['type']): boolean {
+  if (!isWalkerBike(selectedBike())) return true;
+  return isRestaurantExit(type) || isHospitalExit(type);
+}
+
 /** Рестораны отдают заказ на ходу и только свободному курьеру, остальные ждут медленных. */
 export function canEnterStop(type: ExitStop['type']): boolean {
+  if (!isStopAvailableForVehicle(type)) return false;
   return isRestaurantExit(type) ? !eco.order : G.speed < EXIT_ENTER_SPEED;
 }
 
@@ -50,7 +59,7 @@ function nearestExitAhead(): { exit: ExitStop; dist: number } | null {
   let best: ExitStop | null = null;
   let bestDist = Infinity;
   for (const e of exitPool) {
-    if (e.used) continue;
+    if (e.used || !isStopAvailableForVehicle(e.type)) continue;
     // Если заказ уже везём, ресторан не отвлекает подсказкой.
     if (isRestaurantExit(e.type) && eco.order) continue;
     const dist = exitBoxCenter(e.s) - G.playerS;
