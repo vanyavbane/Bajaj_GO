@@ -119,12 +119,17 @@ export function initForestDecor(): void {
     ): void => {
       const k = weightAt(s);
       // Кроны и кусты не должны нависать над POI-карманом и закрывать его въезд.
-      // Проверяем запас вдоль дороги: крона шире ствола и заходит на асфальт сбоку.
-      if ([-7, 0, 7].some((offset) => pocketWidthAt(rp.road, s + offset, side) > 0.02)) return;
+      // Проверяем весь продольный габарит растения, а не только точку ствола.
+      if ([-8, -6, -4, -2, 0, 2, 4, 6, 8].some((offset) => pocketWidthAt(rp.road, s + offset, side) > 0.02)) return;
       // Опушка редеет и мельчает, но карликов нет.
       if (rng() > k) return;
-      if (!rp.decorWild(s, side, depth)) return;
-      const flank = rp.flank(s, side, depth);
+      // Центр растения отодвигаем на радиус кроны: иначе ствол снаружи,
+      // а широкая крона всё равно нависает над асфальтом кармана.
+      const radius =
+        type === 'birch' ? 2.7 * scale : type === 'spruce' ? 2.65 * scale : type === 'pine' ? 3.0 * scale : type === 'bushTall' ? 1.5 * scale : 1.7 * scale;
+      const safeDepth = depth + radius + 0.8;
+      if (!rp.decorWild(s, side, safeDepth)) return;
+      const flank = rp.flank(s, side, safeDepth, 1.5, radius);
       if (!flank) return;
       rp.place(dummy, s, flank.lat, rp.ground(s, flank.lat));
       const bx = dummy.position.x;
