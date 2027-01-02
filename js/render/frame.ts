@@ -1,6 +1,8 @@
 import { postFx } from '../postfx/index.js';
 import { updateRoadReflection } from '../roadReflection.js';
 import { updateGovernor } from './governor.js';
+import { syncLivePaints } from './livePaint.js';
+import { syncPaletteGlow } from './palette.js';
 
 export interface FrameProfile {
   governor: number;
@@ -22,6 +24,8 @@ export function renderFrame(dt: number): void {
   const t2 = performance.now();
   updateRoadReflection(dt);
   const t3 = performance.now();
+  syncLivePaints();
+  syncPaletteGlow();
   postFx.renderComposited();
   const t4 = performance.now();
   profile.governor = t1 - t0;

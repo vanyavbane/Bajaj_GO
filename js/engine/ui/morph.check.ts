@@ -65,7 +65,7 @@ assert(
 
 const m2g = morphAnchorPairs('main', 'garage');
 assert(
-  m2g.some((p) => p.id === 'title' && p.from === '#mm-garage' && p.to === '[data-morph="page-title"]'),
+  m2g.some((p) => p.id === 'title' && p.from === '#mm-change-bike' && p.to === '[data-morph="page-title"]'),
   'меню → гараж: кнопка меню перетекает в заголовок'
 );
 assert(
@@ -75,7 +75,7 @@ assert(
 
 const g2m = morphAnchorPairs('garage', 'main');
 assert(
-  g2m.some((p) => p.id === 'title' && p.from === '[data-morph="page-title"]' && p.to === '#mm-garage'),
+  g2m.some((p) => p.id === 'title' && p.from === '[data-morph="page-title"]' && p.to === '#mm-change-bike'),
   'гараж → меню: обратный морф заголовка в кнопку'
 );
 

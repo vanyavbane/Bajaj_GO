@@ -27,7 +27,7 @@ import {
 } from './garage/previewStage.js';
 import type { BikeStats } from './game-state.d.ts';
 import { accentMat, playerTireMat, playerTreadMat, tankMat } from './models/playerMaterials.js';
-import { repaint } from './render/livePaint.js';
+import { repaint, syncLivePaints } from './render/livePaint.js';
 import { G } from './state.js';
 import { onLifecycle } from './lifecycle.js';
 
@@ -287,5 +287,6 @@ export function renderShopPreview(now: number): void {
   ps.room.updateMatrixWorld();
   // скрываем декор, который встал между камерой и байтом при этом повороте
   updateGarageVisibility(ps.room, ps.room.rotation.y, ps.camera.position);
+  syncLivePaints();
   pr.render(ps.scene, ps.camera);
 }

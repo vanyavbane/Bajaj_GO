@@ -20,13 +20,17 @@ const BIKE_STENCIL = 1;
 export function markBikePixels(mesh: THREE.Mesh): void {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   if (materials.every((m) => !m.transparent)) mesh.renderOrder += 1;
-  mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
+  const prevBefore = mesh.onBeforeRender;
+  const prevAfter = mesh.onAfterRender;
+  mesh.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
+    prevBefore.call(mesh, renderer, scene, camera, geometry, material, group);
     material.stencilWrite = true;
     material.stencilRef = BIKE_STENCIL;
     material.stencilZPass = THREE.ReplaceStencilOp;
   };
-  mesh.onAfterRender = (_renderer, _scene, _camera, _geometry, material) => {
+  mesh.onAfterRender = (renderer, scene, camera, geometry, material, group) => {
     material.stencilWrite = false;
+    prevAfter.call(mesh, renderer, scene, camera, geometry, material, group);
   };
 }
 

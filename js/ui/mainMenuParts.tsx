@@ -31,6 +31,7 @@ import { cn } from '@/ui/lib/cn.js';
 import { renderCameraSettings } from '../camera/settings.js';
 import type { Handedness } from '../controls/axis.js';
 import { setHandedness } from '../controls/handedness.js';
+import { reportDailyQuestAction } from '../dailyQuests.js';
 import { runDistance } from '../engine/economy/money.js';
 import { SEASON_PASS_LEVELS } from '../engine/economy/seasonPass.js';
 import { getLocale, LOCALES, setAppLocale, t } from '../i18n/index.js';
@@ -344,9 +345,12 @@ export function HubBikeCard({
           variant="secondary"
           size="sm"
           className="h-9 shrink-0 gap-1.5 rounded-lg px-2.5 sm:size-8 sm:px-0"
-          title={t('changeBike')}
-          aria-label={t('changeBike')}
-          onClick={() => renderGarage(onReturn, 'bikes')}
+          title={t('garage')}
+          aria-label={t('garage')}
+          onClick={() => {
+            reportDailyQuestAction('garageVisit');
+            renderGarage(onReturn, 'bikes');
+          }}
         >
           <ArrowLeftRight className="size-3.5" />
           <span className="text-xs font-medium sm:hidden">{t('changeBike')}</span>

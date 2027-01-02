@@ -11,6 +11,7 @@ import * as THREE from 'three';
 /** Номеров краски. Каждый — два vec4 в вершинном шейдере, где телефон даёт не меньше 256. */
 const MAX_PAINTS = 64;
 const sources: THREE.MeshStandardMaterial[] = [];
+const activeSyncs = new Set<() => void>();
 
 type Swap = ReadonlyMap<THREE.Material, THREE.MeshStandardMaterial>;
 
@@ -67,13 +68,7 @@ vPaintGlow = paintGlow[int(paintSlot + 0.5)];`
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaintGlow.a;');
   };
   mat.customProgramCacheKey = () => 'live-paint';
-  let synced = -1;
-  // Material не получает onBeforeRender в Three.js — этот callback принадлежит Mesh.
-  // Сохраняем синхронизацию в userData, а mergeStatic подключает её к итоговому Mesh.
-  mat.userData.syncLivePaint = (renderer: THREE.WebGLRenderer): void => {
-    const frame = renderer.info.render.frame;
-    if (frame === synced) return;
-    synced = frame;
+  const syncNow = (): void => {
     for (let i = 0; i < sources.length; i++) {
       const source = sources[i];
       const paint = swap?.get(source) ?? source;
@@ -89,7 +84,25 @@ vPaintGlow = paintGlow[int(paintSlot + 0.5)];`
       glow.value[o + 3] = paint.metalness;
     }
   };
+  syncNow();
+  activeSyncs.add(syncNow);
+
+  let synced = -1;
+  // Material не получает onBeforeRender в Three.js — этот callback принадлежит Mesh.
+  // Сохраняем синхронизацию в userData и дублируем через общий syncLivePaints() перед рендером,
+  // чтобы клонирование (shopPreview) или цепочка onBeforeRender (postFx) не оставляли модель чёрной.
+  mat.userData.syncLivePaint = (renderer: THREE.WebGLRenderer): void => {
+    const frame = renderer.info.render.frame;
+    if (frame === synced) return;
+    synced = frame;
+    syncNow();
+  };
   return mat;
+}
+
+/** Обновляет цвета, шероховатость и свечение всех активных материалов живой краски перед рендером. */
+export function syncLivePaints(): void {
+  for (const sync of activeSyncs) sync();
 }
 
 const shared = new Map<THREE.Side, THREE.MeshStandardMaterial>();

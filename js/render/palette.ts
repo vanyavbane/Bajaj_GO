@@ -114,13 +114,11 @@ vSurface = surface;`
       .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vGlow;');
   };
   mat.customProgramCacheKey = () => 'palette-glow';
-  let lastRender = -1;
-  mat.onBeforeRender = (renderer) => {
-    const n = renderer.info.render.frame;
-    if (n === lastRender) return;
-    lastRender = n;
-    syncGlow();
-  };
+}
+
+/** Обновляет яркость свечения палитровых мешей (фары, фонари, мигалки) перед рендером кадра. */
+export function syncPaletteGlow(): void {
+  syncGlow();
 }
 
 function fill(geo: THREE.BufferGeometry, name: string, values: readonly number[]): void {

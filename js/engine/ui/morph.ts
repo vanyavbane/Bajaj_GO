@@ -98,7 +98,7 @@ export function computeMorphDelta(from: RectBox, to: RectBox, mode: MorphScaleMo
 
 /** Селектор пункта главного меню, открывающего конкретный раздел. */
 const HUB_TRIGGER: Readonly<Record<string, string>> = {
-  garage: '#mm-garage',
+  garage: '#mm-change-bike',
   outfit: '#mm-outfit',
   replay: '#mm-replay',
   achievements: '#mm-achievements',

@@ -5,18 +5,7 @@
  * (плитки навигации, панель утилит, прогресс-чипы, карточка байка, выбор
  * руки) вынесены в js/ui/mainMenuParts.tsx.
  * ========================================================================= */
-import {
-  ChevronRight,
-  Film,
-  Play,
-  RotateCcw,
-  Shirt,
-  SlidersHorizontal,
-  Snowflake,
-  Trophy,
-  Wallet,
-  Wrench,
-} from 'lucide-react';
+import { ChevronRight, Film, Play, RotateCcw, Shirt, SlidersHorizontal, Snowflake, Trophy, Wallet } from 'lucide-react';
 import { Button } from '@/ui/components/ui/button.js';
 import { Card } from '@/ui/components/ui/card.js';
 import { biomeRouteText } from '../biome.js';
@@ -25,7 +14,7 @@ import { getBikeEffectiveStats, selectedBike } from '../catalog.js';
 import { tuningCatalog } from '../catalogData.js';
 import { getLatestCommit, getUnreadCommitCount } from '../changelog.js';
 import { getHandedness, hasHandednessChoice } from '../controls/handedness.js';
-import { dailyQuestsSignal, getDailyQuestsState, reportDailyQuestAction } from '../dailyQuests.js';
+import { dailyQuestsSignal, getDailyQuestsState } from '../dailyQuests.js';
 import { devToolsEnabled } from '../dev-flag.js';
 import { restoreStats as restoreEconomy } from '../economy/index.js';
 import { rubles } from '../engine/economy/money.js';
@@ -46,7 +35,6 @@ import { getSeasonPass, seasonPassSignal } from '../seasonPass.js';
 import { G } from '../state.js';
 import { walletSignal } from '../wallet.js';
 import { renderAchievements } from './achievementsScreen.js';
-import { renderGarage } from './garage.js';
 import { HandednessPrompt, HubBikeCard, HubProgressButtons, HubUtilityBar, NavTile } from './mainMenuParts.js';
 import { renderOutfit } from './outfitScreen.js';
 import { renderNewYearScreen } from './newYearScreen.js';
@@ -212,15 +200,6 @@ function MainMenuView() {
           </Button>
 
           <nav className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-0.5 sm:pt-0.5" aria-label={t('menu')}>
-            <NavTile
-              id="mm-garage"
-              icon={<Wrench />}
-              label={t('garage')}
-              onClick={() => {
-                reportDailyQuestAction('garageVisit');
-                renderGarage(renderMainMenu);
-              }}
-            />
             <NavTile id="mm-outfit" icon={<Shirt />} label={t('outfit')} onClick={() => renderOutfit(renderMainMenu)} />
             <NavTile
               id="mm-replay"
@@ -247,16 +226,14 @@ function MainMenuView() {
               meta={`${achSummary.opened}/${achSummary.total}`}
               onClick={() => renderAchievements(renderMainMenu)}
             />
-            <div className="col-span-2 sm:col-span-1">
-              <NavTile
-                id="mm-settings"
-                icon={<SlidersHorizontal />}
-                label={t('settings')}
-                meta={graphicsLabel()}
-                metaTitle={graphicsTitle}
-                onClick={() => renderSettings({ crumb: t('menu'), back: renderMainMenu })}
-              />
-            </div>
+            <NavTile
+              id="mm-settings"
+              icon={<SlidersHorizontal />}
+              label={t('settings')}
+              meta={graphicsLabel()}
+              metaTitle={graphicsTitle}
+              onClick={() => renderSettings({ crumb: t('menu'), back: renderMainMenu })}
+            />
           </nav>
 
           {showHandPrompt ? <HandednessPrompt hand={hand} onPick={renderMainMenu} /> : null}
