@@ -15,6 +15,7 @@ import { AHEAD_M, EDGE_MARGIN_M, FIRST_DIVERGE_M, KEEP_RADIUS_M, PRUNE_EVERY_S }
 import { logPrune } from './world.js';
 import { rightmostWith } from './lanes.js';
 import { noteBiome } from './save.js';
+import { pocketWidthAt } from '../roadSurface/pockets.js';
 import { odo, world } from './world.js';
 
 export let roadEdgeMax: number;
@@ -45,9 +46,11 @@ function rebuildRoute(): void {
 
 /** Пределы руля — кромки асфальта под байком, со вспомогательной полосой, если она есть. */
 function applyLimits(): void {
-  const sec = world.route.section(odo());
-  roadEdgeMin = sec.left + EDGE_MARGIN_M;
-  roadEdgeMax = sec.right - EDGE_MARGIN_M;
+  const at = world.route.at(odo());
+  const sec = at.road.section(at.s);
+  // Карман — доступная для байка поверхность, но не новая полоса трафика.
+  roadEdgeMin = sec.left - pocketWidthAt(at.road, at.s, -1) + EDGE_MARGIN_M;
+  roadEdgeMax = sec.right + pocketWidthAt(at.road, at.s, 1) - EDGE_MARGIN_M;
 }
 
 function planKey(): string {
